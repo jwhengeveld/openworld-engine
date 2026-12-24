@@ -1,5 +1,5 @@
 // Grond, water, panden, daken: alles uit de BGT, de 3D Basisvoorziening en de luchtfoto.
-import * as T from 'three'; import { G, U, bin, texture, textureArray, patch, HALF, terrain } from './core.js';
+import { collect } from './detail.js'; import * as T from 'three'; import { G, U, bin, texture, textureArray, patch, HALF, terrain } from './core.js';
 const LAY = ['asphalt', 'klinker', 'tegel', 'plein', 'bodem', 'grind', 'ballast', 'gras', 'beton', 'baksteen', 'damwand', 'hout', 'dakpan', 'bitumen'];
 const Z_UP = new T.Matrix4().makeRotationX(-Math.PI / 2);
 const TB = /* glsl */`uniform mediump sampler2DArray tA; uniform mediump sampler2DArray tN;
@@ -27,10 +27,10 @@ async function groundMesh(scene, uni) {
     fHead: `flat in vec4 vC; flat in float vAng; varying vec3 vGN; uniform sampler2D uOrtho; ${TB}
 const float GL[28]=${f(gLay)}; const float GS[28]=${f(gSc)}; float gPud,gSn;`,
     fColor: /* glsl */`{ int c=int(vC.a+.5); float lyr=GL[c],sc=GS[c]; vec2 p=vW.xz; if(abs(vGN.y)<.5){ p=vec2(dot(vW.xz,vec2(-vGN.z,vGN.x)),vW.y); }
- vec3 tint=pow(vC.rgb,vec3(2.2)); vec2 ouv=(vW.xz+1200.)/2400.; vec3 og=texture2D(uOrtho,ouv).rgb; float dist=length(vW-uCam)+uIso*55.; gPud=0.;
+ vec3 tint=pow(vC.rgb,vec3(2.2)); vec2 ouv=(vW.xz+1200.)/2400.; vec3 og=texture2D(uOrtho,ouv+(h22(floor(vW.xz*3.))-.5)*.0004,4.).rgb; float dist=length(vW-uCam)+uIso*55.; gPud=0.;
  float ca=cos(vAng),sa=sin(vAng); vec2 q=mat2(ca,sa,-sa,ca)*vec2(p.x,-p.y); vec3 a,n; float r; float veg=0.; gSn=1.;
  if(c==13){ // erf: tuinen, groen of tegels volgens de luchtfoto
-   float gr=og.g-max(og.r,og.b)*.98+(.5-fbm(vW.xz*.9))*.035; veg=smoothstep(.0,.022,gr); vec3 a2,n2; float r2; lay(2.,q/1.8,a,n,r); lay(7.,p/2.6,a2,n2,r2); float l=clamp(lum(og)*1.5+.06,.10,.42); tint=mix(vec3(l),mix(vec3(l),og/max(lum(og),.02)*l,.6),.8); a=mix(a/.23*tint,a2*vec3(.62,.72,.42),veg); n=normalize(mix(n,n2,veg)); r=mix(r,r2,veg); }
+   float pc=h21(floor(vW.xz/7.)); float gr=og.g-max(og.r,og.b)*.98+(.5-fbm(vW.xz*.55))*.05; veg=smoothstep(.0,.008,gr); vec3 a2,n2; float r2; lay(pc<.5?2.:5.,q/1.8,a,n,r); vec2 stp=abs(fract(q/vec2(1.,.8))-.5); lay(7.,p/2.6,a2,n2,r2); tint=pc<.35?vec3(.24,.23,.21):pc<.6?vec3(.17,.085,.06):pc<.8?vec3(.30,.27,.21):vec3(.11,.11,.115); if(veg>.5&&pc>.7&&stp.x<.3&&stp.y<.34&&abs(fract(q.y/9.)-.5)<.06)veg=0.; a2*=mix(1.,.80+.2*step(.5,fract(vW.x*.9)),.6); a=mix(a/.23*tint,a2*vec3(.62,.72,.42),veg); n=normalize(mix(n,n2,veg)); r=mix(r,r2,veg); }
  else if(c==10||c==23||c==8||c==0){ lay(c==8?1.:7.,p/2.6,a,n,r); vec3 a2,n2; float r2; lay(7.,p.yx/11.3,a2,n2,r2); float big=fbm(vW.xz*.045); vec3 g=a*(.55+a2.g*2.1); g*=mix(vec3(.62,.70,.40),vec3(.80,.80,.45),smoothstep(.35,.75,big)); vec3 on=tint/max(lum(tint),.02); g*=mix(vec3(1.),clamp(on,vec3(.75),vec3(1.25)),.45); a=c==8?mix(a/.23*tint,g,.5):g; veg=1.; float mud=smoothstep(.70,.80,fbm(vW.xz*.21+9.)); vec3 s,sn; float sr; lay(4.,p/2.,s,sn,sr); a=mix(a,s*.55,mud*.55); }
  else if(c==11||c==12){ lay(4.,p/2.,a,n,r); vec3 a2,n2; float r2; lay(7.,p/2.6,a2,n2,r2); float m=smoothstep(.42,.62,fbm(vW.xz*.35)); a=mix(a*.62,a2*vec3(.45,.55,.30),m); n=normalize(mix(n,n2,m)); veg=1.; }
  else if(c==26){ lay(0.,p/3.,a,n,r); float wear=smoothstep(.30,.62,vn(vW.xz*7.)*.6+vn(vW.xz*23.)*.4); a=mix(tint*.22,tint*.86,wear*.75+.25); r=.6; n.xy*=.4; }
@@ -40,7 +40,12 @@ const float GL[28]=${f(gLay)}; const float GS[28]=${f(gSc)}; float gPud,gSn;`,
  else { lay(lyr,(c==1||c==3||c==6||c==15?p:q)/sc,a,n,r); // verharding: echte kleur uit de luchtfoto, mediaan per vlak
    float L=lum(tint); vec3 t=tint; if(c==3||c==4){ t=mix(t,vec3(.215,.075,.055),.55);} if(c==1){t=mix(vec3(L),t,.35)*.80;} if(c==22){t=mix(t,vec3(.30,.09,.06),.35);} t=mix(vec3(lum(t)),t,1.12); a=a/.23*clamp(t,.02,.55)*.66; float st=fbm(vW.xz*.12); a*=.80+.36*st;
    if(c==1||c==3||c==6){ float patchy=step(.66,vn(floor(q*vec2(.11,.33))+.5)); a*=1.-.12*patchy; a*=.93+.14*vn(q*vec2(.05,1.1)); }
-   if(c==5||c==2||c==7||c==14){ float gum=smoothstep(.985,.995,vn(vW.xz*5.3)); a*=1.-.3*gum; }
+   if(c==1){ // rijbaan: teernaden, reparaties, olie, putdeksels en slijtsporen
+    float cr=abs(vn(p*.55+vec2(fbm(p*.7)*3.))-.5); float cm=smoothstep(.55,.75,fbm(p*.035+3.)); a=mix(a,vec3(.012),smoothstep(.014,.004,cr)*cm*.85); r=mix(r,.35,smoothstep(.014,.004,cr)*cm);
+    vec2 pi=floor(q/vec2(9.,5.)),pf=fract(q/vec2(9.,5.)); if(h21(pi)>.82){ vec2 d=abs(pf-.5)*vec2(9.,5.)-vec2(1.+2.2*h21(pi+3.),.5+1.2*h21(pi+5.)); float e=max(d.x,d.y); a*=e<0.?.72:1.; a=mix(a,vec3(.010),smoothstep(.05,.02,abs(e))); }
+    float oil=smoothstep(.80,.92,vn(p*.8+40.))*smoothstep(.4,.7,vn(p*4.)); a*=1.-.45*oil; r=mix(r,.42,oil*.6); }
+   if(c==1||c==2||c==5||c==6){ float gs=c==1?17.:11.; vec2 mi=floor(p/gs),mp=(fract(p/gs)-.5)*gs+(h22(mi)-.5)*gs*.5; float md=c==1?length(mp):max(abs(mp.x),abs(mp.y))*1.12,mr=c==1?.33:.26; if(h21(mi+9.)>.45&&md<mr){ float ring=smoothstep(.02,.0,abs(md-mr*.84)); vec2 g=abs(fract(mp*9.)-.5); float dm=step(.28,g.x+g.y*.6); a=mix(vec3(.055,.052,.05),vec3(.11,.105,.10),dm)*(1.-.7*ring); r=.42; n=normalize(vec3((fract(mp*9.)-.5)*(1.-dm)*.7,1.)); if(md>mr*.95)a*=.3; } }
+   if(c==5||c==2||c==7||c==14){ float tv=h21(floor(q*vec2(3.3,3.3))); a*=.88+.24*tv; float moss=smoothstep(.62,.80,fbm(vW.xz*.7+5.))*(c==14?.3:.8); a=mix(a,a*vec3(.62,.80,.38),moss*(1.-clamp(lum(a)*2.2,0.,1.))); float gum=smoothstep(.985,.995,vn(vW.xz*5.3)); a*=1.-.3*gum; }
    // half waterpas: plassen in de laagtes
    gPud=smoothstep(.56,.72,fbm(vW.xz*.23+4.))*smoothstep(.25,.9,uWet)*step(.9,vGN.y);
  }
@@ -89,7 +94,7 @@ async function buildings(scene, uni) {
     for (let i = 0; i < n; i++) { for (let k = 0; k < 4; k++) { if (k < 3) { P[i * 4 + k] = i16[i * s2 + k]; N[i * 4 + k] = i8[i * S + 8 + k]; } Q[i * 4 + k] = u16[i * s2 + 6 + k]; St[i * 4 + k] = u8[i * S + 20 + k]; } Yr[i * 2] = i16[i * s2 + 3]; K[i * 4] = i8[i * S + 11]; Tt[i * 2] = i16[i * s2 + 12]; Tt[i * 2 + 1] = i16[i * s2 + 13]; }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 4)); g.setAttribute('normal', new T.BufferAttribute(N, 4, true)); g.setAttribute('aU', new T.BufferAttribute(Q, 4)); g.setAttribute('aS', new T.BufferAttribute(St, 4)); g.setAttribute('aT', new T.BufferAttribute(Tt, 2)); g.setAttribute('aK', new T.BufferAttribute(K, 4)); g.setAttribute('aY', new T.BufferAttribute(Yr, 2)); g.setIndex(new T.BufferAttribute(ix, 1));
     for (let t = 0; t < ix.length; t += 3) { const v = [ix[t], ix[t + 1], ix[t + 2]].filter(i => K[i * 4] === 0 && Q[i * 4 + 1] < 260); if (v.length !== 2) continue; const [i, j] = v, s = St[i * 4]; if (s !== 7 && s !== 10 && s !== 6 && s !== 5) continue; const x0 = P[i * 4] / 100 + c.ox, y0 = P[i * 4 + 1] / 100 + c.oy, x1 = P[j * 4] / 100 + c.ox, y1 = P[j * 4 + 1] / 100 + c.oy, L = Math.hypot(x1 - x0, y1 - y0); if (L < 2 || Math.abs(Q[i * 4] - Q[j * 4]) < 150) continue; for (let d = 2; d < L; d += 4) G.glow.push([x0 + (x1 - x0) * d / L + N[i * 4] / 127 * 1.5, y0 + (y1 - y0) * d / L + N[i * 4 + 1] / 127 * 1.5, s === 7 ? .5 : s === 10 ? .42 : .2]); }
-    const m = chunkMesh(c.ox, c.oy, g, mat, sphere(P, 4)); m.castShadow = m.receiveShadow = true; scene.add(m); }
+    collect(c, P, N, Q, St, K, Yr, ix); const m = chunkMesh(c.ox, c.oy, g, mat, sphere(P, 4)); m.castShadow = m.receiveShadow = true; scene.add(m); }
 }
 // Gevels: baksteen/beton/plaat met echte maten; ramen met negge, kozijn, spiegelend glas en een kamer erachter (interior mapping).
 const FACADE = /* glsl */`
@@ -167,8 +172,8 @@ void facade(inout vec3 col){
  col*=mix(.80,1.,smoothstep(0.,.55,H-v)); // schaduwrand onder overstek
  if(s<=3&&abs(u-.07)<.045&&!top&&side<2.5&&v>0.){col=vec3(.30);gR=.45;nt=normalize(vec3((u-.07)*16.,0,1));} // regenpijp
  gR=mix(gR,gR*.72,uWet*.5); col*=mix(1.,.80,uWet); gNw=normalize(Tg*nt.x+Up*nt.y+N*max(nt.z,.2)); }
-void roof(inout vec3 col){ vec2 uv=vU.xy/65535.; vec3 p=vU.z<.5?texture2D(uR0,uv).rgb:texture2D(uR1,uv).rgb; vec3 N=normalize(vGN); if(N.y<0.)N=-N; float dist=length(vW-uCam)+uIso*55.; vec3 a,n; float r; col=p*.78; int s=int(vS.x+.5);
- if(vK>1.5){ vec2 h=normalize(vec2(N.x,N.z)+1e-5); vec3 Tg=vec3(-h.y,0.,h.x),D=normalize(cross(N,Tg)); if(D.y>0.)D=-D; vec2 q=vec2(dot(vW,Tg),dot(vW,D)); lay(12.,q/vec2(1.2,1.36),a,n,r); float pan=smoothstep(.55,.35,lum(p))*smoothstep(90.,14.,dist); float blue=step(p.r*1.25,p.b)*step(lum(p),.12); col*=mix(1.,lum(a)/.21,pan*(1.-blue)); n.xy*=pan*.9*(1.-blue); gR=mix(r,.18,blue); gNw=normalize(Tg*n.x-D*n.y+N*n.z); }
- else { lay(13.,vW.xz/2.,a,n,r); float k=smoothstep(110.,10.,dist); float blue=step(p.r*1.2,p.b)*step(lum(p),.10); col*=mix(1.,lum(a)/.2,k*(1.-blue)); n.xy*=k*(1.-blue)*.8; gR=mix(r,.15,blue); gNw=normalize(vec3(n.x,1.,-n.y)*vec3(1,1.,1)); }
+void roof(inout vec3 col){ vec2 uv=vU.xy/65535.; vec3 p=vU.z<.5?texture2D(uR0,uv,3.6).rgb:texture2D(uR1,uv,3.6).rgb; float hb=h11(vS.w*1.37+.3); vec3 N=normalize(vGN); if(N.y<0.)N=-N; float dist=length(vW-uCam)+uIso*55.; vec3 a,n; float r; col=p*.78; int s=int(vS.x+.5);
+ if(vK>1.5){ vec2 h=normalize(vec2(N.x,N.z)+1e-5); vec3 Tg=vec3(-h.y,0.,h.x),D=normalize(cross(N,Tg)); if(D.y>0.)D=-D; vec2 q=vec2(dot(vW,Tg),dot(vW,D)); lay(12.,q/vec2(1.2,1.36),a,n,r); float pan=smoothstep(140.,20.,dist); float wm=p.r/max(p.b,.01); vec3 tc=wm>1.32?vec3(.29,.105,.055):wm>1.12?vec3(.17,.085,.06):vec3(.062,.064,.070); tc=mix(tc,p*.7,.30); float ti=h21(floor(q/vec2(.30,.34))); col=tc*(lum(a)/.21)*(.84+.32*ti*pan); float moss=smoothstep(.55,.80,fbm(vW.xz*.6+vS.w))*smoothstep(.3,-.9,N.z*1.); col=mix(col,vec3(.075,.095,.035)*(.6+lum(a)*2.),moss*.55); n.xy*=pan; gR=r; gNw=normalize(Tg*n.x-D*n.y+N*n.z); }
+ else { float gl=lum(p); if(hb<.30&&gl>.10){ lay(6.,vW.xz/1.6,a,n,r); col=a*mix(vec3(1.),p/max(gl,.02),.3)*.62; } else if(hb>.93||(p.g>max(p.r,p.b)*1.06)){ lay(7.,vW.xz/2.2,a,n,r); col=mix(a*vec3(.9,.95,.45),vec3(.24,.075,.045)*(a.g*5.),smoothstep(.45,.62,fbm(vW.xz*.4+hb*9.))); } else { lay(13.,vW.xz/2.,a,n,r); col=mix(vec3(.045),vec3(.20,.195,.185),smoothstep(.12,.50,gl))*(lum(a)/.2); vec2 b0=vW.xz*mat2(.8,.6,-.6,.8); float sm=min(abs(fract(b0.x)-.5),.5); col*=1.-.35*smoothstep(.03,.0,abs(fract(b0.x)-.5)); col*=.92+.16*h21(vec2(floor(b0.x+.5),floor(b0.y/6.))); } float pud=smoothstep(.62,.74,fbm(vW.xz*.16+hb*20.)); col*=1.-.32*pud; r=mix(r,.25,pud*uWet); n.xy*=.8; gNw=normalize(vec3(n.x,1.,-n.y)*vec3(1,1.,1)); }
  col*=mix(1.,.68,uWet); gR=mix(gR,gR*.5,uWet); }
 `;
