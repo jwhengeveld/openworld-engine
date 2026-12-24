@@ -17,8 +17,8 @@ export const PLACES = [
   ['merwestein', 'Sporthal en zwembad Merwestein', 480, 184, 45, 'Sport- en zwemcomplex uit 1979, met een deel uit 1995.'],
   ['park', 'Park Oudegein', -1, 900, 55, 'Aan de zuidrand van de cirkel. De bomen staan hier op hun echte plek: ingemeten door de gemeente of afgeleid uit hoogtemetingen.'],
   ['toren', 'Hoogste punt', 82, 101, 26, 'Woontoren uit 2025. Met bijna zeventig meter het hoogste gebouw binnen deze kilometer.']];
-const KEY = 'nieuwegein-1km', sv = { found: [], art: [], euro: 0, jobs: 0, best: 0, km: 0, fiets: 0, haltes: 0, perfect: 0, trams: 0, eggs: [] }; try { Object.assign(sv, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {} export const S = sv; G.stats = sv; let dirty = 0; export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(sv)); } catch {} };
-export const reset = () => { Object.assign(sv, { found: [], art: [], euro: 0, jobs: 0, best: 0, km: 0, fiets: 0, haltes: 0, perfect: 0, trams: 0, eggs: [] }); save(); };
+const KEY = 'nieuwegein-1km', sv = { found: [], art: [], euro: 0, jobs: 0, best: 0, km: 0, fiets: 0, haltes: 0, perfect: 0, trams: 0, eggs: [], gold: [] }; try { Object.assign(sv, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {} export const S = sv; G.stats = sv; let dirty = 0; export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(sv)); } catch {} };
+export const reset = () => { Object.assign(sv, { found: [], art: [], euro: 0, jobs: 0, best: 0, km: 0, fiets: 0, haltes: 0, perfect: 0, trams: 0, eggs: [], gold: [] }); save(); };
 export const game = { job: null, way: null, route: null, targets: [], art: [], depot: null };
 let beams = [], scene; const MAXB = 4;
 export function buildGame(sc, W) {
