@@ -65,3 +65,14 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 24px;align-ite
 #labels span{position:absolute;left:0;top:0;white-space:nowrap;background:#fffdf4;color:#263a34;font-weight:600;font-size:14px;line-height:1;padding:.5em .75em .35em;border-radius:4px;box-shadow:0 1px 0 #c9c2ad,0 3px 10px rgba(40,30,60,.22);text-shadow:none;will-change:transform}
 #labels span::after{content:"";position:absolute;left:50%;top:100%;width:1.5px;height:16px;background:#263a34}
 @media(max-width:900px){#styles{top:44px;left:auto;right:12px;transform:none}#styles kbd{display:none}#styles button{font-size:14px;padding:.35em .7em .25em;min-height:44px}#card{top:104px}}
+
+#fade{position:fixed;inset:0;background:#0b0f14;opacity:0;transition:opacity .45s;pointer-events:none;z-index:4}#fade.on{opacity:1}
+#rit{position:absolute;left:16px;top:16px;display:flex;align-items:center;gap:14px;background:var(--pane);border-radius:8px;padding:12px 16px;text-shadow:none;max-width:min(430px,calc(100vw - 32px))}
+#rit b{display:block;font-size:20px;line-height:1.15}#rit span{font-size:15px;opacity:.9;font-variant-numeric:tabular-nums}
+#rit i{flex:none;width:52px;height:52px;border-radius:50%;background:#fff;border:7px solid #d5101a;color:#111;font:800 19px/1 Overpass,Arial;display:grid;place-items:center;padding-top:3px;transition:transform .2s}#rit i.over{transform:scale(1.18);background:#ffd9d4}
+#rit u{display:block;width:84px;height:7px;border-radius:4px;background:rgba(255,255,255,.22);overflow:hidden;margin-top:5px}#rit s{display:block;height:100%;background:#7ed957;transform-origin:0 50%;transition:transform .3s}#rit .low s{background:#ff6b4a}
+.rijdt #job{display:none}
+#bubbles{position:absolute;inset:0;overflow:hidden}#bubbles p{position:absolute;left:0;top:0;margin:0;max-width:230px;width:max-content;background:#fff;color:#16222c;font-weight:600;font-size:15px;line-height:1.25;padding:.55em .8em .4em;border-radius:10px;text-shadow:none;box-shadow:0 2px 10px rgba(0,0,0,.28);will-change:transform}
+#bubbles p::after{content:"";position:absolute;left:50%;top:100%;margin-left:-6px;border:6px solid transparent;border-top-color:#fff}
+@media(max-width:900px){#rit{top:98px;padding:8px 12px}#rit b{font-size:17px}}
+@media(max-width:1240px) and (min-width:901px){#rit,#job{top:72px}}

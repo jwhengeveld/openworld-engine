@@ -47,7 +47,8 @@ export const cls = (x, z) => { const c = (x + HALF) * 2 | 0, r = (HALF + z) * 2 
 export const clsTop = (x, z) => { const c = (x + HALF) * 2 | 0, r = (HALF + z) * 2 | 0; return c < 0 || r < 0 || c > 4799 || r > 4799 ? 0 : TOP[r * 4800 + c]; };
 const OFF = new Float32Array(32); for (const [c, o] of [[1, -.1], [2, -.1], [3, -.07], [4, -.07], [7, -.08], [8, -.08], [9, -.03], [19, -.05], [10, .02]]) OFF[c] = o;
 /** hoogte van de grond onder een voertuig/persoon op hoogte y (kiest brugdek of maaiveld) */
-export function ground(x, z, y = 1e9) { const t = terrain(x, z), d = deck(x, z); if (d !== null && y > d - 1.3 && d > t - 1) return { h: d, c: clsTop(x, z) || 6, deck: true }; const c = cls(x, z); return { h: t + OFF[c], c, deck: false }; }
+G.plats = []; // losse vlakken, zoals tramperrons
+export function ground(x, z, y = 1e9) { for (const p of G.plats) { const dx = x - p.x, dz = z - p.z; if (dx * dx + dz * dz < 30 && y > p.h - 1 && Math.abs(dx * p.c + dz * p.s) < p.l && Math.abs(-dx * p.s + dz * p.c) < p.w) return { h: p.h, c: 14, deck: false }; } const t = terrain(x, z), d = deck(x, z); if (d !== null && y > d - 1.3 && d > t - 1) return { h: d, c: clsTop(x, z) || 6, deck: true }; const c = cls(x, z); return { h: t + OFF[c], c, deck: false }; }
 
 // ---- muren als botsingslijnen in een raster van 8 m
 const grid = new Map(), GC = 8, gk = (i, j) => (i + 500) * 1000 + j + 500; export let SEG;
