@@ -1,10 +1,10 @@
 // Gedeelde staat, laden en hulpfuncties. Wereld: x = oost, y = NAP-hoogte, z = -noord (meters, oorsprong = stadhuis).
 import * as T from 'three';
-export const G = { time: 0, dt: 0, hour: 11.5, wet: 0, rain: 0, night: 0, quality: 1, mobile: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia('(pointer:coarse)').matches) };
+export const G = { time: 0, dt: 0, hour: 11.5, wet: 0, rain: 0, night: 0, quality: 1, eye: new T.Vector3(), w3: 1, wt: 0, wi: 0, vr: 0, rainK: 1, rainP: 1, mobile: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia('(pointer:coarse)').matches) };
 export const U = { // uniforms die alle materialen delen
   uTime: { value: 0 }, uWet: { value: 0 }, uNight: { value: 0 }, uSun: { value: new T.Vector3(0, 1, 0) }, uSunCol: { value: new T.Color(1, 1, 1) }, uAmb: { value: new T.Color(.5, .6, .7) },
   uLampMap: { value: null }, uOrtho: { value: null }, uPlayer: { value: new T.Vector3() }, uWind: { value: .5 }, uNear: { value: 55 }, uCam: { value: new T.Vector3() },
-  uLeaf: { value: 1 }, uAut: { value: 0 }, uSnow: { value: 0 }, uSpr: { value: 0 } }; // seizoenen: blad aan de boom, herfstkleur, sneeuw, voorjaar
+  uLeaf: { value: 1 }, uAut: { value: 0 }, uSnow: { value: 0 }, uSpr: { value: 0 }, uIso: { value: 0 }, uTop: { value: 0 }, uCut: { value: 0 }, uCutY: { value: 0 } }; // seizoenen: blad aan de boom, herfstkleur, sneeuw, voorjaar
 export const HALF = 1200, CLS = { none: 0, asphalt: 1, brick: 2, cycle: 3, cyclebrick: 4, tiles: 5, footasphalt: 6, parking: 7, grasspave: 8, driveway: 9, grass: 10, shrub: 11, forest: 12, yard: 13, plaza: 14, paved: 15, sand: 16, water: 17, building: 18, track: 19, platform: 20, stairs: 21, sport: 22, bank: 23 };
 export const clamp = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 export const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -66,19 +66,21 @@ export class Hash { constructor(c = 10) { this.c = c; this.m = new Map(); } k(x,
 
 // ---- materiaal-uitbreiding: schaduwcascades + gedeelde GLSL
 export const COMMON = /* glsl */`
-uniform float uTime,uWet,uNight,uWind,uNear,uLeaf,uAut,uSnow,uSpr; uniform vec3 uSun,uSunCol,uAmb,uPlayer,uCam; uniform sampler2D uLampMap;
+uniform float uTime,uWet,uNight,uWind,uNear,uLeaf,uAut,uSnow,uSpr,uIso,uTop,uCut,uCutY; uniform vec3 uSun,uSunCol,uAmb,uPlayer,uCam; uniform sampler2D uLampMap;
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);} float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);} vec2 h22(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);} float fbm(vec2 p){return vn(p)*.5+vn(p*2.03+7.1)*.27+vn(p*4.1+3.7)*.15+vn(p*8.3)*.08;}
 vec3 lampLight(vec3 w,float up){vec4 l=texture2D(uLampMap,vec2(w.x+1200.,w.z+1200.)/2400.);return vec3(1.,.74,.44)*(1.-exp(-1.5*l.r))*up*uNight*1.15;}
 vec3 leafCol(vec3 c,float t,vec3 w){ if(t<0.)return c; float l=dot(c,vec3(.3,.6,.1)); vec3 a=t<.30?vec3(2.1,1.30,.16):t<.54?vec3(2.1,.80,.12):t<.70?vec3(1.7,.34,.10):t<.86?vec3(1.25,.74,.30):vec3(1.15,1.20,.32); c=mix(c,a*l*1.2,uAut*(.70+.30*vn(w.xz*.9+w.y*.8))); c=mix(c,c*vec3(1.35,1.25,.80),uSpr*.8); if(t>.78)c=mix(c,(t>.90?vec3(.74,.36,.46):vec3(.76,.72,.68))*(.6+.5*vn(w.xz*7.+w.y*5.)),uSpr*smoothstep(.25,.5,vn(w.xz*3.+w.y*4.))); return c;}
 `;
+// doorkijkgat: wat tussen de camera en de speler staat, lost op
+export const CUT = 'if(uCut>.01&&vW.y>uCutY){ vec3 ca=uPlayer+vec3(0.,1.,0.),cd=normalize(cameraPosition-ca),cw=vW-ca; float ct=dot(cw,cd),cr=length(cw-cd*ct); if(ct>0.&&cr<uCut&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>smoothstep(uCut*.90,uCut,cr)*.98+.02)discard; }';
 const SNOW = k => `if(uSnow>.01){ vec3 nw=normalize((vec4(normal,0.)*viewMatrix).xyz); float sk=(${k})*uSnow*smoothstep(.45,.80,nw.y+(vn(vW.xz*3.1)-.5)*.3); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.78,.84)*(.92+.12*vn(vW.xz*1.3)),sk); roughnessFactor=mix(roughnessFactor,.82,sk); }`;
-export function patch(mat, { vHead = '', vBegin = '', vNormal = '', vEnd = '', fHead = '', fColor = '', fRough = '', fNormal = '', fEmis = '', fEnd = '', uniforms = {}, key = '', envK, snow = '1.' }) {
+export function patch(mat, { vHead = '', vBegin = '', vNormal = '', vEnd = '', fHead = '', fColor = '', fRough = '', fNormal = '', fEmis = '', fEnd = '', uniforms = {}, key = '', envK, snow = '1.', cut = true }) {
   if (G.csm) G.csm.setupMaterial(mat); const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (s, r) => { prev?.(s, r); Object.assign(s.uniforms, U, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${COMMON}\nvarying vec3 vW;\n${vHead}`).replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${vNormal}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${vBegin}`)
       .replace('#include <project_vertex>', `#ifdef USE_INSTANCING\n vW=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;\n#else\n vW=(modelMatrix*vec4(transformed,1.)).xyz;\n#endif\n#include <project_vertex>`).replace('#include <fog_vertex>', `#include <fog_vertex>\n${vEnd}`);
-    s.fragmentShader = (envK ? `#define ENVK (${envK})\n` : '') + s.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON}\nvarying vec3 vW;\n${fHead}`).replace('#include <map_fragment>', `#include <map_fragment>\n${fColor}`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${fRough}`)
+    s.fragmentShader = (envK ? `#define ENVK (${envK})\n` : '') + s.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON}\nvarying vec3 vW;\n${fHead}`).replace('#include <map_fragment>', `#include <map_fragment>\n${cut ? CUT : ''}\n${fColor}`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${fRough}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${fNormal}\n${snow === '0.' ? '' : SNOW(snow)}`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${fEmis}`).replace('#include <opaque_fragment>', `${fEnd}\n#include <opaque_fragment>`); };
   mat.customProgramCacheKey = () => key || mat.uuid; return mat;
 }

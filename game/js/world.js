@@ -4,7 +4,7 @@ const LAY = ['asphalt', 'klinker', 'tegel', 'plein', 'bodem', 'grind', 'ballast'
 const Z_UP = new T.Matrix4().makeRotationX(-Math.PI / 2);
 const TB = /* glsl */`uniform mediump sampler2DArray tA; uniform mediump sampler2DArray tN;
 vec3 gN; float gR;
-void lay(float l,vec2 uv,out vec3 a,out vec3 n,out float r){a=texture(tA,vec3(uv,l)).rgb;vec3 q=texture(tN,vec3(uv,l)).rgb;n=vec3(q.xy*2.-1.,0.);n.z=sqrt(max(.05,1.-dot(n.xy,n.xy)));r=q.z;}
+void lay(float l,vec2 uv,out vec3 a,out vec3 n,out float r){float lb=uIso*3.2+uTop*.9; a=texture(tA,vec3(uv,l),lb).rgb;vec3 q=texture(tN,vec3(uv,l),lb).rgb;n=vec3(q.xy*2.-1.,0.);n.z=sqrt(max(.05,1.-dot(n.xy,n.xy)));r=q.z;}
 float lum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
 float wetness(){return uWet;} `;
 function chunkMesh(ox, oy, geo, mat, bs) { const m = new T.Mesh(geo, mat); m.matrixAutoUpdate = false; m.matrix.makeTranslation(ox, 0, -oy).multiply(Z_UP).multiply(new T.Matrix4().makeScale(.01, .01, .01)); m.matrixWorldNeedsUpdate = true; geo.boundingSphere = bs; return m; }
@@ -27,7 +27,7 @@ async function groundMesh(scene, uni) {
     fHead: `flat in vec4 vC; flat in float vAng; varying vec3 vGN; uniform sampler2D uOrtho; ${TB}
 const float GL[28]=${f(gLay)}; const float GS[28]=${f(gSc)}; float gPud,gSn;`,
     fColor: /* glsl */`{ int c=int(vC.a+.5); float lyr=GL[c],sc=GS[c]; vec2 p=vW.xz; if(abs(vGN.y)<.5){ p=vec2(dot(vW.xz,vec2(-vGN.z,vGN.x)),vW.y); }
- vec3 tint=pow(vC.rgb,vec3(2.2)); vec2 ouv=(vW.xz+1200.)/2400.; vec3 og=texture2D(uOrtho,ouv).rgb; float dist=length(vW-cameraPosition); gPud=0.;
+ vec3 tint=pow(vC.rgb,vec3(2.2)); vec2 ouv=(vW.xz+1200.)/2400.; vec3 og=texture2D(uOrtho,ouv).rgb; float dist=length(vW-uCam)+uIso*55.; gPud=0.;
  float ca=cos(vAng),sa=sin(vAng); vec2 q=mat2(ca,sa,-sa,ca)*vec2(p.x,-p.y); vec3 a,n; float r; float veg=0.; gSn=1.;
  if(c==13){ // erf: tuinen, groen of tegels volgens de luchtfoto
    float gr=og.g-max(og.r,og.b)*.98+(.5-fbm(vW.xz*.9))*.035; veg=smoothstep(.0,.022,gr); vec3 a2,n2; float r2; lay(2.,q/1.8,a,n,r); lay(7.,p/2.6,a2,n2,r2); float l=clamp(lum(og)*1.5+.06,.10,.42); tint=mix(vec3(l),mix(vec3(l),og/max(lum(og),.02)*l,.6),.8); a=mix(a/.23*tint,a2*vec3(.62,.72,.42),veg); n=normalize(mix(n,n2,veg)); r=mix(r,r2,veg); }
@@ -108,7 +108,7 @@ vec3 room(vec3 rd,vec2 p,vec2 sz,float id,out float lit){ // kijk een kamer in
 void facade(inout vec3 col){
  vec3 N=normalize(vGN); vec3 V=normalize(cameraPosition-vW); if(dot(N,V)<0.)N=-N; vec3 Up=vec3(0,1,0),Tg=normalize(cross(Up,N)); 
  float u=vU.x/100.,v=vU.y/100.-1.,W=vU.z/100.,H=vU.w/100.; int s=int(vS.x+.5); float fl=vS.y,sd=vS.z,bk=vS.w; float side=mod(fl,4.); bool top=mod(floor(fl/8.),2.)>.5,gable=mod(floor(fl/16.),2.)>.5;
- Sty S=sty(s); float hb=h11(bk*1.37+.3),hs=h11(sd*2.31+.7); float dist=length(vW-cameraPosition); float px=max(fwidth(u),fwidth(v))+1e-4;
+ Sty S=sty(s); float hb=h11(bk*1.37+.3),hs=h11(sd*2.31+.7); float dist=length(vW-uCam)+uIso*55.; float px=max(fwidth(u),fwidth(v))+1e-4;
  vec3 rd=-vec3(dot(V,Tg),dot(V,Up),-dot(V,N)); rd.z=max(rd.z,.02); // z = naar binnen
  // --- wandmateriaal
  float wl=S.wall; vec3 wc=brickCol(hb,vY,s); vec2 wuv; vec2 bs=vec2(1.76,.96);
@@ -167,7 +167,7 @@ void facade(inout vec3 col){
  col*=mix(.80,1.,smoothstep(0.,.55,H-v)); // schaduwrand onder overstek
  if(s<=3&&abs(u-.07)<.045&&!top&&side<2.5&&v>0.){col=vec3(.30);gR=.45;nt=normalize(vec3((u-.07)*16.,0,1));} // regenpijp
  gR=mix(gR,gR*.72,uWet*.5); col*=mix(1.,.80,uWet); gNw=normalize(Tg*nt.x+Up*nt.y+N*max(nt.z,.2)); }
-void roof(inout vec3 col){ vec2 uv=vU.xy/65535.; vec3 p=vU.z<.5?texture2D(uR0,uv).rgb:texture2D(uR1,uv).rgb; vec3 N=normalize(vGN); if(N.y<0.)N=-N; float dist=length(vW-cameraPosition); vec3 a,n; float r; col=p*.78; int s=int(vS.x+.5);
+void roof(inout vec3 col){ vec2 uv=vU.xy/65535.; vec3 p=vU.z<.5?texture2D(uR0,uv).rgb:texture2D(uR1,uv).rgb; vec3 N=normalize(vGN); if(N.y<0.)N=-N; float dist=length(vW-uCam)+uIso*55.; vec3 a,n; float r; col=p*.78; int s=int(vS.x+.5);
  if(vK>1.5){ vec2 h=normalize(vec2(N.x,N.z)+1e-5); vec3 Tg=vec3(-h.y,0.,h.x),D=normalize(cross(N,Tg)); if(D.y>0.)D=-D; vec2 q=vec2(dot(vW,Tg),dot(vW,D)); lay(12.,q/vec2(1.2,1.36),a,n,r); float pan=smoothstep(.55,.35,lum(p))*smoothstep(90.,14.,dist); float blue=step(p.r*1.25,p.b)*step(lum(p),.12); col*=mix(1.,lum(a)/.21,pan*(1.-blue)); n.xy*=pan*.9*(1.-blue); gR=mix(r,.18,blue); gNw=normalize(Tg*n.x-D*n.y+N*n.z); }
  else { lay(13.,vW.xz/2.,a,n,r); float k=smoothstep(110.,10.,dist); float blue=step(p.r*1.2,p.b)*step(lum(p),.10); col*=mix(1.,lum(a)/.2,k*(1.-blue)); n.xy*=k*(1.-blue)*.8; gR=mix(r,.15,blue); gNw=normalize(vec3(n.x,1.,-n.y)*vec3(1,1.,1)); }
  col*=mix(1.,.68,uWet); gR=mix(gR,gR*.5,uWet); }
