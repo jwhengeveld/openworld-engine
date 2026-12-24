@@ -22,13 +22,13 @@ export async function buildWorld(scene) {
 const gLay = [2, 0, 1, 0, 1, 2, 0, 1, 1, 2, 7, 4, 4, 2, 3, 0, 5, 5, 8, 6, 2, 8, 0, 7, 8, 8, 0, 8], gSc = [1.8, 3, 1.6, 3, 1.6, 1.8, 3, 1.6, 1.6, 1.8, 2.6, 2, 2, 1.8, 2.4, 3, 2.2, 2, 2, 1.6, 1.8, 2, 3, 2.6, 2, 2, 3, 2.4];
 async function groundMesh(scene, uni) {
   const buf = await bin('ground'), [H, o0] = split(buf); const f = a => `float[28](${a.map(x => x.toFixed(2)).join()})`;
-  const mat = patch(new T.MeshStandardMaterial({ roughness: 1, metalness: 0, polygonOffset: false }), { key: 'ground', uniforms: uni,
+  const mat = patch(new T.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .6 }), { key: 'ground', snow: 'gSn', envK: 'mix(.30,1.,uWet)', uniforms: uni,
     vHead: 'attribute vec4 aC; attribute float aAng; flat out vec4 vC; flat out float vAng; varying vec3 vGN;', vBegin: 'vC=vec4(aC.rgb/255.,aC.a); vAng=aAng*3.14159265/127.;', vNormal: 'vGN=normalize(mat3(modelMatrix)*normal);',
     fHead: `flat in vec4 vC; flat in float vAng; varying vec3 vGN; uniform sampler2D uOrtho; ${TB}
-const float GL[28]=${f(gLay)}; const float GS[28]=${f(gSc)}; float gPud;`,
+const float GL[28]=${f(gLay)}; const float GS[28]=${f(gSc)}; float gPud,gSn;`,
     fColor: /* glsl */`{ int c=int(vC.a+.5); float lyr=GL[c],sc=GS[c]; vec2 p=vW.xz; if(abs(vGN.y)<.5){ p=vec2(dot(vW.xz,vec2(-vGN.z,vGN.x)),vW.y); }
  vec3 tint=pow(vC.rgb,vec3(2.2)); vec2 ouv=(vW.xz+1200.)/2400.; vec3 og=texture2D(uOrtho,ouv).rgb; float dist=length(vW-cameraPosition); gPud=0.;
- float ca=cos(vAng),sa=sin(vAng); vec2 q=mat2(ca,sa,-sa,ca)*vec2(p.x,-p.y); vec3 a,n; float r; float veg=0.;
+ float ca=cos(vAng),sa=sin(vAng); vec2 q=mat2(ca,sa,-sa,ca)*vec2(p.x,-p.y); vec3 a,n; float r; float veg=0.; gSn=1.;
  if(c==13){ // erf: tuinen, groen of tegels volgens de luchtfoto
    float gr=og.g-max(og.r,og.b)*.98+(.5-fbm(vW.xz*.9))*.035; veg=smoothstep(.0,.022,gr); vec3 a2,n2; float r2; lay(2.,q/1.8,a,n,r); lay(7.,p/2.6,a2,n2,r2); float l=clamp(lum(og)*1.5+.06,.10,.42); tint=mix(vec3(l),mix(vec3(l),og/max(lum(og),.02)*l,.6),.8); a=mix(a/.23*tint,a2*vec3(.62,.72,.42),veg); n=normalize(mix(n,n2,veg)); r=mix(r,r2,veg); }
  else if(c==10||c==23||c==8||c==0){ lay(c==8?1.:7.,p/2.6,a,n,r); vec3 a2,n2; float r2; lay(7.,p.yx/11.3,a2,n2,r2); float big=fbm(vW.xz*.045); vec3 g=a*(.55+a2.g*2.1); g*=mix(vec3(.62,.70,.40),vec3(.80,.80,.45),smoothstep(.35,.75,big)); vec3 on=tint/max(lum(tint),.02); g*=mix(vec3(1.),clamp(on,vec3(.75),vec3(1.25)),.45); a=c==8?mix(a/.23*tint,g,.5):g; veg=1.; float mud=smoothstep(.70,.80,fbm(vW.xz*.21+9.)); vec3 s,sn; float sr; lay(4.,p/2.,s,sn,sr); a=mix(a,s*.55,mud*.55); }
@@ -44,6 +44,8 @@ const float GL[28]=${f(gLay)}; const float GS[28]=${f(gSc)}; float gPud;`,
    // half waterpas: plassen in de laagtes
    gPud=smoothstep(.56,.72,fbm(vW.xz*.23+4.))*smoothstep(.25,.9,uWet)*step(.9,vGN.y);
  }
+ if(uAut>.01){ vec2 lp=vW.xz*10.,ic=floor(lp),fc=fract(lp)-.5; float h=h21(ic),dn=uAut*smoothstep(.34,.74,fbm(vW.xz*.16+3.))*(veg>.5?.62:c==1||c==3?.16:.36)*step(.9,vGN.y); float an=h*50.; fc-=(h22(ic)-.5)*.4; fc=mat2(cos(an),sin(an),-sin(an),cos(an))*fc; vec3 lc=mix(vec3(.42,.20,.035),vec3(.24,.10,.035),h22(ic+7.).x); float nr=smoothstep(26.,9.,dist); float lf=step(h,dn)*smoothstep(1.,.75,length(fc*vec2(2.6,4.6))); a=mix(a,lc*(.7+.6*h22(ic).y),mix(dn*.55,lf,nr)); if(veg>.5)a*=vec3(1.06,.98,.85); }
+ if(c==1||c==26||c==3||c==22||c==15)gSn=.10+.55*smoothstep(.52,.72,fbm(vW.xz*vec2(.45,.45)+20.)); else if(c==2||c==4||c==6||c==7||c==5||c==14||c==20)gSn=.18+.72*smoothstep(.42,.60,fbm(vW.xz*.5+11.)); if(uSnow>.01&&veg<.5)a*=1.-.3*uSnow;
  float w=uWet*(veg>.5?.35:.85); a*=mix(1.,.56,w*(1.-gPud*.0)); a=mix(a,a*.45,gPud); r=mix(r,r*.42,w); r=mix(r,.03,gPud); n.xy*=mix(1.,.45,w)*(1.-gPud); n.xy*=mix(1.,.25,smoothstep(8.,120.,dist));
  if(gPud>.01&&uWet>.5){ vec2 rp=vW.xz*3.; vec2 ic=floor(rp),fc=fract(rp)-.5; float ph=fract(uTime*1.3+h21(ic)); float d=length(fc-(h22(ic)-.5)*.4); n.xy+=normalize(fc+1e-4)*sin(d*50.-ph*22.)*.10*smoothstep(ph*.5+.05,ph*.5,d)*(1.-ph)*gPud; }
  diffuseColor.rgb=a; gN=normalize(n); gR=clamp(r,.03,1.);
@@ -56,8 +58,8 @@ const float GL[28]=${f(gLay)}; const float GS[28]=${f(gSc)}; float gPud;`,
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 4)); g.setAttribute('normal', new T.BufferAttribute(N, 4, true)); g.setAttribute('aC', new T.BufferAttribute(C, 4)); g.setAttribute('aAng', new T.BufferAttribute(A, 4)); g.setIndex(new T.BufferAttribute(ix, 1));
     const m = chunkMesh(c.ox, c.oy, g, mat, sphere(P, 4)); m.receiveShadow = true; m.castShadow = false; scene.add(m); }
   // onderlaag die kieren vult en het landschap naar de horizon doortrekt
-  const S = 160, R = 1200, g = new T.PlaneGeometry(2 * R, 2 * R, S, S).rotateX(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, terrain(p.getX(i), p.getZ(i)) - .55);
-  const um = patch(new T.MeshStandardMaterial({ roughness: 1 }), { key: 'under', uniforms: { uOrtho: U.uOrtho }, fHead: 'uniform sampler2D uOrtho;', fColor: 'vec2 ou=(vW.xz+1200.)/2400.; vec3 oc=max(abs(vW.x),abs(vW.z))<1199.?texture2D(uOrtho,ou).rgb:vec3(.075,.092,.045)*(.7+.6*fbm(vW.xz*.012)); oc=mix(vec3(dot(oc,vec3(.2,.7,.1))),oc,.55); diffuseColor.rgb=oc*.6;' });
+  const S = 160, R = 1200, g = new T.PlaneGeometry(2 * R, 2 * R, S, S).rotateX(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const X = p.getX(i), Z = p.getZ(i); let m = 1e9; for (let a = -18; a <= 18; a += 4) for (let b = -18; b <= 18; b += 4) m = Math.min(m, terrain(T.MathUtils.clamp(X + a, -1199, 1199), T.MathUtils.clamp(Z + b, -1199, 1199))); p.setY(i, m - .5); }
+  const um = patch(new T.MeshStandardMaterial({ roughness: 1 }), { key: 'under', envK: '.2', uniforms: { uOrtho: U.uOrtho }, fHead: 'uniform sampler2D uOrtho;', fColor: 'vec2 ou=(vW.xz+1200.)/2400.; vec3 oc=max(abs(vW.x),abs(vW.z))<1199.?texture2D(uOrtho,ou).rgb:vec3(.075,.092,.045)*(.7+.6*fbm(vW.xz*.012)); oc=mix(vec3(dot(oc,vec3(.2,.7,.1))),oc,.55); diffuseColor.rgb=oc*.6;' });
   const under = new T.Mesh(g, um); under.receiveShadow = true; scene.add(under); const far = new T.Mesh(new T.RingGeometry(1150, 6000, 64, 1).rotateX(-Math.PI / 2), um); far.position.y = -.9; scene.add(far);
 }
 
@@ -65,7 +67,7 @@ const float GL[28]=${f(gLay)}; const float GS[28]=${f(gSc)}; float gPud;`,
 async function water(scene) {
   const b = await bin('water'), d = new DataView(b), nv = d.getUint32(0, true), ni = d.getUint32(4, true), p = new Float32Array(b, 8, nv * 3), ix = new Uint32Array(b.slice(8 + nv * 12)); const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3); for (let i = 0; i < nv; i++) { P[i * 3] = p[i * 3]; P[i * 3 + 1] = p[i * 3 + 2]; P[i * 3 + 2] = -p[i * 3 + 1]; N[i * 3 + 1] = 1; }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setIndex(new T.BufferAttribute(ix, 1));
-  const m = patch(new T.MeshPhysicalMaterial({ color: 0x1c2a20, roughness: .09, metalness: 0, ior: 1.33, envMapIntensity: .85 }), { key: 'water', fHead: /* glsl */`vec2 wg(vec2 p,float s){float e=.06;float a=fbm(p),b=fbm(p+vec2(e,0)),c=fbm(p+vec2(0,e));return vec2(a-b,a-c)/e*s;}`,
+  const m = patch(new T.MeshPhysicalMaterial({ color: 0x1c2a20, roughness: .09, metalness: 0, ior: 1.33, envMapIntensity: .85 }), { key: 'water', snow: '0.', envK: '.62', fHead: /* glsl */`vec2 wg(vec2 p,float s){float e=.06;float a=fbm(p),b=fbm(p+vec2(e,0)),c=fbm(p+vec2(0,e));return vec2(a-b,a-c)/e*s;}`,
     fColor: 'float mud=fbm(vW.xz*.03); diffuseColor.rgb=mix(vec3(.012,.022,.014),vec3(.030,.036,.020),mud);',
     fNormal: /* glsl */`{ float d=length(vW-cameraPosition); float t=uTime; vec2 p=vW.xz; vec2 q=wg(p*.55+vec2(t*.16,t*.07),.040)*mix(1.,.25,smoothstep(40.,260.,d))+wg(p*1.7+vec2(-t*.24,t*.29),.028)*smoothstep(90.,15.,d)+wg(p*5.+vec2(t*.5,-t*.4),.014)*smoothstep(35.,6.,d); q*=mix(.35,1.3,uWind); 
  if(uWet>.6){vec2 rp=p*2.2,ic=floor(rp),fc=fract(rp)-.5;float ph=fract(uTime*1.1+h21(ic));float dd=length(fc);q+=normalize(fc+1e-4)*sin(dd*46.-ph*20.)*.13*smoothstep(ph*.5+.04,ph*.5,dd)*(1.-ph);} normal=normalize((viewMatrix*vec4(normalize(vec3(q.x,1.,q.y)),0.)).xyz); }`,
@@ -76,7 +78,7 @@ async function water(scene) {
 // ================= PANDEN
 async function buildings(scene, uni) {
   const [buf, r0, r1] = await Promise.all([bin('buildings'), texture('data/roofs0.jpg', { clamp: true, max: G.mobile ? 2048 : 4096 }), texture('data/roofs1.jpg', { clamp: true, max: G.mobile ? 2048 : 4096 })]); const [H, o0] = split(buf);
-  const mat = patch(new T.MeshStandardMaterial({ roughness: 1, metalness: 0, side: T.DoubleSide }), { key: 'bld', uniforms: { ...uni, uR0: { value: r0 }, uR1: { value: r1 } },
+  const mat = patch(new T.MeshStandardMaterial({ roughness: 1, metalness: 0, side: T.DoubleSide }), { key: 'bld', envK: '(gR<.12?1.:.45)', uniforms: { ...uni, uR0: { value: r0 }, uR1: { value: r1 } },
     vHead: 'attribute vec4 aU; attribute vec4 aS; attribute vec2 aT; attribute float aK; attribute float aY; varying vec4 vU; varying vec2 vT; flat out vec4 vS; flat out float vK; flat out float vY; varying vec3 vGN;', vNormal: 'vGN=normalize(mat3(modelMatrix)*normal);', vBegin: 'vU=aU;vS=aS;vT=aT/100.;vK=aK;vY=aY;',
     fHead: `varying vec4 vU; varying vec2 vT; flat in vec4 vS; flat in float vK; flat in float vY; varying vec3 vGN; uniform sampler2D uR0,uR1; ${TB} vec3 gEm; vec3 gNw; float gMet; ${FACADE}`,
     fColor: 'gEm=vec3(0.);gMet=0.; if(vK<.5) facade(diffuseColor.rgb); else roof(diffuseColor.rgb);', fRough: 'roughnessFactor=gR;', fNormal: 'normal=normalize((viewMatrix*vec4(gNw,0.)).xyz);',
@@ -160,7 +162,7 @@ void facade(inout vec3 col){
  if(s==4&&side<1.5&&side>.5&&v<nF*S.fh&&fi>.5){ // galerij/balkon: hekwerk en schaduw van de plaat
    if(vf<1.05&&vf>.06){ float bar=step(.45,fract(u/.11)); vec3 pc=hb<.33?vec3(.10,.20,.30):hb<.66?vec3(.42,.40,.36):vec3(.30,.12,.07); if(hb<.5){col=mix(col,pc,.9);gR=.5;gEm*=.1;} else if(bar>.5||vf>.98){col=vec3(.22);gR=.4;gEm*=.2;} } if(vf>S.fh-.42)col*=.42; }
  if(s==5&&side<1.5&&fi>.5&&v<nF*S.fh&&mod(ci,2.)<.5){ if(vf<1.05&&vf>.05){ float bar=step(.5,fract(u/.1)); if(bar>.5||vf>1.){col=vec3(.03);gR=.35;gEm*=.25;} } if(vf<.05)col=vec3(.4); }
- if(s==7&&v>3.25&&v<3.95&&side>.5&&W>3.){ vec3 sg=h11(ci+sd*3.)<.25?vec3(.45,.03,.03):h11(ci+sd*3.)<.5?vec3(.02,.10,.30):h11(ci+sd*3.)<.75?vec3(.03):vec3(.55); col=sg; gR=.35; nt=vec3(0,0,1); gEm+=sg*uNight*1.6; }
+ if(s==7&&v>3.25&&v<3.95&&side>.5&&W>3.){ vec3 sg=mix(vec3(.10,.105,.11),vec3(.30,.29,.27),h11(sd*3.)); col=sg; gR=.35; nt=vec3(0,0,1); gEm+=sg*uNight*.12; }
  if(s!=9&&v>H-.16&&v<H+.02&&!gable&&W>1.&&!top){ col=s<=3?vec3(.52,.51,.48):vec3(.20,.20,.21); gR=.5; nt=vec3(0,0,1);} // goot / daktrim
  col*=mix(.80,1.,smoothstep(0.,.55,H-v)); // schaduwrand onder overstek
  if(s<=3&&abs(u-.07)<.045&&!top&&side<2.5&&v>0.){col=vec3(.30);gR=.45;nt=normalize(vec3((u-.07)*16.,0,1));} // regenpijp

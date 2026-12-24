@@ -6,5 +6,5 @@ const b=await chromium.launch(); const p=await b.newPage(); p.on('console',m=>co
 const parts=[],idx=[];let off=0;const add=x=>{const u=Buffer.from(x,'base64');parts.push(u);const o=off;off+=u.length;return o};
 for(const t of r.out)idx.push({name:t.name,H:t.H,rad:t.rad,lc:t.leafColor,bc:t.barkColor,m:t.m.map(m=>({nv:m.nv,ni:m.ni,p:add(m.p),n:add(m.n),u:add(m.u),i:add(m.i)}))});
 let h=Buffer.from(JSON.stringify(idx));h=Buffer.concat([h,Buffer.alloc((4-h.length%4)%4,32)]);const l=Buffer.alloc(4);l.writeUInt32LE(h.length);const z=zlib.gzipSync(Buffer.concat([l,h,...parts]),{level:9});fs.writeFileSync(OUT+'/data/treegeo.bin',z);
-const du=(n,s)=>fs.writeFileSync(`${OUT}/tex/${n}`,Buffer.from(s.split(',')[1],'base64'));du('imp.png',r.atlas);du('imp_n.jpg',r.natlas);for(const k in r.tx)du(k+(k.startsWith('leaf')?'.png':'.jpg'),r.tx[k]);
+const du=(n,s)=>fs.writeFileSync(`${OUT}/tex/${n}`,Buffer.from(s.split(',')[1],'base64'));du('imp.png',r.atlas);du('imp_n.jpg',r.natlas);du('imp_kaal.png',r.batlas);for(const k in r.tx)du(k+(k.startsWith('leaf')?'.png':'.jpg'),r.tx[k]);
 console.log('treegeo',z.length,idx.map(t=>[t.name,t.H.toFixed(1),t.rad.toFixed(1),t.m.map(m=>m.ni/3)].join(' ')).join(' | '),Object.keys(r.tx).join());await b.close();srv.close();

@@ -81,7 +81,7 @@ if __name__=='__main__':
     for i,k in enumerate(K):
         b=B[k]; m=b['m']; t=b[1].copy(); t[:,:,2]-=off; g=foot[i]; c=np.array([g.centroid.x,g.centroid.y]); z0=float(min(m['rf_h_ground'] if m['rf_h_ground']<50 else t[:,:,2].min(),t[:,:,2].min()+.3)); h=float(zmax[i]-z0)
         if h<1.6: continue
-        sid,yr=style(m,g.area,h,ov.get(i,(None,))[0],c,nad[i]); nm=((ov.get(i,({},))[0] or {}).get('names') or {}).get('primary')
+        sid,yr=style(m,g.area,h,ov.get(i,(None,))[0],c,nad[i]); sid=0 if 0<yr<1925 and sid in(4,5,6,11) else sid; nm=((ov.get(i,({},))[0] or {}).get('names') or {}).get('primary')
         if g.contains(shapely.Point(0,0)) or g.distance(shapely.Point(-4,4))<4 and g.area>800: sid=S['stadhuis']
         if nm and g.area>150: named[nm].append((round(c[0]),round(c[1]),round(g.area),round(h),STY[sid]))
         if sid in(S['rij70'],S['rij90'],S['modern'],S['oud'],S['kantoor']) and shopn[i]>=3 and np.hypot(*c)<420: sid=S['winkel']

@@ -8,7 +8,7 @@ const img=t=>{const i=t.image,k=document.createElement('canvas');k.width=k.heigh
 const nmb=[[1,.8],[1,.8],[1,.8],[1,.8],[1.6,.9],[2.4,.7]];
 // kroonvulling per soort: aantal trossen, trosmaat, spreiding, verticale rek
 const CR=[[2700,.105,.055,1],[2500,.10,.06,1],[1900,.085,.06,1.25],[1500,.125,.07,1]];
-window.run=async()=>{const out=[];const AC=document.createElement('canvas');AC.width=Q*V;AC.height=Q*SP.length;const NC=AC.cloneNode();const a2=AC.getContext('2d'),n2=NC.getContext('2d');const tx={};
+window.run=async()=>{const out=[];const AC=document.createElement('canvas');AC.width=Q*V;AC.height=Q*SP.length;const NC=AC.cloneNode();const BC=AC.cloneNode();const a2=AC.getContext('2d'),n2=NC.getContext('2d'),b2=BC.getContext('2d');const tx={};
  for(let s=0;s<SP.length;s++){const t=new Tree();t.loadPreset(SP[s][0]);t.options.seed=SP[s][1]*1000;const o=t.options;for(const k in o.branch.sections)o.branch.sections[k]=Math.max(2,Math.round(o.branch.sections[k]*.5));for(const k in o.branch.segments)o.branch.segments[k]=Math.max(3,Math.round(o.branch.segments[k]*.6));
   const L=o.leaves; if(L.type=='aspen')L.type='ash'; L.billboard='single'; const w=nmb[s]; L.count=Math.round(L.count*w[0]); L.size*=w[1]; L.start=Math.min(L.start,.12);
   t.generate(); await new Promise(r=>setTimeout(r,1500)); const g=[t.branchesMesh.geometry,t.leavesMesh.geometry];
@@ -20,8 +20,8 @@ window.run=async()=>{const out=[];const AC=document.createElement('canvas');AC.w
   // impostors: 8 richtingen, albedo + normaal
   const sc=new T.Scene();const lA=new T.ShaderMaterial({side:2,uniforms:{m:{value:lt},H:{value:H},R:{value:rad}},vertexShader:'varying vec2 u;varying vec3 q;void main(){u=uv;q=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 u;varying vec3 q;uniform sampler2D m;uniform float H,R;void main(){vec4 t=texture2D(m,u);if(t.a<.45)discard;float d=clamp(length(vec3(q.xz/R,(q.y/H-.62)*1.7)),0.,1.);gl_FragColor=vec4(t.rgb*mix(.45,1.05,d),1.);\n#include <colorspace_fragment>\n}'}),bA=new T.MeshBasicMaterial({map:bt,color:0x9a8f80});const NM=(map)=>new T.ShaderMaterial({side:2,uniforms:{m:{value:map}},vertexShader:'varying vec3 n;varying vec2 u;uniform float H;void main(){u=uv;n=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 n;varying vec2 u;uniform sampler2D m;void main(){${map?'if(texture2D(m,u).a<.45)discard;':''}vec3 q=normalize(n);if(q.z<0.)q=-q;gl_FragColor=vec4(q*.5+.5,1.);}`});
   const mb=new T.Mesh(g[0],bA),ml=new T.Mesh(g[1],lA);sc.add(mb,ml);const cam=new T.OrthographicCamera(-rad,rad,H,0,.1,rad*8);R.setSize(Q*2,Q*2,false);
-  for(let v=0;v<V;v++){const a=v/V*Math.PI*2;cam.position.set(Math.sin(a)*rad*4,0,Math.cos(a)*rad*4);cam.lookAt(0,0,0);cam.updateMatrixWorld();mb.material=bA;ml.material=lA;R.setClearColor(0,0);R.outputColorSpace=T.SRGBColorSpace;R.render(sc,cam);a2.drawImage(c,v*Q,s*Q,Q,Q);mb.material=NM(null);ml.material=NM(lt);R.setClearColor(0x8080ff,1);R.render(sc,cam);n2.drawImage(c,v*Q,s*Q,Q,Q)}}
+  for(let v=0;v<V;v++){const a=v/V*Math.PI*2;cam.position.set(Math.sin(a)*rad*4,0,Math.cos(a)*rad*4);cam.lookAt(0,0,0);cam.updateMatrixWorld();mb.material=bA;ml.material=lA;R.setClearColor(0,0);R.outputColorSpace=T.SRGBColorSpace;R.render(sc,cam);a2.drawImage(c,v*Q,s*Q,Q,Q);ml.visible=s==4;R.render(sc,cam);b2.drawImage(c,v*Q,s*Q,Q,Q);ml.visible=true;mb.material=NM(null);ml.material=NM(lt);R.setClearColor(0x8080ff,1);R.render(sc,cam);n2.drawImage(c,v*Q,s*Q,Q,Q)}}
  // kleur uitsmeren in transparante pixels tegen donkere randen
- const d=a2.getImageData(0,0,AC.width,AC.height),p=d.data;return {out,atlas:AC.toDataURL('image/png'),natlas:NC.toDataURL('image/jpeg',.9),tx}};
+ const d=a2.getImageData(0,0,AC.width,AC.height),p=d.data;return {out,atlas:AC.toDataURL('image/png'),batlas:BC.toDataURL('image/png'),natlas:NC.toDataURL('image/jpeg',.9),tx}};
 window.ready=1;
 </script>
