@@ -1,5 +1,5 @@
 import requests,sys,os,concurrent.futures as cf,time
-D=os.path.dirname(os.path.abspath(__file__))+'/data/'
+D=(os.environ.get('NG_DATA') or os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','work','data'))+'/'
 CX,CY=134253,448872
 def get(u,fn):
     for k in range(5):

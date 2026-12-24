@@ -1,6 +1,6 @@
 import requests,math,json,os,concurrent.futures as cf
 from urllib.parse import urljoin
-D=os.path.dirname(os.path.abspath(__file__))+'/data/t3d/'
+D=(os.environ.get('NG_DATA') or os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','work','data'))+'/t3d/'
 W,S,E,N=[math.radians(v) for v in(5.0695,52.0185,5.1003,52.0371)]
 s=requests.Session(); out=[]
 def walk(t,base,m):

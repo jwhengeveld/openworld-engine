@@ -15,6 +15,7 @@ for p,q in sorted(zip(P,g),key=lambda a:-(a[0]['confidence'])):
         if re.search(r,low): k=kk; break
     if not k: continue
     n=re.sub(r'\s*[-|(,].*$','',n) if len(n)>16 else n; n=re.sub(r'\s+(nieuwegein|city ?plaza|nederland|cityplaza)\b.*$','',n,flags=re.I).strip() or n
+    n={'hema':'HEMA','c&a':'C&A','h&m':'H&M','etos':'Etos'}.get(n.lower(),n)
     if len(n)>26: continue
     key=re.sub(r'\W','',n.lower())
     if any(key[:7]==a[:7] and q.distance(b)<90 for a,b in seen): continue
@@ -38,7 +39,7 @@ for i in np.nonzero(ok)[0]:
     for j in range(k): c=a[i]+d[i]*L[i]*(j+.5)/k; SL.append((*c,*n[i],w,gz_[i],st[i],out[i] in(5,6,9,14,15)))
 SL=np.array(SL); used=np.zeros(len(SL),bool); print('plekken',len(SL)); R=[]
 for nme,k,q,cf in C:
-    dd=np.hypot(SL[:,0]-q.x,SL[:,1]-q.y)+used*1e4+(SL[:,7]==0)*8+(SL[:,6]==0)*(0 if cf>.9 else 1e4)+((SL[:,6]==4)|(SL[:,6]==6))*6; j=int(np.argmin(dd))
+    dd=np.hypot(SL[:,0]-q.x,SL[:,1]-q.y)+used*1e4+(SL[:,7]==0)*25+(SL[:,6]==0)*(0 if cf>.9 else 1e4)+((SL[:,6]==4)|(SL[:,6]==6))*6; j=int(np.argmin(dd))
     if dd[j]>42: continue
     used|=np.hypot(SL[:,0]-SL[j,0],SL[:,1]-SL[j,1])<1; c=next((v for kk,v in COL.items() if kk in nme.lower()),None); R.append([nme,k,*[round(float(z),2) for z in SL[j,:6]],*(c or ())])
 json.dump(R,open(f'{OUT}/shops.json','w'),ensure_ascii=False,separators=(',',':')); import collections; print(len(R),collections.Counter(r[1] for r in R)); print([r[0] for r in R][:200])

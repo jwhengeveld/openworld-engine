@@ -146,7 +146,7 @@ void facade(inout vec3 col){
     float ed=min(min(g.x,ww-g.x),min(g.y,wh-g.y)); float fr=1.-smoothstep(fw-ax,fw+ax,min(ed,mu));
     float lit; vec2 rs=vec2(max(cw,2.6),2.6); vec3 rm=room(rd,vec2(g.x+(rs.x-ww)*.5,min(g.y+sl,2.5)),rs,cid+.5,lit); 
     float cur=h11(cid*1.9); vec3 day=(uAmb*.55+uSunCol*.05)*.32; float drap=0.; if(s<=5&&s!=0||s==0){ float cwid=cur<.35?.16:cur<.55?.32:.0; drap=(step(g.x/ww,cwid)+step(1.-cwid,g.x/ww)); drap=min(drap,1.); if(cur>.86)drap=step(.45,g.y/wh); }
-    vec3 cc=mix(vec3(.62,.60,.55),vec3(h11(cid*3.),h11(cid*5.),h11(cid*6.))*.5+.12,step(.6,h11(cid*8.)))*(.72+.28*sin(g.x*62.)); rm=mix(rm,cc,drap); 
+    vec3 cc=mix(vec3(.62,.60,.55),mix(vec3(.10+.42*h11(cid*3.)),vec3(h11(cid*3.),h11(cid*5.)*.85,h11(cid*6.)*.75)*.45+.08,.38),step(.6,h11(cid*8.)))*(.72+.28*sin(g.x*62.)); rm=mix(rm,cc,drap); 
     float on=lit*smoothstep(.25,.7,uNight+h11(cid*4.4)*.35-.12); if(s==7&&fi<.5){on=max(on,max(.10,smoothstep(.01,.30,uNight))*.9);rm=mix(rm,rm*1.6,.6);} if(s==11||s==6)on*=.8; vec3 lc=mix(vec3(1.,.70,.40),vec3(1.,.90,.74),h11(cid*6.1));
     vec3 ins=rm*day+rm*lc*on*(drap>.5?.55:1.15); wcCol=vec3(.006,.008,.009); wr=.035+.02*hc; wn=normalize(vec3((vn(g*1.4+cid)-.5)*.035,(vn(g*1.4+cid+31.)-.5)*.035,1.));
     if(s==10){ // Stadshuis: gezeefdrukt driehoekspatroon in blauw en grijs op het buitenglas

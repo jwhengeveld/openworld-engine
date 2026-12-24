@@ -12,7 +12,6 @@ O=np.zeros((4800,4800,3),np.uint8)
 for i in range(-3,3):
     for j in range(-3,3): O[(2-j)*800:(2-j)*800+800,(i+3)*800:(i+3)*800+800]=np.asarray(Image.open(f'{D}/ortho/o_{i}_{j}.jpg').convert('RGB').resize((800,800),Image.LANCZOS))
 Image.fromarray(O).resize((4096,4096),Image.LANCZOS).save(f'{OUT}/ortho.jpg',quality=72,progressive=True,optimize=True)
-Image.fromarray(O).resize((1200,1200),Image.LANCZOS).save(f'{OUT}/map.jpg',quality=80)
 # --- bomen
 veg=np.where(ndi.binary_dilation(bld>0,iterations=2),0,ndsm); veg[~np.isnan(deck)]=0
 _,g=bgt('vegetatieobject_punt'); T=coords(g); r,c=px(*T.T); mx=ndi.maximum_filter(veg,9); H=mx[r,c]; new=H<2.2; H=np.where(new,rng.uniform(4.5,7,len(H)),H); H=np.clip(H,3.5,31)

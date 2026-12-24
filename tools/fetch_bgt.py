@@ -1,5 +1,5 @@
 import requests,json,concurrent.futures as cf,sys,time,os
-D=os.path.dirname(os.path.abspath(__file__))+'/data/bgt/'
+D=(os.environ.get('NG_DATA') or os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','work','data'))+'/bgt/'
 cols="pand begroeidterreindeel bord gebouwinstallatie kast kunstwerkdeel_lijn kunstwerkdeel_vlak mast onbegroeidterreindeel ondersteunendwaterdeel ondersteunendwegdeel openbareruimtelabel overbruggingsdeel overigbouwwerk overigescheiding paal put scheiding_lijn scheiding_vlak spoor straatmeubilair tunneldeel vegetatieobject_lijn vegetatieobject_punt vegetatieobject_vlak waterdeel wegdeel weginrichtingselement_lijn weginrichtingselement_vlak weginrichtingselement_punt".split()
 def cell(a):
     c,b=a; out=[]; u=f"https://api.pdok.nl/kadaster/bgt/ogc/v1/collections/{c}/items"; p=dict(f='json',limit=1000,bbox=','.join(map(str,b)))
