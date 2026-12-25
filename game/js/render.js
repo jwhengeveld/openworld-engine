@@ -3,7 +3,7 @@ import * as T from 'three'; import * as S from 'three/tsl'; import { CSMShadowNo
 export const QUALITY = { laag: { px: .75, sh: 1024, cas: 2, far: 140, ao: 0, bloom: 0, taa: 0, near: 28, grass: 0 }, middel: { px: 1, sh: 2048, cas: 3, far: 260, ao: 1, bloom: 1, taa: 1, near: 45, grass: 1 }, hoog: { px: 1.5, sh: 2048, cas: 4, far: 420, ao: 2, bloom: 1, taa: 1, near: 62, grass: 1 } };
 export async function buildRenderer(canvas, qn, gl) {
   const q = QUALITY[qn], r = new T.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance', forceWebGL: !!gl, stencil: false }); await r.init(); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.toneMapping = T.NoToneMapping; G.gpu = !!r.backend.isWebGPUBackend; G.aniso = r.getMaxAnisotropy?.() || 8;
-  const scene = new T.Scene(), cam = new T.PerspectiveCamera(62, 1, .12, 6500); G.q = q; G.qn = qn; U.uNear.value = q.near;
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(62, 1, .12, 6500); G.q = q; G.qn = qn; G.kA = .56 * Math.PI; U.uNear.value = q.near;
   const zon = new T.DirectionalLight(0xffffff, 3), kl = S.uniform(new T.Color()).setGroup(S.renderGroup); zon.castShadow = true; zon.shadow.mapSize.set(q.sh, q.sh); zon.shadow.camera.near = 1; zon.shadow.camera.far = 1400; zon.shadow.bias = -.00006; zon.shadow.normalBias = .035; zon.shadow.radius = 1.6; scene.add(zon, zon.target);
   zon.colorNode = S.Fn(() => kl.mul(wolk(S.positionWorld)))(); // wolkenschaduw trekt over het land
   const csm = new CSMShadowNode(zon, { cascades: q.cas, maxFar: q.far, mode: 'custom', lightMargin: 260, customSplitsCallback: (n, a, f, out) => { out.push(...(G.splits || { 2: [.16, 1], 3: [.055, .24, 1], 4: [.032, .12, .38, 1] }[n])); } }); csm.fade = true; { const i0 = csm._init; csm._init = function (b) { i0.call(this, { camera: cam, renderer: b.renderer }); }; } /* altijd de kijker volgen, ook als de spiegeling als eerste tekent */ zon.shadow.shadowNode = csm;
@@ -13,7 +13,7 @@ export async function buildRenderer(canvas, qn, gl) {
   return { r, scene, cam };
 }
 // ---- afwerking: zonnestralen, scherpte, kleur, en de twee andere beeldstijlen
-const kop = /* glsl */`uniform sampler2D tK,tD; uniform float t,v,hit,wT,wI,day,sp,spd,sch; uniform vec2 nf,rs; uniform vec3 sun,ray;
+const kop = /* glsl */`uniform sampler2D tK,tD; uniform float t,v,hit,wT,wI,day,sp,spd,sch,sc,sa; uniform vec2 nf,rs; uniform vec3 sun,ray;
 float hh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float dz(vec2 p){float z=textureLod(tD,p,0.).x;return nf.x*nf.y/(nf.y-z*(nf.y-nf.x));}
 vec3 T(vec2 p){return textureLod(tK,p,0.).rgb;}
@@ -24,7 +24,7 @@ vec3 afw(vec2 u,vec2 fc){ vec2 px=1./rs; vec3 c=T(u);
  else { vec3 n1=T(u+vec2(px.x,0.)),n2=T(u-vec2(px.x,0.)),n3=T(u+vec2(0.,px.y)),n4=T(u-vec2(0.,px.y)); vec3 lo=min(c,min(min(n1,n2),min(n3,n4))),hi=max(c,max(max(n1,n2),max(n3,n4))); vec3 am=sqrt(clamp(min(lo,1.-hi)/max(hi,vec3(.001)),0.,1.)); float w=-mix(.10,.19,sch)*am.g; c=clamp((c+(n1+n2+n3+n4)*w)/(1.+4.*w),0.,1.); }
  if(spd>.01){ vec2 dv=(u-vec2(.5,.48)); float k=smoothstep(.18,.62,length(dv))*spd; if(k>.02){ vec3 a=c; for(int i=1;i<8;i++){a+=T(u-dv*k*float(i)*.011);} c=a/8.; } }
  if(sun.z>.01){ vec2 st=(sun.xy-u)/22.; float acc=0.,wg=1.; vec2 q=u+st*hh(fc+fract(t)*37.); for(int i=0;i<22;i++){ if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){vec2 dq=(q-sun.xy)*vec2(rs.x/rs.y,1.);acc+=step(.99999,textureLod(tD,q,0.).x)*wg*exp(-5.*dot(dq,dq));} wg*=.955; q+=st; } acc/=14.2; float fo=exp(-2.2*length((sun.xy-u)*vec2(rs.x/rs.y,1.))); vec3 rl=ray*acc*fo*sun.z*.6; c=1.-(1.-c)*(1.-min(rl,vec3(.85))); }
- vec2 d=u-.5; float l=dot(c,vec3(.2126,.7152,.0722)); vec3 g=max(vec3(0.),mix(vec3(l),c,1.02+.22*smoothstep(.05,.45,l))); g=mix(g,g*g*(3.-2.*g),.58); g*=vec3(1.02,1.,.975);
+ vec2 d=u-.5; float l=dot(c,vec3(.2126,.7152,.0722)); vec3 g=max(vec3(0.),mix(vec3(l),c,sa+.22*smoothstep(.05,.45,l))); g=mix(g,g*g*(3.-2.*g),sc); g*=vec3(1.02,1.,.975);
  if(wT>.001){ // bovenaf: filmische stadslook met diepe schaduwen en neon
   vec3 a=mix(vec3(l),c,1.32); a=max(a,vec3(0.)); a=mix(a,a*a*(3.-2.*min(a,vec3(1.))),.62); float la=dot(a,vec3(.2126,.7152,.0722)); a*=mix(vec3(.86,.98,1.14),vec3(1.09,1.01,.88),smoothstep(.05,.55,la)); a=mix(a,a*a*1.35+a*.12,.18*day); a=mix(a*1.35+.012,a,day); float ed=smoothstep(.30,.56,abs(.54-u.y)); if(ed>.01){ vec3 b2=vec3(0.); for(int i=0;i<8;i++){float r=sqrt((float(i)+.5)/8.)*ed*rs.y*.0042,an=float(i)*2.4;b2+=T(u+vec2(cos(an),sin(an))*r*px);} b2/=8.; a+=(b2-c)*min(1.,ed*1.6); } g=mix(g,a,wT); }
  if(wI>.001){ // miniatuur: papierwarm licht, lila schaduw, inktlijnen
@@ -33,7 +33,7 @@ vec3 afw(vec2 u,vec2 fc){ vec2 px=1./rs; vec3 c=T(u);
   if(textureLod(tD,u,0.).x>.99999){ vec2 dt=abs(fract(fc/(26.*w))-.5); a=mix(vec3(.10,.11,.19),vec3(.965,.95,.90),day)-.10*step(length(dt)*26.,1.1); }
   g=mix(g,a,wI); }
  c=g; c*=1.-v*(1.-wI*.8)*smoothstep(.25,.95,dot(d,d)*2.2); c+=(hh(fc+fract(t)*91.)-.5)*.018*(1.-wT); c=mix(c,vec3(.4,.02,.0),hit*dot(d,d)*1.4); return c; }`;
-export const GR = { t: { value: 0 }, v: { value: .20 }, hit: { value: 0 }, wT: { value: 0 }, wI: { value: 0 }, nf: { value: new T.Vector2(1, 1000) }, rs: { value: new T.Vector2(1, 1) }, day: { value: 1 }, sp: { value: 0 }, sch: { value: .6 }, sun: { value: new T.Vector3(0, 0, 0) }, ray: { value: new T.Color(0, 0, 0) }, spd: { value: 0 } };
+export const GR = { t: { value: 0 }, v: { value: .20 }, hit: { value: 0 }, wT: { value: 0 }, wI: { value: 0 }, nf: { value: new T.Vector2(1, 1000) }, rs: { value: new T.Vector2(1, 1) }, day: { value: 1 }, sp: { value: 0 }, sch: { value: .6 }, sc: { value: .55 }, sa: { value: 1.08 }, sun: { value: new T.Vector3(0, 0, 0) }, ray: { value: new T.Color(0, 0, 0) }, spd: { value: 0 } };
 export function buildPost(R) {
   const { r, scene, cam } = R, q = G.q, sp = S.pass(scene, cam, { samples: 0 }); sp.setMRT(q.taa ? S.mrt({ output: S.output, velocity: S.velocity }) : null); const kl = sp.getTextureNode('output'), dp = sp.getTextureNode('depth'); let c = kl;
   if (q.ao) { const a = R.ao = ao(dp, null, cam); a.resolutionScale = q.ao < 2 ? .5 : 1; a.radius.value = 1.5; a.thickness.value = 1.2; a.scale.value = 1.15; a.samples.value = q.ao < 2 ? 9 : 14; a.useTemporalFiltering = !!q.taa; const at = a.getTextureNode(); const k = S.Fn(() => { const u = S.uv(), tx = S.vec2(1).div(S.vec2(S.textureSize(at, 0))), z = dp.sample(u).r, som = S.float(0).toVar(), w = S.float(0).toVar(); for (const [x, y] of [[-.5, -.5], [.5, -.5], [-.5, .5], [.5, .5], [-1.5, 0], [1.5, 0], [0, -1.5], [0, 1.5]]) { const p = u.add(tx.mul(S.vec2(x, y))), g = S.exp(S.abs(dp.sample(p).r.sub(z)).mul(-9000)).add(1e-4); som.addAssign(at.sample(p).r.mul(g)); w.addAssign(g); } return som.div(w); }); c = S.Fn(() => { const b = kl.sample(S.uv()).toVar(), l = S.luminance(b.rgb), a0 = S.mix(k(), 1, S.smoothstep(.6, 3.5, l).mul(.75)); return S.vec4(b.rgb.mul(S.mix(S.vec3(.012, .014, .022), S.vec3(1), a0)), 1); })(); }

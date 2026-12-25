@@ -3,7 +3,7 @@ import * as T from 'three'; import { G, HALF, TEGEL, clamp, lerp } from './staat
 export * from './staat.js'; export { patch, COMMON, glsl, Veel, Vrij, eigenTex, eigenWaarde, perDing, variant, verweef } from './mat.js';
 
 // ---- laden met echte voortgang
-const prog = { got: 0, total: 46e6 }; export const klaarMetLaden = () => { prog.got = -1e12; }; export let onProgress = () => {}; export const setProgress = f => onProgress = f;
+const prog = { got: 0, total: 52.5e6 }; export const klaarMetLaden = () => { prog.got = -1e12; }; export let onProgress = () => {}; export const setProgress = f => onProgress = f;
 async function haal(url) {
   const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
   const rd = r.body.getReader(), parts = []; let n = 0;
@@ -11,7 +11,7 @@ async function haal(url) {
   const o = new Uint8Array(n); let q = 0; for (const p of parts) { o.set(p, q); q += p.length; } return o;
 }
 const pakken = {}; /** pakketten loslaten zodra het spel draait, dat scheelt geheugen */ export const losPak = () => { for (const k in pakken) delete pakken[k]; };
-async function bytes(url) { const p = window.PAK?.[url]; if (!p) return haal(url); const u = await (pakken[p[0]] ||= haal('pak/' + p[0] + '.bin')); return u.slice(p[1], p[1] + p[2]); }
+export async function bytes(url) { const p = window.PAK?.[url]; if (!p) return haal(url); const u = await (pakken[p[0]] ||= haal('pak/' + p[0] + '.bin')); return u.slice(p[1], p[1] + p[2]); }
 export async function bin(name) { return uitpak(await bytes('data/' + name + '.bin')); }
 /** los databestand ophalen en uitpakken */ export const uitpakUrl = name => bin(name);
 export const pak = async name => new Pak(await bin(name));

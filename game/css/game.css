@@ -1,4 +1,4 @@
-@font-face{font-family:Overpass;src:url(../vendor/overpass.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Caveat Brush";src:url(../vendor/caveatbrush.woff2) format("woff2");font-display:swap}@font-face{font-family:Overpass;src:url(../vendor/overpass.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{color-scheme:dark;--blue:#0b3f9e;--deep:#062a6e;--white:#fff;--go:#ff5722;--pane:rgba(6,28,72,.86)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}

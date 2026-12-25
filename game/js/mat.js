@@ -5,7 +5,7 @@ import { Env, kop, voer, reken, uniform } from './glsl.js';
 import { G, U } from './staat.js';
 
 export const COMMON = /* glsl */`
-uniform float uTime,uWet,uNight,uWind,uNear,uLeaf,uAut,uSnow,uSpr,uIso,uTop,uCut,uCutY,uShade; uniform vec3 uSun,uSunCol,uAmb,uPlayer,uCam; uniform sampler2D uLampMap; uniform vec4 uLampR,uRefP; uniform samplerCube uRef;
+uniform float uTime,uWet,uNight,uWind,uNear,uLeaf,uAut,uSnow,uSpr,uIso,uTop,uCut,uCutY,uShade; uniform vec3 uSun,uSunCol,uAmb,uPlayer,uCam; uniform sampler2D uLampMap; uniform vec4 uLampR,uRefP,uZonV; uniform samplerCube uRef; uniform sampler2D uHemel,uZonH;
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);} float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);} vec2 h22(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+vec2(1.,1.)),f.x),f.y);} float fbm(vec2 p){return vn(p)*.5+vn(p*2.03+7.1)*.27+vn(p*4.1+3.7)*.15+vn(p*8.3)*.08;}
 float lum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
@@ -13,6 +13,9 @@ vec3 lampLight(vec3 w,float up){vec2 q=(w.xz-uLampR.xy)/uLampR.z+.5; vec4 l=text
 vec3 leafCol(vec3 c0,float t,vec3 w){ vec3 c=c0; if(t<0.)return c; float l=dot(c,vec3(.3,.6,.1)); vec3 a=t<.30?vec3(2.1,1.30,.16):t<.54?vec3(2.1,.80,.12):t<.70?vec3(1.7,.34,.10):t<.86?vec3(1.25,.74,.30):vec3(1.15,1.20,.32); c=mix(c,a*l*1.2,uAut*(.70+.30*vn(w.xz*.9+w.y*.8))); c=mix(c,c*vec3(1.35,1.25,.80),uSpr*.8); if(t>.78)c=mix(c,(t>.90?vec3(.74,.36,.46):vec3(.76,.72,.68))*(.6+.5*vn(w.xz*7.+w.y*5.)),uSpr*smoothstep(.25,.5,vn(w.xz*3.+w.y*4.))); return c;}
 vec3 omg(vec3 w,vec3 R,float ru){ vec3 d=w-uRefP.xyz; float l=length(d.xz),rb=max(34.,l+14.); float b=dot(d,R),c=dot(d,d)-rb*rb,t=-b+sqrt(max(0.,b*b-c)); if(R.y<-.004){ float tf=(-1.9-d.y)/R.y; if(tf>0.)t=min(t,tf); } vec3 q=d+R*t; return textureLod(uRef,q,max(0.,7.5*sqrt(max(ru,.04))-1.5)).rgb; }
 float rooster(vec2 p){ return fract(52.9829189*fract(dot(floor(p)+@@TIJD@@,vec2(.06711056,.00583715)))); }
+float zicht(vec3 w,vec3 n){ vec2 u=(w.xz+n.xz*1.8+2500.)/5000.; if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return 1.; vec4 q=textureLod(uHemel,u,0.); float h=w.y+n.y*.6-q.a*25.5+4.; return mix(mix(q.r,q.b,clamp(h*.1,0.,1.)),1.,smoothstep(10.,48.,h))*mix(q.g,1.,smoothstep(2.,9.,h)); }
+float zonver(vec3 w,float d){ float k=smoothstep(uZonV.w*.80,uZonV.w*.98,d); if(k<.01)return 1.; float h=textureLod(uZonH,(w.xz+uZonV.xy*3.+2500.)/5000.,0.).r; return 1.-k*smoothstep(-.5,1.5,h-w.y-3.*uZonV.z); }
+float zonvrij(vec3 w){ float h=textureLod(uZonH,(w.xz+2500.)/5000.,0.).r; return (1.-smoothstep(-.3,1.2,h-w.y))*(1.-uShade*smoothstep(.50,.64,fbm(w.xz*.0045-vec2(uTime*.011,uTime*.006)))); }
 float wolk(vec3 w){ return 1.-uShade*smoothstep(.50,.64,fbm(w.xz*.0045-vec2(uTime*.011,uTime*.006))); }
 `;
 // doorkijkgat: wat tussen de camera en de speler staat, lost op
@@ -23,7 +26,7 @@ const SNOW = k => `if(uSnow>.01){ vec3 nw=normalize((vec4(normal,0.)*viewMatrix)
 let basis = null;
 export function basisEnv() { if (basis) return basis; basis = new Env(); basis.f = new Map(); const w = {}; for (const k in U) w[k] = U[k]; kop(COMMON.replace('@@TIJD@@', G.q?.taa ? '5.588238*mod(floor(uTime*60.),64.)' : '0.'), basis, { U: w }); basis.zet('cameraPosition', S.cameraPosition).zet('viewMatrix', S.cameraViewMatrix).zet('modelMatrix', S.modelWorldMatrix).zet('PI', S.float(Math.PI)); return basis; }
 /** wolkenschaduw en zonkleur voor de zonlamp */
-export const wolk = w => basisEnv().fn('wolk')([{ k: 'id', n: 'w' }], new Env(basisEnv()).zet('w', w));
+export const wolk = w => reken('wolk(w_)*zonver(w_,d_)', new Env(basisEnv()).zet('w_', w).zet('d_', S.positionView.z.negate()));
 
 const pR = S.property('float', 'ngRuw'), pM = S.property('float', 'ngMetaal'), pN = S.property('vec3', 'ngNormaal'), pE = S.property('vec3', 'ngGloei');
 const LUM = S.vec3(.3, .6, .1);
@@ -39,7 +42,9 @@ class Omgeving extends T.LightingNode {
     const richt = (n, r) => { const v = S.positionViewDirection.negate().reflect(n); return S.mix(v, n, r.mul(r).mul(r).mul(r)).normalize().transformDirection(S.cameraWorldMatrix); };
     const lees = (dir, r) => S.isolate(hemel.context({ getUV: () => dir, getTextureLevel: () => r }));
     let ra = grijs(lees(richt(S.normalView, S.roughness), S.roughness), KS).mul(K).mul(I).toVar();
-    const ir = grijs(lees(S.normalWorld, S.float(1)), .13).mul(.66 * Math.PI).mul(I);
+    const zi = reken('zicht(vW,nw_)', new Env(e).zet('nw_', S.normalWorld)).toVar(), dicht = zi.oneMinus();
+    // wat geen hemel ziet, ziet muren en straat: donkerder en warmer
+    const ir = grijs(lees(S.normalWorld, S.float(1)), .24).mul(G.kA).mul(I).mul(zi.add(S.vec3(.20, .175, .15).mul(dicht))); ra.mulAssign(S.mix(S.float(1), zi, .88));
     const lm = b.context.lightingModel, cc = lm.clearcoatRadiance; let rc = cc ? grijs(lees(richt(S.clearcoatNormalView, S.clearcoatRoughness), S.clearcoatRoughness), KS).mul(.8).mul(I).toVar() : null;
     if (h?.refl && G.spiegel) {
       const rk = S.clamp(reken(h.refl, e), 0, 1).mul(e.pak('uRefP').w).toVar(), f = (n, r) => { const R = S.positionViewDirection.negate().reflect(n).transformDirection(S.cameraWorldMatrix).toVar(), q = new Env(e).zet('R_', R).zet('r_', r); return reken('omg(vW,R_,r_)', q); };
