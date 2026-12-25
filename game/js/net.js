@@ -1,14 +1,15 @@
 // Wegennet (OpenStreetMap via Overture): routes voor verkeer en voetgangers, navigatie, straatnamen en verkeerslichten.
-import { G, clamp, angDiff, Hash } from './core.js';
+import { G, clamp, angDiff, Hash, wegen, plekken } from './core.js';
 export const CARS = k => k <= 6, BIKES = k => k === 7 || (k >= 3 && k <= 6), FEET = k => k >= 8 || k === 4 || k === 5;
 export const net = { E: [], out: [], cells: new Map(), names: [], pos: [] };
 const VMAX = [17, 14, 13, 9.5, 8, 4.5, 5];
+const CC = 25, CO = 200, ck = (x, z) => (Math.floor(x / CC) + CO) * 1000 + Math.floor(z / CC) + CO;
 export function buildNet(W) {
-  net.names = W.names; net.E = W.edges.map((e, i) => { const n = e.p.length / 3, p = []; let L = 0; for (let k = 0; k < n; k++) { const q = [e.p[k * 3], e.p[k * 3 + 2], -e.p[k * 3 + 1]]; if (k) L += Math.hypot(q[0] - p[k - 1][0], q[2] - p[k - 1][2]); p.push(q); } return { i, a: e.a, b: e.b, k: e.k, o: e.o, n: e.n, p, L }; });
-  net.out = Array.from({ length: W.nodes }, () => []); for (const e of net.E) { net.out[e.a].push([e, 1]); net.out[e.b].push([e, -1]); net.pos[e.a] = e.p[0]; net.pos[e.b] = e.p[e.p.length - 1]; for (let k = 0; k < e.p.length - 1; k++) { const c = ck((e.p[k][0] + e.p[k + 1][0]) / 2, (e.p[k][2] + e.p[k + 1][2]) / 2); let l = net.cells.get(c); if (!l) net.cells.set(c, l = []); l.push([e, k]); } }
+  const { a: A, k: K, P } = wegen(), m = A.length / 4; let o = 0; net.names = W.names; net.E = new Array(m); net.out = Array.from({ length: W.nodes }, () => []);
+  for (let i = 0; i < m; i++) { const n = A[i * 4 + 3], p = new Array(n); let L = 0; for (let k = 0; k < n; k++, o += 3) { const q = p[k] = [P[o], P[o + 2], P[o + 1]]; if (k) L += Math.hypot(q[0] - p[k - 1][0], q[2] - p[k - 1][2]); } const e = net.E[i] = { i, a: A[i * 4], b: A[i * 4 + 1], k: K[i * 2], o: K[i * 2 + 1], n: A[i * 4 + 2], p, L };
+    net.out[e.a].push([e, 1]); net.out[e.b].push([e, -1]); net.pos[e.a] = p[0]; net.pos[e.b] = p[n - 1]; for (let k = 0; k < n - 1; k++) { const c = ck((p[k][0] + p[k + 1][0]) / 2, (p[k][2] + p[k + 1][2]) / 2); let l = net.cells.get(c); if (!l) net.cells.set(c, l = []); l.push([e, k]); } }
 }
-const CC = 25, ck = (x, z) => (Math.floor(x / CC) + 100) * 1000 + Math.floor(z / CC) + 100;
-export function nearSegs(x, z, r, f) { const n = Math.ceil(r / CC), i0 = Math.floor(x / CC), j0 = Math.floor(z / CC); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const l = net.cells.get((i0 + i + 100) * 1000 + j0 + j + 100); if (l) for (const s of l) f(s[0], s[1]); } }
+export function nearSegs(x, z, r, f) { const n = Math.ceil(r / CC), i0 = Math.floor(x / CC), j0 = Math.floor(z / CC); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const l = net.cells.get((i0 + i + CO) * 1000 + j0 + j + CO); if (l) for (const s of l) f(s[0], s[1]); } }
 /** dichtstbijzijnde punt op het net */
 export function nearest(x, z, ok, r = 60) { let best = null, bd = r; nearSegs(x, z, r, (e, k) => { if (!ok(e.k, e)) return; const a = e.p[k], b = e.p[k + 1], dx = b[0] - a[0], dz = b[2] - a[2], t = clamp(((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz || 1), 0, 1), px = a[0] + dx * t, pz = a[2] + dz * t, d = Math.hypot(px - x, pz - z); if (d < bd) { bd = d; best = { e, k, t, x: px, z: pz, y: a[1] + (b[1] - a[1]) * t, d, h: Math.atan2(-dz, dx) }; } }); return best; }
 export function streetAt(x, z) { const q = nearest(x, z, (k, e) => !!net.names[e.n], 45); return q ? net.names[q.e.n] : ''; }
@@ -37,7 +38,7 @@ export function navigate(x0, z0, x1, z1, ok) {
 
 // ---- verkeerslichten: per kruispunt twee richtingen om de beurt
 export const lights = { cl: [], hash: new Hash(60) };
-export function buildLights(items) { const L = (items || []).map(q => ({ x: q[0], z: -q[1], h: q[3], c: -1 })); let n = 0; for (const a of L) { if (a.c >= 0) continue; const S = [a]; a.c = n; const M = []; while (S.length) { const q = S.pop(); M.push(q); for (const b of L) if (b.c < 0 && Math.hypot(b.x - q.x, b.z - q.z) < 24) { b.c = n; S.push(b); } } const x = M.reduce((s, q) => s + q.x, 0) / M.length, z = M.reduce((s, q) => s + q.z, 0) / M.length, r = Math.min(26, Math.max(...M.map(q => Math.hypot(q.x - x, q.z - z)))); let ax = 0, bk = 99; nearSegs(x, z, r + 15, (e, k) => { if (e.k < bk) { bk = e.k; ax = Math.atan2(e.p[k + 1][2] - e.p[k][2], e.p[k + 1][0] - e.p[k][0]); } }); const c = { x, z, r, ax, t0: n * 7.3, i: n, x0: x }; if (M.length >= 3 && r > 5) { lights.cl.push(c); lights.hash.add(c); } M.forEach(q => { const w = nearest(q.x, q.z, CARS, 14); q.g = w ? grp(-w.h, ax) : 0; }); n++; } lights.n = n; return L; }
+export function buildLights() { const Q = plekken('verkeerslicht'), L = []; for (let i = 0; i < Q.length; i += 5) L.push({ x: Q[i], y: Q[i + 1], z: Q[i + 2], h: Q[i + 3], c: -1 }); let n = 0; for (const a of L) { if (a.c >= 0) continue; const S = [a]; a.c = n; const M = []; while (S.length) { const q = S.pop(); M.push(q); for (const b of L) if (b.c < 0 && Math.hypot(b.x - q.x, b.z - q.z) < 24) { b.c = n; S.push(b); } } const x = M.reduce((s, q) => s + q.x, 0) / M.length, z = M.reduce((s, q) => s + q.z, 0) / M.length, r = Math.min(26, Math.max(...M.map(q => Math.hypot(q.x - x, q.z - z)))); let ax = 0, bk = 99; nearSegs(x, z, r + 15, (e, k) => { if (e.k < bk) { bk = e.k; ax = Math.atan2(e.p[k + 1][2] - e.p[k][2], e.p[k + 1][0] - e.p[k][0]); } }); const c = { x, z, r, ax, t0: n * 7.3, i: n, x0: x }; if (M.length >= 3 && r > 5) { lights.cl.push(c); lights.hash.add(c); } M.forEach(q => { const w = nearest(q.x, q.z, CARS, 14); q.g = w ? grp(-w.h, ax) : 0; }); n++; } lights.n = n; return L; }
 const grp = (a, ax) => { const d = Math.abs(angDiff(a, ax)) % Math.PI; return d < Math.PI / 4 || d > Math.PI * .75 ? 0 : 1; };
 /** 0 rood, 1 oranje, 2 groen */
 export const phase = (c, g) => { let t = (G.time + c.t0 - g * 15) % 30; if (t < 0) t += 30; return t < 11.5 ? 2 : t < 14 ? 1 : 0; };

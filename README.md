@@ -1,6 +1,6 @@
-# Nieuwegein in één kilometer
+# Nieuwegein, open wereld
 
-Een open-worldspel in de browser over het centrum van Nieuwegein, in een straal van één kilometer rond het stadhuis. Je kunt er lopen, fietsen, autorijden, met de tram mee en de tram zelf besturen.
+Een open-worldspel in de browser over Nieuwegein op ware grootte, in een straal van 2,4 kilometer rond het stadhuis. Binnen dat gebied liggen het centrum, de buurt rond de Bazuinlaan, Batau, Jutphaas, Fokkesteeg, Doorslag en Vreeswijk. Je kunt er lopen, fietsen, autorijden, met de tram mee en de tram zelf besturen.
 
 ## Spelen
 
@@ -8,14 +8,17 @@ Een open-worldspel in de browser over het centrum van Nieuwegein, in een straal 
 node tools/serve.mjs 8080
 ```
 
-Open daarna `http://localhost:8080`. Er is geen bouwstap nodig. Het spel vraagt een browser met WebGL 2. Bij Instellingen kies je de beeldkwaliteit: laag, middel of hoog.
+Open daarna `http://localhost:8080`. Er is geen bouwstap nodig. Het spel tekent met WebGPU. Kan de browser dat niet, dan schakelt het vanzelf over op WebGL 2; met `?gl` in het adres dwing je dat af. Bij Instellingen kies je de beeldkwaliteit: laag, middel of hoog.
+
+Het spel bestaat uit gewone bestanden. Je zet het online door de map `game` op een webserver te plaatsen (https is nodig voor WebGPU).
 
 ## Wat erin zit
 
 - Drie beeldstijlen met vloeiende overgang (toets 1, 2, 3): op straat, schuin van bovenaf en als miniatuur.
 - Seizoenen, weer, dag en nacht.
 - Verkeer, bussen, vrachtwagens, hulpdiensten, fietsers, voorbijgangers, dieren en boten.
-- Lijn 20 als passagier of als bestuurder.
+- Tramlijn 20 en 21 met alle haltes, als passagier of als bestuurder. Op het eindpunt Nieuwegein-Zuid maakt de tram kop.
+- De stad wordt onderweg geladen in vakken van 250 meter; in de verte staat een vereenvoudigde versie.
 - Winkels om in te lopen, een markt, opdrachten en veel grappen om zelf te vinden.
 - Spiegelende ruiten, autolak, plassen en water: de omgeving wordt tijdens het spelen in een kubus getekend.
 
@@ -40,9 +43,9 @@ Naar beste inzicht ingevuld: gevels en ramen, puien, logo's en inrichting van wi
 - Kadaster en PDOK: BGT, BAG, 3D Basisvoorziening. Het Waterschapshuis: AHN.
 - Luchtfoto: Beeldmateriaal Nederland via PDOK, CC BY 4.0.
 - © OpenStreetMap-bijdragers, ODbL, via Overture Maps Foundation.
-- Voertuigen: bewerkt naar modellen van CARLA, CC BY 4.0, CARLA-team.
+- Voertuigen en bomen: bewerkt naar modellen van CARLA, CC BY 4.0, CARLA-team.
 - Mensen en bewegingen: Microsoft Rocketbox, MIT, © 2020 Microsoft.
-- three.js, ez-tree, meshoptimizer (MIT), N8AO (CC0), lettertype Overpass (SIL OFL).
+- three.js, meshoptimizer (MIT), lettertype Overpass (SIL OFL).
 - Methode: de skill [Pocket City](https://april-zhu.com/pocketcity) van April Zhu (PolyForm Noncommercial). Er zit geen code uit de skill in het spel.
 
 Dit is geen uitgave van de gemeente Nieuwegein.

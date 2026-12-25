@@ -1,11 +1,12 @@
 // Spiegelwereld: de straat rond de speler wordt voortdurend in een kubus getekend, één kant per keer. Ruiten, autolak, nat wegdek en het kanaal spiegelen daaruit.
-import * as T from 'three'; import { G, U } from './core.js';
-let voor, na, cc, kant = 0, tel = 0, scene, lucht; const P = new T.Vector3();
-/** alles wat in de spiegeling hoort: grote vaste delen, niet de losse rommel */
-export function buildSpiegel(sc) { const n = { laag: 128, middel: 256, hoog: 512 }[G.qn], mk = () => { const t = new T.WebGLCubeRenderTarget(n, { type: T.HalfFloatType, generateMipmaps: false, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter }); return t; };
-  scene = sc; voor = mk(); na = mk(); cc = new T.CubeCamera(.4, 1800, na); cc.coordinateSystem = T.WebGLCoordinateSystem; cc.updateCoordinateSystem(); for (const c of cc.children) { c.layers.set(1); c.updateMatrixWorld(); }
-  sc.traverse(o => { if (o.isLight) o.layers.enable(1); else if (o.isMesh && !o.isInstancedMesh && (G.bigMesh?.has(o) || o.material === G.bldMat || o.material === G.groundMat || o.material?.isSky || o.material?.uniforms?.rayleigh)) { o.layers.enable(1); if (o.material.uniforms?.rayleigh) lucht = o; } else if (o.userData.spiegel) o.layers.enable(1); }); }
+import * as T from 'three'; import { G, U } from './staat.js';
+let voor, na, cc, kant = 0, tel = 0, scene; const P = new T.Vector3(), L = new T.Vector3();
+/** hoort dit in de spiegeling? alleen grote vaste delen, niet de losse rommel */
+export const inSpiegel = o => { o.layers.enable(1); return o; };
+export function buildSpiegel(sc, r) { const n = { laag: 128, middel: 256, hoog: 512 }[G.qn], mk = () => new T.CubeRenderTarget(n, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter });
+  scene = sc; voor = mk(); na = mk(); cc = new T.CubeCamera(.4, 2600, na); cc.coordinateSystem = r.coordinateSystem; cc.updateCoordinateSystem(); for (const c of cc.children) { c.layers.set(1); c.updateMatrixWorld(); } U.uRef.value = voor.texture; G.spiegel = true;
+  sc.traverse(o => { if (o.isLight || o === G.sky || o.userData.spiegel) o.layers.enable(1); }); }
 export function updateSpiegel(r, eye) { if (!voor || G.w3 < .6) return; const stap = { laag: 3, middel: 1, hoog: 1 }[G.qn], alles = !U.uRefP.value.w || G.spNu; if (!alles && ++tel % stap) return; G.spNu = 0;
-  const sm = r.shadowMap.autoUpdate, tm = r.toneMapping, rt = r.getRenderTarget(), sd = lucht?.material.uniforms.showSunDisc; r.shadowMap.autoUpdate = false; r.toneMapping = T.NoToneMapping; const s0 = sd?.value; if (sd) sd.value = 0; const lp = lucht?.position.clone();
-  do { if (kant === 0) { cc.position.set(eye.x, Math.max(eye.y, (G.pl?.y || 0) + 1.6), eye.z); P.copy(cc.position); cc.updateMatrixWorld(true); } lucht?.position.copy(cc.position); lucht?.updateMatrixWorld(); na.texture.generateMipmaps = kant === 5; r.setRenderTarget(na, kant); r.clear(); r.render(scene, cc.children[kant]); if (++kant === 6) { kant = 0; const t = voor; voor = na; na = t; U.uRef.value = voor.texture; U.uRefP.value.set(P.x, P.y, P.z, 1); if (alles) break; } } while (alles);
-  if (lp) { lucht.position.copy(lp); lucht.updateMatrixWorld(); } if (sd) sd.value = s0; r.setRenderTarget(rt); r.shadowMap.autoUpdate = sm; r.toneMapping = tm; }
+  const rt = r.getRenderTarget(), zs = G.sky.showSunDisc, s0 = zs.value; G.csm.stil(); zs.value = 0; L.copy(G.sky.position);
+  do { if (kant === 0) { cc.position.set(eye.x, Math.max(eye.y, (G.pl?.y || 0) + 1.6), eye.z); P.copy(cc.position); cc.updateMatrixWorld(true); } G.sky.position.copy(cc.position); G.sky.updateMatrixWorld(); na.texture.generateMipmaps = kant === 5; r.setRenderTarget(na, kant); r.render(scene, cc.children[kant]); if (++kant === 6) { kant = 0; const t = voor; voor = na; na = t; U.uRef.value = voor.texture; U.uRefP.value.set(P.x, P.y, P.z, 1); if (alles) break; } } while (alles);
+  G.sky.position.copy(L); G.sky.updateMatrixWorld(); zs.value = s0; r.setRenderTarget(rt); }

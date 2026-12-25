@@ -1,18 +1,15 @@
 """Stap 2: grondvlakken als geometrie: BGT-vlakken, opgeknipt in 12 m-cellen, met stoepranden, brugdekken en markeringen."""
-from rasters import *; import pickle,gzip,struct
+from rasters import *; import pickle
+from ground_uniek import uniek
 from multiprocessing import Pool
-Z=np.load(f'{D}/ras.npz'); V=pickle.load(open(f'{D}/vec.pkl','rb')); G={}
-for k in('land','deck','cls','ndsm','topc'): G[k]=Z[k]
-G['deckf']=fill(G['deck'].copy())
-from PIL import Image
-def ortho():
-    A=np.zeros((4800,4800,3),np.uint8)
-    for i in range(-3,3):
-        for j in range(-3,3): A[(2-j)*800:(2-j)*800+800,(i+3)*800:(i+3)*800+800]=np.asarray(Image.open(f'{D}/ortho/o_{i}_{j}.jpg').convert('RGB').resize((800,800),Image.LANCZOS))
-    return A
-O=ortho()
+V=pickle.load(open(f'{D}/vec.pkl','rb')); G=dict(zip(('land','deck','cls','ndsm','topc','deckf','full','tun'),laad('land','deck','cls','ndsm','topc','deckf','full','tun')))
+O=luchtfoto()
+# rond tunnels bestaan twee hoogtes naast elkaar: het maaiveld (LB) en de tunnelvloer (VL)
+LB=np.array(G['land']); VL=LB.copy()
+def venster(g,pad): x0,y0,x1,y1=g.bounds; return slice(max(0,int((HALF-y1)*2)-pad),min(NP,int((HALF-y0)*2)+pad+1)),slice(max(0,int((x0+HALF)*2)-pad),min(NP,int((x1+HALF)*2)+pad+1))
+for g in V['tun']: s=venster(g,8); m=G['tun'][s]>0; a=np.array(G['land'][s]); LB[s]=np.where(m,fill(np.where(m,np.nan,a)),LB[s]); VL[s]=np.where(m,a,fill(np.where(m,a,np.nan))) if m.any() else VL[s]
 def medcol(g):
-    x0,y0,x1,y1=g.bounds; c0=max(0,int((x0+HALF)*2));c1=min(4800,int((x1+HALF)*2)+2); r0=max(0,int((HALF-y1)*2)); r1=min(4800,int((HALF-y0)*2)+2)
+    x0,y0,x1,y1=g.bounds; c0=max(0,int((x0+HALF)*2));c1=min(NP,int((x1+HALF)*2)+2); r0=max(0,int((HALF-y1)*2)); r1=min(NP,int((HALF-y0)*2)+2)
     if c1<=c0 or r1<=r0: return (128,128,128)
     m=features.rasterize([(g,1)],out_shape=(r1-r0,c1-c0),transform=from_origin(-HALF+c0*.5,HALF-r0*.5,.5,.5),all_touched=True).astype(bool)
     q=O[r0:r1,c0:c1][m].astype(float)
@@ -36,16 +33,22 @@ def tris(g):
     T=shapely.get_parts(shapely.constrained_delaunay_triangles(P)); T=T[shapely.area(T)>1e-6]
     c=shapely.get_coordinates(T).reshape(-1,4,2)[:,:3]
     u,v=c[:,1]-c[:,0],c[:,2]-c[:,0]; a=u[:,0]*v[:,1]-u[:,1]*v[:,0]; f=a<0; c[f]=c[f][:,::-1]; return c
-def hz(xy,lvl): return sample(G['deckf'] if lvl>0 else G['land'],xy[:,0],xy[:,1])
+def hz(xy,lvl): return sample(G['deckf'] if lvl>0 else VL if lvl<0 else LB,xy[:,0],xy[:,1])   # niveau -1 = tunnelvloer
+def hoogte(g,cl,lvl):
+    """hoogte van een vlak; perrons houden hun hoogte tot aan de rand"""
+    if cl!=20: return lambda p:hz(p,lvl)
+    s=venster(g,6); K=(G['topc'] if lvl>0 else G['cls'])[s]==20
+    if not K.any(): return lambda p:hz(p,lvl)
+    A=fill(np.where(K,(G['deckf'] if lvl>0 else LB)[s],np.nan).astype('f4')); return lambda p:ndi.map_coordinates(A,[(HALF-p[:,1])*2-.5-s[0].start,(p[:,0]+HALF)*2-.5-s[1].start],order=1,mode='nearest')
 def nrm(xy,lvl):
-    A=G['deckf'] if lvl>0 else G['land']; e=1.5
+    A=G['deckf'] if lvl>0 else VL if lvl<0 else LB; e=1.5
     dx=(sample(A,xy[:,0]+e,xy[:,1])-sample(A,xy[:,0]-e,xy[:,1]))/(2*e); dy=(sample(A,xy[:,0],xy[:,1]+e)-sample(A,xy[:,0],xy[:,1]-e))/(2*e)
     n=np.stack([-dx,-dy,np.ones(len(dx))],1); return n/np.linalg.norm(n,axis=1)[:,None]
 def pack(xyz,n,ang,col,cls):
     k=len(xyz); a=np.zeros(k,dtype=[('p','<f4',3),('n','i1',4),('c','u1',4)]); a['p']=xyz; a['n'][:,:3]=np.round(n*127); a['n'][:,3]=ang//2 if np.isscalar(ang) else ang//2; a['c'][:,:3]=col; a['c'][:,3]=cls; return a
-RD=np.isin(G['cls'],[1,2,3,4,7,8,9,19]); WT=G['cls']==17; DK99=np.nan_to_num(G['deck'],nan=-99)
+RD=np.isin(G['cls'],[1,2,3,4,7,8,9,19]); RT=np.asarray(G['topc'])==19; WT=G['cls']==17; DK99=np.nan_to_num(np.asarray(G['deck']),nan=-99)
 def at(M,p):
-    c=np.clip(((p[:,0]+HALF)*2).astype(int),0,4799); r=np.clip(((HALF-p[:,1])*2).astype(int),0,4799); return M[r,c]
+    c=np.clip(((p[:,0]+HALF)*2).astype(int),0,NP-1); r=np.clip(((HALF-p[:,1])*2).astype(int),0,NP-1); return M[r,c]
 def dens(g):
     """randsegmenten (a,b,buiten-normaal), max 4 m"""
     A=[];B=[]
@@ -60,15 +63,16 @@ def one(i):
     g,cl,lvl,name=V['P'][i]
     if cl==17: return None
     g=shapely.make_valid(g)
-    col=medcol(g); ang=angle(g); T=tris(g); 
+    if name=='tunnel': lvl=-1
+    col=medcol(g); ang=angle(g); T=tris(g); H=hoogte(g,cl,lvl); D_=.55 if cl==20 else .2
     if not len(T): return None
-    xy=T.reshape(-1,2); z=hz(xy,lvl)+OFFS[cl]; out=[pack(np.column_stack([xy,z]),nrm(xy,lvl),ang,col,cl)]
-    if lvl<=0:
+    xy=T.reshape(-1,2); z=H(xy)+OFFS[cl]; out=[pack(np.column_stack([xy,z]),nrm(xy,lvl) if cl!=20 else np.tile([0,0,1.],(len(xy),1)),ang,col,cl)]
+    if lvl==0 or cl==20:
         if cl not in(1,2,3,4,7,8,9,19):
-            A,B,n=dens(g); M=(A+B)/2+n*.45; r=at(RD,M); w=at(WT,M)
+            A,B,n=dens(g); M=(A+B)/2+n*.45; r=at(RT if lvl>0 else RD,M); w=at(WT,M)&(lvl<=0)
             if r.any():   # stoeprand: voorkant + bovenkant van 12 cm
-                a,b,m=A[r],B[r],n[r]; za=hz(a,0)+OFFS[cl]+.012; zb=hz(b,0)+OFFS[cl]+.012; za[:]+=max(0,-OFFS[cl])
-                q=quad(a,b,za-.2,za,zb-.2,zb); out.append(pack(q,np.repeat(np.column_stack([m,np.zeros(len(m))]),6,0),0,(150,148,143),24))
+                a,b,m=A[r],B[r],n[r]; za=H(a)+OFFS[cl]+.012; zb=H(b)+OFFS[cl]+.012; za[:]+=max(0,-OFFS[cl])
+                q=quad(a,b,za-D_,za,zb-D_,zb); out.append(pack(q,np.repeat(np.column_stack([m,np.zeros(len(m))]),6,0),0,(150,148,143),24))
                 ia,ib=a-m*.13,b-m*.13; f=lambda P,z_:np.column_stack([P,z_]); t=np.stack([f(a,za),f(b,zb),f(ib,zb),f(a,za),f(ib,zb),f(ia,za)],1).reshape(-1,3)
                 out.append(pack(t,np.tile([0,0,1.],(len(t),1)),0,(150,148,143),24))
         else: 
@@ -84,12 +88,12 @@ def lines_to_quads(L,w,z=.012,cl=26,col=(232,232,228),lvl=0):
         d=c[1:]-c[:-1]; n=np.stack([-d[:,1],d[:,0]],1)/np.maximum(np.hypot(*d.T),1e-6)[:,None]*w/2; a,b=c[:-1],c[1:]
         q=np.stack([a-n,b-n,b+n,a-n,b+n,a+n],1).reshape(-1,2); 
         dk=at(DK99,q)
-        zz=np.where((dk>-90)&(lvl>0),hz(q,1),hz(q,0)-.10)+z; o.append(pack(np.column_stack([q,zz]),np.tile([0,0,1.],(len(q),1)),0,col,cl))
+        zz=np.where((dk>-90)&(lvl>0),hz(q,1),hz(q,0))-.10+z; o.append(pack(np.column_stack([q,zz]),np.tile([0,0,1.],(len(q),1)),0,col,cl))
     return o
 class Tiled:
     """grote polygoon in tegels van 60 m, zodat knippen per lijn snel is"""
     def __init__(s,g):
-        a=np.arange(-1200,1200,60.); X,Y=np.meshgrid(a,a); b=shapely.box(X.ravel(),Y.ravel(),X.ravel()+60,Y.ravel()+60); g=shapely.make_valid(g); s.q=[]
+        a=np.arange(-HALF-20,HALF+20,60.); X,Y=np.meshgrid(a,a); b=shapely.box(X.ravel(),Y.ravel(),X.ravel()+60,Y.ravel()+60); g=shapely.make_valid(g); s.q=[]
         parts=shapely.get_parts(g); t=shapely.STRtree(parts); i,j=t.query(b,predicate='intersects'); c=shapely.intersection(b[i],parts[j]); s.q=c[~shapely.is_empty(c)]; s.t=shapely.STRtree(s.q)
     def cut(s,l):
         k=s.t.query(l,predicate='intersects')
@@ -99,9 +103,9 @@ class Tiled:
 def markings():
     import pyarrow.parquet as pq; o=[]
     for lvl in(0,1):
-        reg=[p for p in V['P'] if p[1]==1 and p[3]=='wegdeel' and (p[2]>0)==(lvl>0)]
+        hoog=lambda p:p[2]>0 and p[3][-1]!='!'; reg=[p for p in V['P'] if p[1]==1 and p[3].startswith('wegdeel') and hoog(p)==(lvl>0)]
         A=shapely.union_all([p[0].buffer(.02) for p in reg])
-        cyc=shapely.union_all([p[0].buffer(.02) for p in V['P'] if p[1]==3 and (p[2]>0)==(lvl>0)])
+        cyc=shapely.union_all([p[0].buffer(.02) for p in V['P'] if p[1]==3 and hoog(p)==(lvl>0)])
         S=pq.read_table(f'{D}/segment.parquet').to_pylist(); wide=A.buffer(-2.6).buffer(2.4); cycin=Tiled(cyc.buffer(-.8)); wide=Tiled(wide)
         big=[]
         for s in S:
@@ -148,8 +152,8 @@ def decks():
     for g in shapely.get_parts(U):
         if g.area<6: continue
         T=tris(g); xy=T[:,::-1].reshape(-1,2); z=hz(xy,1)-.95; o.append(pack(np.column_stack([xy,z]),np.tile([0,0,-1.],(len(xy),1)),0,(150,148,144),27))
-        A,B,n=dens(g); zA,zB=hz(A,1),hz(B,1); o.append(pack(quad(A,B,zA-1,zA+.06,zB-1,zB+.06),np.repeat(np.column_stack([n,np.zeros(len(n))]),6,0),0,(158,156,150),27))
-        out=(A+B)/2+n*.8; drop=hz((A+B)/2,1)-sample(G['land'],out[:,0],out[:,1]); k=((drop>1.2)|(at(WT,out)))&(at(DK99,out)<-90)
+        A,B,n=dens(g); zA,zB=hz(A,1),hz(B,1); lo=hz((A+B)/2+n*.8,0); vlak=(np.abs(hz((A+B)/2,1)-lo)<.6)&~at(WT,(A+B)/2+n*.8); up=np.where(vlak,-.25,.06); o.append(pack(quad(A,B,zA-1,zA+up,zB-1,zB+up),np.repeat(np.column_stack([n,np.zeros(len(n))]),6,0),0,(158,156,150),27))
+        out=(A+B)/2+n*.8; drop=hz((A+B)/2,1)-hz(out,0); k=((drop>1.2)|(at(WT,out)))&(at(DK99,out)<-90)
         for a,b,za,zb,m in zip(A[k],B[k],zA[k],zB[k],n[k]): rail.append((*(a-m*.15),za,*(b-m*.15),zb))
     p,g=bgt('overbruggingsdeel'); np_=0
     for a,b in zip(p,g):
@@ -157,35 +161,36 @@ def decks():
             c=b.centroid; zt=float(hz(np.array([[c.x,c.y]]),1)[0])-.9
             A,B,n=dens(b); za,zb=sample(G['land'],A[:,0],A[:,1])-1.5,sample(G['land'],B[:,0],B[:,1])-1.5
             if zt-za.min()>1.5 and zt-za.min()<12: o.append(pack(quad(A,B,za,np.full(len(A),zt),zb,np.full(len(A),zt)),np.repeat(np.column_stack([n,np.zeros(len(n))]),6,0),0,(150,148,144),27)); np_+=1
-    print('pijlers',np_,'leuning',len(rail)); return o,np.array(rail,'<f4')
+    W=[]   # tunnelwanden, ook als botsingslijn
+    for g in V['tun']:
+        s=venster(g,2); m=G['tun'][s]>0
+        if not m.any() or (G['topc'][s][m]>0).mean()<.3: continue
+        g=g.simplify(.05); A,B,n=dens(g); M=(A+B)/2; vl=hz(M-n*.3,-1); k=hz(M+n*.8,0)-vl>.7; A,B,n,M=A[k],B[k],n[k],M[k]
+        if not len(A): continue
+        dk=at(DK99,M-n*.5); bo=np.where(dk>-90,dk-.5,hz(M+n*.8,0)); fa,fb=hz(A-n*.3,-1)-.4,hz(B-n*.3,-1)-.4; o.append(pack(quad(B,A,fb,bo,fa,bo),np.repeat(np.column_stack([-n,np.zeros(len(n))]),6,0),0,(158,156,150),27)); W.append(np.column_stack([A,B,np.minimum(fa,fb),bo-.2]))
+    W=np.concatenate(W) if W else np.zeros((0,6)); np.save(f'{D}/uit_tunnelwand.npy',W.astype('<f4')); print('pijlers',np_,'leuning',len(rail),'tunnelwand',len(W)); return o,np.array(rail,'<f4')
 def gaten():
     """panden die (nog) geen 3D-model hebben, zoals recente nieuwbouw: daar komt bestrating"""
-    b=gzip.open(f'{OUT}/buildings.bin').read(); n=struct.unpack('<I',b[:4])[0]; H=json.loads(b[4:4+n]); o=4+n; S=H['stride']; tr=[]
-    for k in H['chunks']:
-        v=np.frombuffer(b,np.uint8,k['nv']*S,o).reshape(-1,S); o+=k['nv']*S; ix=np.frombuffer(b,'<u4',k['ni'],o).reshape(-1,3); o+=k['ni']*4
-        p=v[:,:4].copy().view('<i2').reshape(-1,2)/100.+[k['ox'],k['oy']]; tr.append(p[ix[v[:,11][ix[:,0]]>0]])
-    a=features.rasterize([({'type':'Polygon','coordinates':[[*map(tuple,t),tuple(t[0])]]},1) for t in np.concatenate(tr)],out_shape=(4800,4800),transform=from_origin(-HALF,HALF,.5,.5),all_touched=True)
-    full=np.frombuffer(gzip.open(f'{OUT}/classes.bin').read(),np.uint8)[:4800*4800].reshape(4800,4800); m=ndi.binary_dilation(ndi.binary_opening((full==18)&(a==0),iterations=2),iterations=2)
-    r=[shapely.geometry.shape(g).simplify(.5).buffer(.3) for g,v in features.shapes(m.astype('u1'),mask=m,transform=from_origin(-HALF,HALF,.5,.5))]; print('gaten',len(r),round(sum(g.area for g in r)),'m2'); return [(g,5,0,'gat') for g in r if g.area>4]
+    a=np.load(f'{D}/r_dak.npy',mmap_mode='r'); m=ndi.binary_dilation(ndi.binary_opening((G['full']==18)&(a==0),iterations=2),iterations=2)
+    r=[shapely.geometry.shape(g).simplify(.5).buffer(.3) for g,v in features.shapes(m.astype('u1'),mask=m,transform=from_origin(-HALF,HALF,.5,.5))]; r=[g for g in r if g.distance(shapely.Point(0,0))<R]; print('gaten',len(r),round(sum(g.area for g in r)),'m2'); return [(g,5,0,'gat') for g in r if g.area>4]
 V['P']+=gaten()
-def write(parts):
-    a=np.concatenate(parts); t=a.reshape(-1,3); c=t['p'].mean(1); ix=np.floor(c[:,0]/CH).astype(int); iy=np.floor(c[:,1]/CH).astype(int); key=ix*100+iy; blobs=[]; idx=[]; off=0
-    for k in np.unique(key):
-        s=t[key==k].reshape(-1); i,j=int(ix[key==k][0]),int(iy[key==k][0]); ox,oy=(i+.5)*CH,(j+.5)*CH
-        q=np.zeros(len(s),dtype=[('p','<i2',4),('n','i1',4),('c','u1',4)]); q['p'][:,0]=np.round((s['p'][:,0]-ox)*100); q['p'][:,1]=np.round((s['p'][:,1]-oy)*100); q['p'][:,2]=np.round(s['p'][:,2]*100); q['n']=s['n'];q['c']=s['c']
-        u,inv=np.unique(q.view('V16'),return_inverse=True); 
-        # behoud volgorde van eerste gebruik (cachevriendelijk)
-        first=np.full(len(u),len(inv)); np.minimum.at(first,inv,np.arange(len(inv))); od=np.argsort(first); rk=np.empty_like(od); rk[od]=np.arange(len(od)); vb=u[od].tobytes(); ib=rk[inv].astype('<u4').tobytes()
-        idx.append(dict(ox=ox,oy=oy,nv=len(u),ni=len(inv),off=off)); blobs+=[vb,ib]; off+=len(vb)+len(ib)
-    h=json.dumps(idx).encode(); h+=b' '*(-len(h)%4); raw=struct.pack('<I',len(h))+h+b''.join(blobs); z=gzip.compress(raw,7); return z,len(raw),sum(x['nv'] for x in idx),sum(x['ni'] for x in idx)//3
+def _tegel(a):
+    (i,j),s=a; ox,oy=(i+.5)*CH,(j+.5)*CH; q=np.zeros(len(s),dtype=[('p','<i2',4),('n','i1',4),('c','u1',4)]); q['p'][:,0]=np.round((s['p'][:,0]-ox)*100); q['p'][:,1]=np.round((s['p'][:,1]-oy)*100); q['p'][:,2]=np.round(s['p'][:,2]*100); q['n']=s['n']; q['c']=s['c']; return (i,j),uniek(q,16)
+def tegels(parts):
+    """driehoeken verdelen over de tegels van CH meter"""
+    a=np.concatenate(parts); t=a.reshape(-1,3); c=t['p'].mean(1); ix=np.floor(c[:,0]/CH).astype(int); iy=np.floor(c[:,1]/CH).astype(int); key=(ix+500)*1000+iy+500; o=np.argsort(key,kind='stable'); k,st=np.unique(key[o],return_index=True); st=[*st,len(o)]
+    with Pool(4) as p: return dict(p.imap_unordered(_tegel,[((int(q//1000)-500,int(q%1000)-500),t[o[st[n]:st[n+1]]].reshape(-1)) for n,q in enumerate(k)],chunksize=4))
 if __name__=='__main__':
-    n=len(V['P'])
+    import time; t0=time.time(); n=len(V['P'])
     with Pool(4) as p: R_=[r for r in p.imap(one,range(n),chunksize=80) if r]
-    parts=[r[0] for r in R_]; import time; t0=time.time(); print('driehoeken grond',sum(map(len,parts))//3); d,rail=decks(); print('dek',time.time()-t0,flush=True); parts+=d+markings(); print('mark',time.time()-t0,flush=True)
-    b,r,nv,nt=write(parts); open(f'{OUT}/ground.bin','wb').write(b); print('ground.bin',len(b),r,nv,nt); rail.tofile(f'{D}/rail.f4')
-    # water
+    parts=[r[0] for r in R_]; print('driehoeken grond',sum(map(len,parts))//3,round(time.time()-t0),flush=True); d,rail=decks(); print('dek',round(time.time()-t0),flush=True); parts+=d+markings(); print('markeringen',round(time.time()-t0),flush=True)
+    g=tegels(parts); print('grondtegels',len(g),'punten',sum(x[2] for x in g.values()),'driehoeken',sum(x[3] for x in g.values())//3,round(time.time()-t0),flush=True); rail.tofile(f'{D}/rail.f4')
+    # water: punten in centimeters t.o.v. de tegel, met het peil als hoogte
     w=[]
-    for g,l in V['W']:
-        T=tris(shapely.make_valid(g).buffer(.35)); xy=T.reshape(-1,2)
+    for q,l in V['W']:
+        T=tris(shapely.make_valid(q).buffer(.35)); xy=T.reshape(-1,2)
         if len(xy): w.append(np.column_stack([xy,np.full(len(xy),l)]))
-    w=np.concatenate(w).astype('<f4'); u,i=np.unique(np.round(w,2),axis=0,return_inverse=True); open(f'{OUT}/water.bin','wb').write(gzip.compress(struct.pack('<II',len(u),len(i))+u.astype('<f4').tobytes()+i.astype('<u4').tobytes(),9)); print('water',len(u),len(i)//3)
+    w=np.concatenate(w).reshape(-1,3,3); c=w[:,:,:2].mean(1); ix=np.floor(c/CH).astype(int); W_={}
+    for i,j in np.unique(ix,axis=0):
+        t=w[(ix[:,0]==i)&(ix[:,1]==j)].reshape(-1,3); q=np.zeros((len(t),4),'<i2'); q[:,0]=np.round((t[:,0]-(i+.5)*CH)*100); q[:,1]=np.round((t[:,1]-(j+.5)*CH)*100); q[:,2]=np.round(t[:,2]*100); W_[int(i),int(j)]=uniek(q,8)
+    pickle.dump(dict(grond=g,water=W_),open(f'{D}/uit_grond.pkl','wb'),4); print('water',len(W_),'tegels',sum(x[3] for x in W_.values())//3,'driehoeken',round(time.time()-t0))

@@ -1,6 +1,8 @@
 // decode PDOK 3D tiles (meshopt) -> flat arrays + properties
-import fs from 'fs'; import {MeshoptDecoder as M} from './npm/node_modules/meshoptimizer/index.js';
-await M.ready; const D='data/t3d/'; const idx=JSON.parse(fs.readFileSync(D+'index.json'));
+import fs from 'fs'; import {createRequire} from 'module'; import {pathToFileURL} from 'url';
+// NG_DATA = map met brongegevens, NG_NPM = map waarin `npm i meshoptimizer` is gedaan
+const DD=process.env.NG_DATA||'data', D=DD+'/t3d/', {MeshoptDecoder:M}=await import(pathToFileURL(createRequire((process.env.NG_NPM||process.cwd())+'/').resolve('meshoptimizer')).href);
+await M.ready; const idx=JSON.parse(fs.readFileSync(D+'index.json'));
 const T={5120:Int8Array,5121:Uint8Array,5122:Int16Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array};
 const all=[];const seen=new Set();
 for(let i=0;i<idx.length;i++){const b=fs.readFileSync(D+i+'.glb');const n=b.readUInt32LE(12);const j=JSON.parse(b.subarray(20,20+n));const bin=b.subarray(28+n);
@@ -17,4 +19,4 @@ for(let i=0;i<idx.length;i++){const b=fs.readFileSync(D+i+'.glb');const n=b.read
   for(const [f,v] of by){const o={prim:pi,pt:ptb.propertyTable,f};for(const k in props)o[k]=props[k][f];o.v=v;all.push(o)}}}
 const key={};for(const o of all){const k=o.identificatie+'|'+o.prim;key[k]=(key[k]||0)+1}
 console.log(all.length,Object.keys(key).length,sum(all.map(o=>o.v.length/9)),JSON.stringify({...all[5],v:0}),JSON.stringify({...all[all.length-5],v:0}));function sum(a){return a.reduce((x,y)=>x+y,0)}
-fs.writeFileSync('data/bld.ndjson',all.map(o=>{o.v=o.v.map(x=>+x.toFixed(3));return JSON.stringify(o)}).join('\n'));
+fs.writeFileSync(DD+'/bld.ndjson',all.map(o=>{o.v=o.v.map(x=>+x.toFixed(3));return JSON.stringify(o)}).join('\n'));

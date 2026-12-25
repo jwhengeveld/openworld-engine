@@ -2,11 +2,12 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<title>Nieuwegein in één kilometer</title>
-<meta name="claude:search" content="Fotorealistische 3D-openwereldgame in de browser: alles binnen één kilometer rond het Stadshuis van Nieuwegein, nagebouwd uit open kaart- en hoogtedata. Je loopt, fietst, rijdt auto of tram, bezorgt pakketten, ontdekt plekken en kunst, en ziet de stad overdag, 's nachts en in de regen. Nieuwegein open world game, city driving game, stadssimulatie, three.js.">
+<title>Nieuwegein, open wereld</title>
+<meta name="claude:search" content="Fotorealistische 3D-openwereldgame in de browser, met WebGPU: Nieuwegein op ware grootte, 2,4 kilometer rond het Stadshuis, van de Bazuinlaan en Jutphaas tot Vreeswijk, nagebouwd uit open kaart- en hoogtedata. Je loopt, fietst, rijdt auto of tram, bezorgt pakketten, ontdekt plekken en kunst, en ziet de stad overdag, 's nachts en in elk seizoen. Nieuwegein open world game, city driving game, stadssimulatie, three.js.">
+<meta name="description" content="Nieuwegein op ware grootte als openwereldspel in de browser. Loop, fiets, rijd auto en bestuur de tram.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="css/game.css">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/","three/examples/jsm/":"./vendor/addons/","n8ao":"./vendor/N8AO.js","postprocessing":"./vendor/postprocessing-stub.js"}}</script>
+<script type="importmap">{"imports":{"three":"./js/drie.js","three/webgpu":"./vendor/three.webgpu.js","three/tsl":"./vendor/three.tsl.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
 <body class="start">
 <canvas id="c" aria-label="Spelbeeld"></canvas>
@@ -15,7 +16,7 @@
 <main id="intro">
   <div class="hero">
     <h1><span>Nieuwegein</span></h1>
-    <p>Eén kilometer rond het Stadshuis, op ware grootte. Loop, fiets, rijd en neem de tram.</p>
+    <p>De echte stad op ware grootte, van de Bazuinlaan tot Vreeswijk. Loop, fiets, rijd auto en bestuur de tram.</p>
     <div class="go">
       <button id="play" disabled><b>Laden</b><i></i></button>
       <fieldset id="q"><legend>Beeldkwaliteit</legend>
@@ -80,10 +81,10 @@
     <h3>Echt, uit data</h3>
     <p>Wegen, stoepen, water en groen (BGT), de vorm, hoogte en het bouwjaar van gebouwen (3D Basisvoorziening en BAG), hoogteverschillen (AHN), daken en bestratingskleur (luchtfoto), straatnamen, wegennet, tramspoor en adressen (OpenStreetMap), namen van winkels en horeca (Overture Maps), en de plek van bomen, lantaarns, paaltjes, borden, bankjes, fietsenrekken en kunstwerken.</p>
     <h3>Naar beste inzicht ingevuld</h3>
-    <p>Welke winkel waar zit volgt uit kaartdata en kan verouderd zijn; de pui, het logo en de inrichting zijn nagemaakt en lijken niet op de echte zaak. Verder: gevels, ramen,  de vorm en soort van bomen en meubilair, wat er op verkeersborden staat, geparkeerde auto’s, verkeer, mensen en de regeling van verkeerslichten. De kleuren en dienstregeling van de tram zijn een impressie. Enkele panden zonder 3D-model, vaak nieuwbouw, zijn hier bestrating.</p>
+    <p>Welke winkel waar zit volgt uit kaartdata en kan verouderd zijn; de pui, het logo en de inrichting zijn nagemaakt en lijken niet op de echte zaak. Verder: gevels, ramen, de vorm en soort van bomen en meubilair, wat er op verkeersborden staat, geparkeerde auto’s, verkeer, mensen en de regeling van verkeerslichten. De kleuren en dienstregeling van de tram zijn een impressie; de haltes en het spoor kloppen. Enkele panden zonder 3D-model, vaak nieuwbouw, zijn hier bestrating.</p>
     <h3>Bronnen</h3>
     <p>Kadaster en PDOK: BGT, BAG, 3D Basisvoorziening. Het Waterschapshuis: AHN. Luchtfoto: Beeldmateriaal Nederland via PDOK, CC BY 4.0. © OpenStreetMap-bijdragers, ODbL, via Overture Maps Foundation. Plekinformatie: <a href="https://www.archdaily.com/220899/stadshuis-nieuwegein-3xn">ArchDaily</a>, <a href="https://www.visitutrechtregion.com/en/discover-utrecht-region/nieuwegein">Visit Utrecht Region</a>, <a href="https://oceanoutdoor.com/?p=555833">Ocean Outdoor</a>, <a href="https://www.dagjeweg.nl/tip/9152/Stadstheater-DE-KOM">DagjeWeg</a>.</p>
-    <p>Voertuigen: bewerkt naar modellen van CARLA (CARLA-team, CC BY 4.0). Mensen en hun bewegingen: Microsoft Rocketbox (© 2020 Microsoft, MIT). Techniek: three.js, ez-tree en meshoptimizer (MIT), N8AO (CC0), lettertype Overpass (SIL OFL). Methode: <a href="https://april-zhu.com/pocketcity">Pocket City</a>. Dit is geen uitgave van de gemeente Nieuwegein.</p>
+    <p>Voertuigen en bomen: bewerkt naar modellen van CARLA (CARLA-team, CC BY 4.0). Mensen en hun bewegingen: Microsoft Rocketbox (© 2020 Microsoft, MIT). Techniek: WebGPU, three.js en meshoptimizer (MIT), lettertype Overpass (SIL OFL). Methode: <a href="https://april-zhu.com/pocketcity">Pocket City</a>. Dit is geen uitgave van de gemeente Nieuwegein.</p>
   </div>
 </section>
 <script type="module" src="js/main.js"></script>
