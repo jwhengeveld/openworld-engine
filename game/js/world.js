@@ -38,7 +38,7 @@ const float GL[28]=${f(gLay)}; const float GS[28]=${f(gSc)}; float gPud,gSn;`,
  else if(c==25){ lay(11.,vec2(p.x,p.y)/1.2,a,n,r); a=a/.23*tint*.6; a*=mix(vec3(.45,.6,.35),vec3(1.),smoothstep(-.6,.5,vW.y-.2)); }
  else if(c==27){ lay(8.,p/2.4,a,n,r); a=a/.23*tint*.85; a*=.72+.4*fbm(vec2(p.x*.8,p.y*.25)); }
  else { lay(lyr,(c==1||c==3||c==6||c==15?p:q)/sc,a,n,r); // verharding: echte kleur uit de luchtfoto, mediaan per vlak
-   float L=lum(tint); vec3 t=tint; if(c==3||c==4){ t=mix(t,vec3(.215,.075,.055),.55);} if(c==1){t=mix(vec3(L),t,.35)*.80;} if(c==22){t=mix(t,vec3(.30,.09,.06),.35);} t=mix(vec3(lum(t)),t,1.12); a=a/.23*clamp(t,.02,.55)*.66; float st=fbm(vW.xz*.12); a*=.80+.36*st;
+   float L=lum(tint); vec3 t=tint; { float bl=smoothstep(.98,1.25,t.b/max(t.r,.004)); t=mix(t,vec3(L)*vec3(1.10,1.,.88),bl); t*=max(1.,.10/max(L,.004)); L=lum(t); } if(c==3||c==4){ t=mix(t,vec3(.215,.075,.055),.55);} if(c==1){t=mix(vec3(L),t,.35)*.80;} if(c==22){t=mix(t,vec3(.30,.09,.06),.35);} t=mix(vec3(lum(t)),t,1.12); a=a/.23*clamp(t,.02,.55)*.66; float st=fbm(vW.xz*.12); a*=.80+.36*st;
    if(c==1||c==3||c==6){ float patchy=step(.66,vn(floor(q*vec2(.11,.33))+.5)); a*=1.-.12*patchy; a*=.93+.14*vn(q*vec2(.05,1.1)); }
    if(c==1){ // rijbaan: teernaden, reparaties, olie, putdeksels en slijtsporen
     float cr=abs(vn(p*.55+vec2(fbm(p*.7)*3.))-.5); float cm=smoothstep(.55,.75,fbm(p*.035+3.)); a=mix(a,vec3(.012),smoothstep(.014,.004,cr)*cm*.85); r=mix(r,.35,smoothstep(.014,.004,cr)*cm);

@@ -1,7 +1,7 @@
 import sys,time,os,concurrent.futures as cf
 import pyarrow as pa, pyarrow.parquet as pq, pyarrow.fs as fs, pyarrow.compute as pc
 W,S,E,N=5.058,52.0155,5.104,52.0425
-f=fs.S3FileSystem(anonymous=True,region='us-west-2',proxy_options=os.environ['HTTPS_PROXY'],tls_ca_file_path='/root/.ccr/ca-bundle.crt') if True else None
+f=fs.S3FileSystem(anonymous=True,region='us-west-2',proxy_options=os.environ.get('HTTPS_PROXY'),tls_ca_file_path='/root/.ccr/ca-bundle.crt') if True else None
 R='overturemaps-us-west-2/release/2026-12-16.0'
 def one(path):
     for k in range(4):

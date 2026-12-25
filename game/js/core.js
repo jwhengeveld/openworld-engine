@@ -12,13 +12,15 @@ export function rng(seed) { let s = seed >>> 0; return () => { s = s + 0x6D2B79F
 export const hash2 = (x, y) => { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 
 // ---- laden met echte voortgang
-const prog = { got: 0, total: 62e6 }; export let onProgress = () => {}; export const setProgress = f => onProgress = f;
-async function bytes(url) {
+const prog = { got: 0, total: 74e6 }; export let onProgress = () => {}; export const setProgress = f => onProgress = f;
+async function haal(url) {
   const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
   const rd = r.body.getReader(), parts = []; let n = 0;
   for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; prog.got += value.length; onProgress(Math.min(.98, prog.got / prog.total)); }
   const o = new Uint8Array(n); let q = 0; for (const p of parts) { o.set(p, q); q += p.length; } return o;
 }
+const pakken = {}; /** pakketten loslaten zodra het spel draait, dat scheelt geheugen */ export const losPak = () => { for (const k in pakken) delete pakken[k]; };
+async function bytes(url) { const p = window.PAK?.[url]; if (!p) return haal(url); const u = await (pakken[p[0]] ||= haal('pak/' + p[0] + '.bin')); return u.slice(p[1], p[1] + p[2]); }
 export async function bin(name) { // gzip-pakketje uitpakken (tenzij de server dat al deed)
   let b = await bytes('data/' + name + '.bin');
   if (b[0] === 31 && b[1] === 139) b = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
@@ -103,5 +105,5 @@ T.ShaderChunk.fog_pars_fragment = '#ifdef USE_FOG\n uniform vec3 fogColor; varyi
 T.ShaderChunk.fog_fragment = '#ifdef USE_FOG\n float fd=length(vFogW); float fogFactor=1.-exp(-fogDensity*fd-fogDensity*fogDensity*fd*fd*.35); gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*mix(.42,1.,smoothstep(.1,.85,fogFactor)),fogFactor);\n#endif';
 
 // hemellicht op matte vlakken: minder blauw en zwakker dan de spiegeling, zodat zon en schaduw de juiste verhouding houden
-T.ShaderChunk.lights_fragment_maps = T.ShaderChunk.lights_fragment_maps.replace('irradiance += getIBLIrradiance( geometryNormal );', 'vec3 ibl0=getIBLIrradiance( geometryNormal ); irradiance += mix(vec3(dot(ibl0,vec3(.3,.6,.1))),ibl0,.20)*.68;').replace('radiance += iblRadiance;', 'iblRadiance=mix(vec3(dot(iblRadiance,vec3(.3,.6,.1))),iblRadiance,ENVS); radiance += iblRadiance*ENVK;').replace(/clearcoatRadiance \+= ([^;]*);/, 'vec3 ccr=$1; clearcoatRadiance += mix(vec3(dot(ccr,vec3(.3,.6,.1))),ccr,ENVS)*.8;');
+T.ShaderChunk.lights_fragment_maps = T.ShaderChunk.lights_fragment_maps.replace('irradiance += getIBLIrradiance( geometryNormal );', 'vec3 ibl0=getIBLIrradiance( geometryNormal ); irradiance += mix(vec3(dot(ibl0,vec3(.3,.6,.1))),ibl0,.13)*.66;').replace('radiance += iblRadiance;', 'iblRadiance=mix(vec3(dot(iblRadiance,vec3(.3,.6,.1))),iblRadiance,ENVS); radiance += iblRadiance*ENVK;').replace(/clearcoatRadiance \+= ([^;]*);/, 'vec3 ccr=$1; clearcoatRadiance += mix(vec3(dot(ccr,vec3(.3,.6,.1))),ccr,ENVS)*.8;');
 T.ShaderChunk.envmap_physical_pars_fragment = '#ifndef ENVK\n#define ENVK 1.\n#endif\n#ifndef ENVS\n#define ENVS .5\n#endif\n' + T.ShaderChunk.envmap_physical_pars_fragment;
