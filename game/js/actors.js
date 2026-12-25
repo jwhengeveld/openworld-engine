@@ -1,7 +1,7 @@
 // Alles wat beweegt: auto's (geparkeerd en rijdend), fietsers, voetgangers en trams.
 import * as T from 'three';
 import { G, PLAY, pak, Veel, ground, clamp, lerp, angDiff, hash2, Hash, collide } from './core.js';
-import { TYPES, carColors } from './geo.js'; import { season } from './sky.js'; import { laadMensen, beginMensen, zetMens, eindMensen, zetSpreekt } from './mensen.js'; import { WAGENS, kies, laadVloot, beginVloot, zetWagen, eindVloot } from './wagens.js';
+import { TYPES, carColors } from './geo.js'; import { beginContact, contact, eindContact } from './contact.js'; import { season } from './sky.js'; import { laadMensen, beginMensen, zetMens, eindMensen, zetSpreekt } from './mensen.js'; import { WAGENS, kies, laadVloot, beginVloot, zetWagen, eindVloot } from './wagens.js';
 import { inside } from './shops.js'; import { drawFun, modes } from './fun.js'; import { drawBird, dress, drawKit, carKit, drawCarKit, updateLife, drawLife, flushLife, clearKits } from './life.js'; import { trams, updateTrams, drawTrams } from './tram.js';
 import { Route, net, nearSegs, CARS, BIKES, FEET, lights, signal, phase } from './net.js';
 export const cars = new Hash(12), moving = [], people = [], riders = [];
@@ -60,13 +60,13 @@ function slide(c, dt) { if (c.driven) { c.rest = true; return; } const v = Math.
 // ---------- tekenen
 const Sh = new T.Vector3(1, 1, 1); const put = (im, x, y, z, h, pitch = 0, roll = 0, s) => { E.set(roll, h, pitch, 'YZX'); Q.setFromEuler(E); P.set(x, y, z); M.compose(P, Q, s || S1); M.toArray(im.A, im.n * 16); return im.n++; };
 const near = []; export function drawActors(pl) { Sh.setScalar(1 + .42 * G.wt + .22 * G.wi);
-  clearKits(); beginVloot(); beams.n = 0; near.length = 0; const R = G.qn === 'laag' ? 130 : G.qn === 'middel' ? 200 : 280; cars.near(cx, cz, R, c => { const d = Math.hypot(c.x - cx, c.z - cz); if (d < R && !c.hide) { c._d = d; near.push(c); } }); near.sort((a, b) => a._d - b._d);
-  for (const c of near) { E.set(c.roll, c.h, c.pitch, 'YZX'); Q.setFromEuler(E); P.set(c.x, c.y, c.z); M.compose(P, Q, S1); const los = c.state === 'park' && !c.driven; zetWagen(c.type, M, c.col, c.dist, c.id * .998 + .001, clamp(c.steer, -.7, .7) + (los ? -10 : c.brake ? 10 : 0), (c.nood && !los ? 8 : 0) || (c.state === 'wreck' ? 3 : los ? 0 : c.lt), c.bel, 4.3, c); if (c.kit && c._d < 180) drawCarKit(c, TYPES[c.type]); if (G.night > .15 && !los && beams.n < 130) put(beams, c.x + Math.cos(c.h) * (TYPES[c.type].L / 2 - 2.1), c.y, c.z - Math.sin(c.h) * (TYPES[c.type].L / 2 - 2.1), c.h, c.pitch); }
+  clearKits(); beginVloot(); beginContact(); beams.n = 0; near.length = 0; const R = G.qn === 'laag' ? 130 : G.qn === 'middel' ? 200 : 280; cars.near(cx, cz, R, c => { const d = Math.hypot(c.x - cx, c.z - cz); if (d < R && !c.hide) { c._d = d; near.push(c); } }); near.sort((a, b) => a._d - b._d);
+  for (const c of near) { E.set(c.roll, c.h, c.pitch, 'YZX'); Q.setFromEuler(E); P.set(c.x, c.y, c.z); M.compose(P, Q, S1); const los = c.state === 'park' && !c.driven; zetWagen(c.type, M, c.col, c.dist, c.id * .998 + .001, clamp(c.steer, -.7, .7) + (los ? -10 : c.brake ? 10 : 0), (c.nood && !los ? 8 : 0) || (c.state === 'wreck' ? 3 : los ? 0 : c.lt), c.bel, 4.3, c); if (c._d < 95) { const t = TYPES[c.type]; contact(c.x, c.y, c.z, c.h, Math.tan(c.pitch || 0), t.L / 2 - .06, t.w + .02, .82 * (1 - c._d / 130)); } if (c.kit && c._d < 180) drawCarKit(c, TYPES[c.type]); if (G.night > .15 && !los && beams.n < 130) put(beams, c.x + Math.cos(c.h) * (TYPES[c.type].L / 2 - 2.1), c.y, c.z - Math.sin(c.h) * (TYPES[c.type].L / 2 - 2.1), c.h, c.pitch); }
   beams.material.uniforms.k.value = .10 * G.night; beams.klaar(beams.n);
   beginMensen(); drawLife(cx, cz); for (const h of inside.on ? inside.npc : people) human(h, h.x, h.y, h.z, h.h, h.ph, h.pose, h.vis ?? h.v); for (const b of riders) { biker(b, b.dist, b.h, b.lean); }
   if (pl) { if (pl.show) human(pl, pl.x, pl.y, pl.z, pl.h, pl.ph, pl.pose, pl.vis); if (pl.mode === 'bike') biker(pl, pl.dist, pl.h, pl.lean, !pl.show2); }
   drawFun({ biker, bird: drawBird }); drawTrams(cx, cz); flushLife();
-  eindMensen(); eindVloot();
+  eindMensen(); eindVloot(); eindContact();
   bulbs.n = 0; for (const l of LT) { if (Math.abs(l.x - cx) > 160 || Math.abs(l.z - cz) > 160 || bulbs.n >= 200) continue; const c = lights.cl[l.k ??= lights.cl.findIndex(q => q.i === l.c)], p = c ? phase(c, l.g) : (G.time % 1.4 < .7 ? 1 : 3); if (p > 2) continue; const y = l.y + [3.22, 2.95, 2.68][p], K = LICHT[p], i = put(bulbs, l.x + Math.cos(l.h) * .19, y, l.z - Math.sin(l.h) * .19, l.h) * 3; bulbs.K[i] = K[0]; bulbs.K[i + 1] = K[1]; bulbs.K[i + 2] = K[2]; } bulbs.klaar(bulbs.n);
 }
 const LICHT = [[6, .15, .08], [5, 2.2, .1], [.15, 4.5, .9]];

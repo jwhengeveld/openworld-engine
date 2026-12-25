@@ -1,5 +1,5 @@
 // Mensen: gescande figuren met opgenomen bewegingen (Microsoft Rocketbox, MIT). Elke persoon wordt per beeld geposeerd: overvloeiende bewegingen, handen aan het stuur, voeten op de trappers, kijken en praten.
-import * as T from 'three'; import { G, bin, image, patch, losPak, clamp, lerp, angDiff, Veel, eigenTex, eigenWaarde, variant, verweef } from './core.js'; import { unpack, cv, dt as dtex } from './modellen.js'; import { inSpiegel } from './spiegel.js';
+import * as T from 'three'; import { G, bin, image, patch, losPak, clamp, lerp, angDiff, Veel, eigenTex, eigenWaarde, variant, verweef } from './core.js'; import { contact } from './contact.js'; import { unpack, cv, dt as dtex } from './modellen.js'; import { inSpiegel } from './spiegel.js';
 const NB = 28, PA = [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 9, 9, 11, 3, 13, 14, 15, 16, 16, 18, 0, 20, 21, 22, 0, 24, 25, 26], MAX = 220, PI = Math.PI;
 export const BOT = { bekken: 0, rug: 3, nek: 4, hoofd: 5, L: 9, R: 16, voetL: 22, voetR: 26 };
 // ---- wie er rondloopt: s = seizoen (z alleen zomer, w niet in de zomer), rol, g = kans
@@ -81,6 +81,7 @@ export function beginMensen() { frame++; const c = G.R.cam; KM = innerHeight * .
 export function zetMens(h, x, y, z, a, pose, v, sc = 1, o = null) { const cam = G.R.cam.position, d = Math.max(.2, Math.hypot(x - cam.x, y + 1 - cam.y, z - cam.z)), px = 1.8 * sc / d * KM; if (px < 5) return; const st = h.mn || nieuw(h), A = st.a, dt = clamp(G.time - st.t, 0, .1); st.t = G.time; if (st.rij < 0) { if (!vrij.length) return; st.rij = vrij.pop(); wie.add(st); st.laatst = frame; st.nw = 1; } st.laatst = frame; const s = (h.s > 5 ? h.s - 10 : h.s || 1), S1 = clamp(s, .9, 1.1) * sc; h.mens = st;
   E.set(o?.helling || 0, a, 0, 'YZX'); QT.setFromEuler(E); P.set(x, y, z); SV.setScalar(S1); M.compose(P, QT, SV); st.M ??= new T.Matrix4(); st.M.copy(M);
   if (st.nw || px > 70 || (frame + st.rij) % (px > 30 ? 2 : 4) === 0) { st.nw = 0; const dts = px > 70 ? dt : dt * (px > 30 ? 2 : 4); poseer(h, st, A, pose, v, dts, x, y, z, a, o, px); }
+  if (px > 34 && !o?.auto) o?.fiets ? contact(x, y, z, a, 0, .82, .13, .5) : contact(x, y, z, a, 0, .20, .21, .62 * Math.min(1, px / 80));
   const lg = G.qn === 'laag'; let l = px > (lg ? 460 : 230) ? 0 : px > (lg ? 120 : 62) ? 1 : 2; while (l < 3 && A.L[l].n >= A.L[l].cap) l++; if (l < 3) A.L[l].put(M, st); }
 function poseer(h, st, A, pose, v, dt, x, y, z, a, o, px) {
   if (o?.fiets) opFiets(A, st, o.fiets, o.dist || 0, o.stuur || 0); else if (o?.auto) { opStoel(A, st, o.stuur || 0, o.auto); } else {

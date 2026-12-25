@@ -3,7 +3,7 @@ import * as T from 'three'; import { G, HALF, TEGEL, clamp, lerp } from './staat
 export * from './staat.js'; export { patch, COMMON, glsl, Veel, Vrij, eigenTex, eigenWaarde, perDing, variant, verweef } from './mat.js';
 
 // ---- laden met echte voortgang
-const prog = { got: 0, total: 52.5e6 }; export const klaarMetLaden = () => { prog.got = -1e12; }; export let onProgress = () => {}; export const setProgress = f => onProgress = f;
+const prog = { got: 0, total: 53.9e6 }; export const klaarMetLaden = () => { prog.got = -1e12; }; export let onProgress = () => {}; export const setProgress = f => onProgress = f;
 async function haal(url) {
   const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
   const rd = r.body.getReader(), parts = []; let n = 0;
@@ -37,6 +37,7 @@ export async function textureArray(names, size, linear) {
   const t = new T.DataArrayTexture(D, size, size, names.length); t.colorSpace = linear ? T.NoColorSpace : T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
 /** een plaatje met n lagen onder elkaar als texture-array */
+/** vel met even grote vakken naast en onder elkaar -> lagen van maat m */ export async function vakken(url, kol, n, m) { const im = await image(url), z = im.width / kol, c = new OffscreenCanvas(m, m), g = c.getContext('2d', { willReadFrequently: true }), d = new Uint8Array(m * m * 4 * n); g.imageSmoothingQuality = 'high'; for (let i = 0; i < n; i++) { g.clearRect(0, 0, m, m); g.drawImage(im, i % kol * z, (i / kol | 0) * z, z, z, 0, 0, m, m); d.set(g.getImageData(0, 0, m, m).data, m * m * 4 * i); if (i % 4 === 3) await new Promise(r => setTimeout(r, 0)); } im.close(); const t = new T.DataArrayTexture(d, m, m, n); t.colorSpace = T.SRGBColorSpace; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; }
 export async function lagen(url, n, linear) { const im = await image(url), w = im.width, h = im.height / n, c = new OffscreenCanvas(w, im.height), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); const t = new T.DataArrayTexture(new Uint8Array(g.getImageData(0, 0, w, im.height).data.buffer), w, h, n); im.close(); t.colorSpace = linear ? T.NoColorSpace : T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; }
 
 // ---- hoogte en ondergrond: precies in de geladen tegels, grof daarbuiten
