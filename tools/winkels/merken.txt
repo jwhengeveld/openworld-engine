@@ -1,0 +1,191 @@
+# id | naam | soort | logobestand | kleur van de lichtbak (alu = geborsteld aluminium) | letters (logo = eigen kleuren, anders een kleur) | accentkleur binnen | wand | vloer | plafond | meubels
+# vloer: hl licht hout, hd donker hout, tl lichte tegel, tg grijze tegel, td donkere tegel, bt beton. plafond: w wit, z zwart open. meubels: w wit, z zwart, h hout, m metaal
+macroy|Cafetaria Mac Roy|snack|cafetaria-mac-roy-|f6f5f1|logo|2a74b8|e9e4d8|tg|w|h
+kfc|KFC|snack|kfc|f4f2ee|logo|c00a27|e8e0d4|tg|z|h
+tui|TUI|reis|tui|70cbf4|logo|d40e14|f2f4f5|hl|w|w
+karadag|Karadag Bakeries|bakker|karadag|f6f3ec|logo|b06a1e|e6d8c0|tg|w|h
+fatphills|Fat Phill's|snack|fat-phills|101012|f5f2ea|e8b21c|2a2a2c|td|z|z
+vermaas|Vermaas Brillen|optiek|vermaas-brillen|eef1f2|logo|3b6b85|eceff0|tl|w|w
+dailyflowers|Daily Flowers|bloemen|daily-flowers|1b2a22|f3efe8|c9a2a0|24352c|bt|z|m
+traiteurslager|Traiteurslager Verhagen|slager|traiteurslager-marco-verha|eik|logo|c98d2c|1c1b1a|td|z|h
+kippie|Kippie|snack|kippie|eik|logo|ffd725|f0ead8|tg|z|h
+ducktruck|The Duck Truck|snack|-|eik|ff5a1f|ff5a1f|e9e7e0|td|z|h
+rousseau|Rousseau Chocolade|snoep|rousseau-chocolade|f5efe6|logo|e0762c|efe2d0|hl|w|h
+hollandbarrett|Holland & Barrett|drogist|holland--barrett|alu|logo|0b6e4f|e8e6dc|hl|w|h
+livera|Livera|lingerie|livera|alu|logo|c9a59a|f0e6e1|hl|w|w
+grandoptical|GrandOptical|optiek|grand-optical|0b0b0c|logo|b5bd1e|f1f1f0|tl|w|w
+annavantoor|Anna van Toor|kleding|anna-vantoor|alu|logo|1a1a1a|eae4da|hl|z|z
+letsgoshoes|Let's Go Shoes|schoenen|lets-go-shoes|alu|logo|e8762c|efece6|hl|w|w
+athletesfoot|The Athlete's Foot|sportschoen|the-athletes-foot|0c0c0e|f6f6f6|d5112e|2b2b2e|bt|z|z
+thepoint|The Point|servicepunt|the-point|antr|f4f4f2|ef8a3c|e9c9a0|hl|z|h
+alliwish|Kledingreparatie All I Wish|naai|all-i-wish|0b0b0c|f4f4f2|b9b4a8|e6e2d8|hl|w|h
+jonesjones|Jones & Jones|herenmode|jones-en-jones|2d2018|f4efe6|6b4a32|3a2a20|hd|z|h
+benjamin|Dropshop Benjamin|snoep|dropshop-benjamin|f6f2ec|logo|e4128b|f6e9ef|tl|w|w
+boekenvoordeel|BoekenVoordeel|boeken|boekenvoordeel|e31b23|logo|e31b23|f0eee9|tg|w|w
+senorita|Senôrita Fashion|kleding|senorita-fashion|alu|logo|b81f2a|efe9e4|hl|w|w
+msmode|MS Mode|kleding|ms-mode|3a4247|logo|14a7e0|ecebe8|hl|w|w
+vandal|Van Dal Mannenmode|herenmode|van-dal-mannenmode|alu|logo|1c3c60|e6e1d8|hl|z|h
+schatkist|De Schatkist|kringloop|-|f3ead6|7a4a1c|7a4a1c|eadfc8|hl|w|h
+esthetiq|EsthétiQ|schoonheid|-|alu|8c6f5a|c7a58e|f1e8e1|hl|w|w
+management|Management Cityplaza|kantoor|-|alu|33383c|4b5a63|e8e8e4|hl|w|w
+boogstede|Gezondheidscentrum Boogstede|zorg|-|f4f6f6|1c6f8c|1c8c9c|f0f3f3|tl|w|w
+lavin|Lavin Hair & Beauty|kapper|-|141416|e7c98a|c8a45c|d9d4cc|td|z|z
+beterhoren|Beter Horen|hoor|beter-horen|f6f6f4|logo|e63312|f3f1ee|hl|w|w
+hema|HEMA|warenhuis|hema|alu|logo|d5110f|f5f4f1|hl|w|w
+jackjean|Jack & Jean|kleding|jack-en-jean|141619|d9dcd8|5a6b78|d8d4cb|hl|z|z
+primera|Primera|kaarten|primera|1550a0|wit|1550a0|eef0f2|tl|w|w
+starbucks|Starbucks|koffie|starbucks|17181a|logo|00704a|3b4a42|hd|z|h
+odido|Odido|telefoon|odido|f7f7f6|logo|2c72ff|f3f2f0|hl|w|w
+sams|SAMS|kleding|sams|4a4f53|f6f6f6|b59b8a|ebe6df|hl|w|w
+lucardi|Lucardi Juwelier|juwelier|lucardi|4b2474|f7f4fb|4b2474|efeaf4|tl|w|w
+vodafone|Vodafone Ziggo|telefoon|vodafone-2|f7f7f6|logo|e60000|f1f1f1|tl|w|w
+open32|Open32|kleding|open32|0a0a0b|logo|d6141e|3a3a3c|bt|z|z
+ziengs|Ziengs|schoenen|ziengs|alu|logo|22262a|f0ede7|hl|w|w
+miniso|MINISO|cadeau|miniso|e60f1e|logo|e60f1e|f7f5f2|tl|w|w
+beveiliging|Beveiliging|kantoor|-|antr|f4f4f2|4b5a63|e8e8e4|tg|w|w
+wills|Will's|eten|wills|1a1a1c|f4f2ea|8c6a3c|d9cfbd|hd|z|h
+hommerson|Hommerson Casino|casino|hommerson-casinos|f5f4f1|logo|d9a520|1d2340|td|z|z
+dominos|Domino's|snack|dominos-pizza|f5f6f6|logo|e31837|eef0f0|tg|w|w
+norah|Norah|kleding|norah|0c1012|f4f4f2|9a7f6a|e9e2d8|hl|w|w
+ofm|Only for Men|herenmode|only-for-men|141416|f5f5f3|8a6a4a|d5cfc4|hd|z|h
+nelson|Nelson|schoenen|nelson|f5f4f1|logo|c4161c|f0ece6|hl|w|w
+sting|The Sting|kleding|the-sting|141416|f5f5f3|c9b79a|d9d2c6|hd|z|z
+vanos|Van Os tassen en koffers|tassen|van-os|0b0b0c|f6f6f6|8a6a4a|ece7de|hl|w|h
+newyorker|New Yorker|kleding|new-yorker|f3f3f1|logo|e2001a|e9e9e7|bt|z|z
+browniesdownies|Brownies & Downies|cafe|brownies--downies|f4f1ea|logo|c96a8b|e8e0d2|hl|w|h
+hm|H&M|warenmode|h-en-m|f6f5f2|logo|e50010|f1efea|bt|w|w
+kruidvat|Kruidvat|drogist|kruidvat|e30613|wit|e30613|f7f5f2|tl|w|w
+mediamarkt|MediaMarkt|elektro|mediamarkt|df0000|wit|df0000|e9e9e8|tg|z|w
+stomerij|Cityplaza Kledingreparatie & Stomerij|naai|cityplaza-kledingreparatie|3a3d40|f1f1ee|6c7377|e6e4de|tg|w|w
+sakura|Sakura Café|cafe|-|f7e6ea|c2566f|e79bb0|f6e8ea|hl|w|h
+maxxi|Maxxi|warenhuis|-|e8501c|ffffff|e8501c|f4f1ec|tg|w|w
+ah|Albert Heijn|super|albert-heijn|00a0e2|wit|00a0e2|eef0ee|tg|w|w
+roosters|Rooster's Maaltijd & Grill|slager|roosters|2a211b|f3ece0|b55a1c|3a2f28|td|z|h
+cena|C&A|warenmode|ca|f6f5f2|logo|1a1a1a|f1efea|hl|w|w
+wefashion|WE Fashion|kleding|-we|101012|f7f7f5|1a1a1a|e6e2da|hl|z|z
+bonita|Bonita|kleding|bonita|alu|logo|7c6f64|ece6de|hl|w|w
+bruna|Bruna|kaarten|bruna|f7f6f3|logo|c8102e|f1efeb|hl|w|h
+doppio|Doppio Espresso|koffie|doppio-espresso|f4efe6|logo|c07428|dccbb4|hd|z|h
+etos|Etos|drogist|etos|f7f7f5|logo|00a0c6|f3f5f5|tl|w|w
+strego|Strego Juwelier|juwelier|strego|f3efe8|logo|a8874a|eee7dc|hl|w|h
+pearle|Pearle Opticiens|optiek|pearle|1b2326|3fc0a8|159a80|f0f3f1|tl|w|w
+only|ONLY|kleding|only|alu|logo|22262a|ece7df|hl|w|w
+shoeby|Shoeby|kleding|shoeby|alu|logo|22262a|ede8e0|hl|w|h
+rituals|Rituals|parfum|rituals|1c1a18|e9dcc2|b99a63|d9cfbd|hd|z|h
+onlysons|ONLY & SONS|herenmode|only-sons|alu|logo|22262a|dcd6cb|hd|z|z
+douglas|Douglas|parfum|douglas|f5f6f5|logo|8fd3c8|f4f5f4|tl|w|w
+hunkemoller|Hunkemöller|lingerie|hunkemller|141113|f5efea|d9a0a8|efdcdc|hd|z|z
+siebel|Siebel Juweliers|juwelier|siebel|141416|f2ede2|b08d4a|2b2a29|hd|z|h
+mango|MANGO|kleding|mango|f4f2ec|logo|22262a|efeae0|tl|w|h
+gerryweber|Gerry Weber|kleding|gerry-weber|f4f2ee|logo|8c7a68|eee8de|hl|w|w
+cottonclub|Cotton Club|kleding|cotton-club|2f7f88|f8f5ee|2f9aa5|f0e9dc|hl|w|h
+iciparis|ICI PARIS XL|parfum|ici-paris-xl|101012|logo|e6007e|f5f2f4|tl|w|w
+linnenmode|Linnenmode|bed|linnenmode|f6f4ef|logo|f28c1c|f1ece2|hl|w|w
+caraat|Caraat Juwelier|juwelier|caraat|1e1a17|d9bd8c|b08d4a|2f2822|hd|z|h
+ezprezzo|Ezprezzo Cafe|koffie|ezprezzo|0f4a2a|f4f2ea|1f6b3d|2f4a38|hd|z|h
+bramladage|Bram Ladage|snack|bram-ladage|f6f5f1|logo|e2131a|eceae4|tg|w|w
+terstal|terStal|kleding|terstal|ef7d23|wit|ef7d23|f2efea|hl|w|w
+jeanscentre|Jeans Centre|kleding|jeans-centre|20242a|8fd12a|7bbf1e|cfc8bc|hd|z|h
+sportsdirect|Sports Direct|sport|sportsdirect|1b1f8c|logo|e4002b|e9e9ea|bt|z|z
+solow|SoLow|cadeau|solow|f7931e|logo|f7931e|f5f2ec|tg|w|w
+vanharen|vanHaren|schoenen|van-haren|ef7a1a|wit|ef7a1a|f1efea|hl|w|w
+barista|Barista Cafe|koffie|barista-caf|2b2420|f0e6d6|8a5a34|c9b496|hd|z|h
+burcht|Café de Burcht|kroeg|cafe-de-burcht|2a1f17|d9b45c|c9982e|5a3c26|hd|z|h
+jamin|Jamin|snoep|jamin-|f7f4f0|logo|e2131a|f7f1ec|tl|w|w
+bliss|Bliss by Feelings|cafe|bliss-by-feelings|f6e4ea|logo|c0246c|f3dfe6|hl|w|h
+levelt|Simon Lévelt|thee|simon-lvelt|2f5450|f3efe6|b9824a|dfd6c4|hd|w|h
+lapiazza|La Piazza|ijs|la-piazza|f7f3ee|logo|d8576f|f4ece4|tl|w|w
+bakkerbart|Bakker Bart|bakker|bakker-bart|d6007f|wit|d6007f|ece6dc|tg|w|h
+mangoleaf|MangoLeaf|eten|-|1f4d2e|f3e9c8|e39a1c|e8dcc0|hd|z|h
+zeeman|Zeeman|discount|zeeman|f3d21a|logo|005aa9|f5f4f0|tg|w|w
+tokocentraal|Toko Centraal|super|toko-centraal|f4f2ec|logo|d5121e|ece9e2|tg|w|w
+dirk|Dirk|super|dirk-supermarkt|e4131b|wit|e4131b|efefec|tg|w|w
+dirckiii|DIRCK III|slijter|dirck-iii|f6f5f1|logo|d5121e|d8c8ae|tg|w|h
+hudson|Hudson Bar & Kitchen|eten|hudson-bar--kitchen|15161a|f4f1e8|a03a22|5b4030|hd|z|h
+piazzapizza|Piazza Pizza é Pasta|eten|piazza---pizza--pasta|f4f0e8|logo|c4161c|e9dfcc|tg|z|h
+piazzagreek|Piazza Greek to go|snack|piazza---greek-meze|f6f7f7|logo|0b5fae|eef2f4|tg|w|w
+woktogo|Wok to Go|snack|wok-to-go|101012|logo|e2131a|2a2a2c|td|z|z
+feelings|Feelings|cafe|feelings---by-la-fuente|f3f1ec|logo|22cff5|d9d4cc|hd|z|h
+bagels|Bagels & Beans|cafe|bagels--beans|2c2723|logo|b4531c|dcc9a8|hd|z|h
+ernstings|Ernsting's family|kleding|ernstings-family|f7f6f3|logo|e2001a|f5f1ea|hl|w|w
+specsavers|Specsavers|optiek|specsavers|f5f7f5|logo|009640|f1f4f1|tl|w|w
+schoenmaker|De Schoenmaker|schoenmaker|de-schoenmaker|1353a1|wit|1353a1|e6e4de|tg|w|h
+action|Action|discount|action|f5f7f9|logo|0a57a8|f4f5f6|tg|w|w
+normal|Normal|drogist|normal|0f1416|logo|8fd8c4|dff0ea|tg|z|h
+hansanders|Hans Anders|optiek|hans-anders|f6f6f4|logo|e2001a|f3f2f0|hl|w|w
+anwb|ANWB|buiten|anwb|f5f6f8|logo|003d91|eef0f2|hl|w|h
+samono|Samono Lunchroom|cafe|samono|7fa3ac|f7f7f5|7fa3ac|e9edec|hl|w|h
+kolapasi|Kolapasi Indian Canteen|eten|kolapasi-indian-canteen|f7f1e4|logo|c4461c|e9c46a|tg|z|h
+teamkappers|Team Kappers|kapper|team-kappers|f5f7f7|logo|12a6a6|e6eceb|tl|w|w
+myynails|Myy Nails|nagels|-|f4e6ea|b0476a|d88aa4|f6eaee|tl|w|w
+shabu|Shabu to go|snack|shabu-to-go|f6f3f4|logo|e4569b|f1e6ea|tg|w|h
+himalayam|Himalayam|eten|himalayam|f3efe4|logo|2f5b6c|e2d2b4|hd|z|h
+globalphone|Global Phone|telefoon|global-phone|f5f6f8|logo|16407c|f1f2f4|tl|w|w
+hypotheker|De Hypotheker|bank|de-hypotheker|f3f5f7|logo|1aa58c|eef1f3|hl|w|w
+xenos|Xenos|cadeau|xenos|0f1a5c|logo|f4e300|efe9dd|bt|z|h
+multivlaai|MultiVlaai|bakker|multivlaai-|5b3210|logo|b9cc00|efe4d0|tl|w|h
+bieb|de Bibliotheek|bieb|de-bibliotheek-nieuwegein|f5f4f1|logo|ef7d32|ece8e0|hl|w|h
+koster|Koster Schoenmode|schoenen|koster-schoenmode|5f0f82|f7f3fa|5f0f82|efe9f2|hl|w|w
+pepermolen|Kookshop De Pepermolen|koken|kookshop-de-pepermolen|0b0b0c|logo|e08a1e|e8e2d6|hl|z|h
+sns|SNS|bank|-|4a1c8c|ffffff|4a1c8c|f0edf5|hl|w|w
+rabobank|Rabobank|bank|rabobank|f4f5f6|logo|ff6600|eef0f3|hl|w|w
+politie|Politie|politie|-|f4f5f6|00387b|00387b|e9ecef|tg|w|w
+subway|Subway|snack|subway|008938|logo|ffc20e|e9e4d4|tg|w|h
+goya|Goya Sushi & Grill|eten|goya|15110f|logo|e2331a|3a2a22|hd|z|h
+bregje|Proeflokaal Bregje|kroeg|proeflokaal-bregje|1a1613|d9c08c|b48a4a|4a3626|hd|z|h
+cubanita|La Cubanita|eten|la-cubanita|c0391f|logo|c0391f|d98a3c|tg|z|h
+burgemeester|Grand Café De Burgemeester|kroeg|grand-caf-de-burgemeester-|12161a|e9dcc0|a07a3c|51402f|hd|z|h
+dekom|Theater De KOM|theater|theater-de-kom|f5f4f1|logo|1a1a1a|e7e2da|bt|w|w
+intertoys|Intertoys|speelgoed|intertoys|ffd400|logo|e2001a|f7f4ea|tg|w|w
+wibra|Wibra|discount|wibra|e2001a|logo|e2001a|f5f3ef|tg|w|w
+scapino|Scapino|schoenen|scapino|e30613|wit|e30613|f1efea|tg|w|w
+lafuente|Terras La Fuente|cafe|terras-la-fuente|8c1a5c|f8f2ea|8c1a5c|e9dcc8|tl|w|h
+pannenkoe|Pannenkoe|eten|pannenkoe|f7efe0|logo|c46a1c|eedcb8|hl|w|h
+basicfit|Basic-Fit|gym|basic-fit|f5f6f7|logo|ff6a00|3a3a3d|td|z|z
+petsplace|Pets Place|dieren|pets-place|e30a17|wit|e30a17|f0efe9|tg|w|w
+moen|Moen Garantiemakelaars|kantoor|moen-garantiemakelaars|f6f6f3|logo|007a5e|eef1ee|hl|w|w
+uov|U-OV Servicewinkel|ovwinkel|u-ov|f6f6f4|logo|ef8200|f2f1ee|tg|w|w
+naaz|Naaz Hair & Glam|kapper|naaz-hair--glam|141416|logo|c9a227|e8e0d4|tl|w|z
+maccheese|Mac & Cheese House|snack|mac--cheese-house|f7c51e|7a1f14|e6a817|f3dfae|tg|z|h
+# ---- winkelketens en zaken buiten Cityplaza
+lidl|Lidl|super|c:Lidl|0050aa|logo|0050aa|eff1f2|tg|w|w
+aldi|ALDI|super|c:Aldi_Nord|f4f6f8|logo|00005f|eff1f2|tg|w|w
+jumbo|Jumbo|super|c:Jumbo|ffd200|logo|eeb717|f2f0ea|tg|w|w
+plus|PLUS|super|c:PLUS|f6f6f3|logo|80b81c|eef1ea|tg|w|w
+boons|Boon's Markt|super|c:Boon|f6f6f3|logo|e2001a|eef0ea|tg|w|w
+sligro|Sligro|super|-|f6f6f3|e2001a|e2001a|e9ebec|bt|w|m
+hornbach|HORNBACH|bouw|-|f28e00|1a1a1a|f28e00|e2e0dc|bt|z|m
+praxis|Praxis|bouw|c:Praxis|f7d100|logo|e2001a|e2e0dc|bt|z|m
+trekpleister|Trekpleister|drogist|-|009fe3|ffffff|009fe3|f2f5f6|tl|w|w
+da|DA Drogist|drogist|-|f5f7f5|009640|009640|f2f5f2|tl|w|w
+gallgall|Gall & Gall|slijter|-|1c1c1e|f0e8d8|9c1c2c|d8c8ae|tg|w|h
+kwalitaria|Kwalitaria|snack|-|e2001a|ffffff|e2001a|efeae2|tg|w|w
+newyorkpizza|New York Pizza|snack|-|141416|ffffff|d5121e|e6e2da|tg|z|z
+papajohns|Papa Johns|snack|-|007a4d|ffffff|c8102e|ece9e2|tg|w|w
+cigo|Cigo|kaarten|-|0a4ea2|ffffff|0a4ea2|eef0f2|tl|w|w
+brainwash|BrainWash Kappers|kapper|c:BrainWash|101012|ffffff|8cc63f|d9d9d6|td|z|z
+eyewish|Eye Wish Opticiens|optiek|c:Eye Wish|f5f6f5|logo|7a9a1c|f2f3ef|tl|w|w
+keurslager|Keurslager|slager|-|f6f4ee|b01c24|b01c24|ece6dc|tg|w|w
+kaas|Alexanderhoeve|kaas|-|f3e9cf|7a4a12|c88a1c|eadfc4|tg|w|h
+fietsplus|Fietsplus|fietsen|-|f5f6f7|e2001a|e2001a|ececea|bt|w|w
+profile|Profile|fietsen|c:Profile|f5f6f7|logo|e2001a|ececea|bt|w|w
+sport2000|Sport 2000|sport|-|e2001a|ffffff|e2001a|ececea|bt|w|w
+burgerking|Burger King|snack|c:Burger_King|502314|logo|d62300|f0e2c8|tg|z|h
+mcdonalds|McDonald's|snack|c:McDonald|26452f|logo|ffbc0d|e9e2d4|tg|w|h
+kpn|KPN|telefoon|c:KPN|f5f6f5|logo|009900|f1f3f1|tl|w|w
+kwikfit|KwikFit|garage|c:Kwik|0a3e8c|logo|0a3e8c|e6e6e4|bt|w|m
+euromaster|Euromaster|garage|-|009640|ffffff|009640|e6e6e4|bt|w|m
+peugeot|Peugeot|auto|c:Peugeot|141416|ffffff|1c3c8c|eceded|tl|w|w
+shell|Shell|pomp|c:Shell|fbce07|logo|dd1d21|efefec|tg|w|w
+bp|bp|pomp|-|009b3a|ffffff|009b3a|efefec|tg|w|w
+esso|Esso|pomp|c:Esso|f5f6f7|logo|e2001a|efefec|tg|w|w
+tango|Tango|pomp|c:Tango|f5f6f7|logo|ef7d00|efefec|tg|w|w
+tinq|TinQ|pomp|-|e2007a|ffffff|e2007a|efefec|tg|w|w
+total|TotalEnergies|pomp|-|f5f6f7|e2001a|e2001a|efefec|tg|w|w
+avia|AVIA|pomp|c:AVIA|f5f6f7|logo|e2001a|efefec|tg|w|w
+ok|OK|pomp|c:OK|f5f6f7|logo|e2001a|efefec|tg|w|w
+postnl|PostNL|kantoor|c:PostNL|f5f6f7|logo|ed7f00|efefec|tg|w|w
+sportcity|SportCity|gym|-|141416|ffffff|00a0c6|3a3a3d|td|z|z
+fitforfree|Fit For Free|gym|-|e2001a|ffffff|e2001a|3a3a3d|td|z|z
+bakkerstoepje|Bakkerij 't Stoepje|bakker|-|7a1c22|f7f0e2|7a1c22|ece0cc|tg|w|h
+vandergrijn|Speciaalbakkerij Van der Grijn|bakker|-|f4ecdc|6b3a16|b07a2c|ece0cc|tg|w|h

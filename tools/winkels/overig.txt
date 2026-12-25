@@ -1,0 +1,63 @@
+# winkels buiten het stadscentrum, nagelopen in oktober-december 2026: merk (of - ) | naam | soort | straat nummer | breedte van de pui
+cigo|||waardijnburg 5|6
+lidl|||waardijnburg 10|14
+-|Hizi Hair|kapper|waardijnburg 1|6
+newyorkpizza|||waardijnburg 1|6
+-|Jola Mode|kleding|waardijnburg 2|6
+-|Dierspecialist Haspels|dieren|muntplein 1|6
+bakkerstoepje|||muntplein 2|6
+-|Dierenkliniek|zorg|muntplein 3|5.5
+da|||muntplein 8|7
+-|Panjab Supermarket|super|muntplein 10|7
+brainwash|||muntplein 14|6
+bruna|||muntplein 17|7
+eyewish|||muntplein 18|6.5
+ah|||muntplein 20|13
+kruidvat|||muntplein 25|9
+vandergrijn|||muntplein 32|6
+-|Gelderblom|slager|muntplein 33|6
+esso|||dukatenburg 94|6
+jumbo|||walnootgaarde 4|13
+-|Foodmaster|snack|walnootgaarde 4|6
+aldi|||blokhoeve 2|12
+sportcity|||blokhoeve 2|9
+fitforfree|||blokhoeve 2|9
+mcdonalds|||symfonielaan 3|12
+shell|||a.c.verhoefweg 1|7
+lidl|||buizerdlaan 12|14
+fietsplus|||buizerdlaan 6|8
+livera|||koekoekslaan 1|6
+-|Medicura Zorgwinkel|zorg|koekoekslaan 1|6
+ah|||rapenburgerschans 9|12
+basicfit|||graaf florisweg 2|10
+total|||graaf florisweg 2|6
+kwalitaria|||makadocenter 6|6.5
+-|Rivièra Maison|wonen|makadocenter 8|8
+-|Bloembinderij Fleurtje|bloemen|makadocenter 21|6
+boons|||makadocenter 2|13
+keurslager|||makadocenter 23|6
+vandergrijn|||makadocenter 24|6
+primera|||makadocenter 27|6
+papajohns|||kruyderlaan 3|7
+plus|||nedereind winkelcentrum 10|13
+kruidvat|||het sluisje 6|9
+sport2000|||het sluisje 10|9
+-|Slagerij Koekman|slager|handelskade 66|6
+-|John's Hairdesign|kapper|handelskade 57|6
+-|Hart for Her|gym|handelskade 48|6.5
+-|Limburgia Vlaai|bakker|herenstraat 17|5.5
+-|BENU Apotheek|zorg|diepenbrocklaan 1|7
+shell|||plettenburgerbaan 2|6
+bp|||richterslaan 1|7
+tango|||celsiusbaan 1|5
+tinq|||nijverheidsweg 16|5
+tinq|||drilleveld 24|5
+kwikfit|||zeelandhaven 3|10
+euromaster|||wierselaan 130|10
+euromaster|||archimedesbaan 11|10
+peugeot|||limburghaven 1|12
+-|Bosch Car Service|garage|parkerbaan 3|8
+-|BMN Bouwmaterialen|bouw|amperebaan 1|10
+-|Vakgarage|garage|nijverheidsweg 9|7
+-|Volkswagen Bedrijfswagens|auto|nijverheidsweg 11|10
+-|Vocking Interieur|wonen|ambachtsweg 1|8

@@ -19,6 +19,11 @@ mw=ndi.binary_dilation(ras(((g,1) for g,t in muurvlakken()),touched=True)>0,iter
 def scherp(a,l,m):
     c=ndi.median_filter(fill(a),5); s_=ndi.binary_dilation((ndi.maximum_filter(c,7)-ndi.minimum_filter(c,7)>.7)&m,iterations=2)&m; return np.where(s_,c,l).astype('f4')
 land=blokken(scherp,ruw,land,mw,dt='f4'); del ruw; say('muren')
+# overdekte gangen van Cityplaza en de ruimtes van winkels: een vlakke vloer op de hoogte van de deur
+from knip import plaza,noord,vak,vloer,buiten
+J=plaza(); GG=[(shapely.make_valid(shapely.Polygon(noord(p))),f) for p,h,f in J['gangen'].values() if f is not None]; WR=[(vak(r,-.1,-.05),vloer(r,J,land)) for r in J['puien']+buiten() if r[9] and r[2] not in('boven','onder')]
+gv=ras(WR,fill=-99,dt='float32'); land=np.where(gv>-90,gv,land); gv=ras(GG,fill=-99,dt='float32'); m=gv>-90; land=np.where(m,gv,land).astype('f4'); bld=np.where(m,0,bld); cls=np.where(m,14,cls).astype('u1'); dtm[m]=J['vloer']; dsm[m]=np.minimum(dsm[m],J['vloer']+7)
+TRAP=[(-182.8,194.6),(-176.1,191.4),(-174.6,194.4),(-180.5,197.7)]; m=ras([(shapely.Polygon(TRAP).buffer(.3),1)])>0; r_,c_=np.nonzero(m); q=np.array([-.431,.902]); d_=np.clip((np.column_stack([(c_+.5)/2-HALF,HALF-(r_+.5)/2])-np.array(TRAP[0]))@q/3.3,0,1); land[r_,c_]=J['vloer']*(1-d_)+1.18*d_; say('gangen',round(sum(g.area for g,_ in GG)),'m2, zaken',len(WR)); del gv
 for g in TU:
     x0,y0,x1,y1=g.bounds; s=slice(max(0,int((HALF-y1)*2)-20),min(NP,int((HALF-y0)*2)+20)),slice(max(0,int((x0+HALF)*2)-20),min(NP,int((x1+HALF)*2)+20)); m=features.rasterize([(g,1)],out_shape=tun[s].shape,transform=from_origin(-HALF+s[1].start*.5,HALF-s[0].start*.5,.5,.5)).astype(bool)
     q=tunnelvloer(land,dtm,dsm,cls,bld,m,s) if m.any() else None
@@ -81,5 +86,6 @@ for lv_ in(-1,0,1):
     ix=[i for i,p in enumerate(P) if (p[2]>0)-(p[2]<0)==lv_ and p[0].geom_type=='Polygon']; s=shapely.coverage_simplify(np.array([P[i][0] for i in ix],dtype=object),.12)
     for i,g in zip(ix,s):
         if not g.is_empty: P[i]=(g,*P[i][1:])
+GU=shapely.union_all([g for g,_ in GG]); shapely.prepare(GU); P=[(q,*p[1:]) for p in P for q in (shapely.get_parts(shapely.make_valid(p[0]).difference(GU)) if p[2]<=0 and GU.intersects(p[0]) else [p[0]]) if q.geom_type=='Polygon' and q.area>.02]   # de vloer van de gangen maakt het spel zelf
 pickle.dump(dict(P=P,W=[(w[0].simplify(.12),float(l)) for w,l in zip(W,lv)],pand=pg,tun=TU),open(f'{D}/vec.pkl','wb'))
 say('klaar'); print({k:v for k,v in enumerate((np.bincount(full.ravel())*.25/1e4).round(1)) if v})

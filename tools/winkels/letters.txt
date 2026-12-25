@@ -1,0 +1,56 @@
+# zaken zonder logobestand: merk | tekst | lettertype | dikte
+ducktruck|the Duck Truck|permanent-marker|400
+schatkist|De Schatkist|lobster|400
+esthetiq|EsthétiQ|playfair-display|500
+management|Management Cityplaza|montserrat|600
+boogstede|Gezondheidscentrum Boogstede|open-sans|600
+lavin|Lavin Hair & Beauty|great-vibes|400
+beveiliging|Beveiliging|montserrat|600
+sakura|Sakura Café|pacifico|400
+maxxi|MAXXI|montserrat|900
+wefashion|WE|jost|700
+mangoleaf|MangoLeaf|merriweather|700
+myynails|Myy Nails|dancing-script|700
+sns|SNS|nunito|900
+politie|politie|exo-2|700i
+da|DA drogist|montserrat|800
+kwalitaria|Kwalitaria|fredoka|600
+newyorkpizza|NEW YORK PIZZA|bebas-neue|400
+papajohns|PAPA JOHNS|alfa-slab-one|400
+cigo|cigo|fredoka|700
+keurslager|Keurslager|merriweather|700
+fietsplus|fietsplus|exo-2|800i
+sport2000|SPORT 2000|exo-2|900i
+euromaster|EUROMASTER|exo-2|800
+bp|bp|montserrat|800
+tinq|TinQ|fredoka|700
+total|TotalEnergies|montserrat|700
+sportcity|SPORTCITY|montserrat|900i
+fitforfree|FIT FOR FREE|montserrat|900
+bakkerstoepje|Bakkerij 't Stoepje|lobster|400
+vandergrijn|Van der Grijn|playfair-display|700
+sligro|SLIGRO|montserrat|900
+hornbach|HORNBACH|montserrat|900
+trekpleister|trekpleister|fredoka|600
+gallgall|Gall & Gall|playfair-display|700
+kaas|Alexanderhoeve|playfair-display|700
+lidl|LiDL|montserrat|900
+mcdonalds|McDonald's|nunito|900
+plus|PLUS|montserrat|900i
+boons|Boon's Markt|merriweather|800
+brainwash|BRAINWASH|oswald|600
+eyewish|eye wish opticiens|raleway|700
+kwikfit|KwikFit|exo-2|800i
+peugeot|PEUGEOT|jost|600
+shell|Shell|montserrat|800
+tango|tango|fredoka|700
+ok|OK|montserrat|900
+avia|AVIA|montserrat|900
+kpn|kpn|nunito|900
+profile|Profile|exo-2|800i
+postnl|postnl|nunito|900
+praxis|PRAXIS|montserrat|900
+esso|Esso|montserrat|800
+!rituals|RITUALS...|quicksand|500
+!levelt|Simon Lévelt|playfair-display|500
+!lafuente|La Fuente|dancing-script|700

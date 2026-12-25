@@ -14,7 +14,7 @@ def blok(a,f):
     a=np.asarray(a); return f(a.reshape(N,4,N,4),axis=(1,3))
 def daken():
     """hoogte van de daken uit de 3D-modellen, op 1 m"""
-    p=pickle.load(open(f'{D}/uit_panden.pkl','rb')); sh=[]
+    p=pickle.load(open(f'{D}/uit_panden_open.pkl','rb')); sh=[]
     for (i,j),(v,ix,nv,nt) in p['near'].items():
         a=np.frombuffer(v,DT); ix=np.frombuffer(ix,'<u2' if len(ix)==nt*2 else '<u4'); t=a[ix.reshape(-1,3)]; t=t[(t['n'][:,0,3]>0)]
         xy=t['p'][:,:,:2]/100.+[(i+.5)*CH,(j+.5)*CH]; z=t['p'][:,:,2].mean(1)/100.; e1=xy[:,1]-xy[:,0]; e2=xy[:,2]-xy[:,0]; ok=np.abs(e1[:,0]*e2[:,1]-e1[:,1]*e2[:,0])>.3
@@ -36,6 +36,7 @@ def zicht(h0):
 if __name__=='__main__':
     terr=np.load(f'{D}/r_terr.npy',mmap_mode='r'); deck=np.load(f'{D}/r_deck.npy',mmap_mode='r'); nd=np.load(f'{D}/r_ndsm.npy',mmap_mode='r'); bld=np.load(f'{D}/r_bld.npy',mmap_mode='r')
     t=blok(terr,np.mean); dk=blok(np.nan_to_num(np.asarray(deck),nan=-99.),np.max); heeft=dk>t+.5; grond=np.where(heeft&(dk<30),dk,t); dak=daken().reshape(N,2,N,2).max((1,3)); pb=blok(bld,np.mean)>.4; ndm=blok(nd,np.max)
+    from knip import plaza,noord; import shapely; GLAS=features.rasterize([(shapely.make_valid(shapely.Polygon(noord(p))),1) for p,h_,f in plaza()['gangen'].values() if h_>20]+[(shapely.Point(-184.6,103.5).buffer(26),1)],out_shape=(N,N),transform=from_origin(-HALF,HALF,2,2),fill=0,dtype='uint8')>0; dak[GLAS]=-99; pb&=~GLAS   # onder glas zie je de hemel gewoon
     huis=(dak>-90)|pb; top=np.where(dak>-90,dak,np.where(pb,t+np.clip(ndm,2.5,70),-99)); laag=huis&(top-t<1.8); top[laag]=-99; huis&=~laag
     rand=ndi.binary_dilation(huis,iterations=1); boom=np.where(~rand&~heeft,np.clip(blok(nd,np.mean),0,32),0); boom=np.where(boom>2.2,boom,0); boom=np.where(ndi.uniform_filter(boom,3)>1.2,boom,0)
     np.save(f'{D}/h_t.npy',grond.astype('f4')); np.save(f'{D}/h_b.npy',np.where(huis,top,-99).astype('f4')); np.save(f'{D}/h_o.npy',np.where(boom>0,t+boom*.92,-99).astype('f4')); print('huis',huis.mean().round(3),'boom',(boom>0).mean().round(3),flush=True)

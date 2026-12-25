@@ -236,8 +236,13 @@ for i in k:
     if len(ad)>=900: break
 # --- vrije doorgang voor verkeer, fietsers en voetgangers
 from vrij import Net,van_de_gevel
-van_de_gevel(edges,np.concatenate([np.asarray(v).reshape(-1,6) for v in pickle.load(open(f'{D}/uit_panden.pkl','rb'))['segs'].values()]+[np.load(f'{D}/uit_bouwsel.npy').reshape(-1,6)]),lambda P:ndi.binary_dilation(~np.isnan(deck),iterations=3)[px(*P.T)])
+van_de_gevel(edges,np.concatenate([np.asarray(v).reshape(-1,6) for v in pickle.load(open(f'{D}/uit_panden_open.pkl','rb'))['segs'].values()]+[np.load(f'{D}/uit_bouwsel.npy').reshape(-1,6)]),lambda P:ndi.binary_dilation(~np.isnan(deck),iterations=3)[px(*P.T)])
 vrij=Net(edges); inpand=lambda P:bld[px(*P.T)]>0
+from knip import plaza,noord,strook,buiten
+JP=plaza(); OVERD=shapely.union_all([shapely.make_valid(shapely.Polygon(noord(p))) for p,h,f in JP['gangen'].values()]+[strook(r,1.7,.3) for r in JP['puien']+buiten() if r[2] not in('boven','onder')]); shapely.prepare(OVERD); binnen=lambda P:shapely.intersects_xy(OVERD,P[:,0],P[:,1])   # overdekt, of vlak voor een pui
+UIT['bomen']=UIT['bomen'][~binnen(UIT['bomen']['p'][:,:2]/20.)]; UIT['struiken']=UIT['struiken'][~binnen(UIT['struiken']['p'][:,:2]/20.)]; h_=UIT['hekken']; UIT['hekken']=h_[~(binnen(h_[:,:2])|binnen(h_[:,3:5]))]
+for n,l in F.items():
+    if l: k_=binnen(np.array([q[:2] for q in l],float)); F[n]=[q for q,w in zip(l,k_) if not w]; k_.any() and print('  onder dak of voor een pui weg:',n,int(k_.sum()))
 for e in edges:   # wegen dwars door een pand: daar rijdt en loopt niemand
     c=np.array(e['p']).reshape(-1,3); q=shapely.get_coordinates(shapely.segmentize(shapely.LineString(c[:,:2]),1.)); r,cc=px(*q.T); e['pand']=int(((bld[r,cc]>0)&(tun[r,cc]==0)).sum())
 print('wegen door panden',collections.Counter(e['k'] for e in edges if e['pand']>=5))

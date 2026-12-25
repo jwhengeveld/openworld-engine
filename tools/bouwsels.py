@@ -103,10 +103,11 @@ def bouwsels(pack,quad,tris,dens,medcol,LB,cls,deck):
         for q in shapely.get_parts(d):
             if q.geom_type=='Polygon': vlak(q,(lambda p,q_=par+(.05 if not beton else 0):op(MX,p)+q_),1,(156,153,146),BET)
     # --- luifels, schuren, tanks
+    from knip import plaza,noord; GU=shapely.union_all([shapely.make_valid(shapely.Polygon(noord(p))) for p,h,f in plaza()['gangen'].values() if f is not None])
     p,g=bgt('overigbouwwerk')
     for a,b in zip(p,g):
         t,pt=a.get('type'),a.get('plus_type') or ''; b=shapely.make_valid(b); b=max(shapely.get_parts(b),key=lambda q:q.area if q.geom_type=='Polygon' else 0)
-        if b.geom_type!='Polygon' or b.area<1.5 or t=='bassin' or b.centroid.distance(shapely.Point(0,0))>R: continue
+        if b.geom_type!='Polygon' or b.area<1.5 or t=='bassin' or b.intersection(GU).area>.3*b.area or b.centroid.distance(shapely.Point(0,0))>R: continue
         b=shapely.geometry.polygon.orient(b.simplify(.04),1); s,m=raster(b)
         if s is None or not m.any(): continue
         grond=float(np.median(LB[s][m])); v=dsm[s][m]; v=v[np.isfinite(v)]; dk=deck[s][m]; dk=dk[np.isfinite(dk)]; grond=float(np.median(dk)) if len(dk)>.6*m.sum() else grond; h=float(np.median(v))-grond if len(v) else 0

@@ -193,7 +193,7 @@ def decks():
 def gaten():
     """panden die (nog) geen 3D-model hebben, zoals recente nieuwbouw: daar komt bestrating"""
     a=np.load(f'{D}/r_dak.npy',mmap_mode='r'); m=ndi.binary_dilation(ndi.binary_opening((G['full']==18)&(a==0),iterations=2),iterations=2)
-    r=[shapely.geometry.shape(g).simplify(.5).buffer(.3) for g,v in features.shapes(m.astype('u1'),mask=m,transform=from_origin(-HALF,HALF,.5,.5))]; r=[g for g in r if g.distance(shapely.Point(0,0))<R]; print('gaten',len(r),round(sum(g.area for g in r)),'m2'); return [(g,5,0,'gat') for g in r if g.area>4]
+    r=[shapely.geometry.shape(g).simplify(.5).buffer(.3) for g,v in features.shapes(m.astype('u1'),mask=m,transform=from_origin(-HALF,HALF,.5,.5))]; from knip import plaza,noord; GU=shapely.union_all([shapely.make_valid(shapely.Polygon(noord(p))) for p,h,f in plaza()['gangen'].values() if f is not None]+[shapely.Point(-184.6,103.5).buffer(29.4)]); r=[q for g in r for q in shapely.get_parts(g.difference(GU)) if q.geom_type=='Polygon' and q.distance(shapely.Point(0,0))<R]; print('gaten',len(r),round(sum(g.area for g in r)),'m2'); return [(g,5,0,'gat') for g in r if g.area>4]
 V['P']+=gaten()
 def rest():
     """kiertjes die geen enkel BGT-vlak hebben krijgen de grond van de buren"""

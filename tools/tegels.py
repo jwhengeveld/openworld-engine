@@ -51,7 +51,7 @@ def snoei(t,W):
     """kronen inkorten waar ze door een gevel zouden groeien"""
     S=shapely.linestrings(np.stack([W[:,:2],W[:,2:4]],1)); T=shapely.STRtree(S); d=np.full(len(t),99.); i,dd=T.query_nearest(shapely.points(t['p'][:,:2]/20.),max_distance=9,return_distance=True,all_matches=False); d[i[0]]=dd; mx=np.maximum(d*1.05,.9); n=t['r']/30.>mx; t=t.copy(); t['r'][n]=np.clip(mx[n]*30,1,255); print('bomen',len(t),'ingekort',int(n.sum()),'weg',int((d<=.45).sum())); return t[d>.45]
 if __name__=='__main__':
-    import time,glob; t0=time.time(); os.makedirs(f'{OUT}/t',exist_ok=True); GD=pickle.load(open(f'{D}/uit_grond.pkl','rb')); PD=pickle.load(open(f'{D}/uit_panden.pkl','rb')); O_=pickle.load(open(f'{D}/uit_objecten.pkl','rb')); U_,W=O_['UIT'],O_['W']
+    import time,glob; t0=time.time(); os.makedirs(f'{OUT}/t',exist_ok=True); GD=pickle.load(open(f'{D}/uit_grond.pkl','rb')); PD=pickle.load(open(f'{D}/uit_panden_open.pkl','rb')); O_=pickle.load(open(f'{D}/uit_objecten.pkl','rb')); U_,W=O_['UIT'],O_['W']
     CL_,TOP_,terr,deck=laad('full','topc','terr','deck'); te4=np.asarray(terr).reshape(NP//4,4,NP//4,4); we4=np.isin(np.asarray(CL_),[1,2,3,4,7,19]).reshape(NP//4,4,NP//4,4); nw=we4.sum((1,3)); T2=np.round(np.where(nw>3,(te4*we4).sum((1,3))/np.maximum(nw,1),te4.mean((1,3)))*100).astype('<i2');   # op de rand telt de hoogte van de weg
     q=np.asarray(deck).reshape(NP//2,2,NP//2,2)
     import warnings; warnings.simplefilter('ignore'); D1=np.nanmean(q,axis=(1,3)); D1=np.where(np.isnan(D1),-32768,np.round(D1*100)).astype('<i2')
@@ -94,4 +94,4 @@ if __name__=='__main__':
         if n=='naam': b+=vlak16(np.array([nm.index(l[i][4]) for i in o]))
         p.add('i_'+n,b,len(a))
     print('net en meubilair',gzw('net.bin',p.bytes())); json.dump(W,open(f'{OUT}/world.json','w'),separators=(',',':'),ensure_ascii=False); print('world.json',os.path.getsize(f'{OUT}/world.json'))
-    os.path.exists(f'{D}/uit_winkels.json') and open(f'{OUT}/shops.json','w').write(open(f'{D}/uit_winkels.json').read()); print('klaar',round(time.time()-t0))
+    print('klaar',round(time.time()-t0))
