@@ -4,7 +4,7 @@ export const G = { time: 0, dt: 0, hour: 11.5, wet: 0, rain: 0, night: 0, qualit
 export const U = { // uniforms die alle materialen delen
   uTime: { value: 0 }, uWet: { value: 0 }, uNight: { value: 0 }, uSun: { value: new T.Vector3(0, 1, 0) }, uSunCol: { value: new T.Color(1, 1, 1) }, uAmb: { value: new T.Color(.5, .6, .7) },
   uLampMap: { value: null }, uOrtho: { value: null }, uPlayer: { value: new T.Vector3() }, uWind: { value: .5 }, uNear: { value: 55 }, uCam: { value: new T.Vector3() },
-  uLeaf: { value: 1 }, uAut: { value: 0 }, uSnow: { value: 0 }, uSpr: { value: 0 }, uIso: { value: 0 }, uTop: { value: 0 }, uCut: { value: 0 }, uCutY: { value: 0 }, uShade: { value: 0 } }; // seizoenen: blad aan de boom, herfstkleur, sneeuw, voorjaar
+  uLeaf: { value: 1 }, uAut: { value: 0 }, uSnow: { value: 0 }, uSpr: { value: 0 }, uIso: { value: 0 }, uTop: { value: 0 }, uCut: { value: 0 }, uCutY: { value: 0 }, uShade: { value: 0 }, uRef: { value: null }, uRefP: { value: new T.Vector4(0, 0, 0, 0) } }; // seizoenen: blad aan de boom, herfstkleur, sneeuw, voorjaar
 export const HALF = 1200, CLS = { none: 0, asphalt: 1, brick: 2, cycle: 3, cyclebrick: 4, tiles: 5, footasphalt: 6, parking: 7, grasspave: 8, driveway: 9, grass: 10, shrub: 11, forest: 12, yard: 13, plaza: 14, paved: 15, sand: 16, water: 17, building: 18, track: 19, platform: 20, stairs: 21, sport: 22, bank: 23 };
 export const clamp = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 export const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -12,7 +12,7 @@ export function rng(seed) { let s = seed >>> 0; return () => { s = s + 0x6D2B79F
 export const hash2 = (x, y) => { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 
 // ---- laden met echte voortgang
-const prog = { got: 0, total: 41e6 }; export let onProgress = () => {}; export const setProgress = f => onProgress = f;
+const prog = { got: 0, total: 62e6 }; export let onProgress = () => {}; export const setProgress = f => onProgress = f;
 async function bytes(url) {
   const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
   const rd = r.body.getReader(), parts = []; let n = 0;
@@ -76,12 +76,23 @@ vec3 leafCol(vec3 c,float t,vec3 w){ if(t<0.)return c; float l=dot(c,vec3(.3,.6,
 // doorkijkgat: wat tussen de camera en de speler staat, lost op
 export const CUT = 'if(uCut>.01&&vW.y>uCutY){ vec3 ca=uPlayer+vec3(0.,1.,0.),cd=normalize(cameraPosition-ca),cw=vW-ca; float ct=dot(cw,cd),cr=length(cw-cd*ct); if(ct>0.&&cr<uCut&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>smoothstep(uCut*.80,uCut,cr))discard; }';
 const SNOW = k => `if(uSnow>.01){ vec3 nw=normalize((vec4(normal,0.)*viewMatrix).xyz); float sk=(${k})*uSnow*smoothstep(.45,.80,nw.y+(vn(vW.xz*3.1)-.5)*.3); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.78,.84)*(.92+.12*vn(vW.xz*1.3)),sk); roughnessFactor=mix(roughnessFactor,.82,sk); }`;
-export function patch(mat, { vHead = '', vBegin = '', vNormal = '', vEnd = '', fHead = '', fColor = '', fRough = '', fNormal = '', fEmis = '', fEnd = '', fAo = '', fMat = '', uniforms = {}, key = '', envK, snow = '1.', cut = true }) {
+// spiegeling van de echte omgeving; de straal wordt gecorrigeerd voor de plek waar de kubus is getekend
+export const REFL = /* glsl */`uniform samplerCube uRef; uniform vec4 uRefP;
+vec3 omg(vec3 w,vec3 R,float ru){ vec3 d=w-uRefP.xyz; float l=length(d.xz),rb=max(34.,l+14.); float b=dot(d,R),c=dot(d,d)-rb*rb,t=-b+sqrt(max(0.,b*b-c)); if(R.y<-.004){ float tf=(-1.9-d.y)/R.y; if(tf>0.)t=min(t,tf); } vec3 q=d+R*t; return textureLod(uRef,q,max(0.,7.5*sqrt(max(ru,.04))-1.5)).rgb; }`;
+const REFX = e => `#include <lights_fragment_maps>
+#if defined( RE_IndirectSpecular )
+{ float rk=clamp(${e},0.,1.)*uRefP.w; if(rk>.01){ vec3 Rw=normalize((vec4(reflect(-geometryViewDir,geometryNormal),0.)*viewMatrix).xyz); radiance=mix(radiance,omg(vW,Rw,material.roughness),rk);
+#ifdef USE_CLEARCOAT
+ vec3 Rc=normalize((vec4(reflect(-geometryViewDir,geometryClearcoatNormal),0.)*viewMatrix).xyz); clearcoatRadiance=mix(clearcoatRadiance,omg(vW,Rc,material.clearcoatRoughness),rk);
+#endif
+ } }
+#endif`;
+export function patch(mat, { refl,  vHead = '', vBegin = '', vNormal = '', vEnd = '', fHead = '', fColor = '', fRough = '', fNormal = '', fEmis = '', fEnd = '', fAo = '', fMat = '', uniforms = {}, key = '', envK, snow = '1.', cut = true }) {
   if (G.csm) G.csm.setupMaterial(mat); const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (s, r) => { prev?.(s, r); Object.assign(s.uniforms, U, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${COMMON}\nvarying vec3 vW;\n${vHead}`).replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${vNormal}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${vBegin}`)
       .replace('#include <project_vertex>', `#ifdef USE_INSTANCING\n vW=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;\n#else\n vW=(modelMatrix*vec4(transformed,1.)).xyz;\n#endif\n#include <project_vertex>`).replace('#include <fog_vertex>', `#include <fog_vertex>\n${vEnd}`);
-    s.fragmentShader = (envK ? `#define ENVK (${envK})\n` : '') + s.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON}\nvarying vec3 vW;\n${fHead}`).replace('#include <map_fragment>', `#include <map_fragment>\n${cut ? CUT : ''}\n${fColor}`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${fRough}`)
+    s.fragmentShader = (envK ? `#define ENVK (${envK})\n` : '') + s.fragmentShader.replace('#include <lights_fragment_maps>', refl ? REFX(refl) : '#include <lights_fragment_maps>').replace('#include <common>', `#include <common>\n${COMMON}\nvarying vec3 vW;\n${refl ? REFL : ''}\n${fHead}`).replace('#include <map_fragment>', `#include <map_fragment>\n${cut ? CUT : ''}\n${fColor}`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${fRough}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${fNormal}\n${snow === '0.' ? '' : SNOW(snow)}`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${fEmis}`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n{ float cs=1.-uShade*smoothstep(.50,.64,fbm(vW.xz*.0045-vec2(uTime*.011,uTime*.006))); reflectedLight.directDiffuse*=cs; reflectedLight.directSpecular*=cs; }`).replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n${fMat}`).replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${fAo}`).replace('#include <opaque_fragment>', `${fEnd}\n#include <opaque_fragment>`); };
   mat.customProgramCacheKey = () => key || mat.uuid; return mat;
 }

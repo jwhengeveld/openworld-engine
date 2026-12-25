@@ -3,7 +3,7 @@ import * as T from 'three';
 import { G, U, CLS, ground, terrain, collide, rayWalls, clamp, lerp, smooth, angDiff } from './core.js';
 import { TYPES } from './geo.js'; import { treeHash } from './nature.js'; import { poles } from './props.js';
 import { cars, bump, outfit } from './actors.js'; import { trams, tramThing, tramAct, tramStep, tramCam, exitTram } from './tram.js'; import { nearest, CARS } from './net.js'; import { input } from './input.js'; import { sfx } from './audio.js'; import { ui } from './ui.js'; import { inside, nearShop, enterShop, exitShop, inCollide, toL, toW } from './shops.js'; import { game, buy } from './game.js'; import { things } from './life.js'; import { sparks, splash } from './fx.js';
-export const pl = { mode: 'walk', x: 64, z: 50, y: 0, h: 2.57, yaw: 1, pitch: -.06, vx: 0, vz: 0, vy: 0, ph: 0, vis: 0, pose: 0, show: true, fp: false, swim: false, air: 0, c1: [.42, .09, .03], c2: [.03, .045, .09], c3: [.08, .045, .022], s: 1, car: null, bc: [.05, .06, .08], dist: 0, lean: 0, steer: 0, v: 0, dash: 0 };
+export const pl = { mode: 'walk', x: 64, z: 50, y: 0, h: 2.57, yaw: 1, pitch: -.06, vx: 0, vz: 0, vy: 0, ph: 0, vis: 0, pose: 0, show: true, fp: false, swim: false, air: 0, fig: 'ma06', eigen: true, c1: [.42, .09, .03], c2: [.03, .045, .09], c3: [.08, .045, .022], s: 1, car: null, bc: [.05, .06, .08], dist: 0, lean: 0, steer: 0, v: 0, dash: 0 };
 const cp = new T.Vector3(), ct = new T.Vector3(); let camD = 4.2, shake = 0, spot, spot2, camInit = false, idle = 0; const LIM = 1000;
 const isWater = g => !g.deck && g.c === CLS.water;
 export function buildPlayer(scene) { spot = new T.SpotLight(0xfff0d8, 0, 60, .62, .7, 1.5); spot.castShadow = false; scene.add(spot, spot.target); }

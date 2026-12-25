@@ -12,8 +12,8 @@ export function unpack(buf) {
     g.boundingSphere = new T.Sphere(new T.Vector3(q.lo[0] + q.s / 2, q.lo[1] + q.s / 2, q.lo[2] + q.s / 2), q.s); m[q.n] = g; }
   return { h, m };
 }
-const cv = (im, w, h) => { const c = new OffscreenCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, w, h); im.close?.(); return g.getImageData(0, 0, w, h).data; };
-const dt = (D, w, h, srgb, aniso) => { const t = new T.DataTexture(D, w, h, T.RGBAFormat); t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t; };
+export const cv = (im, w, h) => { const c = new OffscreenCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, w, h); im.close?.(); return g.getImageData(0, 0, w, h).data; };
+export const dt = (D, w, h, srgb, aniso) => { const t = new T.DataTexture(D, w, h, T.RGBAFormat); t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t; };
 /** drie beelden (kleur, normaal+ruw, metaal+masker) worden twee texturen: C = kleur+masker, N = normaal.xy, ruw, metaal */
 export async function maps(url, size) { const S = Math.min(size, G.qn === 'laag' ? 512 : 4096); const [c, n, m] = await Promise.all(['c', 'n', 'm'].map(k => image(`tex/${url}_${k}.webp`))); const C = cv(c, S, S), N = cv(n, S, S), M = cv(m, S, S); for (let i = 0; i < C.length; i += 4) { C[i + 3] = M[i + 1]; N[i + 3] = M[i]; } return { C: dt(new Uint8Array(C.buffer), S, S, true, 8), N: dt(new Uint8Array(N.buffer), S, S, false, 8) }; }
 export const px = (r, g, b, a, s) => dt(new Uint8Array([r, g, b, a]), 1, 1, s, 1);

@@ -22,7 +22,7 @@ export async function buildWorld(scene) {
 const gLay = [2, 0, 1, 0, 1, 2, 0, 1, 1, 2, 7, 4, 4, 2, 3, 0, 5, 5, 8, 6, 2, 8, 0, 7, 8, 8, 0, 8], gSc = [1.8, 3, 1.6, 3, 1.6, 1.8, 3, 1.6, 1.6, 1.8, 2.6, 2, 2, 1.8, 2.4, 3, 2.2, 2, 2, 1.6, 1.8, 2, 3, 2.6, 2, 2, 3, 2.4];
 async function groundMesh(scene, uni) {
   const buf = await bin('ground'), [H, o0] = split(buf); const f = a => `float[28](${a.map(x => x.toFixed(2)).join()})`;
-  const mat = patch(new T.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .6 }), { key: 'ground', snow: 'gSn', envK: 'mix(.30,1.,uWet)', uniforms: uni,
+  const mat = patch(new T.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .6 }), { key: 'ground', snow: 'gSn', envK: 'mix(.30,1.,uWet)', refl: 'smoothstep(.34,.16,gR)*step(.5,vGN.y)', uniforms: uni,
     vHead: 'attribute vec4 aC; attribute float aAng; flat out vec4 vC; flat out float vAng; varying vec3 vGN;', vBegin: 'vC=vec4(aC.rgb/255.,aC.a); vAng=aAng*3.14159265/127.;', vNormal: 'vGN=normalize(mat3(modelMatrix)*normal);',
     fHead: `flat in vec4 vC; flat in float vAng; varying vec3 vGN; uniform sampler2D uOrtho; ${TB}
 const float GL[28]=${f(gLay)}; const float GS[28]=${f(gSc)}; float gPud,gSn;`,
@@ -72,7 +72,7 @@ const float GL[28]=${f(gLay)}; const float GS[28]=${f(gSc)}; float gPud,gSn;`,
 async function water(scene) {
   const b = await bin('water'), d = new DataView(b), nv = d.getUint32(0, true), ni = d.getUint32(4, true), p = new Float32Array(b, 8, nv * 3), ix = new Uint32Array(b.slice(8 + nv * 12)); const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3); for (let i = 0; i < nv; i++) { P[i * 3] = p[i * 3]; P[i * 3 + 1] = p[i * 3 + 2]; P[i * 3 + 2] = -p[i * 3 + 1]; N[i * 3 + 1] = 1; }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setIndex(new T.BufferAttribute(ix, 1));
-  const m = patch(new T.MeshPhysicalMaterial({ color: 0x1c2a20, roughness: .09, metalness: 0, ior: 1.33, envMapIntensity: .85 }), { key: 'water', snow: '0.', envK: '.62', fHead: /* glsl */`vec2 wg(vec2 p,float s){float e=.06;float a=fbm(p),b=fbm(p+vec2(e,0)),c=fbm(p+vec2(0,e));return vec2(a-b,a-c)/e*s;}`,
+  const m = patch(new T.MeshPhysicalMaterial({ color: 0x1c2a20, roughness: .09, metalness: 0, ior: 1.33, envMapIntensity: .85 }), { key: 'water', snow: '0.', envK: '.62', refl: '1.', fHead: /* glsl */`vec2 wg(vec2 p,float s){float e=.06;float a=fbm(p),b=fbm(p+vec2(e,0)),c=fbm(p+vec2(0,e));return vec2(a-b,a-c)/e*s;}`,
     fColor: 'float mud=fbm(vW.xz*.03); diffuseColor.rgb=mix(vec3(.012,.022,.014),vec3(.030,.036,.020),mud);',
     fNormal: /* glsl */`{ float d=length(vW-cameraPosition); float t=uTime; vec2 p=vW.xz; vec2 q=wg(p*.55+vec2(t*.16,t*.07),.040)*mix(1.,.25,smoothstep(40.,260.,d))+wg(p*1.7+vec2(-t*.24,t*.29),.028)*smoothstep(90.,15.,d)+wg(p*5.+vec2(t*.5,-t*.4),.014)*smoothstep(35.,6.,d); q*=mix(.35,1.3,uWind); 
  if(uWet>.6){vec2 rp=p*2.2,ic=floor(rp),fc=fract(rp)-.5;float ph=fract(uTime*1.1+h21(ic));float dd=length(fc);q+=normalize(fc+1e-4)*sin(dd*46.-ph*20.)*.13*smoothstep(ph*.5+.04,ph*.5,dd)*(1.-ph);} normal=normalize((viewMatrix*vec4(normalize(vec3(q.x,1.,q.y)),0.)).xyz); }`,
@@ -83,10 +83,10 @@ async function water(scene) {
 // ================= PANDEN
 async function buildings(scene, uni) {
   const [buf, r0, r1] = await Promise.all([bin('buildings'), texture('data/roofs0.jpg', { clamp: true, max: G.mobile ? 2048 : 4096 }), texture('data/roofs1.jpg', { clamp: true, max: G.mobile ? 2048 : 4096 })]); const [H, o0] = split(buf);
-  const mat = patch(new T.MeshStandardMaterial({ roughness: 1, metalness: 0, side: T.DoubleSide }), { key: 'bld', envK: '(gR<.12?1.:.45)', uniforms: { ...uni, uR0: { value: r0 }, uR1: { value: r1 } },
+  const mat = patch(new T.MeshStandardMaterial({ roughness: 1, metalness: 0, side: T.DoubleSide }), { key: 'bld', envK: '(gR<.12?1.:.45)', refl: 'max(gGl,smoothstep(.5,.2,gR)*.8)', uniforms: { ...uni, uR0: { value: r0 }, uR1: { value: r1 } },
     vHead: 'attribute vec4 aU; attribute vec4 aS; attribute vec2 aT; attribute float aK; attribute float aY; varying vec4 vU; varying vec2 vT; flat out vec4 vS; flat out float vK; flat out float vY; varying vec3 vGN;', vNormal: 'vGN=normalize(mat3(modelMatrix)*normal);', vBegin: 'vU=aU;vS=aS;vT=aT/100.;vK=aK;vY=aY;',
-    fHead: `varying vec4 vU; varying vec2 vT; flat in vec4 vS; flat in float vK; flat in float vY; varying vec3 vGN; uniform sampler2D uR0,uR1; ${TB} vec3 gEm; vec3 gNw; float gMet; ${FACADE}`,
-    fColor: 'gEm=vec3(0.);gMet=0.; if(vK<.5) facade(diffuseColor.rgb); else roof(diffuseColor.rgb);', fRough: 'roughnessFactor=gR;', fNormal: 'normal=normalize((viewMatrix*vec4(gNw,0.)).xyz);',
+    fHead: `varying vec4 vU; varying vec2 vT; flat in vec4 vS; flat in float vK; flat in float vY; varying vec3 vGN; uniform sampler2D uR0,uR1; ${TB} vec3 gEm; vec3 gNw; float gMet,gGl,gSh; ${FACADE}`,
+    fMat: 'if(gGl>.01){ material.specularColor=mix(material.specularColor,vec3(.17),gGl); material.specularColorBlended=mix(material.specularColor,diffuseColor.rgb,metalnessFactor); }', fAo: 'reflectedLight.directDiffuse*=gSh; reflectedLight.directSpecular*=gSh;', fColor: 'gEm=vec3(0.);gMet=0.;gGl=0.;gSh=1.; if(vK<.5) facade(diffuseColor.rgb); else roof(diffuseColor.rgb);', fRough: 'roughnessFactor=gR;', fNormal: 'normal=normalize((viewMatrix*vec4(gNw,0.)).xyz);',
     fEmis: 'metalnessFactor=gMet; totalEmissiveRadiance+=gEm; if(vK<.5) totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW+gNw*2.5,smoothstep(8.,1.,vU.y/100.-1.)*.55);' });
   G.bldMat = mat; let o = o0; const S = H.stride; G.glow = [];
   for (const c of H.chunks) { const n = c.nv, raw = buf.slice(o, o + n * S); o += n * S; const ix = new Uint32Array(buf.slice(o, o + c.ni * 4)); o += c.ni * 4; const i16 = new Int16Array(raw), u16 = new Uint16Array(raw), i8 = new Int8Array(raw), u8 = new Uint8Array(raw), s2 = S / 2;
@@ -123,7 +123,8 @@ void facade(inout vec3 col){
  if(s==10)wc=vec3(.10,.12,.14); if(s==11)wc=hb<.5?vec3(.56,.55,.52):vec3(.40,.38,.35);
  if(top&&H<3.4&&(s<=3)){ wl=11.; wc=hs<.6?vec3(.58,.57,.54):vec3(.16,.15,.14); }
  float sc=wl>8.5&&wl<9.5?1.:0.; wuv=sc>.5?vec2(u,v)/bs:wl>10.5?vec2(u,v)/1.2:wl>9.5?vec2(u,v)/1.:vec2(u,v)/2.4; vec3 a,n; float r; lay(wl,vec2(wuv.x,-wuv.y),a,n,r); n.xy*=smoothstep(70.,8.,dist)*.85;
- col=a/.23*wc*(sc>.5?.92:.9); gR=r; gMet=wl>9.5&&wl<10.5?.35:0.;
+ col=a/.23*wc*(sc>.5?.92:.9); gR=r;
+ if(sc>.5){ vec2 bq=vec2(u/.22,v/.0625); bq.x+=.5*mod(floor(bq.y),2.); float near=smoothstep(26.,7.,dist); vec2 bi=floor(bq),bf=fract(bq); float bh=h21(bi+hb*37.); col*=mix(1.,.80+.42*bh,.75); col=mix(col,col*vec3(1.12,.92,.80),step(.86,h21(bi+3.))*.6); if(bh>.965)col*=.55; vec2 e=min(bf,1.-bf)*vec2(.22,.0625); float mo=smoothstep(.0045,.0085,min(e.x,e.y)); col=mix(col,mix(col,vec3(.36,.34,.30)*(.7+.5*bh)*(s==0?.62:1.),.42),(1.-mo)*near); vec2 bn=vec2(bf.x<.5?-1.:1.,bf.y<.5?-1.:1.)*(1.-smoothstep(.006,.014,min(e.x,e.y)))*vec2(step(e.x,e.y),step(e.y,e.x)); n.xy=n.xy*.8+bn*.30*near; gR=mix(gR,.93,(1.-mo)*near); } gMet=wl>9.5&&wl<10.5?.35:0.;
  if(wl<8.5&&s!=10){ vec2 pn=vec2(fract(u/3.6),fract(v/S.fh)); float j=min(min(pn.x,1.-pn.x)*3.6,min(pn.y,1.-pn.y)*S.fh); col*=mix(.55,1.,smoothstep(.008,.02+px,j)); }
  // vervuiling: druip en opspattend vuil
  col*=.84+.26*fbm(vec2(u*.7+sd,v*.22)); col*=mix(.72,1.,smoothstep(-.1,.9,v+.25*vn(vec2(u*2.,1.)))); if(sc>.5&&vY<1995.){float gr=smoothstep(1.4,0.,v)*fbm(vec2(u*1.3,v*2.)+sd); col=mix(col,vec3(.05,.06,.035),gr*.35);}
@@ -145,21 +146,24 @@ void facade(inout vec3 col){
  if(door){ float dx=hs<.5?.55:W-.55-dw; vec2 d=vec2(u-dx,v)/vec2(dw,2.28); vec3 dc=h11(bk*7.)<.3?vec3(.05,.12,.07):h11(bk*7.)<.55?vec3(.16,.025,.02):h11(bk*7.)<.8?vec3(.045,.06,.12):vec3(.45,.44,.41); if(s==3)dc=vec3(.045); col=dc; gR=.35; nt=vec3(0,0,1); if(d.y>.62&&d.y<.9&&abs(d.x-.5)<.28){col=vec3(.02,.025,.03);gR=.05; gEm+=vec3(1.,.75,.45)*uNight*.35*step(.5,hs);} if(abs(d.y-.45)<.012&&abs(d.x-.5)<.13){col=vec3(.5);gMet=.9;gR=.3;} if(d.x>.86&&d.x<.93&&abs(d.y-.47)<.03){col=vec3(.6);gMet=1.;gR=.25;} }
  else if(win){ float ax=px*.8; float inx=smoothstep(-ax,ax,min(q.x,ww-q.x)),iny=smoothstep(-ax,ax,min(q.y,wh-q.y)); float m=inx*iny;
   if(m>.01){ float rv=(s==10||s==6||s==7)?.05:.11; vec2 g=q+rd.xy/rd.z*rv; vec3 fc=vec3(S.frame*.62); if(s==1&&hb<.42)fc=vec3(.16,.09,.055); if(s==2&&hb>.6)fc=vec3(.05,.10,.075); vec3 wcCol; float wr=.4; vec3 wn=vec3(0,0,1);
+   vec3 sl=vec3(dot(uSun,Tg),dot(uSun,Up),dot(uSun,N)); if(sl.z>.02){ vec2 so=sl.xy/sl.z*rv; float sw=.012+px; float sx=so.x>0.?smoothstep(-sw,sw,ww-g.x-so.x):smoothstep(-sw,sw,g.x+so.x),sy=smoothstep(-sw,sw,wh-g.y-so.y); gSh=mix(1.,sx*sy,m); }
    bool rev=g.x<0.||g.y<0.||g.x>ww||g.y>wh; 
-   if(rev){ wcCol=(g.y<0.)?vec3(.33,.32,.30):col*.55; wr=.8; if(g.y>wh)wcCol*=.45; }
+   if(rev){ gSh=1.; wcCol=(g.y<0.)?vec3(.33,.32,.30):col*.62; wr=.8; if(g.y>wh)wcCol*=.40; wn=g.y<0.?vec3(0.,.9,.45):g.x<0.?vec3(.9,0.,.45):g.x>ww?vec3(-.9,0.,.45):vec3(0.,-.9,.45); }
    else { float fw=s==10?.035:.075; float mu=1e3; float mm=.5*ww; if(s==0){mu=min(abs(g.x-mm)-.0,abs(g.y-wh*.66));mu=mu<.03?0.:1e3;} else if(s==7||s==6||s==10||s==11){mu=1e3;} else if(ww>1.7){ float mx=hc<.5?ww*.3:ww*.7; mu=abs(g.x-mx)<.045?0.:1e3; } else if(ww>1.05&&hc>.5){mu=abs(g.x-mm)<.04?0.:1e3;}
-    float ed=min(min(g.x,ww-g.x),min(g.y,wh-g.y)); float fr=1.-smoothstep(fw-ax,fw+ax,min(ed,mu));
+    float ed=min(min(g.x,ww-g.x),min(g.y,wh-g.y)); float fr=1.-smoothstep(fw-ax,fw+ax,min(ed,mu)); float dg=min(ed,mu)-fw; float rub=smoothstep(.011+ax,.004,dg)*step(0.,dg)*(1.-smoothstep(.004,.02,px)); vec2 bv=vec2(0.); if(fr>.5&&ed>fw-.022&&px<.02){ bv=ed==g.x?vec2(1.,0.):ed==ww-g.x?vec2(-1.,0.):ed==g.y?vec2(0.,1.):vec2(0.,-1.); }
     float lit; vec2 rs=vec2(max(cw,2.6),2.6); vec3 rm=room(rd,vec2(g.x+(rs.x-ww)*.5,min(g.y+sl,2.5)),rs,cid+.5,lit); 
     float cur=h11(cid*1.9); vec3 day=(uAmb*.55+uSunCol*.05)*.32; float drap=0.; if(s<=5&&s!=0||s==0){ float cwid=cur<.35?.16:cur<.55?.32:.0; drap=(step(g.x/ww,cwid)+step(1.-cwid,g.x/ww)); drap=min(drap,1.); if(cur>.86)drap=step(.45,g.y/wh); }
     vec3 cc=mix(vec3(.62,.60,.55),mix(vec3(.10+.42*h11(cid*3.)),vec3(h11(cid*3.),h11(cid*5.)*.85,h11(cid*6.)*.75)*.45+.08,.38),step(.6,h11(cid*8.)))*(.72+.28*sin(g.x*62.)); rm=mix(rm,cc,drap); 
     float on=lit*smoothstep(.25,.7,uNight+h11(cid*4.4)*.35-.12); if(s==7&&fi<.5){on=max(on,max(.10,smoothstep(.01,.30,uNight))*.9);rm=mix(rm,rm*1.6,.6);} if(s==11||s==6)on*=.8; vec3 lc=mix(vec3(1.,.70,.40),vec3(1.,.90,.74),h11(cid*6.1));
-    vec3 ins=rm*day+rm*lc*on*(drap>.5?.55:1.15); wcCol=vec3(.006,.008,.009); wr=.035+.02*hc; wn=normalize(vec3((vn(g*1.4+cid)-.5)*.035,(vn(g*1.4+cid+31.)-.5)*.035,1.));
+    vec3 ins=rm*day+rm*lc*on*(drap>.5?.55:1.15); wcCol=vec3(.006,.008,.009); wr=.035+.02*hc; float pane=floor(cid)+step(ww*.5,g.x)*.37; wn=normalize(vec3((h11(pane*3.7)-.5)*.022+(vn(g*1.3+cid)-.5)*.020+(g.x/ww-.5)*.012,(h11(pane*5.1)-.5)*.018+(vn(g*1.3+cid+31.)-.5)*.020+(g.y/wh-.5)*.012,1.)); float lam=(s==6||s==11||s==5)&&h11(cid*2.3)<.55?step(wh*(1.-h11(cid*9.1)*.85),g.y):0.; if(lam>.5){ float lf=fract(g.y/.05); rm=mix(rm,vec3(.60,.59,.56)*(.45+.65*lf)*(1.-.5*smoothstep(.02,.0,abs(g.x-ww*.5))),.90); drap=1.; }
     if(s==10){ // Stadshuis: gezeefdrukt driehoekspatroon in blauw en grijs op het buitenglas
       vec2 tp=vec2(u,v)*mat2(1.,0.,-.577,1.155)/2.4; vec2 ti=floor(tp),tf=fract(tp); float up=step(1.,tf.x+tf.y); float th=h21(ti*1.7+up*13.); vec3 tc=th<.30?vec3(.20,.34,.46):th<.55?vec3(.42,.48,.52):th<.72?vec3(.08,.17,.27):vec3(0.); float te=th<.72?.62:0.; float edg=min(min(tf.x,tf.y),abs(tf.x+tf.y-1.)); te*=smoothstep(.02,.03,edg); wcCol=mix(wcCol,tc*.55,te); ins*=1.-te*.75; wr=mix(wr,.16,te); ins+=lc*0.; }
-    gEm+=ins*(1.-fr)*m; wcCol=mix(wcCol,fc,fr); wr=mix(wr,.42,fr); if(fr>.5)gMet=0.;
+    float fre=.80*(1.-pow(1.-clamp(dot(N,V),0.,1.),4.)); gEm+=ins*(1.-fr)*(1.-rub)*m*fre; gGl=(1.-fr)*(1.-rub)*m; wcCol=mix(wcCol,fc*(.92+.12*vn(g*vec2(9.,2.))),fr); wcCol=mix(wcCol,vec3(.012),rub); wr=mix(wr,.42,max(fr,rub)); if(fr>.5&&dot(bv,bv)>.1)wn=normalize(vec3(bv*.8,1.)); if(fr>.5)gMet=0.;
     // slagschaduw van de negge
     float ao=smoothstep(0.,.16,wh-g.y)*smoothstep(0.,.08,min(g.x,ww-g.x)); wcCol*=mix(.45,1.,ao); }
    if(side>.5&&s<=5&&q.y<0.){} col=mix(col,wcCol,m); gR=mix(gR,wr,m); nt=normalize(mix(nt,wn,m)); gMet*=1.-m; }
+  // lekstrepen onder de hoeken van de dorpel
+  if(q.y<-.08&&q.y>-1.25&&s!=10&&s!=6&&s!=11){ float ex=min(abs(q.x+.02),abs(q.x-ww-.02)); float st=smoothstep(.13,.0,ex)*(.5+.7*vn(vec2(u*34.,v*1.3)))*smoothstep(-1.25,-.12,q.y); col*=1.-.42*st*step(.25,hc); }
   // raamdorpel
   if(q.y<0.&&q.y>-.075&&q.x>-.06&&q.x<ww+.06&&s!=10&&s!=6){ col=(s==0||s==2)?vec3(.34,.33,.31):vec3(.20,.11,.08); gR=.6; nt=vec3(0,.35,1); } if(q.y<-.075&&q.y>-.16&&q.x>-.04&&q.x<ww+.04)col*=.62;
   if(s==0||s==2){ if(q.y>wh&&q.y<wh+.21&&q.x>-.1&&q.x<ww+.1){ float rk=fract(q.x/.062); col*=.8+.35*step(.14,rk);} } }
