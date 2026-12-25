@@ -33,7 +33,18 @@ def tris(g):
     T=shapely.get_parts(shapely.constrained_delaunay_triangles(P)); T=T[shapely.area(T)>1e-6]
     c=shapely.get_coordinates(T).reshape(-1,4,2)[:,:3]
     u,v=c[:,1]-c[:,0],c[:,2]-c[:,0]; a=u[:,0]*v[:,1]-u[:,1]*v[:,0]; f=a<0; c[f]=c[f][:,::-1]; return c
-def hz(xy,lvl): return sample(G['deckf'] if lvl>0 else VL if lvl<0 else LB,xy[:,0],xy[:,1])   # niveau -1 = tunnelvloer
+# keermuren: aan elke kant geldt de hoogte van die kant
+from bouwsels import muurvlakken,Afstand,bouwsels
+def _stap():
+    q=[g for g,t in muurvlakken()]; o=[]
+    for g in q:
+        c=shapely.get_coordinates(shapely.segmentize(g.boundary,1.5)); s=venster(g,4); a=LB[s]; e=ndi.maximum_filter(a,7)-ndi.minimum_filter(a,7); r=np.clip(((HALF-c[:,1])*2).astype(int)-s[0].start,0,a.shape[0]-1); k=np.clip(((c[:,0]+HALF)*2).astype(int)-s[1].start,0,a.shape[1]-1)
+        if np.percentile(e[r,k],70)>.55: o.append(g)
+    print('keermuren',len(o),'van',len(q)); return Afstand(o)
+AF=_stap()
+def hz(xy,lvl):   # niveau -1 = tunnelvloer
+    if lvl==0: xy=AF(xy)
+    return sample(G['deckf'] if lvl>0 else VL if lvl<0 else LB,xy[:,0],xy[:,1])
 def hoogte(g,cl,lvl):
     """hoogte van een vlak; perrons houden hun hoogte tot aan de rand"""
     if cl!=20: return lambda p:hz(p,lvl)
@@ -43,7 +54,10 @@ def hoogte(g,cl,lvl):
 def nrm(xy,lvl):
     A=G['deckf'] if lvl>0 else VL if lvl<0 else LB; e=1.5
     dx=(sample(A,xy[:,0]+e,xy[:,1])-sample(A,xy[:,0]-e,xy[:,1]))/(2*e); dy=(sample(A,xy[:,0],xy[:,1]+e)-sample(A,xy[:,0],xy[:,1]-e))/(2*e)
-    n=np.stack([-dx,-dy,np.ones(len(dx))],1); return n/np.linalg.norm(n,axis=1)[:,None]
+    n=np.stack([-dx,-dy,np.ones(len(dx))],1)
+    if lvl==0 and len(xy):   # vlak naast een keermuur telt de helling over de muur heen niet mee
+        i=AF.T.query(shapely.points(xy),predicate='dwithin',distance=2.1)[0]; n[i]=(0,0,1)
+    return n/np.linalg.norm(n,axis=1)[:,None]
 def pack(xyz,n,ang,col,cls):
     k=len(xyz); a=np.zeros(k,dtype=[('p','<f4',3),('n','i1',4),('c','u1',4)]); a['p']=xyz; a['n'][:,:3]=np.round(n*127); a['n'][:,3]=ang//2 if np.isscalar(ang) else ang//2; a['c'][:,:3]=col; a['c'][:,3]=cls; return a
 RD=np.isin(G['cls'],[1,2,3,4,7,8,9,19]); RT=np.asarray(G['topc'])==19; WT=G['cls']==17; DK99=np.nan_to_num(np.asarray(G['deck']),nan=-99)
@@ -61,12 +75,14 @@ def quad(A,B,za0,za1,zb0,zb1):  # za0 = onder bij A, za1 = boven bij A
     f=lambda P,z:np.column_stack([P,z]); a,b,c,d=f(A,za0),f(B,zb0),f(B,zb1),f(A,za1); return np.stack([a,b,c,a,c,d],1).reshape(-1,3)
 def one(i):
     g,cl,lvl,name=V['P'][i]
-    if cl==17: return None
+    if cl==17 or name=='scheiding_vlak': return None
     g=shapely.make_valid(g)
     if name=='tunnel': lvl=-1
+    zak=.05 if name=='rest' else 0.
     col=medcol(g); ang=angle(g); T=tris(g); H=hoogte(g,cl,lvl); D_=.55 if cl==20 else .2
     if not len(T): return None
-    xy=T.reshape(-1,2); z=H(xy)+OFFS[cl]; out=[pack(np.column_stack([xy,z]),nrm(xy,lvl) if cl!=20 else np.tile([0,0,1.],(len(xy),1)),ang,col,cl)]
+    xy=T.reshape(-1,2); z=H(xy)+OFFS[cl]-zak; out=[pack(np.column_stack([xy,z]),nrm(xy,lvl) if cl!=20 else np.tile([0,0,1.],(len(xy),1)),ang,col,cl)]
+    if name=='rest': return np.concatenate(out),i
     if lvl==0 or cl==20:
         if cl not in(1,2,3,4,7,8,9,19):
             A,B,n=dens(g); M=(A+B)/2+n*.45; r=at(RT if lvl>0 else RD,M); w=at(WT,M)&(lvl<=0)
@@ -75,6 +91,11 @@ def one(i):
                 q=quad(a,b,za-D_,za,zb-D_,zb); out.append(pack(q,np.repeat(np.column_stack([m,np.zeros(len(m))]),6,0),0,(150,148,143),24))
                 ia,ib=a-m*.13,b-m*.13; f=lambda P,z_:np.column_stack([P,z_]); t=np.stack([f(a,za),f(b,zb),f(ib,zb),f(a,za),f(ib,zb),f(ia,za)],1).reshape(-1,3)
                 out.append(pack(t,np.tile([0,0,1.],(len(t),1)),0,(150,148,143),24))
+            # opsluitband: smalle betonrand tussen groen en bestrating
+            if lvl==0 and cl in(10,11,12,13,16):
+                u=np.isin(at(G['cls'],M),(5,6,14,15))&~r
+                if u.any():
+                    a,b,m=A[u],B[u],n[u]; d=max(OFFS[cl],OFFS[5])+.014; za,zb=H(a)+d,H(b)+d; ia,ib=a-m*.085,b-m*.085; f=lambda P,z_:np.column_stack([P,z_]); t=np.stack([f(a,za),f(b,zb),f(ib,zb),f(a,za),f(ib,zb),f(ia,za)],1).reshape(-1,3); out.append(pack(t,np.tile([0,0,1.],(len(t),1)),0,(146,144,138),24))
         else: 
             A,B,n=dens(g); w=at(WT,(A+B)/2+n*.45)
         if w.any():
@@ -174,6 +195,11 @@ def gaten():
     a=np.load(f'{D}/r_dak.npy',mmap_mode='r'); m=ndi.binary_dilation(ndi.binary_opening((G['full']==18)&(a==0),iterations=2),iterations=2)
     r=[shapely.geometry.shape(g).simplify(.5).buffer(.3) for g,v in features.shapes(m.astype('u1'),mask=m,transform=from_origin(-HALF,HALF,.5,.5))]; r=[g for g in r if g.distance(shapely.Point(0,0))<R]; print('gaten',len(r),round(sum(g.area for g in r)),'m2'); return [(g,5,0,'gat') for g in r if g.area>4]
 V['P']+=gaten()
+def rest():
+    """kiertjes die geen enkel BGT-vlak hebben krijgen de grond van de buren"""
+    f=np.asarray(G['full']); m=f==0; yy,xx=np.ogrid[:NP,:NP]; m&=((xx/2-HALF)**2+(yy/2-HALF)**2)<(R+20)**2; i=ndi.distance_transform_edt(np.isin(f,[0,17,18]),return_distances=False,return_indices=True); k=np.where(m,f[tuple(i)],0).astype('u1')
+    r=[(shapely.geometry.shape(g).simplify(.3).buffer(.35,join_style='mitre'),int(v)) for g,v in features.shapes(k,mask=m,transform=from_origin(-HALF,HALF,.5,.5))]; print('kieren',len(r),round(sum(g.area for g,_ in r)),'m2'); return [(g,v if v!=20 else 5,0,'rest') for g,v in r if g.area>.3]
+V['P']+=rest()
 def _tegel(a):
     (i,j),s=a; ox,oy=(i+.5)*CH,(j+.5)*CH; q=np.zeros(len(s),dtype=[('p','<i2',4),('n','i1',4),('c','u1',4)]); q['p'][:,0]=np.round((s['p'][:,0]-ox)*100); q['p'][:,1]=np.round((s['p'][:,1]-oy)*100); q['p'][:,2]=np.round(s['p'][:,2]*100); q['n']=s['n']; q['c']=s['c']; return (i,j),uniek(q,16)
 def tegels(parts):
@@ -183,7 +209,7 @@ def tegels(parts):
 if __name__=='__main__':
     import time; t0=time.time(); n=len(V['P'])
     with Pool(4) as p: R_=[r for r in p.imap(one,range(n),chunksize=80) if r]
-    parts=[r[0] for r in R_]; print('driehoeken grond',sum(map(len,parts))//3,round(time.time()-t0),flush=True); d,rail=decks(); print('dek',round(time.time()-t0),flush=True); parts+=d+markings(); print('markeringen',round(time.time()-t0),flush=True)
+    parts=[r[0] for r in R_]; print('driehoeken grond',sum(map(len,parts))//3,round(time.time()-t0),flush=True); d,rail=decks(); print('dek',round(time.time()-t0),flush=True); parts+=d+markings()+bouwsels(pack,quad,tris,dens,medcol,LB,G['cls'],G['deck']); print('markeringen',round(time.time()-t0),flush=True)
     g=tegels(parts); print('grondtegels',len(g),'punten',sum(x[2] for x in g.values()),'driehoeken',sum(x[3] for x in g.values())//3,round(time.time()-t0),flush=True); rail.tofile(f'{D}/rail.f4')
     # water: punten in centimeters t.o.v. de tegel, met het peil als hoogte
     w=[]

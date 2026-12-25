@@ -67,6 +67,10 @@ def classify():
     add('onbegroeidterreindeel',onb)
     add('ondersteunendwaterdeel',lambda a:'bank'); add('waterdeel',lambda a:'water' if 'greppel' not in a['type'] else 'bank')
     add('kunstwerkdeel_vlak',lambda a:'platform' if a['type'] in('perron','steiger') else None)
+    # muren, sluizen, tanks: de grond eronder; het bouwsel zelf komt uit bouwsels.py
+    for n in('scheiding_vlak','kunstwerkdeel_vlak','overigbouwwerk'):
+        for a,b in zip(*bgt(n)):
+            if not a.get('relatieve_hoogteligging') and a['type'] not in('perron','steiger','overkapping') and b.area>.02: P.append((b,CLS['water' if a['type']=='bassin' and b.area>60 else 'paved'],0,n))
     return P
 def rails():
     """hartlijnen van alle tramsporen (Overture)"""

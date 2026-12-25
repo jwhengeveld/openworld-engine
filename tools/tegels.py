@@ -52,9 +52,10 @@ def snoei(t,W):
     S=shapely.linestrings(np.stack([W[:,:2],W[:,2:4]],1)); T=shapely.STRtree(S); d=np.full(len(t),99.); i,dd=T.query_nearest(shapely.points(t['p'][:,:2]/20.),max_distance=9,return_distance=True,all_matches=False); d[i[0]]=dd; mx=np.maximum(d*1.05,.9); n=t['r']/30.>mx; t=t.copy(); t['r'][n]=np.clip(mx[n]*30,1,255); print('bomen',len(t),'ingekort',int(n.sum()),'weg',int((d<=.45).sum())); return t[d>.45]
 if __name__=='__main__':
     import time,glob; t0=time.time(); os.makedirs(f'{OUT}/t',exist_ok=True); GD=pickle.load(open(f'{D}/uit_grond.pkl','rb')); PD=pickle.load(open(f'{D}/uit_panden.pkl','rb')); O_=pickle.load(open(f'{D}/uit_objecten.pkl','rb')); U_,W=O_['UIT'],O_['W']
-    CL_,TOP_,terr,deck=laad('full','topc','terr','deck'); T2=np.round(np.asarray(terr).reshape(NP//4,4,NP//4,4).mean((1,3))*100).astype('<i2'); q=np.asarray(deck).reshape(NP//2,2,NP//2,2)
+    CL_,TOP_,terr,deck=laad('full','topc','terr','deck'); te4=np.asarray(terr).reshape(NP//4,4,NP//4,4); we4=np.isin(np.asarray(CL_),[1,2,3,4,7,19]).reshape(NP//4,4,NP//4,4); nw=we4.sum((1,3)); T2=np.round(np.where(nw>3,(te4*we4).sum((1,3))/np.maximum(nw,1),te4.mean((1,3)))*100).astype('<i2');   # op de rand telt de hoogte van de weg
+    q=np.asarray(deck).reshape(NP//2,2,NP//2,2)
     import warnings; warnings.simplefilter('ignore'); D1=np.nanmean(q,axis=(1,3)); D1=np.where(np.isnan(D1),-32768,np.round(D1*100)).astype('<i2')
-    w=np.load(f'{D}/uit_tunnelwand.npy')
+    gevel=np.concatenate(list(PD['segs'].values())).astype(float); w=np.concatenate([np.load(f'{D}/uit_tunnelwand.npy'),np.load(f'{D}/uit_bouwsel.npy')]); w=w[np.hypot(w[:,2]-w[:,0],w[:,3]-w[:,1])>.02]
     for k,v in groep(w,(w[:,0]+w[:,2])/2,(w[:,1]+w[:,3])/2).items(): PD['segs'][k]=np.concatenate([np.asarray(PD['segs'][k]),v]) if k in PD['segs'] else v
     h=U_['hekken']; HK=groep(h,(h[:,0]+h[:,3])/2,(h[:,1]+h[:,4])/2); s=U_['struiken']; ST=groep(s,s['p'][:,0]/20.,s['p'][:,1]/20.)
     ks=sorted(k for k in set(GD['grond'])|set(PD['near']) if -HALF//CH<=k[0]<HALF//CH and -HALF//CH<=k[1]<HALF//CH); print('ingelezen',round(time.time()-t0),'tegels',len(ks),flush=True)
@@ -67,9 +68,9 @@ if __name__=='__main__':
         for j in range(4): c=k[:,i,:,j]; w=pri[c]>pri[b]; b[w]=c[w]
     te=np.asarray(terr).reshape(NP//20,20,NP//20,20); wa=(f==17).reshape(NP//20,20,NP//20,20); g=np.where(wa.mean((1,3))>.02,te.min((1,3))-1.6,te.mean((1,3)))
     p=Pak(half=HALF,play=PLAY,tegel=CH,tegels=[list(k) for k in ks]); p.add('kaart',b.tobytes(),NP//4); p.add('hoogte',vlak16(np.round(g*100).reshape(-1,1)),NP//20)
-    t=snoei(U_['bomen'],np.concatenate(list(PD['segs'].values())).astype(float)); G_=groep(t,t['p'][:,0]/20.,t['p'][:,1]/20.); L=[]; n=0; o=[]
+    t=snoei(U_['bomen'],gevel); G_=groep(t,t['p'][:,0]/20.,t['p'][:,1]/20.); L=[]; n=0; o=[]
     for k in sorted(G_): L.append([*k,n,len(G_[k])]); n+=len(G_[k]); o.append(G_[k])
-    t=np.concatenate(o); a=t.view('u1').reshape(len(t),-1); p.add('boom',vlak16(t['p'])+vlak8(a[:,6:12]),len(t)); p.h['bomen']=L
+    t=np.concatenate(o); assert np.abs(t['p'][:,:2]).max()*.65<32767; p.add('boom',vlak16(np.column_stack([np.round(t['p'][:,:2]*.65),t['p'][:,2]]))+vlak8(np.column_stack([t['h'],t['r'],t['k'],t['c']])),len(t)); p.h['bomen']=L   # 13 stappen per meter past net in 16 bits
     print('basis',gzw('basis.bin',p.bytes()))
     p=Pak(b=[]); vs=[]; xs=[]
     for k,m in sorted(GD['water'].items()): v=np.frombuffer(m[0],'<i2').reshape(-1,4)[:,:3]; ix=np.frombuffer(m[1],'<u4'); p.h['b'].append([*k,len(v),len(ix)]); vs.append(vlak16(v)); xs.append(rij(ix))

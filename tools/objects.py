@@ -12,21 +12,22 @@ def coords(g): c=shapely.centroid(g); return np.stack([shapely.get_x(c),shapely.
 O=luchtfoto(); os.makedirs(OUT,exist_ok=True)
 Image.fromarray(np.array(O)).resize((4096,4096),Image.LANCZOS).save(f'{OUT}/ortho.jpg',quality=74,progressive=True,optimize=True); say('luchtfoto',os.path.getsize(f'{OUT}/ortho.jpg'))
 # --- bomen
-veg=np.where(ndi.binary_dilation(bld>0,iterations=2),0,ndsm).astype('f4'); veg[~np.isnan(deck)]=0
+veg=np.where(ndi.binary_dilation(bld>0,iterations=2),0,ndsm).astype('f4'); veg[~np.isnan(deck)]=0; veg[ndi.binary_dilation(ras((g,1) for g in bgt('overigbouwwerk')[1])>0,iterations=2)&(cls!=17)]=0   # luifels en tanks zijn geen bomen
 _,g=bgt('vegetatieobject_punt'); T=coords(g); r,c=px(*T.T); mx=blokken(lambda a:ndi.maximum_filter(a,9),veg,pad=20); say('boomhoogte'); H=mx[r,c]; new=H<2.2; H=np.where(new,rng.uniform(4.5,7,len(H)),H); H=np.clip(H,3.5,31)
 area=blokken(lambda a:(ndi.uniform_filter((a>2.2).astype('f4'),25)*156).astype('f4'),veg,pad=30); Rc=np.clip(np.sqrt(area[r,c]/np.pi),1.2,6.0); Rc=np.minimum(Rc,.42*H); Rc=np.maximum(Rc,.2*H)
 sm=blokken(lambda a:ndi.gaussian_filter(a,1.6),veg,pad=20); pk=(sm==blokken(lambda a:ndi.maximum_filter(a,11),sm,pad=20))&(sm>3.2); say('toppen'); pk&=np.isin(cls,[10,11,12,13,14,16,23,5,15]); pr,pc=np.nonzero(pk); X=np.stack([(pc+.5)/2-HALF,HALF-(pr+.5)/2],1)
+vul=blokken(lambda a:ndi.uniform_filter((a>2.2).astype('f4'),7),veg,pad=20); dun=vul[pr,pc]<.48; print('geen boom maar een kabel of mast',int(dun.sum())); X=X[~dun]   # een kroon vult de omgeving, een hoogspanningskabel niet
 far=cKDTree(T).query(X)[0]>3.4; X=X[far&(np.hypot(*X.T)<R)]; r2,c2=px(*X.T); H2=np.clip(mx[r2,c2],3.2,31); R2=np.clip(np.minimum(np.sqrt(area[r2,c2]/np.pi),.4*H2),1.1,5.5)
 A=np.concatenate([np.column_stack([T,H,Rc]),np.column_stack([X,H2,R2])]); r,c=px(A[:,0],A[:,1]); z=land[r,c]
 kl=lambda dr,dc:O[np.clip(r+dr,0,NP-1),np.clip(c+dc,0,NP-1)].astype('f4'); col=np.mean([kl(i,j) for i in range(-3,4) for j in range(-3,4)],0); dkm=np.isnan(deck[r,c]); 
 kind=np.where(A[:,2]<5.5,2,np.where(rng.random(len(A))<.22,1,0))  # 0 breed loof, 1 slank loof (populier/berk), 2 klein
 con=(col[:,2]>col[:,0]*1.02)&(A[:,3]<.24*A[:,2]); kind[con]=3
-tr=np.zeros(len(A),dtype=[('p','<i2',3),('h','u1'),('r','u1'),('k','u1'),('c','u1',3),('_','u1')]); tr['p'][:,0]=A[:,0]*20;tr['p'][:,1]=A[:,1]*20;tr['p'][:,2]=z*100;tr['h']=np.clip(A[:,2]*8,0,255);tr['r']=np.clip(A[:,3]*30,0,255);tr['k']=kind;tr['c']=col; tr=tr[dkm&(cls[r,c]!=17)]; print('bomen BGT',len(T),'uit AHN',len(X),np.bincount(kind)); UIT=dict(bomen=tr)
+tr=np.zeros(len(A),dtype=[('p','<i4',3),('h','u1'),('r','u1'),('k','u1'),('c','u1',3),('_','u1')]); tr['p'][:,0]=A[:,0]*20;tr['p'][:,1]=A[:,1]*20;tr['p'][:,2]=z*100;tr['h']=np.clip(A[:,2]*8,0,255);tr['r']=np.clip(A[:,3]*30,0,255);tr['k']=kind;tr['c']=col; tr=tr[dkm&(cls[r,c]!=17)]; print('bomen BGT',len(T),'uit AHN',len(X),np.bincount(kind)); UIT=dict(bomen=tr)
 # --- struiken: lage begroeiing uit AHN
-low=(ndsm>.45)&(ndsm<2.6)&(bld==0)&np.isin(cls,[10,11,12,23,13]); low&=blokken(lambda a:ndi.uniform_filter(a.astype('f4'),5)>.55,low,pad=10,dt=bool)
+low=(ndsm>.45)&(ndsm<2.6)&(bld==0)&(cls!=15)&np.isin(cls,[10,11,12,23,13]); low&=blokken(lambda a:ndi.uniform_filter(a.astype('f4'),5)>.55,low,pad=10,dt=bool)
 yy,xx=np.nonzero(low&(np.add.outer(np.arange(NP)%4,np.arange(NP)%4*4)==5)); k=rng.random(len(yy))<np.where(cls[yy,xx]==13,.45,.8); yy,xx=yy[k],xx[k]
 S_=np.column_stack([(xx+.5)/2-HALF+rng.uniform(-.7,.7,len(xx)),HALF-(yy+.5)/2+rng.uniform(-.7,.7,len(xx))]); i2=np.hypot(*S_.T)<R; S_=S_[i2]; r,c=px(*S_.T); hh=np.clip(np.mean([ndsm[np.clip(r+i,0,NP-1),np.clip(c+j,0,NP-1)] for i in(-1,0,1) for j in(-1,0,1)],0),.5,2.6); ok=bld[r,c]==0
-sh=np.zeros(len(S_),dtype=[('p','<i2',3),('h','u1'),('k','u1')]); sh['p'][:,0]=S_[:,0]*20;sh['p'][:,1]=S_[:,1]*20;sh['p'][:,2]=land[r,c]*100;sh['h']=hh*80;sh['k']=rng.integers(0,255,len(S_)); sh=sh[ok]; print('struiken',len(sh)); UIT['struiken']=sh; say('struiken')
+sh=np.zeros(len(S_),dtype=[('p','<i4',3),('h','u1'),('k','u1')]); sh['p'][:,0]=S_[:,0]*20;sh['p'][:,1]=S_[:,1]*20;sh['p'][:,2]=land[r,c]*100;sh['h']=hh*80;sh['k']=rng.integers(0,255,len(S_)); sh=sh[ok]; print('struiken',len(sh)); UIT['struiken']=sh; say('struiken')
 # --- meubilair
 def boom(k):   # zoekboom van rasterpunten (1 m) van de gegeven klassen
     q=np.argwhere(np.isin(cls[::2,::2],k)); return cKDTree(np.column_stack([q[:,1]+.25-HALF,HALF-q[:,0]-.25]))
@@ -75,8 +76,31 @@ for x in I:
 if os.path.exists(f'{D}/fences.npy'):
     for f in np.load(f'{D}/fences.npy'):
         za=float(sample(land,[f[0]],[f[1]])[0]); zb_=float(sample(land,[f[2]],[f[3]])[0]); W.append((f[0],f[1],za,f[2],f[3],zb_,1.8,4))
+# hekken op een brug: het dek heeft al een leuning, dus de losse lijn op maaiveldhoogte vervalt; wat half op het dek staat krijgt dekhoogte
+dkh=np.asarray(laad('deck')[0]); DKR=ndi.binary_dilation(np.nan_to_num(dkh-land,nan=0)>.8,iterations=2)
+def opdek(x,y): r,c=px(np.array([x]),np.array([y])); return bool(DKR[r[0],c[0]])
+def dekz(x,y,z):
+    r,c=px(np.array([x]),np.array([y])); v=dkh[max(0,r[0]-3):r[0]+4,max(0,c[0]-3):c[0]+4]; v=v[np.isfinite(v)]; return float(np.median(v)) if len(v) else z
+n0=len(W); W2=[]
+for f in W:
+    a,b,mi=opdek(f[0],f[1]),opdek(f[3],f[4]),opdek((f[0]+f[3])/2,(f[1]+f[4])/2)
+    if (a and b) or (mi and (a or b)): continue
+    if a: f=(f[0],f[1],dekz(f[0],f[1],f[2]),*f[3:])
+    if b: f=(*f[:5],dekz(f[3],f[4],f[5]),*f[6:])
+    W2.append(f)
+W=W2; print('hekken op bruggen weg',n0-len(W))
 if os.path.exists(f'{D}/rail.f4'):
     for f in np.fromfile(f'{D}/rail.f4','<f4').reshape(-1,6): W.append((*f,1.05,5))
+# leuning langs een steile rand waar je er anders af loopt, tenzij er al een hek staat
+SR=np.load(f'{D}/steilrand.npy',allow_pickle=True); H0=shapely.STRtree([shapely.linestrings([(f[0],f[1]),(f[3],f[4])]) for f in W]); n0=len(W); VERH=ndi.binary_dilation(np.isin(np.asarray(laad('cls')[0]),(1,2,3,4,5,6,7,8,9,14,15)),iterations=1)
+for l,v,so in SR:
+    if v<1.05 or so=='vlak' or l.geom_type!='LineString': continue
+    c=shapely.get_coordinates(shapely.segmentize(l.simplify(.05),6.0)); d=c[1:]-c[:-1]; n=np.column_stack([-d[:,1],d[:,0]])/np.maximum(np.hypot(*d.T),1e-6)[:,None]; m=(c[1:]+c[:-1])/2+n*1.0
+    for a,b,k,q in zip(c[:-1],c[1:],n,m):
+        r,o=px(q[:1],q[1:2])
+        if not VERH[r[0],o[0]] or len(H0.query(shapely.linestrings([a,b]),predicate='dwithin',distance=1.3)): continue
+        z=[float(sample(land,[u[0]+k[0]*1.1],[u[1]+k[1]*1.1])[0])+.08 for u in(a,b)]; W.append((*(a+k*.02),z[0],*(b+k*.02),z[1],1.05,5))
+print('leuningen langs steile randen',len(W)-n0)
 W=np.array(W,'<f4'); print('hekwerk',np.bincount(W[:,7].astype(int))); UIT['hekken']=W; say('hekken')
 # --- parkeervakken -> geparkeerde auto's
 p,g=bgt('wegdeel'); cars=[]
@@ -210,5 +234,20 @@ for i in k:
     if l.distance(q)>28: continue
     t=l.interpolate(l.project(q)); seen[s]+=1; ad.append([s,A[i]['number'],round(t.x,1),round(t.y,1)])
     if len(ad)>=900: break
+# --- vrije doorgang voor verkeer, fietsers en voetgangers
+from vrij import Net,van_de_gevel
+van_de_gevel(edges,np.concatenate([np.asarray(v).reshape(-1,6) for v in pickle.load(open(f'{D}/uit_panden.pkl','rb'))['segs'].values()]+[np.load(f'{D}/uit_bouwsel.npy').reshape(-1,6)]),lambda P:ndi.binary_dilation(~np.isnan(deck),iterations=3)[px(*P.T)])
+vrij=Net(edges); inpand=lambda P:bld[px(*P.T)]>0
+for e in edges:   # wegen dwars door een pand: daar rijdt en loopt niemand
+    c=np.array(e['p']).reshape(-1,3); q=shapely.get_coordinates(shapely.segmentize(shapely.LineString(c[:,:2]),1.)); r,cc=px(*q.T); e['pand']=int(((bld[r,cc]>0)&(tun[r,cc]==0)).sum())
+print('wegen door panden',collections.Counter(e['k'] for e in edges if e['pand']>=5))
+t=UIT['bomen']; P=t['p'][:,:2]/20.; P2,weg,v=vrij.opzij(P,t['p'][:,2]/100.,dict(auto=1.30,fiets=.75,voet=.60),inpand); P2,weg=np.where(weg[:,None],P,P2),weg; t=t.copy(); t['p'][:,0]=np.round(P2[:,0]*20); t['p'][:,1]=np.round(P2[:,1]*20); t['p'][:,2]=land[px(*P2.T)]*100; UIT['bomen']=t[~weg]; print('bomen: opzij',int((v&~weg).sum()),'weg',int(weg.sum()))
+for n,l in F.items():
+    if not l: continue
+    P=np.array([q[:2] for q in l],float); z=np.array([q[2] for q in l],float); P2,weg,v=vrij.opzij(P,z,dict(auto=1.15,fiets=.62 if n!='paaltje' else .5,voet=.45),inpand,1.4)
+    if v.any() or weg.any(): print('  ',n,'opzij',int((v&~weg).sum()),'weg',int(weg.sum()),'van',len(l))
+    F[n]=[[round(float(p[0]),2),round(float(p[1]),2),*q[2:]] for q,p,w in zip(l,P2,weg) if not w]
+UIT['hekken']=vrij.hekken(UIT['hekken'],dict(auto=1.25,fiets=.8,voet=.7)); say('vrije doorgang')
+edges=[e for e in edges if e.pop('pand')<5]
 W_=dict(items=F,names=names,edges=edges,nodes=len(nodes),rails=rails,lijnen=[dict(n=l['n'],r=[q.ravel().tolist() for q in l['r']],p=l['p']) for l in lijnen],haltes=HL,addr=ad,vaar=vaar)
 pickle.dump(dict(UIT=UIT,W=W_),open(f'{D}/uit_objecten.pkl','wb'),4); say('adressen',len(ad),{k:len(v) for k,v in F.items()})

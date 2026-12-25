@@ -7,17 +7,23 @@ bld=ras((g,1) for g in pg);
 base=[p for p in P if p[2]<=0 and p[2]>-1]; top=[p for p in P if p[2]>=1]; low=[p for p in P if p[2]<0]
 cls=ras((g,c) for g,c,l,n in base); lowm=ras((g,1) for g,c,l,n in low)
 wat=(cls==17)
-land=dtm.copy(); land[wat]=np.nan; land[bld>0]=np.nan
-land=blokken(lambda a:ndi.gaussian_filter(ndi.median_filter(fill(a,6),5),1.0).astype('f4'),land); say('land')
-# tunnelvloeren: hoogte van de ingangen en van het maaiveld dat in de opening zichtbaar is, daartussen vloeiend
-tun=ras((g,1) for g in TU)
+from dekken import wegdek,tunnelvloer,dekhoogte,onderdoor,aansluiten
+from bouwsels import muurvlakken,steilranden,bewaar_randen
+dm=ras((g,1) for g,c,l,n in top)>0; tun=ras((g,1) for g in TU); n0=np.isnan(dtm).sum(); dtm=blokken(wegdek,dtm,dsm,cls,dm,dt='f4'); say('opritten uit het oppervlaktemodel',int(n0-np.isnan(dtm).sum())//4,'m2')
+sr,nr=steilranden(P,dtm,cls,ndi.binary_dilation(dm|(tun>0),iterations=4)); bewaar_randen(sr); say('steile randen zonder muur in de BGT',sum(q[2]=='lijn' for q in sr),round(sum(q[0].length for q in sr if q[2]=='lijn')),'m; muurtjes als strook',len(nr))
+for i in nr: P[i]=(*P[i][:3],'scheiding_vlak')   # de strook is de muur zelf en geen bestrating
+ruw=dtm.copy(); ruw[wat|(bld>0)]=np.nan
+land=blokken(lambda a:ndi.gaussian_filter(ndi.median_filter(fill(a,6),5),1.0).astype('f4'),ruw); say('land')
+# langs muren, bruggen en tunnels blijft de sprong scherp: alleen de mediaan, niet uitgesmeerd
+mw=ndi.binary_dilation(ras(((g,1) for g,t in muurvlakken()),touched=True)>0,iterations=6)|ndi.binary_dilation(dm|(tun>0),iterations=9)
+def scherp(a,l,m):
+    c=ndi.median_filter(fill(a),5); s_=ndi.binary_dilation((ndi.maximum_filter(c,7)-ndi.minimum_filter(c,7)>.7)&m,iterations=2)&m; return np.where(s_,c,l).astype('f4')
+land=blokken(scherp,ruw,land,mw,dt='f4'); del ruw; say('muren')
 for g in TU:
-    x0,y0,x1,y1=g.bounds; s=slice(max(0,int((HALF-y1)*2)-14),min(NP,int((HALF-y0)*2)+14)),slice(max(0,int((x0+HALF)*2)-14),min(NP,int((x1+HALF)*2)+14)); m=features.rasterize([(g,1)],out_shape=tun[s].shape,transform=from_origin(-HALF+s[1].start*.5,HALF-s[0].start*.5,.5,.5)).astype(bool)
-    if not m.any(): continue
-    a=np.array(land[s]); b=fill(dsm[s]); open_=ndi.binary_dilation(m,iterations=5)&~m; eigen=np.unique(cls[s][m]); mi=ndi.minimum_filter(a,9); bo=np.median(b[m&(bld[s]==0)]) if (m&(bld[s]==0)).any() else np.nan
-    if np.isnan(bo): continue   # onderdoorgang in een gebouw: maaiveld blijft
-    q=np.full(a.shape,np.nan,'f4'); p=open_&(mi<bo-1.1)&np.isin(cls[s],[19] if 19 in eigen else [1,2,3,4,5,6,9,14,15,19]); q[p]=mi[p]; h=m&(b-a>1.3)&(not(19 in eigen and p.any())); q[h]=mi[h]
-    f=ndi.gaussian_filter(fill(q),5) if np.isfinite(q).any() else np.full(a.shape,bo-2.8,'f4'); f=np.minimum(f,bo-2.5); land[s]=np.where(m,f,a); print('  tunnel (%d,%d) boven %.1f vloer %.1f..%.1f ingang %d open %d'%(g.centroid.x,g.centroid.y,bo,f[m].min(),f[m].max(),p.sum(),h.sum()))
+    x0,y0,x1,y1=g.bounds; s=slice(max(0,int((HALF-y1)*2)-20),min(NP,int((HALF-y0)*2)+20)),slice(max(0,int((x0+HALF)*2)-20),min(NP,int((x1+HALF)*2)+20)); m=features.rasterize([(g,1)],out_shape=tun[s].shape,transform=from_origin(-HALF+s[1].start*.5,HALF-s[0].start*.5,.5,.5)).astype(bool)
+    q=tunnelvloer(land,dtm,dsm,cls,bld,m,s) if m.any() else None
+    if q is None: continue
+    a,m,f,bo,n=q; land[s]=np.where(m,f,a); print('  tunnel (%d,%d) boven %.1f vloer %.1f..%.1f uit %d meetpunten'%(g.centroid.x,-g.centroid.y,bo,f[m].min(),f[m].max(),n))
 # waterpeil per watervlak: 10e percentiel van de oever, 25 cm lager
 W=[]
 ringA=dtm.copy()
@@ -37,7 +43,6 @@ for it in range(12):
 print('peilen',np.percentile(lv,[0,10,50,90,100]).round(2))
 wl=ras(((w[0],float(l)) for w,l in zip(W,lv)),fill=-99,dt='float32')
 # brugdekken: DSM zonder auto's
-dm=ras((g,1) for g,c,l,n in top)>0
 def dek(ds,m):
     if not m.any(): return np.full(ds.shape,np.nan,'f4')
     f=fill(np.where(m,ds,np.nan)); f=ndi.percentile_filter(f[::2,::2],25,size=7).repeat(2,0).repeat(2,1)[:f.shape[0],:f.shape[1]]; f=ndi.gaussian_filter(fill(np.where(m,f,np.nan)),3); return np.where(m,f,np.nan).astype('f4')
@@ -46,11 +51,17 @@ deck=blokken(dek,dsm,dm,pad=200); say('dek')
 lab,nl=ndi.label(dm)
 for i,s in enumerate(ndi.find_objects(lab),1):
     s=tuple(slice(max(0,q.start-6),q.stop+6) for q in s); m=lab[s]==i
+    # een echte brug steekt vlak boven de weg of het water uit (boomkronen zijn grillig): dan klopt de gemeten hoogte
     if m.sum()/4<150 and not tun[s][m].any():
+        k=ndi.binary_erosion(m); k=k if k.sum()>8 else m; u=k&np.isin(cls[s],[1,2,3,4,7,19]); k=u if u.sum()>40 else k; v=np.array(dsm[s])[k]-land[s][k]; v=v[np.isfinite(v)]
+        if len(v)>8 and m.sum()/4>12:
+            p10,p25,p50,p75=np.percentile(v,[10,25,50,75])
+            if p50>1.5 and p10>1. and p75-p25<1.75: deck[s][m]=np.minimum(deck[s][m],land[s][m]+p50+1.6); print('  brug (%d,%d) %d m2, %.1f m boven de grond'%((s[1].start+s[1].stop)/4-HALF,HALF-(s[0].start+s[0].stop)/4,m.sum()/4,p50)); continue
         ring=ndi.binary_dilation(m,iterations=4)&~m&(cls[s]!=17)
         if ring.any():
             src=np.where(ring,land[s],np.nan); f=ndi.gaussian_filter(fill(src),2); deck[s][m]=f[m]+.12
 topc=ras((g,c) for g,c,l,n in top)
+dekhoogte(deck,dsm,land,dm,tun,say); laag=onderdoor(land,dtm,cls,dm,tun,say); aansluiten(land,deck,cls,dm,tun,bld,laag,say)
 # trambaan: het hoogteverloop langs het spoor glad maken en de perrons op instaphoogte leggen
 from scipy.spatial import cKDTree
 Q=[]

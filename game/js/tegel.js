@@ -8,8 +8,8 @@ export function rij(b, o, n, groot) { const ix = groot ? new Uint32Array(n) : ne
 /** gzip-pakketje uitpakken (tenzij de server dat al deed) */
 export async function uitpak(b) { if (b[0] === 31 && b[1] === 139) return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); return b.byteOffset || b.byteLength !== b.buffer.byteLength ? b.slice().buffer : b.buffer; }
 // materiaallaag en maat (x20) per grondklasse
-//            klasse:  0  1  2  3  4  5  6  7  8  9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27
-const gLay = [2, 0, 1, 0, 1, 2, 0, 1, 1, 2, 7, 4, 4, 2, 3, 0, 5, 5, 8, 6, 2, 8, 0, 7, 8, 8, 0, 8], gSc = [1.8, 3, 1.6, 3, 1.6, 1.8, 3, 1.6, 1.6, 1.8, 2.6, 2, 2, 1.8, 2.4, 3, 2.2, 2, 2, 1.6, 1.8, 2, 3, 2.6, 2, 2, 3, 2.4];
+//            klasse:  0  1  2  3  4  5  6  7  8  9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 | bouwsels: 28 baksteen, 29 gelakt metaal, 30 hout, 31 dakleer
+const gLay = [2, 0, 1, 0, 1, 2, 0, 1, 1, 2, 7, 4, 4, 2, 3, 0, 5, 5, 8, 6, 2, 8, 0, 7, 8, 8, 0, 8, 9, 8, 11, 13], gSc = [1.8, 3, 1.6, 3, 1.6, 1.8, 3, 1.6, 1.6, 1.8, 2.6, 2, 2, 1.8, 2.4, 3, 2.2, 2, 2, 1.6, 1.8, 2, 3, 2.6, 2, 2, 3, 2.4, 1.5, 2, 1.2, 2.2];
 export class Pak {
   constructor(buf) { const u = new Uint8Array(buf), n = new DataView(buf).getUint32(0, true); this.h = JSON.parse(new TextDecoder().decode(u.subarray(4, 4 + n))); this.b = u; this.o = 4 + n; }
   heeft(n) { return !!this.h.s[n]; }

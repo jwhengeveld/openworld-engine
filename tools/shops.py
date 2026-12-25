@@ -37,4 +37,8 @@ for nme,k,q,cf in C:
     dd=np.hypot(SL[:,0]-q.x,SL[:,1]-q.y)+used*1e4+(SL[:,7]==0)*25+(SL[:,6]==0)*(0 if cf>.9 else 1e4)+((SL[:,6]==4)|(SL[:,6]==6))*6; j=int(np.argmin(dd))
     if dd[j]>42: continue
     used|=np.hypot(SL[:,0]-SL[j,0],SL[:,1]-SL[j,1])<1; c=next((v for kk,v in COL.items() if kk in nme.lower()),None); R.append([nme,k,*[round(float(z),2) for z in SL[j,:6]],*(c or ())])
+# met de hand nagemeten puien: verschoven of versmald omdat er een muur voor stak
+for k,(x_,y_,w_) in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'winkels_bij.json'))).items():
+    i,n=k.split('|',1)
+    if int(i)<len(R) and R[int(i)][0]==n: R[int(i)][2],R[int(i)][3],R[int(i)][6]=x_,y_,w_
 json.dump(R,open(f'{D}/uit_winkels.json','w'),ensure_ascii=False,separators=(',',':')); import collections; print(len(R),collections.Counter(r[1] for r in R)); q=np.array([r[2:4] for r in R]); print('afstand',np.histogram(np.hypot(*q.T),[0,500,1000,1500,2000,2500])[0]); print([r[0] for r in R][:260])
