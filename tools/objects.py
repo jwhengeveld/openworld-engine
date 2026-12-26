@@ -235,7 +235,7 @@ for i in k:
     t=l.interpolate(l.project(q)); seen[s]+=1; ad.append([s,A[i]['number'],round(t.x,1),round(t.y,1)])
     if len(ad)>=900: break
 # --- vrije doorgang voor verkeer, fietsers en voetgangers
-from vrij import Net,van_de_gevel
+from vrij import Net,van_de_gevel,omleiden
 van_de_gevel(edges,np.concatenate([np.asarray(v).reshape(-1,6) for v in pickle.load(open(f'{D}/uit_panden_open.pkl','rb'))['segs'].values()]+[np.load(f'{D}/uit_bouwsel.npy').reshape(-1,6)]),lambda P:ndi.binary_dilation(~np.isnan(deck),iterations=3)[px(*P.T)])
 vrij=Net(edges); inpand=lambda P:bld[px(*P.T)]>0
 from knip import plaza,noord,strook,buiten
@@ -254,5 +254,8 @@ for n,l in F.items():
     F[n]=[[round(float(p[0]),2),round(float(p[1]),2),*q[2:]] for q,p,w in zip(l,P2,weg) if not w]
 UIT['hekken']=vrij.hekken(UIT['hekken'],dict(auto=1.25,fiets=.8,voet=.7)); say('vrije doorgang')
 edges=[e for e in edges if e.pop('pand')<5]
+_h=UIT['hekken']; _h=_h[_h[:,7]==5]   # leuningen en keermuren tellen ook als muur
+_zacht=~np.isin(cls,[1,2,3,4,5,6,7,8,9,14,15,21])
+edges=omleiden(edges,np.concatenate([np.asarray(v).reshape(-1,6) for v in pickle.load(open(f'{D}/uit_panden_open.pkl','rb'))['segs'].values()]+[np.load(f'{D}/uit_bouwsel.npy').reshape(-1,6),np.load(f'{D}/uit_tunnelwand.npy').reshape(-1,6),np.column_stack([_h[:,0],_h[:,1],_h[:,3],_h[:,4],np.minimum(_h[:,2],_h[:,5])-.3,np.maximum(_h[:,2],_h[:,5])+1.1])]),lambda P:land[px(*P.T)],lambda P:_zacht[px(*P.T)].astype(float)); say('omleidingen')
 W_=dict(items=F,names=names,edges=edges,nodes=len(nodes),rails=rails,lijnen=[dict(n=l['n'],r=[q.ravel().tolist() for q in l['r']],p=l['p']) for l in lijnen],haltes=HL,addr=ad,vaar=vaar)
 pickle.dump(dict(UIT=UIT,W=W_),open(f'{D}/uit_objecten.pkl','wb'),4); say('adressen',len(ad),{k:len(v) for k,v in F.items()})

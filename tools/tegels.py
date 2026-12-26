@@ -87,7 +87,7 @@ if __name__=='__main__':
     W['ver']=[list(q) for q in sorted(V)]; print('verre panden',len(V),'blokken',tot)
     a=U_['geparkeerd'].astype(float); a=a[np.lexsort((np.floor(a[:,1]/60),np.floor(a[:,0]/60)))]; p=Pak(); p.add('auto',vlak24(np.round(a[:,:2]*100))+vlak16(np.column_stack([np.round(a[:,2]*100),np.round(((a[:,3]+math.pi)%(2*math.pi)-math.pi)/math.pi*32767)])),len(a)); gzw('parked.bin',p.bytes()); print('geparkeerd',len(U_['geparkeerd'])); 
     # --- wegennet en straatmeubilair
-    E=W.pop('edges'); q=[np.array(e['p']).reshape(-1,3) for e in E]; P=np.concatenate(q); p=Pak(); p.add('weg',vlak16(np.array([[e['a'],e['b'],e['n'],len(x)] for e,x in zip(E,q)]).astype('<u2').view('<i2'))+vlak8(np.array([[e['k'],e['o']] for e in E])),len(E)); p.add('punt',vlak24(np.round(P[:,:2]*100))+vlak16(np.round(P[:,2:]*100)),len(P))
+    E=W.pop('edges'); q=[np.array(e['p']).reshape(-1,3) for e in E]; P=np.concatenate(q); p=Pak(); p.add('weg',vlak16(np.array([[e['a'],e['b'],e['n'],len(x)] for e,x in zip(E,q)]).astype('<u2').view('<i2'))+vlak8(np.array([[e['k'],e['o']] for e in E])),len(E)); R_=np.concatenate([np.asarray(e.get('w',[2.5]*len(x)),float) for e,x in zip(E,q)]); p.add('punt',vlak24(np.round(P[:,:2]*100))+vlak16(np.round(P[:,2:]*100))+vlak8(np.clip(np.round(R_*50),0,255).astype('u1')[:,None]),len(P))
     F=W.pop('items'); W['bordnamen']=nm=sorted({x[4] for x in F['naam']}); W['soorten']=list(F)
     for n,l in F.items():
         a=np.array([x[:4] for x in l],float); o=np.lexsort((np.floor(a[:,1]/60),np.floor(a[:,0]/60))); a=a[o]; b=vlak24(np.round(a[:,:2]*100))+vlak16(np.column_stack([np.round(a[:,2]*100),np.round(((a[:,3]+math.pi)%(2*math.pi)-math.pi)/math.pi*32767)]))
