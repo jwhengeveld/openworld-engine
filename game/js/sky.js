@@ -31,7 +31,11 @@ export function updateSky(dt, scene, cam, renderer) {
   U.uAmb.value.copy(HZ).multiplyScalar(1.0); stars.material.uniforms.o.value = G.night * (1 - over); stars.visible = G.night > .05; stars.position.copy(cam.position); glow.position.copy(cam.position); glow.visible = G.night > .02; glow.material.uniforms.n.value = G.night; glow.material.uniforms.o.value = smooth(.3, 1, W.clouds);
   nacht.intensity = .62 * G.night * (1 + .35 * W.clouds + .5 * G.snow); const key = e * 40 + W.clouds * 14 + W.dens * 5; if (Math.abs(key - lastEnv) > 1 || !envRT) { lastEnv = key; G.envGround.material.color.copy(HZ).multiplyScalar(.33); if (!envRT) { envRT = pm.fromScene(envScene, .02, 1, 1000); G.hemel = Q.pmremTexture(envRT.texture); } else pm.fromScene(envScene, .02, 1, 1000, { renderTarget: envRT }); } scene.environmentIntensity = lerp(1.0, .40, over) * lerp(3.2, 1.28, day);
   if (G.kerst) G.kerst.material.color.setRGB(1, .72, .38).multiplyScalar(1.2 + 5 * G.night);
+<<<<<<< HEAD
   renderer.toneMappingExposure = (1 - .16 * G.snow * day) * lerp(1.55, .97, smooth(-.12, .28, e)) * lerp(1, .92, over * day);
+=======
+  renderer.toneMappingExposure = (1 + .30 * (G.halIn || 0) * day) * (1 - .16 * G.snow * day) * lerp(1.55, .97, smooth(-.12, .28, e)) * lerp(1, .92, over * day);
+>>>>>>> claude/peaceful-cannon-dyro7k
 }
 // ---- regen als lijnen rond de camera
 let rn, sn; export function buildRain(scene) { const pt = n => { const P = new Float32Array(n * 3); for (let i = 0; i < n; i++) P.set([Math.random() * 40, Math.random() * 40, Math.random() * 40], i * 3); return P; }, un = () => ({ z: { value: 1 }, t: U.uTime, c: { value: new T.Vector3() }, o: { value: 0 }, w: U.uWind, k: { value: new T.Color() } });

@@ -95,7 +95,7 @@ def omleiden(edges,muren,land,zacht,cel=.25):
     weg=[]; nr=0; vast=0; ing=0
     for i,(e,c) in enumerate(zip(edges,C)):
         if len(c)<2: continue
-        o,r=strookmaat(e); q=dicht(c)
+        o,r=strookmaat(e); q=dicht(c); fout=False
         for poging in range(2):
             i_,v=paren(q[:,:2],q[:,2],3.2); Dv=np.hypot(*v.T); d=np.full(len(q),3.2); np.minimum.at(d,i_,Dv)
             t=np.gradient(q[:,:2],axis=0); t/=np.maximum(np.hypot(*t.T),1e-6)[:,None]; w=v[:,0]*t[i_,1]-v[:,1]*t[i_,0]; zij=np.abs(w)>.5*Dv; re=np.full(len(q),3.2); li=re.copy(); np.minimum.at(re,i_[zij&(w>0)],Dv[zij&(w>0)]); np.minimum.at(li,i_[zij&(w<=0)],Dv[zij&(w<=0)])
