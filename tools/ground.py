@@ -6,12 +6,12 @@ V=pickle.load(open(f'{D}/vec.pkl','rb')); G=dict(zip(('land','deck','cls','ndsm'
 O=luchtfoto()
 # rond tunnels bestaan twee hoogtes naast elkaar: het maaiveld (LB) en de tunnelvloer (VL)
 LB=np.array(G['land']); VL=LB.copy()
-def venster(g,pad): x0,y0,x1,y1=g.bounds; return slice(max(0,int((HALF-y1)*2)-pad),min(NP,int((HALF-y0)*2)+pad+1)),slice(max(0,int((x0+HALF)*2)-pad),min(NP,int((x1+HALF)*2)+pad+1))
+def venster(g,pad): x0,y0,x1,y1=g.bounds; return slice(max(0,int((Y1-y1)*2)-pad),min(NY,int((Y1-y0)*2)+pad+1)),slice(max(0,int((x0-X0)*2)-pad),min(NX,int((x1-X0)*2)+pad+1))
 for g in V['tun']: s=venster(g,8); m=G['tun'][s]>0; a=np.array(G['land'][s]); LB[s]=np.where(m,fill(np.where(m,np.nan,a)),LB[s]); VL[s]=np.where(m,a,fill(np.where(m,a,np.nan))) if m.any() else VL[s]
 def medcol(g):
-    x0,y0,x1,y1=g.bounds; c0=max(0,int((x0+HALF)*2));c1=min(NP,int((x1+HALF)*2)+2); r0=max(0,int((HALF-y1)*2)); r1=min(NP,int((HALF-y0)*2)+2)
+    x0,y0,x1,y1=g.bounds; c0=max(0,int((x0-X0)*2));c1=min(NX,int((x1-X0)*2)+2); r0=max(0,int((Y1-y1)*2)); r1=min(NY,int((Y1-y0)*2)+2)
     if c1<=c0 or r1<=r0: return (128,128,128)
-    m=features.rasterize([(g,1)],out_shape=(r1-r0,c1-c0),transform=from_origin(-HALF+c0*.5,HALF-r0*.5,.5,.5),all_touched=True).astype(bool)
+    m=features.rasterize([(g,1)],out_shape=(r1-r0,c1-c0),transform=from_origin(X0+c0*.5,Y1-r0*.5,.5,.5),all_touched=True).astype(bool)
     q=O[r0:r1,c0:c1][m].astype(float)
     if len(q)<3: return (128,128,128)
     l=q.sum(1); lo,hi=np.percentile(l,[45,88]); s=q[(l>=lo)&(l<=hi)]   # zonder schaduw en witte auto's
@@ -38,7 +38,7 @@ from bouwsels import muurvlakken,Afstand,bouwsels
 def _stap():
     q=[g for g,t in muurvlakken()]; o=[]
     for g in q:
-        c=shapely.get_coordinates(shapely.segmentize(g.boundary,1.5)); s=venster(g,4); a=LB[s]; e=ndi.maximum_filter(a,7)-ndi.minimum_filter(a,7); r=np.clip(((HALF-c[:,1])*2).astype(int)-s[0].start,0,a.shape[0]-1); k=np.clip(((c[:,0]+HALF)*2).astype(int)-s[1].start,0,a.shape[1]-1)
+        c=shapely.get_coordinates(shapely.segmentize(g.boundary,1.5)); s=venster(g,4); a=LB[s]; e=ndi.maximum_filter(a,7)-ndi.minimum_filter(a,7); r=np.clip(((Y1-c[:,1])*2).astype(int)-s[0].start,0,a.shape[0]-1); k=np.clip(((c[:,0]-X0)*2).astype(int)-s[1].start,0,a.shape[1]-1)
         if np.percentile(e[r,k],70)>.55: o.append(g)
     print('keermuren',len(o),'van',len(q)); return Afstand(o)
 AF=_stap()
@@ -50,7 +50,7 @@ def hoogte(g,cl,lvl):
     if cl!=20: return lambda p:hz(p,lvl)
     s=venster(g,6); K=(G['topc'] if lvl>0 else G['cls'])[s]==20
     if not K.any(): return lambda p:hz(p,lvl)
-    A=fill(np.where(K,(G['deckf'] if lvl>0 else LB)[s],np.nan).astype('f4')); return lambda p:ndi.map_coordinates(A,[(HALF-p[:,1])*2-.5-s[0].start,(p[:,0]+HALF)*2-.5-s[1].start],order=1,mode='nearest')
+    A=fill(np.where(K,(G['deckf'] if lvl>0 else LB)[s],np.nan).astype('f4')); return lambda p:ndi.map_coordinates(A,[(Y1-p[:,1])*2-.5-s[0].start,(p[:,0]-X0)*2-.5-s[1].start],order=1,mode='nearest')
 def nrm(xy,lvl):
     A=G['deckf'] if lvl>0 else VL if lvl<0 else LB; e=1.5
     dx=(sample(A,xy[:,0]+e,xy[:,1])-sample(A,xy[:,0]-e,xy[:,1]))/(2*e); dy=(sample(A,xy[:,0],xy[:,1]+e)-sample(A,xy[:,0],xy[:,1]-e))/(2*e)
@@ -62,7 +62,7 @@ def pack(xyz,n,ang,col,cls):
     k=len(xyz); a=np.zeros(k,dtype=[('p','<f4',3),('n','i1',4),('c','u1',4)]); a['p']=xyz; a['n'][:,:3]=np.round(n*127); a['n'][:,3]=ang//2 if np.isscalar(ang) else ang//2; a['c'][:,:3]=col; a['c'][:,3]=cls; return a
 RD=np.isin(G['cls'],[1,2,3,4,7,8,9,19]); RT=np.asarray(G['topc'])==19; WT=G['cls']==17; DK99=np.nan_to_num(np.asarray(G['deck']),nan=-99)
 def at(M,p):
-    c=np.clip(((p[:,0]+HALF)*2).astype(int),0,NP-1); r=np.clip(((HALF-p[:,1])*2).astype(int),0,NP-1); return M[r,c]
+    c=np.clip(((p[:,0]-X0)*2).astype(int),0,NX-1); r=np.clip(((Y1-p[:,1])*2).astype(int),0,NY-1); return M[r,c]
 def dens(g):
     """randsegmenten (a,b,buiten-normaal), max 4 m"""
     A=[];B=[]
@@ -114,7 +114,7 @@ def lines_to_quads(L,w,z=.012,cl=26,col=(232,232,228),lvl=0):
 class Tiled:
     """grote polygoon in tegels van 60 m, zodat knippen per lijn snel is"""
     def __init__(s,g):
-        a=np.arange(-HALF-20,HALF+20,60.); X,Y=np.meshgrid(a,a); b=shapely.box(X.ravel(),Y.ravel(),X.ravel()+60,Y.ravel()+60); g=shapely.make_valid(g); s.q=[]
+        X,Y=np.meshgrid(np.arange(X0-20,X1+20,60.),np.arange(Y0-20,Y1+20,60.)); b=shapely.box(X.ravel(),Y.ravel(),X.ravel()+60,Y.ravel()+60); g=shapely.make_valid(g); s.q=[]
         parts=shapely.get_parts(g); t=shapely.STRtree(parts); i,j=t.query(b,predicate='intersects'); c=shapely.intersection(b[i],parts[j]); s.q=c[~shapely.is_empty(c)]; s.t=shapely.STRtree(s.q)
     def cut(s,l):
         k=s.t.query(l,predicate='intersects')
@@ -193,12 +193,12 @@ def decks():
 def gaten():
     """panden die (nog) geen 3D-model hebben, zoals recente nieuwbouw: daar komt bestrating"""
     a=np.load(f'{D}/r_dak.npy',mmap_mode='r'); m=ndi.binary_dilation(ndi.binary_opening((G['full']==18)&(a==0),iterations=2),iterations=2)
-    r=[shapely.geometry.shape(g).simplify(.5).buffer(.3) for g,v in features.shapes(m.astype('u1'),mask=m,transform=from_origin(-HALF,HALF,.5,.5))]; from knip import plaza,noord; GU=shapely.union_all([shapely.make_valid(shapely.Polygon(noord(p))) for p,h,f in plaza()['gangen'].values() if f is not None]+[shapely.Point(-184.6,103.5).buffer(29.4)]); r=[q for g in r for q in shapely.get_parts(g.difference(GU)) if q.geom_type=='Polygon' and q.distance(shapely.Point(0,0))<R]; print('gaten',len(r),round(sum(g.area for g in r)),'m2'); return [(g,5,0,'gat') for g in r if g.area>4]
+    r=[shapely.geometry.shape(g).simplify(.5).buffer(.3) for g,v in features.shapes(m.astype('u1'),mask=m,transform=from_origin(X0,Y1,.5,.5))]; from knip import plaza,noord; GU=shapely.union_all([shapely.make_valid(shapely.Polygon(noord(p))) for p,h,f in plaza()['gangen'].values() if f is not None]+[shapely.Point(-184.6,103.5).buffer(29.4)]); r=[q for g in r for q in shapely.get_parts(g.difference(GU)) if q.geom_type=='Polygon' and binnen(q)]; print('gaten',len(r),round(sum(g.area for g in r)),'m2'); return [(g,5,0,'gat') for g in r if g.area>4]
 V['P']+=gaten()
 def rest():
     """kiertjes die geen enkel BGT-vlak hebben krijgen de grond van de buren"""
-    f=np.asarray(G['full']); m=f==0; yy,xx=np.ogrid[:NP,:NP]; m&=((xx/2-HALF)**2+(yy/2-HALF)**2)<(R+20)**2; i=ndi.distance_transform_edt(np.isin(f,[0,17,18]),return_distances=False,return_indices=True); k=np.where(m,f[tuple(i)],0).astype('u1')
-    r=[(shapely.geometry.shape(g).simplify(.3).buffer(.35,join_style='mitre'),int(v)) for g,v in features.shapes(k,mask=m,transform=from_origin(-HALF,HALF,.5,.5))]; print('kieren',len(r),round(sum(g.area for g,_ in r)),'m2'); return [(g,v if v!=20 else 5,0,'rest') for g,v in r if g.area>.3]
+    f=np.asarray(G['full']); m=f==0; m&=features.rasterize([(DETAIL.buffer(18),1)],out_shape=(NY,NX),transform=from_origin(X0,Y1,.5,.5),dtype='uint8')>0; i=ndi.distance_transform_edt(np.isin(f,[0,17,18]),return_distances=False,return_indices=True); k=np.where(m,f[tuple(i)],0).astype('u1')
+    r=[(shapely.geometry.shape(g).simplify(.3).buffer(.35,join_style='mitre'),int(v)) for g,v in features.shapes(k,mask=m,transform=from_origin(X0,Y1,.5,.5))]; print('kieren',len(r),round(sum(g.area for g,_ in r)),'m2'); return [(g,v if v!=20 else 5,0,'rest') for g,v in r if g.area>.3]
 V['P']+=rest()
 def _tegel(a):
     (i,j),s=a; ox,oy=(i+.5)*CH,(j+.5)*CH; q=np.zeros(len(s),dtype=[('p','<i2',4),('n','i1',4),('c','u1',4)]); q['p'][:,0]=np.round((s['p'][:,0]-ox)*100); q['p'][:,1]=np.round((s['p'][:,1]-oy)*100); q['p'][:,2]=np.round(s['p'][:,2]*100); q['n']=s['n']; q['c']=s['c']; return (i,j),uniek(q,16)

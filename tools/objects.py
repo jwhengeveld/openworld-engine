@@ -6,33 +6,33 @@ import pyarrow.parquet as pq, shapely.ops
 from PIL import Image
 import time; t0=time.time(); say=lambda *a:print(round(time.time()-t0),*a,flush=True)
 land,ndsm,bld,cls,deck,topc,tun=laad('land','ndsm','bld','cls','deck','topc','tun'); deck=np.array(deck); rng=np.random.default_rng(7)
-def px(x,y): return np.clip(((HALF-np.asarray(y))*2).astype(int),0,NP-1),np.clip(((np.asarray(x)+HALF)*2).astype(int),0,NP-1)
+def px(x,y): return np.clip(((Y1-np.asarray(y))*2).astype(int),0,NY-1),np.clip(((np.asarray(x)-X0)*2).astype(int),0,NX-1)
 def gz(fn,b): open(f'{OUT}/{fn}','wb').write(gzip.compress(b,9)); print(fn,os.path.getsize(f'{OUT}/{fn}'))
 def coords(g): c=shapely.centroid(g); return np.stack([shapely.get_x(c),shapely.get_y(c)],1)
 O=luchtfoto(); os.makedirs(OUT,exist_ok=True)
-Image.fromarray(np.array(O)).resize((4096,4096),Image.LANCZOS).save(f'{OUT}/ortho.jpg',quality=74,progressive=True,optimize=True); say('luchtfoto',os.path.getsize(f'{OUT}/ortho.jpg'))
+Image.fromarray(np.array(O)).resize((4096,round(4096*NY/NX)),Image.LANCZOS).save(f'{OUT}/ortho.jpg',quality=74,progressive=True,optimize=True); say('luchtfoto',os.path.getsize(f'{OUT}/ortho.jpg'))
 # --- bomen
 veg=np.where(ndi.binary_dilation(bld>0,iterations=2),0,ndsm).astype('f4'); veg[~np.isnan(deck)]=0; veg[ndi.binary_dilation(ras((g,1) for g in bgt('overigbouwwerk')[1])>0,iterations=2)&(cls!=17)]=0   # luifels en tanks zijn geen bomen
 _,g=bgt('vegetatieobject_punt'); T=coords(g); r,c=px(*T.T); mx=blokken(lambda a:ndi.maximum_filter(a,9),veg,pad=20); say('boomhoogte'); H=mx[r,c]; new=H<2.2; H=np.where(new,rng.uniform(4.5,7,len(H)),H); H=np.clip(H,3.5,31)
-_o=np.arange(-6,7); _y,_x=[q.ravel() for q in np.meshgrid(_o,_o)]; _k=_y**2+_x**2<=36; _r=np.clip(r[:,None]+_y[_k],0,NP-1); _c=np.clip(c[:,None]+_x[_k],0,NP-1)   # een balkon of galerij naast de boom is geen kruin: een echte kruin vult het rondje van 3 m eromheen
+_o=np.arange(-6,7); _y,_x=[q.ravel() for q in np.meshgrid(_o,_o)]; _k=_y**2+_x**2<=36; _r=np.clip(r[:,None]+_y[_k],0,NY-1); _c=np.clip(c[:,None]+_x[_k],0,NX-1)   # een balkon of galerij naast de boom is geen kruin: een echte kruin vult het rondje van 3 m eromheen
 smal=(H>8)&((np.asarray(veg)[_r,_c]>H[:,None]*.5).mean(1)<.5)&(np.asarray(bld)[_r,_c]>0).any(1); H[smal]=rng.uniform(5.5,8,int(smal.sum())); print('bomen met de hoogte van de flat ernaast',int(smal.sum()),'van',len(H))
 area=blokken(lambda a:(ndi.uniform_filter((a>2.2).astype('f4'),25)*156).astype('f4'),veg,pad=30); Rc=np.clip(np.sqrt(area[r,c]/np.pi),1.2,6.0); Rc=np.minimum(Rc,.42*H); Rc=np.maximum(Rc,.2*H)
-sm=blokken(lambda a:ndi.gaussian_filter(a,1.6),veg,pad=20); pk=(sm==blokken(lambda a:ndi.maximum_filter(a,11),sm,pad=20))&(sm>3.2); say('toppen'); pk&=np.isin(cls,[10,11,12,13,14,16,23,5,15]); pr,pc=np.nonzero(pk); X=np.stack([(pc+.5)/2-HALF,HALF-(pr+.5)/2],1)
-vul=blokken(lambda a:ndi.uniform_filter((a>2.2).astype('f4'),7),veg,pad=20); dun=vul[pr,pc]<.48; print('geen boom maar een kabel of mast',int(dun.sum())); X=X[~dun]   # een kroon vult de omgeving, een hoogspanningskabel niet
-far=cKDTree(T).query(X)[0]>3.4; X=X[far&(np.hypot(*X.T)<R)]; r2,c2=px(*X.T); H2=np.clip(mx[r2,c2],3.2,31); R2=np.clip(np.minimum(np.sqrt(area[r2,c2]/np.pi),.4*H2),1.1,5.5)
+sm=blokken(lambda a:ndi.gaussian_filter(a,1.6),veg,pad=20); pk=(sm==blokken(lambda a:ndi.maximum_filter(a,11),sm,pad=20))&(sm>3.2); say('toppen'); pk&=np.isin(cls,[10,11,12,13,14,16,23,5,15]); pr,pc=np.nonzero(pk); del sm,pk; X=np.stack([(pc+.5)/2+X0,Y1-(pr+.5)/2],1)
+vul=blokken(lambda a:ndi.uniform_filter((a>2.2).astype('f4'),7),veg,pad=20); dun=vul[pr,pc]<.48; del vul; print('geen boom maar een kabel of mast',int(dun.sum())); X=X[~dun]   # een kroon vult de omgeving, een hoogspanningskabel niet
+far=cKDTree(T).query(X)[0]>3.4; X=X[far&binnen(X)]; r2,c2=px(*X.T); H2=np.clip(mx[r2,c2],3.2,31); R2=np.clip(np.minimum(np.sqrt(area[r2,c2]/np.pi),.4*H2),1.1,5.5)
 A=np.concatenate([np.column_stack([T,H,Rc]),np.column_stack([X,H2,R2])]); r,c=px(A[:,0],A[:,1]); z=land[r,c]
-kl=lambda dr,dc:O[np.clip(r+dr,0,NP-1),np.clip(c+dc,0,NP-1)].astype('f4'); col=np.mean([kl(i,j) for i in range(-3,4) for j in range(-3,4)],0); dkm=np.isnan(deck[r,c]); 
+kl=lambda dr,dc:O[np.clip(r+dr,0,NY-1),np.clip(c+dc,0,NX-1)].astype('f4'); col=np.mean([kl(i,j) for i in range(-3,4) for j in range(-3,4)],0); dkm=np.isnan(deck[r,c]); 
 kind=np.where(A[:,2]<5.5,2,np.where(rng.random(len(A))<.22,1,0))  # 0 breed loof, 1 slank loof (populier/berk), 2 klein
 con=(col[:,2]>col[:,0]*1.02)&(A[:,3]<.24*A[:,2]); kind[con]=3
 tr=np.zeros(len(A),dtype=[('p','<i4',3),('h','u1'),('r','u1'),('k','u1'),('c','u1',3),('_','u1')]); tr['p'][:,0]=A[:,0]*20;tr['p'][:,1]=A[:,1]*20;tr['p'][:,2]=z*100;tr['h']=np.clip(A[:,2]*8,0,255);tr['r']=np.clip(A[:,3]*30,0,255);tr['k']=kind;tr['c']=col; tr=tr[dkm&(cls[r,c]!=17)]; print('bomen BGT',len(T),'uit AHN',len(X),np.bincount(kind)); UIT=dict(bomen=tr)
 # --- struiken: lage begroeiing uit AHN
 low=(ndsm>.45)&(ndsm<2.6)&(bld==0)&(cls!=15)&np.isin(cls,[10,11,12,23,13]); low&=blokken(lambda a:ndi.uniform_filter(a.astype('f4'),5)>.55,low,pad=10,dt=bool)
-yy,xx=np.nonzero(low&(np.add.outer(np.arange(NP)%4,np.arange(NP)%4*4)==5)); k=rng.random(len(yy))<np.where(cls[yy,xx]==13,.45,.8); yy,xx=yy[k],xx[k]
-S_=np.column_stack([(xx+.5)/2-HALF+rng.uniform(-.7,.7,len(xx)),HALF-(yy+.5)/2+rng.uniform(-.7,.7,len(xx))]); i2=np.hypot(*S_.T)<R; S_=S_[i2]; r,c=px(*S_.T); hh=np.clip(np.mean([ndsm[np.clip(r+i,0,NP-1),np.clip(c+j,0,NP-1)] for i in(-1,0,1) for j in(-1,0,1)],0),.5,2.6); ok=bld[r,c]==0
+yy,xx=np.nonzero(low&(np.add.outer(np.arange(NY)%4,np.arange(NX)%4*4)==5)); k=rng.random(len(yy))<np.where(cls[yy,xx]==13,.45,.8); yy,xx=yy[k],xx[k]
+S_=np.column_stack([(xx+.5)/2+X0+rng.uniform(-.7,.7,len(xx)),Y1-(yy+.5)/2+rng.uniform(-.7,.7,len(xx))]); i2=binnen(S_); S_=S_[i2]; r,c=px(*S_.T); hh=np.clip(np.mean([ndsm[np.clip(r+i,0,NY-1),np.clip(c+j,0,NX-1)] for i in(-1,0,1) for j in(-1,0,1)],0),.5,2.6); ok=bld[r,c]==0
 sh=np.zeros(len(S_),dtype=[('p','<i4',3),('h','u1'),('k','u1')]); sh['p'][:,0]=S_[:,0]*20;sh['p'][:,1]=S_[:,1]*20;sh['p'][:,2]=land[r,c]*100;sh['h']=hh*80;sh['k']=rng.integers(0,255,len(S_)); sh=sh[ok]; print('struiken',len(sh)); UIT['struiken']=sh; say('struiken')
 # --- meubilair
 def boom(k):   # zoekboom van rasterpunten (1 m) van de gegeven klassen
-    q=np.argwhere(np.isin(cls[::2,::2],k)); return cKDTree(np.column_stack([q[:,1]+.25-HALF,HALF-q[:,0]-.25]))
+    q=np.argwhere(np.isin(cls[::2,::2],k)); return cKDTree(np.column_stack([q[:,1]+.25+X0,Y1-q[:,0]-.25]))
 im=boom([1,2]); ind=boom([1,2,3,4,7])
 def face(P,I=im):
     q=I.data[I.query(P)[1]]; return np.arctan2(q[:,1]-P[:,1],q[:,0]-P[:,0])
@@ -48,14 +48,14 @@ put('bord','bord','plus_type',['verkeersbord']); put('fietsenrek','straatmeubila
 put('kast','kast','plus_type',None); put('mast','mast','plus_type',None); put('prullenbak','straatmeubilair','plus_type',['afvalbak'])
 I=pq.read_table(f'{D}/infrastructure.parquet').to_pylist()
 def osm(name,cl):
-    g=[to_local(shapely.from_wkb(x['geometry'])) for x in I if x['class'] in cl]; P=np.array([[q.centroid.x,q.centroid.y] for q in g]); P=P[np.hypot(*P.T)<R]; F[name]=np.round(np.column_stack([P,zz(P),face(P,ind)]),2).tolist(); print(name,len(P),end=' ')
+    g=[to_local(shapely.from_wkb(x['geometry'])) for x in I if x['class'] in cl]; P=np.array([[q.centroid.x,q.centroid.y] for q in g]); P=P[binnen(P)]; F[name]=np.round(np.column_stack([P,zz(P),face(P,ind)]),2).tolist(); print(name,len(P),end=' ')
 osm('prullenbak',['waste_basket']); osm('container',['recycling'])
 # straatnaamborden met echte namen
 p,g=bgt('openbareruimtelabel'); nm=[a.get('openbare_ruimte_naam') or a.get('tekst') or a.get('openbareruimtenaam') for a in p]; print('\nlabelvelden',sorted(p[0].keys())[:40] if p else ''); 
 S=pq.read_table(f'{D}/segment.parquet').to_pylist(); seg=[]
 for s in S:
     l=to_local(shapely.from_wkb(s['geometry']))
-    if l.distance(shapely.Point(0,0))<R: seg.append((s,l))
+    if binnen(l): seg.append((s,l))
 named=[(s['names']['primary'],l) for s,l in seg if s['subtype']=='road' and (s.get('names') or {}).get('primary')]; ntr=shapely.STRtree([l for _,l in named])
 p,g=bgt('bord'); k=[i for i,a in enumerate(p) if a.get('plus_type')=='straatnaambord']; P=coords(g[k]); a=face(P); zb=zz(P); F['naam']=[[round(float(q[0]),2),round(float(q[1]),2),round(float(z_),2),round(float(an),2),named[ntr.nearest(shapely.Point(*q))][0]] for q,z_,an in zip(P,zb,a)]
 # --- hekken, muren, hagen
@@ -74,7 +74,7 @@ for b in g: line(b,0,1.3,3)
 for x in I:
     if x['class']=='hedge':
         b=to_local(shapely.from_wkb(x['geometry']))
-        if b.distance(shapely.Point(0,0))<R: line(b,0,1.4,3)
+        if binnen(b): line(b,0,1.4,3)
 if os.path.exists(f'{D}/fences.npy'):
     for f in np.load(f'{D}/fences.npy'):
         za=float(sample(land,[f[0]],[f[1]])[0]); zb_=float(sample(land,[f[2]],[f[3]])[0]); W.append((f[0],f[1],za,f[2],f[3],zb_,1.8,4))
@@ -177,7 +177,7 @@ def stuk2(a,b,tol=6):
     raise SystemExit(f'wisseldeel {a}->{b} niet gevonden')
 def route(*st,start=None):
     """aaneengesloten rijlijn binnen het gebied, elke 5 m een punt met hoogte"""
-    c=np.concatenate([x if isinstance(x,np.ndarray) else stuk(*x) for x in st]); c=c[np.r_[True,np.hypot(*np.diff(c,axis=0).T)>.05]]; c=shapely.get_coordinates(shapely.segmentize(shapely.LineString(c),5.0)); k=np.nonzero(np.hypot(*c.T)<R-12)[0]; c=c[k[0]:k[-1]+1]
+    c=np.concatenate([x if isinstance(x,np.ndarray) else stuk(*x) for x in st]); c=c[np.r_[True,np.hypot(*np.diff(c,axis=0).T)>.05]]; c=shapely.get_coordinates(shapely.segmentize(shapely.LineString(c),5.0)); k=np.nonzero(binnen(c,-12))[0]; c=c[k[0]:k[-1]+1]
     return np.round(np.column_stack([c,spoorz(c)]),2)
 N0,NS,CZ,CN,MW,ZE,ZE2,IJ,IJ2=(1900,6721),(400,1988),(-324,-13),(-320,-11),(91,-234),(91,-2434),(99,-2436),(-3020,-1975),(-2530,-140)
 # de tram keert op het westelijke spoor van Nieuwegein-Zuid en wisselt daarna naar het oostelijke
@@ -211,7 +211,7 @@ for l in lijnen:
     for i,p in enumerate(l['p']): print('perrons',l['n'],i); [print('   ',x) for x in p]
 rails=[]; m=shapely.line_merge(shapely.union_all([l for l in RL]))
 for l in sorted(shapely.get_parts(m),key=lambda q:-q.length):
-    c=shapely.get_coordinates(shapely.segmentize(l,5.0)); k=np.hypot(*c.T)<R; w=np.split(np.arange(len(c)),np.nonzero(np.diff(k.astype(int)))[0]+1)
+    c=shapely.get_coordinates(shapely.segmentize(l,5.0)); k=binnen(c); w=np.split(np.arange(len(c)),np.nonzero(np.diff(k.astype(int)))[0]+1)
     for i in w:
         if k[i[0]] and len(i)>2: q=c[i]; dd,ii=ot.query(q); z_=spoorz(q,True); q=q+np.where(dd<1.5,1,0)[:,None]*ov[ii]; rails.append(np.round(np.column_stack([q,z_]),2).ravel().tolist())
 print('spoor',len(rails),[len(x)//3 for x in rails][:20])
@@ -219,16 +219,16 @@ print('spoor',len(rails),[len(x)//3 for x in rails][:20])
 WL=pq.read_table(f'{D}/water.parquet').to_pylist(); wr=collections.defaultdict(list); ed=ndi.distance_transform_edt(cls[::2,::2]==17); vaar=[]
 for x in WL:
     n=(x.get('names') or {}).get('primary'); q=to_local(shapely.from_wkb(x['geometry']))
-    if q.geom_type=='LineString' and x['class'] in('canal','river') and q.distance(shapely.Point(0,0))<R: wr[n if n in('Merwedekanaal benoorden de Lek','Lekkanaal','Doorslag','Gekanaliseerde Hollandsche IJssel','Amsterdam-Rijnkanaal') else None].append(q)
+    if q.geom_type=='LineString' and x['class'] in('canal','river') and binnen(q): wr[n if n in('Merwedekanaal benoorden de Lek','Lekkanaal','Doorslag','Gekanaliseerde Hollandsche IJssel','Amsterdam-Rijnkanaal') else None].append(q)
 for n,q in wr.items():
     if n is None: continue
     for l in shapely.get_parts(shapely.line_merge(shapely.union_all(q))):
-        c=shapely.get_coordinates(shapely.segmentize(l,12.0)); d=ed[np.clip((HALF-c[:,1]).astype(int),0,HALF*2-1),np.clip((c[:,0]+HALF).astype(int),0,HALF*2-1)]; k=(d>4.5)&(np.hypot(*c.T)<R-20)
+        c=shapely.get_coordinates(shapely.segmentize(l,12.0)); d=ed[np.clip((Y1-c[:,1]).astype(int),0,NY//2-1),np.clip((c[:,0]-X0).astype(int),0,NX//2-1)]; k=(d>4.5)&binnen(c,-20)
         for i in np.split(np.arange(len(c)),np.nonzero(np.diff(k.astype(int)))[0]+1):
             if k[i[0]] and len(i)>14: g_=c[i]; r_,c_=px(*g_.T); y_=ndi.gaussian_filter1d(ndi.median_filter(land[r_,c_],15,mode='nearest'),6,mode='nearest'); vaar.append(dict(n=n,p=np.round(np.column_stack([g_[:,0],-g_[:,1],y_]),2).ravel().tolist(),b=round(float(np.percentile(d[i],10)),1)))
 print('vaarroutes',[(v['n'],len(v['p'])//3*12,v['b']) for v in vaar])
 # --- adressen
-A=pq.read_table(f'{D}/address.parquet',columns=['street','number','geometry']).to_pylist(); ag=to_local(shapely.from_wkb([x['geometry'] for x in A])); P=np.stack([shapely.get_x(ag),shapely.get_y(ag)],1); k=np.nonzero(np.hypot(*P.T)<PLAY-60)[0]; k=rng.permutation(k); mot=shapely.STRtree([l for s,l in seg if s['subtype']=='road' and s['class'] in('residential','living_street','tertiary','unclassified')]); ml=mot.geometries; ad=[];seen=collections.Counter()
+A=pq.read_table(f'{D}/address.parquet',columns=['street','number','geometry']).to_pylist(); ag=to_local(shapely.from_wkb([x['geometry'] for x in A])); P=np.stack([shapely.get_x(ag),shapely.get_y(ag)],1); k=np.nonzero(binnen(P,-60,SPEEL))[0]; k=rng.permutation(k); mot=shapely.STRtree([l for s,l in seg if s['subtype']=='road' and s['class'] in('residential','living_street','tertiary','unclassified')]); ml=mot.geometries; ad=[];seen=collections.Counter()
 for i in k:
     s=A[i]['street']
     if seen[s]>=3: continue

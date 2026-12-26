@@ -9,9 +9,9 @@ from rasterio.transform import from_origin
 import scipy.ndimage as ndi
 from common import *
 from buildings import DT
-N=HALF; DOORLAAT=.30
+M,N=NY//4,NX//4; DOORLAAT=.30   # rijen en kolommen van 2 m
 def blok(a,f):
-    a=np.asarray(a); return f(a.reshape(N,4,N,4),axis=(1,3))
+    a=np.asarray(a); return f(a.reshape(M,4,N,4),axis=(1,3))
 def daken():
     """hoogte van de daken uit de 3D-modellen, op 1 m"""
     p=pickle.load(open(f'{D}/uit_panden_open.pkl','rb')); sh=[]
@@ -20,23 +20,23 @@ def daken():
         xy=t['p'][:,:,:2]/100.+[(i+.5)*CH,(j+.5)*CH]; z=t['p'][:,:,2].mean(1)/100.; e1=xy[:,1]-xy[:,0]; e2=xy[:,2]-xy[:,0]; ok=np.abs(e1[:,0]*e2[:,1]-e1[:,1]*e2[:,0])>.3
         sh+=[({'type':'Polygon','coordinates':[[*map(tuple,q),tuple(q[0])]]},float(h)) for q,h in zip(xy[ok],z[ok])]
     sh.sort(key=lambda q:q[1]); print('dakvlakken',len(sh),flush=True)
-    return features.rasterize(sh,out_shape=(2*N,2*N),transform=from_origin(-HALF,HALF,1,1),fill=-99,dtype='float32',all_touched=True)
+    return features.rasterize(sh,out_shape=(2*M,2*N),transform=from_origin(X0,Y1,1,1),fill=-99,dtype='float32',all_touched=True)
 STAP=[2,4,6,8,10,13,17,22,29,38,50,66,88,115]
 def richting(a):
-    k,h0=a; hoek=2*np.pi*(k+.5)/24; B=np.load(f'{D}/h_b.npy',mmap_mode='r'); B2=np.load(f'{D}/h_o.npy',mmap_mode='r'); T0=np.load(f'{D}/h_t.npy')+h0; tb=np.zeros((N,N),'f4'); to=np.zeros((N,N),'f4')
+    k,h0=a; hoek=2*np.pi*(k+.5)/24; B=np.load(f'{D}/h_b.npy',mmap_mode='r'); B2=np.load(f'{D}/h_o.npy',mmap_mode='r'); T0=np.load(f'{D}/h_t.npy')+h0; tb=np.zeros((M,N),'f4'); to=np.zeros((M,N),'f4')
     for r in STAP:
-        dx,dy=int(round(r/2*np.cos(hoek))),int(round(r/2*np.sin(hoek))); d=2*max(.8,np.hypot(dx,dy)); ys=slice(max(0,-dy),N-max(0,dy)); xs=slice(max(0,-dx),N-max(0,dx)); yb=slice(max(0,dy),N-max(0,-dy)); xb=slice(max(0,dx),N-max(0,-dx))
+        dx,dy=int(round(r/2*np.cos(hoek))),int(round(r/2*np.sin(hoek))); d=2*max(.8,np.hypot(dx,dy)); ys=slice(max(0,-dy),M-max(0,dy)); xs=slice(max(0,-dx),N-max(0,dx)); yb=slice(max(0,dy),M-max(0,-dy)); xb=slice(max(0,dx),N-max(0,-dx))
         for t,H in((tb,B),(to,B2)): np.maximum(t[ys,xs],(H[yb,xb]-T0[ys,xs])/d,out=t[ys,xs])
     vb=1/(1+tb*tb); return vb.astype('f4'),(1/(1+np.maximum(tb,to)**2)).astype('f4')
 def zicht(h0):
     with Pool(4) as p:
-        a=np.zeros((N,N),'f4'); b=np.zeros((N,N),'f4')
+        a=np.zeros((M,N),'f4'); b=np.zeros((M,N),'f4')
         for x,y in p.imap_unordered(richting,[(k,h0) for k in range(24)]): a+=x; b+=y
     return a/24,b/24
 if __name__=='__main__':
     terr=np.load(f'{D}/r_terr.npy',mmap_mode='r'); deck=np.load(f'{D}/r_deck.npy',mmap_mode='r'); nd=np.load(f'{D}/r_ndsm.npy',mmap_mode='r'); bld=np.load(f'{D}/r_bld.npy',mmap_mode='r')
-    t=blok(terr,np.mean); dk=blok(np.nan_to_num(np.asarray(deck),nan=-99.),np.max); heeft=dk>t+.5; grond=np.where(heeft&(dk<30),dk,t); dak=daken().reshape(N,2,N,2).max((1,3)); pb=blok(bld,np.mean)>.4; ndm=blok(nd,np.max)
-    from knip import plaza,noord; import shapely; GLAS=features.rasterize([(shapely.make_valid(shapely.Polygon(noord(p))),1) for p,h_,f in plaza()['gangen'].values() if h_>20]+[(shapely.Point(-184.6,103.5).buffer(26),1)],out_shape=(N,N),transform=from_origin(-HALF,HALF,2,2),fill=0,dtype='uint8')>0; dak[GLAS]=-99; pb&=~GLAS   # onder glas zie je de hemel gewoon
+    t=blok(terr,np.mean); dk=blok(np.nan_to_num(np.asarray(deck),nan=-99.),np.max); heeft=dk>t+.5; grond=np.where(heeft&(dk<30),dk,t); dak=daken().reshape(M,2,N,2).max((1,3)); pb=blok(bld,np.mean)>.4; ndm=blok(nd,np.max)
+    from knip import plaza,noord; import shapely; GLAS=features.rasterize([(shapely.make_valid(shapely.Polygon(noord(p))),1) for p,h_,f in plaza()['gangen'].values() if h_>20]+[(shapely.Point(-184.6,103.5).buffer(26),1)],out_shape=(M,N),transform=from_origin(X0,Y1,2,2),fill=0,dtype='uint8')>0; dak[GLAS]=-99; pb&=~GLAS   # onder glas zie je de hemel gewoon
     huis=(dak>-90)|pb; top=np.where(dak>-90,dak,np.where(pb,t+np.clip(ndm,2.5,70),-99)); laag=huis&(top-t<1.8); top[laag]=-99; huis&=~laag
     rand=ndi.binary_dilation(huis,iterations=1); boom=np.where(~rand&~heeft,np.clip(blok(nd,np.mean),0,32),0); boom=np.where(boom>2.2,boom,0); boom=np.where(ndi.uniform_filter(boom,3)>1.2,boom,0)
     np.save(f'{D}/h_t.npy',grond.astype('f4')); np.save(f'{D}/h_b.npy',np.where(huis,top,-99).astype('f4')); np.save(f'{D}/h_o.npy',np.where(boom>0,t+boom*.92,-99).astype('f4')); print('huis',huis.mean().round(3),'boom',(boom>0).mean().round(3),flush=True)

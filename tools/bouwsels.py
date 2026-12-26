@@ -11,7 +11,7 @@ def muurvlakken(steil=True):
 def steilranden(P,dtm,cls,dicht,stap=.7):
     """keermuren die niet in de BGT staan: grenzen tussen twee grondvlakken waar het gemeten terrein in een keer naar beneden springt -> lijnen [(lijn, hoogteverschil)]"""
     bm=shapely.STRtree([g for g,t in muurvlakken(False)]); uit=[]; vl=[]; nr=[]
-    def op(p): return dtm[np.clip(((HALF-p[:,1])*2).astype(int),0,NP-1),np.clip(((p[:,0]+HALF)*2).astype(int),0,NP-1)]
+    def op(p): return dtm[np.clip(((Y1-p[:,1])*2).astype(int),0,NY-1),np.clip(((p[:,0]-X0)*2).astype(int),0,NX-1)]
     for ig,(g,cl,lvl,name) in enumerate(P):
         if lvl or cl in(17,18,20) or name in('tunnel','rest','scheiding_vlak') or g.area<1: continue   # perrons hebben hun eigen rand
         dun=2*g.area/max(g.length,.1); n0=len(uit)
@@ -24,7 +24,7 @@ def steilranden(P,dtm,cls,dicht,stap=.7):
                 n=np.column_stack([d[:,1],-d[:,0]])/L[:,None]; m=(a+b)/2; h=lambda o:op(m+n*o); hi=np.median([h(-.6),h(-.85),h(-1.1)],0); lo=np.median([h(.6),h(.85),h(1.1)],0); v=hi-lo
                 with np.errstate(invalid='ignore'):
                     if not (v>stap).any(): continue
-                    mb=m+n*.8; r=np.clip(((HALF-mb[:,1])*2).astype(int),0,NP-1); kk=np.clip(((mb[:,0]+HALF)*2).astype(int),0,NP-1); r0=np.clip(((HALF-m[:,1])*2).astype(int),0,NP-1); k0=np.clip(((m[:,0]+HALF)*2).astype(int),0,NP-1)
+                    mb=m+n*.8; r=np.clip(((Y1-mb[:,1])*2).astype(int),0,NY-1); kk=np.clip(((mb[:,0]-X0)*2).astype(int),0,NX-1); r0=np.clip(((Y1-m[:,1])*2).astype(int),0,NY-1); k0=np.clip(((m[:,0]-X0)*2).astype(int),0,NX-1)
                     vrij=~np.isin(cls[r,kk],(17,18,20))&~dicht[r0,k0]; vlak=(np.abs(h(-2.1)-hi)<.3*v)&(np.abs(h(2.1)-lo)<.3*v+.1); ok=(v>stap)&vlak&vrij; zwak=(v>.4*stap)&vrij
                 if ok.sum()<2: continue
                 N=len(ok); o=ok.copy()
@@ -69,7 +69,7 @@ class Afstand:
 def bouwsels(pack,quad,tris,dens,medcol,LB,cls,deck):
     dsm,=laad('dsm'); o=[]; W=[]; rng=np.random.default_rng(11); tel={}
     def raster(g):
-        x0,y0,x1,y1=g.bounds; s=slice(max(0,int((HALF-y1)*2)-1),min(NP,int((HALF-y0)*2)+2)),slice(max(0,int((x0+HALF)*2)-1),min(NP,int((x1+HALF)*2)+2)); T_=from_origin(-HALF+s[1].start*.5,HALF-s[0].start*.5,.5,.5); sh=(s[0].stop-s[0].start,s[1].stop-s[1].start)
+        x0,y0,x1,y1=g.bounds; s=slice(max(0,int((Y1-y1)*2)-1),min(NY,int((Y1-y0)*2)+2)),slice(max(0,int((x0-X0)*2)-1),min(NX,int((x1-X0)*2)+2)); T_=from_origin(X0+s[1].start*.5,Y1-s[0].start*.5,.5,.5); sh=(s[0].stop-s[0].start,s[1].stop-s[1].start)
         if min(sh)<1: return None,None
         m=features.rasterize([(g.buffer(-.4) if g.area>12 and not g.buffer(-.4).is_empty else g,1)],out_shape=sh,transform=T_,all_touched=g.area<=12).astype(bool); return s,m
     def op(A,xy): return sample(A,xy[:,0],xy[:,1])
@@ -127,8 +127,8 @@ def bouwsels(pack,quad,tris,dens,medcol,LB,cls,deck):
                     x0,y0,x1,y1=q.bounds; P+=[np.array([x,y]) for x in np.arange(x0+9,x1-5,11) for y in np.arange(y0+9,y1-5,11) if q.buffer(-6).contains(shapely.Point(x,y))]
             Q=[]
             for c in P:
-                r_,c_=int((HALF-c[1])*2),int((c[0]+HALF)*2)
-                if any(np.hypot(*(c-q))<1.6 for q in Q) or not(0<=r_<NP and 0<=c_<NP) or (cls[r_,c_] in(1,2,3,4,17,19) and not len(dk)): continue
+                r_,c_=int((Y1-c[1])*2),int((c[0]-X0)*2)
+                if any(np.hypot(*(c-q))<1.6 for q in Q) or not(0<=r_<NY and 0<=c_<NX) or (cls[r_,c_] in(1,2,3,4,17,19) and not len(dk)): continue
                 Q.append(c); z0=float(LB[r_,c_]) if not np.isfinite(deck[r_,c_]) or not len(dk) else float(deck[r_,c_]); 
                 if top-z0>1.5: paal(c,z0-.3,top-dik+.02,r,(86,90,94) if groot else (120,122,124) if h>2.9 else (112,84,58),MET if groot or h>2.9 else HOU)
             tel_(t)
