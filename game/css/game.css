@@ -70,7 +70,7 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 24px;align-ite
 
 #wissel{position:fixed;inset:0;background:#0b0f14;opacity:0;transition:opacity .55s;pointer-events:none}#wissel.on{opacity:1}
 #fade{position:fixed;inset:0;background:#0b0f14;opacity:0;transition:opacity .45s;pointer-events:none;z-index:4}#fade.on{opacity:1}
-#rit{position:absolute;left:16px;top:16px;display:flex;align-items:center;gap:14px;background:var(--pane);border-radius:8px;padding:12px 16px;text-shadow:none;max-width:min(430px,calc(100vw - 32px))}
+#rit em{display:block;margin-top:3px;font-style:normal;font-size:14px;font-weight:500;color:#ffc766}#rit em:empty{display:none}#rit{position:absolute;left:16px;top:16px;display:flex;align-items:center;gap:14px;background:var(--pane);border-radius:8px;padding:12px 16px;text-shadow:none;max-width:min(430px,calc(100vw - 32px))}
 #rit b{display:block;font-size:20px;line-height:1.15}#rit span{font-size:15px;opacity:.9;font-variant-numeric:tabular-nums}
 #rit i{flex:none;width:52px;height:52px;border-radius:50%;background:#fff;border:7px solid #d5101a;color:#111;font:800 19px/1 Overpass,Arial;display:grid;place-items:center;padding-top:3px;transition:transform .2s}#rit i.over{transform:scale(1.18);background:#ffd9d4}
 #rit u{display:block;width:84px;height:7px;border-radius:4px;background:rgba(255,255,255,.22);overflow:hidden;margin-top:5px}#rit s{display:block;height:100%;background:#7ed957;transform-origin:0 50%;transition:transform .3s}#rit .low s{background:#ff6b4a}
