@@ -34,9 +34,11 @@ Het spel bestaat uit gewone bestanden. Je zet het online door de map `game` op e
 
 ## Wat echt is en wat niet
 
-Uit echte data: wegen, stoepen, water, groen, vorm, hoogte en bouwjaar van gebouwen, hoogteverschillen, straatnamen, spoor, winkelnamen en de plek van bomen, lantaarns, paaltjes, borden, bankjes en fietsenrekken.
+Uit echte data: wegen, stoepen, water, groen, vorm, hoogte en bouwjaar van gebouwen, hoogteverschillen, straatnamen, spoor, welke winkel waar zit (stand december 2026) en de plek van bomen, lantaarns, paaltjes, borden, bankjes en fietsenrekken.
 
-Naar beste inzicht ingevuld: gevels en ramen, puien, logo's en inrichting van winkels, wat er op borden staat, auto's, mensen, verkeer, de afstelling van verkeerslichten, tuinen, dakinstallaties, de markt, boten, dieren en de kleuren en dienstregeling van de tram. Winkelgegevens kunnen verouderd zijn. Enkele panden zonder 3D-model ontbreken.
+Nagebouwd aan de hand van foto's: Cityplaza vanbinnen, en de puien en inrichting van winkels, met hun eigen naam, logo en kleuren. Details wijken af; prijzen, posters en personeel zijn verzonnen.
+
+Naar beste inzicht ingevuld: gevels en ramen, wat er op borden staat, auto's, mensen, verkeer, de afstelling van verkeerslichten, tuinen, dakinstallaties, de markt, boten, dieren en de kleuren en dienstregeling van de tram. Winkelgegevens kunnen verouderd zijn. Enkele panden zonder 3D-model ontbreken.
 
 ## Bronnen en licenties
 
@@ -45,7 +47,10 @@ Naar beste inzicht ingevuld: gevels en ramen, puien, logo's en inrichting van wi
 - © OpenStreetMap-bijdragers, ODbL, via Overture Maps Foundation.
 - Voertuigen en bomen: bewerkt naar modellen van CARLA, CC BY 4.0, CARLA-team.
 - Mensen en bewegingen: Microsoft Rocketbox, MIT, © 2020 Microsoft.
-- three.js, meshoptimizer (MIT), lettertype Overpass (SIL OFL).
+- Waren op de markt en in winkels: eigen modellen en scans uit de YCB Object and Model Set (CC BY 4.0) en Google Scanned Objects (Google Research, CC BY 4.0, via mujoco_scanned_objects).
+- Winkels en hun plek: winkellijst en plattegrond van [Cityplaza](https://www.cityplaza.nl/nl/winkels), [openingstijden.nl](https://www.openingstijden.nl/Nieuwegein/) en Overture Maps.
+- Logo's: Wikimedia Commons (publiek domein, behalve Jumbo, Sports Direct en Xenos: CC BY-SA 4.0, Bruna en Pearle: CC BY-SA 3.0, Bram Ladage: CC BY 4.0), Simple Icons (CC0) en de websites van de winkels.
+- three.js, meshoptimizer (MIT), lettertypen Overpass en Caveat Brush (SIL OFL); letters op puien uit lettertypen van Google Fonts (SIL OFL en Apache 2.0).
 - Methode: de skill [Pocket City](https://april-zhu.com/pocketcity) van April Zhu (PolyForm Noncommercial). Er zit geen code uit de skill in het spel.
 
-Dit is geen uitgave van de gemeente Nieuwegein.
+Namen en logo's van winkels zijn merken van hun eigenaars en staan er alleen om de stad herkenbaar te maken. De winkels, Cityplaza en de gemeente Nieuwegein zijn niet bij dit spel betrokken.

@@ -189,3 +189,4 @@ sportcity|SportCity|gym|-|141416|ffffff|00a0c6|3a3a3d|td|z|z
 fitforfree|Fit For Free|gym|-|e2001a|ffffff|e2001a|3a3a3d|td|z|z
 bakkerstoepje|Bakkerij 't Stoepje|bakker|-|7a1c22|f7f0e2|7a1c22|ece0cc|tg|w|h
 vandergrijn|Speciaalbakkerij Van der Grijn|bakker|-|f4ecdc|6b3a16|b07a2c|ece0cc|tg|w|h
+ruilfabriek|De Ruilfabriek Conceptstore|cadeau|-|16181a|f5f1e8|b98a4a|3a2c22|hd|z|h
