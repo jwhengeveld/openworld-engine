@@ -4,7 +4,7 @@ import * as T from 'three'; import * as S from 'three/tsl'; import { G } from '.
 const mk = () => new T.RenderTarget(1, 1, { type: T.HalfFloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: false, generateMipmaps: false });
 let voor, na, quad, E, t0 = 0, nr = 0; const tK = { value: null }, tV = { value: null }, m = { value: new T.Vector4(1, 1, 0, 1) }, g = { value: new T.Vector4(0, 0, 0, 0) };
 /** grenswaarden: gewenste helderheid (stops), hoe sterk het oog meegaat, en hoeveel stops omlaag en omhoog, overdag en 's nachts */
-export const OOG = { dag: [-1.3, .5, -.35, .6], nacht: [-3.9, .35, -.5, .35] }; /* gemeten: zonnig plein -1,4, hal van Cityplaza -2,2, plein om 21 uur -3,4, donkere weg -4,6 */
+export const OOG = { dag: [-2.5, .45, -.35, .5], nacht: [-4.3, .35, -.5, .35] }; /* gemeten: plein overdag -2,6, hal van Cityplaza -2,0, plein om 21 uur -4,1, onverlichte weg -5,0 */
 /** knoop met de belichtingsfactor voor het eindbeeld */
 export function buildOog(beeld) {
   voor = mk(); na = mk(); tK.value = beeld; tV.value = voor.texture; E = S.texture(voor.texture); const M = new T.NodeMaterial(); M.lights = false; M.fog = false; M.depthTest = M.depthWrite = false;
