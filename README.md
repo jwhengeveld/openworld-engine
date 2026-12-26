@@ -40,13 +40,14 @@ Uit echte data: wegen, stoepen, water, groen, vorm, hoogte en bouwjaar van gebou
 
 Nagebouwd aan de hand van foto's: Cityplaza vanbinnen, en de puien en inrichting van winkels, met hun eigen naam, logo en kleuren. Details wijken af; prijzen, posters en personeel zijn verzonnen.
 
-Naar beste inzicht ingevuld: gevels en ramen, wat er op borden staat, auto's, mensen, verkeer, de afstelling van verkeerslichten, tuinen, dakinstallaties, de markt, boten, dieren en de kleuren en dienstregeling van de tram. Winkelgegevens kunnen verouderd zijn. Enkele panden zonder 3D-model ontbreken.
+Naar beste inzicht ingevuld: gevels en ramen, wat er op borden staat, auto's, mensen, verkeer, de afstelling van verkeerslichten, tuinen, dakinstallaties, de markt, boten, dieren en de kleuren van tram en bus. In de stand Nu zijn klok, zon, weer, trams, bussen, vertrekborden, snelwegdrukte en matrixborden echt; de stand van verkeerslichten is dat niet, want die is niet openbaar. Winkelgegevens kunnen verouderd zijn. Enkele panden zonder 3D-model ontbreken.
 
 ## Bronnen en licenties
 
 - Kadaster en PDOK: BGT, BAG, 3D Basisvoorziening, gemeentegrens (Bestuurlijke gebieden). Het Waterschapshuis: AHN.
 - Luchtfoto: Beeldmateriaal Nederland via PDOK, CC BY 4.0.
 - © OpenStreetMap-bijdragers, ODbL, via Overture Maps Foundation.
+- Live: dienstregeling en actuele reisinformatie via OVapi en Stichting OpenGeo (open data; dit spel spreekt niet namens de vervoerders), matrixborden en metingen van het Nationaal Dataportaal Wegverkeer (NDW, CC0) en weergegevens van [Buienradar.nl](https://www.buienradar.nl).
 - Voertuigen en bomen: bewerkt naar modellen van CARLA, CC BY 4.0, CARLA-team.
 - Mensen en bewegingen: Microsoft Rocketbox, MIT, © 2020 Microsoft.
 - Waren op de markt en in winkels: eigen modellen en scans uit de YCB Object and Model Set (CC BY 4.0) en Google Scanned Objects (Google Research, CC BY 4.0, via mujoco_scanned_objects).
