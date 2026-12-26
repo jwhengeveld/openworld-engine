@@ -2,7 +2,7 @@
 import * as T from 'three/webgpu';
 import * as S from 'three/tsl';
 import { Env, kop, voer, reken, uniform } from './glsl.js';
-import { G, U } from './staat.js';
+import { G, U, inVak } from './staat.js';
 
 export const COMMON = /* glsl */`
 uniform float uTime,uWet,uNight,uWind,uNear,uLeaf,uAut,uSnow,uSpr,uIso,uTop,uCut,uCutY,uShade; uniform vec3 uSun,uSunCol,uAmb,uPlayer,uCam; uniform sampler2D uLampMap; uniform vec4 uLampR,uRefP,uZonV; uniform samplerCube uRef; uniform sampler2D uHemel,uZonH; uniform vec4 uHal; uniform vec2 uPx;
@@ -13,9 +13,9 @@ vec3 lampLight(vec3 w,float up){vec2 q=(w.xz-uLampR.xy)/uLampR.z+.5; vec4 l=text
 vec3 leafCol(vec3 c0,float t,vec3 w){ vec3 c=c0; if(t<0.)return c; float l=dot(c,vec3(.3,.6,.1)); vec3 a=t<.30?vec3(2.1,1.30,.16):t<.54?vec3(2.1,.80,.12):t<.70?vec3(1.7,.34,.10):t<.86?vec3(1.25,.74,.30):vec3(1.15,1.20,.32); c=mix(c,a*l*1.2,uAut*(.70+.30*vn(w.xz*.9+w.y*.8))); c=mix(c,c*vec3(1.35,1.25,.80),uSpr*.8); if(t>.78)c=mix(c,(t>.90?vec3(.74,.36,.46):vec3(.76,.72,.68))*(.6+.5*vn(w.xz*7.+w.y*5.)),uSpr*smoothstep(.25,.5,vn(w.xz*3.+w.y*4.))); return c;}
 vec3 omg(vec3 w,vec3 R,float ru){ vec3 d=w-uRefP.xyz; float l=length(d.xz),rb=max(34.,l+14.); float b=dot(d,R),c=dot(d,d)-rb*rb,t=-b+sqrt(max(0.,b*b-c)); if(R.y<-.004){ float tf=(-1.9-d.y)/R.y; if(tf>0.)t=min(t,tf); } vec3 q=d+R*t; return textureLod(uRef,q,max(.55,7.5*sqrt(max(ru,.04))-1.5+uRefP.w-1.)).rgb; }
 float rooster(vec2 p){ return fract(52.9829189*fract(dot(floor(p)+@@TIJD@@,vec2(.06711056,.00583715)))); }
-float zicht(vec3 w,vec3 n){ vec2 u=(w.xz+n.xz*1.8+2500.)/5000.; if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return 1.; vec4 q=textureLod(uHemel,u,0.); float h=w.y+n.y*.6-q.a*25.5+4.; return mix(mix(q.r,q.b,clamp(h*.1,0.,1.)),1.,smoothstep(10.,48.,h))*mix(q.g,1.,smoothstep(2.,9.,h)); }
-float zonver(vec3 w,float d){ float k=smoothstep(uZonV.w*.80,uZonV.w*.98,d); if(k<.01)return 1.; float h=textureLod(uZonH,(w.xz+uZonV.xy*3.+2500.)/5000.,0.).r; return 1.-k*smoothstep(-.5,1.5,h-w.y-3.*uZonV.z); }
-float zonvrij(vec3 w){ float h=textureLod(uZonH,(w.xz+2500.)/5000.,0.).r; return (1.-smoothstep(-.3,1.2,h-w.y))*(1.-uShade*smoothstep(.50,.64,fbm(w.xz*.0045-vec2(uTime*.011,uTime*.006)))); }
+float zicht(vec3 w,vec3 n){ vec2 u=@@VAK(w.xz+n.xz*1.8)@@; if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return 1.; vec4 q=textureLod(uHemel,u,0.); float h=w.y+n.y*.6-q.a*25.5+4.; return mix(mix(q.r,q.b,clamp(h*.1,0.,1.)),1.,smoothstep(10.,48.,h))*mix(q.g,1.,smoothstep(2.,9.,h)); }
+float zonver(vec3 w,float d){ float k=smoothstep(uZonV.w*.80,uZonV.w*.98,d); if(k<.01)return 1.; float h=textureLod(uZonH,@@VAK(w.xz+uZonV.xy*3.)@@,0.).r; return 1.-k*smoothstep(-.5,1.5,h-w.y-3.*uZonV.z); }
+float zonvrij(vec3 w){ float h=textureLod(uZonH,@@VAK(w.xz)@@,0.).r; return (1.-smoothstep(-.3,1.2,h-w.y))*(1.-uShade*smoothstep(.50,.64,fbm(w.xz*.0045-vec2(uTime*.011,uTime*.006)))); }
 /* hoeveel een plek onder het dak van Cityplaza ligt, en het licht daar */
 float hal(vec3 w){ if(w.x<-321.||w.x>-61.||w.z<-190.||w.z>-74.||w.y>19.||w.y<-2.)return 0.; vec2 p=w.xz; float d=max(abs(p.x+191.2)-126.4,abs(p.y+105.1)-4.9); d=min(d,max(length(p-vec2(-184.6,-103.5))-25.6,p.y+99.)); d=min(d,max(abs(p.x+183.6)-4.9,abs(p.y+155.)-31.)); d=min(d,max(abs(p.x+184.2)-6.,abs(p.y+89.6)-10.)); d=min(d,max(abs(p.x+284.2)-7.7,abs(p.y+88.6)-13.4)); return smoothstep(1.4,.4,d)*smoothstep(19.,15.,w.y); }
 float vak(vec2 p,vec3 n,vec2 a,vec2 b){ vec2 u=normalize(a-p),v=normalize(b-p),d=vec2(u.y-v.y,v.x-u.x); return .5*max(0.,dot(d*sign(dot(d,a+b-p*2.)+.00001),n.xy))+n.z*acos(clamp(dot(u,v),-1.,1.))*.159; }
@@ -40,7 +40,7 @@ const SNOW = k => `if(uSnow>.01){ vec3 nw=normalize((vec4(normal,0.)*viewMatrix)
 
 // ---- gedeelde omgeving: de algemene functies bestaan een keer
 let basis = null;
-export function basisEnv() { if (basis) return basis; basis = new Env(); basis.f = new Map(); const w = {}; for (const k in U) w[k] = U[k]; kop(COMMON.replace('@@TIJD@@', G.q?.taa ? '5.588238*mod(floor(uTime*60.),64.)' : '0.'), basis, { U: w }); basis.zet('cameraPosition', S.cameraPosition).zet('viewMatrix', S.cameraViewMatrix).zet('modelMatrix', S.modelWorldMatrix).zet('PI', S.float(Math.PI)); return basis; }
+export function basisEnv() { if (basis) return basis; basis = new Env(); basis.f = new Map(); const w = {}; for (const k in U) w[k] = U[k]; kop(COMMON.replace(/@@VAK\((.*?)\)@@/g, (_, p) => inVak(p)).replace('@@TIJD@@', G.q?.taa ? '5.588238*mod(floor(uTime*60.),64.)' : '0.'), basis, { U: w }); basis.zet('cameraPosition', S.cameraPosition).zet('viewMatrix', S.cameraViewMatrix).zet('modelMatrix', S.modelWorldMatrix).zet('PI', S.float(Math.PI)); return basis; }
 /** wolkenschaduw en zonkleur voor de zonlamp */
 export const wolk = w => reken('wolk(w_)*zonver(w_,d_)', new Env(basisEnv()).zet('w_', w).zet('d_', S.positionView.z.negate()));
 

@@ -1,5 +1,5 @@
 // Laden, hoogte en ondergrond, botsingen. De gedeelde staat staat in staat.js, de materialen in mat.js.
-import * as T from 'three'; import { G, HALF, TEGEL, clamp, lerp } from './staat.js'; import { Pak, uitpak, vlak8, vlak16, vlak24 } from './tegel.js';
+import * as T from 'three'; import { G, GEB, TEGEL, clamp, lerp } from './staat.js'; import { Pak, uitpak, vlak8, vlak16, vlak24 } from './tegel.js';
 export * from './staat.js'; export { patch, COMMON, glsl, Veel, Vrij, eigenTex, eigenWaarde, perDing, variant, verweef } from './mat.js';
 
 // ---- laden met echte voortgang
@@ -42,12 +42,16 @@ export async function lagen(url, n, linear) { const im = await image(url), w = i
 
 // ---- hoogte en ondergrond: precies in de geladen tegels, grof daarbuiten
 /** geladen tegels: sleutel (ix+50)*100+iy+50 -> { ix, iy, klas, top, hoogte, dek } */
-export const TG = new Map(), tk = (ix, iy) => (ix + 50) * 100 + iy + 50; const T0 = TEGEL; let KA, HO, laatst = null; export const KN = 2 * HALF / 2, HN = 2 * HALF / 10;
-export const kaart = () => KA, grof = () => HO; export function zetBasis(k, h) { KA = k; HO = h; } export const tegelOp = (x, z) => { const ix = Math.floor(x / T0), iy = Math.floor(-z / T0); if (laatst && laatst.ix === ix && laatst.iy === iy && TG.has(laatst.k)) return laatst; const t = TG.get(tk(ix, iy)); if (t) laatst = t; return t; };
-export function grofT(x, z) { const c = clamp((x + HALF) / 10 - .5, 0, HN - 1.001), r = clamp((HALF + z) / 10 - .5, 0, HN - 1.001), i = c | 0, j = r | 0, u = c - i, v = r - j, k = j * HN + i; return ((HO[k] * (1 - u) + HO[k + 1] * u) * (1 - v) + (HO[k + HN] * (1 - u) + HO[k + HN + 1] * u) * v) / 100; }
+export const TG = new Map(), tk = (ix, iy) => (ix + 50) * 100 + iy + 50; const T0 = TEGEL; let KA, HO, RD, laatst = null; export const KN = GEB.w / 2, KM = GEB.h / 2, HN = GEB.w / 10, HM = GEB.h / 10, RN = GEB.w / 25, RM = GEB.h / 25;
+export const kaart = () => KA, grof = () => HO; export function zetBasis(k, h, r) { KA = k; HO = h; RD = r; } export const tegelOp = (x, z) => { const ix = Math.floor(x / T0), iy = Math.floor(-z / T0); if (laatst && laatst.ix === ix && laatst.iy === iy && TG.has(laatst.k)) return laatst; const t = TG.get(tk(ix, iy)); if (t) laatst = t; return t; };
+export function grofT(x, z) { const c = clamp((x - GEB.x) / 10 - .5, 0, HN - 1.001), r = clamp((z - GEB.z) / 10 - .5, 0, HM - 1.001), i = c | 0, j = r | 0, u = c - i, v = r - j, k = j * HN + i; return ((HO[k] * (1 - u) + HO[k + 1] * u) * (1 - v) + (HO[k + HN] * (1 - u) + HO[k + HN + 1] * u) * v) / 100; }
 export function terrain(x, z) { const t = tegelOp(x, z); if (!t) return grofT(x, z); const c = (x - t.ix * T0) / 2 + .5, r = ((t.iy + 1) * T0 + z) / 2 + .5, i = c | 0, j = r | 0, u = c - i, v = r - j, k = j * 127 + i, H = t.hoogte; return ((H[k] * (1 - u) + H[k + 1] * u) * (1 - v) + (H[k + 127] * (1 - u) + H[k + 128] * u) * v) / 100; }
 export function deck(x, z) { const t = tegelOp(x, z); if (!t || !t.dek) return null; const D = t.dek, c = x - t.ix * T0 + .5, r = (t.iy + 1) * T0 + z + .5, i = c | 0, j = r | 0, k = j * 252 + i, u = c - i, v = r - j; let s = 0, w = 0, q = D[k]; if (q > -32000) { const a = (1 - u) * (1 - v); s += q * a; w += a; } q = D[k + 1]; if (q > -32000) { const a = u * (1 - v); s += q * a; w += a; } q = D[k + 252]; if (q > -32000) { const a = (1 - u) * v; s += q * a; w += a; } q = D[k + 253]; if (q > -32000) { const a = u * v; s += q * a; w += a; } return w > .35 ? s / w / 100 : null; }
-export const kaartKlas = (x, z) => { const c = (x + HALF) / 2 | 0, r = (HALF + z) / 2 | 0; return c < 0 || r < 0 || c >= KN || r >= KN ? 0 : KA[r * KN + c]; };
+export const kaartKlas = (x, z) => { const c = Math.floor((x - GEB.x) / 2), r = Math.floor((z - GEB.z) / 2); return c < 0 || r < 0 || c >= KN || r >= KM ? 0 : KA[r * KN + c]; };
+/** meters tot de rand van het speelgebied (de gemeentegrens met een strook eromheen); buiten het gebied negatief */
+export function rand(x, z) { if (!RD) return 2400 - Math.hypot(x, z); const c = clamp((x - GEB.x) / 25 - .5, 0, RN - 1.001), r = clamp((z - GEB.z) / 25 - .5, 0, RM - 1.001), i = c | 0, j = r | 0, u = c - i, v = r - j, k = j * RN + i; return (RD[k] * (1 - u) + RD[k + 1] * u) * (1 - v) + (RD[k + RN] * (1 - u) + RD[k + RN + 1] * u) * v; }
+/** houdt o (x, z) binnen de rand met marge m; geeft de richting naar buiten terug als er is bijgestuurd */
+export function terug(o, m = 0) { let n = null; for (let i = 0; i < 4; i++) { const d = rand(o.x, o.z) - m; if (d >= 0) break; let gx = rand(o.x + 15, o.z) - rand(o.x - 15, o.z), gz = rand(o.x, o.z + 15) - rand(o.x, o.z - 15), l = Math.hypot(gx, gz); if (l < 1e-3) { gx = -o.x; gz = -o.z; l = Math.hypot(gx, gz) || 1; } gx /= l; gz /= l; o.x -= gx * d; o.z -= gz * d; n = { x: -gx, z: -gz }; } return n; }
 export const cls = (x, z) => { const t = tegelOp(x, z); if (!t) return kaartKlas(x, z); return t.klas[Math.min(499, ((t.iy + 1) * T0 + z) * 2 | 0) * 500 + ((x - t.ix * T0) * 2 | 0)]; };
 export const clsTop = (x, z) => { const t = tegelOp(x, z); return t?.top ? t.top[Math.min(499, ((t.iy + 1) * T0 + z) * 2 | 0) * 500 + ((x - t.ix * T0) * 2 | 0)] : 0; };
 const OFF = new Float32Array(32); for (const [c, o] of [[1, -.1], [2, -.1], [3, -.07], [4, -.07], [7, -.08], [8, -.08], [9, -.03], [19, -.05], [10, .02]]) OFF[c] = o;
