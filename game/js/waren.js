@@ -9,6 +9,7 @@ export async function laadWaren() {
 }
 /** soorten oppervlak: 0 verf en plastic, 1 waar uit het vel, 2 bedrukt (borden en kaartjes), 3 gestreept zeildoek, 4 hout, 5 effen doek, 6 kunstgras, 7 verzinkt staal, 8 lamp, 9 glad metaal, 10 bedrukt doek, 11 waar in een andere kleur */
 export const VERF = 0, WAAR = 1, DRUK = 2, ZEIL = 3, HOUT = 4, DOEK = 5, GRAS = 6, STAAL = 7, LAMP = 8, GLAD = 9, VLAG = 10, TINT = 11;
+/** hoeveel hoekpunten kost een waar? */ export const punten = (n, ver = true) => H?.[n]?.[ver ? 10 : 1] || 0;
 export class Spul {
   /** ver: de lichte modellen gebruiken */ constructor(v = 8000, ver = false) { this.ver = ver; this.n = this.m = 0; this.F = new T.Matrix4(); this.dek = 0; this.p = new Float32Array(v * 3); this.q = new Int8Array(v * 4); this.w = new Float32Array(v * 2); this.c = new Uint8Array(v * 4); this.k = new Uint8Array(v * 4); this.i = new Uint32Array(v * 4); }
   ruim(v, i) { const nv = this.n + v, ni = this.m + i, g = (a, f) => { const b = new a.constructor(f); b.set(a); return b; }; if (nv * 3 > this.p.length) { const m = Math.max(nv, this.p.length / 3 * 1.7 | 0); this.p = g(this.p, m * 3); this.q = g(this.q, m * 4); this.w = g(this.w, m * 2); this.c = g(this.c, m * 4); this.k = g(this.k, m * 4); } if (ni > this.i.length) this.i = g(this.i, Math.max(ni, this.i.length * 1.7 | 0)); }
