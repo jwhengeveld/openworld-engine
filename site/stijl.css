@@ -109,6 +109,7 @@ a:hover>.pijl{transform:translateX(3px)}
 .som{display:flex;align-items:center;font-size:calc(var(--r)*2.5);line-height:calc(var(--r)*3);font-weight:500}
 .som-t{display:flex}.som-t i{font-style:normal;width:calc(var(--r)*2);text-align:center}
 .som input{width:calc(var(--r)*4);height:calc(var(--r)*3);margin-left:calc(var(--r)*.5);border:2px solid var(--score);border-radius:4px;background:#fff;text-align:center;font:500 calc(var(--r)*2.15)/1 var(--mono);padding:0;letter-spacing:.02em}
+.som input::selection{background:#cddcff;color:inherit}
 .schrift button{margin-top:var(--r);height:calc(var(--r)*2);padding-inline:1.25rem;border:0;border-radius:4px;background:var(--score);color:#fff;font:600 1rem/1 var(--kop)}.schrift button:hover{background:#0f3fc0}
 .uitleg{display:block;margin-top:var(--r);font:500 1rem/var(--r) var(--kop);min-height:calc(var(--r)*6)}.uitleg b{display:block;font:400 calc(var(--r)*1.4167)/calc(var(--r)*2) var(--mono);letter-spacing:calc(var(--r)*.15)}.uitleg .goed{color:var(--mark)}
 
@@ -125,7 +126,7 @@ a:hover>.pijl{transform:translateX(3px)}
 .start-lijn{background:rgba(4,16,44,.35);color:#fff;border-color:#fff;font-size:1.05rem}.start-lijn:hover{color:#0f1518}
 .film :focus-visible{outline-color:#fff}
 .film-klein{margin-top:1.1rem;color:#d3ddee;font-size:1rem;max-width:36rem}
-.kiezer{display:grid;grid-template-columns:1fr auto;gap:.75rem 1rem;align-items:end;margin-top:clamp(2rem,6svh,4.5rem);padding-top:1rem;border-top:1px solid rgba(255,255,255,.28)}
+.kiezer{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.75rem 1rem;align-items:end;margin-top:clamp(2rem,6svh,4.5rem);padding-top:1rem;border-top:1px solid rgba(255,255,255,.28)}
 .kiezer .onder{grid-column:1/-1;font-size:1.0625rem;min-height:1.6em}
 .kiezer ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(2.6rem,1fr));gap:.5rem;max-width:46rem}
 .kiezer li button{position:relative;display:block;width:100%;padding:0;border:0;background:none;opacity:.62;transition:opacity .2s}.kiezer li button:hover,.kiezer li button[aria-pressed=true]{opacity:1}
