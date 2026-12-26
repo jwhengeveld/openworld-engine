@@ -11,8 +11,9 @@ def stroken(edges,groep):
         if len(c)<2: continue
         t=np.zeros_like(c[:,:2]); t[1:-1]=c[2:,:2]-c[:-2,:2]; t[0]=c[1,:2]-c[0,:2]; t[-1]=c[-1,:2]-c[-2,:2]; t/=np.maximum(np.hypot(*t.T),1e-6)[:,None]; n=np.column_stack([t[:,1],-t[:,0]])
         o=(0. if k<=2 else .1) if e['o'] else 1.75 if k<=2 else .9 if k==6 else 1.4
+        rm=np.asarray(e.get('w',[9.]*len(c)),float)   # in een nauwe doorgang komt de rijlijn naar het midden
         for w in ([o] if e['o'] else [o,-o]) if g=='auto' else [.75,-.75] if g=='fiets' else [.5,-.5]:
-            q=c.copy(); q[:,:2]+=n*w; A.append(q[:-1]); B.append(q[1:])
+            q=c.copy(); q[:,:2]+=n*(np.sign(w)*np.minimum(abs(w),rm))[:,None]; A.append(q[:-1]); B.append(q[1:])
     A,B=np.concatenate(A),np.concatenate(B); return A,B,shapely.STRtree(shapely.linestrings(np.stack([A[:,:2],B[:,:2]],1)))
 class Net:
     def __init__(s,edges): s.g={k:stroken(edges,k) for k in('auto','fiets','voet')}
@@ -140,3 +141,15 @@ def omleiden(edges,muren,land,zacht,cel=.25):
     print('omleidingen',nr,'knopen verzet',n_,'ingekort',ing,'vervallen',len(weg),collections_teller(edges,weg),'punten met minder ruimte',vast); w_=set(weg); return [e for i,e in enumerate(edges) if i not in w_]
 def collections_teller(edges,weg):
     import collections; return dict(collections.Counter(edges[i]['k'] for i in weg))
+
+def geparkeerd(C,H,punten,L=4.55,B=1.95):
+    """geparkeerde auto's staan nergens door een hek, muur, boom of paal: eerst een stukje opschuiven, anders weg. C = (x,y,z,richting), H = lijnstukken (x,y,x2,y2,laag,hoog)"""
+    C=np.asarray(C,float).copy(); H=np.asarray(H,float); P=np.asarray(punten,float); T=shapely.STRtree(shapely.linestrings(np.stack([H[:,:2],H[:,2:4]],1))); TP=shapely.STRtree(shapely.points(P[:,:2]))
+    def vak(c): u=np.column_stack([np.cos(c[:,3]),np.sin(c[:,3])]); n=np.column_stack([-u[:,1],u[:,0]]); return shapely.polygons(np.stack([c[:,:2]+u*a*L/2+n*b*B/2 for a,b in((1,1),(-1,1),(-1,-1),(1,-1))],1))
+    def raakt(c):
+        v=vak(c); r=np.zeros(len(c),bool); i,j=T.query(v,predicate='intersects'); r[i[(H[j,4]<c[i,2]+1.4)&(H[j,5]>c[i,2]+.25)]]=True; i,j=TP.query(v,predicate='dwithin',distance=.12); r[i[np.abs(P[j,2]-c[i,2])<1.5]]=True; return r
+    fout=raakt(C); n0=int(fout.sum()); idx=np.nonzero(fout)[0]
+    for a,b in((.3,0),(-.3,0),(.6,0),(-.6,0),(0,.3),(0,-.3),(.9,0),(-.9,0),(.4,.3),(-.4,.3),(.4,-.3),(-.4,-.3),(0,.55),(0,-.55)):
+        if not len(idx): break
+        q=C[idx].copy(); u=np.column_stack([np.cos(q[:,3]),np.sin(q[:,3])]); q[:,0]+=u[:,0]*a-u[:,1]*b; q[:,1]+=u[:,1]*a+u[:,0]*b; r=raakt(q); C[idx[~r]]=q[~r]; idx=idx[r]
+    weg=np.zeros(len(C),bool); weg[idx]=True; print("geparkeerd: opgeschoven",n0-len(idx),'weg',len(idx),'van',len(C)); return C[~weg].astype('<f4')
