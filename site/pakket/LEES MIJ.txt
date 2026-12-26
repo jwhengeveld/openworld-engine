@@ -1,0 +1,60 @@
+NIEUWEGEIN
+Heel Nieuwegein op ware grootte. Loop, fiets, rijd auto en bestuur de tram.
+(English below)
+
+STARTEN
+1. Pak eerst het hele zipbestand uit.
+2. Open het startbestand van jouw computer:
+   Windows  Start (Windows).cmd
+   Mac      Start (Mac).command
+   Linux    start-linux.sh
+3. Er gaat een klein venster open en daarna je browser, met het spel.
+   Laat het kleine venster open zolang je speelt. Sluit het om te stoppen.
+
+Het spel draait op je eigen computer. Er is geen internet nodig en er gaat
+niets naar buiten. Je voortgang staat in je browser.
+
+ALS JE COMPUTER WAARSCHUWT
+Het bestand komt van internet en is niet ondertekend. Daarom vraagt je
+computer de eerste keer of je het zeker weet.
+Windows  Kies Meer informatie en dan Toch uitvoeren, of kies Uitvoeren.
+Mac      Open Systeeminstellingen, Privacy en beveiliging. Onderaan staat
+         Start (Mac).command. Klik op Open toch.
+         Het kan ook zo: open Terminal, typ  sh  en een spatie, sleep
+         Start (Mac).command in het venster en druk op Enter.
+Linux    Zet zo nodig bij de eigenschappen van start-linux.sh aan dat je het
+         mag uitvoeren, of typ in een terminal:  sh start-linux.sh
+
+NODIG
+Een computer met een recente versie van Chrome, Edge of Safari. Het spel
+gebruikt WebGPU en anders WebGL 2. Loopt het niet soepel, kies dan op het
+beginscherm een lagere beeldkwaliteit.
+
+OVER DIT SPEL
+Gemaakt door Jan Willem Hengeveld, https://jwh.app
+Dit is een onofficieel spel. De gemeente, Cityplaza, het vervoerbedrijf en de
+winkels werken er niet aan mee. Merken en logo's zijn van hun eigenaars.
+Gemaakt met open gegevens: Kadaster en PDOK (BGT, BAG, 3D Basisvoorziening en
+luchtfoto), AHN, en (c) OpenStreetMap-bijdragers via Overture Maps. Alle
+bronnen en licenties staan in het spel, in het menu bij Over.
+
+
+ENGLISH
+1. Unpack the whole zip first.
+2. Open the start file for your computer: Start (Windows).cmd,
+   Start (Mac).command or start-linux.sh.
+3. A small window opens, and then your browser with the game. Keep the small
+   window open while you play. Close it to stop.
+
+The game runs on your own computer, without internet. The game is in Dutch.
+Does your computer show a warning? The file comes from the internet and is
+not signed.
+Windows  Choose More info and then Run anyway, or choose Run.
+Mac      Open System Settings, Privacy & Security. At the bottom, click Open
+         Anyway next to Start (Mac).command. Or open Terminal, type  sh  and a
+         space, drag Start (Mac).command into the window and press Enter.
+Linux    Allow start-linux.sh to run in its properties, or type in a
+         terminal:  sh start-linux.sh
+
+This is an unofficial game. The municipality, Cityplaza, the transport company
+and the shops are not involved. Brands and logos belong to their owners.
