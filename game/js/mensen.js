@@ -1,5 +1,6 @@
 // Mensen: gescande figuren met opgenomen bewegingen (Microsoft Rocketbox, MIT). Elke persoon wordt per beeld geposeerd: overvloeiende bewegingen, handen aan het stuur, voeten op de trappers, kijken en praten.
-import * as T from 'three'; import { G, bin, image, patch, losPak, clamp, lerp, angDiff, Veel, eigenTex, eigenWaarde, variant, verweef } from './core.js'; import { contact } from './contact.js'; import { unpack, cv, dt as dtex } from './modellen.js'; import { inSpiegel } from './spiegel.js';
+// Procedurele voet-IK, bekken-vering en romp-inertie geïnspireerd door PabloMesquida/three-procedural-locomotion (MIT).
+import * as T from 'three'; import { G, bin, image, patch, losPak, clamp, lerp, angDiff, ground, Veel, eigenTex, eigenWaarde, variant, verweef } from './core.js'; import { contact } from './contact.js'; import { unpack, cv, dt as dtex } from './modellen.js'; import { inSpiegel } from './spiegel.js';
 const NB = 28, PA = [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 9, 9, 11, 3, 13, 14, 15, 16, 16, 18, 0, 20, 21, 22, 0, 24, 25, 26], MAX = 320, PI = Math.PI;
 export const BOT = { bekken: 0, rug: 3, nek: 4, hoofd: 5, L: 9, R: 16, voetL: 22, voetR: 26 };
 // ---- wie er rondloopt: s = seizoen (z alleen zomer, w niet in de zomer), rol, g = kans
@@ -79,7 +80,7 @@ function doel(h, st, pose, v) { const g = st.a.g; if (pose === 3) { const T_ = h
 const M = new T.Matrix4(), E = new T.Euler(), QT = new T.Quaternion(), P = new T.Vector3(), SV = new T.Vector3(); export let spreekt = () => false; export const zetSpreekt = f => spreekt = f;
 export function beginMensen() { frame++; const c = G.R.cam; KM = innerHeight * .5 / Math.tan(c.fov * PI / 360) / (c.zoom || 1); for (const n in AV) for (const l of AV[n].L) l.n = 0; }
 /** o: { fiets, dist, stuur, helling, auto } */
-export function zetMens(h, x, y, z, a, pose, v, sc = 1, o = null) { const cam = G.R.cam.position, d = Math.max(.2, Math.hypot(x - cam.x, y + 1 - cam.y, z - cam.z)), px = 1.8 * sc / d * KM; if (px < 5) return; const st = h.mn || nieuw(h, x, z), A = st.a, dt = clamp(G.time - st.t, 0, .1); st.t = G.time; if (st.rij < 0) { if (!vrij.length) { let o = null; for (const q of wie) if (!o || q.laatst < o.laatst) o = q; if (!o || o.laatst >= frame - 1) return; vrij.push(o.rij); o.rij = -1; wie.delete(o); } st.rij = vrij.pop(); wie.add(st); st.laatst = frame; st.nw = 1; } st.laatst = frame; st.x = x; st.z = z; const s = (h.s > 5 ? h.s - 10 : h.s || 1), S1 = clamp(s, .9, 1.1) * sc; h.mens = st;
+export function zetMens(h, x, y, z, a, pose, v, sc = 1, o = null) { const cam = (G.portalEye && y < 200) ? G.portalEye : G.R.cam.position, d = Math.max(.2, Math.hypot(x - cam.x, y + 1 - cam.y, z - cam.z)), px = 1.8 * sc / d * KM; if (px < 5) return; const st = h.mn || nieuw(h, x, z), A = st.a, dt = clamp(G.time - st.t, 0, .1); st.t = G.time; if (st.rij < 0) { if (!vrij.length) { let o = null; for (const q of wie) if (!o || q.laatst < o.laatst) o = q; if (!o || o.laatst >= frame - 1) return; vrij.push(o.rij); o.rij = -1; wie.delete(o); } st.rij = vrij.pop(); wie.add(st); st.laatst = frame; st.nw = 1; } st.laatst = frame; st.x = x; st.z = z; const s = (h.s > 5 ? h.s - 10 : h.s || 1), S1 = clamp(s, .9, 1.1) * sc; h.mens = st;
   E.set(o?.helling || 0, a, 0, 'YZX'); QT.setFromEuler(E); P.set(x, y, z); SV.setScalar(S1); M.compose(P, QT, SV); st.M ??= new T.Matrix4(); st.M.copy(M);
   if (st.nw || px > 70 || (frame + st.rij) % (px > 30 ? 2 : 4) === 0) { st.nw = 0; const dts = px > 70 ? dt : dt * (px > 30 ? 2 : 4); poseer(h, st, A, pose, v, dts, x, y, z, a, o, px); }
   if (px > 34 && !o?.auto) o?.fiets ? contact(x, y, z, a, 0, .82, .13, .5) : contact(x, y, z, a, 0, .20, .21, .62 * Math.min(1, px / 80));
@@ -94,6 +95,47 @@ function poseer(h, st, A, pose, v, dt, x, y, z, a, o, px) {
     st.pw = clamp((st.pw || 0) + (h.pl ? dt * 4 : -dt * 4), 0, 1); if (st.pw > 0) { monster(clip(A.g, 'umbrella_idle_01'), st.ct, Q2, RT2); meng(Q, Q2, st.pw, 13, 20); } if (h.tel && gang) { monster(clip(A.g, h.tel === 2 ? 'cell_phone_talk_01' : 'cell_phone_textmessage'), G.time + st.nr * 9, Q2, RT2); meng(Q, Q2, 1, 4, 20); }
     huid(A); PO[0] = RT[0] * A.been; PO[1] = RT[1] * A.been; PO[2] = RT[2] * A.been; keten(A);
     if (pose === 3) { const zt = (h.zt ?? .45) / Math.max(.6, (h.s > 5 ? h.s - 10 : h.s || 1)), dy = zt + .115 - PO[1]; if (Math.abs(dy) > .004) { const vl = v3(22), vr = v3(26); PO[1] += dy; keten(A); for (const [k, b, f] of [[0, 20, vl], [1, 24, vr]]) { const kn = sub(v3(b + 1), v3(b)); buig(A, b, f, [kn[0], kn[1] + .25, kn[2]], VOOR); } } }
+    else {
+      // Procedurele romp-inertie: acceleratie-leun, bocht-banking, kijk-/draai-anticipatie en ademen
+      const dtt = Math.max(dt, .016), acc = clamp((v - (st.pv ?? v)) / dtt, -8, 8), yawRate = clamp(angDiff(st.pa ?? a, a) / dtt, -6, 6);
+      st.pv = v; st.pa = a;
+      const sm = 1 - Math.exp(-dtt * 9);
+      let squash = st.squash || 0;
+      if (h === G.pl) { if (h.land > 0) { squash = Math.max(squash, h.land); h.land = 0; } squash *= Math.exp(-dtt * 8.5); st.squash = squash; }
+      const breathe = v < .12 ? Math.sin(G.time * 2.1 + st.nr * 9) * .015 : 0;
+      st.leanF = lerp(st.leanF || 0, clamp(v * .028 + acc * .022, -.12, .22) + squash * .16 + breathe, sm);
+      st.bank = lerp(st.bank || 0, clamp(-yawRate * Math.min(v, 5) * .018, -.16, .16), sm);
+      st.turnLead = lerp(st.turnLead || 0, clamp(yawRate * .14, -.28, .28), sm);
+      if (Math.abs(st.leanF) > .002 || Math.abs(st.bank) > .002 || Math.abs(st.turnLead) > .002) {
+        const ws = [.28, .34, .38];
+        for (let i = 0; i < 3; i++) {
+          const b = i + 1, w = ws[i];
+          const qr_ = qm(qa(0, 1, 0, st.turnLead * w), qm(qa(1, 0, 0, st.bank * w), qa(0, 0, 1, -st.leanF * w)));
+          zS(b, qm(qr_, gS(b)));
+        }
+        keten(A, 1);
+      }
+      // Landing-demping op het bekken
+      if (squash > .004) { PO[1] -= squash * .14; keten(A, 1); }
+      // Realtime terrein-voet-IK: ondergrond onder beide voeten meten, bekken soepel verlagen, knieën via buig() oplossen
+      const doIK = (h === G.pl || px > 65) && !(h === G.pl && h.air > .12) && !(h.kit === 'rollator' || h.kit === 'kinderwagen');
+      if (doIK) {
+        const sc = clamp(h.s > 5 ? h.s - 10 : h.s || 1, .9, 1.1), co = Math.cos(a), si = -Math.sin(a);
+        const l0 = PO[22 * 3], l1 = PO[22 * 3 + 1], l2 = PO[22 * 3 + 2];
+        const r0 = PO[26 * 3], r1 = PO[26 * 3 + 1], r2 = PO[26 * 3 + 2];
+        const wxL = x + (l0 * co - l2 * si) * sc, wzL = z + (l0 * si + l2 * co) * sc;
+        const wxR = x + (r0 * co - r2 * si) * sc, wzR = z + (r0 * si + r2 * co) * sc;
+        const ghL = clamp((ground(wxL, wzL, y + .6).h - y) / sc, -.24, .24);
+        const ghR = clamp((ground(wxR, wzR, y + .6).h - y) / sc, -.24, .24);
+        const wL = 1 - clamp((l1 - .09) / .14, 0, 1), wR = 1 - clamp((r1 - .09) / .14, 0, 1);
+        const wantDrop = Math.min(0, Math.min(ghL * wL, ghR * wR));
+        st.pelvY = lerp(st.pelvY || 0, wantDrop, 1 - Math.exp(-dtt * 14));
+        if (Math.abs(st.pelvY) > .003) { PO[1] += st.pelvY; keten(A, 1); }
+        const fL = v3(22), fR = v3(26);
+        if (wL > .08 && Math.abs(ghL) > .008) { const kL = sub(v3(21), v3(20)); buig(A, 20, [fL[0], Math.max(l1, ghL + .085), fL[2]], [kL[0], Math.max(.1, kL[1]), kL[2]], VOOR); }
+        if (wR > .08 && Math.abs(ghR) > .008) { const kR = sub(v3(25), v3(24)); buig(A, 24, [fR[0], Math.max(r1, ghR + .085), fR[2]], [kR[0], Math.max(.1, kR[1]), kR[2]], VOOR); }
+      }
+    }
     if (h.kit === 'rollator' || h.kit === 'kinderwagen') { const g = h.kit === 'rollator' ? [.34, .93, .23] : [.42, .99, .16]; for (const s of [0, 1]) { const zt = s ? 1 : -1; buig(A, s ? 14 : 7, [g[0] - .09, g[1] + .03, zt * g[2]], [-.6, -1, zt * .4], AF); grijp(A, s, nrm([1, -.35, 0]), [0, .1, -zt], .8); } } }
   // hoofd draait mee naar wie er tegen je praat
   let yaw = 0; const pl = G.pl; if (px > 90 && pl && h !== pl && !o?.auto) { const dx = pl.x - x, dz = pl.z - z, dd = Math.hypot(dx, dz); if (dd < 4.2 && dd > .3) { yaw = angDiff(a, Math.atan2(-dz, dx)); if (Math.abs(yaw) > 1.75) yaw = 0; yaw = clamp(yaw, -1.05, 1.05) * (st.nr < .8 ? 1 : .2); } } else if (h === pl && G.kijk != null && !o) yaw = clamp(angDiff(a, G.kijk), -.9, .9) * (v > 2 ? .4 : .75); st.kop = lerp(st.kop, yaw, 1 - Math.exp(-dt * 5)); if (Math.abs(st.kop) > .01) { zS(4, qm(qa(0, 1, 0, st.kop * .35), gS(4))); zS(5, qm(qa(0, 1, 0, st.kop * .9), gS(5))); keten(A, 5); }

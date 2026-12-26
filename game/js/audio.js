@@ -51,7 +51,8 @@ Object.assign(sfx, {
   vuurwerk() { tone(520, .55, .04, 'sine', 1480); burst(180, .65, .38, 'lowpass', .8, .52); burst(2600, .45, .14, 'bandpass', 2, .56); },
   spray() { burst(2400, .42, .22, 'bandpass', 1.5); burst(4200, .32, .08, 'highpass', 1, .08); },
   knal() { burst(240, .10, .26, 'lowpass'); tone(135, .09, .18, 'triangle', 55); },
-  geiser(v = 1) { burst(1200, .5, .18 * v, 'bandpass', .9); }
+  geiser(v = 1) { burst(1200, .5, .18 * v, 'bandpass', .9); },
+  alarm() { for (let i = 0; i < 4; i++) { tone(440, .14, .10, 'square', 435, i * .28); tone(554, .14, .09, 'square', 548, i * .28); } }
 });
 /** omroep met de spraakstem van het apparaat, alleen als er een Nederlandse is */
 export function speak(t) { try { const s = window.speechSynthesis; if (!s || !ac || G.set.vol < .05 || G.set.stem === false) return; const v = s.getVoices().find(v => /^nl/i.test(v.lang)); if (!v) return; const u = new SpeechSynthesisUtterance(t); u.voice = v; u.lang = v.lang; u.volume = Math.min(1, G.set.vol); u.rate = .96; s.cancel(); s.speak(u); } catch {} }

@@ -33,9 +33,16 @@ const MSG_SLOOP = ['Vernieling van gemeentelijk eigendom!', 'Die lantaarnpaal ha
 const MSG_START = ['Meldkamer Nieuwegein: een surveillancewagen kijkt mee', 'Politie gealarmeerd! Zwaailicht gaat aan', 'Meerdere eenheden opgeroepen in Nieuwegein!', 'WEGBLOKKADES! Snelle interventie-eenheid ingezet!', 'MEEST GEZOCHT IN NIEUWEGEIN! Alles rijdt uit!'];
 
 export const wanted = () => heat;
+export function neemPolitieAuto(c) {
+  const i = politieAutos.indexOf(c);
+  if (i >= 0) politieAutos.splice(i, 1);
+  c.chase = false; c.path = null; c.state = 'park'; c.nood = 1;
+}
 
 export function buildPolitie(sc) {
   scene = sc;
+  G.heatUp = heatUp;
+  G.neemPolitieAuto = neemPolitieAuto;
   lightB = new T.PointLight(0x1a66ff, 0, 26, 1.5);
   lightR = new T.PointLight(0xff2233, 0, 24, 1.5);
   scene.add(lightB, lightR);

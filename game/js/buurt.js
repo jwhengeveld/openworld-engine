@@ -6,6 +6,7 @@ import { ground, addSeg, tk } from './core.js';
 import { bij } from './world.js';
 import { GB, propMat } from './geo.js';
 import { inSpiegel, inVerte } from './spiegel.js';
+import { poles } from './props.js';
 
 const PI = Math.PI;
 const STAAL = [.045, .050, .056], LICHT = [.66, .66, .63], WIT = [.76, .76, .73], GOUD = [.72, .52, .08], GROEN = [.032, .078, .042], MAGENTA = [.24, .016, .065], ORANJE = [.78, .24, .025], ROOD = [.42, .045, .035], GRANIET = [.22, .22, .21];
@@ -109,6 +110,9 @@ function galecopEntree(scene, x, z) {
   b.col(GROEN).mat(.92);
   for (const dz of [-16, 15]) b.at(12.5, .52, dz).rbox(1.1, 1.04, 14, .12);
   plaatsMesh(scene, b.build(), x, y, z, 0, 'galecop_entree');
+  for (let k = 0; k < 5; k++) poles.add({ x: x + 2.78, z: z - W / 2 - 2.0 - k * .95, y, r: .45 });
+  poles.add({ x: x + D + .8, z: z + W / 2 + 1.1, y, r: .25 });
+  for (const dz of [-16, 15]) for (let hz = -6; hz <= 6; hz += 1.2) poles.add({ x: x + 12.5, z: z + dz + hz, y, r: .62 });
 
   // gebogen glazen dakvlak exact over de boogspanten heen
   const gb = new GB(), R0 = [], R1 = [];
@@ -162,9 +166,11 @@ function muntplein(scene, x, z) {
   g.position.set(x, y + 3.28, z + lz + 1.5);
   g.matrixAutoUpdate = false; g.updateMatrix(); scene.add(g);
 
-  // botsing voor de boogpijlers
+  // botsing voor de boogpijlers, plantenbakken en prullenbakken
   const k = tk(Math.floor(x / 250), Math.floor(-z / 250));
   for (const s of [-1.45, 1.45]) addSeg([x + s - .35, z - .4, x + s + .35, z + .4, y, y + 3.4], k);
+  for (const [px, pz] of [[-5.5, -3.5], [5.5, -3.5], [-5.5, 4.5], [5.5, 4.5]]) poles.add({ x: x + px, z: z + pz, y, r: .90 });
+  for (const [px, pz] of [[-3.8, 2.2], [4.2, -1.8]]) poles.add({ x: x + px, z: z + pz, y, r: .25 });
 }
 
 /** Winkelcentrum Hoogzandveld + Ratelaar: getinte glazen luifel, zwart stalen parkeerportaal en schanskorf-eiland */
@@ -188,6 +194,8 @@ function hoogzandveld(scene, x, z) {
     b.bar(D + 2.6, 0, pz, D + 2.6, .76, pz, .024, 6).bar(D + 3.3, 0, pz, D + 3.3, .76, pz, .024, 6).bar(D + 2.6, .76, pz, D + 3.3, .76, pz, .024, 6);
   }
   plaatsMesh(scene, b.build(), x, y, z, 0, 'hoogzandveld_luifel');
+  for (let k = 0; k < 6; k++) poles.add({ x: x + D + 2.95, z: z - 3.2 + k * 1.25, y, r: .45 });
+  for (const pz of [-W / 2, -W / 6, W / 6, W / 2]) poles.add({ x: x + D, z: z + pz, y, r: .25 });
 
   const sm = new T.Mesh(new T.BoxGeometry(.14, .68, 5.8), bordMat('HOOGZANDVELD', 'WINKELCENTRUM', '#262a30', '#f4f5f6', '#e86a17'));
   sm.position.set(x + D + .12, y + H + .38, z);
@@ -218,6 +226,8 @@ function hoogzandveld(scene, x, z) {
     p.col(k === 0 ? [.04, .32, .08] : k === 1 ? ORANJE : [.26, .28, .30]).mat(.4).at(-7.5, 1.28, cz).box(.68, .06, .64);
   }
   plaatsMesh(scene, p.build(), rx, ry, rz, 0, 'ratelaar_portaal');
+  for (const dx of [-5.2, 5.2]) for (const dz of [0, 11]) poles.add({ x: rx + dx, z: rz + dz, y: ry, r: .25 });
+  for (let dz = 1.2; dz <= 9.8; dz += 1.4) poles.add({ x: rx - 7.5, z: rz + dz, y: ry, r: .85 });
 }
 
 /** Historisch Vreeswijk: witte Nederlandse ophaalbrug (Kippenbrug) over de Oude Sluis + houten sluisdeuren */
@@ -280,6 +290,9 @@ function handelskade(scene) {
       // zwart-ijzeren scheepsbolder naast de bank
       b.col([.025, .027, .030]).mat(.45, .6).at(2.3, .22, .42).cyl(.11, .14, .44, 10).at(2.3, .45, .42).cyl(.17, .12, .09, 10);
       plaatsMesh(scene, b.build(), x, y, z, rot, 'handelskade_kade');
+      const co = Math.cos(rot), si = Math.sin(rot);
+      for (const s of [-1.0, 0, 1.0]) poles.add({ x: x + co * s, z: z - si * s, y, r: .52 });
+      poles.add({ x: x + co * 2.3 + si * .42, z: z - si * 2.3 + co * .42, y, r: .22 });
     }, 20);
   }
 }
@@ -311,6 +324,8 @@ function stadspleinAccenten(scene, x, z) {
     struikje(b, dx, .60, dz, .36);
   }
   plaatsMesh(scene, b.build(), x, y, z, 0, 'stadsplein_potten');
+  for (const [dx, dz] of [[-9, -6], [-4, -9], [5, -8], [10, -4]]) poles.add({ x: x + dx, z: z + dz, y, r: .92 });
+  for (const [dx, dz] of [[-1.5, -5.5], [2.5, -5.5], [7.2, -1.8]]) poles.add({ x: x + dx, z: z + dz, y, r: .42 });
 }
 
 export function buildBuurt(scene) {
