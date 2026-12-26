@@ -47,6 +47,8 @@ nav{display:flex;gap:4px;padding:14px max(3vw,16px);overflow-x:auto;flex:none}na
 .tab h2{font-size:34px;line-height:1.1;margin:.3em 0 .5em}.tab h3{margin:1.2em 0 .2em;font-size:19px}.tab p{max-width:66ch;margin:.3em 0 .8em}
 #t-kaart.on{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;overflow:hidden;padding-bottom:20px}#big{width:100%;height:100%;border-radius:8px;background:#cfd8c4;cursor:crosshair;touch-action:none}#t-kaart aside{overflow:auto}#t-kaart h2{margin-top:0}
 ul{list-style:none;margin:14px 0 0;padding:0}#places li{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid rgba(255,255,255,.22);padding:5px 0;min-height:50px}#places button{padding:.3em .8em .2em;font-size:15px;min-height:38px;flex:none}#places .no{opacity:.62}
+.zoek{display:block;font-weight:700}.zoek input{display:block;width:100%;margin-top:6px;padding:.62em .8em .5em;border:0;border-radius:6px;font:inherit;font-weight:500;color:#10213c;background:#fff}.zoek input:focus-visible{outline:3px solid #ffc766;outline-offset:2px}
+#treffers{margin:8px 0 0}#treffers li{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid rgba(255,255,255,.22);padding:7px 0;min-height:52px}#treffers b,#treffers small{display:block}#treffers small{opacity:.78}#treffers .kn{display:flex;gap:6px;flex:none}#treffers button{padding:.3em .7em .2em;font-size:15px;min-height:38px}
 #t-stel label{display:grid;grid-template-columns:270px minmax(0,300px);align-items:center;gap:4px 16px;min-height:48px;position:relative}#t-stel .chk{display:flex}#t-stel output{position:absolute;left:200px;font-variant-numeric:tabular-nums;font-weight:700}
 input[type=range]{accent-color:var(--go);width:100%;height:32px}input[type=checkbox]{width:22px;height:22px;accent-color:var(--go)}select{background:#fff;color:#0c2350;border:0;border-radius:6px;min-height:44px;padding:0 12px;font-size:16px}#t-stel button{margin:16px 8px 0 0}
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 24px;align-items:center;max-width:820px;margin:0}dt{white-space:nowrap}dt kbd{margin-right:5px}dd{margin:0}
@@ -66,6 +68,7 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 24px;align-ite
 #labels span::after{content:"";position:absolute;left:50%;top:100%;width:1.5px;height:16px;background:#263a34}
 @media(max-width:900px){#styles{top:44px;left:auto;right:12px;transform:none}#styles kbd{display:none}#styles button{font-size:14px;padding:.35em .7em .25em;min-height:44px}#card{top:104px}}
 
+#wissel{position:fixed;inset:0;background:#0b0f14;opacity:0;transition:opacity .55s;pointer-events:none}#wissel.on{opacity:1}
 #fade{position:fixed;inset:0;background:#0b0f14;opacity:0;transition:opacity .45s;pointer-events:none;z-index:4}#fade.on{opacity:1}
 #rit{position:absolute;left:16px;top:16px;display:flex;align-items:center;gap:14px;background:var(--pane);border-radius:8px;padding:12px 16px;text-shadow:none;max-width:min(430px,calc(100vw - 32px))}
 #rit b{display:block;font-size:20px;line-height:1.15}#rit span{font-size:15px;opacity:.9;font-variant-numeric:tabular-nums}

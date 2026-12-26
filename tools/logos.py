@@ -141,6 +141,8 @@ if __name__=='__main__':
         if bron(m) and '!'+k not in LET: T.append((k,'b',m,58000))
         elif k in LET or '!'+k in LET: t,f,d=LET.get(k) or LET['!'+k]; T.append((k,'t',(t,f,d,rgb(LKL[k]) if k in LKL else rgb(m[5]) if m[5] not in('logo','wit') else np.ones(3) if m[5]=='wit' else rgb(m[6])),40000))
         else: print('geen logo voor',k)
+    for k,q in LET.items():   # losse teksten: posters, luifels, neon
+        if k[:2]=='t:': T.append((k,'t',(*q[:3],rgb(q[3])),14000))
     leeg={int(l.split('|')[0]):l.rstrip('\n').split('|')[1] for l in open(f'{WK}/leeg.txt') if l[0]!='#'}
     for r in J['puien']:
         if r[1]=='-':
