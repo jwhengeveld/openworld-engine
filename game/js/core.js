@@ -3,7 +3,7 @@ import * as T from 'three'; import { G, GEB, TEGEL, clamp, lerp } from './staat.
 export * from './staat.js'; export { patch, COMMON, glsl, Veel, Vrij, eigenTex, eigenWaarde, perDing, variant, verweef } from './mat.js';
 
 // ---- laden met echte voortgang
-const prog = { got: 0, total: 53.9e6 }; export const klaarMetLaden = () => { prog.got = -1e12; }; export let onProgress = () => {}; export const setProgress = f => onProgress = f;
+const prog = { got: 0, total: 61.2e6 }; export const klaarMetLaden = () => { G.geladen = prog.got; prog.got = -1e12; }; export let onProgress = () => {}; export const setProgress = f => onProgress = f;
 async function haal(url) {
   const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
   const rd = r.body.getReader(), parts = []; let n = 0;

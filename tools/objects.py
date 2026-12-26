@@ -12,7 +12,7 @@ def coords(g): c=shapely.centroid(g); return np.stack([shapely.get_x(c),shapely.
 O=luchtfoto(); os.makedirs(OUT,exist_ok=True)
 Image.fromarray(np.array(O)).resize((4096,round(4096*NY/NX)),Image.LANCZOS).save(f'{OUT}/ortho.jpg',quality=74,progressive=True,optimize=True); say('luchtfoto',os.path.getsize(f'{OUT}/ortho.jpg'))
 # --- bomen
-veg=np.where(ndi.binary_dilation(bld>0,iterations=2),0,ndsm).astype('f4'); veg[~np.isnan(deck)]=0; veg[ndi.binary_dilation(ras((g,1) for g in bgt('overigbouwwerk')[1])>0,iterations=2)&(cls!=17)]=0   # luifels en tanks zijn geen bomen
+veg=np.where(ndi.binary_dilation(bld>0,iterations=2),0,ndsm).astype('f4'); veg[~np.isnan(deck)]=0; veg[ndi.binary_dilation(ras((g,1) for g in bgt('overigbouwwerk')[1])>0,iterations=2)&(cls!=17)]=0; veg[ras((shapely.Point(x,y).buffer(r),1) for x,y,r in HOOG)>0]=0   # luifels, tanks, masten en windmolens zijn geen bomen
 _,g=bgt('vegetatieobject_punt'); T=coords(g); r,c=px(*T.T); mx=blokken(lambda a:ndi.maximum_filter(a,9),veg,pad=20); say('boomhoogte'); H=mx[r,c]; new=H<2.2; H=np.where(new,rng.uniform(4.5,7,len(H)),H); H=np.clip(H,3.5,31)
 _o=np.arange(-6,7); _y,_x=[q.ravel() for q in np.meshgrid(_o,_o)]; _k=_y**2+_x**2<=36; _r=np.clip(r[:,None]+_y[_k],0,NY-1); _c=np.clip(c[:,None]+_x[_k],0,NX-1)   # een balkon of galerij naast de boom is geen kruin: een echte kruin vult het rondje van 3 m eromheen
 smal=(H>8)&((np.asarray(veg)[_r,_c]>H[:,None]*.5).mean(1)<.5)&(np.asarray(bld)[_r,_c]>0).any(1); H[smal]=rng.uniform(5.5,8,int(smal.sum())); print('bomen met de hoogte van de flat ernaast',int(smal.sum()),'van',len(H))
@@ -149,7 +149,7 @@ for s,l in seg:
         L=l.length
         if (b-a)*L<.3: continue
         q=shapely.ops.substring(l,a*L,b*L); q=q.simplify(.15); c=shapely.get_coordinates(shapely.segmentize(q,6.0)); 
-        if np.hypot(*c.T).min()>R-15: continue
+        if not binnen(c,-15).any(): continue
         r,cc=px(*c.T); d=deck[r,cc]; isb=[any(x[0]*L-1<=l.project(shapely.Point(*w_))<=x[1]*L+1 for x in br_rng) for w_ in c]; ist=[any(x[0]*L-1<=l.project(shapely.Point(*w_))<=x[1]*L+1 for x in tn_rng) for w_ in c]; z_=np.where((np.array(isb)|(tun[r,cc]>0))&~np.array(ist)&~np.isnan(d),d,land[r,cc])
         if one==-1: c=c[::-1]; z_=z_[::-1]
         edges.append(dict(a=nid(c[0]),b=nid(c[-1]),k=CLR[s['class']],o=1 if one else 0,n=names.index(n),p=np.round(np.column_stack([c,z_]),2).ravel().tolist()))

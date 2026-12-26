@@ -25,7 +25,20 @@ def bgt(name):
     f,w=pickle.load(open(f'{D}/bgt/{name}.pkl','rb'))
     if not f: return [],np.array([],dtype=object)
     g=shapely.from_wkb(w); k=np.nonzero(~shapely.is_missing(g)&binnen(g))[0]
+    if name=='overbruggingsdeel':   # het blok en de middenpijler van de Plofsluis staan in game/js/bakens.js, alleen de weg ernaast blijft
+        q=shapely.Point(*PLOF[:2]); k=np.array([i for i in k if not (g[i].distance(q)<3 and (g[i].area>2500 or f[i].get('type')=='sloof'))])
+    if name in('kunstwerkdeel_vlak','waterdeel'):   # de hefdeuren van de Beatrixsluis bouwt het spel zelf: eronder is het water
+        a,h=(f,g) if name=='kunstwerkdeel_vlak' else pickle.load(open(f'{D}/bgt/kunstwerkdeel_vlak.pkl','rb')); h=h if name=='kunstwerkdeel_vlak' else shapely.from_wkb(h)
+        j=[i for i in range(len(h)) if h[i] is not None and a[i].get('type')=='sluis' and any(math.hypot(h[i].centroid.x-x,h[i].centroid.y-y)<2 for x,y in HEFDEUR)]
+        if name=='kunstwerkdeel_vlak': k=np.setdiff1d(k,j)
+        else: return [f[i] for i in k]+[dict(f[0],type='waterloop',plus_type=None,relatieve_hoogteligging=0) for _ in j],np.concatenate([g[k],[h[i].buffer(1.2,join_style='mitre') for i in j]])
     return [f[i] for i in k],g[k]
+HEFDEUR=[(1667.3,-1643.6),(1640.4,-1635.7),(1733.4,-1419.3),(1706.5,-1411.4)]
+WINDMOLEN=[(2184,-1885),(2323,-1590),(2543,-1155),(2719,-851),(2893,-548),(3324,-374)]
+HOOGMAST=[(-1674,3127),(-1410,3051),(-1146,2975),(-829,2885),(-511,2794),(-193,2703),(100,2619),(419,2529),(736,2438),(1053,2348),(1287,2371),(1553,2399),(1824,2426),(2136,2457),(2479,2487)]
+HOOG=[(x,y,9) for x,y in WINDMOLEN]+[(x,y,15) for x,y in HOOGMAST]+[(x,y,13) for x,y in((778.7,3692.2),(957,3664.5),(801.4,3651.2),(980.3,3623.3))]+[(1719.7+u*.9593,-1415.3-u*.2823,8) for u in range(-36,37,6)]+[(1654+u*.9593,-1639.5-u*.2823,8) for u in range(-36,37,6)]
+PLOF=(2066.65,760.95,39.6)     # Plofsluis: midden en hoek
+EIGENPAND=[(2060.9,767.9),(-222.8,-709.7)]
 CLS=dict(none=0,asphalt=1,brick=2,cycle=3,cyclebrick=4,tiles=5,footasphalt=6,parking=7,grasspave=8,driveway=9,grass=10,shrub=11,forest=12,yard=13,plaza=14,paved=15,sand=16,water=17,building=18,track=19,platform=20,stairs=21,sport=22,bank=23)
 ROAD={1,2,3,4,7,8,9}
 OFFS=np.zeros(32); 

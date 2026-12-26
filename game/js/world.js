@@ -30,7 +30,7 @@ function materialen(uni) {
  else if(c==25){ lay(11.,vec2(p.x,p.y)/1.2,a,n,r); a=a/.23*tint*.6; a*=mix(vec3(.45,.6,.35),vec3(1.),smoothstep(-.6,.5,vW.y-.2)); }
  else if(c==27){ lay(8.,p/2.4,a,n,r); a=a/.23*tint*.85; a*=.72+.4*fbm(vec2(p.x*.8,p.y*.25)); }
  else if(c==28){ lay(9.,p/1.5,a,n,r); a=mix(a,a/.17*tint,.62)*.86; a*=.78+.36*fbm(vec2(p.x*.7,p.y*.3)); }
- else if(c==29){ n=vec3(0.,0.,1.); r=.40+.2*fbm(p*3.); a=tint*(.90+.12*vn(p*1.7)); a*=.84+.22*fbm(vec2(p.x*3.1,p.y*.22)); float nd=abs(fract(p.x/1.25)-.5)*1.25; if(abs(vGN.y)<.5)a*=1.-.35*smoothstep(.012,.0,nd); }
+ else if(c==29){ n=vec3(0.,0.,1.); r=.40+.2*fbm(p*3.); a=tint*(.90+.12*vn(p*1.7)); a*=.84+.22*fbm(vec2(p.x*3.1,p.y*.22)); float nd=abs(fract(p.x/1.25)-.5)*1.25; if(abs(vGN.y)<.5)a*=1.-.35*smoothstep(.012,.0,nd); float dw=step(1.3,tint.r/max(tint.b,.002)); if(dw>.5&&abs(vGN.y)<.5){ float dwW=fract(p.x/1.2)*4.,dwH=clamp(dwW,0.,1.)-clamp(dwW-2.,0.,1.),dwS=step(dwW,1.)-step(2.,dwW)*step(dwW,3.); n=normalize(vec3(dwS*.95,0.,1.)); a*=mix(.62,1.05,dwH); a=mix(a,vec3(.16,.075,.035),.55*smoothstep(.45,.72,fbm(vec2(p.x*1.6,p.y*.5)))); a*=mix(vec3(.45,.55,.35),vec3(1.),smoothstep(-.3,.9,vW.y)); r=.72; } }
  else if(c==30){ float pl=p.x/.145,pf=fract(pl); lay(11.,vec2(p.y,p.x)/1.2,a,n,r); a=a/.23*tint*.72; a*=.82+.36*h21(vec2(floor(pl),7.)); a*=1.-.7*smoothstep(.055,.0,min(pf,1.-pf)); }
  else if(c==31){ lay(13.,p/2.2,a,n,r); a=a/max(lum(a),.02)*mix(vec3(lum(tint)),tint,.55)*(.55+lum(a)*1.6)*.62; a*=.82+.3*fbm(vW.xz*.3); }
  else { lay(lyr,(c==1||c==3||c==6||c==15?p:q)/sc,a,n,r); // verharding: echte kleur uit de luchtfoto, mediaan per vlak

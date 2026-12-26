@@ -132,7 +132,7 @@ def markings():
         for s in S:
             if s['subtype']!='road': continue
             g=to_local(shapely.from_wkb(s['geometry']))
-            if g.distance(shapely.Point(0,0))>R: continue
+            if not binnen(g): continue
             f=[x for x in (s.get('road_flags') or [])]; fl=set(sum([list(x['values'] or []) for x in f],[])); isb='is_bridge' in fl
             one_=any((a.get('access_type')=='denied' and (a.get('when') or {}).get('heading')) for a in (s.get('access_restrictions') or []))
             if (lvl>0)!=isb: 
@@ -159,7 +159,7 @@ def markings():
         t=dict(x.get('source_tags') or []); 
         if not('zebra' in str(t) or t.get('crossing') in('marked','uncontrolled')): continue
         p=to_local(shapely.from_wkb(x['geometry'])); 
-        if p.distance(shapely.Point(0,0))>R: continue
+        if not binnen(p): continue
         l=rl[tr.nearest(p)]; s=shapely.line_locate_point(l,p); a,b=shapely.get_coordinates(shapely.line_interpolate_point(l,[max(0,s-1),min(l.length,s+1)])); d=b-a
         if np.hypot(*d)<.1: continue
         d/=np.hypot(*d); n=np.array([-d[1],d[0]]); c=np.array([p.x,p.y]); nz+=1
