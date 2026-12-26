@@ -66,10 +66,10 @@ export const inKelder = (x, z, y) => y < 1.7 && x > -192.1 && x < -175.5 && z > 
 export function plafond(x, z, y = 3) {
   if (!CP(x, z)) return null; if (inKelder(x, z, y) && !(x > -186.15 && x < -182.55 && z > -119.7 && z < -114)) return 2.42;
   if (y < 6) { const F = vloeren(x, z); if (F) for (const p of F) if (p.h > 7 && !p.sl) { const dx = x - p.x, dz = z - p.z; if (Math.abs(dx * p.c + dz * p.s) < p.l && Math.abs(-dx * p.s + dz * p.c) < p.w) return p.h - .48; } }
-  const r = Math.hypot(x + 184.6, z + 103.5); if (r < 25.4 && z < -101.2) return y > 6 ? BG + 7.9 : BG + (z > -106 ? lerp(9.5, 5.2, (z + 106) / 4.8) : 9.5);
+  const r = Math.hypot(x + 184.6, z + 103.5); if (r < 25.4 && z < -101.2 || y > 6 && x > -196.6 && x < -172.2 && z > -131.1 && z < -116) return y > 6 ? BG + 7.9 : BG + (z > -106 ? lerp(9.5, 5.2, (z + 106) / 4.8) : 9.5);
   if (z > -113 && z < -100.2 && x > -318 && x < -66.4) { for (const [a, b, m, w, v, st] of GEWELF) if (x >= a && x < b) { const q = Math.abs(z - m); return BG + (q > w ? 3.86 : q > v ? lerp(5.55, 3.86, (q - v) / (w - v)) : 5.65 + st * Math.sqrt(1 - (q / v) ** 2)); } return BG + 3.86; }
   if (x > -188 && x < -178 && z < -118) { if (z < -186) return z > -194.4 ? BG + 3.75 : null; const q = Math.min(x + 187.42, -181.08 - x); return BG + (z < -157 ? 4.06 : z < -142 ? (q < .55 ? lerp(3.86, 5.55, clamp(q / .55, 0, 1)) : 8.8) : 3.92); }
-  if (x > -190.6 && x < -177.8 && z >= -101.4 && z < -80) return BG + 4.1; if (x > -291.9 && x < -276.6 && z >= -100.4 && z < -75.5) return BG + 3.82; return null; }
+  if (x > -190.6 && x < -177.8 && z >= -101.4 && z < -80) return BG + 4.1; if (x > (z < -97.8 ? -294.6 : -291.9) && x < -276.6 && z >= -100.4 && z < -75.5) return BG + 3.82; return null; }
 /** staat dit punt droog: onder het dak van Cityplaza of onder een brug? */
 export const overdekt = (x, z, y = 3) => { if (CP(x, z)) { const p = plafond(x, z, y - .1); return p !== null && y < p + 6; } const d = deck(x, z); return d !== null && d > y + 2.2; };
 
