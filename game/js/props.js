@@ -3,19 +3,40 @@ import * as T from 'three'; import { G, U, patch, Hash, hash2, cls, terrain, ple
 export const poles = new Hash(10);
 export async function buildProps(scene, W) {
   const put = (n, g, o) => new Scatter(scene, g, plekken(n), o), pole = (n, r) => elk(n, (x, y, z) => poles.add({ x, z, y, r }));
-  // lantaarn (6 m, uithouder richting de weg = +x)
-  let b = new GB().col([.30, .32, .33]).mat(.5, .4); b.at(0, .55, 0).cyl(.075, .085, 1.1, 10); b.at(0, 3.4, 0).cyl(.04, .062, 4.7, 8); b.bar(0, 5.6, 0, .28, 5.86, 0, .028, 6).bar(.28, 5.86, 0, .75, 5.9, 0, .028, 6); b.col([.16, .17, .18]).mat(.45, .5); b.at(.98, 5.90, 0, 0, 0, .04).box(.62, .075, .22); b.col([1, .80, .52]).mat(.3, 0, 1); b.at(1., 5.856, 0, 0, 0, .04).box(.44, .012, .16); put('lamp', b.build(), { R: 260, cap: 700 }); pole('lamp', .1);
-  b = new GB().col([.10, .10, .11]).mat(.6, .2); b.at(0, .45, 0).cyl(.055, .06, .9, 10); b.col([.75, .74, .70]).mat(.5); b.at(0, .74, 0).cyl(.061, .061, .1, 10); b.col([.45, .03, .02]); b.at(0, .84, 0).cyl(.061, .061, .06, 10); put('paaltje', b.build(), { R: 110, cap: 350 }); pole('paaltje', .08);
+  // lantaarns op de echte BGT-plekken, per buurt en wegtype: Nieuwegeins bordeauxrood, woonerf-paddenstoel, antraciet en historische sierlantaarn (Vreeswijk/Jutphaas)
+  const mast = (kleur, h = 5.9, u = .75) => { const g = new GB().col(kleur).mat(.46, .35); g.at(0, .55, 0).cyl(.075, .086, 1.1, 10); g.at(0, 1.1 + (h - 1.3) / 2, 0).cyl(.04, .062, h - 1.3, 8); g.bar(0, h - .32, 0, u * .38, h - .05, 0, .028, 6).bar(u * .38, h - .05, 0, u, h, 0, .026, 6); g.col([.14, .15, .16]).mat(.42, .5); g.at(u + .23, h, 0, 0, 0, .04).box(.60, .072, .22); g.col([1, .82, .54]).mat(.3, 0, 1); g.at(u + .25, h - .042, 0, 0, 0, .04).box(.44, .012, .16); return g.build(); };
+  const erfMast = () => { const g = new GB().col([.185, .026, .032]).mat(.48, .3); g.at(0, 1.85, 0).cyl(.042, .062, 3.7, 9); g.col([.18, .17, .16]).mat(.45, .4).at(0, 3.86, 0).cyl(.10, .34, .18, 14); g.col([1, .80, .50]).mat(.25, 0, 1).at(0, 3.73, 0).cyl(.18, .14, .12, 12); return g.build(); };
+  const sierMast = () => { const g = new GB().col([.020, .052, .032]).mat(.45, .45); g.at(0, .38, 0).cyl(.09, .12, .76, 10); g.at(0, 2.15, 0).cyl(.045, .072, 2.9, 10); g.at(0, .78, 0).cyl(.11, .09, .09, 10).at(0, 3.62, 0).cyl(.09, .05, .12, 10); g.col([1, .80, .48]).mat(.2, 0, 1).at(0, 3.92, 0).cyl(.17, .12, .38, 6); g.col([.020, .052, .032]).mat(.42, .5).at(0, 4.22, 0).cyl(.03, .26, .24, 6).at(0, 4.38, 0).cyl(.015, .03, .12, 6); return g.build(); };
+  const Lrood = [], Lerf = [], Lgrijs = [], Lsier = [];
+  elk('lamp', (x, y, z, h, i) => {
+    const p = [x, y, z, h, 1], c = cls(x, z);
+    const inVreeswijk = x > 480 && x < 860 && z > 2240 && z < 2760 && c !== 1;
+    const inJutphaas = x > 540 && x < 820 && z > -1360 && z < -1050 && c !== 1;
+    const inZuilenstein = x > -120 && x < 520 && z > -1860 && z < -1180 && c !== 1;
+    const inKlooster = x > 1520 && z > 200;
+    const inMuntPlein = Math.hypot(x + 545, z + 1505) < 165;
+    const isErfZone = (x < -140 && z > 220 && z < 1550) || (x > 80 && x < 1200 && z > 620 && z < 1850) || (x < 460 && z > 1550 && z < 2700);
+    if (inVreeswijk || inJutphaas) Lsier.push(p);
+    else if (isErfZone && (c === 2 || c === 5 || c === 7 || c === 14) && hash2(i, 13) < .58) Lerf.push(p);
+    else if (inZuilenstein || inMuntPlein || (inKlooster && hash2(i, 17) < .78) || (c !== 1 && hash2(i, 23) < .24)) Lgrijs.push(p);
+    else Lrood.push(p);
+  });
+  new Scatter(scene, mast([.185, .026, .032], 6.0, .78), Lrood, { R: 260, cap: 520 });
+  new Scatter(scene, mast([.048, .052, .058], 5.8, .66), Lgrijs, { R: 240, cap: 260 });
+  new Scatter(scene, erfMast(), Lerf, { R: 180, cap: 200 });
+  new Scatter(scene, sierMast(), Lsier, { R: 170, cap: 110 });
+  pole('lamp', .1);
+  let b = new GB().col([.10, .10, .11]).mat(.6, .2); b.at(0, .45, 0).cyl(.055, .06, .9, 10); b.col([.75, .74, .70]).mat(.5); b.at(0, .74, 0).cyl(.061, .061, .1, 10); b.col([.45, .03, .02]); b.at(0, .84, 0).cyl(.061, .061, .06, 10); put('paaltje', b.build(), { R: 110, cap: 350 }); pole('paaltje', .08);
   b = new GB().col([.62, .63, .64]).mat(.4, .5); b.at(0, 4, 0).cyl(.03, .055, 8, 8); put('vlag', b.build(), { R: 250, cap: 70 });
   b = new GB().col([.30, .31, .32]).mat(.45, .5); b.at(0, 1.75, 0).cyl(.055, .065, 3.5, 12); b.at(0, .12, 0).cyl(.12, .13, .24, 12); b.col([.70, .70, .68]).mat(.5); b.at(.02, 2.95, 0).box(.012, 1.16, .54); b.col([.012, .012, .013]).mat(.6); b.at(.03, 2.95, 0).box(.012, 1.10, .48); b.at(.10, 2.95, 0).box(.15, .94, .30); for (const y of [3.22, 2.95, 2.68]) { b.col([.015, .015, .016]).mat(.5); b.at(.27, y, 0, 0, 0, Math.PI / 2 - .12).add(new T.CylinderGeometry(.125, .125, .22, 18, 1, true, -.4 - Math.PI / 2 - Math.PI / 2, Math.PI + .8)); } [[[.10, .008, .006], 3.22], [[.10, .055, .004], 2.95], [[.006, .07, .025], 2.68]].forEach(([c, y]) => { b.col(c).mat(.18, 0, 0); b.at(.178, y, 0, 0, 0, -Math.PI / 2).cyl(.112, .112, .012, 20); }); b.col([.75, .52, .02]).mat(.4); b.at(.08, 1.08, 0).box(.07, .17, .10); b.col([.02, .02, .02]); b.at(.12, 1.08, 0, 0, 0, Math.PI / 2).cyl(.028, .028, .012, 12); put('verkeerslicht', b.build(), { R: 200, cap: 90 }); pole('verkeerslicht', .1);
   // bank
   b = new GB().col([.16, .10, .06]).mat(.75); for (let k = 0; k < 4; k++) b.at(-.18 + k * .12, .46, 0).box(.10, .035, 1.75); for (let k = 0; k < 3; k++) b.at(-.27 - k * .025, .60 + k * .12, 0, 0, 0, .2).box(.03, .10, 1.75); b.col([.05, .05, .055]).mat(.5, .4); for (const z of [-.7, .7]) { b.at(-.02, .23, z).box(.42, .05, .05); b.at(.14, .23, z).box(.05, .46, .05); b.at(-.24, .42, z, 0, 0, .2).box(.045, .9, .05); } put('bank', b.build(), { R: 130, cap: 110 });
   // abri
   b = new GB().col([.12, .13, .14]).mat(.35, .6); b.at(0, 2.45, 0).box(1.6, .10, 4.1); for (const [x, z] of [[-.7, -1.95], [-.7, 1.95], [-.7, 0], [.65, -1.95], [.65, 1.95]]) b.at(x, 1.2, z).box(.06, 2.4, .06); b.col([.035, .05, .055]).mat(.04, .1); b.at(-.7, 1.25, 0).box(.012, 2., 3.8); b.at(0, 1.25, -1.95).box(1.25, 2., .012); b.col([.75, .75, .72]).mat(.3, 0, 3); b.at(0, 1.3, 1.95).box(1.2, 1.75, .11); b.col([.22, .16, .1]).mat(.7); b.at(-.45, .48, -.2).box(.35, .05, 2.4); put('abri', b.build(), { R: 220, cap: 40 });
-  b = new GB().col([.10, .13, .10]).mat(.55, .2); b.at(0, .5, 0).cyl(.21, .19, .85, 14); b.col([.04, .04, .04]); b.at(0, .97, 0).cyl(.12, .22, .10, 14); put('prullenbak', b.build(), { R: 110, cap: 60 }); pole('prullenbak', .22);
+  b = new GB().col([1, 1, 1]).mat(.5, .2); b.at(0, .5, 0).cyl(.21, .19, .86, 14); b.col([.04, .04, .045]).mat(.5, .3); b.at(0, .97, 0).cyl(.13, .22, .11, 14); { const L = []; elk('prullenbak', (x, y, z, h, i) => { const wc = Math.hypot(x + 545, z + 1505) < 220 || Math.hypot(x + 150, z + 2845) < 220 || Math.hypot(x, z - 2450) < 220 || Math.hypot(x + 150, z + 90) < 260; L.push([x, y, z, h, 1, wc || hash2(i, 31) < .35 ? [.24, .016, .065] : [.09, .13, .10]]); }); new Scatter(scene, b.build(), L, { R: 115, cap: 70, kleur: true }); } pole('prullenbak', .22);
   b = new GB().col([.62, .24, .02]).mat(.4); b.at(0, .8, 0).box(.5, 1.05, .9); b.col([.05, .05, .05]); b.at(0, .15, 0).box(.4, .3, .7); b.at(.255, 1.1, 0).box(.01, .06, .5); put('brievenbus', b.build(), { R: 160, cap: 12 });
   b = new GB().col([.20, .24, .22]).mat(.6, .1); b.at(0, .55, 0).box(.35, 1.1, .8); b.col([.15, .18, .16]); b.at(0, 1.13, 0).box(.42, .06, .88); put('kast', b.build(), { R: 120, cap: 90 }); pole('kast', .4);
-  b = new GB().col([.09, .11, .12]).mat(.6, .2); b.at(0, .75, 0).box(1.4, 1.5, 1.4); b.col([.25, .27, .28]).mat(.4, .5); b.at(0, 1.55, 0).cyl(.35, .45, .35, 14); put('container', b.build(), { R: 160, cap: 30 }); pole('container', .8);
+  b = new GB().col([.11, .12, .13]).mat(.55, .35); b.at(0, .04, 0).box(1.55, .08, 1.55); b.col([.08, .09, .10]).mat(.45, .4); b.at(0, .62, 0).rbox(.72, 1.12, .68, .05); b.col([.52, .54, .55]).mat(.32, .75); b.at(.34, .82, 0, 0, 0, -.18).rbox(.12, .36, .46, .03); b.col([.04, .28, .08]).mat(.4); b.at(0, 1.19, 0).box(.68, .05, .64); put('container', b.build(), { R: 160, cap: 40 }); pole('container', .8);
   b = new GB().col([.28, .30, .30]).mat(.5, .5); b.at(0, 3.6, 0).cyl(.09, .14, 7.2, 10); b.bar(0, 6.4, 0, 3., 6.6, 0, .035, 6).bar(0, 7., 0, 3., 6.6, 0, .02, 5); b.col([.25, .10, .06]).mat(.4); b.at(.3, 6.43, 0, 0, 0, 1.5).cyl(.06, .06, .25, 8); put('mast', b.build(), { R: 420, cap: 104 }); pole('mast', .15);
   // speeltoestel en kunst
   b = new GB().col([.45, .04, .03]).mat(.45); for (const [x, z] of [[-1.2, -.6], [-1.2, .6], [1.2, -.6], [1.2, .6]]) b.bar(x, 0, z, x * .95, 2.1, z * .1, .045, 8); b.bar(-1.15, 2.1, 0, 1.15, 2.1, 0, .05, 8); b.col([.5, .5, .5]).mat(.4, .8); for (const x of [-.8, -.4, .4, .8]) b.bar(x, 2.1, 0, x, .55, 0, .01, 4); b.col([.03, .03, .03]).mat(.8); b.at(-.6, .53, 0).box(.45, .04, .2); b.at(.6, .53, 0).box(.45, .04, .2); { const L = []; elk('speel', (x, y, z, h, i) => { if (i % 3 === 0) L.push([x, y, z, h, 1]); }); new Scatter(scene, b.build(), L, { R: 160, cap: 60 }); }
