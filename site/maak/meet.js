@@ -21,3 +21,11 @@ window.meet = async (W, H) => {
 };
 /** zet een van de metingen op een los vel op de plek van het speldoek, zodat de testbrowser hem als beeld bewaart; zonder naam: opruimen */
 window.toonMeet = k => { document.getElementById('meetvel')?.remove(); const c0 = window.C0 ||= document.getElementById('c'); if (!k) { c0.id = 'c'; delete window.MEET; return 0; } const { W, H } = MEET, c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d', { colorSpace: 'srgb' }).putImageData(new ImageData(MEET[k], W, H), 0, 0); c0.id = 'speldoek'; c.id = 'c'; c.style.display = 'none'; const h = document.createElement('div'); h.id = 'meetvel'; h.append(c); document.body.append(h); return 1; };
+/** zet de sneltram het dichtst bij (x,z) en geeft [x, z, richting] van de voorste bak; daarna blijft hij daar in beeld */
+window.tramBij = async (x, z) => {
+  const m = await import(new URL('js/tram.js', document.baseURI).href), al = new Set(); let b = null;
+  for (const t of NG.trams) { if (al.has(t.k)) continue; al.add(t.k); const s0 = t.s; for (let s = 60; s < t.L - 10; s += 6) { t.s = s; m.updateTrams(0, NG.pl); const q = t.m[0], d = Math.hypot(q.x - x, q.z - z); if (!b || d < b.d) b = { d, t, s }; } t.s = s0; }
+  b.t.s = b.s; b.t.dwell = 0; m.updateTrams(0, NG.pl); const q = b.t.m[0]; return [q.x, q.z, q.h];
+};
+/** camera voor de tram: a meter vooruit, b meter opzij, h hoog, om u uur */
+window.tramBeeld = async (x, z, a, b, h, u) => { const [tx, tz, r] = await tramBij(x, z), c = Math.cos(r), s = -Math.sin(r); return v(tx + c * a - s * b, tz + s * a + c * b, h, tx - c * 7, tz - s * 7, 2.6, u); };

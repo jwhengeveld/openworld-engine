@@ -1,0 +1,26 @@
+{
+  "uitleg": "Alle spelbeelden van de startpagina: camerapunt, onderschrift en volgorde. Opnieuw maken in twee regels: zie de kop van site/maak/beelden.py. Een stap is javascript in het spel (NG): v(x, z, hoogte, naar x, naar z, op hoogte, uur) voor een vrije camera, k(stand, x, z, uur) voor bovenaf en miniatuur. Een beeld met een onderschrift komt vanzelf in het filmblok; de tekst na alt is voor wie het beeld niet ziet.",
+  "zoek": "q=hoog&gl",
+  "begin": "NG.setView('3d', 1); NG.setSeason('zomer', 1); NG.setWeather('helder', 1); NG.G.wet = 0;",
+  "beelden": [
+    { "naam": "opening", "maat": [1920, 1200], "rondes": 8, "tekening": true, "stap": "v(-560, -210, 105, -60, -50, 95, 19.4)" },
+    { "naam": "tram", "maat": [1920, 1080], "rondes": 8, "seconden": 0.1, "stap": "tramBeeld(-372, -95, 12, -4, 1.6, 18.6)",
+      "nl": { "onder": "De sneltram. Loop naar voren en je rijdt zelf.", "alt": "De sneltram rijdt tussen de flats door" },
+      "en": { "onder": "The tram. Walk to the front and you drive it yourself.", "alt": "The tram running between the apartment blocks" } },
+    { "naam": "koepelhal", "maat": [1920, 1080], "rondes": 8, "stap": "v(-184.6, -122.5, 6.2, -184.6, -98, 6.4, 13)",
+      "nl": { "onder": "De koepelhal van Cityplaza. De winkels kun je in.", "alt": "De koepelhal van Cityplaza met winkels, planten en bezoekers" },
+      "en": { "onder": "The domed hall of Cityplaza. You can walk into the shops.", "alt": "The domed hall of Cityplaza with shops, plants and visitors" } },
+    { "naam": "herfst", "maat": [1920, 1080], "rondes": 8, "stap": "(NG.setSeason('herfst', 1), v(30, -1572, 1.7, 75, -1590, 3, 17.2))",
+      "nl": { "onder": "De Bazuinlaan in de herfst. Het seizoen kies je zelf.", "alt": "Rijtjeshuizen aan de Bazuinlaan met herfstbomen" },
+      "en": { "onder": "The Bazuinlaan in autumn. You choose the season.", "alt": "Terraced houses on the Bazuinlaan with autumn trees" } },
+    { "naam": "winter", "maat": [1920, 1080], "rondes": 8, "stap": "(NG.setSeason('winter', 1), v(-560, -210, 105, -60, -50, 95, 16.2))",
+      "nl": { "onder": "Een winteravond boven het centrum.", "alt": "Het centrum van Nieuwegein in de sneeuw, vlak na zonsondergang" },
+      "en": { "onder": "A winter evening above the centre.", "alt": "The centre of Nieuwegein in the snow, just after sunset" } },
+    { "naam": "bovenaf", "maat": [1920, 1080], "rondes": 8, "stap": "(NG.setSeason('zomer', 1), k('top', -158, -50, 15))",
+      "nl": { "onder": "De Markt van bovenaf. Dat is toets 2.", "alt": "De Markt met volle terrassen, van bovenaf gezien" },
+      "en": { "onder": "The market square from above. That is key 2.", "alt": "The market square with full terraces, seen from above" } },
+    { "naam": "miniatuur", "maat": [1920, 1080], "rondes": 8, "stap": "k('iso', -158, -50, 15)",
+      "nl": { "onder": "Dezelfde Markt als miniatuur. Dat is toets 3.", "alt": "De Markt als miniatuur, schuin van boven" },
+      "en": { "onder": "The same square as a miniature. That is key 3.", "alt": "The market square as a miniature, seen at an angle" } }
+  ]
+}
