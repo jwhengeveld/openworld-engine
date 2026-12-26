@@ -1,6 +1,6 @@
 # Nieuwegein, open wereld
 
-Een open-worldspel in de browser over Nieuwegein op ware grootte, in een straal van 2,4 kilometer rond het stadhuis. Binnen dat gebied liggen het centrum, de buurt rond de Bazuinlaan, Batau, Jutphaas, Fokkesteeg, Doorslag en Vreeswijk. Je kunt er lopen, fietsen, autorijden, met de tram mee en de tram zelf besturen.
+Een open-worldspel in de browser over heel Nieuwegein op ware grootte, van de Galecopperbrug tot de Lek en van de A2 tot de A27. Alle wijken, de bedrijventerreinen, de kanalen en het buitengebied binnen de gemeentegrens zitten erin. Je kunt er lopen, fietsen, autorijden, met de tram mee en de tram zelf besturen.
 
 ## Spelen
 
@@ -18,7 +18,9 @@ Het spel bestaat uit gewone bestanden. Je zet het online door de map `game` op e
 - Seizoenen, weer, dag en nacht.
 - Verkeer, bussen, vrachtwagens, hulpdiensten, fietsers, voorbijgangers, dieren en boten.
 - Tramlijn 20 en 21 met alle haltes, als passagier of als bestuurder. Op het eindpunt Nieuwegein-Zuid maakt de tram kop.
-- De stad wordt onderweg geladen in vakken van 250 meter; in de verte staat een vereenvoudigde versie.
+- De stad wordt onderweg geladen in vakken van 250 meter; in de verte staat een vereenvoudigde versie. Voorbij de gemeentegrens keert het spel je om.
+- Bakens op hun echte plek: de Galecopperbrug, de boogbruggen over het Amsterdam-Rijnkanaal, de windmolens van Het Klooster, de hoogspanningslijn, de Oudegeinse molen en de Gerbrandytoren in IJsselstein.
+- Het spel past zich aan de computer aan: gaat het te traag, dan worden verre schaduwen, spiegelingen en de beeldschaal stap voor stap zuiniger.
 - Winkels om in te lopen, een markt, opdrachten en veel grappen om zelf te vinden.
 - Spiegelende ruiten, autolak, plassen en water: de omgeving wordt tijdens het spelen in een kubus getekend.
 
@@ -42,7 +44,7 @@ Naar beste inzicht ingevuld: gevels en ramen, wat er op borden staat, auto's, me
 
 ## Bronnen en licenties
 
-- Kadaster en PDOK: BGT, BAG, 3D Basisvoorziening. Het Waterschapshuis: AHN.
+- Kadaster en PDOK: BGT, BAG, 3D Basisvoorziening, gemeentegrens (Bestuurlijke gebieden). Het Waterschapshuis: AHN.
 - Luchtfoto: Beeldmateriaal Nederland via PDOK, CC BY 4.0.
 - © OpenStreetMap-bijdragers, ODbL, via Overture Maps Foundation.
 - Voertuigen en bomen: bewerkt naar modellen van CARLA, CC BY 4.0, CARLA-team.

@@ -63,3 +63,4 @@ export function buildBakens(scene) { const m = propMat(), zet = (g, naam) => { c
 const tk2 = (x, z) => tk(Math.floor(x / 250), Math.floor(-z / 250));
 export function updateBakens(dt) { const w = U.uWind.value; for (const r of rotors) r.w.rotation.x -= dt * r.v * (.55 + .8 * w); const n = G.night || 0; if (rood) { const s = rood.material.uniforms.sterk; s.value = n * 3.2; rood.visible = n > .02; } if (kerst) { const s = season.name === 'winter' ? n : 0; kerstAan = s; kerst.material.uniforms.sterk.value = s * 4.2; kerst.visible = s > .02; } }
 /** ziet de speler de grootste kerstboom ter wereld? */ export const kerstboomAan = () => kerstAan > .5;
+/** voor de proefpagina */ export const vormen = { torenGeo, gondelGeo, wiekGeo, mastGeo, galecop, boog, toren, BOOG };
