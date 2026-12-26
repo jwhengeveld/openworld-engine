@@ -35,7 +35,7 @@ vec3 halLicht(vec3 w,vec3 n){ float y=w.y-2.75; vec3 la=uHal.rgb,dg=uAmb*uHal.w;
 float wolk(vec3 w){ return 1.-uShade*smoothstep(.50,.64,fbm(w.xz*.0045-vec2(uTime*.011,uTime*.006))); }
 `;
 // doorkijkgat: wat tussen de camera en de speler staat, lost op
-const CUT = 'if(uCut>.01&&vW.y>uCutY){ vec3 ca=uPlayer+vec3(0.,1.,0.),cd=normalize(cameraPosition-ca),cw=vW-ca; float ct=dot(cw,cd),cr=length(cw-cd*ct); if(ct>0.&&cr<uCut&&rooster(gl_FragCoord.xy)>smoothstep(uCut*.80,uCut,cr))discard; }';
+const CUT = 'if(uCut>.01&&vW.y>uCutY){ vec3 ca=uPlayer+vec3(0.,1.,0.),cd=normalize(cameraPosition-ca),cw=vW-ca; float ct=dot(cw,cd),cr=length(cw-cd*ct); if(ct>0.&&cr<uCut&&rooster(gl_FragCoord.xy)>smoothstep(uCut*.91,uCut,cr))discard; }';
 const SNOW = k => `if(uSnow>.01){ vec3 nw=normalize((vec4(normal,0.)*viewMatrix).xyz); float sk=(${k})*uSnow*smoothstep(.45,.80,nw.y+(vn(vW.xz*3.1)-.5)*.3); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.78,.84)*(.92+.12*vn(vW.xz*1.3)),sk); roughnessFactor=mix(roughnessFactor,.82,sk); }`;
 
 // ---- gedeelde omgeving: de algemene functies bestaan een keer
