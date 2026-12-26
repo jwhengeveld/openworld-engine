@@ -10,7 +10,7 @@ export const PLACES = [
   ['ziekenhuis', 'St. Antonius Ziekenhuis', -190, 235, 60, 'Een van de grootste gebouwen op deze kaart. De oudste delen zijn van 1982, de nieuwste van na 2020.'],
   ['oudegein', 'Huis Oudegein', 143, 660, 42, 'Landhuis in het park, bouwjaar 1875 volgens de BAG. De naam herinnert aan het stadje Geyn, dat in 1295 stadsrechten kreeg en in 1333 werd verwoest.'],
   ['warsenhoeck', 'Museum Warsenhoeck', -150, 588, 36, 'Een boerderij uit 1650 volgens de BAG, en daarmee een van de oudste panden op deze kaart.'],
-  ['molen', 'Poldermolen Oudegein', -222, 728, 36, 'De poldermolen staat in de BAG met bouwjaar 1667. Ruim veertien meter hoog, zonder de wieken mee te tellen.'],
+  ['molen', 'Oudegeinse molen', -228, 716, 36, 'Een wipwatermolen uit 1667 volgens de BAG. Het groene huis draait met de staart naar de wind, het scheprad maalde het water uit de polder.'],
   ['sluis', 'Sluis Van der Steen', -407, 523, 36, 'Sluis in de Doorslag, het water dat dwars door de stad loopt.'],
   ['batavier', 'De Batavier', 391, -580, 40, 'Voormalige stoomkorenmolen aan het water. De delen van het pand zijn van 1603, 1917 en 1991.'],
   ['emmaus', 'Emmaüskerk', -361, 122, 34, 'Kerk uit 1980, vlak bij de tramhalte.'],
@@ -28,6 +28,16 @@ export const PLACES = [
   ['vreeswijk', 'Vreeswijk', 547, 2239, 60, 'Het oude schippersdorp aan de Lek. Vreeswijk en Jutphaas werden in 1971 samen Nieuwegein.'],
   ['museumwerf', 'Museumwerf Vreeswijk', 893, 2157, 48, 'Een werf waar oude binnenvaartschepen liggen en worden opgeknapt.'],
   ['beatrix', 'Prinses Beatrixsluis', 1869, 1450, 110, 'De grote schutsluis tussen de Lek en het Lekkanaal. Sinds 2019 zijn er drie kolken.'],
+  ['oudesluis', 'Oude Sluis Vreeswijk', 758, 2560, 42, 'Hier lagen schippers te wachten op hun beurt. Nu wacht iedereen op het terras op zijn bestelling.'],
+  ['koninginnensluis', 'Koninginnensluis', 560, 2347, 46, 'De sluis tussen het Merwedekanaal en de Lek, vlak naast het oude dorp.'],
+  ['dorpskerkvreeswijk', 'Dorpskerk Vreeswijk', 631, 2665, 32, 'De kerk van het schippersdorp, volgens de BAG uit 1682.'],
+  ['lek', 'Lekboulevard', 125, 2712, 55, 'Hier houdt Nieuwegein op en begint de Lek. Aan de overkant ligt Vianen.'],
+  ['hoogzandveld', 'Winkelcentrum Hoogzandveld', 0, 2468, 45, 'Buurtwinkels uit 1977 volgens de BAG. Hoog is het niet, zand ligt er ook niet.'],
+  ['galecop', 'Winkelcentrum Galecop', -200, -2852, 48, 'Uit 1997 volgens de BAG. De straten eromheen zijn genoemd naar politici: Thorbecke, Kuyper, Colijn, Schermerhorn en Gerbrandy.'],
+  ['galecopperbrug', 'Galecopperbrug', 865, -3590, 120, 'De tuibrug van de A12 over het Amsterdam-Rijnkanaal. De vier pylonen steken zo’n dertig meter boven de weg uit.'],
+  ['batterijen', 'Fort De Batterijen', 2159, -1160, 65, 'Verdedigingswerk van de Nieuwe Hollandse Waterlinie, aan de overkant van het kanaal bij de Plofsluis.'],
+  ['downunder', 'Down Under', 2714, -2345, 75, 'Strand en waterskibaan aan de Laagravense plas. Australië in het klein, zonder krokodillen.'],
+  ['windmolens', 'Windmolens bij het Klooster', 2543, 1175, 150, 'Torens van ruim honderd meter met wieken van vierenveertig meter. Zo weet je in heel Nieuwegein waar de wind vandaan komt.'],
   ['zuid', 'Eindpunt Nieuwegein-Zuid', 100, 2372, 45, 'Verder gaat lijn 20 niet. De tram maakt hier kop en rijdt terug naar Utrecht. Jij mag voorin zitten.']];
 const KEY = 'nieuwegein', LEEG = () => ({ found: [], art: [], euro: 0, jobs: 0, best: 0, best2: 0, km: 0, fiets: 0, haltes: 0, perfect: 0, trams: 0, eggs: [], gold: [] }), sv = LEEG(); try { const o = localStorage.getItem(KEY); Object.assign(sv, JSON.parse(o || localStorage.getItem('nieuwegein-1km') || '{}')); if (!o) sv.art = []; } catch {} export const S = sv; G.stats = sv; let dirty = 0; export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(sv)); } catch {} };
 export const reset = () => { Object.assign(sv, LEEG()); save(); };

@@ -19,7 +19,7 @@ def cell(a):
             if q.get('eind_registratie') is None and q.get('status') in(None,'bestaand'): out[x['id']]=({k:q[k] for k in KEEP if q.get(k) not in(None,'')},json.dumps(x['geometry']))
         u=next((l['href'] for l in j['links'] if l['rel']=='next'),None); p=None
     ks=list(out); g=to_local(shapely.from_geojson([out[k][1] for k in ks])) if ks else np.array([],dtype=object); return {k:(out[k][0],w) for k,w in zip(ks,shapely.to_wkb(g))}
-INV=Transformer.from_crs(28992,4326,always_xy=True); e=np.array([-HALF-10,HALF+10]); X_,Y_=np.meshgrid(e,e); lo,la=INV.transform((X_+CX).ravel(),(Y_+CY).ravel()); W_,E_,S_,N_=min(lo),max(lo),min(la),max(la)
+INV=Transformer.from_crs(28992,4326,always_xy=True); X_,Y_=np.meshgrid([X0-10,X1+10],[Y0-10,Y1+10]); lo,la=INV.transform((X_+CX).ravel(),(Y_+CY).ravel()); W_,E_,S_,N_=min(lo),max(lo),min(la),max(la)
 if __name__=='__main__':
     os.makedirs(f'{D}/bgt',exist_ok=True); want=sys.argv[1:] or cols; t0=time.time()
     for c in want:

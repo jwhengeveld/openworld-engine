@@ -3,6 +3,7 @@ De hoogte komt uit het oppervlaktemodel, de kleur van het dak uit de luchtfoto."
 from rasters import *
 from scipy import ndimage as ndi
 BET,BAK,MET,HOU,LEER=27,28,29,30,31   # materialen in de grondshader (game/js/world.js)
+DAMW=(104,86,70)
 STEEN=[(150,86,66),(134,74,58),(164,104,78),(178,140,104),(120,72,60)]
 def muurvlakken(steil=True):
     """muren uit de BGT, plus de steile randen die terrain.py in de hoogtemeting vond"""
@@ -11,7 +12,7 @@ def muurvlakken(steil=True):
 def steilranden(P,dtm,cls,dicht,stap=.7):
     """keermuren die niet in de BGT staan: grenzen tussen twee grondvlakken waar het gemeten terrein in een keer naar beneden springt -> lijnen [(lijn, hoogteverschil)]"""
     bm=shapely.STRtree([g for g,t in muurvlakken(False)]); uit=[]; vl=[]; nr=[]
-    def op(p): return dtm[np.clip(((HALF-p[:,1])*2).astype(int),0,NP-1),np.clip(((p[:,0]+HALF)*2).astype(int),0,NP-1)]
+    def op(p): return dtm[np.clip(((Y1-p[:,1])*2).astype(int),0,NY-1),np.clip(((p[:,0]-X0)*2).astype(int),0,NX-1)]
     for ig,(g,cl,lvl,name) in enumerate(P):
         if lvl or cl in(17,18,20) or name in('tunnel','rest','scheiding_vlak') or g.area<1: continue   # perrons hebben hun eigen rand
         dun=2*g.area/max(g.length,.1); n0=len(uit)
@@ -24,7 +25,7 @@ def steilranden(P,dtm,cls,dicht,stap=.7):
                 n=np.column_stack([d[:,1],-d[:,0]])/L[:,None]; m=(a+b)/2; h=lambda o:op(m+n*o); hi=np.median([h(-.6),h(-.85),h(-1.1)],0); lo=np.median([h(.6),h(.85),h(1.1)],0); v=hi-lo
                 with np.errstate(invalid='ignore'):
                     if not (v>stap).any(): continue
-                    mb=m+n*.8; r=np.clip(((HALF-mb[:,1])*2).astype(int),0,NP-1); kk=np.clip(((mb[:,0]+HALF)*2).astype(int),0,NP-1); r0=np.clip(((HALF-m[:,1])*2).astype(int),0,NP-1); k0=np.clip(((m[:,0]+HALF)*2).astype(int),0,NP-1)
+                    mb=m+n*.8; r=np.clip(((Y1-mb[:,1])*2).astype(int),0,NY-1); kk=np.clip(((mb[:,0]-X0)*2).astype(int),0,NX-1); r0=np.clip(((Y1-m[:,1])*2).astype(int),0,NY-1); k0=np.clip(((m[:,0]-X0)*2).astype(int),0,NX-1)
                     vrij=~np.isin(cls[r,kk],(17,18,20))&~dicht[r0,k0]; vlak=(np.abs(h(-2.1)-hi)<.3*v)&(np.abs(h(2.1)-lo)<.3*v+.1); ok=(v>stap)&vlak&vrij; zwak=(v>.4*stap)&vrij
                 if ok.sum()<2: continue
                 N=len(ok); o=ok.copy()
@@ -69,7 +70,7 @@ class Afstand:
 def bouwsels(pack,quad,tris,dens,medcol,LB,cls,deck):
     dsm,=laad('dsm'); o=[]; W=[]; rng=np.random.default_rng(11); tel={}
     def raster(g):
-        x0,y0,x1,y1=g.bounds; s=slice(max(0,int((HALF-y1)*2)-1),min(NP,int((HALF-y0)*2)+2)),slice(max(0,int((x0+HALF)*2)-1),min(NP,int((x1+HALF)*2)+2)); T_=from_origin(-HALF+s[1].start*.5,HALF-s[0].start*.5,.5,.5); sh=(s[0].stop-s[0].start,s[1].stop-s[1].start)
+        x0,y0,x1,y1=g.bounds; s=slice(max(0,int((Y1-y1)*2)-1),min(NY,int((Y1-y0)*2)+2)),slice(max(0,int((x0-X0)*2)-1),min(NX,int((x1-X0)*2)+2)); T_=from_origin(X0+s[1].start*.5,Y1-s[0].start*.5,.5,.5); sh=(s[0].stop-s[0].start,s[1].stop-s[1].start)
         if min(sh)<1: return None,None
         m=features.rasterize([(g.buffer(-.4) if g.area>12 and not g.buffer(-.4).is_empty else g,1)],out_shape=sh,transform=T_,all_touched=g.area<=12).astype(bool); return s,m
     def op(A,xy): return sample(A,xy[:,0],xy[:,1])
@@ -89,25 +90,28 @@ def bouwsels(pack,quad,tris,dens,medcol,LB,cls,deck):
     def tel_(k): tel[k]=tel.get(k,0)+1
     # --- muren
     MX=ndi.gaussian_filter(ndi.maximum_filter(LB,7),1.2); MN=ndi.minimum_filter(LB,7); WAT=ndi.binary_dilation(np.asarray(cls)==17,iterations=4); WEG=ndi.binary_dilation(np.isin(cls,[1,2]),iterations=7)
+    p_,g_=bgt('waterdeel'); groot=shapely.union_all([b for b in g_ if b.area>9000]).buffer(1.5); OUD=shapely.box(330,-2960,1000,-2380); shapely.prepare(groot); dek_=ndi.binary_dilation(~np.isnan(np.asarray(laad('deck')[0])),iterations=6)   # langs de kanalen staat damwand, in het oude Vreeswijk metselwerk
     for g,t in muurvlakken():
         g=g.simplify(.02); s,m=raster(g)
         if s is None or not m.any(): continue
         c=g.representative_point(); hi,lo=MX[s][m],MN[s][m]; stap=float(np.percentile(hi-lo,75)); par=float(np.percentile(dsm[s][m]-hi,35)); par=.9 if par>2.7 else max(.07,par); wa=WAT[s][m].mean()>.35
         if t=='kademuur' or wa: par=min(par,.16) if par<.5 else min(par,1.1)
         beton=(WEG[s][m].mean()>.4 and stap>1.1) or stap>2.6 or t=='kademuur' and rng.random()<.35; st=STEEN[int(rng.integers(len(STEEN)))]; col=(158,156,150) if beton else st; k=BET if beton else BAK
-        top=lambda p,q=par:op(MX,p)+q; bod=lambda p,d=1.8 if wa else .5:op(MN,p)-d
+        if t=='kademuur': beton,st,k=(True,(158,156,150),BET) if dek_[s][m].mean()>.2 else (False,DAMW,MET) if groot.intersects(g) and not OUD.contains(c) else (beton,st,k); col=(158,156,150) if beton else st
+        zt=float(np.median(hi))+par+.45 if t=='kademuur' else 1e9   # een kade is vlak: het talud onder een brug telt niet mee
+        top=lambda p,q=par,z=zt:np.minimum(op(MX,p)+q,z); bod=lambda p,d=1.8 if wa else .5:op(MN,p)-d
         if par<.1 and stap<.35: vlak(g,lambda p:op(MX,p)+.05,1,(150,148,143),BET); tel_('strook'); continue
         zijden(g,bod,top,col,k,par+stap>.5); tel_('muur '+('beton' if beton else 'steen'))
         d=g.buffer(.035,join_style='mitre') if not beton else g   # deksteen
-        if not beton: zijden(d,lambda p,q=par:op(MX,p)+q-.015,lambda p,q=par:op(MX,p)+q+.05,(156,153,146),BET,False)
+        if not beton: zijden(d,lambda p:top(p)-.015,lambda p:top(p)+.05,(156,153,146),BET,False)
         for q in shapely.get_parts(d):
-            if q.geom_type=='Polygon': vlak(q,(lambda p,q_=par+(.05 if not beton else 0):op(MX,p)+q_),1,(156,153,146),BET)
+            if q.geom_type=='Polygon': vlak(q,(lambda p,q_=.05 if not beton else 0.:top(p)+q_),1,(156,153,146),BET)
     # --- luifels, schuren, tanks
     from knip import plaza,noord; GU=shapely.union_all([shapely.make_valid(shapely.Polygon(noord(p))) for p,h,f in plaza()['gangen'].values() if f is not None])
     p,g=bgt('overigbouwwerk')
     for a,b in zip(p,g):
         t,pt=a.get('type'),a.get('plus_type') or ''; b=shapely.make_valid(b); b=max(shapely.get_parts(b),key=lambda q:q.area if q.geom_type=='Polygon' else 0)
-        if b.geom_type!='Polygon' or b.area<1.5 or t=='bassin' or b.intersection(GU).area>.3*b.area or b.centroid.distance(shapely.Point(0,0))>R: continue
+        if b.geom_type!='Polygon' or b.area<1.5 or t=='bassin' or b.intersection(GU).area>.3*b.area or not binnen(b.centroid): continue
         b=shapely.geometry.polygon.orient(b.simplify(.04),1); s,m=raster(b)
         if s is None or not m.any(): continue
         grond=float(np.median(LB[s][m])); v=dsm[s][m]; v=v[np.isfinite(v)]; dk=deck[s][m]; dk=dk[np.isfinite(dk)]; grond=float(np.median(dk)) if len(dk)>.6*m.sum() else grond; h=float(np.median(v))-grond if len(v) else 0
@@ -127,8 +131,8 @@ def bouwsels(pack,quad,tris,dens,medcol,LB,cls,deck):
                     x0,y0,x1,y1=q.bounds; P+=[np.array([x,y]) for x in np.arange(x0+9,x1-5,11) for y in np.arange(y0+9,y1-5,11) if q.buffer(-6).contains(shapely.Point(x,y))]
             Q=[]
             for c in P:
-                r_,c_=int((HALF-c[1])*2),int((c[0]+HALF)*2)
-                if any(np.hypot(*(c-q))<1.6 for q in Q) or not(0<=r_<NP and 0<=c_<NP) or (cls[r_,c_] in(1,2,3,4,17,19) and not len(dk)): continue
+                r_,c_=int((Y1-c[1])*2),int((c[0]-X0)*2)
+                if any(np.hypot(*(c-q))<1.6 for q in Q) or not(0<=r_<NY and 0<=c_<NX) or (cls[r_,c_] in(1,2,3,4,17,19) and not len(dk)): continue
                 Q.append(c); z0=float(LB[r_,c_]) if not np.isfinite(deck[r_,c_]) or not len(dk) else float(deck[r_,c_]); 
                 if top-z0>1.5: paal(c,z0-.3,top-dik+.02,r,(86,90,94) if groot else (120,122,124) if h>2.9 else (112,84,58),MET if groot or h>2.9 else HOU)
             tel_(t)
