@@ -11,6 +11,7 @@
 </head>
 <body class="start">
 <canvas id="c" aria-label="Spelbeeld"></canvas>
+<div id="wissel"></div>
 <div id="flash"></div><div id="fade"></div>
 
 <main id="intro">
@@ -58,7 +59,7 @@
 
 <section id="menu" hidden aria-label="Menu">
   <nav><button data-t="kaart">Kaart</button><button data-t="doen">Te doen</button><button data-t="stel">Instellingen</button><button data-t="toets">Besturing</button><button data-t="over">Over</button><button id="back">Terug naar het spel</button></nav>
-  <div class="tab" id="t-kaart"><canvas id="big"></canvas><aside><h2>Kaart</h2><p>Klik op de kaart voor een route. Ontdekte plekken kun je ook direct bezoeken.</p><button id="noway">Route wissen</button><ul id="places"></ul></aside></div>
+  <div class="tab" id="t-kaart"><canvas id="big"></canvas><aside><h2>Kaart</h2><label class="zoek">Zoeken<input type="search" id="zoek-in" placeholder="Winkel, straat of tramhalte" autocomplete="off" spellcheck="false"></label><ul id="treffers"></ul><p id="ontdek">Klik op de kaart voor een route. Ontdekte plekken kun je ook direct bezoeken.</p><button id="noway">Route wissen</button><ul id="places"></ul></aside></div>
   <div class="tab" id="t-doen"></div>
   <div class="tab" id="t-stel">
     <h2>Instellingen</h2>
@@ -79,12 +80,13 @@
     <h2>Zo is dit gemaakt</h2>
     <p>De methode volgt de skill Pocket City van April Zhu: alles wat meetbaar is komt uit echte kaartdata, de rest wordt eerlijk benoemd. In plaats van een getekende miniatuur is dit een fotorealistische stad op ware grootte.</p>
     <h3>Echt, uit data</h3>
-    <p>Wegen, stoepen, water en groen (BGT), de vorm, hoogte en het bouwjaar van gebouwen (3D Basisvoorziening en BAG), hoogteverschillen (AHN), daken en bestratingskleur (luchtfoto), straatnamen, wegennet, tramspoor en adressen (OpenStreetMap), namen van winkels en horeca (Overture Maps), en de plek van bomen, lantaarns, paaltjes, borden, bankjes, fietsenrekken en kunstwerken.</p>
+    <p>Wegen, stoepen, water en groen (BGT), de vorm, hoogte en het bouwjaar van gebouwen (3D Basisvoorziening en BAG), hoogteverschillen (AHN), daken en bestratingskleur (luchtfoto), straatnamen, wegennet, tramspoor en adressen (OpenStreetMap), welke winkel waar zit (plattegrond en winkellijst van Cityplaza, openingstijden.nl en Overture Maps; stand december 2026, kan verouderd zijn), en de plek van bomen, lantaarns, paaltjes, borden, bankjes, fietsenrekken en kunstwerken.</p>
     <h3>Naar beste inzicht ingevuld</h3>
-    <p>Welke winkel waar zit volgt uit kaartdata en kan verouderd zijn; de pui, het logo en de inrichting zijn nagemaakt en lijken niet op de echte zaak. Verder: gevels, ramen, de vorm en soort van bomen en meubilair, wat er op verkeersborden staat, geparkeerde auto’s, verkeer, mensen en de regeling van verkeerslichten. De kleuren en dienstregeling van de tram zijn een impressie; de haltes en het spoor kloppen. Enkele panden zonder 3D-model, vaak nieuwbouw, zijn hier bestrating.</p>
+    <p>Puien en inrichting van winkels zijn met eigen modellen nagebouwd aan de hand van foto’s en wijken in details af; prijzen, posters en personeel zijn verzonnen. Verder: gevels, ramen, de vorm en soort van bomen en meubilair, wat er op verkeersborden staat, geparkeerde auto’s, verkeer, mensen en de regeling van verkeerslichten. De kleuren en dienstregeling van de tram zijn een impressie; de haltes en het spoor kloppen. Enkele panden zonder 3D-model, vaak nieuwbouw, zijn hier bestrating.</p>
     <h3>Bronnen</h3>
-    <p>Kadaster en PDOK: BGT, BAG, 3D Basisvoorziening. Het Waterschapshuis: AHN. Luchtfoto: Beeldmateriaal Nederland via PDOK, CC BY 4.0. © OpenStreetMap-bijdragers, ODbL, via Overture Maps Foundation. Plekinformatie: <a href="https://www.archdaily.com/220899/stadshuis-nieuwegein-3xn">ArchDaily</a>, <a href="https://www.visitutrechtregion.com/en/discover-utrecht-region/nieuwegein">Visit Utrecht Region</a>, <a href="https://oceanoutdoor.com/?p=555833">Ocean Outdoor</a>, <a href="https://www.dagjeweg.nl/tip/9152/Stadstheater-DE-KOM">DagjeWeg</a>.</p>
-    <p>Voertuigen en bomen: bewerkt naar modellen van CARLA (CARLA-team, CC BY 4.0). Mensen en hun bewegingen: Microsoft Rocketbox (© 2020 Microsoft, MIT). Techniek: WebGPU, three.js en meshoptimizer (MIT), lettertype Overpass (SIL OFL). Methode: <a href="https://april-zhu.com/pocketcity">Pocket City</a>. Dit is geen uitgave van de gemeente Nieuwegein.</p>
+    <p>Kadaster en PDOK: BGT, BAG, 3D Basisvoorziening. Het Waterschapshuis: AHN. Luchtfoto: Beeldmateriaal Nederland via PDOK, CC BY 4.0. © OpenStreetMap-bijdragers, ODbL, via Overture Maps Foundation. Plekinformatie: <a href="https://www.archdaily.com/220899/stadshuis-nieuwegein-3xn">ArchDaily</a>, <a href="https://www.visitutrechtregion.com/en/discover-utrecht-region/nieuwegein">Visit Utrecht Region</a>, <a href="https://oceanoutdoor.com/?p=555833">Ocean Outdoor</a>, <a href="https://www.dagjeweg.nl/tip/9152/Stadstheater-DE-KOM">DagjeWeg</a>. Winkels: <a href="https://www.cityplaza.nl/nl/winkels">Cityplaza</a>, <a href="https://www.openingstijden.nl/Nieuwegein/">openingstijden.nl</a>.</p>
+    <p>Logo’s: Wikimedia Commons (vrij van auteursrecht, behalve Jumbo, Sports Direct en Xenos: CC BY-SA 4.0, Bruna en Pearle: CC BY-SA 3.0, Bram Ladage: CC BY 4.0), Simple Icons (CC0) en de websites van de winkels. Namen en logo’s zijn merken van hun eigenaars en staan er alleen om de stad herkenbaar te maken. De winkels en Cityplaza zijn niet bij dit spel betrokken.</p>
+    <p>Voertuigen en bomen: bewerkt naar modellen van CARLA (CARLA-team, CC BY 4.0). Mensen en hun bewegingen: Microsoft Rocketbox (© 2020 Microsoft, MIT). Waren op de markt en in winkels: eigen modellen en scans uit de YCB Object and Model Set (CC BY 4.0) en Google Scanned Objects (Google Research, CC BY 4.0). Techniek: WebGPU, three.js en meshoptimizer (MIT), lettertypen Overpass en Caveat Brush (SIL OFL) en letters op puien uit lettertypen van Google Fonts (SIL OFL en Apache 2.0). Methode: <a href="https://april-zhu.com/pocketcity">Pocket City</a>. Dit is geen uitgave van de gemeente Nieuwegein.</p>
   </div>
 </section>
 <script type="module" src="js/main.js"></script>
