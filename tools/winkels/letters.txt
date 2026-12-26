@@ -89,3 +89,12 @@ t:p5|NIEUW|bebas-neue|400|ffffff
 t:q5|nu ook met deur|caveat-brush|400|ffffff
 t:p6|LAATSTE DAGEN|bebas-neue|400|ffffff
 t:q6|sinds 2009|caveat-brush|400|ffffff
+t:hart1|Het servicehart|poppins|700|ffffff
+t:hart2|van Cityplaza|poppins|700|ffffff
+t:h1|Informatie|poppins|500|dfe8ec
+t:h2|Pakketpunt|poppins|500|dfe8ec
+t:h3|Gevonden voorwerpen|poppins|500|dfe8ec
+t:h4|Rolstoel lenen|poppins|500|dfe8ec
+t:h5|Kinderwagen lenen|poppins|500|dfe8ec
+t:h6|Cadeaukaarten|poppins|500|dfe8ec
+t:h7|Klagen mag ook|poppins|500|dfe8ec
