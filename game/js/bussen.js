@@ -1,6 +1,6 @@
 // De echte lijnbussen: elke bus op straat rijdt een rit die op dit moment ook echt rijdt, over zijn eigen route en langs zijn eigen haltes.
 import { G, clamp, lerp } from './core.js'; import { live, stand, punt, totVertrek, bijLive } from './live.js'; import { Route, nearest, CARS, voorrang } from './net.js';
-import { cars, moving, makeCar, carKit, carOff } from './actors.js'; import { pl } from './player.js'; import { ui } from './ui.js'; import { TYPES } from './geo.js'; import { busLijn } from './wagens.js';
+import { cars, moving, makeCar, carOff } from './actors.js'; import { carKit } from './life.js'; import { pl } from './player.js'; import { ui } from './ui.js'; import { TYPES } from './geo.js'; import { busLijn } from './wagens.js';
 const VM = [17, 14, 13, 9.5, 8, 5, 5];
 /** Route langs de lijn uit de dienstregeling, op de rijbaan gelegd. Elk punt weet ook hoeveel meter het in de dienstregeling is (d) */
 class LijnRoute extends Route {
