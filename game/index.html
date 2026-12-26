@@ -25,7 +25,8 @@
         <label><input type="radio" name="q" id="q-middel" value="middel"><span>Middel</span></label>
         <label><input type="radio" name="q" id="q-hoog" value="hoog"><span>Hoog</span></label>
       </fieldset>
-      <fieldset id="sz"><legend>Seizoen</legend>
+      <fieldset id="sz"><legend>Tijd</legend>
+        <label><input type="radio" name="sz" value="nu"><span>Nu</span></label>
         <label><input type="radio" name="sz" value="lente"><span>Lente</span></label>
         <label><input type="radio" name="sz" value="zomer"><span>Zomer</span></label>
         <label><input type="radio" name="sz" value="herfst"><span>Herfst</span></label>
@@ -63,9 +64,10 @@
   <div class="tab" id="t-doen"></div>
   <div class="tab" id="t-stel">
     <h2>Instellingen</h2>
+    <p id="s-live" hidden></p>
     <label>Tijd van de dag <output id="o-hour"></output><input type="range" id="s-hour" min="0" max="24" step=".1"></label>
     <label class="chk"><input type="checkbox" id="s-clock"> De klok loopt door</label>
-    <label>Seizoen <select id="s-sz"><option value="lente">Lente</option><option value="zomer">Zomer</option><option value="herfst">Herfst</option><option value="winter">Winter</option></select></label>
+    <label>Seizoen <select id="s-sz"><option value="nu">Nu, het echte moment</option><option value="lente">Lente</option><option value="zomer">Zomer</option><option value="herfst">Herfst</option><option value="winter">Winter</option></select></label>
     <label>Weer <select id="s-wx"><option value="">Wisselt vanzelf</option><option value="helder">Helder</option><option value="wolken">Wolkenvelden</option><option value="bewolkt">Bewolkt</option><option value="regen">Regen</option><option value="mist">Mist</option></select></label>
     <label>Beeldkwaliteit <select id="s-q"><option value="laag">Laag</option><option value="middel">Middel</option><option value="hoog">Hoog</option></select></label>
     <label class="chk"><input type="checkbox" id="s-dyn"> Resolutie automatisch aanpassen</label>
