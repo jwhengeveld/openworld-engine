@@ -14,13 +14,13 @@ for l in open(f'{WK}/overig.txt'):
     if l[0]=='#' or not l.strip(): continue
     m,n,s,ad,w=l.rstrip('\n').split('|'); st,nr=ad.rsplit(' ',1); p=A.get((st,nr))
     if p is None: print('adres onbekend',l.strip()); continue
-    if p.distance(shapely.Point(0,0))>PLAY-20: print('buiten het speelgebied',m,n,ad); continue
+    if not binnen((p.x,p.y),-20,SPEEL): print('buiten het speelgebied',m,n,ad); continue
     q=MERK.get(m); C.append((m,n or q[1],s or q[2],p,float(w),True,ad))
 zeker=[(stam(c[1]),c[3]) for c in C]; vast={c[0] for c in C}
 P=[p for p in pq.read_table(f'{D}/place.parquet').to_pylist() if (p.get('confidence') or 0)>.6 and p.get('operating_status')!='permanently_closed']; g=to_local(shapely.from_wkb([p['geometry'] for p in P])); seen=[]
 BI=shapely.box(-395,-70,90,205)   # Cityplaza en omgeving staan in cityplaza.json
 for p,q in sorted(zip(P,g),key=lambda a:-(a[0]['confidence'])):
-    if q.distance(shapely.Point(0,0))>PLAY-20 or BI.contains(q): continue
+    if not binnen((q.x,q.y),-20,SPEEL) or BI.contains(q): continue
     n=re.sub(r'\s+',' ',re.sub('[\U0001F000-\U0001FFFF\u2600-\u27BF\uFE0F\u200D]','',p['names']['primary'])).strip(); low=n.lower(); k=KIND.get(p.get('basic_category'))
     if re.search(WEG,low): continue
     m=next((b for a,b in OPN if re.search(a,low)),'-'); k=MERK[m][2] if m!='-' else k
@@ -31,8 +31,8 @@ for p,q in sorted(zip(P,g),key=lambda a:-(a[0]['confidence'])):
     seen.append((stam(n),q)); C.append((m,n,k,q,WENS.get(k,6.4),p['confidence'],''))
 print('kandidaten',len(C),'waarvan nagelopen',len(zeker))
 # --- gevels: doorlopende stukken muur met hun buitenkant
-sty,cls,ter,bld=laad('dak','full','terr','bld'); W=np.concatenate(list(pickle.load(open(f'{D}/uit_panden.pkl','rb'))['segs'].values())).astype(float); at=lambda M,p:M[np.clip(((HALF-p[:,1])*2).astype(int),0,NP-1),np.clip(((p[:,0]+HALF)*2).astype(int),0,NP-1)]
-a,e=W[:,:2],W[:,2:4]; L=np.hypot(*(e-a).T); W=W[(L>.4)&(np.hypot(*((a+e)/2).T)<PLAY+10)]; a,e=W[:,:2],W[:,2:4]; L=np.hypot(*(e-a).T); d=(e-a)/L[:,None]; n=np.stack([d[:,1],-d[:,0]],1); m=(a+e)/2; b1,b2=at(bld,m+n*.8)>0,at(bld,m-n*.8)>0; n=np.where((b1&~b2)[:,None],-n,n); ok=b1!=b2; W,n,a,e=W[ok],n[ok],a[ok],e[ok]
+sty,cls,ter,bld=laad('dak','full','terr','bld'); W=np.concatenate(list(pickle.load(open(f'{D}/uit_panden.pkl','rb'))['segs'].values())).astype(float); at=lambda M,p:M[np.clip(((Y1-p[:,1])*2).astype(int),0,NY-1),np.clip(((p[:,0]-X0)*2).astype(int),0,NX-1)]
+a,e=W[:,:2],W[:,2:4]; L=np.hypot(*(e-a).T); W=W[(L>.4)&binnen((a+e)/2,10,SPEEL)]; a,e=W[:,:2],W[:,2:4]; L=np.hypot(*(e-a).T); d=(e-a)/L[:,None]; n=np.stack([d[:,1],-d[:,0]],1); m=(a+e)/2; b1,b2=at(bld,m+n*.8)>0,at(bld,m-n*.8)>0; n=np.where((b1&~b2)[:,None],-n,n); ok=b1!=b2; W,n,a,e=W[ok],n[ok],a[ok],e[ok]
 g_=collections.defaultdict(list)
 for i in range(len(W)): h=round(math.degrees(math.atan2(n[i][1],n[i][0]))/1.5)%240; g_[h,round(float(a[i]@n[i])/.25)].append(i)
 GV=[]

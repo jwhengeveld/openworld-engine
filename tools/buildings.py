@@ -3,20 +3,8 @@ from rasters import *; import pickle,gzip,struct,collections
 from multiprocessing import Pool
 import pyarrow.parquet as pq; from scipy.spatial import cKDTree
 CLSR,LAND=laad('full','land'); LF=luchtfoto()
-TO=Transformer.from_crs(4978,28992,always_xy=True); T3=Transformer.from_crs(4978,7415,always_xy=True)
-def at(M,x,y): return M[np.clip(((HALF-np.asarray(y))*2).astype(int),0,NP-1),np.clip(((np.asarray(x)+HALF)*2).astype(int),0,NP-1)]
-def _lees(l):
-    o=json.loads(l); a=np.array(o.pop('v')).reshape(-1,3); x,y,z=T3.transform(a[:,0],a[:,1],a[:,2]); t=np.stack([x-CX,y-CY,z],1).reshape(-1,3,3)
-    return None if np.hypot(*t.mean((0,1))[:2])>R+25 else (o['identificatie'][-16:],o,t)
-def load():
-    B={}
-    with Pool(4) as p:
-        for r in p.imap(_lees,open(f'{D}/bld.ndjson'),chunksize=200):
-            if r is None: continue
-            k,o,t=r
-            if k in B and o['prim'] in B[k]: continue
-            B.setdefault(k,dict(m=o))[o['prim']]=t
-    return B
+from nieuw import load,plat,vorm,zoek
+def at(M,x,y): return M[np.clip(((Y1-np.asarray(y))*2).astype(int),0,NY-1),np.clip(((np.asarray(x)-X0)*2).astype(int),0,NX-1)]
 STY=['oud','rij70','rij90','modern','flat70','flatnieuw','kantoor','winkel','industrie','schuur','stadhuis','ziekenhuis','kerk','baksteenblind','theater']
 S={n:i for i,n in enumerate(STY)}
 def facets(t):
@@ -64,7 +52,7 @@ def ontbrekend(B):
     p,g=bgt('pand'); ft=[]
     for k in B:
         t=B[k].get(0,B[k].get(1)); ft.append(shapely.box(*t[:,:,:2].min((0,1)),*t[:,:,:2].max((0,1))))
-    c=shapely.point_on_surface(g); q=shapely.STRtree(ft).query(c,predicate='within')[0]; m=np.ones(len(g),bool); m[q]=False; n=0; ds,=laad('dsm')
+    c=shapely.point_on_surface(g); q=shapely.STRtree(ft).query(c,predicate='within')[0]; m=np.array([(a.get('relatieve_hoogteligging') or 0)>=0 for a in p]); m[q]=False; n=0; ds,=laad('dsm')
     for i in np.nonzero(m&(shapely.area(g)>12))[0]:
         for a in shapely.get_parts(g[i].simplify(.15)):
             if a.geom_type!='Polygon' or a.area<12: continue
@@ -79,9 +67,11 @@ def voorbereiden():
     B=load(); print('panden',len(B),flush=True)
     off=np.median([b[1][:,:,2].min()-b['m']['rf_h_ground'] for b in B.values() if 1 in b and b['m']['rf_h_ground']<50]); print('geoide',off)
     ontbrekend(B)
+    for k in zoek()['onder']: B.pop(k,None)   # ligt onder de grond
+    for k,(t,kl,gz) in vorm(lambda x,y:at(LAND,x,y)).items(): t=t.copy(); t[:,:,2]+=off; B[k]={1:t,'m':{**B[k]['m'],'rf_h_ground':gz,'dak':kl}}
     K=[k for k in B if 1 in B[k]]; foot=[]
     for k in K:
-        t=B[k].get(0,B[k][1]); p=shapely.polygons(t[:,:,:2]); p=p[shapely.area(p)>1e-4]; foot.append(shapely.make_valid(shapely.union_all(shapely.buffer(p,.01))).simplify(.06) if len(p) else shapely.Point(0,0).buffer(.01))
+        t=B[k].get(0,B[k][1]); foot.append(plat(t))
     foot=np.array(foot,dtype=object); tree=shapely.STRtree(foot)
     zmax=np.array([np.percentile(B[k][1][:,:,2],90)-off for k in K])
     ovt=pq.read_table(f'{D}/building.parquet',columns=['class','subtype','num_floors','names','geometry']).to_pylist(); og=to_local(shapely.from_wkb([o['geometry'] for o in ovt])); pt=shapely.point_on_surface(og); a,b=tree.query(pt,predicate='within'); ov={}
@@ -92,15 +82,17 @@ def voorbereiden():
     lu=pq.read_table(f'{D}/land_use.parquet',columns=['class','subtype','geometry']).to_pylist(); lg=[to_local(shapely.from_wkb(x['geometry'])) for x in lu if x['class'] in('industrial','commercial')]; bed=np.zeros(len(K),bool)
     if lg: q=shapely.STRtree(lg).query(shapely.centroid(foot),predicate='intersects'); bed[q[0]]=True
     print('op bedrijventerrein',int(bed.sum()),flush=True)
+rgb565=lambda c:(int(c[0])>>3)<<11|(int(c[1])>>2)<<5|int(c[2])>>3
 def dakkleur(t):
     """kleur van een dakvlak: mediaan van de luchtfoto over het vlak, zonder de donkerste (schaduw) en lichtste punten"""
     u=t[:,1]-t[:,0]; v=t[:,2]-t[:,0]; ar=np.abs(u[:,0]*v[:,1]-u[:,1]*v[:,0])+1e-6; k=np.repeat(np.arange(len(t)),np.maximum(1,np.round(ar/ar.sum()*60)).astype(int)); r=np.random.default_rng(1).random((len(k),2)); f=r.sum(1)>1; r[f]=1-r[f]
     p=t[k,0,:2]+(t[k,1,:2]-t[k,0,:2])*r[:,:1]+(t[k,2,:2]-t[k,0,:2])*r[:,1:]; q=at(LF,p[:,0],p[:,1]).astype(float); l=q.sum(1); lo,hi=np.percentile(l,[35,90]); c=np.median(q[(l>=lo)&(l<=hi)],0)
-    return (int(c[0])>>3)<<11|(int(c[1])>>2)<<5|int(c[2])>>3
+    return rgb565(c)
 def pand(i):
     """één pand -> gevelvlakken, dakvlakken, muurlijnen en schuttingen"""
     recs=[]; segs=[]; fences=[]; k=K[i]; b=B[k]; m=b['m']; t=b[1].copy(); t[:,:,2]-=off; g=foot[i]; c=np.array([g.centroid.x,g.centroid.y]); z0=float(min(m['rf_h_ground'] if m['rf_h_ground']<50 else t[:,:,2].min(),t[:,:,2].min()+.3)); h=float(zmax[i]-z0)
-    if h<1.6: return None
+    if h<1.6 or zmax[i]-float(at(LAND,*shapely.get_coordinates(g.representative_point())[0]))<1.1: return None   # geen dak op straathoogte
+    if g.area<40 and h>20 or any(g.contains(shapely.Point(p)) for p in EIGENPAND): return None   # windmolens, masten, de Plofsluis en de molen in Park Oudegein bouwt het spel zelf
     sid,yr=style(m,g.area,h,ov.get(i,(None,))[0],c,nad[i],bed[i]); sid=0 if 0<yr<1925 and sid in(4,5,6,11) else sid; nm=((ov.get(i,({},))[0] or {}).get('names') or {}).get('primary')
     if g.contains(shapely.Point(0,0)) or g.distance(shapely.Point(-4,4))<4 and g.area>800: sid=S['stadhuis']
     if sid in(S['rij70'],S['rij90'],S['modern'],S['oud'],S['kantoor']) and shopn[i]>=3 and np.hypot(*c)<420: sid=S['winkel']
@@ -134,7 +126,7 @@ def pand(i):
         else:
             if n[2]<0 or ar<.02 or (n[2]>.9 and ft[:,:,2].max()<z0+.6): continue   # vloer
             p=ft.reshape(-1,3); flat=n[2]>.985; hn=as_ if flat else np.array([n[0],n[1]])/np.hypot(n[0],n[1]); u=np.array([-hn[1],hn[0]]); a_=p[:,:2]@u; b_=-(p[:,:2]@hn)/max(n[2],.2); a_=a_-a_.min(); b_=b_-b_.min()   # v loopt van goot naar nok
-            recs.append((1 if flat else 2,p[:,:2],p[:,2],n,np.stack([a_,b_,np.full(len(p),a_.max()),np.full(len(p),b_.max())],1)*100,min(255,int(np.degrees(np.arccos(min(1,n[2])))*3)),ar,0,dakkleur(ft)))
+            recs.append((1 if flat else 2,p[:,:2],p[:,2],n,np.stack([a_,b_,np.full(len(p),a_.max()),np.full(len(p),b_.max())],1)*100,min(255,int(np.degrees(np.arccos(min(1,n[2])))*3)),ar,0,rgb565(m['dak']) if 'dak' in m else dakkleur(ft)))
     if not recs: return None
     # wegschrijven: tegel volgt uit het midden van het pand, zodat een pand nooit wordt doorgeknipt
     ky=(math.floor(c[0]/CH),math.floor(c[1]/CH)); ox,oy=(ky[0]+.5)*CH,(ky[1]+.5)*CH; A=[]; ver=[]
@@ -163,6 +155,6 @@ if __name__=='__main__':
     for (i,j),a in D1.items():
         for a in a:
             k=a['n'][:,3]>0; q=a[k]; p=q['p'][:,:2].reshape(-1,3,2)/100.+[(i+.5)*CH,(j+.5)*CH]; sh+=[({'type':'Polygon','coordinates':[[*map(tuple,t),tuple(t[0])]]},int(x)+1) for t,x in zip(p,q['s'][::3,0])]
-    np.save(f'{D}/r_dak.npy',features.rasterize(sh,out_shape=(NP,NP),transform=T,all_touched=True,dtype='uint8'))
+    np.save(f'{D}/r_dak.npy',features.rasterize(sh,out_shape=(NY,NX),transform=T,all_touched=True,dtype='uint8'))
     f=lambda d:(sum(x[2] for x in d.values()),sum(x[3] for x in d.values())//3); print('dichtbij',f(near),'ver',f(far),'stijlen',dict(st),round(time.time()-t0))
     for n,v in sorted(named.items(),key=lambda x:-x[1][0][2])[:60]: print(n,v[:1],end=' ')

@@ -6,12 +6,12 @@ from rasterio.transform import from_origin
 from scipy import ndimage as ndi
 Image.MAX_IMAGE_PIXELS=None
 def mosaic(l):
-    n=math.ceil(HALF/1000); A=np.full((n*4000,n*4000),np.nan,np.float32)
-    for i in range(-n,n):
-        for j in range(-n,n):
+    i0,i1,j0,j1=X0//1000,-(-X1//1000),Y0//1000,-(-Y1//1000); A=np.full((NY,NX),np.nan,np.float32)
+    for i in range(i0,i1):
+        for j in range(j0,j1):
             a=tifffile.imread(f'{D}/ras/{l}_{i}_{j}.tif').astype(np.float32); a[(a>1e4)|(a<-50)]=np.nan
-            A[(n-1-j)*2000:(n-1-j)*2000+2000,(i+n)*2000:(i+n)*2000+2000]=a[:2000,:2000]
-    k=n*2000-NP//2; return A[k:k+NP,k:k+NP].copy()   # rij 0 = noord
+            r,c=(Y1-(j+1)*1000)*2,(i*1000-X0)*2; r0,r1,c0,c1=max(0,r),min(NY,r+2000),max(0,c),min(NX,c+2000); A[r0:r1,c0:c1]=a[r0-r:r1-r,c0-c:c1-c]
+    return A   # rij 0 = noord
 _A={}
 def _blok(a):
     f,r,c,m,pad,out=a; r0,c0=max(0,r-pad),max(0,c-pad); q=[x[r0:r+m+pad,c0:c+m+pad] for x in _A['in']]; z=_A['f'][f](*q); return r,c,z[r-r0:r-r0+m,c-c0:c-c0+m]
@@ -20,12 +20,12 @@ def blokken(f,*arr,pad=400,m=2500,dt=None):
     from multiprocessing import Pool
     _A['in']=arr; _A['f']={0:f}; o=np.empty(arr[0].shape,dt or arr[0].dtype)
     with Pool(4) as p:
-        for r,c,z in p.imap_unordered(_blok,[(0,r,c,m,pad,None) for r in range(0,NP,m) for c in range(0,NP,m)]): o[r:r+z.shape[0],c:c+z.shape[1]]=z
+        for r,c,z in p.imap_unordered(_blok,[(0,r,c,m,pad,None) for r in range(0,NY,m) for c in range(0,NX,m)]): o[r:r+z.shape[0],c:c+z.shape[1]]=z
     _A.clear(); return o
-T=from_origin(-HALF,HALF,.5,.5)
+T=from_origin(X0,Y1,.5,.5)
 def ras(shapes,fill=0,dt='uint8',touched=False):
     shapes=list(shapes)
-    return features.rasterize(shapes,out_shape=(NP,NP),transform=T,fill=fill,dtype=dt,all_touched=touched) if shapes else np.full((NP,NP),fill,dt)
+    return features.rasterize(shapes,out_shape=(NY,NX),transform=T,fill=fill,dtype=dt,all_touched=touched) if shapes else np.full((NY,NX),fill,dt)
 def classify():
     P=[]  # (geom, klasse, niveau, laag)
     def add(name,fn):
@@ -107,15 +107,15 @@ def laad(*n): return [np.load(f'{D}/r_{k}.npy',mmap_mode='r') for k in n]
 def bewaar(**k):
     for n,a in k.items(): np.save(f'{D}/r_{n}.npy',a)
 def sample(A,x,y,res=.5):
-    c=(np.asarray(x)+HALF)/res-.5; r=(HALF-np.asarray(y))/res-.5
+    c=(np.asarray(x)-X0)/res-.5; r=(Y1-np.asarray(y))/res-.5
     return ndi.map_coordinates(A,[r,c],order=1,mode='nearest')
 def ortho(px=.5):
     """luchtfoto als één raster, rij 0 = noord"""
-    m=int(400/px); n=math.ceil(HALF/400); A=np.zeros((2*n*m,2*n*m,3),np.uint8)
-    for i in range(-n,n):
-        for j in range(-n,n):
-            q=Image.open(f'{D}/ortho/o_{i}_{j}.jpg').convert('RGB'); A[(n-1-j)*m:(n-j)*m,(i+n)*m:(i+n+1)*m]=np.asarray(q if q.size[0]==m else q.resize((m,m),Image.LANCZOS))
-    k=n*m-round(HALF/px); w=round(2*HALF/px); return A[k:k+w,k:k+w]
+    m=int(400/px); A=np.zeros((round((Y1-Y0)/px),round((X1-X0)/px),3),np.uint8)
+    for i in range(X0//400,-(-X1//400)):
+        for j in range(Y0//400,-(-Y1//400)):
+            q=Image.open(f'{D}/ortho/o_{i}_{j}.jpg').convert('RGB'); q=np.asarray(q if q.size[0]==m else q.resize((m,m),Image.LANCZOS)); r,c=round((Y1-(j+1)*400)/px),round((i*400-X0)/px); r0,r1,c0,c1=max(0,r),min(len(A),r+m),max(0,c),min(A.shape[1],c+m); A[r0:r1,c0:c1]=q[r0-r:r1-r,c0-c:c1-c]
+    return A
 def luchtfoto():
     f=f'{D}/r_ortho.npy'
     if not os.path.exists(f): np.save(f,ortho())
