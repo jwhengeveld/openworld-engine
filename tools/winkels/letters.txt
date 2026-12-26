@@ -54,3 +54,38 @@ esso|Esso|montserrat|800
 !rituals|RITUALS...|quicksand|500
 !levelt|Simon Lévelt|playfair-display|500
 !lafuente|La Fuente|dancing-script|700
+ruilfabriek|DE RUILFABRIEK|oswald|500
+# losse teksten in het spel, met een eigen kleur: t:naam | tekst | lettertype | dikte | kleur
+t:ruil2|CONCEPTSTORE|oswald|400|f3efe6
+t:duck|THE DUCK TRUCK|bebas-neue|400|ff6a1e
+t:burgers|BURGERS & CORN DOGS|oswald|500|f3ece0
+t:burcht|CAFÉ DE BURCHT|oswald|600|2a1c12
+t:barista|BARISTA CAFÉ NIEUWEGEIN|playfair-display|700|f4f0e4
+t:bagels|BAGELS & BEANS|oswald|600|f6efe0
+t:woktogo|WOK TO GO|montserrat|900|f6efe0
+t:lapiazza|LA PIAZZA|playfair-display|700|f4f0e4
+t:levelt|KOFFIE EN THEE|playfair-display|600|f0dfc0
+t:bakkerbart|WARM EN VERS|poppins|700|f6efe0
+t:feelings|LEKKER ZITTEN|quicksand|700|f6f4ec
+t:kaarten|KAARTEN|fredoka|600|ffffff
+t:snoep|ZELF SCHEPPEN|fredoka|600|ffffff
+t:pasfoto|PASFOTO|montserrat|800|ffffff
+t:lachen|niet lachen|caveat-brush|400|ffffff
+t:geld|GELD|montserrat|900|1c1c1e
+t:geld2|op = ook echt op|poppins|600|1c1c1e
+t:pakket|PAKKETMUUR|montserrat|800|ffffff
+t:buren|uw pakje ligt bij de buren|poppins|600|ffffff
+t:deur|ALLEEN PERSONEEL|oswald|600|ffffff
+t:deur2|en wie de weg kwijt is|poppins|500|ffffff
+t:p1|ALLES MOET WEG|bebas-neue|400|ffffff
+t:q1|de baas ook|caveat-brush|400|ffffff
+t:p2|2 HALEN|bebas-neue|400|ffffff
+t:q2|3 sjouwen|caveat-brush|400|ffffff
+t:p3|HALVE PRIJS|bebas-neue|400|ffffff
+t:q3|hele rij|caveat-brush|400|ffffff
+t:p4|OP = OP|bebas-neue|400|ffffff
+t:q4|behalve de voorraad|caveat-brush|400|ffffff
+t:p5|NIEUW|bebas-neue|400|ffffff
+t:q5|nu ook met deur|caveat-brush|400|ffffff
+t:p6|LAATSTE DAGEN|bebas-neue|400|ffffff
+t:q6|sinds 2009|caveat-brush|400|ffffff
