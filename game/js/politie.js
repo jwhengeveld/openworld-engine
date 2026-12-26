@@ -1,0 +1,635 @@
+// Politie & Need for Speed: Hot Pursuit achtervolgingssysteem (1–5 sterren, surveillances, interventie-eenheden, wegblokkades).
+import * as T from 'three';
+import { G, rand, ground, collide, rayWalls, clamp, lerp, angDiff } from './core.js';
+import { GB, propMat, TYPES } from './geo.js';
+import { poles } from './props.js';
+import { slaOm } from './sloop.js';
+import { cars, makeCar } from './actors.js';
+import { nearest, navigate, nearSegs, CARS, lights, signal } from './net.js';
+import { pl } from './player.js';
+import { inside } from './shops.js';
+import { S, save, addMoney } from './game.js';
+import { ui } from './ui.js';
+import { sfx } from './audio.js';
+import { sparks } from './fx.js';
+
+const $ = i => document.getElementById(i);
+const pick = a => a[Math.random() * a.length | 0];
+
+export const politieAutos = [];
+export const wegblokkades = [];
+export const heli = { active: false, x: 0, y: 40, z: 0, h: 0, ang: 0 };
+
+let scene = null;
+let heat = 0, coolT = 0, escape = 0, busted = 0;
+let lightB = null, lightR = null;
+let heliG = null, heliMain = null, heliTail = null, heliSpot = null, heliRed = null, heliBlue = null;
+let spawnT = 1.5, blockT = 8, lastHeatToast = 0, lastStar = 0;
+let barrierGeo = null;
+const redCd = new Map();
+
+const MAX_HEAT = 5;
+const MSG_SLOOP = ['Vernieling van gemeentelijk eigendom!', 'Die lantaarnpaal had nog maar twintig jaar te gaan!', 'Meldkamer: verdachte ruimt de straatmeubilair-inventaris op', 'Verkeersborden tellen ook als overheidseigendom!'];
+const MSG_START = ['Meldkamer Nieuwegein: een surveillancewagen kijkt mee', 'Politie gealarmeerd! Zwaailicht gaat aan', 'Meerdere eenheden opgeroepen in Nieuwegein!', 'WEGBLOKKADES! Snelle interventie-eenheid ingezet!', 'MEEST GEZOCHT IN NIEUWEGEIN! Alles rijdt uit!'];
+
+export const wanted = () => heat;
+
+export function buildPolitie(sc) {
+  scene = sc;
+  lightB = new T.PointLight(0x1a66ff, 0, 26, 1.5);
+  lightR = new T.PointLight(0xff2233, 0, 24, 1.5);
+  scene.add(lightB, lightR);
+
+  // rood-witte afzettingshekken voor wegblokkades
+  const b = new GB().mat(.45, .15);
+  for (let i = -3; i <= 3; i++) {
+    b.col(i & 1 ? [.92, .92, .92] : [.85, .04, .03]).at(i * .34, .82, 0).box(.34, .24, .08);
+  }
+  b.col([.28, .29, .30]).mat(.4, .6);
+  b.at(-1.05, .48, 0).box(.06, .96, .12);
+  b.at(1.05, .48, 0).box(.06, .96, .12);
+  b.col([1, .52, .04]).mat(.25, 0, 2);
+  b.at(-1.05, 1.04, 0).sph(.07, 8, 6);
+  b.at(1.05, 1.04, 0).sph(.07, 8, 6);
+  barrierGeo = b.build();
+
+  // Nederlandse politiehelikopter (actief vanaf 3 sterren!)
+  const hg = new T.Group();
+  const body = new GB().mat(.35, .25);
+  body.col([.90, .92, .94]).at(0, 0, 0).box(1.7, 1.35, 3.8); // cabine
+  body.col([.06, .22, .62]).at(0, -.12, .1).box(1.74, .42, 3.84); // blauwe streep
+  body.col([.96, .32, .05]).at(0, -.38, .1).box(1.75, .18, 3.82); // oranje streep
+  body.col([.04, .08, .14]).mat(.08, .6).at(0, .20, 1.48).box(1.48, .72, 1.15); // cockpitruit
+  body.col([.90, .92, .94]).mat(.35, .25).at(0, .15, -3.4).box(.48, .48, 3.4); // staartboom
+  body.col([.06, .22, .62]).at(0, .62, -4.95).box(.16, 1.25, .62); // staartvin
+  for (const s of [-.95, .95]) {
+    body.col([.14, .15, .16]).mat(.5, .5).at(s, -.98, .2).box(.12, .12, 3.6); // ski
+    body.at(s, -.72, -.7).box(.08, .55, .08).at(s, -.72, .9).box(.08, .55, .08);
+  }
+  hg.add(new T.Mesh(body.build(), propMat()));
+  const rotMat = new T.MeshStandardMaterial({ color: 0x181b20, roughness: .4, metalness: .6 });
+  heliMain = new T.Group();
+  heliMain.position.set(0, .92, 0);
+  const bl1 = new T.Mesh(new T.BoxGeometry(9.6, .06, .28), rotMat);
+  const bl2 = new T.Mesh(new T.BoxGeometry(.28, .06, 9.6), rotMat);
+  heliMain.add(bl1, bl2);
+  hg.add(heliMain);
+  heliTail = new T.Mesh(new T.BoxGeometry(.08, 1.65, .18), rotMat);
+  heliTail.position.set(.28, .3, -5.0);
+  hg.add(heliTail);
+  heliRed = new T.PointLight(0xff2233, 0, 18, 1.5); heliRed.position.set(-.6, -.7, -1.2); hg.add(heliRed);
+  heliBlue = new T.PointLight(0x1e73ff, 0, 18, 1.5); heliBlue.position.set(.6, -.7, -1.2); hg.add(heliBlue);
+  heliSpot = new T.SpotLight(0xfff6dc, 0, 95, .34, .45, 1.2);
+  heliSpot.castShadow = false;
+  scene.add(heliSpot, heliSpot.target);
+  hg.visible = false;
+  heliG = hg;
+  scene.add(hg);
+
+  G.onSloop = (o, sp) => {
+    const k = o.breek?.soort === 'lamp' || o.breek?.soort === 'verkeerslicht' ? .48 : .28;
+    heatUp(k, pick(MSG_SLOOP));
+    if (S.sloop === undefined) S.sloop = 0;
+    S.sloop++;
+    if (S.sloop === 3) G.nieuws?.('Melding: verdachte rijdt lantaarnpalen omver in Nieuwegein.');
+    else if (S.sloop === 5) G.nieuws?.('Gemeentewerken vraagt extra palen aan: al 5 objecten gesloopt!');
+    if (S.sloop >= 10) G.egg?.('sloper');
+  };
+}
+
+function updateStars() {
+  const el = $('stars');
+  if (!el) return;
+  const n = Math.ceil(heat);
+  el.textContent = n > 0 ? '★'.repeat(n) + '☆'.repeat(MAX_HEAT - n) : '';
+  el.classList.toggle('hot', n >= 2);
+}
+
+/** verhoog politie-heat (0..5) */
+export function heatUp(k, why = '') {
+  if (inside.on) return;
+  const o = Math.ceil(heat);
+  heat = clamp(heat + k, 0, MAX_HEAT);
+  coolT = Math.max(coolT, 10);
+  escape = 0;
+  const n = Math.ceil(heat);
+  if (n > (S.maxHeat || 0)) { S.maxHeat = n; save(); }
+  updateStars();
+
+  if (n > o && G.time - lastHeatToast > 1.8) {
+    lastHeatToast = G.time;
+    const msg = MSG_START[n - 1] || '';
+    ui.toast(why ? `${why} — ${msg}` : msg, 'pol');
+    G.nieuws?.(n >= 5 ? 'BREKEND: 5-sterren klopjacht in Nieuwegein! Alle eenheden uitgerukt.' : n === 3 ? 'Politiehelikopter cirkelt nu boven Nieuwegein!' : n === 4 ? 'Politie plaatst wegblokkades na wilde achtervolging!' : why || msg);
+    if (n >= 2 && lastStar < 2) sfx.checkpoint?.();
+  } else if (why && n >= 1 && G.time - lastHeatToast > 6) {
+    lastHeatToast = G.time;
+    ui.toast(why, 'polw');
+  }
+  lastStar = n;
+}
+
+/** kies een voertuigtype voor een nieuwe politie-eenheid */
+function kiesCopType(rol, star) {
+  if (rol === 'interceptor' || (star >= 3 && Math.random() < .35)) {
+    const t = Math.random() < .5 ? 'merc' : 'tesla';
+    return { type: t, col: t === 'merc' ? [.03, .06, .16] : [.76, .78, .82], bel: -1, vmax: 43, acc: 10.5, kit: 'balk', inter: 1 };
+  }
+  if (rol === 'me' || (star >= 4 && Math.random() < .22)) {
+    return { type: 'sprinter', col: [.80, .80, .79], bel: 9, vmax: 30, acc: 7.2, kit: 'balk', me: 1 };
+  }
+  return { type: 'gran', col: [.80, .80, .79], bel: 9, vmax: star >= 3 ? 38 : 34, acc: 8.8, kit: 'balk' };
+}
+
+/** zoek een veilig spawn-punt op het wegennet rond de speler */
+function vindSpawn(rMin, rMax, vooruit = false) {
+  const fhx = Math.cos(pl.h), fhz = -Math.sin(pl.h);
+  for (let t = 0; t < 24; t++) {
+    let a = Math.random() * Math.PI * 2;
+    if (vooruit) a = Math.atan2(fhz, fhx) + (Math.random() - .5) * 1.1;
+    const r = lerp(rMin, rMax, Math.random());
+    const x = pl.x + Math.cos(a) * r, z = pl.z + Math.sin(a) * r;
+    if (rand(x, z) < -30) continue;
+    const q = nearest(x, z, CARS, 45);
+    if (!q) continue;
+    const d = Math.hypot(q.x - pl.x, q.z - pl.z);
+    if (d < rMin * .75) continue;
+    let vrij = true;
+    cars.near(q.x, q.z, 9, o => { if (Math.hypot(o.x - q.x, o.z - q.z) < 7) vrij = false; });
+    if (vrij) return q;
+  }
+  return null;
+}
+
+function spawnCop(chase, rol = 'patrol') {
+  if (!scene) return null;
+  const star = Math.ceil(heat);
+  const q = vindSpawn(chase ? 105 : 110, chase ? 190 : 260, chase && Math.random() < .55);
+  if (!q) return null;
+  const spec = kiesCopType(rol, star);
+  const c = makeCar({
+    type: spec.type,
+    col: spec.col,
+    bel: spec.bel,
+    kit: spec.kit,
+    x: q.x,
+    z: q.z,
+    y: ground(q.x, q.z, q.y + 1).h,
+    h: q.h,
+    v: chase ? 14 : 9,
+    vx: Math.cos(q.h) * (chase ? 14 : 9),
+    vz: -Math.sin(q.h) * (chase ? 14 : 9),
+    state: 'cop',
+    nood: chase ? 1 : 0,
+    chase,
+    vmax: spec.vmax,
+    acc: spec.acc,
+    inter: spec.inter || 0,
+    me: spec.me || 0,
+    path: null,
+    pi: 0,
+    pt: Math.random() * .5,
+    stuck: 0,
+    rev: 0,
+    lastP: { x: q.x, z: q.z },
+    patGoal: null,
+    rolIdx: politieAutos.length % 4,
+    steer: 0,
+    bvx: 0, bvz: 0, bspin: 0, stun: 0
+  });
+  cars.add(c);
+  politieAutos.push(c);
+  return c;
+}
+
+function verwijderCop(c) {
+  cars.del(c);
+  const i = politieAutos.indexOf(c);
+  if (i >= 0) politieAutos.splice(i, 1);
+}
+
+/** zet een wegblokkade op ~135 m vóór de speler */
+function spawnWegblokkade() {
+  if (!scene || wegblokkades.length >= 2) return;
+  const fhx = Math.cos(pl.h), fhz = -Math.sin(pl.h);
+  const q = nearest(pl.x + fhx * 135, pl.z + fhz * 135, k => k <= 3, 55);
+  if (!q) return;
+  if (Math.hypot(q.x - pl.x, q.z - pl.z) < 75) return;
+  const y = ground(q.x, q.z, q.y + 1).h;
+  const nx = -Math.sin(q.h), nz = -Math.cos(q.h); // dwars op de rijrichting
+  const blok = { x: q.x, z: q.z, y, h: q.h, cars: [], meshes: [], t: 0 };
+
+  for (const side of [-3.6, 3.6]) {
+    const cx = q.x + nx * side, cz = q.z + nz * side;
+    const cc = makeCar({
+      type: Math.random() < .5 ? 'sprinter' : 'gran',
+      col: [.80, .80, .79],
+      bel: 9,
+      kit: 'balk',
+      nood: 1,
+      x: cx,
+      z: cz,
+      y: ground(cx, cz, y + 1).h,
+      h: q.h + Math.PI / 2 + (side > 0 ? .22 : -.22),
+      state: 'park',
+      block: 1,
+      v: 0, vx: 0, vz: 0
+    });
+    cars.add(cc);
+    blok.cars.push(cc);
+  }
+  for (const off of [-1.2, 1.2]) {
+    const m = new T.Mesh(barrierGeo, propMat());
+    m.position.set(q.x + nx * off, y, q.z + nz * off);
+    m.rotation.y = q.h + Math.PI / 2;
+    m.castShadow = true;
+    scene.add(m);
+    blok.meshes.push(m);
+  }
+  wegblokkades.push(blok);
+  ui.toast('Let op: politiewegblokkade verderop! Breek er tussendoor!', 'blok');
+}
+
+function ruimBlok(b) {
+  for (const cc of b.cars) if (!cc.driven) cars.del(cc);
+  for (const m of b.meshes) scene?.remove(m);
+}
+
+export function resetPolitie() {
+  heat = 0; coolT = 0; escape = 0; busted = 0; lastStar = 0;
+  updateStars();
+  for (const b of wegblokkades) ruimBlok(b);
+  wegblokkades.length = 0;
+  for (const c of [...politieAutos]) {
+    if (c.driven) continue;
+    c.chase = false;
+    c.nood = 0;
+    c.path = null;
+  }
+  G.sireneVol = 0;
+  if (lightB) lightB.intensity = 0;
+  if (lightR) lightR.intensity = 0;
+  if (heliG) heliG.visible = false;
+  if (heliSpot) heliSpot.intensity = 0;
+  heli.active = false;
+}
+
+/** stuur één politieauto (surveillance of actieve achtervolging) */
+function updateCop(c, dt, idx, star) {
+  if (c.driven) return; // speler rijdt zelf in deze politieauto!
+
+  const dxP = pl.x - c.x, dzP = pl.z - c.z, dP = Math.hypot(dxP, dzP);
+  if (dP > 360) {
+    if (heat >= 1 && c.chase) {
+      // tactisch herpositioneren dichterbij in plaats van verdwijnen
+      const q = vindSpawn(110, 175, true);
+      if (q) {
+        c.x = q.x; c.z = q.z; c.y = ground(q.x, q.z, q.y + 1).h; c.h = q.h;
+        c.v = 14; c.vx = Math.cos(q.h) * 14; c.vz = -Math.sin(q.h) * 14;
+        c.path = null; c.stuck = 0; c.rev = 0; cars.move(c);
+      } else verwijderCop(c);
+    } else verwijderCop(c);
+    return;
+  }
+
+  // reactie op speler tijdens rustige surveillance
+  if (!c.chase && dP < 36 && pl.mode === 'car' && Math.abs(pl.v) > 25 && !inside.on) {
+    heatUp(1.1, 'Met veel te hoge snelheid langs de politie!');
+  }
+
+  // stun / aanrijding verwerken
+  if (c.stun > 0) {
+    c.stun -= dt;
+    c.vx += c.bvx; c.vz += c.bvz; c.bvx = c.bvz = 0;
+    c.h += (c.bspin || 0) * dt; c.bspin *= Math.exp(-dt * 4);
+    const drag = Math.exp(-dt * 2.8);
+    c.vx *= drag; c.vz *= drag;
+    c.v = Math.hypot(c.vx, c.vz);
+    c.x += c.vx * dt; c.z += c.vz * dt;
+    collide(c, .95, c.y, 1.3);
+    c.y = lerp(c.y, ground(c.x, c.z, c.y + 1).h, Math.min(1, dt * 12));
+    cars.move(c);
+    return;
+  }
+  c.bvx = c.bvz = c.bspin = 0;
+
+  // doel bepalen
+  let tx = pl.x, tz = pl.z, targetSpeed = c.chase ? c.vmax * (.86 + star * .035) : 11.5;
+  if (c.chase) {
+    c.nood = 1;
+    if (dP <= 42) {
+      // korte afstand: directe onderschepping + rol (PIT / afsnijden / flanken)
+      const lead = clamp(dP / 22, .15, 1.25);
+      const role = idx % 3;
+      const sx = -Math.sin(pl.h), sz = -Math.cos(pl.h);
+      const sideOff = role === 1 ? 2.4 : role === 2 ? -2.4 : 0;
+      tx = pl.x + (pl.vx || 0) * lead + sx * sideOff;
+      tz = pl.z + (pl.vz || 0) * lead + sz * sideOff;
+      if (dP < 12 && Math.abs(pl.v) < 6) targetSpeed = Math.max(4, Math.abs(pl.v) + 5);
+    } else {
+      // lange afstand: weg-navigatie met rustige 0.75s refresh
+      c.pt -= dt;
+      if (c.pt <= 0 || !c.path || c.path.length < 2) {
+        c.pt = .65 + Math.random() * .35;
+        const pvx = pl.vx || 0, pvz = pl.vz || 0;
+        const r = navigate(c.x, c.z, pl.x + pvx * 1.1, pl.z + pvz * 1.1, CARS);
+        if (r && r.length > 1) { c.path = r; c.pi = 1; }
+      }
+      if (c.path && c.path.length > 1) {
+        while (c.pi < c.path.length - 1 && Math.hypot(c.path[c.pi][0] - c.x, c.path[c.pi][1] - c.z) < 11) c.pi++;
+        const wp = c.path[Math.min(c.pi, c.path.length - 1)];
+        tx = wp[0]; tz = wp[1];
+      }
+    }
+  } else {
+    c.nood = 0;
+    c.pt -= dt;
+    if (!c.path || c.pi >= c.path.length - 1 || c.pt <= 0) {
+      c.pt = 6;
+      const a = Math.random() * Math.PI * 2, r = 110 + Math.random() * 140;
+      const res = navigate(c.x, c.z, pl.x + Math.cos(a) * r, pl.z + Math.sin(a) * r, CARS);
+      if (res && res.length > 1) { c.path = res; c.pi = 1; }
+    }
+    if (c.path && c.path.length > 1) {
+      while (c.pi < c.path.length - 1 && Math.hypot(c.path[c.pi][0] - c.x, c.path[c.pi][1] - c.z) < 10) c.pi++;
+      const wp = c.path[Math.min(c.pi, c.path.length - 1)];
+      tx = wp[0]; tz = wp[1];
+    }
+  }
+
+  // vastzitten-detectie (vooral tijdens achtervolging)
+  if (c.rev > 0) {
+    c.rev -= dt;
+    c.v = lerp(c.v, -6, Math.min(1, dt * 4));
+    c.h += (idx % 2 ? 1 : -1) * 1.3 * dt;
+  } else {
+    const moved = Math.hypot(c.x - c.lastP.x, c.z - c.lastP.z);
+    if (moved < .8 * dt) {
+      c.stuck += dt;
+      if (c.stuck > 1.5) { c.rev = .85; c.stuck = 0; c.path = null; }
+    } else c.stuck = Math.max(0, c.stuck - dt * 2);
+    c.lastP.x = c.x; c.lastP.z = c.z;
+
+    const wantH = Math.atan2(-(tz - c.z), tx - c.x);
+    let dh = angDiff(c.h, wantH);
+    // zachte scheiding van andere politieauto's
+    for (const o of politieAutos) {
+      if (o === c) continue;
+      const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz);
+      if (d < 5 && d > .05) {
+        const push = Math.atan2(-dz, dx);
+        dh += angDiff(c.h, push) * (1 - d / 5) * .35;
+      }
+    }
+    const turnRate = c.chase ? 3.1 : 2.1;
+    c.h += clamp(dh, -turnRate * dt, turnRate * dt);
+    c.steer = lerp(c.steer, clamp(dh * 1.2, -.5, .5), Math.min(1, dt * 8));
+
+    const cornerFactor = clamp(1 - Math.abs(dh) * .55, .38, 1);
+    const vt = targetSpeed * cornerFactor;
+    const acc = c.chase ? c.acc : 4.2;
+    c.v += clamp(vt - c.v, -12 * dt, acc * dt);
+    c.brake = vt < c.v - 3;
+  }
+
+  c.vx = Math.cos(c.h) * c.v;
+  c.vz = -Math.sin(c.h) * c.v;
+  c.x += c.vx * dt;
+  c.z += c.vz * dt;
+
+  // botsing met muren & breekbare palen (politie rijdt zelf ook palen om!)
+  const out = {}, p = { x: c.x, z: c.z };
+  if (collide(p, .95, c.y + .1, 1.3, out)) {
+    c.x = p.x; c.z = p.z;
+    const vn = c.vx * out.x + c.vz * out.z;
+    if (vn < 0) {
+      c.v *= .55;
+      c.h += (Math.cos(c.h) * out.z + Math.sin(c.h) * out.x) * .25;
+    }
+  }
+  poles.near(c.x, c.z, 2.2, o => {
+    if (o.kapot || Math.abs((o.y ?? c.y) - c.y) > 2.4) return;
+    if (Math.hypot(c.x - o.x, c.z - o.z) < 1.15) {
+      if (o.breek && Math.abs(c.v) > 5.5) {
+        slaOm(o, c.vx, c.vz, c.x, c.z, false);
+        c.v *= .92;
+      }
+    }
+  });
+
+  // botsing met de speler-auto (Hot Pursuit rammen!)
+  if (pl.mode === 'car' && dP < 3.1 && dP > .05) {
+    const nx = dxP / dP, nz = dzP / dP;
+    const push = 3.1 - dP;
+    c.x -= nx * push * .5; c.z -= nz * push * .5;
+    pl.x += nx * push * .5; pl.z += nz * push * .5;
+    const rvx = c.vx - pl.vx, rvz = c.vz - pl.vz;
+    const rn = rvx * nx + rvz * nz;
+    if (rn > 1.2) {
+      const j = rn * .65;
+      pl.vx += nx * j; pl.vz += nz * j;
+      c.v *= .72;
+      sparks((c.x + pl.x) * .5, c.y + .7, (c.z + pl.z) * .5, 14);
+      sfx.hit?.(clamp(rn / 14, .2, 1));
+      if (c.chase) heatUp(.12);
+    }
+  }
+
+  const g = ground(c.x, c.z, c.y + 1);
+  c.y = lerp(c.y, g.h, Math.min(1, dt * 14));
+  c.dist += c.v * dt;
+  const A = 1.3, co = Math.cos(c.h), si = -Math.sin(c.h);
+  const gf = ground(c.x + co * A, c.z + si * A, c.y + 1).h;
+  const gr = ground(c.x - co * A, c.z - si * A, c.y + 1).h;
+  c.pitch = lerp(c.pitch, clamp(Math.atan2(gf - gr, 2 * A), -.35, .35), Math.min(1, dt * 10));
+  c.roll = 0;
+  cars.move(c);
+}
+
+export function updatePolitie(dt) {
+  if (!scene) return;
+  const star = Math.ceil(heat);
+
+  // opruimen van kapotte of verre wegblokkades
+  for (let i = wegblokkades.length - 1; i >= 0; i--) {
+    const b = wegblokkades[i];
+    b.t += dt;
+    if (star < 4 || b.t > 55 || Math.hypot(b.x - pl.x, b.z - pl.z) > 290) {
+      ruimBlok(b);
+      wegblokkades.splice(i, 1);
+    }
+  }
+
+  // aantallen eenheden op peil houden (2 surveillances bij 0 sterren, tot 5 actieve bij 5 sterren)
+  spawnT -= dt;
+  if (spawnT <= 0) {
+    spawnT = .9;
+    const gewenst = star === 0 ? 2 : Math.min(5, star === 1 ? 1 : star);
+    const actief = politieAutos.filter(c => !c.driven).length;
+    if (actief < gewenst) {
+      const rol = star >= 4 && !politieAutos.some(c => c.me) ? 'me'
+        : star >= 3 && !politieAutos.some(c => c.inter) ? 'interceptor'
+        : 'patrol';
+      spawnCop(star >= 1, rol);
+    }
+  }
+
+  // bestaande surveillances omzetten naar achtervolging (of terug)
+  for (const c of politieAutos) {
+    if (c.driven) continue;
+    if (star >= 1 && !c.chase) { c.chase = true; c.nood = 1; c.path = null; }
+    else if (star === 0 && c.chase) { c.chase = false; c.nood = 0; }
+  }
+
+  // wegblokkades bij 4–5 sterren
+  if (star >= 4 && pl.mode === 'car' && !inside.on) {
+    blockT -= dt;
+    if (blockT <= 0) {
+      blockT = star >= 5 ? 14 : 20;
+      spawnWegblokkade();
+    }
+  } else blockT = 6;
+
+  // update elke politieauto & zoek dichtstbijzijnde actieve wagen
+  let minD = 1e9, minSirD = 1e9, nearestCops = [];
+  for (let i = politieAutos.length - 1; i >= 0; i--) {
+    const c = politieAutos[i];
+    updateCop(c, dt, i, star);
+    const d = Math.hypot(c.x - pl.x, c.z - pl.z);
+    if (c.chase && !c.driven) {
+      if (d < minD) minD = d;
+      nearestCops.push([d, c]);
+    }
+    if (c.nood && !c.driven && d < minSirD) minSirD = d;
+  }
+
+  // door rood rijden detectie (geïnspireerd op donmutti/gta)
+  if (pl.mode === 'car' && Math.abs(pl.v) > 9 && !inside.on) {
+    const dx = Math.cos(pl.h), dz = -Math.sin(pl.h);
+    lights.hash.near(pl.x, pl.z, 22, l => {
+      if (Math.hypot(l.x - pl.x, l.z - pl.z) > l.r + 3) return;
+      const lastT = redCd.get(l.i) || -99;
+      if (G.time - lastT < 12) return;
+      if (signal(l, dx, dz) === 0) {
+        redCd.set(l.i, G.time);
+        sfx.piep?.();
+        heatUp(.9, 'Door rood licht gereden!');
+        G.nieuws?.('Automobilist scheurt door rood licht bij kruispunt.');
+      }
+    });
+  }
+
+  // politiehelikopter vanaf 3 sterren
+  if (heliG) {
+    const wantHeli = star >= 3 && !inside.on;
+    heli.active = wantHeli;
+    heliG.visible = wantHeli;
+    if (wantHeli) {
+      heli.ang += dt * .55;
+      const hr = 28 + Math.sin(G.time * .35) * 6;
+      const tx = pl.x + Math.cos(heli.ang) * hr;
+      const tz = pl.z + Math.sin(heli.ang) * hr;
+      const ty = pl.y + 34 + Math.sin(G.time * .8) * 2.5;
+      heli.x = lerp(heli.x || tx, tx, Math.min(1, dt * 1.4));
+      heli.y = lerp(heli.y || ty, ty, Math.min(1, dt * 1.4));
+      heli.z = lerp(heli.z || tz, tz, Math.min(1, dt * 1.4));
+      heli.h = Math.atan2(pl.x - heli.x, pl.z - heli.z);
+      heliG.position.set(heli.x, heli.y, heli.z);
+      heliG.rotation.y = heli.h;
+      heliG.rotation.x = .12;
+      heliMain.rotation.y += dt * 26;
+      heliTail.rotation.x += dt * 32;
+      const blinkH = Math.sin(G.time * 12) > 0;
+      heliRed.intensity = blinkH ? 24 : 0;
+      heliBlue.intensity = blinkH ? 0 : 24;
+      heliSpot.position.set(heli.x, heli.y - 1.2, heli.z);
+      heliSpot.target.position.set(pl.x, pl.y + .5, pl.z);
+      heliSpot.intensity = G.night > .25 ? 240 : 90;
+    } else {
+      heliSpot.intensity = 0;
+    }
+  }
+
+  // ontsnappen / aangehouden (Hot Pursuit lus)
+  if (star >= 1) {
+    const inSicht = minD < 95 && !inside.on && rayWalls(pl.x, pl.y + 1.4, pl.z, nearestCops[0]?.[1]?.x ?? pl.x, (nearestCops[0]?.[1]?.y ?? pl.y) + 1.4, nearestCops[0]?.[1]?.z ?? pl.z) >= .98;
+
+    // Aangehouden check
+    const pinD = pl.mode === 'car' ? 14 : 7;
+    const pinV = pl.mode === 'car' ? 4.2 : 2.5;
+    if (minD < pinD && Math.abs(pl.v) < pinV && !inside.on && pl.mode !== 'tram') {
+      busted = Math.min(1, busted + dt / 4.2);
+      if (busted >= 1) {
+        const boete = Math.min(S.euro, 15 * star);
+        addMoney(-boete);
+        G.big?.('AANGEHOUDEN', `€ ${boete} boete (${star} ${star === 1 ? 'ster' : 'sterren'}). De sleutels krijg je zo terug.`, 'cop');
+        sfx.bad();
+        G.egg?.('bekeurd');
+        resetPolitie();
+        const q = nearest(pl.x, pl.z, CARS, 60);
+        if (q && pl.mode === 'car') {
+          pl.x = q.x; pl.z = q.z; pl.h = q.h; pl.vx = pl.vz = pl.v = 0;
+          pl.y = ground(q.x, q.z, q.y + 1).h;
+        }
+        return;
+      }
+    } else {
+      busted = Math.max(0, busted - dt * .85);
+    }
+
+    // Ontsnappen / cooldown
+    if (minD < 58 && !inside.on) {
+      coolT = Math.max(coolT, 8);
+      escape = Math.max(0, escape - dt * .5);
+    } else {
+      coolT -= dt;
+      if (minD > 105 || inside.on || pl.mode === 'tram') {
+        const duur = 8 + star * 1.8;
+        const bonus = !inSicht && !heli.active ? 1.45 : heli.active ? .72 : 1;
+        escape = Math.min(1, escape + dt / duur * bonus);
+        if (escape >= 1) {
+          const bel = 15 * star;
+          addMoney(bel);
+          G.big?.('ONTSNAPT!', `+€ ${bel}! De meldkamer geeft het op.`, 'win');
+          sfx.win();
+          G.egg?.('ontsnapt');
+          if (star >= 5) G.egg?.('hotpursuit');
+          resetPolitie();
+          return;
+        }
+      }
+    }
+  } else {
+    busted = 0; escape = 0;
+  }
+
+  // dynamische blauw/rode zwaailichten op 2 dichtstbijzijnde wagens
+  nearestCops.sort((a, b) => a[0] - b[0]);
+  const blink = Math.sin(G.time * 18) > 0;
+  const c0 = nearestCops[0]?.[1];
+  const c1 = nearestCops[1]?.[1];
+  const plCop = pl.mode === 'car' && pl.car?.kit === 'balk' && pl.car?.nood ? pl.car : null;
+  const l0 = plCop || c0;
+  if (l0 && Math.hypot(l0.x - pl.x, l0.z - pl.z) < 95) {
+    lightB.position.set(l0.x, l0.y + 2.1, l0.z);
+    lightB.intensity = blink ? 38 : 6;
+  } else lightB.intensity = 0;
+  const l1 = plCop && c0 ? c0 : c1;
+  if (l1 && Math.hypot(l1.x - pl.x, l1.z - pl.z) < 95) {
+    lightR.position.set(l1.x, l1.y + 2.1, l1.z);
+    lightR.intensity = blink ? 6 : 30;
+  } else lightR.intensity = 0;
+
+  // sirene-volume (0..1) voor audio.js
+  if (plCop) G.sireneVol = .75;
+  else if (minSirD < 140) G.sireneVol = clamp(1 - minSirD / 140, 0, 1) ** 1.4;
+  else G.sireneVol = 0;
+}
+
+export function politieHud() {
+  const star = Math.ceil(heat);
+  if (star < 1) return null;
+  if (busted > .03) return { txt: 'AANGEHOUDEN!', p: busted, cls: 'bust' };
+  if (escape > .03) return { txt: 'ONTSNAPPEN...', p: escape, cls: 'esc' };
+  return { txt: star >= 5 ? 'MEEST GEZOCHT' : 'ACHTERVOLGING', p: star / MAX_HEAT, cls: 'chase' };
+}

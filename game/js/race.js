@@ -1,0 +1,431 @@
+// Straatraces in Nieuwegein (Need for Speed stijl): 4 routes op het echte wegennet, 3 AI-racers, 3D checkpoint-poorten en records.
+import * as T from 'three';
+import { G, ground, collide, clamp, lerp, angDiff } from './core.js';
+import { poles } from './props.js';
+import { slaOm } from './sloop.js';
+import { cars, makeCar } from './actors.js';
+import { nearest, navigate, CARS } from './net.js';
+import { pl, enterCar } from './player.js';
+import { S, save, addMoney, fmt } from './game.js';
+import { ui } from './ui.js';
+import { sfx } from './audio.js';
+import { sparks } from './fx.js';
+import { heatUp } from './politie.js';
+
+export const streetRaces = [];
+let scene = null, active = null;
+let gateCur = null, gateNext = null;
+
+const DEFS = [
+  {
+    id: 'stad',
+    naam: 'Stadscentrum Circuit',
+    rondes: 2,
+    prijs: [60, 35, 20, 10],
+    wp: [[90, 20], [-20, -210], [-390, -140], [-320, 180], [20, 280], [180, 100], [90, 20]]
+  },
+  {
+    id: 'vreeswijk',
+    naam: 'Vreeswijk Sluis Sprint',
+    rondes: 1,
+    prijs: [75, 45, 25, 10],
+    wp: [[60, 120], [100, 620], [220, 1180], [420, 1780], [540, 2240], [640, 2560]]
+  },
+  {
+    id: 'galecop',
+    naam: 'Galecop Grand Prix',
+    rondes: 1,
+    prijs: [70, 40, 25, 10],
+    wp: [[-540, -1480], [-420, -1960], [-200, -2520], [-140, -2840], [260, -2420], [120, -1720], [-540, -1480]]
+  },
+  {
+    id: 'kanaal',
+    naam: 'Plettenburg Midnight Run',
+    rondes: 1,
+    prijs: [85, 50, 30, 10],
+    wp: [[480, 120], [920, -60], [1360, -320], [1760, -620], [1980, -180], [1740, 420], [1160, 620]]
+  }
+];
+
+const RIVALS = [
+  { type: 'mustang', col: [.68, .03, .03] },
+  { type: 'tt', col: [.88, .58, .03] },
+  { type: 'merc', col: [.03, .08, .28] },
+  { type: 'tesla', col: [.78, .80, .82] },
+  { type: 'mini21', col: [.04, .42, .16] },
+  { type: 'etron', col: [.36, .39, .42] }
+];
+
+function maakPoort(kleur, lichtKleur, op) {
+  const g = new T.Group();
+  const pylonGeo = new T.CylinderGeometry(.28, .38, 8.5, 10);
+  const pylonMat = new T.MeshStandardMaterial({ color: kleur, emissive: kleur, emissiveIntensity: .65 * op, roughness: .3 });
+  const barGeo = new T.BoxGeometry(.4, .75, 12.6);
+  const barMat = new T.MeshStandardMaterial({ color: lichtKleur, emissive: lichtKleur, emissiveIntensity: .9 * op, roughness: .25 });
+  const ringGeo = new T.PlaneGeometry(11.4, 7.6);
+  const ringMat = new T.MeshBasicMaterial({ color: lichtKleur, transparent: true, opacity: .16 * op, side: T.DoubleSide, depthWrite: false });
+
+  for (const s of [-6, 6]) {
+    const p = new T.Mesh(pylonGeo, pylonMat);
+    p.position.set(0, 4.25, s);
+    g.add(p);
+  }
+  const bar = new T.Mesh(barGeo, barMat);
+  bar.position.set(0, 8.3, 0);
+  g.add(bar);
+  const ring = new T.Mesh(ringGeo, ringMat);
+  ring.rotation.y = Math.PI / 2;
+  ring.position.set(0, 3.8, 0);
+  g.add(ring);
+
+  g.visible = false;
+  return g;
+}
+
+function bouwRoute(def) {
+  const P = [];
+  for (let i = 0; i < def.wp.length - 1; i++) {
+    const r = navigate(def.wp[i][0], def.wp[i][1], def.wp[i + 1][0], def.wp[i + 1][1], CARS);
+    if (r) {
+      for (const q of r) {
+        const l = P[P.length - 1];
+        if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > 2) P.push(q);
+      }
+    }
+  }
+  if (P.length < 10) return null;
+
+  // eerst totale lengte bepalen, daarna 10–14 overzichtelijke checkpoints kiezen
+  let total = 0;
+  for (let i = 1; i < P.length; i++) total += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+  const step = Math.max(145, total / 12);
+  const C = [];
+  let acc = 0, run = 0;
+  for (let i = 1; i < P.length; i++) {
+    const d = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+    acc += d; run += d;
+    if (acc >= step || i === P.length - 1) {
+      const prev = P[Math.max(0, i - 1)], next = P[Math.min(P.length - 1, i + 1)];
+      C.push({ x: P[i][0], z: P[i][1], h: Math.atan2(-(next[1] - prev[1]), next[0] - prev[0]), s: run });
+      acc = 0;
+    }
+  }
+  const h0 = Math.atan2(-(P[1][1] - P[0][1]), P[1][0] - P[0][0]);
+  return { id: def.id, naam: def.naam, rondes: def.rondes, prijs: def.prijs, P, C, len: total * def.rondes, x: P[0][0], z: P[0][1], h0 };
+}
+
+export function buildRaces(sc) {
+  scene = sc;
+  gateCur = maakPoort(0xff7700, 0xffd24a, 1);
+  gateNext = maakPoort(0x00aaff, 0x44e0ff, .45);
+  scene.add(gateCur, gateNext);
+
+  streetRaces.length = 0;
+  for (const d of DEFS) {
+    const r = bouwRoute(d);
+    if (r) streetRaces.push(r);
+  }
+}
+
+export const activeRace = () => active;
+
+export function nearStreetRace(rMax = 10) {
+  if (active) return null;
+  let best = null, bd = rMax;
+  for (const r of streetRaces) {
+    const d = Math.hypot(r.x - pl.x, r.z - pl.z);
+    if (d < bd) { bd = d; best = r; }
+  }
+  return best;
+}
+
+function ruimRacers(a) {
+  for (const c of a.rivals) cars.del(c);
+  a.rivals.length = 0;
+}
+
+export function stopStreetRace(msg) {
+  if (!active) return;
+  ruimRacers(active);
+  active = null;
+  gateCur.visible = false;
+  gateNext.visible = false;
+  ui.job(null);
+  if (msg) ui.toast(msg);
+}
+
+/** start één van de 4 straatraces */
+export function startStreetRace(id) {
+  const race = (typeof id === 'string' ? streetRaces.find(r => r.id === id) : id) || streetRaces[0];
+  if (!race || !scene) return false;
+  if (active) stopStreetRace();
+
+  const sx = race.x, sz = race.z, h0 = race.h0;
+  const fx = Math.cos(h0), fz = -Math.sin(h0), rx = -Math.sin(h0), rz = -Math.cos(h0);
+
+  // houd de startgrid vrij van geparkeerde of passerende voertuigen
+  const weg = [];
+  cars.near(sx, sz, 11, o => {
+    if (o !== pl.car && o.state === 'park' && Math.hypot(o.x - sx, o.z - sz) < 9.5) weg.push(o);
+  });
+  for (const o of weg) cars.del(o);
+
+  // zorg dat de speler in een vlotte sportwagen zit
+  if (pl.mode !== 'car') {
+    const car = makeCar({
+      type: Math.random() < .5 ? 'mustang' : 'tt',
+      col: [.04, .32, .85],
+      x: sx + rx * -1.8,
+      z: sz + rz * -1.8,
+      y: ground(sx, sz, 99).h,
+      h: h0,
+      state: 'park',
+      raceSpeler: 1
+    });
+    cars.add(car);
+    enterCar(car);
+  }
+  pl.x = sx - rx * 1.8 - fx * 3;
+  pl.z = sz - rz * 1.8 - fz * 3;
+  pl.y = ground(pl.x, pl.z, 99).h;
+  pl.h = h0;
+  pl.yaw = h0 - Math.PI / 2;
+  pl.vx = pl.vz = pl.v = 0;
+  pl.nitro = 1;
+  pl.camWeg = 1;
+  if (pl.car) {
+    pl.car.x = pl.x; pl.car.y = pl.y; pl.car.z = pl.z; pl.car.h = h0;
+    cars.move(pl.car);
+  }
+
+  // 3 AI-tegenstanders in 2x2 startgrid
+  const rivals = [];
+  const pool = [...RIVALS].sort(() => Math.random() - .5).slice(0, 3);
+  const offsets = [[1.8, -3], [-1.8, 3.5], [1.8, 3.5]];
+  pool.forEach((sp, i) => {
+    const [lat, lon] = offsets[i];
+    const x = sx + rx * lat + fx * lon, z = sz + rz * lat + fz * lon;
+    const c = makeCar({
+      type: sp.type,
+      col: sp.col,
+      x, z,
+      y: ground(x, z, 99).h,
+      h: h0,
+      v: 0, vx: 0, vz: 0,
+      state: 'racer',
+      pi: 1,
+      lap: 0,
+      cp: 0,
+      laneOff: (i - 1) * 1.8,
+      pace: .92 + i * .07,
+      steer: 0,
+      bvx: 0, bvz: 0, bspin: 0, stun: 0,
+      dist: 0,
+      prog: 0
+    });
+    cars.add(c);
+    rivals.push(c);
+  });
+
+  active = {
+    r: race,
+    rivals,
+    cp: 0,
+    lap: 0,
+    t: 0,
+    cd: 3.4,
+    lastCd: 4,
+    prog: 0,
+    hudT: 0,
+    copT: 2
+  };
+  updateGates();
+  return true;
+}
+
+function updateGates() {
+  if (!active) return;
+  const C = active.r.C;
+  const cur = C[active.cp];
+  const nxt = C[(active.cp + 1) % C.length];
+  if (cur) {
+    gateCur.visible = true;
+    gateCur.position.set(cur.x, ground(cur.x, cur.z, 99).h, cur.z);
+    gateCur.rotation.y = cur.h;
+  }
+  const hasNext = active.cp + 1 < C.length || active.lap + 1 < active.r.rondes;
+  if (nxt && hasNext) {
+    gateNext.visible = true;
+    gateNext.position.set(nxt.x, ground(nxt.x, nxt.z, 99).h, nxt.z);
+    gateNext.rotation.y = nxt.h;
+  } else gateNext.visible = false;
+}
+
+function updateRival(c, dt, a, plProg) {
+  const P = a.r.P;
+  if (c.stun > 0) {
+    c.stun -= dt;
+    c.vx += c.bvx; c.vz += c.bvz; c.bvx = c.bvz = 0;
+    c.h += (c.bspin || 0) * dt; c.bspin *= Math.exp(-dt * 4);
+    const d = Math.exp(-dt * 2.5);
+    c.vx *= d; c.vz *= d;
+    c.v = Math.hypot(c.vx, c.vz);
+    c.x += c.vx * dt; c.z += c.vz * dt;
+    cars.move(c);
+    return;
+  }
+  c.bvx = c.bvz = c.bspin = 0;
+
+  while (c.pi < P.length - 1 && Math.hypot(P[c.pi][0] - c.x, P[c.pi][1] - c.z) < 16) c.pi++;
+  if (c.pi >= P.length - 1) {
+    if (c.lap + 1 < a.r.rondes) { c.lap++; c.pi = 1; }
+    else c.v = lerp(c.v, 0, dt);
+  }
+  const wp = P[Math.min(c.pi, P.length - 1)];
+  const wp2 = P[Math.min(c.pi + 2, P.length - 1)];
+  const sx = -Math.sin(Math.atan2(-(wp2[1] - wp[1]), wp2[0] - wp[0])), sz = -Math.cos(Math.atan2(-(wp2[1] - wp[1]), wp2[0] - wp[0]));
+  const tx = wp[0] + sx * c.laneOff, tz = wp[1] + sz * c.laneOff;
+  const wantH = Math.atan2(-(tz - c.z), tx - c.x);
+  const dh = angDiff(c.h, wantH);
+  c.h += clamp(dh, -3.2 * dt, 3.2 * dt);
+  c.steer = lerp(c.steer, clamp(dh * 1.4, -.5, .5), Math.min(1, dt * 8));
+
+  // zachte rubber-banding zodat races spannend blijven
+  c.prog = c.lap * P.length + c.pi;
+  const diff = plProg - c.prog;
+  const rubber = clamp(1 + diff * .018, .82, 1.24);
+  const corner = clamp(1 - Math.abs(dh) * .58, .36, 1);
+  const vt = 34 * c.pace * rubber * corner;
+  c.v += clamp(vt - c.v, -14 * dt, 9.5 * dt);
+  c.brake = vt < c.v - 4;
+  c.vx = Math.cos(c.h) * c.v;
+  c.vz = -Math.sin(c.h) * c.v;
+  c.x += c.vx * dt;
+  c.z += c.vz * dt;
+
+  collide(c, .95, c.y + .1, 1.3);
+  poles.near(c.x, c.z, 2, o => {
+    if (!o.kapot && o.breek && Math.abs(c.v) > 5 && Math.hypot(c.x - o.x, c.z - o.z) < 1.1) {
+      slaOm(o, c.vx, c.vz, c.x, c.z, false);
+    }
+  });
+
+  // contact met speler
+  const dx = pl.x - c.x, dz = pl.z - c.z, d = Math.hypot(dx, dz);
+  if (pl.mode === 'car' && d < 3.0 && d > .05) {
+    const nx = dx / d, nz = dz / d, push = 3.0 - d;
+    pl.x += nx * push * .5; pl.z += nz * push * .5;
+    c.x -= nx * push * .5; c.z -= nz * push * .5;
+    const rn = (c.vx - pl.vx) * nx + (c.vz - pl.vz) * nz;
+    if (rn > 1) {
+      pl.vx += nx * rn * .45; pl.vz += nz * rn * .45;
+      c.v *= .82;
+      sparks((pl.x + c.x) * .5, c.y + .7, (pl.z + c.z) * .5, 8);
+      sfx.hit?.(.3);
+    }
+  }
+
+  const g = ground(c.x, c.z, c.y + 1);
+  c.y = lerp(c.y, g.h, Math.min(1, dt * 14));
+  c.dist += c.v * dt;
+  cars.move(c);
+}
+
+function spelerPositie(a) {
+  const C = a.r.C;
+  const totalCp = a.lap * C.length + a.cp;
+  const cur = C[a.cp];
+  const d = cur ? Math.hypot(cur.x - pl.x, cur.z - pl.z) : 0;
+  const plScore = totalCp * 125 - d;
+  let pos = 1;
+  for (const r of a.rivals) {
+    const rScore = (r.prog / Math.max(1, a.r.P.length)) * C.length * 125;
+    if (rScore > plScore + 8) pos++;
+  }
+  return pos;
+}
+
+export function updateRaces(dt) {
+  if (!active) return;
+  const a = active;
+
+  // aftellen 3-2-1-GO!
+  if (a.cd > 0) {
+    a.cd -= dt;
+    const n = Math.ceil(a.cd);
+    if (n !== a.lastCd && n >= 0) {
+      a.lastCd = n;
+      if (n > 0) { G.big?.(String(n), a.r.naam, 'win'); sfx.countdown?.(false); }
+      else { G.big?.('GO!', 'Gebruik Shift voor nitro!', 'win'); sfx.countdown?.(true); }
+    }
+    if (a.cd > 0) {
+      pl.vx *= .5; pl.vz *= .5; pl.v = 0;
+      ui.job(raceHud());
+      return;
+    }
+  }
+
+  a.t += dt;
+  const C = a.r.C;
+  const cur = C[a.cp];
+  const plProg = (a.lap + a.cp / C.length) * a.r.P.length;
+
+  for (const r of a.rivals) updateRival(r, dt, a, plProg);
+
+  // Hot Pursuit: keihard straatracen kan politie wekken
+  a.copT -= dt;
+  if (a.copT <= 0 && Math.abs(pl.v) > 26) {
+    a.copT = 9;
+    heatUp(.45, 'Illegale straatrace gesignaleerd!');
+  }
+
+  // checkpoint gehaald?
+  if (cur && Math.hypot(cur.x - pl.x, cur.z - pl.z) < 16) {
+    a.cp++;
+    sfx.checkpoint?.();
+    pl.nitro = Math.min(1, (pl.nitro || 0) + .18);
+    if (a.cp >= C.length) {
+      if (a.lap + 1 < a.r.rondes) {
+        a.lap++;
+        a.cp = 0;
+        ui.toast(`Laatste ronde! ${a.r.naam}`);
+      } else {
+        // FINISH!
+        const pos = spelerPositie(a);
+        const prijs = a.r.prijs[pos - 1] || 10;
+        S.sr ||= {};
+        const rec = !S.sr[a.r.id] || a.t < S.sr[a.r.id];
+        if (rec) S.sr[a.r.id] = Math.round(a.t * 10) / 10;
+        save();
+        addMoney(prijs);
+        sfx.win();
+        const posLbl = `${pos}e PLAATS!`;
+        G.big?.(posLbl, `${fmt(a.t)} · +€ ${prijs}${rec ? ' · Nieuw record!' : ''}`, 'win');
+        if (pos === 1) G.egg?.('straatkoning');
+        stopStreetRace();
+        return;
+      }
+    }
+    updateGates();
+  }
+
+  a.hudT -= dt;
+  if (a.hudT <= 0) {
+    a.hudT = .15;
+    ui.job(raceHud());
+  }
+}
+
+export function raceHud() {
+  if (!active) return null;
+  const C = active.r.C;
+  const cur = C[active.cp];
+  const pos = spelerPositie(active);
+  return {
+    t: `${active.r.naam} · ${pos}e / 4`,
+    d: active.cd > 0 ? 'Klaar voor de start...' : `Ronde ${active.lap + 1}/${active.r.rondes} · Punt ${active.cp + 1}/${C.length}`,
+    time: active.t,
+    up: true,
+    dist: cur ? Math.hypot(cur.x - pl.x, cur.z - pl.z) : null
+  };
+}
