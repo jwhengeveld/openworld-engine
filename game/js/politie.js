@@ -1,4 +1,5 @@
 // Politie & Need for Speed: Hot Pursuit achtervolgingssysteem (1–5 sterren, surveillances, interventie-eenheden, wegblokkades).
+import { puntLamp, spotLamp } from './licht.js';
 import * as T from 'three';
 import { G, rand, ground, collide, rayWalls, clamp, lerp, angDiff } from './core.js';
 import { GB, propMat, TYPES } from './geo.js';
@@ -32,7 +33,7 @@ const MAX_HEAT = 5;
 const MSG_SLOOP = ['Vernieling van gemeentelijk eigendom!', 'Die lantaarnpaal had nog maar twintig jaar te gaan!', 'Meldkamer: verdachte ruimt de straatmeubilair-inventaris op', 'Verkeersborden tellen ook als overheidseigendom!'];
 const MSG_START = ['Meldkamer Nieuwegein: een surveillancewagen kijkt mee', 'Politie gealarmeerd! Zwaailicht gaat aan', 'Meerdere eenheden opgeroepen in Nieuwegein!', 'WEGBLOKKADES! Snelle interventie-eenheid ingezet!', 'MEEST GEZOCHT IN NIEUWEGEIN! Alles rijdt uit!'];
 
-export const NO_POLICE_MODES = new Set(['vrij', 'politie', 'vliegen', 'zombie', 'ov', 'brandweer', 'ambulance', 'kart', 'split', 'sloop']);
+export const NO_POLICE_MODES = new Set(['vrij', 'politie', 'vliegen', 'zombie', 'ov', 'brandweer', 'ambulance', 'kart', 'split', 'sloop', 'race']);
 export const isPolitieEnabled = () => G.politieEnabled !== false;
 export const wanted = () => heat;
 export function neemPolitieAuto(c) {
@@ -62,8 +63,8 @@ export function buildPolitie(sc) {
   G.neemPolitieAuto = neemPolitieAuto;
   G.setPolitieEnabled = setPolitieEnabled;
   if (G.politieEnabled === undefined) G.politieEnabled = false;
-  lightB = new T.PointLight(0x1a66ff, 0, 26, 1.5);
-  lightR = new T.PointLight(0xff2233, 0, 24, 1.5);
+  lightB = puntLamp(0x1a66ff, 26, 1.5);
+  lightR = puntLamp(0xff2233, 24, 1.5);
   scene.add(lightB, lightR);
 
   // rood-witte afzettingshekken voor wegblokkades
@@ -105,10 +106,10 @@ export function buildPolitie(sc) {
   heliTail = new T.Mesh(new T.BoxGeometry(.08, 1.65, .18), rotMat);
   heliTail.position.set(.28, .3, -5.0);
   hg.add(heliTail);
-  heliRed = new T.PointLight(0x1264ff, 0, 18, 1.5); heliRed.position.set(-.6, -.7, -1.2); hg.add(heliRed);
-  heliBlue = new T.PointLight(0x1678ff, 0, 18, 1.5); heliBlue.position.set(.6, -.7, -1.2); hg.add(heliBlue);
-  heliSpot = new T.SpotLight(0xfff6dc, 0, 95, .34, .45, 1.2);
-  heliSpot.castShadow = false;
+  heliRed = puntLamp(0x1264ff, 18, 1.5); heliRed.position.set(-.6, -.7, -1.2); hg.add(heliRed);
+  heliBlue = puntLamp(0x1678ff, 18, 1.5); heliBlue.position.set(.6, -.7, -1.2); hg.add(heliBlue);
+  heliSpot = spotLamp(0xfff6dc, 95, .34, .45, 1.2);
+  
   scene.add(heliSpot, heliSpot.target);
   hg.visible = false;
   heliG = hg;

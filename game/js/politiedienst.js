@@ -1,11 +1,11 @@
 // Politie Dienst (echte 112 boevenjacht in 2 fases: auto-achtervolging + te voet aanhouden) & Sloop-Derby (120s chaos).
 import * as T from 'three';
 import { G, ground, collide, clamp, angDiff } from './core.js';
-import { cars, makeCar, say } from './actors.js';
+import { cars, makeCar, say, outfit } from './actors.js';
 import { Route, nearest, CARS, nearSegs, streetAt } from './net.js';
 import { pl, enterCar } from './player.js';
 import { sloopStats } from './sloop.js';
-import { addMoney, goTo } from './game.js';
+import { addMoney, goTo, game } from './game.js';
 import { ui } from './ui.js';
 import { sfx } from './audio.js';
 import { sparks, puff } from './fx.js';
@@ -16,7 +16,7 @@ const CASES = [
   { title: 'Bankoverval Cityplaza', suspect: 'Rico "De Kluis" V.', car: 'mustang', col: [.78, .04, .03] },
   { title: 'Autodiefstal Batau-Noord', suspect: 'Karel B.', car: 'tt', col: [.92, .56, .02] },
   { title: 'Straatrace A.C. Verhoefweg', suspect: 'Jordy "Turbo" K.', car: 'merc', col: [.06, .14, .48] },
-  { title: 'Inbraak Vreeswijk', suspect: 'Mo de Inbreker', car: 'tesla', col: [.08, .09, .11] },
+  { title: 'Inbraak Vreeswijk', suspect: 'Bert "Breekijzer" D.', car: 'tesla', col: [.08, .09, .11] },
   { title: 'Doorrijden na aanrijding Galecop', suspect: 'Sjaak P.', car: 'mini21', col: [.42, .06, .58] },
 ];
 
@@ -104,26 +104,6 @@ export function fireTaser() {
   return true;
 }
 
-function makeCrookMesh() {
-  const g = new T.Group();
-  const dark = new T.MeshStandardMaterial({ color: 0x16191f, roughness: 0.9 });
-  const stripe = new T.MeshStandardMaterial({ color: 0xe6e8ee, roughness: 0.85 });
-  const skin = new T.MeshStandardMaterial({ color: 0xd9b092, roughness: 0.75 });
-  const beanie = new T.MeshStandardMaterial({ color: 0xcc2222, roughness: 0.8 });
-
-  const legL = new T.Mesh(new T.BoxGeometry(0.18, 0.68, 0.18), dark); legL.position.set(-0.13, 0.34, 0);
-  const legR = new T.Mesh(new T.BoxGeometry(0.18, 0.68, 0.18), dark); legR.position.set(0.13, 0.34, 0);
-  const torso = new T.Mesh(new T.BoxGeometry(0.48, 0.68, 0.28), dark); torso.position.set(0, 1.02, 0);
-  const band = new T.Mesh(new T.BoxGeometry(0.50, 0.12, 0.30), stripe); band.position.set(0, 1.08, 0);
-  const head = new T.Mesh(new T.BoxGeometry(0.30, 0.30, 0.30), skin); head.position.set(0, 1.54, 0);
-  const hat = new T.Mesh(new T.BoxGeometry(0.32, 0.14, 0.32), beanie); hat.position.set(0, 1.69, 0);
-  const armL = new T.Mesh(new T.BoxGeometry(0.14, 0.56, 0.14), dark); armL.position.set(-0.32, 1.06, 0);
-  const armR = new T.Mesh(new T.BoxGeometry(0.14, 0.56, 0.14), dark); armR.position.set(0.32, 1.06, 0);
-
-  g.add(legL, legR, torso, band, head, hat, armL, armR);
-  return { root: g, legL, legR, armL, armR };
-}
-
 function updateRank() {
   const idx = Math.min(POLICE_RANKS.length - 1, Math.floor(dienstState.arrests / 2));
   dienstState.rank = POLICE_RANKS[idx];
@@ -144,9 +124,10 @@ export function buildPolitieDienst(sc) {
   G.onSloopBonus = n => addSloopScore(n * 100);
 }
 
+G.tekenDienst = human => { const c = dienstState.crook; if (c && Math.hypot(c.x - G.eye.x, c.z - G.eye.z) < 160) human(c, c.x, c.y, c.z, c.h, c.ph, 0, c.v); };
 function cleanupSuspect() {
   if (dienstState.suspect) { cars.del(dienstState.suspect); dienstState.suspect = null; }
-  if (dienstState.crook) { scene?.remove(dienstState.crook.mesh.root); dienstState.crook = null; }
+  if (dienstState.crook) dienstState.crook = null;
   if (beacon) beacon.visible = false;
 }
 
@@ -197,10 +178,7 @@ function bailOutCrook() {
   if (!s) return;
   const cx = s.x - Math.sin(s.h) * 2.1, cz = s.z - Math.cos(s.h) * 2.1;
   const cy = ground(cx, cz, s.y + 1.5).h;
-  const mesh = makeCrookMesh();
-  mesh.root.position.set(cx, cy, cz);
-  scene?.add(mesh.root);
-  dienstState.crook = { x: cx, y: cy, z: cz, h: 0, ph: 0, mesh, speed: 4.8 };
+  dienstState.crook = { ...outfit(), fig: ['ma12', 'ma02', 'ma17', 'ma13'][dienstState.arrests % 4], t1: [.02, .02, .024, .92], x: cx, y: cy, z: cz, h: s.h, ph: 0, v: 0, sc: 1, s: 1, speed: 4.6, adem: 1 };
   dienstState.phase = 'voet';
   s.R = null; s.v = 0; s.vx = 0; s.vz = 0;
   puff(0, s.x, s.y + 1.1, s.z, 0, 1.2, 0, 0.9, 1.4, [0.32, 0.32, 0.34], 0.72);
@@ -290,18 +268,13 @@ export function updatePolitieDienst(dt) {
   if (dienstState.phase === 'voet' && dienstState.crook) {
     const cr = dienstState.crook;
     const dx = cr.x - pl.x, dz = cr.z - pl.z, dist = Math.hypot(dx, dz) || 1;
-    const p = { x: cr.x + (dx / dist) * cr.speed * dt, z: cr.z + (dz / dist) * cr.speed * dt };
-    collide(p, 0.45, cr.y, 1.6);
+    // rent weg, raakt buiten adem en zoekt langs een muur een andere kant op
+    cr.adem = Math.max(.72, cr.adem - dt * .012); cr.wijk = (cr.wijk || 0) * (1 - Math.min(1, dt * .8)); const weg = Math.atan2(-dz, dx) + cr.wijk; cr.h += angDiff(cr.h, weg) * Math.min(1, dt * 6); cr.v = cr.speed * cr.adem;
+    const p = { x: cr.x + Math.cos(cr.h) * cr.v * dt, z: cr.z - Math.sin(cr.h) * cr.v * dt };
+    if (collide(p, 0.45, cr.y, 1.6) && Math.abs(cr.wijk) < .6) cr.wijk = Math.random() < .5 ? 1.5 : -1.5;
     cr.x = p.x; cr.z = p.z;
     cr.y = ground(cr.x, cr.z, cr.y + 2).h;
-    cr.h = Math.atan2(dx, dz);
-    cr.ph += cr.speed * dt * 2.8;
-    cr.mesh.root.position.set(cr.x, cr.y, cr.z);
-    cr.mesh.root.rotation.y = cr.h;
-    cr.mesh.legL.rotation.x = Math.sin(cr.ph) * 0.7;
-    cr.mesh.legR.rotation.x = -Math.sin(cr.ph) * 0.7;
-    cr.mesh.armL.rotation.x = -Math.sin(cr.ph) * 0.65;
-    cr.mesh.armR.rotation.x = Math.sin(cr.ph) * 0.65;
+    cr.ph += cr.v * dt * 2.1;
     dienstState.dist = Math.round(dist);
 
     if (beacon) {
@@ -324,7 +297,9 @@ export function updatePolitieDienst(dt) {
     s.R.extend();
     s.R.trim(s.R.s);
     if (dist < 14 && plSpd < 4.5) s.v = Math.max(0, s.v - 8 * dt);
-    else s.v = clamp(s.v + (18.5 - s.v) * dt * 1.15, 0, 24);
+    else { // vlak achter hem geeft hij vol gas, is hij je kwijt dan rijdt hij gewoon mee; schade maakt hem trager
+      const wil = (dist > 150 ? 8 : dist > 70 ? 12 : 17.5) * (.55 + .45 * dienstState.suspectHp / 100); s.v += (wil - s.v) * Math.min(1, dt * 1.15); }
+    if (dist > 25 && game.way?.n === 1) { game.way.x = s.x; game.way.z = s.z; } else if (dist > 45 && !game.way) goTo(s.x, s.z, 1);
     s.R.s += s.v * dt;
     const f = s.R.at(s.R.s + 1.3), r = s.R.at(s.R.s - 1.3);
     const h = Math.atan2(-(f.z - r.z), f.x - r.x);
