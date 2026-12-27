@@ -214,7 +214,7 @@ lines.append('')
 lines.append(f'#define NG_BLDG_COUNT {len(buildings)}')
 lines.append('static const NGBuilding NG_BLDGS[NG_BLDG_COUNT] = {')
 for b in buildings:
-    lines.append(f'  {{{b[0]}f, {b[1]}f, {b[2]}f, {b[3]}f, {b[4]}f, {b[5]}}},')
+    lines.append(f'  {{{float(b[0]):.1f}f, {float(b[1]):.1f}f, {float(b[2]):.1f}f, {float(b[3]):.1f}f, {float(b[4]):.1f}f, {b[5]}}},')
 lines.append('};')
 lines.append('')
 lines.append(f'#define NG_TREE_COUNT {len(trees)}')
