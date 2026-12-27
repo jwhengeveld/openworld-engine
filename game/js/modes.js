@@ -13,6 +13,8 @@ import { buildPlane, startPlane, stopPlane, planeState, planeMarkers, togglePlan
 import { buildPolitieDienst, startPolitieDienst, stopPolitieDienst, updatePolitieDienst, dienstState, politieDienstMarkers, tryArrestCrook, politiePrompt, dropSpikeStrip, spikeState, switchPoliceVehicle, fireTaser, startSloopDerby, stopSloopDerby, updateSloopDerby, sloopDerby, switchSloopVehicle, sloopRank } from './politiedienst.js';
 import { buildOvSim, startOvSim, stopOvSim, updateOvSim, ovDoorAction, ovNearPrompt, ovMarkers, OV_SHIFTS, getOvHudInfo, ovState, skipOvStop } from './ovsim.js';
 import { buildHulpdiensten, startBrandweer, stopBrandweer, updateBrandweer, brandweerMarkers, brandState, startAmbulance, stopAmbulance, updateAmbulance, ambulanceActionE, ambulancePrompt, ambulanceMarkers, ambuState, startVrijStars, stopVrijStars, updateVrijStars, vrijMarkers, vrijState } from './hulpdiensten.js';
+import { buildSplitScreen, setSplitPlayers, stopSplitScreen, updateSplitScreen, splitHudUpdate, splitState } from './splitscreen.js';
+import { buildKart, startKart, stopKart, updateKart, kartUseItem, grantKartItem, kartMarkers, kartHudFor, kartState, KART_TRACKS } from './kart.js';
 import { ui } from './ui.js';
 import { view } from './view.js';
 
@@ -20,6 +22,8 @@ export const GAME_MODES = [
   { id: 'vrij', icon: '🌿', naam: 'Gewoon Rondlopen', tag: 'Kindvriendelijk', accent: '#22c55e', desc: 'Veilig verkennen, 10 Gouden Sterren, fietsen & Cityplaza.' },
   { id: 'gta', icon: '🔥', naam: 'GTA Nieuwegein', tag: 'Actie · 12+', accent: '#ef4444', desc: '5 wapens (4–8), granaten, RPG, auto’s stelen & 5★ politie.' },
   { id: 'race', icon: '🏎️', naam: 'Straatraces', tag: 'Need for Speed', accent: '#f97316', desc: 'Avondzon, 5 sportauto’s, nitro & 4 circuits met ghost.' },
+  { id: 'kart', icon: '🏁', naam: 'Nieuwegein Kart', tag: 'Mario Kart · 5 Banen', accent: '#f59e0b', desc: 'Power-ups, ?-blokken, drift-turbo & 5 banen (1–4P).' },
+  { id: 'split', icon: '🎮', naam: 'Splitscreen 4P', tag: 'Lokaal · 2–4P', accent: '#0ea5e9', desc: 'Rijd samen op 1 scherm met toetsenbord of 4 controllers.' },
   { id: 'ov', icon: '🚌', naam: 'Bus & Tram Sim', tag: 'U-OV Realistisch', accent: '#eab308', desc: 'CAF Urbos 100, VDL Citea, Ebusco, Qbuzz & abri-haltes.' },
   { id: 'politie', icon: '🚔', naam: 'Politie Dienst', tag: 'Boevenjacht', accent: '#3b82f6', desc: 'BMW/ME-bus, spijkermat, taser & 5 112-boevenzaken.' },
   { id: 'brandweer', icon: '🚒', naam: 'Brandweer 112', tag: 'Brand Blussen', accent: '#f43f5e', desc: 'Rode brandweerwagen, waterkanon & 5 brandmeldingen.' },
@@ -63,6 +67,8 @@ export function buildModes(scene) {
   buildPolitieDienst(scene);
   buildOvSim(scene);
   buildHulpdiensten(scene);
+  buildSplitScreen(scene);
+  buildKart(scene);
 
   G.onPlayerDown = reason => {
     if (active === 'zombie') {
@@ -120,6 +126,8 @@ export function applyMode(id = chosen) {
   stopBrandweer();
   stopAmbulance();
   stopVrijStars();
+  stopKart(false);
+  stopSplitScreen();
   resetCombat(false);
   resetPolitie();
   G.crowd = G.set.crowd ?? 1;
@@ -187,6 +195,17 @@ export function applyMode(id = chosen) {
     setWeather('helder', true);
     setSeason('zomer', true);
     startPlane(planeState.type);
+  } else if (id === 'kart') {
+    applyHandlingPreset('supercar');
+    startKart(kartState.trackId || 'cityplaza', 1);
+  } else if (id === 'split') {
+    zetLive(false);
+    G.hour = 14.5;
+    setWeather('helder', true);
+    applyHandlingPreset('supercar');
+    const q = nearest(-38, -174, CARS, 120) || { x: -38, z: -174, h: 0 };
+    setSplitPlayers(2, { x: q.x, z: q.z, h: q.h });
+    ui.toast('🎮 Splitscreen! P1: WASD · P2: Pijlen · P3: IJKL · P4: Numpad (of 4 controllers)', 'mode');
   } else if (id === 'sloop') {
     zetLive(false);
     G.hour = 16.5;
@@ -214,11 +233,13 @@ export function modeActionE() {
 
 export function modeActionF() {
   if (active === 'politie' && dienstState.phase === 'voet') return fireTaser();
+  if (active === 'kart') return kartUseItem(0);
   return false;
 }
 
 export function modeMarkers() {
   if (active === 'vrij') return vrijMarkers();
+  if (active === 'kart') return kartMarkers();
   if (active === 'zombie') return zombieMarkers();
   if (active === 'vliegen') return planeMarkers();
   if (active === 'politie') return politieDienstMarkers();
@@ -258,6 +279,8 @@ export function updateModes(dt, cam, wantFire = false) {
   else if (active === 'ambulance') updateAmbulance(dt);
   else if (active === 'sloop') updateSloopDerby(dt);
   else if (active === 'ov') updateOvSim(dt);
+  else if (active === 'kart') updateKart(dt);
+  else if (active === 'split') { updateSplitScreen(dt); splitHudUpdate(null); }
 
   if (lastWIdx !== combat.weaponIdx) {
     lastWIdx = combat.weaponIdx;
@@ -321,6 +344,19 @@ function renderModeHud() {
     el.innerHTML = `<div class="mh-t">🏎️ Need for Speed · Nieuwegein</div><div class="mh-btns">${rBtns}</div><div class="mh-btns">${cBtns}</div>`;
     for (const b of el.querySelectorAll('[data-r]')) b.onclick = () => startStreetRace(b.dataset.r);
     for (const b of el.querySelectorAll('[data-rc]')) b.onclick = () => switchRaceCar(b.dataset.rc);
+  } else if (active === 'kart') {
+    const k0 = kartHudFor(0);
+    const tBtns = KART_TRACKS.map(t => `<button type="button" class="mh-chip${kartState.trackId === t.id ? ' on' : ''}" data-kt="${t.id}">${t.naam.split(' ')[0]}</button>`).join('');
+    const pBtns = [1, 2, 3, 4].map(n => `<button type="button" class="mh-chip${splitState.count === n ? ' on' : ''}" data-sp="${n}">${n}P</button>`).join('');
+    el.innerHTML = `<div class="mh-t">🏁 ${kartState.trackName}</div><div class="mh-sub">${kartState.countdown > 0 ? `START IN ${Math.ceil(kartState.countdown)}…` : `Positie ${k0?.rank || 1}e/${k0?.total || 6} · Ronde ${k0?.lap || 1}/${k0?.laps || 2} · 🪙${k0?.coins || 0}`}</div><div class="mh-r"><span>Item: <b>${k0?.item ? `${k0.item.icon} ${k0.item.naam}` : '— (rij door ?)'}</b></span><button type="button" class="mh-chip${k0?.item ? ' on' : ''}" id="mh-kuse">F: Gebruik</button></div><div class="mh-btns">${tBtns}</div><div class="mh-btns">${pBtns}</div>`;
+    for (const b of el.querySelectorAll('[data-kt]')) b.onclick = () => { startKart(b.dataset.kt, splitState.count); renderModeHud(); };
+    for (const b of el.querySelectorAll('[data-sp]')) b.onclick = () => { startKart(kartState.trackId, +b.dataset.sp); renderModeHud(); };
+    const ub = $('mh-kuse'); if (ub) ub.onclick = () => { kartUseItem(0); renderModeHud(); };
+  } else if (active === 'split') {
+    const pBtns = [2, 3, 4].map(n => `<button type="button" class="mh-chip${splitState.count === n ? ' on' : ''}" data-sp="${n}">${n} Spelers</button>`).join('');
+    el.innerHTML = `<div class="mh-t">🎮 Lokaal Splitscreen (${splitState.count}P)</div><div class="mh-sub">P1: WASD · P2: Pijlen · P3: IJKL · P4: Num8456</div><div class="mh-btns">${pBtns}<button type="button" class="mh-chip on" id="mh-sp-kart">Start Kart GP</button></div>`;
+    for (const b of el.querySelectorAll('[data-sp]')) b.onclick = () => { setSplitPlayers(+b.dataset.sp, { x: pl.x, z: pl.z, h: pl.h }); renderModeHud(); };
+    const kb = $('mh-sp-kart'); if (kb) kb.onclick = () => { active = 'kart'; G.gameMode = 'kart'; document.body.dataset.mode = 'kart'; startKart('cityplaza', splitState.count); renderModeHud(); };
   } else if (active === 'ov') {
     const info = getOvHudInfo();
     const btns = OV_SHIFTS.map(s => `<button type="button" class="mh-chip${s.id === ovState.shift.id ? ' on' : ''}" data-ov="${s.id}">${s.label}</button>`).join('');
@@ -331,4 +367,4 @@ function renderModeHud() {
   }
 }
 
-export { combat, zombieState, planeState, ovState, dienstState, sloopDerby, brandState, ambuState, vrijState };
+export { combat, zombieState, planeState, ovState, dienstState, sloopDerby, brandState, ambuState, vrijState, kartState, splitState, setSplitPlayers, startKart, kartUseItem, grantKartItem };

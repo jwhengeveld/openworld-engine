@@ -116,7 +116,7 @@ function updateStars() {
 
 /** verhoog politie-heat (0..5) */
 export function heatUp(k, why = '') {
-  if (inside.on || ['vrij', 'politie', 'vliegen', 'zombie', 'ov', 'brandweer', 'ambulance'].includes(G.gameMode)) return;
+  if (inside.on || ['vrij', 'politie', 'vliegen', 'zombie', 'ov', 'brandweer', 'ambulance', 'kart', 'split'].includes(G.gameMode)) return;
   const o = Math.ceil(heat);
   heat = clamp(heat + k, 0, MAX_HEAT);
   coolT = Math.max(coolT, 10);

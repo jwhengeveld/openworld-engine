@@ -1,0 +1,55 @@
+name: Nintendo Switch Homebrew (.nro)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'switch/**'
+      - '.github/workflows/switch-nro.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-nro:
+    runs-on: ubuntu-latest
+    container:
+      image: devkitpro/devkita64:latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile offline Switch homebrew (.nro)
+        run: make -C switch -j4
+
+      - name: Verify NRO header, ASET, NACP and JPEG icon
+        run: |
+          python3 - <<'EOF'
+          import os, struct
+          p = 'switch/nieuwegein.nro'
+          data = open(p, 'rb').read()
+          assert len(data) > 64 * 1024, f'NRO too small: {len(data)}'
+          assert data[0x10:0x14] == b'NRO0', f'Bad NRO magic: {data[0x10:0x14]!r}'
+          nro_size = struct.unpack_from('<I', data, 0x18)[0]
+          assert data[nro_size:nro_size+4] == b'ASET', f'Missing ASET section at {nro_size}'
+          assert b'Nieuwegein 3D' in data[nro_size:], 'Missing NACP title Nieuwegein 3D'
+          assert b'\xff\xd8\xff' in data[nro_size:], 'Missing embedded JPEG icon'
+          print(f'VERIFIED {p}: {len(data)/1024:.1f} KB (NRO0 + ASET + NACP + JPEG OK)')
+          EOF
+
+      - name: Upload Switch NRO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nieuwegein-switch-nro
+          path: switch/nieuwegein.nro
+
+      - name: Publish switch-latest GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: switch-latest
+          name: Nieuwegein 3D — Nintendo Switch Homebrew (.nro)
+          body: |
+            Volledig offline 60 FPS Nintendo Switch homebrew-versie (libnx + EGL + GLESv2).
+            Kopieer `nieuwegein.nro` naar `sdmc:/switch/nieuwegein/nieuwegein.nro` en start via hbmenu.
+          files: switch/nieuwegein.nro
