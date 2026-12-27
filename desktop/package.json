@@ -1,7 +1,7 @@
 {
   "name": "nieuwegein-desktop",
   "productName": "Nieuwegein",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Heel Nieuwegein op ware grootte als native desktopgame (WebGPU, multi-core, automatische updates).",
   "author": "Jan Willem Hengeveld <https://jwh.app>",
   "homepage": "https://nieuwegein.jwh.app",
@@ -54,7 +54,8 @@
       {
         "provider": "github",
         "owner": "jwhengeveld",
-        "repo": "Nieuwegein"
+        "repo": "Nieuwegein",
+        "releaseType": "release"
       }
     ],
     "mac": {
