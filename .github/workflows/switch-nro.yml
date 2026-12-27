@@ -40,9 +40,12 @@ jobs:
           assert aset_pos >= 0, 'Missing ASET section'
           assert b'Nieuwegein 3D' in data[aset_pos:], 'Missing NACP title'
           assert b'\xff\xd8\xff' in data[aset_pos:], 'Missing JPEG icon'
-          assert b'IVFC' in data[aset_pos:], 'Missing embedded RomFS IVFC'
-          assert b'NGW1' in data[aset_pos:], 'Missing embedded NGW1 world binary inside RomFS'
-          print(f'VERIFIED {p}: {len(data)/1024:.1f} KB (NRO0 + ASET + NACP + JPEG + RomFS/NGW1 OK)')
+          romfs_off, romfs_sz = struct.unpack_from('<QQ', data, aset_pos + 0x28)
+          assert romfs_sz > 100 * 1024, f'Embedded RomFS missing or too small: {romfs_sz}'
+          romfs_blob = data[aset_pos + romfs_off : aset_pos + romfs_off + romfs_sz]
+          assert b'nieuwegein_world.bin' in romfs_blob, 'Missing nieuwegein_world.bin entry in RomFS'
+          assert b'NGW1' in romfs_blob, 'Missing NGW1 magic inside embedded RomFS'
+          print(f'VERIFIED {p}: {len(data)/1024:.1f} KB (NRO0 + ASET + NACP + JPEG + RomFS={romfs_sz/1024:.1f}KB/NGW1 OK)')
 
           # 2. Verify ExeFS NSO0 + NPDM + RomFS NGW1
           nso = open('switch/nsp_staging/exefs/main', 'rb').read()
