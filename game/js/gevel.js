@@ -19,8 +19,8 @@ function plant(b, u, v, w, h, sc = 1) { const c = pick(GROEN, h11(h)), n = 16; f
 /** ligt deze plek onder het dak van Cityplaza? daar staan geen buitengevels */
 const inHal = (x, z) => x > -322 && x < -62 && Math.abs(z + 105.1) < 5.6 || z < -99 && Math.hypot(x + 184.6, z + 103.5) < 30 || x > -189.5 && x < -178 && z > -187 && z < -120 || x > -191 && x < -177.5 && z > -100 && z < -79 || x > -292 && x < -276 && z > -102 && z < -75;
 function facade(b, w) { const { s, W, H, fl, sd, bk } = w; if (w.y < 2.4 && Math.abs(w.x + w.tx * W / 2 + 183.8) < 9 && Math.abs(w.z + w.tz * W / 2 + 120.8) < 9 || inHal(w.x + w.tx * W / 2 + w.nx * .7, w.z + w.tz * W / 2 + w.nz * .7) || inHal(w.x + w.nx * .7, w.z + w.nz * .7) || inHal(w.x + w.tx * W + w.nx * .7, w.z + w.tz * W + w.nz * .7)) return; const S = STY[s]; if (!S || s === 10 || s === 12) return; const side = fl % 4, top = (fl >> 3 & 1) > 0, gable = (fl >> 4 & 1) > 0, hb = h11(bk * 1.37 + .3), hs = h11(sd * 2.31 + .7); if (top) return; b.frame([w.x, w.y, w.z], [w.tx, 0, w.tz], [0, 1, 0], [w.nx, 0, w.nz]); const front = side === 1, seed = sd * 13.7 + bk * 3.1 + W;
-  const fh = S[0], nF = Math.max(1, Math.floor((H + .45) / fh)), marg = W < S[1] * 1.4 ? .1 : .35, nc = Math.max(1, Math.floor((W - 2 * marg) / S[1] + .35)), cw = (W - 2 * marg) / nc, summer = SZ === 'zomer' || SZ === 'lente';
-  if (!gable && W > 1.2 && H > 2) { if (s <= 3) { b.col(ZINK, .45, .5).box(-.05, W + .05, H - .13, H - .01, 0, .15); if (front || side === 2) b.pipe(.09, .06, 0, H - .1, .04); } else if (s !== 9 && H > 2.6) b.col(s === 4 ? [.42, .41, .39] : hb < .5 ? ANT : ZINK, .4, .4).box(-.06, W + .06, H - .22, H + .10, -.06, .07, true); else if (s === 9) b.col(ANT, .5).box(-.04, W + .04, H - .12, H + .04, -.05, .05, true); }
+  const fh = S[0], nF0 = Math.max(1, Math.floor((H + .45) / fh)), rL = H - nF0 * fh, laag = s <= 5 && rL > 1.45, nF = nF0 + laag, /* lage bovenlaag onder een lage goot (zelfde regel als in world.js) */ kL = (fi, sl, wh) => laag && fi === nF - 1 ? Math.min(1, (rL - .24) / (sl + wh)) : 1, marg = W < S[1] * 1.4 ? .1 : .35, nc = Math.max(1, Math.floor((W - 2 * marg) / S[1] + .35)), cw = (W - 2 * marg) / nc, summer = SZ === 'zomer' || SZ === 'lente';
+  if (!gable && !(fl & 32) && W > 1.2 && H > 2) { if (s <= 3) { b.col(ZINK, .45, .5).box(-.05, W + .05, H - .13, H - .01, 0, .15); if (front || side === 2) b.pipe(.09, .06, 0, H - .1, .04); } else if (s !== 9 && H > 2.6) b.col(s === 4 ? [.42, .41, .39] : hb < .5 ? ANT : ZINK, .4, .4).box(-.06, W + .06, H - .22, H + .10, -.06, .07, true); else if (s === 9) b.col(ANT, .5).box(-.04, W + .04, H - .12, H + .04, -.05, .05, true); }
   if (side < 1 || W < 1.35 || s === 9) { return; }
   const isBay = !top && side === 1 && s <= 3 && W > 3.2 && !gable;
   const dw = 1.02;
@@ -28,7 +28,7 @@ function facade(b, w) { const { s, W, H, fl, sd, bk } = w; if (w.y < 2.4 && Math
     if (!(side === 1 && W > 4.2)) return;
     // straatzijde kopgevel: raamdorpels op begane grond en 1e verdieping in de puntgevel
     for (let fi = 0; fi < nF; fi++) for (let ci = 0; ci < nc; ci++) {
-      const ww = Math.min(S[2], cw - .28), wh = S[3], sl = S[4], cx = marg + (ci + .5) * cw;
+      const kl = kL(fi, S[4], S[3]), ww = Math.min(S[2], cw - .28), wh = S[3] * kl, sl = S[4] * kl, cx = marg + (ci + .5) * cw;
       const u0 = cx - ww / 2, u1 = cx + ww / 2, v0 = fi * fh + sl, v1 = v0 + wh; if (v1 > H - .1) continue;
       b.col(s === 0 || s === 2 ? [.34, .33, .31] : s === 1 ? [.16, .08, .06] : ANT, .6).box(u0 - .07, u1 + .07, v0 - .08, v0 - .005, -.02, .085);
       if (s === 0) b.col([.40, .39, .36], .7).box(u0 - .1, u1 + .1, v1, v1 + .2, -.02, .035);
@@ -60,7 +60,8 @@ function facade(b, w) { const { s, W, H, fl, sd, bk } = w; if (w.y < 2.4 && Math
           wins.push([c0, Math.min(w0 * .92, s === 0 ? 1.35 : 2.15), S[4], S[3], 0]);
           if (hw >= 4.4) wins.push([dx + dw * .5, Math.min(dw + .04, 1.05), S[4] + (s === 0 ? 0 : .05), S[3] * .92, 7]);
         }
-        for (const [lcx, ww, sl, wh, coff] of wins) {
+        for (const [lcx, ww, sl0, wh0, coff] of wins) {
+          const kl = kL(fi, sl0, wh0), sl = sl0 * kl, wh = wh0 * kl;
           const u0 = bx0 + lcx - ww / 2, u1 = bx0 + lcx + ww / 2, v0 = fi * fh + sl, v1 = v0 + wh;
           if (v1 > H) continue;
           const cid = hi * 29 + fi * 17 + sd * 131 + coff, h = h11(cid * 2.37 + bk);
@@ -105,7 +106,7 @@ function facade(b, w) { const { s, W, H, fl, sd, bk } = w; if (w.y < 2.4 && Math
     return;
   }
   if (gable) return;
-  for (let fi = 0; fi < nF; fi++) for (let ci = 0; ci < nc; ci++) { const cid = ci + fi * 17 + sd * 131, hc = h11(cid * .731); let ww = Math.min(S[2], cw - .28), wh = S[3], sl = S[4], cx = marg + (ci + .5) * cw; if (s === 6 || s === 11) ww = cw - (s === 11 ? .12 : .08); if (s === 1) { if (side > 1 && fi < 1) { if (ci % 2 === 0 || hb < .55) { wh = 1.58; sl = .56; } else { wh = 2.02; sl = .14; } } if ((ci + Math.floor(hb * 2)) % 2 && fi > 0 && hb > .35) ww *= .55; } if (s === 7 && fi > 0) { if (hb >= .45) continue; ww = Math.min(1.7, cw - .5); wh = 1.6; sl = 1.2; } if (s === 7 && !fi) continue; if (s === 8 && hc <= .35) continue;
+  for (let fi = 0; fi < nF; fi++) for (let ci = 0; ci < nc; ci++) { const cid = ci + fi * 17 + sd * 131, hc = h11(cid * .731); let ww = Math.min(S[2], cw - .28), wh = S[3], sl = S[4], cx = marg + (ci + .5) * cw; if (s === 6 || s === 11) ww = cw - (s === 11 ? .12 : .08); if (s === 1) { if (side > 1 && fi < 1) { if (ci % 2 === 0 || hb < .55) { wh = 1.58; sl = .56; } else { wh = 2.02; sl = .14; } } if ((ci + Math.floor(hb * 2)) % 2 && fi > 0 && hb > .35) ww *= .55; } if (s === 7 && fi > 0) { if (hb >= .45 && H <= 7.8) continue; ww = Math.min(1.7, cw - .5); wh = 1.6; sl = 1.2; } if (s === 7 && !fi) continue; if (s === 8 && hc <= .35) continue; { const kl = kL(fi, sl, wh); sl *= kl; wh *= kl; }
     const u0 = cx - ww / 2, u1 = cx + ww / 2, v0 = fi * fh + sl, v1 = v0 + wh, h = h11(cid * 2.37 + bk); if (v1 > H) continue;
     if (s < 6) { b.col(s === 0 || s === 2 ? [.34, .33, .31] : s === 1 ? [.16, .08, .06] : ANT, .6).box(u0 - .07, u1 + .07, v0 - .08, v0 - .005, -.02, .085); if (s === 3 || s === 5) { b.col(ANT, .4, .3).box(u0 - .05, u0, v0, v1, -.02, .045).box(u1, u1 + .05, v0, v1, -.02, .045).box(u0 - .05, u1 + .05, v1, v1 + .05, -.02, .055); } if (s === 0) b.col([.40, .39, .36], .7).box(u0 - .1, u1 + .1, v1, v1 + .2, -.02, .035); }
     if (s <= 5 && ww > 1.1 && h < (s === 1 ? .42 : .26)) { const c = pick(DOEK, h11(bk * 5.1 + (h < .1 ? cid : 0))); b.col(WIT, .45).box(u0 - .08, u1 + .08, v1 - .02, v1 + .15, 0, .15); if (summer && h11(cid * 9.1) < .6) { if (s === 1 || s === 2) { const n = Math.max(4, Math.round(ww / .22)); for (let k = 0; k < n; k++) { b.col(k % 2 ? c : [.62, .60, .54], .85); const a = u0 + ww * k / n, z = u0 + ww * (k + 1) / n; b.hex([b.pt(a, v1 - .62, .92), b.pt(z, v1 - .62, .92), b.pt(z, v1 - .60, .93), b.pt(a, v1 - .60, .93), b.pt(a, v1 + .04, .14), b.pt(z, v1 + .04, .14), b.pt(z, v1 + .07, .14), b.pt(a, v1 + .07, .14)]); b.box(a, z, v1 - .76, v1 - .60, .915, .93); } } else b.col(c, .85).box(u0, u1, v0 + wh * (.15 + .5 * h11(cid * 7)), v1, .06, .075); } }
