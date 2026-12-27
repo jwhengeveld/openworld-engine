@@ -12,6 +12,9 @@ import { things } from './life.js';
 import { sfx } from './audio.js';
 import { ui } from './ui.js';
 import { inSpiegel } from './spiegel.js';
+import { signMesh, bordTex } from './bordtekst.js';
+import { Glaslift, beeldGlasliften } from './glaslift.js';
+import { bouwLantaarnstede } from './lantaarnstede.js';
 
 const Y_GAR = -1.55, Y_CEIL = 2.25, Y_MARKT = 2.75, PI = Math.PI;
 const GX0 = -266, GX1 = -108, GZ0 = -112, GZ1 = -18;
@@ -27,43 +30,12 @@ export const garageInfo = {
   lift2: { x: L2X, z: L2Z, floor: -1, y: Y_GAR },
   fietsenstallingen: [
     { naam: 'Fietsenstalling Cityplaza Zuid', x: -111, z: -2.0, y: 0.96 },
-    { naam: 'De Fietspomp (Lantaarnstede)', x: 104, z: -56, y: 0.86 },
   ],
 };
 
 let garageMat = null, barrierPivots = [];
-let l2State = { floor: 0, y: Y_GAR, target: 0, moving: false, door: [0, 0], doorState: 'closed', doorT: 0, ride: null, rideT: 0, lastTxt: '' };
-let l2Cab = null, l2Doors = [[], []], l2IndC = null, l2IndT = null;
 
-function bordTex(bg, fg, lijnen, w = 512, h = 160, accent = null) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d');
-  g.fillStyle = bg; g.fillRect(0, 0, w, h);
-  if (accent) { g.fillStyle = accent; g.fillRect(0, 0, w, 12); g.fillRect(0, h - 12, w, 12); }
-  g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 4; g.strokeRect(8, 8, w - 16, h - 16);
-  g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
-  lijnen.forEach(([txt, px, wt, y, kl], i) => {
-    g.font = `${wt} ${px}px Overpass, Arial, sans-serif`;
-    g.fillStyle = kl || fg;
-    const tw = g.measureText(txt).width;
-    g.save(); g.translate(w / 2, y);
-    if (tw > w - 36) g.scale((w - 36) / tw, 1);
-    g.fillText(txt, 0, 0); g.restore();
-  });
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
-  return t;
-}
-
-function signMesh(tex, w, h, em = .55) {
-  const m = new T.Mesh(
-    new T.PlaneGeometry(w, h),
-    new T.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: em, roughness: .35, side: T.FrontSide })
-  );
-  m.castShadow = false;
-  return m;
-}
-
-function maakSlagboom(sc, x, y, z, rotY, openDir = 1) {
+export function maakSlagboom(sc, x, y, z, rotY, openDir = 1) {
   const g = new T.Group();
   g.position.set(x, y, z);
   g.rotation.y = rotY;
@@ -94,7 +66,7 @@ function bouwKiosk(sc, x, y, z, rotY) {
   sc.add(m);
 }
 
-function bouwBetaalautomaat(sc, x, y, z, rotY, naam) {
+export function bouwBetaalautomaat(sc, x, y, z, rotY, naam) {
   const b = new GB().mat(.38, .3).col([.05, .28, .66]).at(0, .85, 0).box(.68, 1.7, .46);
   b.col([.92, .94, .96]).at(0, 1.56, .235).box(.62, .22, .02);
   b.col([.06, .18, .36]).mat(.2, 0, 1.4).at(0, 1.16, .235).box(.44, .30, .015);
@@ -104,7 +76,7 @@ function bouwBetaalautomaat(sc, x, y, z, rotY, naam) {
   sc.add(m);
   poles.add({ x, z, y, r: .42 });
   things.push({
-    x: x + Math.sin(rotY) * .9, z: z + Math.cos(rotY) * .9, r: 2.0,
+    x: x + Math.sin(rotY) * .9, z: z + Math.cos(rotY) * .9, y, r: 2.0,
     txt: () => `Parkeerticket betalen (${naam})`,
     go() { sfx.ok?.(); ui.toast('Kenteken herkend! Eerste 2 uur gratis parkeren bij Cityplaza.', 'park'); }
   });
@@ -317,143 +289,8 @@ function bouwParkeergarage(sc) {
   );
 }
 
-// ---------- Lift 2: glazen lift tussen Parkeergarage P1 (-1.55 m) en Markt/Cityplaza (2.75 m)
-function bouwLift2(sc) {
-  const g = new T.Group();
-  g.position.set(L2X, 0, L2Z);
-  const b = new GB().mat(.35, .75).col([.14, .16, .20]);
-  const r = 1.28, topY = Y_MARKT + 3.15;
-  for (const sx of [-r, r]) for (const sz of [-r, r]) {
-    b.at(sx, (Y_GAR + topY) / 2, sz).box(.14, topY - Y_GAR, .14);
-  }
-  for (const hy of [Y_GAR + .06, Y_MARKT + .04, topY]) {
-    for (const sz of [-r, r]) b.at(0, hy, sz).box(r * 2 + .14, .12, .14);
-    for (const sx of [-r, r]) b.at(sx, hy, 0).box(.14, .12, r * 2 + .14);
-  }
-  b.col([.06, .28, .66]).mat(.38, .2).at(0, topY + .38, 0).box(r * 2 + .32, .72, r * 2 + .32);
-  const shaft = new T.Mesh(b.build(), propMat()); shaft.castShadow = true; shaft.receiveShadow = true;
-  g.add(shaft);
-
-  // glaspanelen rondom de schacht
-  const glassMat = new T.MeshStandardMaterial({ color: 0xaedbf0, transparent: true, opacity: .26, roughness: .05, metalness: .1, depthWrite: false, side: T.DoubleSide });
-  for (const [px, pz, ry, w] of [[0, -r, 0, r * 2], [-r, 0, PI / 2, r * 2], [r, 0, PI / 2, r * 2]]) {
-    const p = new T.Mesh(new T.PlaneGeometry(w, topY - Y_GAR), glassMat);
-    p.position.set(px, (Y_GAR + topY) / 2, pz); p.rotation.y = ry;
-    g.add(p);
-  }
-  // botsing op 3 zijden (+ opening op z = +r)
-  addSeg([L2X - r, L2Z - r, L2X + r, L2Z - r, Y_GAR - .2, topY], 'lift2');
-  addSeg([L2X - r, L2Z - r, L2X - r, L2Z + r, Y_GAR - .2, topY], 'lift2');
-  addSeg([L2X + r, L2Z - r, L2X + r, L2Z + r, Y_GAR - .2, topY], 'lift2');
-
-  // borden op dak + vloerindicator
-  const sRoof = signMesh(bordTex('#0b3f9e', '#ffffff', [['LIFT  ·  P1 GARAGE', 44, 900, 48], ['CITYPLAZA  /  MARKT', 26, 700, 102, '#ffd24a']], 512, 136), 2.75, .64, .65);
-  sRoof.position.set(0, topY + .38, r + .17); g.add(sRoof);
-  const sRoofB = sRoof.clone(); sRoofB.position.z = -(r + .17); sRoofB.rotation.y = PI; g.add(sRoofB);
-
-  l2IndC = document.createElement('canvas'); l2IndC.width = 128; l2IndC.height = 56;
-  l2IndT = new T.CanvasTexture(l2IndC); l2IndT.colorSpace = T.SRGBColorSpace;
-  const indM = new T.MeshBasicMaterial({ map: l2IndT });
-  for (const fy of [Y_GAR, Y_MARKT]) {
-    const ind = new T.Mesh(new T.PlaneGeometry(.42, .18), indM);
-    ind.position.set(0, fy + 2.38, r + .09); g.add(ind);
-  }
-
-  // bewegende cabine
-  l2Cab = new T.Group();
-  l2Cab.position.set(0, Y_GAR, 0);
-  const cb = new GB().mat(.35, .65).col([.56, .58, .60]).at(0, .05, 0).box(2.26, .10, 2.26);
-  cb.at(0, 2.24, 0).box(2.26, .10, 2.26);
-  cb.col([1, .95, .84]).mat(.25, 0, 2.8).at(0, 2.18, 0).box(1.5, .03, 1.5);
-  cb.col([.35, .38, .42]).mat(.3, .8).at(-1.08, 1.15, 0).box(.08, 2.2, 2.22).at(1.08, 1.15, 0).box(.08, 2.2, 2.22).at(0, 1.15, -1.08).box(2.22, 2.2, .08);
-  l2Cab.add(new T.Mesh(cb.build(), garageMat));
-  g.add(l2Cab);
-
-  // schuifdeuren op beide verdiepingen (z = +r)
-  const dGeo = new GB().mat(.28, .85).col([.62, .64, .66]).at(0, 1.1, 0).box(.62, 2.2, .05).build();
-  [Y_GAR, Y_MARKT].forEach((fy, idx) => {
-    for (const s of [-1, 1]) {
-      const dm = new T.Mesh(dGeo, propMat());
-      dm.position.set(s * .32, fy, r + .02);
-      g.add(dm);
-      l2Doors[idx].push({ m: dm, s });
-    }
-  });
-  sc.add(g);
-  updateL2Ind();
-}
-
-function updateL2Ind() {
-  if (!l2IndC) return;
-  const fTxt = l2State.floor === 0 ? '-1' : '0';
-  const arr = l2State.moving ? (l2State.target > l2State.floor ? ' ▲' : ' ▼') : '';
-  const txt = fTxt + arr;
-  if (txt === l2State.lastTxt) return;
-  l2State.lastTxt = txt;
-  const ctx = l2IndC.getContext('2d');
-  ctx.fillStyle = '#080b10'; ctx.fillRect(0, 0, 128, 56);
-  ctx.fillStyle = '#ff922b'; ctx.font = '700 40px Overpass, Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(txt, 64, 30);
-  l2IndT.needsUpdate = true;
-}
-
-export function garageLiftThing(pl) {
-  if (pl.lift === 'g') return { t: 'wacht', txt: l2State.moving ? 'Lift rijdt...' : 'Uitstappen' };
-  if (pl.lift) return null;
-  for (const [idx, fy] of [[0, Y_GAR], [1, Y_MARKT]]) {
-    if (Math.abs(pl.y - fy) > 1.2) continue;
-    if (Math.hypot(pl.x - L2X, pl.z - (L2Z + 2.15)) < 1.9) {
-      const dest = idx === 0 ? 'Cityplaza / Markt (0)' : 'Parkeergarage P1 (-1)';
-      return { t: 'ding', o: { go: () => startL2Ride(idx) }, txt: `Lift naar ${dest}` };
-    }
-  }
-  return null;
-}
-
-function startL2Ride(fromIdx) {
-  l2State.target = fromIdx === 0 ? 1 : 0;
-  l2State.floor = fromIdx;
-  l2State.y = fromIdx === 0 ? Y_GAR : Y_MARKT;
-  l2State.moving = false;
-  l2State.doorState = 'open';
-  l2State.doorT = 0;
-  l2State.ride = 'enter';
-  l2State.rideT = 0;
-  const pl = G.pl;
-  pl.lift = 'g';
-  pl.vx = pl.vz = pl.vy = 0;
-  sfx.liftdeur?.();
-}
-
-export function garageLiftStep(dt, pl) {
-  l2State.rideT += dt;
-  pl.vx = pl.vz = pl.vy = 0; pl.air = 0;
-  const y0 = l2State.floor === 0 ? Y_GAR : Y_MARKT;
-  const y1 = l2State.target === 0 ? Y_GAR : Y_MARKT;
-  if (l2State.ride === 'enter') {
-    const t = clamp(l2State.rideT / .9, 0, 1);
-    pl.z = lerp(L2Z + 2.1, L2Z, t);
-    pl.x = lerp(pl.x, L2X, t);
-    pl.y = y0 + .06;
-    pl.vis = 1.6; pl.ph += dt * 5;
-    if (t >= 1) { l2State.ride = 'move'; l2State.rideT = 0; l2State.moving = true; l2State.doorState = 'closed'; sfx.lift?.(); updateL2Ind(); }
-  } else if (l2State.ride === 'move') {
-    const t = clamp(l2State.rideT / 2.2, 0, 1), k = t * t * (3 - 2 * t);
-    l2State.y = lerp(y0, y1, k);
-    pl.x = L2X; pl.z = L2Z; pl.y = l2State.y + .06; pl.vis = 0;
-    if (l2Cab) l2Cab.position.y = l2State.y;
-    if (t >= 1) { l2State.floor = l2State.target; l2State.moving = false; l2State.ride = 'exit'; l2State.rideT = 0; l2State.doorState = 'open'; sfx.lift?.(); sfx.liftdeur?.(); updateL2Ind(); }
-  } else if (l2State.ride === 'exit') {
-    const t = clamp(l2State.rideT / .9, 0, 1);
-    pl.z = lerp(L2Z, L2Z + 2.4, t);
-    pl.y = y1 + .02;
-    pl.vis = 1.6; pl.ph += dt * 5;
-    if (t >= 1) { l2State.ride = null; pl.lift = 0; pl.camWeg = 1; l2State.doorState = 'closed'; ui.toast(l2State.floor === 0 ? 'Parkeergarage P1 (-1)' : 'Cityplaza / Markt (0)', 'lift2'); }
-  }
-}
-
 // ---------- Overdekte Fietsenstallingen (Cityplaza Zuid & De Fietspomp aan Lantaarnstede)
-function bouwFietsenstalling(sc, cfg) {
+export function bouwFietsenstalling(sc, cfg) {
   const { x, z, y, w, d, rotY, titel, sub, bikes } = cfg;
   const g = new T.Group();
   g.position.set(x, y, z);
@@ -544,7 +381,7 @@ function bouwFietsenstalling(sc, cfg) {
   const plx = -w / 2 + 1.4, plz = d / 2 - .65;
   const px = x + plx * co + plz * si, pz = z - plx * si + plz * co;
   things.push({
-    x: px, z: pz, r: 2.0,
+    x: px, z: pz, y, r: 2.0,
     txt: () => 'Banden oppompen (Fietspomp)',
     go() {
       sfx.spray?.();
@@ -558,33 +395,33 @@ function ruimInritObstakels() {
   const zones = [
     { x: -125, z: -8, rx: 5.8, rz: 12.5 },    // P1 Schakelstede inrit
     { x: -258, z: -7.5, rx: 5.2, rz: 13.0 },  // P1 Weverstede West inrit
+    { x: 82.4, z: -40.5, rx: 11.8, rz: 7.1, tot: 3 }, // onderdoorgang Lantaarnstede: alleen wat op straat stond
     { x: -111, z: -2.0, rx: 5.8, rz: 2.9 },   // Fietsenstalling Cityplaza Zuid (blinde gevel oost van P1)
-    { x: 104, z: -56, rx: 5.8, rz: 4.4 },     // De Fietspomp (Lantaarnstede)
   ];
-  const inZone = (x, z) => zones.some(o => Math.abs(x - o.x) < o.rx && Math.abs(z - o.z) < o.rz);
+  const inZone = (x, z, y = 0) => zones.some(o => Math.abs(x - o.x) < o.rx && Math.abs(z - o.z) < o.rz && !(y > o.tot));
   for (const s of G.scatters || []) {
     if (s === G.bikeScatter) continue;
     let dirty = false;
     for (const o of zones) {
-      s.near(o.x, o.z, Math.hypot(o.rx, o.rz) + 2, q => { if (inZone(q[0], q[2])) { q.uit = 1; dirty = true; } });
+      s.near(o.x, o.z, Math.hypot(o.rx, o.rz) + 2, q => { if (inZone(q[0], q[2], q[1])) { q.uit = 1; dirty = true; } });
     }
     if (dirty) s.x = 1e9;
   }
   if (G.bikeScatter) {
     let bd = false;
     for (const o of zones) {
-      G.bikeScatter.near(o.x, o.z, Math.hypot(o.rx, o.rz) + 2, q => { if (inZone(q[0], q[2])) { q.uit = 1; bd = true; } });
+      G.bikeScatter.near(o.x, o.z, Math.hypot(o.rx, o.rz) + 2, q => { if (inZone(q[0], q[2], q[1])) { q.uit = 1; bd = true; } });
     }
     if (bd) G.bikeScatter.x = 1e9;
   }
   const wegP = [];
   for (const o of zones) {
-    poles.near(o.x, o.z, Math.hypot(o.rx, o.rz) + 2, p => { if (!p.breek && inZone(p.x, p.z) && p.r > .2) wegP.push(p); });
+    poles.near(o.x, o.z, Math.hypot(o.rx, o.rz) + 2, p => { if (!p.breek && inZone(p.x, p.z, p.y) && p.r > .2) wegP.push(p); });
   }
   for (const p of wegP) poles.del(p);
   const wegT = [];
   for (const o of zones) {
-    treeHash?.near?.(o.x, o.z, Math.hypot(o.rx, o.rz) + 1.5, tr => { if (inZone(tr.x, tr.z)) wegT.push(tr); });
+    treeHash?.near?.(o.x, o.z, Math.hypot(o.rx, o.rz) + 1.5, tr => { if (!o.tot && inZone(tr.x, tr.z)) wegT.push(tr); });
   }
   for (const tr of wegT) treeHash.del(tr);
 }
@@ -600,13 +437,12 @@ export function buildGarage(sc) {
   });
 
   ruimInritObstakels();
+  bouwLantaarnstede(sc, garageMat);
   bouwParkeergarage(sc);
-  bouwLift2(sc);
+  const lift2 = new Glaslift(sc, { x: L2X, z: L2Z, titel: 'LIFT  P1 GARAGE', sub: 'CITYPLAZA  MARKT', lagen: [{ y: Y_GAR, naam: 'Parkeergarage P1', kort: '-1', kant: 1 }, { y: Y_MARKT, naam: 'Cityplaza en de Markt', kort: '0', kant: 1 }] });
 
   const yFZ = ground(-111, -2.0, 2.0).h || 0.96;
-  const yFP = ground(104, -56, 2.0).h || 0.86;
   garageInfo.fietsenstallingen[0].y = yFZ;
-  garageInfo.fietsenstallingen[1].y = yFP;
 
   bouwFietsenstalling(sc, {
     x: -111, z: -2.0, y: yFZ, w: 10.5, d: 4.2, rotY: 0,
@@ -614,16 +450,11 @@ export function buildGarage(sc) {
     sub: 'GRATIS  ·  OVERDEKT  ·  E-BIKE LADEN',
     bikes: 14,
   });
-  bouwFietsenstalling(sc, {
-    x: 104, z: -56, y: yFP, w: 10.0, d: 7.2, rotY: -0.28,
-    titel: 'DE FIETSPOMP',
-    sub: 'LANTAARNSTEDE  ·  STADSHUIS',
-    bikes: 14,
-  });
-  inSpiegel(l2Cab);
+  inSpiegel(lift2.kooi);
 }
 
 export function updateGarage(dt, pl) {
+  beeldGlasliften(dt);
   // automatische slagbomen gaan soepel open als speler of auto in de buurt is
   for (const b of barrierPivots) {
     let want = 0;
@@ -635,12 +466,5 @@ export function updateGarage(dt, pl) {
     if (!want) b.ding = false;
     b.open = lerp(b.open, want, 1 - Math.exp(-dt * 4.5));
     b.piv.rotation.z = b.openDir * b.open * 1.36;
-  }
-
-  // Lift 2 deuren soepel openen/sluiten
-  for (let i = 0; i < 2; i++) {
-    const want = l2State.doorState === 'open' && l2State.floor === i ? 1 : 0;
-    l2State.door[i] = lerp(l2State.door[i], want, 1 - Math.exp(-dt * 5.0));
-    for (const d of l2Doors[i]) d.m.position.x = d.s * (.32 + l2State.door[i] * .62);
   }
 }

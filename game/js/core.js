@@ -1,5 +1,6 @@
 // Laden, hoogte en ondergrond, botsingen. De gedeelde staat staat in staat.js, de materialen in mat.js.
-import * as T from 'three'; import { G, GEB, TEGEL, clamp, lerp } from './staat.js'; import { Pak, uitpak, vlak8, vlak16, vlak24 } from './tegel.js'; import { cacheGet, cachePut } from './cache.js';
+import * as T from 'three';
+import { HOLTE, inGat } from './gaten.js'; import { G, GEB, TEGEL, clamp, lerp } from './staat.js'; import { Pak, uitpak, vlak8, vlak16, vlak24 } from './tegel.js'; import { cacheGet, cachePut } from './cache.js';
 export * from './staat.js'; import { eenmalig } from './geheugen.js'; export { eenmalig }; export { patch, COMMON, glsl, Veel, Vrij, eigenTex, eigenWaarde, perDing, variant, verweef } from './mat.js';
 
 // ---- laden met echte voortgang
@@ -71,14 +72,10 @@ export function ground(x, z, y = 1e9) { const F = vloeren(x, z); if (F) { const 
 // ---- het dak van Cityplaza: hoogte van het plafond, voor de camera, de regen en het geluid
 const BG = 2.75, GEWELF = [[-318, -292, -105.025, 4.525, 3.17, 2.2], [-292, -209, -105.15, 3.25, 1.9, 1.9], [-160, -128, -105.435, 3.185, 1.9, 1.9], [-128, -96, -105.4, 2.98, 1.9, 1.9], [-96, -66.4, -105.3, 2.72, 1.9, 1.9]]; // x0, x1, midden, halve breedte, half gewelf, steek
 export const inKelder = (x, z, y) => y < 1.7 && x > -192.1 && x < -175.5 && z > -128.7 && z < -112.9;
-export const inGarage = (x, z, y) => y < 2.15 && (
-  (x > -266.5 && x < -107.5 && z > -113.5 && z < -17.5) ||
-  (x > -130.5 && x < -119.5 && z >= -18.5 && z < 3.5) ||
-  (x > -263.0 && x < -253.0 && z >= -18.5 && z < 4.5)
-);
+/** onder de grond of onder een plein, met de voeten op hoogte y */ export const inGarage = (x, z, y) => { const g = inGat(HOLTE, x, z); return !!g && y < g[5] - .1; };
 /** hoogte (NAP) van het eerste plafond boven (x, z) voor iemand op hoogte y; null in de open lucht */
 export function plafond(x, z, y = 3) {
-  if (y < 2.2 && x > -266.5 && x < -107.5 && z > -113.5 && z < -17.5) return 2.25;
+  { const g = inGat(HOLTE, x, z); if (g && y < g[5] - .05) return g[5]; }
   if (!CP(x, z)) return null; if (inKelder(x, z, y) && !(x > -186.15 && x < -182.55 && z > -119.7 && z < -114)) return 2.42;
   if (y < 6) { const F = vloeren(x, z); if (F) for (const p of F) if (p.h > 7 && !p.sl) { const dx = x - p.x, dz = z - p.z; if (Math.abs(dx * p.c + dz * p.s) < p.l && Math.abs(-dx * p.s + dz * p.c) < p.w) return p.h - .48; } }
   const r = Math.hypot(x + 184.6, z + 103.5); if (r < 25.4 && z < -101.2 || y > 6 && x > -196.6 && x < -172.2 && z > -131.1 && z < -116) return y > 6 ? BG + 7.9 : BG + (z > -106 ? lerp(9.5, 5.2, (z + 106) / 4.8) : 9.5);
@@ -86,7 +83,7 @@ export function plafond(x, z, y = 3) {
   if (x > -188 && x < -178 && z < -118) { if (z < -186) return z > -194.4 ? BG + 3.75 : null; const q = Math.min(x + 187.42, -181.08 - x); return BG + (z < -157 ? 4.06 : z < -142 ? (q < .55 ? lerp(3.86, 5.55, clamp(q / .55, 0, 1)) : 8.8) : 3.92); }
   if (x > -190.6 && x < -177.8 && z >= -101.4 && z < -80) return BG + 4.1; if (x > (z < -97.8 ? -294.6 : -291.9) && x < -276.6 && z >= -100.4 && z < -75.5) return BG + 3.82; return null; }
 /** staat dit punt droog: onder het dak van Cityplaza of onder een brug? */
-export const overdekt = (x, z, y = 3) => { if (CP(x, z)) { const p = plafond(x, z, y - .1); return p !== null && y < p + 6; } const d = deck(x, z); return d !== null && d > y + 2.2; };
+export const overdekt = (x, z, y = 3) => { if (inGarage(x, z, y)) return true; if (CP(x, z)) { const p = plafond(x, z, y - .1); return p !== null && y < p + 6; } const d = deck(x, z); return d !== null && d > y + 2.2; };
 
 // ---- werk in kleine stukjes: een taak is een generator, die per beeld een paar milliseconden krijgt
 const taken = []; export const taak = (g, wie = null) => { taken.push({ g, wie }); }; export const weesTaak = wie => { for (let i = taken.length - 1; i >= 0; i--) if (taken[i].wie === wie) taken.splice(i, 1); };
@@ -98,7 +95,7 @@ export function addSeg(s, wie = 0) { let L = van.get(wie); if (!L) van.set(wie, 
 export function wegSeg(wie) { const L = van.get(wie); if (!L) return; for (const k of L) { const l = grid.get(k).filter(s => s.wie !== wie); if (l.length) grid.set(k, l); else grid.delete(k); } van.delete(wie); }
 /** duw een cirkel uit muren; geeft true bij contact. p = {x,z} */
 export function collide(p, r, y, hgt = 1.6, out) {
-  let hit = false; const l = grid.get(gk(Math.floor(p.x / GC), Math.floor(p.z / GC))); if (!l) return false; const kd = (y < 1 && inKelder(p.x, p.z, y)) || (y < 2.0 && inGarage(p.x, p.z, y));
+  let hit = false; const l = grid.get(gk(Math.floor(p.x / GC), Math.floor(p.z / GC))); if (!l) return false; const kd = (y < 1 && inKelder(p.x, p.z, y)) || inGarage(p.x, p.z, y);
   for (let it = 0; it < 2; it++) for (const s of l) { if (y + hgt < s[4] || y + .35 > s[5] || kd && s.wie > 0) continue; const ax = s[0], az = s[1], dx = s[2] - ax, dz = s[3] - az, L = dx * dx + dz * dz; const t = clamp(((p.x - ax) * dx + (p.z - az) * dz) / L, 0, 1), ex = p.x - ax - dx * t, ez = p.z - az - dz * t, d = Math.hypot(ex, ez); if (d < r && d > 1e-5) { p.x += ex / d * (r - d); p.z += ez / d * (r - d); hit = true; if (out) { out.x = ex / d; out.z = ez / d; } } }
   return hit;
 }

@@ -1,5 +1,5 @@
 // Uitpakken van de spelbestanden (zie tools/tegels.py). Getallen staan per kolom als verschil met het vorige punt, in losse bytevlakken.
-import { h11 } from './gevel.js';
+import { h11 } from './gevel.js'; import { HEKWEG, inGat } from './gaten.js';
 /** i16-kolommen: levert Int16Array met `kol` waarden per punt, geschreven in out vanaf `op` met stap `stap` */
 export function vlak16(b, o, n, kol, out, op = 0, stap = kol) { for (let c = 0; c < kol; c++) { let v = 0; const lo = o, hi = o + n; for (let i = 0, q = op + c; i < n; i++, q += stap) { const z = b[lo + i] | b[hi + i] << 8; v = v + (z >>> 1 ^ -(z & 1)) | 0; out[q] = v; } o += 2 * n; } return o; }
 export function vlak24(b, o, n, kol, out, op = 0, stap = kol, k = 1) { for (let c = 0; c < kol; c++) { let v = 0; for (let i = 0, q = op + c; i < n; i++, q += stap) { const z = b[o + i] | b[o + n + i] << 8 | b[o + 2 * n + i] << 16; v += z >>> 1 ^ -(z & 1); out[q] = v * k; } o += 3 * n; } return o; }
@@ -10,7 +10,7 @@ export function rij(b, o, n, groot) { const ix = groot ? new Uint32Array(n) : ne
 export async function uitpak(b) { if (b[0] === 31 && b[1] === 139) return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); return b.byteOffset || b.byteLength !== b.buffer.byteLength ? b.slice().buffer : b.buffer; }
 // materiaallaag en maat (x20) per grondklasse
 //            klasse:  0  1  2  3  4  5  6  7  8  9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 | bouwsels: 28 baksteen, 29 gelakt metaal, 30 hout, 31 dakleer
-const gLay = [2, 0, 1, 0, 1, 2, 0, 1, 1, 2, 7, 4, 4, 2, 3, 0, 5, 5, 8, 6, 2, 8, 0, 7, 8, 8, 0, 8, 9, 8, 11, 13], gSc = [1.8, 3, 1.6, 3, 1.6, 1.8, 3, 1.6, 1.6, 1.8, 2.6, 2, 2, 1.8, 2.4, 3, 2.2, 2, 2, 1.6, 1.8, 2, 3, 2.6, 2, 2, 3, 2.4, 1.5, 2, 1.2, 2.2];
+export const gLay = [2, 0, 1, 0, 1, 2, 0, 1, 1, 2, 7, 4, 4, 2, 3, 0, 5, 5, 8, 6, 2, 8, 0, 7, 8, 8, 0, 8, 9, 8, 11, 13], gSc = [1.8, 3, 1.6, 3, 1.6, 1.8, 3, 1.6, 1.6, 1.8, 2.6, 2, 2, 1.8, 2.4, 3, 2.2, 2, 2, 1.6, 1.8, 2, 3, 2.6, 2, 2, 3, 2.4, 1.5, 2, 1.2, 2.2];
 export class Pak {
   constructor(buf) { const u = new Uint8Array(buf), n = new DataView(buf).getUint32(0, true); this.h = JSON.parse(new TextDecoder().decode(u.subarray(4, 4 + n))); this.b = u; this.o = 4 + n; }
   heeft(n) { return !!this.h.s[n]; }
@@ -100,7 +100,7 @@ function achtertuin(t) {
   const F = t.hek, X0 = t.ix * 250, Z0 = -(t.iy + 1) * 250, uit = []; const kl = (x, z) => { const c = Math.floor((x - X0) * 2), r = Math.floor((z - Z0) * 2); return c < 0 || r < 0 || c > 499 || r > 499 ? -1 : t.klas[r * 500 + c]; };
   // meters tot de rijbaan of de parkeerplaats; huizen onderweg (meer dan n) nemen het zicht weg
   const straat = (x, z, dx, dz, n) => { let best = 34; for (const s of [0, -.35, .35]) { let muur = 0, m = 0; for (let d = 1; d < best; d += .5) { const k = kl(x + (dx - dz * s) * d, z + (dz + dx * s) * d); if (k === 18) { if (++muur === 6 && ++m > n) break; } else { muur = 0; if (k === 1 || k === 2 || k === 14) best = d; } } } return best; };
-  for (let i = 0; i < F.length; i += 8) { if (F[i + 7] === 4) { const L = Math.hypot(F[i + 3] - F[i], F[i + 4] - F[i + 1]) || 1, dx = (F[i + 3] - F[i]) / L, dz = (F[i + 4] - F[i + 1]) / L, v = straat(F[i], F[i + 1], dx, dz, 0); if (v < 22 && v + 2 < straat(F[i], F[i + 1], -dx, -dz, 1)) continue; } for (let j = 0; j < 8; j++) uit.push(F[i + j]); }
+  for (let i = 0; i < F.length; i += 8) { if (inGat(HEKWEG, F[i], F[i + 1]) && inGat(HEKWEG, F[i + 3], F[i + 4])) continue; if (F[i + 7] === 4) { const L = Math.hypot(F[i + 3] - F[i], F[i + 4] - F[i + 1]) || 1, dx = (F[i + 3] - F[i]) / L, dz = (F[i + 4] - F[i + 1]) / L, v = straat(F[i], F[i + 1], dx, dz, 0); if (v < 22 && v + 2 < straat(F[i], F[i + 1], -dx, -dz, 1)) continue; } for (let j = 0; j < 8; j++) uit.push(F[i + j]); }
   return new Float32Array(uit);
 }
 /** De zijgevel naast Global Phone (Raadstede) heeft in de bron een open vak van 10 bij 5 meter boven de plint: dichtmaken met de hoekpunten die er al staan. */
