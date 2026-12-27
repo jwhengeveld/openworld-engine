@@ -88,12 +88,13 @@ body.vizier #mode-hud{opacity:.25}
 .sp-item small{font:700 9px/1.1 Overpass,Arial,sans-serif;color:#fef08a;margin-top:2px;white-space:nowrap}
 .sp-item.empty{border-color:rgba(255,255,255,.35);color:rgba(255,255,255,.5);font-weight:900}
 .sp-bot{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
-.sp-keys{font:700 10px/1.2 Overpass,Arial,sans-serif;color:rgba(255,255,255,.88);background:rgba(8,20,42,.68);padding:3px 7px;border-radius:5px}
+.sp-tik{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;color:#fff;font:900 italic 30px/1 Overpass,Arial,sans-serif;text-shadow:0 2px 0 #101a26,0 0 8px rgba(0,0,0,.45)}.sp-tik b{font-weight:900}.sp-tik span{font-size:18px}.sp-tik.hem b{color:#ffd21f}.sp-tik i{width:0;height:0;border:10px solid transparent;border-bottom:22px solid #fff;border-top:0;filter:drop-shadow(0 2px 0 #101a26)}.sp-tik.hem i{border-bottom-color:#ffd21f}.sp-tijd{position:absolute;right:16px;top:14px;color:#fff;font:900 italic 24px/1 Overpass,Arial,sans-serif;text-shadow:0 2px 0 #101a26}
+.sp-keys{display:flex;gap:3px;align-items:center;font:600 13px/1.2 Overpass,Arial,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7)}.sp-keys kbd{font:700 11px/1 Overpass,Arial,sans-serif;color:#14233f;background:#fff;border-radius:3px;padding:4px 5px 3px;text-shadow:none}.sp-keys kbd+kbd{margin-left:-1px}
 .sp-spd{text-align:right;text-shadow:0 2px 6px #000;font-variant-numeric:tabular-nums}.sp-spd b{display:block;font:900 30px/.95 Overpass,Arial,sans-serif;color:#fff}.sp-spd small{font:700 10px/1 Overpass,Arial,sans-serif;color:#e2e8f0}
 .sp-drift{position:absolute;left:12px;right:12px;bottom:4px;height:5px;border-radius:99px;background:rgba(0,0,0,.45);overflow:hidden}
 .sp-drift s{display:block;height:100%;transform-origin:left}
 /* ---- Nieuwegein Kart ---- */
-body.kartrit #hud>*,body.kartkies #hud>*{display:none!important}body.kartrit #hud>#bubbles,body.kartrit #hud>#top{display:block!important}body.kartrit #hud>#top>*{display:none}body.kartkies #touch,body.kartkies #t-pad{display:none!important}
+body.kartrit #hud>*,body.kartkies #hud>*{display:none!important}body.kartrit #hud>#bubbles,body.kartrit #hud>#top{display:block!important}body.kartrit #hud>#top>*{display:none}body.kartrit:not(.split):not(.kartkies) #hud>#help{display:block!important;bottom:150px;right:26px}body.kartkies #touch,body.kartkies #t-pad{display:none!important}
 body.kartrit #t-act,body.kartrit #t-nit,body.kartrit #t-horn,body.kartrit #t-map,body.kartrit #t-gas{display:none}
 .start #kart-hud,.start #kart-kies,.photo #kart-hud{display:none}.paused #kart-hud,.paused #kart-kies{visibility:hidden}
 #kart-hud{position:fixed;inset:0;display:grid;pointer-events:none;z-index:14;color:#fff;font:800 16px/1 Overpass,Arial,sans-serif;font-variant-numeric:tabular-nums}

@@ -24,7 +24,7 @@ export const GAME_MODES = [
   { id: 'vrij', naam: 'Rondlopen', desc: 'Loop, fiets of rijd door heel Nieuwegein. Zoek de tien gouden sterren, ontdek bekende plekken of pak onderweg een opdracht op.' },
   { id: 'race', naam: 'Straatrace', desc: 'Race bij avondzon over vier circuits tegen drie tegenstanders. Je beste rit rijdt als schim met je mee.' },
   { id: 'kart', naam: 'Karten', desc: 'Zes banen vol bochten om doorheen te driften, met voorwerpen om naar elkaar te gooien. Voor een tot vier spelers.' },
-  { id: 'split', naam: 'Samen op één scherm', desc: 'Rijd met twee, drie of vier spelers tegelijk door de stad, op één toetsenbord of met controllers.' },
+  { id: 'split', naam: 'Samen op één scherm', desc: 'Tikkertje met auto’s voor twee, drie of vier spelers, op één toetsenbord of met controllers. Wie het kortst hem is, wint.' },
   { id: 'ov', naam: 'Tram en bus', desc: 'Rijd tramlijn 20 of 21 of een van de vijf buslijnen, met echte haltes en rijtijden. Kom op tijd en rem zacht, want je reizigers staan.' },
   { id: 'politie', naam: 'Politie', desc: 'Achtervolg verdachten door de stad, leg een spijkermat neer en houd ze aan.' },
   { id: 'brandweer', naam: 'Brandweer', desc: 'Rijd met sirene naar de brand en blus hem met het waterkanon op de wagen.' },
@@ -110,7 +110,7 @@ export function applyMode(id = chosen) {
   chosen = active = id;
   onthoud(id);
   G.gameMode = id; if (id !== 'vrij') { const c = $('card'); if (c) c.hidden = true; }
-  document.body.dataset.mode = id; zetStijl(id); keuzes(false);
+  document.body.dataset.mode = id; zetStijl(id); keuzes(false); G.kijkBij?.(id);
   if (id !== 'vrij') view.intro = 0;
 
   stopZombies();
@@ -127,7 +127,7 @@ export function applyMode(id = chosen) {
   stopSplitScreen();
   resetCombat(false);
   resetPolitie();
-  const modeWantsPol = (id === 'gta' || id === 'race');
+  const modeWantsPol = id === 'gta';
   setPolitieEnabled(modeWantsPol && G.set?.politie !== false, false);
   G.crowd = G.set.crowd ?? 1; G.geenBurgers = false;
   G.ovDoorsLocked = false;
@@ -245,7 +245,7 @@ export function modeActionE() {
   return false;
 }
 
-export function modeActionF() {
+G.dienstFase = () => active === 'politie' ? dienstState.phase : ''; export function modeActionF() {
   if (active === 'politie' && dienstState.phase === 'voet') return fireTaser();
   if (active === 'kart') return true;
   return false;

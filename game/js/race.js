@@ -1,12 +1,14 @@
 // Straatraces in Nieuwegein (Need for Speed stijl): 4 routes op het echte wegennet, 3 AI-racers, 3D checkpoint-poorten en records.
 import * as T from 'three';
-import { G, ground, collide, clamp, lerp, angDiff } from './core.js';
+import { G, ground, cls, collide, clamp, lerp, angDiff, Veel } from './core.js';
+import { propMat } from './geo.js';
+import { bochtBord } from './kartbaan.js';
 import { poles } from './props.js';
 import { slaOm } from './sloop.js';
 import { cars, makeCar } from './actors.js';
 import { nearest, navigate, CARS } from './net.js';
 import { pl, enterCar } from './player.js';
-import { S, save, addMoney, fmt } from './game.js';
+import { S, save, addMoney, fmt, game } from './game.js';
 import { ui } from './ui.js';
 import { sfx } from './audio.js';
 import { sparks } from './fx.js';
@@ -133,6 +135,24 @@ function bouwRoute(def) {
   return { id: def.id, naam: def.naam, rondes: def.rondes, prijs: def.prijs, P, C, len: total * def.rondes, x: P[0][0], z: P[0][1], h0 };
 }
 
+// ---- bochtborden: in de berm recht voor wie de bocht nadert, met de pijlen de goede kant op
+const BERM = new Set([5, 6, 10, 11, 12, 13, 14, 15]);
+let bordGeo = null, borden = [];
+function zoekBorden(P) {
+  const S = [0], uit = []; for (let i = 1; i < P.length; i++) S[i] = S[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+  let j = 1; const op = s => { while (j > 1 && S[j - 1] > s) j--; while (j < P.length - 1 && S[j] < s) j++; const t = clamp((s - S[j - 1]) / (S[j] - S[j - 1] || 1), 0, 1); return [lerp(P[j - 1][0], P[j][0], t), lerp(P[j - 1][1], P[j][1], t)]; };
+  const hoek = (a, b) => { const p = op(a), q = op(b); return Math.atan2(-(q[1] - p[1]), q[0] - p[0]); };
+  let beste = null; const zet = () => { if (!beste) return; const { s, h, d } = beste, [x, z] = op(s), co = Math.cos(h), si = -Math.sin(h); let kies = null;
+    const vrij = (v, l) => { for (const w of [-2, 0, 2]) { const X = x + co * v - si * (l + w), Z = z + si * v + co * (l + w); if (!BERM.has(cls(X, Z))) return false; } return true; };
+    for (let v = 6; v <= 30; v++) for (let l = -9; l <= 9; l += 1.5) { const k = v + Math.abs(l) * 1.6; if ((!kies || k < kies.k) && vrij(v, l)) kies = { k, v, l }; }
+    if (kies) for (const e of [0, 4.6, -4.6]) if (!e || vrij(kies.v, kies.l + e)) uit.push([x + co * kies.v - si * (kies.l + e), z + si * kies.v + co * (kies.l + e), h, d < 0 ? 1 : -1]); beste = null; };
+  for (let s = 16; s < S[S.length - 1] - 16; s += 2) { const h = hoek(s - 16, s - 3), d = angDiff(h, hoek(s + 3, s + 16)); if (Math.abs(d) > .6) { if (!beste || Math.abs(d) > Math.abs(beste.d)) beste = { s, h, d }; } else zet(); } zet(); return uit;
+}
+function toonBorden(race) {
+  for (const b of borden) { scene.remove(b); b.geometry.dispose(); } borden = []; if (!race) return; bordGeo ||= { 1: bochtBord(1), [-1]: bochtBord(-1) }; race.B ||= zoekBorden(race.P);
+  for (const kant of [1, -1]) { const L = race.B.filter(q => q[3] === kant); if (!L.length) continue; const v = new Veel(bordGeo[kant], propMat(), L.length); L.forEach((q, i) => v.zet(i, q[0], ground(q[0], q[1], 99).h, q[1], q[2], 1.7)); v.klaar(L.length); scene.add(v); borden.push(v); }
+}
+
 export function buildRaces(sc) {
   scene = sc;
   gateCur = maakPoort(0xff7700, 0xffd24a, 1);
@@ -166,8 +186,8 @@ function ruimRacers(a) {
 
 export function stopStreetRace(msg) {
   if (!active) return;
-  ruimRacers(active);
-  active = null;
+  ruimRacers(active); toonBorden(null);
+  active = null; game.route = null;
   gateCur.visible = false;
   gateNext.visible = false;
   if (ghostMesh) ghostMesh.visible = false;
@@ -277,7 +297,7 @@ export function startStreetRace(id) {
   loadRaceGhost(race.id).then(g => {
     if (active?.r.id === race.id && g?.samples?.length > 2) active.ghost = g.samples;
   });
-  updateGates();
+  toonBorden(race); updateGates();
   return true;
 }
 
@@ -383,9 +403,14 @@ function spelerPositie(a) {
   return pos;
 }
 
+/** waar je bent op de racelijn: het dichtstbijzijnde punt, gezocht rond de poort die nu aan de beurt is */
+function opLijn(a) { const P = a.r.P, s1 = a.r.C[a.cp]?.s ?? 0, s0 = a.cp ? a.r.C[a.cp - 1].s : 0; let run = 0, b = 0, bd = 1e9; for (let i = 0; i < P.length; i++) { if (i) run += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (run < s0 - 60 || run > s1 + 5) continue; const d = Math.hypot(P[i][0] - pl.x, P[i][1] - pl.z); if (d < bd) { bd = d; b = i; } } return b; }
+/** K zet je terug op de racelijn, met de neus de goede kant op */ G.terugOpLijn = () => { if (!active) return null; const P = active.r.P, i = Math.min(opLijn(active), P.length - 2), dx = P[i + 1][0] - P[i][0], dz = P[i + 1][1] - P[i][1]; return { x: P[i][0], z: P[i][1], y: ground(P[i][0], P[i][1], pl.y + 3).h, h: Math.atan2(-dz, dx) }; };
+let lijnT = 0;
 export function updateRaces(dt) {
   if (!active) return;
   const a = active;
+  if ((lijnT -= dt) < 0) { lijnT = .4; const P = a.r.P, i = opLijn(a), R = [[pl.x, pl.z]]; for (let k = i + 1; k < P.length && k < i + 70; k++) R.push(P[k]); if (a.lap + 1 < a.r.rondes) for (let k = 0; k < 70 - (P.length - i); k++) R.push(P[k]); game.route = R; }
 
   // aftellen 3-2-1-GO!
   if (a.cd > 0) {

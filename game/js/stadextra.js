@@ -1,6 +1,7 @@
 // Extra wereldstad-details & gein geïnspireerd op donmutti/gta, OpenCity, nfsu2-gizmo en osm_3d_model (MIT):
 // spuitende brandkranen, wensfontein, vuurwerkshow, Park Oudegein dino's, Nieuwegein Nieuws ticker,
 // taxi-dienst, drift/near-miss combo + backfire, spuiterij/Pay 'n' Spray + lakkleuren, en gecureerde sfeer-looks.
+import { puntLamp } from './licht.js';
 import * as T from 'three';
 import { G, ground, cls, collide, clamp, lerp, angDiff } from './core.js';
 import { GB, propMat, Scatter } from './geo.js';
@@ -33,7 +34,7 @@ let fonteinPos = null, vuurwerkPos = null;
 // ---- 1. LIVE "NIEUWEGEIN NIEUWS" TICKER
 let nieuwsT = 0, nieuwsCd = 0;
 export function postNieuws(txt) {
-  if (!txt || nieuwsCd > 0) return false;
+  if (!txt || nieuwsCd > 0 || !['vrij', 'gta', undefined, ''].includes(G.gameMode)) return false;
   const el = $('news');
   if (!el) return false;
   el.lastElementChild.textContent = txt;
@@ -98,7 +99,7 @@ export function lakKleur(gratis = false) {
 
 export function autoHerstel() {
   if (pl.mode !== 'car' || !pl.car) return false;
-  const q = nearest(pl.x, pl.z, CARS, 80);
+  const q = G.terugOpLijn?.() || nearest(pl.x, pl.z, CARS, 80);
   if (!q) return false;
   pl.x = q.x; pl.z = q.z; pl.h = q.h;
   pl.y = ground(q.x, q.z, q.y + 1).h + .15;
@@ -285,7 +286,7 @@ export function buildStadExtra(sc) {
   fwm.position.set(vuurwerkPos[0], vy, vuurwerkPos[1]);
   fwm.castShadow = true;
   sc.add(fwm);
-  fwLight = new T.PointLight(0xffd24a, 0, 120, 1.2);
+  fwLight = puntLamp(0xffd24a, 120, 1.2);
   sc.add(fwLight);
   things.push({
     x: vuurwerkPos[0], z: vuurwerkPos[1], r: 3.2,
@@ -619,7 +620,7 @@ export function updateStadExtra(dt) {
         const pts = Math.round(driftPts), euro = clamp(Math.round(pts / 180), 2, 35);
         addMoney(euro);
         const st = streetAt(pl.x, pl.z) || 'Nieuwegein';
-        if (saveDriftRecord(pts, st)) ui.toast(`Nieuw driftrecord: ${pts} punten (${st})`, 'drec');
+        if (saveDriftRecord(pts, st) && ['vrij', 'race', 'gta'].includes(G.gameMode)) ui.toast(`Nieuw driftrecord: ${pts} punten (${st})`, 'drec');
         if (pts > 900) postNieuws(`Spectaculaire drift van ${pts} punten in ${st}!`);
         driftPts = 0; driftMult = 1;
       }

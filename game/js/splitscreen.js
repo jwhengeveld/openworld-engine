@@ -1,5 +1,5 @@
 // Lokale splitscreen voor 1 t/m 4 spelers op één scherm (toetsenbord + tot 4 controllers).
-import * as T from 'three';
+import * as T from 'three'; import * as S from 'three/tsl';
 import { G, ground, collide, clamp, angDiff } from './core.js';
 import { cars, makeCar } from './actors.js';
 import { pl, enterCar } from './player.js';
@@ -8,10 +8,10 @@ import { sparks, puff } from './fx.js';
 import { sfx } from './audio.js';
 
 const P_META = [
-  { label: 'P1', color: '#ef4444', col: [.82, .05, .05], type: 'mustang', keys: 'WASD, Spatie drift, F item' },
-  { label: 'P2', color: '#3b82f6', col: [.05, .28, .88], type: 'tt', keys: 'Pijlen, / drift, Enter item' },
-  { label: 'P3', color: '#22c55e', col: [.06, .68, .22], type: 'merc', keys: 'IJKL, N drift, U item' },
-  { label: 'P4', color: '#eab308', col: [.92, .72, .04], type: 'mini21', keys: 'Num8456, Num0 drift, Num+ item' },
+  { label: 'P1', color: '#ef4444', col: [.82, .05, .05], type: 'mustang', keys: [['Rijden', 'W A S D'], ['Driften', 'Spatie'], ['Voorwerp', 'F']] },
+  { label: 'P2', color: '#3b82f6', col: [.05, .28, .88], type: 'tt', keys: [['Rijden', '← ↑ ↓ →'], ['Driften', '/'], ['Voorwerp', 'Enter']] },
+  { label: 'P3', color: '#22c55e', col: [.06, .68, .22], type: 'merc', keys: [['Rijden', 'I J K L'], ['Driften', 'N'], ['Voorwerp', 'U']] },
+  { label: 'P4', color: '#eab308', col: [.92, .72, .04], type: 'mini21', keys: [['Rijden', '8 4 5 6'], ['Driften', '0'], ['Voorwerp', '+']] },
 ];
 
 export const splitState = {
@@ -21,7 +21,7 @@ export const splitState = {
   overviewCam: null,
 };
 
-let scene = null;
+let scene = null, splitBeeld = null; const maat = new T.Vector2();
 let badges = [];
 let overviewCam = null;
 let hudEl = null;
@@ -262,11 +262,33 @@ export function updateSplitScreen(dt) {
     }
   }
 
+  if (G.gameMode === 'split') tikStap(dt);
   // Live overview camera voor 3P kwadrant 4
   if (n === 3 && overviewCam && p0) {
     overviewCam.position.set(p0.x, p0.y + 115, p0.z + 55);
     overviewCam.lookAt(p0.x, p0.y, p0.z);
   }
+}
+
+// ---- tikkertje: raak een ander en hij is hem. Wie na drie minuten het kortst hem was, wint
+const RONDE = 180; export const tik = { t: 0, hem: 0, vrij: 0, tijd: [], uit: null };
+function tikStap(dt) {
+  const L = splitState.players, n = L.length; if (n < 2) return;
+  if (tik.tijd.length !== n) Object.assign(tik, { t: -4, hem: Math.random() * n | 0, vrij: 0, tijd: Array(n).fill(0), uit: null });
+  tik.t += dt; if (tik.uit) { if (tik.t > 9) tik.tijd = []; return; }
+  if (tik.t < 0) return; if (tik.t - dt < 0) sfx.countdown?.(true);
+  tik.vrij = Math.max(0, tik.vrij - dt); if (!tik.vrij) tik.tijd[tik.hem] += dt;
+  const h = L[tik.hem]; if (!tik.vrij) for (const p of L) if (p !== h && Math.hypot(p.x - h.x, p.z - h.z) < 3.4) { tik.hem = p.idx; tik.vrij = 3; sparks((p.x + h.x) / 2, p.y + 1, (p.z + h.z) / 2, 30); sfx.hit?.(.8); break; }
+  if (tik.t >= RONDE) { const o = tik.tijd.map((t, i) => [t, i]).sort((a, b) => a[0] - b[0]); tik.uit = o.map(q => q[1]); tik.t = 0; sfx.win?.(); }
+}
+/** wat er per speler in beeld staat: rol, resttijd en een pijl naar wie ertoe doet */
+function tikHud(p) {
+  const n = splitState.players.length, klok = t => `${t / 60 | 0}:${String(Math.floor(t % 60)).padStart(2, '0')}`; if (tik.tijd.length !== n) return '';
+  if (tik.uit) { const i = tik.uit.indexOf(p.idx); return `<div class="sp-tik"><b>${i ? `${i + 1}e` : 'Gewonnen!'}</b><span>${Math.round(tik.tijd[p.idx])} tellen hem geweest</span></div>`; }
+  if (tik.t < 0) return `<div class="sp-tik"><b>${Math.ceil(-tik.t)}</b><span>${tik.hem === p.idx ? 'Jij bent hem' : 'Rijd weg!'}</span></div>`;
+  const ik = tik.hem === p.idx; let o = splitState.players[tik.hem]; if (ik) { let bd = 1e9; for (const q of splitState.players) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (q !== p && d < bd) { bd = d; o = q; } } }
+  const a = Math.atan2(-(o.z - p.z), o.x - p.x) - p.h;
+  return `<div class="sp-tik${ik ? ' hem' : ''}"><i style="transform:rotate(${(-a * 57.3).toFixed(0)}deg)"></i><b>${ik ? (tik.vrij ? `Wacht ${Math.ceil(tik.vrij)}` : 'Tik iemand') : 'Rijd weg!'}</b><span>${Math.round(Math.hypot(o.x - p.x, o.z - p.z))} m</span></div><div class="sp-tijd">${klok(RONDE - tik.t)}</div>`;
 }
 
 function updateFollowCam(p, cam, dt) {
@@ -292,8 +314,7 @@ function renderSplit(R) {
   const r = R.r, W = innerWidth, H = innerHeight;
   const prevTM = r.toneMapping, prevExp = r.toneMappingExposure, prevAC = r.autoClear;
 
-  const topY = r.backend?.isWebGPUBackend ? 0 : Math.floor(H / 2);
-  const botY = r.backend?.isWebGPUBackend ? Math.floor(H / 2) : 0;
+  const topY = 0, botY = Math.floor(H / 2); // in een tekendoel ligt y = 0 boven
   // Bereken viewports afgestemd op WebGPU (y=0 boven) vs WebGL (y=0 onder) zodat P1 altijd linksboven/boven staat
   const rects = n === 2
     ? [
@@ -307,13 +328,13 @@ function renderSplit(R) {
         [Math.floor(W / 2), botY, Math.ceil(W / 2), Math.floor(H / 2), n === 4 ? splitState.cams[3] : overviewCam], // rechtsonder = P4 of Overzicht
       ];
 
-  r.toneMapping = T.AgXToneMapping;
-  r.toneMappingExposure = 1.05;
-  r.autoClear = false;
-  r.setScissorTest(false);
-  r.setViewport(0, 0, W, H);
-  r.clear(true, true, false);
-  r.setScissorTest(true);
+  // Teken in hetzelfde doel als het gewone beeld: dan zijn alle materialen al klaar en begint gedeeld scherm zonder stilstand
+  const ps = R.pass, dpr = r.getPixelRatio(), rt = ps.renderTarget, mrt = ps.getMRT(), rt0 = r.getRenderTarget(), m0 = r.getMRT();
+  r.getDrawingBufferSize(maat); ps.setSize(maat.x, maat.y);
+  splitBeeld ||= Object.assign(new T.RenderPipeline(r, S.Fn(() => { // zelfde kleur en contrast als het gewone beeld
+    const c = S.renderOutput(S.texture(ps.getTexture('output')), T.AgXToneMapping, T.SRGBColorSpace).rgb.toVar(), l = S.luminance(c), g = S.max(S.vec3(0), S.mix(S.vec3(l), c, S.smoothstep(.05, .45, l).mul(.22).add(1.12))).toVar();
+    return S.vec4(S.mix(g, g.mul(g).mul(S.vec3(3).sub(g.mul(2))), .62).mul(S.vec3(1.02, 1, .975)), 1); })()), { outputColorTransform: false });
+  r.setRenderTarget(rt); r.setMRT(mrt); r.autoClear = false; rt.scissorTest = false; rt.viewport.set(0, 0, rt.width, rt.height); r.clear(); rt.scissorTest = true; // de vakken overlappen niet: één keer wissen is genoeg
 
   // Hide own badge while rendering own viewport so it never blocks camera
   for (const [vx, vy, vw, vh, cam] of rects) {
@@ -322,16 +343,13 @@ function renderSplit(R) {
     if (owner?.badge) owner.badge.visible = false;
     cam.aspect = vw / vh;
     cam.updateProjectionMatrix();
-    r.setViewport(vx, vy, vw, vh);
-    r.setScissor(vx, vy, vw, vh);
-    r.clearDepth();
+    rt.viewport.set(vx * dpr, vy * dpr, vw * dpr, vh * dpr); rt.scissor.copy(rt.viewport);
     r.render(R.scene, cam);
     if (owner?.badge) owner.badge.visible = true;
   }
 
-  r.setScissorTest(false);
-  r.setViewport(0, 0, W, H);
-  r.autoClear = prevAC;
+  rt.scissorTest = false; rt.viewport.set(0, 0, rt.width, rt.height); rt.scissor.copy(rt.viewport); r.setMRT(m0); r.setRenderTarget(rt0); r.autoClear = prevAC;
+  r.toneMappingExposure = .88; splitBeeld.render();
   r.toneMapping = prevTM;
   r.toneMappingExposure = prevExp;
   return true;
@@ -363,9 +381,9 @@ export function splitHudUpdate(kartInfoFn = null) {
           `<span class="sp-badge" style="background:${p.color}">${p.label}</span>` +
           (ki ? `<span class="sp-rank">${ki.rank}e/${ki.total}</span><span class="sp-lap">R ${ki.lap}/${ki.laps}</span><span class="sp-coin">${ki.coins} munten</span>` : '') +
         `</div>` +
-        (ki ? itemBox : '') +
+        (ki ? itemBox : G.gameMode === 'split' ? tikHud(p) : '') +
         `<div class="sp-bot">` +
-          `<span class="sp-keys">${p.keys}</span>` +
+          `<span class="sp-keys">${p.keys.slice(0, ki ? 3 : 2).map(([t, k]) => `${t} ${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')}`).join(' ')}</span>` +
           `<div class="sp-spd"><b>${kmh}</b><small>km/u</small></div>` +
         `</div>` +
         (driftPct > 0.05 ? `<div class="sp-drift"><s style="background:${driftCol};transform:scaleX(${driftPct.toFixed(2)})"></s></div>` : '') +
