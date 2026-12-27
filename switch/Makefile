@@ -21,6 +21,7 @@ APP_TITLE	:= Nieuwegein 3D
 APP_AUTHOR	:= Jan Willem Hengeveld
 APP_VERSION	:= 1.0.0
 APP_ICON	:= $(TOPDIR)/icon.jpg
+ICON		:= $(TOPDIR)/icon.jpg
 
 ARCH		:= -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 
@@ -39,6 +40,7 @@ export OUTPUT	:= $(CURDIR)/$(TARGET)
 export TOPDIR	:= $(CURDIR)
 export VPATH	:= $(foreach dir,$(SOURCES),$(CURDIR)/$(dir))
 export DEPSDIR	:= $(CURDIR)/$(BUILD)
+export NROFLAGS	:= --icon=$(TOPDIR)/icon.jpg --nacp=$(OUTPUT).nacp
 
 CFILES		:= $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
 export LD	:= $(CXX)

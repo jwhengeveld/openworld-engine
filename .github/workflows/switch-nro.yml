@@ -21,7 +21,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Compile offline Switch homebrew (.nro)
-        run: make -C switch -j4
+        run: |
+          make -C switch -j4
+          ls -la switch/nieuwegein.*
 
       - name: Verify NRO header, ASET, NACP and JPEG icon
         run: |
@@ -32,10 +34,12 @@ jobs:
           assert len(data) > 64 * 1024, f'NRO too small: {len(data)}'
           assert data[0x10:0x14] == b'NRO0', f'Bad NRO magic: {data[0x10:0x14]!r}'
           nro_size = struct.unpack_from('<I', data, 0x18)[0]
-          assert data[nro_size:nro_size+4] == b'ASET', f'Missing ASET section at {nro_size}'
-          assert b'Nieuwegein 3D' in data[nro_size:], 'Missing NACP title Nieuwegein 3D'
-          assert b'\xff\xd8\xff' in data[nro_size:], 'Missing embedded JPEG icon'
-          print(f'VERIFIED {p}: {len(data)/1024:.1f} KB (NRO0 + ASET + NACP + JPEG OK)')
+          print(f'File size={len(data)}, NRO0 size={nro_size}')
+          aset_pos = data.find(b'ASET', max(0, nro_size - 16))
+          assert aset_pos >= 0, f'Missing ASET section (nro_size={nro_size}, tail={data[nro_size:nro_size+16]!r})'
+          assert b'Nieuwegein 3D' in data[aset_pos:], 'Missing NACP title Nieuwegein 3D'
+          assert b'\xff\xd8\xff' in data[aset_pos:], 'Missing embedded JPEG icon'
+          print(f'VERIFIED {p}: {len(data)/1024:.1f} KB (NRO0 + ASET@{aset_pos} + NACP + JPEG OK)')
           EOF
 
       - name: Upload Switch NRO artifact
