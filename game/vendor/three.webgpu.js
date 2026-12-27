@@ -6458,6 +6458,12 @@ class RenderObject {
 
 			cacheKey += getInstanceDataKey( instanceMatrix ) + getInstanceDataKey( instanceColor ) + ( morphTexture !== null ? 'm' : '' ) + ',';
 
+		} else if ( object.isVeel === true ) {
+
+			// NG-aanpassing: Veel zet zijn herhaling in de geometrie (al onderdeel van de sleutel), dus gelijke
+			// soorten delen één shaderopbouw. Met de uuid hieronder werd elke soort apart opgebouwd (±10 ms per stuk).
+			cacheKey += 'veel,';
+
 		} else if ( object.count > 1 ) {
 
 			// TODO: https://github.com/mrdoob/three.js/pull/29066#issuecomment-2269400850
