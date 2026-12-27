@@ -77,7 +77,7 @@
     <label>Drift <output id="to-drift"></output><input type="range" id="ti-drift" min=".5" max="1.9" step=".05"></label>
     <label>Vering <output id="to-suspension"></output><input type="range" id="ti-suspension" min=".5" max="1.9" step=".05"></label>
     <label>Zwaartekracht <output id="to-grav"></output><input type="range" id="ti-grav" min=".3" max="2" step=".1"></label>
-    <div class="tun-d" id="tun-heat"><span class="tun-lbl">Politie:</span><button type="button" data-h="0">0★</button><button type="button" data-h="2">2★</button><button type="button" data-h="4">4★</button><button type="button" data-h="5">5★</button></div>
+    <div class="tun-d" id="tun-heat"><span class="tun-lbl">Politie:</span><button type="button" id="tun-pol-off">Uit</button><button type="button" data-h="0">0★</button><button type="button" data-h="2">2★</button><button type="button" data-h="4">4★</button><button type="button" data-h="5">5★</button></div>
     <div class="tun-f"><button type="button" id="tun-slow">Slow-Mo</button><button type="button" id="tun-missie">Missie-bel</button></div>
     <div class="tun-f"><button type="button" id="tun-json">JSON kopiëren</button><button type="button" id="tun-reset">Reset</button></div>
   </aside>
@@ -127,6 +127,7 @@
     <label>Gevoeligheid van de muis <input type="range" id="s-sens" min=".3" max="2.5" step=".1"></label>
     <label class="chk"><input type="checkbox" id="s-inv"> Omhoog en omlaag kijken omdraaien</label>
     <label class="chk"><input type="checkbox" id="s-touch"> Tablet- / aanraakbesturing tonen</label>
+    <label class="chk"><input type="checkbox" id="s-politie"> Politie & achtervolgingen aan (in GTA/Race)</label>
     <button id="s-full">Volledig scherm</button> <button id="s-tuner" type="button">Voertuig-tuner (F4)</button> <button id="s-reset">Voortgang wissen</button>
     <div id="desk-box" hidden><p id="desk-ver"></p><button type="button" id="desk-check">Op updates controleren</button> <button type="button" id="desk-quit">Spel afsluiten</button></div>
   </div>

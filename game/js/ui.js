@@ -21,6 +21,7 @@ function scherp(x, z) { if (vlb || Math.hypot(x - vlx, z - vlz) < 70 || !tegelOp
 function overlay(g, k, rot) { // in kaartcoördinaten
   if (game.route) { g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = 'rgba(20,14,0,.78)'; g.lineWidth = 8 / k; g.beginPath(); game.route.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.stroke(); g.strokeStyle = '#ffd24a'; g.lineWidth = 4.6 / k; g.beginPath(); game.route.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.stroke(); }
   const ar = activeRace(); if (ar) { g.strokeStyle = '#ff9800'; g.lineWidth = 6 / k; g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath(); ar.r.P.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.stroke(); }
+  if (G.kartTrackPts?.length > 1) { g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = 'rgba(10,18,36,.82)'; g.lineWidth = 9 / k; g.beginPath(); G.kartTrackPts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); g.stroke(); g.strokeStyle = '#38bdf8'; g.lineWidth = 5 / k; g.beginPath(); G.kartTrackPts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1])); g.closePath(); g.stroke(); }
   const dot = (x, z, r, c, s = '#fff', tx) => { g.save(); g.translate(x, z); g.scale(1 / k, 1 / k); g.rotate(-rot); g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = c; g.fill(); g.lineWidth = 2; g.strokeStyle = s; g.stroke(); if (tx) { g.fillStyle = s; g.font = `700 ${r * (tx.length > 2 ? .92 : tx.length > 1 ? 1.12 : 1.35)}px Overpass,Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(tx, 0, 1); } g.restore(); };
   game.art.forEach((a, i) => dot(a.x, a.z, 3.5, S.art.includes(i) ? '#7a8793' : '#8e24aa')); for (const p of PLACES) dot(p[2], p[3], 8, S.found.includes(p[0]) ? '#0b3f9e' : '#fff', S.found.includes(p[0]) ? '#fff' : '#0b3f9e', S.found.includes(p[0]) ? '' : '?'); for (const t of trams) if (!t.uit && t.m[3].on) dot(t.m[3].x, t.m[3].z, live.aan ? 9 : 7, '#e2a100', '#fff', live.aan && !t.leeg ? NR[t.k] : 'T'); if (live.aan) for (const r of live.ritten) if (!r.tram && !r.op && (r.d >= r.p.d[0])) { const c = r.car || r; dot(c.x, c.z, 9, r.p.L[2] === 'tram' ? '#e2a100' : '#0b7a4b', '#fff', r.p.L[1]); }
   // politieauto's & wegblokkades
@@ -136,7 +137,7 @@ export const loadSet = () => {
   const desk = typeof window !== 'undefined' && window.NG_DESKTOP;
   G.desktop = !!desk;
   const defQ = G.mobile ? 'laag' : desk ? (navigator.gpu && (navigator.hardwareConcurrency || 4) >= 8 ? 'ultra' : 'hoog') : (!navigator.gpu && (navigator.hardwareConcurrency || 4) <= 4 ? 'laag' : 'middel');
-  G.set = { vol: .7, sens: 1, inv: false, clock: true, wx: '', sz: 'nu', dyn: true, perf: false, crowd: 1, q: defQ };
+  G.set = { vol: .7, sens: 1, inv: false, clock: true, wx: '', sz: 'nu', dyn: true, perf: false, crowd: 1, politie: true, q: defQ };
   try { Object.assign(G.set, JSON.parse(localStorage.getItem('nieuwegein-set') || localStorage.getItem('nieuwegein-1km-set') || '{}')); } catch {}
   if (!G.set.v) { G.set.v = 2; G.set.sz = 'nu'; }
   if (!['laag', 'middel', 'hoog', 'ultra'].includes(G.set.q)) G.set.q = defQ;
@@ -156,7 +157,9 @@ export function initUI(onQ, W0) { halten = W0?.haltes || []; const zi = $('zoek-
     $('tun-drive').replaceChildren(...['awd', 'rwd', 'fwd'].map(d => { const b = el('button', { type: 'button', textContent: d.toUpperCase(), onclick() { setHandling({ drive: d }); syncTuner(); } }); b.dataset.d = d; return b; }));
     for (const k of tKeys) { const inp = $('ti-' + k); if (inp) inp.oninput = () => { setHandling({ [k]: +inp.value }); syncTuner(); }; }
     const gIn = $('ti-grav'); if (gIn) gIn.oninput = () => { G.grav = +gIn.value; syncTuner(); };
-    for (const b of $('tun-heat')?.querySelectorAll('button[data-h]') || []) b.onclick = () => { const h = +b.dataset.h; h === 0 ? resetPolitie() : heatUp(h, `Sandbox: ${h}★`); };
+    const sPol = $('s-politie'); if (sPol) { sPol.checked = s.politie !== false; sPol.oninput = () => { s.politie = sPol.checked; saveSet(); G.setPolitieEnabled?.(s.politie, true); }; }
+  for (const b of $('tun-heat')?.querySelectorAll('button[data-h]') || []) b.onclick = () => { const h = +b.dataset.h; if (h === 0) resetPolitie(); else { G.setPolitieEnabled?.(true, false); heatUp(h, `Sandbox: ${h}★`); } };
+  const tpOff = $('tun-pol-off'); if (tpOff) tpOff.onclick = () => G.setPolitieEnabled?.(false, true);
     const tsBtn = $('tun-slow'); if (tsBtn) tsBtn.onclick = () => G.slowMo?.(.38, 1.4);
     const tmBtn = $('tun-missie'); if (tmBtn) tmBtn.onclick = () => { tun.hidden = true; triggerMissie(); };
     $('tun-close').onclick = () => { tun.hidden = true; };

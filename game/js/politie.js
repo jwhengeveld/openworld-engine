@@ -32,17 +32,36 @@ const MAX_HEAT = 5;
 const MSG_SLOOP = ['Vernieling van gemeentelijk eigendom!', 'Die lantaarnpaal had nog maar twintig jaar te gaan!', 'Meldkamer: verdachte ruimt de straatmeubilair-inventaris op', 'Verkeersborden tellen ook als overheidseigendom!'];
 const MSG_START = ['Meldkamer Nieuwegein: een surveillancewagen kijkt mee', 'Politie gealarmeerd! Zwaailicht gaat aan', 'Meerdere eenheden opgeroepen in Nieuwegein!', 'WEGBLOKKADES! Snelle interventie-eenheid ingezet!', 'MEEST GEZOCHT IN NIEUWEGEIN! Alles rijdt uit!'];
 
+export const NO_POLICE_MODES = new Set(['vrij', 'politie', 'vliegen', 'zombie', 'ov', 'brandweer', 'ambulance', 'kart', 'split', 'sloop']);
+export const isPolitieEnabled = () => G.politieEnabled !== false;
 export const wanted = () => heat;
 export function neemPolitieAuto(c) {
   const i = politieAutos.indexOf(c);
   if (i >= 0) politieAutos.splice(i, 1);
   c.chase = false; c.path = null; c.state = 'park'; c.nood = 1;
 }
+export function setPolitieEnabled(on, toast = false) {
+  const v = !!on;
+  G.politieEnabled = v;
+  const chk = $('s-politie');
+  if (chk) chk.checked = v;
+  if (!v) {
+    resetPolitie();
+    for (let i = politieAutos.length - 1; i >= 0; i--) {
+      const c = politieAutos[i];
+      if (!c.driven) verwijderCop(c);
+    }
+  }
+  if (toast) ui.toast(v ? '🚔 Politie ingeschakeld' : '🚔 Politie uitgeschakeld', 'poltog');
+  return v;
+}
 
 export function buildPolitie(sc) {
   scene = sc;
   G.heatUp = heatUp;
   G.neemPolitieAuto = neemPolitieAuto;
+  G.setPolitieEnabled = setPolitieEnabled;
+  if (G.politieEnabled === undefined) G.politieEnabled = false;
   lightB = new T.PointLight(0x1a66ff, 0, 26, 1.5);
   lightR = new T.PointLight(0xff2233, 0, 24, 1.5);
   scene.add(lightB, lightR);
@@ -116,7 +135,7 @@ function updateStars() {
 
 /** verhoog politie-heat (0..5) */
 export function heatUp(k, why = '') {
-  if (inside.on || ['vrij', 'politie', 'vliegen', 'zombie', 'ov', 'brandweer', 'ambulance', 'kart', 'split'].includes(G.gameMode)) return;
+  if (!isPolitieEnabled() || inside.on) return;
   const o = Math.ceil(heat);
   heat = clamp(heat + k, 0, MAX_HEAT);
   coolT = Math.max(coolT, 10);
@@ -459,6 +478,22 @@ function updateCop(c, dt, idx, star) {
 
 export function updatePolitie(dt) {
   if (!scene) return;
+  if (!isPolitieEnabled()) {
+    if (heat > 0 || wegblokkades.length || politieAutos.some(c => !c.driven)) {
+      resetPolitie();
+      for (let i = politieAutos.length - 1; i >= 0; i--) {
+        if (!politieAutos[i].driven) verwijderCop(politieAutos[i]);
+      }
+    }
+    G.wantedLevel = 0;
+    G.sireneVol = 0;
+    if (lightB) lightB.intensity = 0;
+    if (lightR) lightR.intensity = 0;
+    if (heliG) heliG.visible = false;
+    if (heliSpot) heliSpot.intensity = 0;
+    heli.active = false;
+    return;
+  }
   const star = Math.ceil(heat);
   G.wantedLevel = star;
 

@@ -169,7 +169,7 @@ export function updateSplitScreen(dt) {
     p0.x = pl.x; p0.y = pl.y; p0.z = pl.z; p0.h = pl.h;
     p0.vx = pl.vx; p0.vz = pl.vz; p0.v = pl.v; p0.steer = pl.steer;
     p0.car = pl.car;
-    if (p0.badge) p0.badge.position.set(p0.x, p0.y + 2.55, p0.z);
+    if (p0.badge) p0.badge.position.set(p0.x, p0.y + (G.kartActive ? 1.85 : 2.55), p0.z);
     updateFollowCam(p0, p0.cam, dt);
   }
 
@@ -241,7 +241,7 @@ export function updateSplitScreen(dt) {
       p.car.brake = inp.y < -0.1 && vf > 2;
       cars.move(p.car);
     }
-    if (p.badge) p.badge.position.set(p.x, p.y + 2.55, p.z);
+    if (p.badge) p.badge.position.set(p.x, p.y + (G.kartActive ? 1.85 : 2.55), p.z);
     updateFollowCam(p, p.cam, dt);
   }
 
@@ -267,9 +267,10 @@ export function updateSplitScreen(dt) {
 }
 
 function updateFollowCam(p, cam, dt) {
-  const dist = 7.4 + clamp(Math.abs(p.v) * 0.08, 0, 2.8);
+  const isKart = !!G.kartActive;
+  const dist = isKart ? 4.7 + clamp(Math.abs(p.v) * 0.05, 0, 1.8) : 7.4 + clamp(Math.abs(p.v) * 0.08, 0, 2.8);
   const co = Math.cos(p.h), si = -Math.sin(p.h);
-  const tx = p.x - co * dist, tz = p.z - si * dist, ty = p.y + 3.45;
+  const tx = p.x - co * dist, tz = p.z - si * dist, ty = p.y + (isKart ? 2.35 : 3.45);
   const k = 1 - Math.exp(-dt * 9);
   if (!cam.userData.init) {
     cam.position.set(tx, ty, tz);
@@ -279,7 +280,7 @@ function updateFollowCam(p, cam, dt) {
     cam.position.y += (ty - cam.position.y) * k;
     cam.position.z += (tz - cam.position.z) * k;
   }
-  cam.lookAt(p.x + co * 6, p.y + 1.15, p.z + si * 6);
+  cam.lookAt(p.x + co * 6, p.y + (isKart ? 0.95 : 1.15), p.z + si * 6);
 }
 
 /** Multi-viewport WebGPU/WebGL renderfunctie aangeroepen vanuit render.js teken(R). */

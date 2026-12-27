@@ -3,7 +3,7 @@ import { G, ground } from './core.js';
 import { pl, applyHandlingPreset, enterCar, leave } from './player.js';
 import { cars, makeCar } from './actors.js';
 import { nearest, CARS, streetAt } from './net.js';
-import { resetPolitie } from './politie.js';
+import { resetPolitie, setPolitieEnabled } from './politie.js';
 import { startStreetRace, stopStreetRace, streetRaces, switchRaceCar } from './race.js';
 import { setWeather, setSeason } from './sky.js';
 import { zetLive } from './live.js';
@@ -130,6 +130,8 @@ export function applyMode(id = chosen) {
   stopSplitScreen();
   resetCombat(false);
   resetPolitie();
+  const modeWantsPol = (id === 'gta' || id === 'race');
+  setPolitieEnabled(modeWantsPol && G.set?.politie !== false, false);
   G.crowd = G.set.crowd ?? 1;
   G.ovDoorsLocked = false;
   pl.fp = false;
@@ -306,13 +308,17 @@ function renderModeHud() {
   if (!el) return;
   el.hidden = false;
 
+  const polChip = () => `<button type="button" class="mh-chip${G.politieEnabled ? ' on' : ''}" id="mh-pol-tog">🚔 Politie: ${G.politieEnabled ? 'AAN' : 'UIT'}</button>`;
+  const wirePolChip = () => { const pb = $('mh-pol-tog'); if (pb) pb.onclick = () => { setPolitieEnabled(!G.politieEnabled, true); renderModeHud(); }; };
+
   if (active === 'vrij') {
     el.innerHTML = `<div class="mh-t">🌿 Speurtocht Nieuwegein</div><div class="mh-r"><span>Gouden Sterren: <b>${vrijState.found}/${vrijState.total}</b></span></div><div class="mh-btns"><button type="button" class="mh-chip" id="mh-reset-star">Herstart</button></div>`;
     const rb = $('mh-reset-star'); if (rb) rb.onclick = () => startVrijStars();
   } else if (active === 'gta') {
-    el.innerHTML = `<div class="mh-t">🔥 GTA Nieuwegein</div><div class="mh-r"><span>Schoten: <b>${combat.shots}</b></span><span>Explosies: <b>${combat.explosions}</b></span></div><div class="mh-btns"><button type="button" class="mh-chip" id="mh-car-gta">Sportauto</button><button type="button" class="mh-chip" id="mh-heal-gta">+HP</button></div>`;
+    el.innerHTML = `<div class="mh-t">🔥 GTA Nieuwegein</div><div class="mh-r"><span>Schoten: <b>${combat.shots}</b></span><span>Explosies: <b>${combat.explosions}</b></span></div><div class="mh-btns"><button type="button" class="mh-chip" id="mh-car-gta">Sportauto</button><button type="button" class="mh-chip" id="mh-heal-gta">+HP</button>${polChip()}</div>`;
     const cb = $('mh-car-gta'); if (cb) cb.onclick = () => { const c = makeCar({ type: 'mustang', col: [.78, .03, .03], x: pl.x + 2, z: pl.z + 2, y: ground(pl.x, pl.z, 2.5).h, h: pl.h, state: 'park', gestolen: true }); cars.add(c); enterCar(c); pl.fp = false; };
     const hb = $('mh-heal-gta'); if (hb) hb.onclick = () => { combat.hp = combat.maxHp; };
+    wirePolChip();
   } else if (active === 'zombie') {
     el.innerHTML = `<div class="mh-t">🧟 Wave ${zombieState.wave}</div><div class="mh-r"><span>Nog: <b>${zombieState.remaining}</b></span><span>Kills: <b>${zombieState.kills}</b></span><span>Rec: <b>W${zombieState.bestWave}</b></span></div><div class="mh-btns"><button type="button" class="mh-chip" id="mh-zsuv">Pantser-SUV</button>${zombieState.gameOver ? `<button type="button" class="mh-chip on" id="mh-retry">Opnieuw</button>` : ''}</div>`;
     const zb = $('mh-zsuv'); if (zb) zb.onclick = () => spawnZombieCar();
@@ -335,28 +341,32 @@ function renderModeHud() {
     el.innerHTML = `<div class="mh-t">🚑 ${ambuState.title || '112 Ambulance'}</div><div class="mh-sub">Gered: ${ambuState.saved}× · ${ambuState.dist} m · ${stTxt}</div><div class="mh-r"><span>Tijd: <b>${Math.ceil(ambuState.timeLeft)}s</b></span><span>Stabiel: <b>${Math.round(ambuState.stability)}%</b></span></div><div class="mh-r"><span>${ambuState.street}</span></div>`;
   } else if (active === 'sloop') {
     const mm = Math.floor(sloopDerby.timeLeft / 60), ss = Math.floor(sloopDerby.timeLeft % 60);
-    el.innerHTML = `<div class="mh-t">💥 Sloop-Derby · ${mm}:${String(ss).padStart(2, '0')}</div><div class="mh-sub">${sloopRank(sloopDerby.score)} · Record: ${sloopDerby.best}</div><div class="mh-r"><span>Score: <b>${sloopDerby.score}</b></span><span>Combo: <b>×${sloopDerby.combo}</b></span></div><div class="mh-btns"><button type="button" class="mh-chip" data-sv="mustang">Mustang</button><button type="button" class="mh-chip" data-sv="hgv">Truck</button><button type="button" class="mh-chip" data-sv="brand">Brandweer</button>${sloopDerby.timeLeft <= 0 ? `<button type="button" class="mh-chip on" id="mh-sloop">Opnieuw</button>` : ''}</div>`;
+    el.innerHTML = `<div class="mh-t">💥 Sloop-Derby · ${mm}:${String(ss).padStart(2, '0')}</div><div class="mh-sub">${sloopRank(sloopDerby.score)} · Record: ${sloopDerby.best}</div><div class="mh-r"><span>Score: <b>${sloopDerby.score}</b></span><span>Combo: <b>×${sloopDerby.combo}</b></span></div><div class="mh-btns"><button type="button" class="mh-chip" data-sv="mustang">Mustang</button><button type="button" class="mh-chip" data-sv="hgv">Truck</button><button type="button" class="mh-chip" data-sv="brand">Brandweer</button>${polChip()}${sloopDerby.timeLeft <= 0 ? `<button type="button" class="mh-chip on" id="mh-sloop">Opnieuw</button>` : ''}</div>`;
     for (const b of el.querySelectorAll('[data-sv]')) b.onclick = () => switchSloopVehicle(b.dataset.sv);
+    wirePolChip();
     const rb = $('mh-sloop'); if (rb) rb.onclick = () => applyMode('sloop');
   } else if (active === 'race') {
     const rBtns = streetRaces.map(r => `<button type="button" class="mh-chip" data-r="${r.id}">${r.naam.split(' ')[0]}</button>`).join('');
     const cBtns = [['mustang', 'Mustang'], ['tt', 'TT'], ['merc', 'Merc'], ['tesla', 'Tesla']].map(([id, nm]) => `<button type="button" class="mh-chip" data-rc="${id}">${nm}</button>`).join('');
-    el.innerHTML = `<div class="mh-t">🏎️ Need for Speed · Nieuwegein</div><div class="mh-btns">${rBtns}</div><div class="mh-btns">${cBtns}</div>`;
+    el.innerHTML = `<div class="mh-t">🏎️ Need for Speed · Nieuwegein</div><div class="mh-btns">${rBtns}</div><div class="mh-btns">${cBtns}${polChip()}</div>`;
     for (const b of el.querySelectorAll('[data-r]')) b.onclick = () => startStreetRace(b.dataset.r);
     for (const b of el.querySelectorAll('[data-rc]')) b.onclick = () => switchRaceCar(b.dataset.rc);
+    wirePolChip();
   } else if (active === 'kart') {
     const k0 = kartHudFor(0);
     const tBtns = KART_TRACKS.map(t => `<button type="button" class="mh-chip${kartState.trackId === t.id ? ' on' : ''}" data-kt="${t.id}">${t.naam.split(' ')[0]}</button>`).join('');
     const pBtns = [1, 2, 3, 4].map(n => `<button type="button" class="mh-chip${splitState.count === n ? ' on' : ''}" data-sp="${n}">${n}P</button>`).join('');
-    el.innerHTML = `<div class="mh-t">🏁 ${kartState.trackName}</div><div class="mh-sub">${kartState.countdown > 0 ? `START IN ${Math.ceil(kartState.countdown)}…` : `Positie ${k0?.rank || 1}e/${k0?.total || 6} · Ronde ${k0?.lap || 1}/${k0?.laps || 2} · 🪙${k0?.coins || 0}`}</div><div class="mh-r"><span>Item: <b>${k0?.item ? `${k0.item.icon} ${k0.item.naam}` : '— (rij door ?)'}</b></span><button type="button" class="mh-chip${k0?.item ? ' on' : ''}" id="mh-kuse">F: Gebruik</button></div><div class="mh-btns">${tBtns}</div><div class="mh-btns">${pBtns}</div>`;
+    el.innerHTML = `<div class="mh-t">🏁 ${kartState.trackName}</div><div class="mh-sub">${kartState.countdown > 0 ? `START IN ${Math.ceil(kartState.countdown)}…` : `Positie ${k0?.rank || 1}e/${k0?.total || 6} · Ronde ${k0?.lap || 1}/${k0?.laps || 2} · 🪙${k0?.coins || 0}`}</div><div class="mh-r"><span>Item: <b>${k0?.item ? `${k0.item.icon} ${k0.item.naam}` : '— (rij door ?)'}</b></span><button type="button" class="mh-chip${k0?.item ? ' on' : ''}" id="mh-kuse">F: Gebruik</button></div><div class="mh-btns">${tBtns}</div><div class="mh-btns">${pBtns}${polChip()}</div>`;
     for (const b of el.querySelectorAll('[data-kt]')) b.onclick = () => { startKart(b.dataset.kt, splitState.count); renderModeHud(); };
     for (const b of el.querySelectorAll('[data-sp]')) b.onclick = () => { startKart(kartState.trackId, +b.dataset.sp); renderModeHud(); };
     const ub = $('mh-kuse'); if (ub) ub.onclick = () => { kartUseItem(0); renderModeHud(); };
+    wirePolChip();
   } else if (active === 'split') {
     const pBtns = [2, 3, 4].map(n => `<button type="button" class="mh-chip${splitState.count === n ? ' on' : ''}" data-sp="${n}">${n} Spelers</button>`).join('');
-    el.innerHTML = `<div class="mh-t">🎮 Lokaal Splitscreen (${splitState.count}P)</div><div class="mh-sub">P1: WASD · P2: Pijlen · P3: IJKL · P4: Num8456</div><div class="mh-btns">${pBtns}<button type="button" class="mh-chip on" id="mh-sp-kart">Start Kart GP</button></div>`;
+    el.innerHTML = `<div class="mh-t">🎮 Lokaal Splitscreen (${splitState.count}P)</div><div class="mh-sub">P1: WASD · P2: Pijlen · P3: IJKL · P4: Num8456</div><div class="mh-btns">${pBtns}<button type="button" class="mh-chip on" id="mh-sp-kart">Start Kart GP</button>${polChip()}</div>`;
     for (const b of el.querySelectorAll('[data-sp]')) b.onclick = () => { setSplitPlayers(+b.dataset.sp, { x: pl.x, z: pl.z, h: pl.h }); renderModeHud(); };
-    const kb = $('mh-sp-kart'); if (kb) kb.onclick = () => { active = 'kart'; G.gameMode = 'kart'; document.body.dataset.mode = 'kart'; startKart('cityplaza', splitState.count); renderModeHud(); };
+    const kb = $('mh-sp-kart'); if (kb) kb.onclick = () => { active = 'kart'; G.gameMode = 'kart'; document.body.dataset.mode = 'kart'; setPolitieEnabled(false, false); startKart('cityplaza', splitState.count); renderModeHud(); };
+    wirePolChip();
   } else if (active === 'ov') {
     const info = getOvHudInfo();
     const btns = OV_SHIFTS.map(s => `<button type="button" class="mh-chip${s.id === ovState.shift.id ? ' on' : ''}" data-ov="${s.id}">${s.label}</button>`).join('');
