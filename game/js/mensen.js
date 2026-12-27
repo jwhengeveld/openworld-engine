@@ -111,6 +111,7 @@ function doel(h, st, pose, v) { const g = st.a.g; if (pose === 3) { const T_ = h
   if (v > 2.25 || (st.ren && v > 1.95)) { st.ren = true; return v < 3.6 ? clip(g, 'run_slow_01') : v < 4.9 ? clip(g, 'run_neutral_01') : clip(g, 'run_fast_01'); } st.ren = false;
   if (v > .14) { if (h.gek) return clip(g, 'walk_funny_01'); if (h.dronken) return clip('m_', 'walk_drunk'); if (h.old) return clip(g, 'walk_slow_01'); return v > 1.62 ? clip(g, 'walk_fast_01') : v < .8 ? clip(g, 'walk_slow_01') : clip(g, LOOP[g][st.stijl * 6 | 0]); }
   if (h.act) { st.anr ??= Math.random(); const L = ACT[h.act]; return clip(g, L[st.anr * L.length | 0], L[0]); } if (pose === 2) return clip(g, st.stijl < .5 ? 'work_table' : 'work_mid'); st.nrs ??= st.stijl * 5 | 0; return clip(g, STA[st.nrs]); }
+/** hoogteverschil onder een voet: meer dan een stoeprand of traptrede is een andere vloer (winkel, tram, lift), dan blijft de voet vlak */ const trede = d => Math.abs(d) > .3 ? 0 : clamp(d, -.24, .24);
 const M = new T.Matrix4(), E = new T.Euler(), QT = new T.Quaternion(), P = new T.Vector3(), SV = new T.Vector3(); export let spreekt = () => false; export const zetSpreekt = f => spreekt = f;
 export function beginMensen() { frame++; const c = G.R.cam; KM = innerHeight * .5 / Math.tan(c.fov * PI / 360) / (c.zoom || 1); for (const n in AV) for (const l of AV[n].L) l.n = 0; }
 /** o: { fiets, dist, stuur, helling, auto } */
@@ -152,15 +153,16 @@ function poseer(h, st, A, pose, v, dt, x, y, z, a, o, px) {
       // Landing-demping op het bekken
       if (squash > .004) { PO[1] -= squash * .14; keten(A, 1); }
       // Realtime terrein-voet-IK: ondergrond onder beide voeten meten, bekken soepel verlagen, knieën via buig() oplossen
-      const doIK = !h.lig && (h === G.pl || px > 65) && !(h === G.pl && h.air > .12) && !(h.kit === 'rollator' || h.kit === 'kinderwagen');
+      const doIK = !h.lig && y < 200 && !(h === G.pl && h.mode === 'tram') && (h === G.pl || px > 65) && !(h === G.pl && h.air > .12) && !(h.kit === 'rollator' || h.kit === 'kinderwagen');
+      if (!doIK && st.pelvY) st.pelvY = 0;
       if (doIK) {
         const sc = clamp(h.s > 5 ? h.s - 10 : h.s || 1, .9, 1.1), co = Math.cos(a), si = -Math.sin(a);
         const l0 = PO[22 * 3], l1 = PO[22 * 3 + 1], l2 = PO[22 * 3 + 2];
         const r0 = PO[26 * 3], r1 = PO[26 * 3 + 1], r2 = PO[26 * 3 + 2];
         const wxL = x + (l0 * co - l2 * si) * sc, wzL = z + (l0 * si + l2 * co) * sc;
         const wxR = x + (r0 * co - r2 * si) * sc, wzR = z + (r0 * si + r2 * co) * sc;
-        const ghL = clamp((ground(wxL, wzL, y + .6).h - y) / sc, -.24, .24);
-        const ghR = clamp((ground(wxR, wzR, y + .6).h - y) / sc, -.24, .24);
+        const ghL = trede((ground(wxL, wzL, y + .6).h - y) / sc);
+        const ghR = trede((ground(wxR, wzR, y + .6).h - y) / sc);
         const wL = 1 - clamp((l1 - .09) / .14, 0, 1), wR = 1 - clamp((r1 - .09) / .14, 0, 1);
         const wantDrop = Math.min(0, Math.min(ghL * wL, ghR * wR));
         st.pelvY = lerp(st.pelvY || 0, wantDrop, 1 - Math.exp(-dtt * 14));
