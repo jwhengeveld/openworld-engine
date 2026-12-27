@@ -1,4 +1,5 @@
 // Verwoestbare lantaarnpalen, verkeersborden, verkeerslichten, paaltjes, prullenbakken en straatnaamborden.
+import { puntLamp } from './licht.js';
 import * as T from 'three';
 import { G, ground, clamp } from './core.js';
 import { propMat } from './geo.js';
@@ -17,7 +18,7 @@ export function buildSloop(sc) {
   G.boomOm = (t, sp) => { sloopStats.totaal++; const d = Math.hypot(t.x - G.pl.x, t.z - G.pl.z); if (d < 90) sfx.boomKraak?.(d); const y = ground(t.x, t.z).h; for (let i = 0; i < 26; i++) puff(4, t.x + (Math.random() - .5) * 3, y + t.h * (.35 + Math.random() * .5), t.z + (Math.random() - .5) * 3, (Math.random() - .5) * 2, -.5 - Math.random(), (Math.random() - .5) * 2, .07, 3, [.12, .20, .05], .9); fractureBurst(t.x, y + .5, t.z, 0, 0, 'hout', 7); };
   G.boomPlof = b => { const d = Math.hypot(b.x - G.pl.x, b.z - G.pl.z); if (d < 110) { sfx.boomPlof?.(d); G.shake?.(Math.min(.5, b.h * .03) / (1 + d * .05)); } for (let i = 0; i < 22; i++) { const u = b.h * (.2 + Math.random() * .75), x = b.x + b.nx * u + (Math.random() - .5) * 3, z = b.z + b.nz * u + (Math.random() - .5) * 3; puff(i % 3 ? 4 : 1, x, b.y + .3 + Math.random(), z, (Math.random() - .5) * 3, 1 + Math.random() * 1.6, (Math.random() - .5) * 3, i % 3 ? .07 : .7, i % 3 ? 2.6 : 1.4, i % 3 ? [.12, .20, .05] : [.30, .26, .20], i % 3 ? .9 : .35); } };
   scene = sc;
-  flashLight = new T.PointLight(0xffb866, 0, 14, 1.8);
+  flashLight = puntLamp(0xffb866, 14, 1.8);
   scene.add(flashLight);
   shardBoxGeo = new T.BoxGeometry(.16, .08, .22);
   shardTetGeo = new T.TetrahedronGeometry(.14, 0);

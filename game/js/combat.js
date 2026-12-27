@@ -1,4 +1,5 @@
 // Wapens, projectielen, explosies & HP voor GTA- en Zombie-modus.
+import { puntLamp } from './licht.js';
 import * as T from 'three';
 import { G, ground, rayWalls, clamp, lerp } from './core.js';
 import { poles } from './props.js';
@@ -53,7 +54,7 @@ export function setZombieHitHandlers(rayFn, blastFn) {
 
 export function buildCombat(sc) {
   scene = sc;
-  muzzleLight = new T.PointLight(0xffb84d, 0, 16, 1.5);
+  muzzleLight = puntLamp(0xffb84d, 16, 1.5);
   scene.add(muzzleLight);
   bouwWapens(sc);
   G.tekenGevecht = () => tekenGevecht(G.R.cam);

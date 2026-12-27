@@ -1,4 +1,5 @@
 // Zombie-overleven: mistige nacht, golven zombies met het gewone mensmodel (slepend, rennend of reusachtig), zaklamp, voorraadkisten.
+import { spotLamp } from './licht.js';
 import * as T from 'three';
 import { G, ground, collide, clamp, lerp, angDiff } from './core.js';
 import { pl } from './player.js';
@@ -33,7 +34,7 @@ function oog() { const b = new GB(); b.mat(.3, 0, 2.9).col([.95, .52, .10]).at(0
 
 export function buildZombies(sc) {
   scene = sc;
-  lamp = new T.SpotLight(0xfff1d6, 0, 62, .50, .7, .62); lamp.castShadow = false; scene.add(lamp, lamp.target);
+  lamp = spotLamp(0xfff1d6, 62, .50, .7, .62);  scene.add(lamp, lamp.target);
   const pm = G.propM || propMat(); ogen = new Veel(oog(), pm, MAXZ * 2); ogen.castShadow = false;
   dingen = { kist: new Veel(kist(), pm, 4), verband: new Veel(verband(), pm, 10), lading: new Veel(lading(), pm, 3) };
   scene.add(ogen, ...Object.values(dingen));
