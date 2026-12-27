@@ -25,10 +25,23 @@ trap cleanup EXIT
 cd "$SCRIPT_DIR"
 find . "$ROOT_DIR/game" -maxdepth 4 -name '._*' -delete
 
+SCRIPT_DIR="$SCRIPT_DIR" MNT="$MNT" node - <<'NODE'
+const fs = require('fs');
+const pkg = require(process.env.SCRIPT_DIR + '/package.json');
+const cfg = Object.assign({}, pkg.build, {
+  directories: Object.assign({}, pkg.build.directories, { output: process.env.MNT + '/out' }),
+  mac: Object.assign({}, pkg.build.mac, {
+    target: [
+      { target: 'dmg', arch: ['arm64'] },
+      { target: 'zip', arch: ['arm64'] },
+    ],
+  }),
+});
+fs.writeFileSync(process.env.MNT + '/local-config.json', JSON.stringify(cfg, null, 2));
+NODE
+
 TMPDIR="$MNT/tmp" ELECTRON_BUILDER_CACHE="$MNT/cache" CSC_IDENTITY_AUTO_DISCOVERY=false \
-  npx electron-builder --mac dmg zip --arm64 --publish never \
-  -c.directories.output="$MNT/out" \
-  -c.mac.target='[{"target":"dmg","arch":["arm64"]},{"target":"zip","arch":["arm64"]}]'
+  npx electron-builder --mac --arm64 --publish never --config "$MNT/local-config.json"
 
 if [ -x "$MNT/out/mac-arm64/Nieuwegein.app/Contents/MacOS/Nieuwegein" ]; then
   echo "=== Smoke-test mac-arm64 ==="
