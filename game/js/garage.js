@@ -439,7 +439,7 @@ export function buildGarage(sc) {
   ruimInritObstakels();
   bouwLantaarnstede(sc, garageMat);
   bouwParkeergarage(sc);
-  const lift2 = new Glaslift(sc, { x: L2X, z: L2Z, titel: 'LIFT  P1 GARAGE', sub: 'CITYPLAZA  MARKT', lagen: [{ y: Y_GAR, naam: 'Parkeergarage P1', kort: '-1', kant: 1 }, { y: Y_MARKT, naam: 'Cityplaza en de Markt', kort: '0', kant: 1 }] });
+  const lift2 = new Glaslift(sc, { x: L2X, z: L2Z, titel: 'LIFT  P1 GARAGE', sub: 'CITYPLAZA  MARKT', lagen: [{ y: Y_GAR, naam: 'Parkeergarage P1', kort: '-1', kanten: [1] }, { y: Y_MARKT, naam: 'Cityplaza en de Markt', kort: '0', kanten: [1] }] });
 
   const yFZ = ground(-111, -2.0, 2.0).h || 0.96;
   garageInfo.fietsenstallingen[0].y = yFZ;

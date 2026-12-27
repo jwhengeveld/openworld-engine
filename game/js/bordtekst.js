@@ -27,3 +27,9 @@ export function signMesh(tex, w, h, em = .55) {
   m.castShadow = false;
   return m;
 }
+
+/** losse letters op een gevel: doorzichtige achtergrond, een klein stukje voor de muur met een schaduwlaag erachter; kijkt naar -z */
+export function letters(sc, tekst, x, y, z, w, h, kleur = '#eceeee') {
+  const laag = (kl, dx, dy, dz) => { const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * h / w); const g = c.getContext('2d'); g.fillStyle = kl; g.font = `700 ${Math.round(c.height * .95)}px Overpass, Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; const b = g.measureText(tekst).width; g.translate(512, c.height * .56); if (b > 1016) g.scale(1016 / b, 1); g.fillText(tekst, 0, 0); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: t, alphaTest: .45, roughness: .5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .12 })); m.position.set(x + dx, y + dy, z + dz); m.rotation.y = Math.PI; sc.add(m); };
+  laag('#060708', .03, -.03, .015); laag('#8c8f90', .012, -.012, -.02); laag(kleur, 0, 0, -.05);
+}
