@@ -123,7 +123,7 @@ export function applyMode(id = chosen) {
   if (id === VOLWASSEN && !poortOpen()) return void vraagPoort(() => applyMode(id));
   chosen = active = id;
   onthoud(id);
-  G.gameMode = id;
+  G.gameMode = id; if (id !== 'vrij') { const c = $('card'); if (c) c.hidden = true; }
   document.body.dataset.mode = id;
   if (id !== 'vrij') view.intro = 0;
 

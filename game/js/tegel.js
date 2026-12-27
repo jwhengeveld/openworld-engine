@@ -1,4 +1,5 @@
 // Uitpakken van de spelbestanden (zie tools/tegels.py). Getallen staan per kolom als verschil met het vorige punt, in losse bytevlakken.
+import { h11 } from './gevel.js';
 /** i16-kolommen: levert Int16Array met `kol` waarden per punt, geschreven in out vanaf `op` met stap `stap` */
 export function vlak16(b, o, n, kol, out, op = 0, stap = kol) { for (let c = 0; c < kol; c++) { let v = 0; const lo = o, hi = o + n; for (let i = 0, q = op + c; i < n; i++, q += stap) { const z = b[lo + i] | b[hi + i] << 8; v = v + (z >>> 1 ^ -(z & 1)) | 0; out[q] = v; } o += 2 * n; } return o; }
 export function vlak24(b, o, n, kol, out, op = 0, stap = kol, k = 1) { for (let c = 0; c < kol; c++) { let v = 0; for (let i = 0, q = op + c; i < n; i++, q += stap) { const z = b[o + i] | b[o + n + i] << 8 | b[o + 2 * n + i] << 16; v += z >>> 1 ^ -(z & 1); out[q] = v * k; } o += 3 * n; } return o; }
@@ -52,6 +53,28 @@ export function trapgevels(g) {
   }
   if (!N.length) return g; const u = new Uint8Array(nv * 24); u.set(U); V.forEach((c, i) => u.set(c, (g.nv + i) * 24)); const n = ix.length - weg.size * 3 + N.length, J = nv > 65535 ? new Uint32Array(n) : new Uint16Array(n); let o = 0; for (let i = 0; i < ix.length; i += 3) if (!weg.has(i)) { J[o++] = ix[i]; J[o++] = ix[i + 1]; J[o++] = ix[i + 2]; } J.set(N, o); return { v: u.buffer, nv, ix: J };
 }
+/** Voortuinen: voor elke woning aan de straat een haag op de erfgrens met een opening bij de voordeur, soms een haag tussen de buren, en struiken onder het raam.
+    Zelfde stramien en voordeur als in world.js en gevel.js. Vult t.hek (soort 3) en t.struik aan voordat die getekend worden. */
+function voortuinen(t) {
+  const G = t.gevel, X0 = t.ix * 250, Z0 = -(t.iy + 1) * 250, H = [], S = [], F = t.hek || new Float32Array(0), gehad = new Set();
+  const kl = (x, z) => { const c = Math.floor((x - X0) * 2), r = Math.floor((z - Z0) * 2); return c < 0 || r < 0 || c > 499 || r > 499 ? -1 : t.klas[r * 500 + c]; };
+  const hg = (x, z) => { const c = Math.min(125.99, Math.max(0, (x - X0) / 2 + .5)), r = Math.min(125.99, Math.max(0, (z - Z0) / 2 + .5)), i = c | 0, j = r | 0, u = c - i, v = r - j, k = j * 127 + i, h = t.hoogte; return ((h[k] * (1 - u) + h[k + 1] * u) * (1 - v) + (h[k + 127] * (1 - u) + h[k + 128] * u) * v) / 100; };
+  const bezet = (x, z) => { for (let i = 0; i < F.length; i += 8) { const ax = F[i], az = F[i + 1], dx = F[i + 3] - ax, dz = F[i + 4] - az, q = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz + 1e-6))); if (Math.hypot(ax + dx * q - x, az + dz * q - z) < 1.3) return true; } return false; };
+  for (let g = 0; g < G.length; g += 13) {
+    const x0 = G[g], z0 = G[g + 2], tx = G[g + 3], tz = G[g + 4], nx = G[g + 5], nz = G[g + 6], W = G[g + 7], s = G[g + 9], fl = G[g + 10], sd = G[g + 11], bk = G[g + 12]; const kant = fl % 4; if (s > 3 || kant < 1 || fl & 8 || W < 3.4 || W > 60) continue; const id = Math.round(x0 * 4) + ',' + Math.round(z0 * 4) + ',' + Math.round(W * 4); if (gehad.has(id)) continue; gehad.add(id);
+    const nH = W > 8.2 ? Math.max(1, Math.floor(W / 5.4 + .35)) : 1, hw = W / nH, hs = h11(sd * 2.31 + .7), P = (u, d) => [x0 + tx * u + nx * d, z0 + tz * u + nz * d], diep = u => { for (let d = .6; d < (kant > 1 ? 14 : 9.5); d += .5) { const [x, z] = P(u, d), c = kl(x, z); if (c !== 13 && !(c === 18 && d < 1.7)) return kant < 2 || c > 0 && c < 8 ? d : 99; } return 99; }; // 18 = gebouw: het raster loopt soms net over de muur
+    const lijn = (a, b, h) => { if (Math.hypot(b[0] - a[0], b[1] - a[1]) < .6) return; const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; for (const p of [a, m, b]) if (kl(p[0], p[1]) !== 13 || bezet(p[0], p[1])) return; H.push(a[0], a[1], hg(...a), b[0], b[1], hg(...b), h, 3); };
+    for (let hi = 0; hi < nH; hi++) {
+      const b0 = hi * hw, doorL = (hi + (hs >= .5 ? 1 : 0)) % 2 === 0, dx = b0 + (doorL ? .48 : hw - 1.5), q = sd * 3.7 + hi * 13.1 + bk, r = h11(q), e = Math.min(diep(b0 + hw * .22), diep(b0 + hw * .5), diep(b0 + hw * .78)); if (e < 1.7 || e > (kant > 1 ? 13 : 9)) continue;
+      const rand = e - .7, pad = [dx - .3, dx + 1.32], h = .55 + .55 * h11(q + 5); // haag langs de stoep, vrij pad naar de voordeur
+      if (r < .8) { if (pad[0] - b0 > .7) lijn(P(b0 + .1, rand), P(pad[0], rand), h); if (b0 + hw - pad[1] > .7) lijn(P(pad[1], rand), P(b0 + hw - .1, rand), h); }
+      if (hi < nH - 1 && e > 2.6 && h11(q + 9) < .45) lijn(P(b0 + hw, 1.2), P(b0 + hw, rand - .3), h * .95);
+      const ra = doorL ? pad[1] + .2 : b0 + .4, rb = doorL ? b0 + hw - .4 : pad[0] - .2, n = r < .9 ? 1 + (h11(q + 2) * 3.4 | 0) : 0;
+      for (let k = 0; k < n; k++) { const [x, z] = P(ra + (rb - ra) * (k + .2 + .6 * h11(q + k * 3.3)) / n, .75 + (rand - 1.3) * Math.max(0, h11(q + 21 + k)) * .8); if (kl(x, z) === 13 && !bezet(x, z)) S.push(x, hg(x, z), z, .05 + .55 * h11(q + 31 + k), h11(q + 41 + k)); }
+    }
+  }
+  const bij = (a, L) => { if (!L.length) return a; const o = new Float32Array((a ? a.length : 0) + L.length); if (a) o.set(a); o.set(L, a ? a.length : 0); return o; }; t.hek = bij(t.hek, H); t.struik = bij(t.struik, S);
+}
 /** een tegelbestand helemaal uitpakken: tekenklare buffers, muren, hekken, struiken en rasters. ox/oy = midden van de tegel */
 export function tegelUit(buf) {
   const p = new Pak(buf), { ix, iy } = p.h, ox = (ix + .5) * 250, oy = (iy + .5) * 250, t = { ix, iy, ox, oz: -oy }, hoogte = (g, st) => { const s = new Int16Array(g.v), n = s.length, q = st / 2; let a = 32767, b = -32768, m = 0; for (let i = 0; i < n; i += q) { const z = s[i + 2]; if (z < a) a = z; if (z > b) b = z; const x = Math.abs(s[i]), y = Math.abs(s[i + 1]); if (x > m) m = x; if (y > m) m = y; } g.y0 = a / 100; g.y1 = b / 100; g.r = m / 100; return g; };
@@ -59,7 +82,7 @@ export function tegelUit(buf) {
   if (p.heeft('muur')) { const [o, , n] = p.deel('muur'), a = new Int16Array(n * 6), f = t.muur = new Float32Array(n * 6); vlak16(p.b, o, n, 6, a); for (let i = 0; i < n; i++) { const k = i * 6; f[k] = ox + a[k] / 100; f[k + 1] = -oy - a[k + 1] / 100; f[k + 2] = ox + a[k + 2] / 100; f[k + 3] = -oy - a[k + 3] / 100; f[k + 4] = a[k + 4] / 100; f[k + 5] = a[k + 5] / 100; } }
   if (p.heeft('hek')) { const [o, , n] = p.deel('hek'), a = new Int16Array(n * 8), f = t.hek = new Float32Array(n * 8); vlak16(p.b, o, n, 8, a); for (let i = 0; i < n; i++) { const k = i * 8; f[k] = ox + a[k] / 100; f[k + 1] = -oy - a[k + 1] / 100; f[k + 2] = a[k + 2] / 100; f[k + 3] = ox + a[k + 3] / 100; f[k + 4] = -oy - a[k + 4] / 100; f[k + 5] = a[k + 5] / 100; f[k + 6] = a[k + 6] / 100; f[k + 7] = a[k + 7]; } }
   if (p.heeft('struik')) { const [o, , n] = p.deel('struik'), a = new Int16Array(n * 3), b = new Uint8Array(n * 2), f = t.struik = new Float32Array(n * 5); vlak8(p.b, vlak16(p.b, o, n, 3, a), n, 2, b); for (let i = 0; i < n; i++) f.set([ox + a[i * 3] / 50, a[i * 3 + 2] / 100, -oy - a[i * 3 + 1] / 50, b[i * 2] / 80, b[i * 2 + 1] / 255], i * 5); }
-  if (t.hek) t.hekG = hekGeo(t.hek); if (t.pand) gevels(t); t.klas = p.ruw('klas'); if (p.heeft('top')) t.top = p.ruw('top'); t.hoogte = p.getallen('hoogte', 127 * 127); if (p.heeft('dek')) t.dek = p.getallen('dek', 252 * 252); return t;
+  if (t.pand) gevels(t); t.klas = p.ruw('klas'); if (p.heeft('top')) t.top = p.ruw('top'); t.hoogte = p.getallen('hoogte', 127 * 127); if (p.heeft('dek')) t.dek = p.getallen('dek', 252 * 252); if (t.gevel) voortuinen(t); if (t.hek) t.hekG = hekGeo(t.hek); return t;
 }
 // hekken, muren en hagen: 0 hek, 1 muur, 2 geluidsscherm, 3 haag, 4 schutting, 5 leuning -> punten, normalen, aF = (langs, omhoog, hoogte, soort)
 const DIK = [0, .11, .08, .32, .03, 0];
