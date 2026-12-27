@@ -447,9 +447,11 @@ export function updateBinnenUit(R, cam, force = false) {
   grp.visible = false;
   G.csm?.stil();
   if (sp) { G.sky.position.copy(portalCam.position); G.sky.updateMatrixWorld(); if (zs) zs.value = 0; }
-  r_.setRenderTarget(wRt);
+  // zelfde beeldvorm (kleur + beweging) als het hoofdbeeld, zodat alle materialen van de straat al klaarstaan
+  const mrt = R.pass?.getMRT() || null, m0 = r_.getMRT(); if (mrt && wRt.textures.length < 2) { const v = wRt.textures[0].clone(); v.name = 'velocity'; v.generateMipmaps = false; v.minFilter = T.LinearFilter; wRt.textures[0].name = 'output'; wRt.textures.push(v); }
+  r_.setRenderTarget(wRt); r_.setMRT(mrt);
   r_.render(R.scene, portalCam);
-  r_.setRenderTarget(prevTarget);
+  r_.setMRT(m0); r_.setRenderTarget(prevTarget);
   uOutRef.value = wRt.texture;
   if (sp) { G.sky.position.copy(sp); G.sky.updateMatrixWorld(); if (zs) zs.value = s0; }
   grp.visible = prevVis;
