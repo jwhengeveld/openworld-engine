@@ -2,9 +2,10 @@
 // 36 geparkeerde auto's, doorloop naar Dirk/Pets Place/Koepelhal-lift), werkende 2e glazen lift naar Markt,
 // en de overdekte fietsenstallingen Cityplaza Zuid & De Fietspomp (Lantaarnstede).
 import * as T from 'three';
-import { G, patch, addSeg, clamp, lerp } from './core.js';
+import { G, patch, addSeg, clamp, lerp, ground } from './core.js';
 import { GB, propMat, carColors } from './geo.js';
 import { poles } from './props.js';
+import { treeHash } from './nature.js';
 import { cars, makeCar } from './actors.js';
 import { kies } from './wagens.js';
 import { things } from './life.js';
@@ -13,20 +14,20 @@ import { ui } from './ui.js';
 import { inSpiegel } from './spiegel.js';
 
 const Y_GAR = -1.55, Y_CEIL = 2.25, Y_MARKT = 2.75, PI = Math.PI;
-const GX0 = -262, GX1 = -108, GZ0 = -112, GZ1 = -18;
+const GX0 = -266, GX1 = -108, GZ0 = -112, GZ1 = -18;
 const L2X = -175, L2Z = -72; // 2e glazen lift: P1 Garage <-> Markt / Cityplaza Zuid
 
 export const garageInfo = {
   parkedCars: 0,
   bikesAdded: 0,
   ramps: [
-    { naam: 'P1 Zuid (Weverstede / Schakelstede)', x: -175, z: -8, entryZ: 2 },
-    { naam: 'P1 Noord (Ringstede)', x: -112, z: -123, entryZ: -134 },
+    { naam: 'P1 Cityplaza (Schakelstede)', x: -125, z: -8, entryZ: 2 },
+    { naam: 'P1 Cityplaza West (Weverstede)', x: -258, z: -7.5, entryZ: 3 },
   ],
   lift2: { x: L2X, z: L2Z, floor: -1, y: Y_GAR },
   fietsenstallingen: [
-    { naam: 'Fietsenstalling Cityplaza Zuid', x: -152, z: 0, y: 1.05 },
-    { naam: 'De Fietspomp (Lantaarnstede)', x: 84, z: -57, y: 0.98 },
+    { naam: 'Fietsenstalling Cityplaza Zuid', x: -111, z: -2.0, y: 0.96 },
+    { naam: 'De Fietspomp (Lantaarnstede)', x: 104, z: -56, y: 0.86 },
   ],
 };
 
@@ -56,7 +57,7 @@ function bordTex(bg, fg, lijnen, w = 512, h = 160, accent = null) {
 function signMesh(tex, w, h, em = .55) {
   const m = new T.Mesh(
     new T.PlaneGeometry(w, h),
-    new T.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: em, roughness: .35, side: T.DoubleSide })
+    new T.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: em, roughness: .35, side: T.FrontSide })
   );
   m.castShadow = false;
   return m;
@@ -142,7 +143,7 @@ function bouwParkeergarage(sc) {
       b.at(x, Y_CEIL - .03, az).box(3.2, .05, .20);
     }
   }
-  // omtrek-muren (openingen: zuid-inrit x=-179.5..-170.5, noord-inrit x=-116..-108, kelderpassage x=-188..-180)
+  // omtrek-muren (openingen: P1 Schakelstede x=-129.5..-120.5, P1 Weverstede West x=-262..-254, kelderpassage x=-188..-180)
   const wall = (x0, z0, x1, z1) => {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = Math.abs(x1 - x0) || .38, d = Math.abs(z1 - z0) || .38;
     b.col([.38, .39, .41]).mat(.85, 0).at(cx, (Y_GAR + Y_CEIL) / 2, cz).box(w, Y_CEIL - Y_GAR, d);
@@ -152,11 +153,11 @@ function bouwParkeergarage(sc) {
   };
   wall(GX0, GZ0, GX0, GZ1);               // west
   wall(GX1, GZ0, GX1, GZ1);               // oost
-  wall(GX0, GZ1, -179.5, GZ1);            // zuid links
-  wall(-170.5, GZ1, GX1, GZ1);            // zuid rechts
+  wall(GX0, GZ1, -262, GZ1);              // zuid uiterst links
+  wall(-254, GZ1, -129.5, GZ1);           // zuid midden
+  wall(-120.5, GZ1, GX1, GZ1);            // zuid rechts van Schakelstede-inrit
   wall(GX0, GZ0, -188, GZ0);              // noord links van kelder
-  wall(-180, GZ0, -116, GZ0);             // noord midden
-  wall(-108, GZ0, GX1, GZ0);              // noord rechts van inrit 2
+  wall(-180, GZ0, GX1, GZ0);              // noord rechts van kelder (gesloten, geen Ringstede-inrit)
 
   // 4 kleurgecodeerde zones (A blauw, B groen, C oranje, D rood) met kolommen & stootbanden
   const ZONES = [
@@ -226,57 +227,65 @@ function bouwParkeergarage(sc) {
   });
   garageInfo.parkedCars = spawned;
 
-  // --- Zuid-inrit (x=-175, z=+2 -> -18, y=1.05 -> -1.55)
-  const r1Len = Math.hypot(20, 2.60), r1Ang = Math.atan2(2.60, 20);
-  b.col([.18, .19, .21]).mat(.58, .04).at(-175, (1.05 + Y_GAR) / 2 - .06, -8, -r1Ang, 0, 0).box(9.0, .14, r1Len);
-  // gele ribbelstrook / middenlijn op oprit 1
-  b.col([.86, .68, .06]).mat(.6, 0).at(-175, (1.05 + Y_GAR) / 2 + .02, -8, -r1Ang, 0, 0).box(.16, .02, r1Len - 1.5);
-  // keermuren naast oprit 1
+  // --- Inrit 1: P1 Cityplaza aan Schakelstede (x=-125, z=+2 -> -18)
+  const yS = ground(-125, 2, 1.8).h || 0.96;
+  const r1Len = Math.hypot(20, yS - Y_GAR), r1Ang = Math.atan2(yS - Y_GAR, 20);
+  b.col([.18, .19, .21]).mat(.58, .04).at(-125, (yS + Y_GAR) / 2 - .06, -8, -r1Ang, 0, 0).box(9.0, .14, r1Len);
+  b.col([.86, .68, .06]).mat(.6, 0).at(-125, (yS + Y_GAR) / 2 + .02, -8, -r1Ang, 0, 0).box(.16, .02, r1Len - 1.5);
   for (const s of [-4.68, 4.68]) {
-    b.col([.42, .43, .44]).mat(.82, 0).at(-175 + s, .6, -8).box(.36, 4.4, 20.6);
-    b.col([.78, .62, .06]).mat(.5, 0).at(-175 + s * .94, .1, -8, -r1Ang, 0, 0).box(.12, .22, r1Len);
-    addSeg([-175 + s, 2.2, -175 + s, -18.2, Y_GAR - .3, 3.0], 'garage');
+    b.col([.34, .36, .39]).mat(.68, .15).at(-125 + s, .6, -8).box(.36, 4.4, 20.6);
+    b.col([.78, .62, .06]).mat(.5, 0).at(-125 + s * .94, .05, -8, -r1Ang, 0, 0).box(.12, .22, r1Len);
+    addSeg([-125 + s, 2.2, -125 + s, -18.2, Y_GAR - .3, 3.2], 'garage');
   }
-  // portal frame op z = +1.8
-  b.col([.08, .14, .24]).mat(.4, .5).at(-179.7, 2.75, 1.8).box(.42, 3.6, .42).at(-170.3, 2.75, 1.8).box(.42, 3.6, .42);
-  b.col([.06, .28, .66]).mat(.35, .25).at(-175, 4.35, 1.8).box(9.9, 1.15, .52);
-  b.col([.92, .72, .05]).mat(.5, 0).at(-175, 3.35, -1.2).box(8.8, .22, .14); // hoogtebalk 2,10m
+  // modern donkergrijs portaal zoals op Schakelstede Street View
+  b.col([.20, .22, .25]).mat(.34, .58).at(-129.7, yS + 1.65, 1.8).box(.44, 3.7, .48).at(-120.3, yS + 1.65, 1.8).box(.44, 3.7, .48);
+  b.col([.22, .24, .27]).mat(.34, .55).at(-125, yS + 3.28, 1.8).box(10.0, 1.18, .56);
+  b.col([.92, .72, .05]).mat(.5, 0).at(-125, yS + 2.30, -1.2).box(8.8, .20, .14); // hoogtebalk 2,10m
 
-  // --- Noord-inrit (x=-112, z=-134 -> -112, y=1.00 -> -1.55)
-  const r2Len = Math.hypot(22, 2.55), r2Ang = Math.atan2(2.55, 22);
-  b.col([.18, .19, .21]).mat(.58, .04).at(-112, (1.00 + Y_GAR) / 2 - .06, -123, r2Ang, 0, 0).box(8.0, .14, r2Len);
-  b.col([.86, .68, .06]).mat(.6, 0).at(-112, (1.00 + Y_GAR) / 2 + .02, -123, r2Ang, 0, 0).box(.16, .02, r2Len - 1.5);
+  // --- Inrit 2: P1 Cityplaza West aan Weverstede (x=-258, z=+3 -> -18)
+  const yW = ground(-258, 3, 1.8).h || 1.22;
+  const r2Len = Math.hypot(21, yW - Y_GAR), r2Ang = Math.atan2(yW - Y_GAR, 21);
+  b.col([.18, .19, .21]).mat(.58, .04).at(-258, (yW + Y_GAR) / 2 - .06, -7.5, -r2Ang, 0, 0).box(8.0, .14, r2Len);
+  b.col([.86, .68, .06]).mat(.6, 0).at(-258, (yW + Y_GAR) / 2 + .02, -7.5, -r2Ang, 0, 0).box(.16, .02, r2Len - 1.5);
   for (const s of [-4.18, 4.18]) {
-    b.col([.42, .43, .44]).mat(.82, 0).at(-112 + s, .6, -123).box(.36, 4.4, 22.6);
-    addSeg([-112 + s, -134.2, -112 + s, -111.8, Y_GAR - .3, 3.0], 'garage');
+    b.col([.38, .39, .41]).mat(.78, .05).at(-258 + s, .6, -7.5).box(.36, 4.4, 21.6);
+    b.col([.78, .62, .06]).mat(.5, 0).at(-258 + s * .94, .05, -7.5, -r2Ang, 0, 0).box(.12, .22, r2Len);
+    addSeg([-258 + s, 3.2, -258 + s, -18.2, Y_GAR - .3, 3.2], 'garage');
   }
-  b.col([.08, .14, .24]).mat(.4, .5).at(-116.2, 2.7, -133.8).box(.42, 3.6, .42).at(-107.8, 2.7, -133.8).box(.42, 3.6, .42);
-  b.col([.06, .28, .66]).mat(.35, .25).at(-112, 4.3, -133.8).box(8.9, 1.12, .52);
+  b.col([.08, .14, .24]).mat(.4, .5).at(-262.2, yW + 1.65, 2.8).box(.42, 3.6, .42).at(-253.8, yW + 1.65, 2.8).box(.42, 3.6, .42);
+  b.col([.06, .28, .66]).mat(.35, .25).at(-258, yW + 3.28, 2.8).box(8.9, 1.12, .52);
+  b.col([.92, .72, .05]).mat(.5, 0).at(-258, yW + 2.30, -.2).box(7.8, .20, .14);
+
+  // donkere tunnel-latei boven de inritten zodat het plafond niet direct als losse balkjes zichtbaar is
+  b.col([.14, .15, .17]).mat(.55, .15).at(-125, yS + 1.45, -18.0).box(9.1, 1.35, .45);
+  b.col([.14, .15, .17]).mat(.55, .15).at(-258, yW + 1.45, -18.0).box(8.1, 1.35, .45);
 
   const mesh = new T.Mesh(b.build(), garageMat);
   mesh.receiveShadow = false; mesh.castShadow = false;
   sc.add(mesh);
 
-  // Portaalborden (scherp CanvasTexture)
+  // Portaalborden (scherp CanvasTexture, FrontSide zodat tekst nooit gespiegeld verschijnt)
   const s1 = signMesh(bordTex('#0b3f9e', '#ffffff', [
     ['P1  CITYPLAZA', 54, 900, 56],
     ['MAX 2,10 m   ·   VRIJ', 30, 700, 114, '#7ef5a2'],
-  ], 640, 160, '#ffd24a'), 9.2, 1.12, .65);
-  s1.position.set(-175, 4.35, 2.09); sc.add(s1);
-  const s1b = signMesh(bordTex('#0b3f9e', '#ffffff', [['UITRIT  →  WEVERSTEDE', 40, 800, 82]], 640, 160, '#ffd24a'), 8.8, .95, .5);
-  s1b.position.set(-175, 4.35, 1.52); s1b.rotation.y = PI; sc.add(s1b);
+  ], 640, 160, '#ffd24a'), 9.2, 1.10, .65);
+  s1.position.set(-125, yS + 3.28, 2.11); sc.add(s1);
+  const s1b = signMesh(bordTex('#0b3f9e', '#ffffff', [['UITRIT  →  SCHAKELSTEDE', 38, 800, 82]], 640, 160, '#ffd24a'), 8.8, .95, .5);
+  s1b.position.set(-125, yS + 3.28, 1.49); s1b.rotation.y = PI; sc.add(s1b);
 
   const s2 = signMesh(bordTex('#0b3f9e', '#ffffff', [
-    ['P1  RINGSTEDE', 54, 900, 56],
-    ['CITYPLAZA   ·   2,10 m', 30, 700, 114, '#7ef5a2'],
-  ], 640, 160, '#ffd24a'), 8.4, 1.08, .65);
-  s2.position.set(-112, 4.30, -134.09); s2.rotation.y = PI; sc.add(s2);
+    ['P1  CITYPLAZA WEST', 48, 900, 56],
+    ['WEVERSTEDE   ·   2,10 m', 28, 700, 114, '#7ef5a2'],
+  ], 640, 160, '#ffd24a'), 8.4, 1.04, .65);
+  s2.position.set(-258, yW + 3.28, 3.09); sc.add(s2);
+  const s2b = signMesh(bordTex('#0b3f9e', '#ffffff', [['UITRIT  →  WEVERSTEDE', 38, 800, 82]], 640, 160, '#ffd24a'), 8.0, .95, .5);
+  s2b.position.set(-258, yW + 3.28, 2.51); s2b.rotation.y = PI; sc.add(s2b);
 
   // Richtingborden binnen de garage
   const dirLift = signMesh(bordTex('#0b5ed7', '#ffffff', [['↑  CITYPLAZA  ·  DIRK  ·  LIFT', 34, 800, 62]], 560, 110), 4.6, .75, .6);
   dirLift.position.set(-184, 2.02, -111.7); sc.add(dirLift);
-  const dirExit = signMesh(bordTex('#198754', '#ffffff', [['UITGANG  →  WEVERSTEDE', 36, 800, 62]], 560, 110), 4.6, .75, .6);
-  dirExit.position.set(-175, 1.85, -18.5); dirExit.rotation.y = PI; sc.add(dirExit);
+  const dirExit = signMesh(bordTex('#198754', '#ffffff', [['UITGANG  →  SCHAKELSTEDE', 34, 800, 62]], 560, 110), 4.6, .75, .6);
+  dirExit.position.set(-125, 1.85, -18.5); dirExit.rotation.y = PI; sc.add(dirExit);
 
   // Zone-bordjes A/B/C/D
   for (const z of ZONES) {
@@ -286,14 +295,14 @@ function bouwParkeergarage(sc) {
   }
 
   // Slagbomen & kaartlezers bij beide inritten
-  maakSlagboom(sc, -178.9, -.95, -14.2, 0, 1);
-  maakSlagboom(sc, -171.1, -.95, -14.2, 0, -1);
-  bouwKiosk(sc, -179.0, -1.05, -13.3, 0);
-  bouwKiosk(sc, -171.0, -1.05, -13.3, PI);
+  maakSlagboom(sc, -128.9, -.95, -14.2, 0, 1);
+  maakSlagboom(sc, -121.1, -.95, -14.2, 0, -1);
+  bouwKiosk(sc, -129.0, -1.05, -13.3, 0);
+  bouwKiosk(sc, -121.0, -1.05, -13.3, PI);
 
-  maakSlagboom(sc, -115.5, -.95, -115.5, 0, 1);
-  maakSlagboom(sc, -108.5, -.95, -115.5, 0, -1);
-  bouwKiosk(sc, -115.5, -1.0, -116.4, 0);
+  maakSlagboom(sc, -261.4, -.95, -14.2, 0, 1);
+  maakSlagboom(sc, -254.6, -.95, -14.2, 0, -1);
+  bouwKiosk(sc, -261.5, -1.05, -13.3, 0);
 
   // 2 interactieve betaalautomaten nabij de liften
   bouwBetaalautomaat(sc, -181.2, Y_GAR, -109.6, 0, 'Koepelhal-lift');
@@ -303,8 +312,8 @@ function bouwParkeergarage(sc) {
   G.plats.push(
     { x: (GX0 + GX1) / 2, z: (GZ0 + GZ1) / 2, c: 1, s: 0, l: (GX1 - GX0) / 2, w: (GZ1 - GZ0) / 2, h: Y_GAR, max: 1.9, cl: 1 },
     { x: -184, z: -112.5, c: 1, s: 0, l: 4.5, w: 1.5, h: Y_GAR, max: 1.9, cl: 14 },
-    { x: -175, z: -8, c: 0, s: -1, l: 10, w: 4.5, h: 1.05, sl: -2.60, max: 2.2, cl: 1 },
-    { x: -112, z: -123, c: 0, s: 1, l: 11, w: 4.0, h: 1.00, sl: -2.55, max: 2.2, cl: 1 },
+    { x: -125, z: -8, c: 0, s: -1, l: 10, w: 4.5, h: yS, sl: Y_GAR - yS, max: 2.2, cl: 1 },
+    { x: -258, z: -7.5, c: 0, s: -1, l: 10.5, w: 4.0, h: yW, sl: Y_GAR - yW, max: 2.2, cl: 1 },
   );
 }
 
@@ -546,26 +555,38 @@ function bouwFietsenstalling(sc, cfg) {
 }
 
 function ruimInritObstakels() {
-  const inRamp = (x, z) =>
-    (Math.abs(x + 175) < 5.6 && z > -18.5 && z < 4.5) ||
-    (Math.abs(x + 112) < 5.2 && z > -135.5 && z < -111.5);
+  const zones = [
+    { x: -125, z: -8, rx: 5.8, rz: 12.5 },    // P1 Schakelstede inrit
+    { x: -258, z: -7.5, rx: 5.2, rz: 13.0 },  // P1 Weverstede West inrit
+    { x: -111, z: -2.0, rx: 5.8, rz: 2.9 },   // Fietsenstalling Cityplaza Zuid (blinde gevel oost van P1)
+    { x: 104, z: -56, rx: 5.8, rz: 4.4 },     // De Fietspomp (Lantaarnstede)
+  ];
+  const inZone = (x, z) => zones.some(o => Math.abs(x - o.x) < o.rx && Math.abs(z - o.z) < o.rz);
   for (const s of G.scatters || []) {
     if (s === G.bikeScatter) continue;
     let dirty = false;
-    s.near(-175, -6, 12, q => { if (inRamp(q[0], q[2])) { q.uit = 1; dirty = true; } });
-    s.near(-112, -123, 14, q => { if (inRamp(q[0], q[2])) { q.uit = 1; dirty = true; } });
+    for (const o of zones) {
+      s.near(o.x, o.z, Math.hypot(o.rx, o.rz) + 2, q => { if (inZone(q[0], q[2])) { q.uit = 1; dirty = true; } });
+    }
     if (dirty) s.x = 1e9;
   }
   if (G.bikeScatter) {
     let bd = false;
-    G.bikeScatter.near(-175, -6, 12, q => { if (inRamp(q[0], q[2])) { q.uit = 1; bd = true; } });
-    G.bikeScatter.near(-112, -123, 14, q => { if (inRamp(q[0], q[2])) { q.uit = 1; bd = true; } });
+    for (const o of zones) {
+      G.bikeScatter.near(o.x, o.z, Math.hypot(o.rx, o.rz) + 2, q => { if (inZone(q[0], q[2])) { q.uit = 1; bd = true; } });
+    }
     if (bd) G.bikeScatter.x = 1e9;
   }
   const wegP = [];
-  poles.near(-175, -6, 12, o => { if (!o.breek && inRamp(o.x, o.z) && o.r > .2) wegP.push(o); });
-  poles.near(-112, -123, 14, o => { if (!o.breek && inRamp(o.x, o.z) && o.r > .2) wegP.push(o); });
-  for (const o of wegP) poles.del(o);
+  for (const o of zones) {
+    poles.near(o.x, o.z, Math.hypot(o.rx, o.rz) + 2, p => { if (!p.breek && inZone(p.x, p.z) && p.r > .2) wegP.push(p); });
+  }
+  for (const p of wegP) poles.del(p);
+  const wegT = [];
+  for (const o of zones) {
+    treeHash?.near?.(o.x, o.z, Math.hypot(o.rx, o.rz) + 1.5, tr => { if (inZone(tr.x, tr.z)) wegT.push(tr); });
+  }
+  for (const tr of wegT) treeHash.del(tr);
 }
 
 export function buildGarage(sc) {
@@ -582,14 +603,19 @@ export function buildGarage(sc) {
   bouwParkeergarage(sc);
   bouwLift2(sc);
 
+  const yFZ = ground(-111, -2.0, 2.0).h || 0.96;
+  const yFP = ground(104, -56, 2.0).h || 0.86;
+  garageInfo.fietsenstallingen[0].y = yFZ;
+  garageInfo.fietsenstallingen[1].y = yFP;
+
   bouwFietsenstalling(sc, {
-    x: -152, z: 0, y: 1.05, w: 15, d: 6.2, rotY: 0,
+    x: -111, z: -2.0, y: yFZ, w: 10.5, d: 4.2, rotY: 0,
     titel: 'FIETSENSTALLING CITYPLAZA',
     sub: 'GRATIS  ·  OVERDEKT  ·  E-BIKE LADEN',
-    bikes: 18,
+    bikes: 14,
   });
   bouwFietsenstalling(sc, {
-    x: 84, z: -57, y: 0.98, w: 10.5, d: 11.5, rotY: -PI / 2,
+    x: 104, z: -56, y: yFP, w: 10.0, d: 7.2, rotY: -0.28,
     titel: 'DE FIETSPOMP',
     sub: 'LANTAARNSTEDE  ·  STADSHUIS',
     bikes: 14,

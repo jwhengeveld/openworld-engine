@@ -124,8 +124,11 @@ def analyze_shot(args: tuple[str, list[int]]) -> dict | None:
         is_minor = (4 in rc_set or 5 in rc_set) and not (1 in rc_set or 2 in rc_set)
         is_major = 1 in rc_set or 2 in rc_set
 
-        # Strengere drempel zodat warm zonlicht op asfalt NOOIT als rode klinker wordt gelabeld!
-        red_klinker = np.clip((rb_diff - 0.145) / 0.15, 0.0, 1.0) if (sat_r > 0.13 and not is_major) else 0.0
+        # Strengere drempel zodat warm zonlicht of zandbeige klinkers (rc-gc ≈ gc-bc) NOOIT als rode klinker worden gelabeld!
+        rg_diff = (rc - gc) / max(rc + gc + bc, 1.0) * 3.0
+        gb_diff = (gc - bc) / max(rc + gc + bc, 1.0) * 3.0
+        is_true_red = (rg_diff > 0.085) and (rg_diff > gb_diff * 1.15) and (rb_diff > 0.16) and (sat_r > 0.14) and (not is_major)
+        red_klinker = np.clip((rg_diff - 0.075) / 0.12, 0.0, 1.0) if is_true_red else 0.0
         grey_klinker = np.clip(
             hf_score * 0.85
             + (0.30 if is_minor else -0.35 if is_major else 0.0)
@@ -136,8 +139,8 @@ def analyze_shot(args: tuple[str, list[int]]) -> dict | None:
         if red_klinker > 0.40:
             mat_r = 0.72 + 0.28 * red_klinker
         elif grey_klinker > 0.65 and not is_major:
-            mat_r = 0.42 + 0.22 * np.clip(rb_diff / 0.14, 0.0, 1.0)
-        elif is_major and hf_score > 0.82 and rb_diff > 0.18:
+            mat_r = 0.42 + 0.22 * np.clip(rb_diff / 0.18, 0.0, 1.0)
+        elif is_major and hf_score > 0.82 and is_true_red:
             mat_r = 0.65
         else:
             mat_r = float(np.clip(grey_klinker * 0.30, 0.0, 0.26))
@@ -182,11 +185,11 @@ def analyze_shot(args: tuple[str, list[int]]) -> dict | None:
     amx = np.maximum(np.maximum(ar_, ag_), ab_)
     amn = np.minimum(np.minimum(ar_, ag_), ab_)
     asat = np.divide(amx - amn, amx, out=np.zeros_like(amx), where=amx > 1.0)
-    sky_all = ((ab_ > ar_ + 10.0) & (ab_ > ag_ + 4.0) & (amx > 110.0)) | ((amx > 192.0) & (asat < 0.12))
+    sky_all = ((ab_ > ar_ + 8.0) & (ab_ > ag_ + 3.0) & (amx > 105.0)) | ((amx > 168.0) & (asat < 0.13))
     top_conn_all = np.minimum.accumulate(sky_all, axis=0)[20:76, :]
 
     is_blue_sky = (fb > fr + 10.0) & (fb > fg + 4.0) & (fmx > 110.0) & top_conn_all
-    is_ovc_sky = (fyy < 30) & (fmx > 198.0) & (fsat < 0.10) & top_conn_all
+    is_ovc_sky = (fyy < 40) & (fmx > 165.0) & (fsat < 0.13) & top_conn_all
     is_green = (fg > fr * 1.02) & (fg > fb * 1.04) & (fsat > 0.10)
     is_dgreen = (fg >= fr - 2.0) & (fg > fb + 6.0) & (flum < 120.0)
     is_dark = flum < 40.0
@@ -199,7 +202,7 @@ def analyze_shot(args: tuple[str, list[int]]) -> dict | None:
         vr, vg, vb = fr[fval], fg[fval], fb[fval]
         vsat, vlum, vw = fsat[fval], flum[fval], side_w[fval]
 
-        is_brick = (vr >= vg - 1.0) & (vr >= vb + 10.0) & (vsat >= 0.14) & (vlum >= 48.0) & (vlum <= 182.0)
+        is_brick = (vr >= vg - 1.5) & (vr >= vb + 6.0) & (vsat >= 0.095) & (vlum >= 34.0) & (vlum <= 178.0)
         is_stucco = (vsat < 0.17) & (vlum >= 134.0) & (vlum <= 242.0)
         is_metal = (vsat < 0.13) & (vlum >= 78.0) & (vlum < 138.0)
         is_dark_panel = (vlum >= 38.0) & (vlum < 82.0) & (vsat < 0.18)
@@ -210,7 +213,10 @@ def analyze_shot(args: tuple[str, list[int]]) -> dict | None:
         mw_f = float(vw[is_metal].sum()) / tot_w
         dw = float(vw[is_dark_panel].sum()) / tot_w
 
-        if sw >= 0.32 and sw >= bw * 0.85:
+        if bw >= 0.18:
+            mask = is_brick
+            fmat_r = 0.08
+        elif sw >= 0.50 and bw < 0.16:
             mask = is_stucco
             med_sat = float(np.median(vsat[is_stucco])) if int(is_stucco.sum()) > 0 else 0.0
             fmat_r = 0.44 if med_sat < 0.085 else 0.33
@@ -220,9 +226,6 @@ def analyze_shot(args: tuple[str, list[int]]) -> dict | None:
         elif dw >= 0.36 and dw >= bw:
             mask = is_dark_panel
             fmat_r = 0.92
-        elif bw >= 0.32:
-            mask = is_brick
-            fmat_r = 0.08
         else:
             mask = np.ones_like(vr, dtype=bool)
             fmat_r = float(np.clip(0.08 + 0.34 * sw + 0.60 * mw_f + 0.82 * dw, 0.0, 1.0))
@@ -238,17 +241,18 @@ def analyze_shot(args: tuple[str, list[int]]) -> dict | None:
         fcg = float((mg[keep] * mwt[keep]).sum() / ksw)
         fcb = float((mb[keep] * mwt[keep]).sum() / ksw)
 
-        # Kozijn-/paneeltint: zoek smalle zeer lichte lijnen/panelen vs donkere raamranden
+        # Kozijn-/paneeltint: zoek smalle zeer lichte lijnen/panelen (ook lichte horizontale rabatpanelen) vs donkere raamranden
         fgx = np.abs(np.diff(flum, axis=1, prepend=flum[:, :1]))
         fgy = np.abs(np.diff(flum, axis=0, prepend=flum[:1, :]))
         edge_mask = (fgx + fgy > 18.0) & (~is_blue_sky) & (~is_ovc_sky) & (~is_green) & (~is_dgreen) & ((fxx < 62) | (fxx > 98))
+        panel_light = float(((flum[fval] > 165.0) & (fsat[fval] < 0.15)).mean()) if int(fval.sum()) > 0 else 0.0
         if int(edge_mask.sum()) >= 40:
             el = flum[edge_mask]
-            white_trim = float((el > 185.0).mean())
+            white_trim = float((el > 170.0).mean())
             dark_trim = float((el < 70.0).mean())
-            trim_g = float(np.clip(0.5 + 0.9 * (white_trim - dark_trim), 0.0, 1.0))
+            trim_g = float(np.clip(0.5 + 0.9 * (white_trim - dark_trim) + 0.65 * panel_light, 0.0, 1.0))
         else:
-            trim_g = 0.55
+            trim_g = float(np.clip(0.55 + 0.65 * panel_light, 0.0, 1.0))
 
         # Dakpanwarmte: bovenste band (y=8..36) waar daken zitten, filter lucht & groen
         droi = arr[8:38, :, :]

@@ -69,13 +69,13 @@ export function ground(x, z, y = 1e9) { const F = vloeren(x, z); if (F) { const 
 const BG = 2.75, GEWELF = [[-318, -292, -105.025, 4.525, 3.17, 2.2], [-292, -209, -105.15, 3.25, 1.9, 1.9], [-160, -128, -105.435, 3.185, 1.9, 1.9], [-128, -96, -105.4, 2.98, 1.9, 1.9], [-96, -66.4, -105.3, 2.72, 1.9, 1.9]]; // x0, x1, midden, halve breedte, half gewelf, steek
 export const inKelder = (x, z, y) => y < 1.7 && x > -192.1 && x < -175.5 && z > -128.7 && z < -112.9;
 export const inGarage = (x, z, y) => y < 2.15 && (
-  (x > -262.5 && x < -107.5 && z > -113.5 && z < -17.5) ||
-  (x > -180.5 && x < -169.5 && z >= -18 && z < 3.5) ||
-  (x > -117 && x < -107 && z > -135.5 && z <= -112)
+  (x > -266.5 && x < -107.5 && z > -113.5 && z < -17.5) ||
+  (x > -130.5 && x < -119.5 && z >= -18.5 && z < 3.5) ||
+  (x > -263.0 && x < -253.0 && z >= -18.5 && z < 4.5)
 );
 /** hoogte (NAP) van het eerste plafond boven (x, z) voor iemand op hoogte y; null in de open lucht */
 export function plafond(x, z, y = 3) {
-  if (y < 2.2 && x > -262.5 && x < -107.5 && z > -113.5 && z < -17.5) return 2.25;
+  if (y < 2.2 && x > -266.5 && x < -107.5 && z > -113.5 && z < -17.5) return 2.25;
   if (!CP(x, z)) return null; if (inKelder(x, z, y) && !(x > -186.15 && x < -182.55 && z > -119.7 && z < -114)) return 2.42;
   if (y < 6) { const F = vloeren(x, z); if (F) for (const p of F) if (p.h > 7 && !p.sl) { const dx = x - p.x, dz = z - p.z; if (Math.abs(dx * p.c + dz * p.s) < p.l && Math.abs(-dx * p.s + dz * p.c) < p.w) return p.h - .48; } }
   const r = Math.hypot(x + 184.6, z + 103.5); if (r < 25.4 && z < -101.2 || y > 6 && x > -196.6 && x < -172.2 && z > -131.1 && z < -116) return y > 6 ? BG + 7.9 : BG + (z > -106 ? lerp(9.5, 5.2, (z + 106) / 4.8) : 9.5);

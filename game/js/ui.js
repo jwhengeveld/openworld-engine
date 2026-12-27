@@ -28,8 +28,8 @@ function overlay(g, k, rot) { // in kaartcoördinaten
   for (const b of wegblokkades) dot(b.x, b.z, 8, '#ff2a3c', '#fff', '✕');
   if (heli.active) dot(heli.x, heli.z, 9.5, pb ? '#1e73ff' : '#ff2a3c', '#fff', 'H');
   if (spuitPlek) dot(spuitPlek.x, spuitPlek.z, 8, '#0284c7', '#fff', 'S');
-  dot(-175, 2, 8.5, '#0b3f9e', '#fff', 'P1'); dot(-112, -134, 8.5, '#0b3f9e', '#fff', 'P1');
-  dot(-152, 0, 7.5, '#0b7a4b', '#fff', 'F'); dot(84, -57, 7.5, '#0b7a4b', '#fff', 'F');
+  dot(-125, 2, 8.5, '#0b3f9e', '#fff', 'P1'); dot(-258, 3, 8.5, '#0b3f9e', '#fff', 'P1');
+  dot(-111, -2, 7.5, '#0b7a4b', '#fff', 'F'); dot(104, -56, 7.5, '#0b7a4b', '#fff', 'F');
   { const tx = activeTaxi(); if (tx) dot(tx.aboard ? tx.dx : tx.fx, tx.aboard ? tx.dz : tx.fz, 9.5, tx.aboard ? '#34d399' : '#ffd24a', '#111', tx.aboard ? '✓' : 'T'); }
   // straatraces & actieve racers
   if (ar) { const cp = ar.r.C[ar.cp]; if (cp) dot(cp.x, cp.z, 10, '#ffd24a', '#111', '▸'); for (const r of ar.rivals) dot(r.x, r.z, 7, '#ff6a00', '#fff'); }
@@ -87,7 +87,20 @@ let mt = 0, st = 0, fr = 0, zoomS = 1.6; export function updateUI(dt, cam) {
   const gr = $('gear-row'); if (gr) { show(gr, pl.mode === 'car'); if (pl.mode === 'car') { const gTxt = String(pl.gear ?? 1); const ge = $('gear'); set(ge, gTxt); if (lastGear !== null && lastGear !== gTxt && ge) { ge.classList.remove('pop'); void ge.offsetWidth; ge.classList.add('pop'); } lastGear = gTxt; const rb = $('rpm'); if (rb) rb.style.transform = `scaleX(${clamp(pl.rpm ?? .2, .05, 1).toFixed(2)})`; } else lastGear = null; }
   const ni = $('nitro'); show(ni, pl.mode === 'car'); if (pl.mode === 'car') { ni.classList.toggle('on', !!pl.nitroOn); ni.querySelector('s').style.transform = `scaleX(${clamp(pl.nitro ?? 1, 0, 1).toFixed(2)})`; }
   const ph = politieHud(), pu = $('pursuit'); show(pu, !!ph); if (ph) { pu.className = ph.cls; set(pu.firstElementChild, ph.txt); pu.querySelector('s').style.transform = `scaleX(${clamp(ph.p, 0, 1).toFixed(2)})`; }
-  const t = G.ovPrompt?.() || (game.near && (pl.mode === 'walk' || Math.abs(pl.v) < 8) ? game.near : nearThing()), p = $('prompt'); show(p, !!t && !(t.soft && Math.abs(pl.v) > .6)); if (t) { set(p.lastElementChild, t.txt); p.classList.toggle('wait', t.t === 'wacht'); } }
+  const t = G.ovPrompt?.() || (game.near && (pl.mode === 'walk' || Math.abs(pl.v) < 8) ? game.near : nearThing()), p = $('prompt'); show(p, !!t && !(t.soft && Math.abs(pl.v) > .6)); if (t) { set(p.lastElementChild, t.txt); p.classList.toggle('wait', t.t === 'wacht'); }
+  // Context-afhankelijke knoppenlabels & zichtbaarheid voor tablet-besturing
+  const veh = pl.mode === 'car' || pl.mode === 'bike' || pl.mode === 'tram' || pl.mode === 'plane';
+  const tg = $('t-gas'), tb = $('t-brake'), thb = $('t-hb'), tnit = $('t-nit'), tfr = $('t-fire');
+  if (tg) show(tg, veh);
+  if (tb) show(tb, veh);
+  if (thb) set(thb, pl.mode === 'car' ? 'Drift' : pl.swim ? 'Klim' : pl.mode === 'plane' ? 'Rook' : pl.mode === 'tram' ? 'Noodrem' : 'Spring');
+  if (tnit) set(tnit, (pl.mode === 'car' || pl.mode === 'plane') ? 'Nitro' : (pl.swim || pl.mode === 'bike') ? 'Sneller' : 'Ren');
+  if (tfr) {
+    const gm = G.gameMode;
+    const showF = !!(G.combatEnabled || gm === 'gta' || gm === 'zombie' || gm === 'sloop' || gm === 'kart' || gm === 'brandweer' || gm === 'politie');
+    show(tfr, showF);
+    if (showF) set(tfr, gm === 'kart' ? 'Item' : gm === 'brandweer' ? 'Water' : gm === 'politie' ? 'Taser' : 'Vuur');
+  } }
 let RT = null; function rit() { const h = tramHud(), e = $('rit'); show(e, !!h); document.body.classList.toggle('rijdt', !!h); if (!h) return; const [a, b, c] = e.children; set(a.children[0], h.stop); set(a.children[1], h.d); set(a.children[2], h.echt || ''); set(b, String(h.lim)); b.classList.toggle('over', h.over); set(c.children[0], `${h.n} reizigers`); c.children[1].firstElementChild.style.transform = `scaleX(${h.c.toFixed(2)})`; c.children[1].classList.toggle('low', h.c < .5); }
 /** tekstballonnen: elk beeld opnieuw geplaatst */
 const BE = new Map(); export function updateBubbles(dt, cam) { const B = $('bubbles'), w = innerWidth, h = innerHeight; for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.s -= dt; if (b.s <= 0) { bubbles.splice(i, 1); BE.get(b)?.remove(); BE.delete(b); continue; } let e = BE.get(b); if (!e) { e = el('p'); B.append(e); BE.set(b, e); } set(e, b.t); LP.set(b.h.x, (b.h.y || 0) + 2.0 + (G.w3 < .5 ? .5 : 0), b.h.z).project(cam); const on = LP.z < 1 && Math.abs(LP.x) < 1.1 && Math.abs(LP.y) < 1.1; e.hidden = !on; if (on) { const x = Math.min(w - 90, Math.max(90, (LP.x * .5 + .5) * w)), y = Math.max(110, (-LP.y * .5 + .5) * h); e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; e.style.opacity = Math.min(1, b.s * 3); } } for (const [b, e] of BE) if (!bubbles.includes(b)) { e.remove(); BE.delete(b); } }
@@ -210,6 +223,41 @@ export function initUI(onQ, W0) { halten = W0?.haltes || []; const zi = $('zoek-
       else if (ev.status === 'up-to-date' && ev.manual) { ui.toast(`Je speelt de nieuwste versie (v${D.version})`); }
       else if (ev.status === 'error' && ev.manual) { ui.toast('Kan nu niet op updates controleren'); }
     });
-  } $('s-hour').oninput = e => { G.eigenTijd(); G.hour = +e.target.value % 24; hourOut(); nuUit(); }; $('s-full').onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()?.catch?.(() => {}); } catch {} }; let rs = 0; $('s-reset').onclick = e => { if (!rs) { rs = 1; e.target.textContent = 'Zeker weten? Klik nog eens'; setTimeout(() => { rs = 0; e.target.textContent = 'Voortgang wissen'; }, 4000); return; } reset(); ui.money(0); lists(); e.target.textContent = 'Gewist'; };
+  }
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const syncFs = () => {
+    const on = !!fsEl(), fb = $('fs-btn'), fi = $('intro-fs'), sf = $('s-full');
+    if (fb) { fb.textContent = on ? '🗗' : '⛶'; fb.classList.toggle('on', on); fb.title = on ? 'Volledig scherm sluiten' : 'Volledig scherm'; }
+    if (fi) fi.textContent = on ? '🗗 Sluit scherm' : '⛶ Volledig scherm';
+    if (sf) sf.textContent = on ? 'Volledig scherm sluiten' : 'Volledig scherm';
+  };
+  const toggleFullscreen = () => {
+    try {
+      if (fsEl()) {
+        (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
+      } else {
+        const el_ = document.documentElement;
+        const req = el_.requestFullscreen || el_.webkitRequestFullscreen;
+        if (req) {
+          const p = req.call(el_);
+          p?.catch?.(() => ui.toast('Tik in Safari op Deel → Zet op beginscherm voor volledig scherm', 'fs'));
+        } else {
+          ui.toast('Tik in Safari op Deel → Zet op beginscherm voor volledig scherm', 'fs');
+        }
+      }
+    } catch { ui.toast('Volledig scherm niet ondersteund in deze browser', 'fs'); }
+  };
+  document.addEventListener('fullscreenchange', syncFs);
+  document.addEventListener('webkitfullscreenchange', syncFs);
+  for (const id of ['fs-btn', 'intro-fs', 's-full']) { const b = $(id); if (b) b.onclick = e => { e.stopPropagation(); toggleFullscreen(); }; }
+  const sTouch = $('s-touch');
+  if (sTouch) {
+    sTouch.checked = G.set.touch ?? G.mobile;
+    if (G.set.touch === true) document.body.classList.add('touch');
+    else if (G.set.touch === false) document.body.classList.remove('touch');
+    sTouch.onchange = () => { G.set.touch = sTouch.checked; saveSet(); document.body.classList.toggle('touch', sTouch.checked); };
+  }
+  syncFs();
+  $('s-hour').oninput = e => { G.eigenTijd(); G.hour = +e.target.value % 24; hourOut(); nuUit(); }; let rs = 0; $('s-reset').onclick = e => { if (!rs) { rs = 1; e.target.textContent = 'Zeker weten? Klik nog eens'; setTimeout(() => { rs = 0; e.target.textContent = 'Voortgang wissen'; }, 4000); return; } reset(); ui.money(0); lists(); e.target.textContent = 'Gewist'; };
   $('keys').replaceChildren(...[['W A S D', 'Lopen, rijden en fietsen. Pijltjes werken ook'], ['Muis', 'Rondkijken. Klik in beeld om de muis vast te zetten'], ['Shift', 'Rennen, harder trappen, of Nitro in de auto'], ['Spatie', 'Springen; in de auto handrem en driften'], ['E', 'In- en uitstappen, iets kopen of lezen, een opdracht, fontein, vuurwerk of straatrace starten'], ['G', 'Taxi-dienst starten / stoppen (in de auto)'], ['N', 'Telefoonmissie ontvangen (kies 1 of 2)'], ['B', 'Lakkleur wisselen (in de auto)'], ['K', 'Auto rechtzetten op de dichtstbijzijnde weg'], ['L', 'Volgende sfeer-look (avondzon, neon-nacht, winter, mist)'], ['V', 'Wisselen tussen van buiten en uit eigen ogen'], ['1 2 3', 'Beeldstijl: op straat, bovenaf of miniatuur. Tab gaat naar de volgende'], ['Z X', 'Bovenaf en miniatuur: het beeld draaien. Met het muiswiel zoom je'], ['M', 'Kaart'], ['U', 'Multiplayer: kamers, vrienden uitnodigen & naam'], ['H', 'Claxon, sirene (politieauto), fietsbel of trambel. Te voet: iemand groeten'], ['Q', 'Volgende radiozender in de auto'], ['C', 'Geincode invoeren'], ['T', 'Twee uur later'], ['R', 'Ander weer'], ['J', 'Volgend seizoen'], ['P', 'Fotodrone: vrij vliegen, C is omlaag'], ['O', 'Schermbeeld zonder tekst'], ['F3', 'Prestatie-info (FPS, GPU, tegelworkers) tonen/verbergen'], ['F4', 'Live Voertuig-Tuner (AWD/RWD/FWD, drift, grip, vering)'], ['Esc', 'Menu en pauze'], ['Controller', 'Xbox / PlayStation: Sticks bewegen/kijken, RT/LT gas/rem, A handrem, B/L3 nitro, Y instappen, X camera, RB claxon, LB radio, D-Pad missie/look/lak/herstel']].flatMap(([k, d]) => [el('dt', {}, ...k.split(' ').filter(Boolean).map(q => el('kbd', { textContent: q }))), el('dd', { textContent: d })])); ui.money(S.euro);
   const c = $('big'); let dr = null, mv = 0; const at = e => { const r = c.getBoundingClientRect(), d = c.width / r.width; return [((e.clientX - r.left) * d - c.width / 2) / V.k + V.x, ((e.clientY - r.top) * d - c.height / 2) / V.k + V.z]; }; c.onpointerdown = e => { dr = [e.clientX, e.clientY]; mv = 0; c.setPointerCapture(e.pointerId); }; c.onpointermove = e => { if (!dr) return; const d = c.width / c.clientWidth; V.x = clamp(V.x - (e.clientX - dr[0]) * d / V.k, GEB.x, GEB.x + GEB.w); V.z = clamp(V.z - (e.clientY - dr[1]) * d / V.k, GEB.z, GEB.z + GEB.h); mv += Math.abs(e.clientX - dr[0]) + Math.abs(e.clientY - dr[1]); dr = [e.clientX, e.clientY]; big(); }; c.onpointerup = e => { if (dr && mv < 6) { const [x, z] = at(e); if (game.job) ui.toast('Tijdens een opdracht wijst de route al de weg'); else if (rand(x, z) > 0) goTo(x, z, 1); setTimeout(big, 60); setTimeout(big, 1500); } dr = null; }; c.addEventListener('wheel', e => { e.preventDefault(); const [x, z] = at(e), k = V.k; V.k = clamp(V.k * Math.exp(-e.deltaY * .0015), .1, 6); V.x = x + (V.x - x) * k / V.k; V.z = z + (V.z - z) * k / V.k; big(); }, { passive: false }); addEventListener('resize', () => { fitted = false; big(); }); }

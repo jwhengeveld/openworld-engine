@@ -59,6 +59,32 @@ function opFiets(a, st, k, dist, stuur) { const r = RIJ[k], sc = a.h.kind ? .82 
   for (const s of [0, 1]) { const zt = s ? 1 : -1; if (r.t) { const hk = -dist / .7935 + (s ? 0 : PI), px = r.t[0] + Math.cos(hk) * r.t[3], py = r.t[1] + Math.sin(hk) * r.t[3], hel = -.18 + Math.sin(hk) * .16, H = a.HB, b = s ? 26 : 22, tn = qr(qa(0, 0, 1, hel), sub(v(H, b + 1), v(H, b))); voeten(a, s, [px - tn[0] + .01, py - tn[1] + .062, zt * r.t[2]], hel, [1, .35, zt * .06]); } else voeten(a, s, [r.voet[0], r.voet[1] + .085, zt * r.voet[2]], 0, [1, .6, zt * .5]);
     const gx = r.g[0], gz = zt * r.g[2], px = .28, X = px + (gx - px) * cs + gz * sn, Z = gz * cs - (gx - px) * sn, f = nrm([1, -.35 - r.pols, -zt * .12]), po = [X - .085 * f[0], r.g[1] + .035 - .085 * f[1], Z - .02 * zt]; buig(a, s ? 14 : 7, po, [-.45, -1, zt * (k === 'cross' ? 1.1 : .55)], AF); grijp(a, s, f, [0, .15, -zt], .85); } }
 function opStoel(a, st, stuur, o) { const l = o.l ?? -.18, hx = o.oog ? .07 : 0, hy = o.oog ? (a.h.vrouw ? -.61 : -.70) : 0; romp(l, -.08); PO[0] = hx; PO[1] = hy; PO[2] = 0; keten(a); for (const s of [0, 1]) { const zt = s ? 1 : -1; voeten(a, s, [hx + (o.vx ?? .64), hy + (o.vy ?? -.16), zt * .12], .42, [.3, 1, zt * .25]); if (o.pass) { buig(a, s ? 14 : 7, [hx + .24, hy + .04, zt * .17], [-.25, -1, zt * .5], AF); grijp(a, s, nrm([.8, -.2, -zt * .2]), [0, 1, 0], .35); } else { const hk = stuur * 2.2 + (s ? .35 : PI - .35), R = o.r ?? .17, X = hx + (o.sx ?? .44) - Math.sin(hk) * R * .32, Y = hy + (o.sy ?? .34) + Math.sin(hk) * R, Z = Math.cos(hk) * R; buig(a, s ? 14 : 7, [X - .06, Y - .02, Z], [-.2, -1, zt * .6], AF); grijp(a, s, nrm([.75, .45, -zt * .35]), [-.2, .8, -zt * .3], .8); } } }
+function opZwem(a, st, v) {
+  const moving = v > .25, t = G.time * (v > 3.0 ? 7.2 : 4.8);
+  if (moving) {
+    romp(1.18, -.45);
+    PO[0] = 0; PO[1] = .88 + Math.sin(t * 2) * .03; PO[2] = 0;
+    keten(a);
+    for (const s of [0, 1]) {
+      const zt = s ? 1 : -1, ph = t + (s ? PI : 0);
+      const ax = .32 + Math.cos(ph) * .38, ay = .98 + Math.sin(ph) * .16, az = zt * (.36 + Math.max(0, -Math.sin(ph)) * .16);
+      buig(a, s ? 14 : 7, [ax, ay, az], [-.35, -.3, zt * .9], AF);
+      grijp(a, s, nrm([1, -.1, -zt * .15]), [0, 1, 0], .15);
+      const kp = t * 2 + (s ? PI : 0);
+      voeten(a, s, [-.72, .84 + Math.sin(kp) * .16, zt * .14], -.9, [0, -1, zt * .1]);
+    }
+  } else {
+    romp(.18, 0);
+    PO[0] = 0; PO[1] = .96 + Math.sin(G.time * 2.4) * .03; PO[2] = 0;
+    keten(a);
+    for (const s of [0, 1]) {
+      const zt = s ? 1 : -1, ph = G.time * 2.8 + (s ? PI : 0);
+      buig(a, s ? 14 : 7, [.24 + Math.cos(ph) * .16, 1.02 + Math.sin(ph) * .06, zt * (.38 + Math.sin(ph) * .08)], [-.2, -1, zt * .7], AF);
+      grijp(a, s, nrm([.6, -.3, -zt * .6]), [0, 1, 0], .1);
+      voeten(a, s, [.08 + Math.sin(ph) * .12, .22 + Math.cos(ph) * .08, zt * .16], .2, [1, .3, zt * .2]);
+    }
+  }
+}
 // ---- toestand per persoon
 const JAS = [[.03, .05, .10], [.02, .02, .022], [.10, .11, .12], [.18, .03, .03], [.05, .10, .06], [.24, .17, .09], [.05, .14, .24], [.42, .38, .32], [.30, .20, .04], [.12, .04, .10], [.55, .54, .52], [.36, .12, .05]], BROEK = [[.035, .055, .11], [.03, .045, .09], [.018, .018, .02], [.09, .09, .10], [.20, .16, .10], [.06, .08, .13]];
 export function kiesFig(rol, r = Math.random(), vrouw) { const z = seizoen(), K = Object.keys(AV).filter(n => { const f = FIG[n]; if (rol ? f.rol !== rol : f.rol) return false; if (vrouw != null && !!AV[n].h.vrouw !== vrouw) return false; return !(f.s === 'z' && (z === 'winter' || z === 'herfst')) && !(f.s === 'w' && z === 'zomer'); }); if (!K.length) return rol ? kiesFig(null, r) : 'ma06'; const t = K.reduce((a, n) => a + (FIG[n].g || 1), 0); let q = r * t; for (const n of K) if ((q -= FIG[n].g || 1) < 0) return n; return K[0]; }
@@ -83,10 +109,10 @@ export function beginMensen() { frame++; const c = G.R.cam; KM = innerHeight * .
 export function zetMens(h, x, y, z, a, pose, v, sc = 1, o = null) { const cam = (G.portalEye && y < 200) ? G.portalEye : G.R.cam.position, d = Math.max(.2, Math.hypot(x - cam.x, y + 1 - cam.y, z - cam.z)), px = 1.8 * sc / d * KM; if (px < 5) return; const st = h.mn || nieuw(h, x, z), A = st.a, dt = clamp(G.time - st.t, 0, .1); st.t = G.time; if (st.rij < 0) { if (!vrij.length) { let o = null; for (const q of wie) if (!o || q.laatst < o.laatst) o = q; if (!o || o.laatst >= frame - 1) return; vrij.push(o.rij); o.rij = -1; wie.delete(o); } st.rij = vrij.pop(); wie.add(st); st.laatst = frame; st.nw = 1; } st.laatst = frame; st.x = x; st.z = z; const s = (h.s > 5 ? h.s - 10 : h.s || 1), S1 = (o?.auto ? clamp(s, .93, 1.01) : clamp(s, .9, 1.1)) * sc; h.mens = st;
   E.set(o?.helling || 0, a, o?.pitch || 0, 'YZX'); QT.setFromEuler(E); P.set(x, y, z); SV.setScalar(S1); M.compose(P, QT, SV); st.M ??= new T.Matrix4(); st.M.copy(M);
   if (st.nw || px > 70 || (frame + st.rij) % (px > 30 ? 2 : px > 22 ? 4 : 6) === 0) { st.nw = 0; const dts = px > 70 ? dt : dt * (px > 30 ? 2 : px > 22 ? 4 : 6); poseer(h, st, A, pose, v, dts, x, y, z, a, o, px); }
-  if (px > 34 && !o?.auto) o?.fiets ? contact(x, y, z, a, 0, .82, .13, .5) : contact(x, y, z, a, 0, .20, .21, .62 * Math.min(1, px / 80));
+  if (px > 34 && !o?.auto && !o?.swim) o?.fiets ? contact(x, y, z, a, 0, .82, .13, .5) : contact(x, y, z, a, 0, .20, .21, .62 * Math.min(1, px / 80));
   const lg = G.qn === 'laag'; let l = px > (lg ? 460 : 230) ? 0 : px > (lg ? 120 : 62) ? 1 : 2; while (l < 3 && A.L[l].n >= A.L[l].cap) l++; if (l < 3) A.L[l].put(M, st); }
 function poseer(h, st, A, pose, v, dt, x, y, z, a, o, px) {
-  if (o?.fiets) opFiets(A, st, o.fiets, o.dist || 0, o.stuur || 0); else if (o?.auto) { opStoel(A, st, o.stuur || 0, o.auto); } else {
+  if (o?.fiets) opFiets(A, st, o.fiets, o.dist || 0, o.stuur || 0); else if (o?.auto) { opStoel(A, st, o.stuur || 0, o.auto); } else if (o?.swim) { opZwem(A, st, o.swimV ?? v); } else {
     const c = doel(h, st, pose, v), gang = c[3] > 0; if (c !== st.cur) { if (st.cur) { st.prev = st.cur; st.pt = st.ct; st.w = 0; } st.cur = c; if (!gang) st.ct = st.stijl * c[2]; } st.w = Math.min(1, st.w + dt / (pose === 3 ? .5 : .28)); const w = st.w * st.w * (3 - 2 * st.w);
     const loop = c => { const r = c[3] * A.been * clamp(h.s > 5 ? h.s - 10 : h.s || 1, .5, 1.1); return clamp(v / r, .25, 2.4); }; if (gang) st.fase += dt * loop(c); else { st.ct += dt; if (pose !== 3 && !h.act && (st.wissel -= dt) < 0) { st.wissel = 5 + Math.random() * 9; st.nrs = Math.random() * 6 | 0; } }
     monster(c, gang ? st.fase * c[2] : st.ct, Q, RT); if (w < 1 && st.prev) { const p = st.prev; st.pt += dt; monster(p, p[3] > 0 ? st.fase * p[2] : st.pt, Q2, RT2); meng(Q, Q2, 1 - w); for (let i = 0; i < 3; i++) RT[i] = lerp(RT2[i], RT[i], w); }

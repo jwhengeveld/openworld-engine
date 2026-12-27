@@ -18,7 +18,7 @@ function materialen(uni) {
   groundMat = G.groundMat = patch(new T.MeshStandardMaterial({ roughness: 1, metalness: 0 }), { key: 'ground', snow: 'gSn', envK: 'mix(.30,1.,uWet)', refl: 'smoothstep(.34,.16,gR)*step(.5,vGN.y)', uniforms: uni,
     vHead: BITS + 'attribute uvec2 aP; attribute uvec2 aN; flat out vec4 vC; flat out vec3 vAng; varying vec3 vGN;', vBegin: 'vec2 q0=s16(aP.x),q1=s16(aP.y); vec4 q2=s8(aN.x); transformed=vec3(q0.x,q1.x,-q0.y)*.01; objectNormal=normalize(vec3(q2.x,q2.z,-q2.y)); vec4 q3=u8(aN.y); vC=vec4(q3.rgb/255.,q3.a); vAng=vec3(float(aN.x>>24u)*3.14159265/127.,float((aP.y>>16u)&255u),float(aP.y>>24u)/20.); vGN=objectNormal;',
     fHead: `flat in vec4 vC; flat in vec3 vAng; varying vec3 vGN; uniform sampler2D uOrtho; uniform sampler2D uStraat; uniform sampler2D uStraatMat; ${TB} float gPud,gSn;`,
-    fColor: /* glsl */`{ if((abs(vW.x+175.)<4.55&&vW.z>-17.5&&vW.z<2.0)||(abs(vW.x+112.)<4.05&&vW.z>-134.&&vW.z<-112.5))discard; int c=int(vC.a+.5); float lyr=vAng.y,sc=vAng.z; vec2 p=vW.xz; if(abs(vGN.y)<.5){ p=vec2(dot(vW.xz,vec2(-vGN.z,vGN.x)),vW.y); }
+    fColor: /* glsl */`{ if((abs(vW.x+125.)<4.55&&vW.z>-18.&&vW.z<2.0)||(abs(vW.x+258.)<4.25&&vW.z>-18.&&vW.z<3.0))discard; int c=int(vC.a+.5); float lyr=vAng.y,sc=vAng.z; vec2 p=vW.xz; if(abs(vGN.y)<.5){ p=vec2(dot(vW.xz,vec2(-vGN.z,vGN.x)),vW.y); }
  vec3 tint=pow(vC.rgb,vec3(2.2)); vec2 ouv=${inVak('vW.xz')}; vec3 og=texture2D(uOrtho,ouv+(h22(floor(vW.xz*3.))-.5)*.0002,3.).rgb; float dist=length(vW-uCam)+uIso*55.; gPud=0.;
  float ca=cos(vAng.x),sa=sin(vAng.x); vec2 q=mat2(ca,sa,-sa,ca)*vec2(p.x,-p.y); vec3 a,n; float r; float veg=0.; gSn=1.;
  if(c==13){ // erf: tuinen, groen of tegels volgens de luchtfoto
@@ -49,12 +49,12 @@ function materialen(uni) {
      t=mix(base,svCol,sv.a*.62);
      t=mix(t,mix(t,vec3(.165,.082,.066),.42),kRed*.45);
      r=mix(r,clamp(r+mix(-.08,.12,sm.g),.48,.95),sm.a*.40);
-   } else if(c==2){ // woonerf-/straatklinkers: dieper taupe-grijs of gedempt roodbruin
-     vec3 base=mix(t*.64,vec3(.160,.146,.132),.48);
-     vec3 svCol=clamp(sv.rgb*mix(.56,.66,sm.g),vec3(.066),vec3(.182));
-     t=mix(base,svCol,sv.a*.58);
-     float kRed=smoothstep(.74,.94,sm.r)*sm.a;
-     t=mix(t,mix(t,vec3(.175,.088,.070),.38),kRed*.40);
+   } else if(c==2){ // woonerf-/straatklinkers: volg echte Street View-tint (zandbeige, grijs of rood)
+     vec3 base=mix(t*.68,vec3(.185,.170,.152),.42);
+     vec3 svCol=clamp(sv.rgb*mix(.62,.74,sm.g),vec3(.062),vec3(.270));
+     t=mix(base,svCol,sv.a*.76);
+     float kRed=smoothstep(.74,.94,sm.r)*sm.a*step(sv.g*1.10,sv.r);
+     t=mix(t,mix(t,vec3(.195,.098,.076),.34),kRed*.35);
      r=mix(r,clamp(r+mix(-.08,.12,sm.g),.50,.96),sm.a*.36);
    } else if(c==7){ // parkeervakken: subtiel donkerder contrast tegen rijbaan en stoep
      vec3 base=mix(t*.58,vec3(.132,.118,.105),.48);
@@ -63,8 +63,8 @@ function materialen(uni) {
      t=mix(t,vec3(.142,.050,.043),.78);
    } else if(c==5||c==9||c==20){ // stoep, oprit, perron: helderheid t.o.v. rijbaan per straat (sm.b)
      float swLift=mix(.86,1.14,sm.b);
-     vec3 base=mix(clamp(t*.68,vec3(.112),vec3(.215)),vec3(.182,.176,.164),.44)*mix(1.,swLift,sm.a*.50);
-     t=mix(base,clamp(sv.rgb*.68*swLift,vec3(.105),vec3(.240)),sv.a*.28);
+     vec3 base=mix(clamp(t*.70,vec3(.112),vec3(.225)),vec3(.192,.184,.170),.42)*mix(1.,swLift,sm.a*.50);
+     t=mix(base,clamp(sv.rgb*.70*swLift,vec3(.110),vec3(.255)),sv.a*.32);
    } else if(c==14){ // pleinen (Raadstede/Stadsplein): neutraal koel granietgrijs met multi-tone plaatritme
      vec3 base=mix(vec3(clamp(L*.68,.122,.198)),vec3(.172,.174,.178),.60);
      t=mix(base,clamp(sv.rgb*.68,vec3(.115),vec3(.215)),sv.a*.32);
@@ -110,7 +110,7 @@ function materialen(uni) {
   const vh = BITS + 'attribute uvec3 aP; attribute uvec3 aN; varying vec4 vU; flat out vec4 vS; flat out float vK; flat out float vY; varying vec3 vGN; ', vb = 'vec2 q0=s16(aP.x),q1=s16(aP.y); vec4 q2=s8(aP.z); transformed=vec3(q0.x,q1.x,-q0.y)*.01; objectNormal=normalize(vec3(q2.x,q2.z,-q2.y)); vU=vec4(u16(aN.x),u16(aN.y)); vS=u8(aN.z); vK=q2.w; vY=u16(aP.y).y; vGN=objectNormal; ';
   bldMat = G.bldMat = patch(new T.MeshStandardMaterial({ roughness: 1, metalness: 0, side: T.DoubleSide }), { key: 'bld', envK: '(gR<.12?1.:.45)', refl: 'max(gGl,smoothstep(.5,.2,gR)*.8)', uniforms: uni, vHead: vh, vBegin: vb,
     fHead: `varying vec4 vU; flat in vec4 vS; flat in float vK; flat in float vY; varying vec3 vGN; uniform sampler2D uGevel; uniform sampler2D uGevelMat; ${TB} vec3 gEm; vec3 gNw; float gMet,gGl,gSh; ${STIJL}${GEVEL}${DAK}`,
-    fMat: 'if(gGl>.01){ material.specularColor=mix(material.specularColor,vec3(.17),gGl); material.specularColorBlended=mix(material.specularColor,diffuseColor.rgb,metalnessFactor); }', fAo: 'reflectedLight.directDiffuse*=gSh; reflectedLight.directSpecular*=gSh;', fColor: 'if(vW.y<2.7&&abs(vW.x+183.8)<8.2&&abs(vW.z+120.8)<7.8)discard; gEm=vec3(0.);gMet=0.;gGl=0.;gSh=1.; if(vK<.5){ facade(diffuseColor.rgb); } else { roof(diffuseColor.rgb); }', fRough: 'roughnessFactor=gR; metalnessFactor=gMet;', fNormal: 'normal=normalize((viewMatrix*vec4(gNw,0.)).xyz);',
+    fMat: 'if(gGl>.01){ material.specularColor=mix(material.specularColor,vec3(.17),gGl); material.specularColorBlended=mix(material.specularColor,diffuseColor.rgb,metalnessFactor); }', fAo: 'reflectedLight.directDiffuse*=gSh; reflectedLight.directSpecular*=gSh;', fColor: 'if((vW.y<2.7&&abs(vW.x+183.8)<8.2&&abs(vW.z+120.8)<7.8)||(vW.y<4.1&&abs(vW.x+125.)<4.55&&vW.z>-18.5&&vW.z<2.0)||(vW.y<4.1&&abs(vW.x+258.)<4.25&&vW.z>-18.5&&vW.z<3.0))discard; gEm=vec3(0.);gMet=0.;gGl=0.;gSh=1.; if(vK<.5){ facade(diffuseColor.rgb); } else { roof(diffuseColor.rgb); }', fRough: 'roughnessFactor=gR; metalnessFactor=gMet;', fNormal: 'normal=normalize((viewMatrix*vec4(gNw,0.)).xyz);',
     fEmis: 'totalEmissiveRadiance+=gEm; if(vK<.5){ totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW+gNw*2.5,smoothstep(8.,1.,vU.y/100.-1.)*.55); }' });
   // verre stad: dezelfde maten en kleuren, maar gemiddeld waar een raam kleiner is dan een beeldpunt
   verMat = patch(new T.MeshStandardMaterial({ roughness: 1, metalness: 0, side: T.DoubleSide }), { key: 'ver', envK: 'mix(.45,1.,gGl)', snow: 'step(.5,vK)', cut: false, uniforms: uni, vHead: vh + 'attribute uint aT; uniform sampler2D uMask; flat out float vT; ', vBegin: vb + 'uint tx=aT&255u,ty=aT>>8u; transformed+=vec3((float(tx)-127.5)*250.,0.,(127.5-float(ty))*250.); if(texelFetch(uMask,ivec2(int(tx)-' + (128 + TX0) + ',int(ty)-' + (128 + TY0) + '),0).r>.5){ transformed=vec3(0.,-60.,0.); } vT=float(aT);',
@@ -230,7 +230,8 @@ void facade(inout vec3 col){
  if(s==10)wc=vec3(.10,.12,.14); if(s==11)wc=hb<.5?vec3(.56,.55,.52):vec3(.40,.38,.35);
  if(top&&H<3.4&&(s<=3)){ wl=11.; wc=hs<.6?vec3(.58,.57,.54):vec3(.16,.15,.14); }
  if(gm.a>.25&&(s<=8||s==12)&&!(s==4&&wl<8.5)&&!(top&&H<3.4)){ // materiaal uit Street View: stuc, gekeimde baksteen, damwand/metaal, donker paneel, of baksteen
-   if(gm.r>.36&&gm.r<.54&&lum(gv.rgb)>.20&&(s<=6||s==12)&&s!=4) wl=8.;
+   if(s==1){ wl=(gm.r>.42&&lum(gv.rgb)>.40&&gv.a>.55)?8.:9.; }
+   else if(gm.r>.36&&gm.r<.54&&lum(gv.rgb)>.20&&(s<=6||s==12)&&s!=4) wl=8.;
    else if(gm.r>.28&&gm.r<=.36&&lum(gv.rgb)>.20&&s<=5&&s!=4) wl=9.;
    else if(gm.r>=.54&&gm.r<.80&&s>=5) wl=10.;
    else if(gm.r>=.80&&s>=5) wl=8.;
@@ -386,7 +387,7 @@ void facade(inout vec3 col){
  // --- extra's per stijl
  if(s==1&&side>.5&&!top&&!gable&&W>2.6&&fi>.5&&v<nF*Sfh){ // Nieuwegeinse jaren-70/80 borstwerings- en rabatpanelen (uitgelijnd op huisstramien)
    float pan=isBay?step(vf,sl-.02)*step(.04,vf)*step(.28,lu)*step(lu,hw-.28):step(vf,sl-.02)*step(.04,vf)*step(.18,x)*step(x,cw-.18);
-   if(pan>.5&&hb<.92){ vec3 pc=hb<.42||gm.g>.50?vec3(.66,.64,.60):hb<.64?vec3(.21,.135,.075):hb<.78?vec3(.055,.088,.064):vec3(.028,.052,.12); float rb=smoothstep(.0,.022,fract(v/.14)); col=pc*(.78+.22*rb); gR=hb<.64&&hb>=.42?.68:.50; nt=normalize(vec3(0.,(1.-rb)*.35,1.)); } }
+   if(pan>.5&&hb<.92){ vec3 pc=(hb<.62||gm.g>.46)?vec3(.68,.66,.62):hb<.82?vec3(.07,.075,.08):hb<.90?vec3(.055,.088,.064):vec3(.18,.115,.070); float rb=smoothstep(.0,.022,fract(v/.14)); col=pc*(.78+.22*rb); gR=hb>=.90?.68:.50; nt=normalize(vec3(0.,(1.-rb)*.35,1.)); } }
  if(s==4&&side<1.5&&side>.5&&v<nF*Sfh&&fi>.5){ // galerij/balkon: witte betonband, kleurpanelen en hekwerk
    if(vf<1.05&&vf>.06){ float bar=step(.45,fract(u/.11)); vec3 pc=hb<.28?vec3(.58,.58,.55):hb<.52?vec3(.12,.22,.32):hb<.76?vec3(.45,.28,.12):vec3(.06,.12,.08); if(hb<.62){col=mix(col,pc,.92);gR=.48;gEm*=.1;} else if(bar>.5||vf>.98){col=vec3(.22);gR=.4;gEm*=.2;} } if(vf>Sfh-.42)col*=.42; }
  if(s==5&&side<1.5&&fi>.5&&v<nF*Sfh&&mod(ci,2.)<.5){ if(vf<1.05&&vf>.05){ float bar=step(.5,fract(u/.1)); if(bar>.5||vf>1.){col=vec3(.03);gR=.35;gEm*=.25;} } if(vf<.05)col=vec3(.4); }

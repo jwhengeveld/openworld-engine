@@ -6,8 +6,8 @@ export function radialDeadzone(x, y, dz = .12) { const mag = Math.hypot(x, y); i
 const triggerVal = (v, dz = .06) => (v > dz ? v : 0);
 const pickPad = () => { const L = navigator.getGamepads?.(); if (!L) return null; for (let i = 0; i < L.length; i++) if (L[i]?.connected) return L[i]; return null; };
 let lastRumble = 0; G.rumble = (strong = .4, weak = .3, ms = 140) => { const now = performance.now(); if (now - lastRumble < 60) return; const act = pickPad()?.vibrationActuator; if (!act?.playEffect) return; lastRumble = now; act.playEffect('dual-rumble', { startDelay: 0, duration: clamp(ms, 20, 600), strongMagnitude: clamp(strong, 0, 1), weakMagnitude: clamp(weak, 0, 1) })?.catch?.(() => {}); };
-export const input = { x: 0, y: 0, run: false, hb: false, jump: false, down: false, fire: false, pitchKey: 0, enabled: false, mouseHeld: false, tx: 0, ty: 0, trun: false, thb: false, tnit: false, tfire: false, look() { const r = { x: mx * sens * G.set.sens, y: my * sens * G.set.sens * (G.set.inv ? -1 : 1) }; mx = my = 0; return r; },
-  poll() { const multi = (G.splitCount || 1) >= 2; const g = pickPad(); let x = (K.KeyD || (!multi && K.ArrowRight) ? 1 : 0) - (K.KeyA || (!multi && K.ArrowLeft) ? 1 : 0), y = (K.KeyW || (!multi && K.ArrowUp) ? 1 : 0) - (K.KeyS || (!multi && K.ArrowDown) ? 1 : 0); let run = K.ShiftLeft || (!multi && K.ShiftRight), hb = K.Space; if (g) { const ls = radialDeadzone(g.axes[0] || 0, g.axes[1] || 0), rs = radialDeadzone(g.axes[2] || 0, g.axes[3] || 0); x += ls.x; y -= ls.y; mx += rs.x * 14; my += rs.y * 10; y += triggerVal(g.buttons[7]?.value || 0) - triggerVal(g.buttons[6]?.value || 0); hb ||= g.buttons[0]?.pressed; run ||= g.buttons[10]?.pressed || g.buttons[1]?.pressed; for (const [i, k] of [[3, 'KeyE'], [2, 'KeyV'], [8, 'KeyM'], [9, 'Escape'], [5, 'KeyH'], [4, 'KeyQ'], [12, 'KeyN'], [13, 'KeyK'], [14, 'KeyB'], [15, 'KeyL']]) { const p = g.buttons[i]?.pressed; if (p && !this['g' + i]) fire(k); this['g' + i] = p; } } if (!this.enabled) { x = y = 0; run = hb = false; } this.x = clamp(x + this.tx, -1, 1); this.y = clamp(y + this.ty, -1, 1); this.run = !!run || this.trun || this.tnit; if (hb && !this._j) this.jump = true; if (!hb) this.jump = false; this._j = hb; this.hb = !!hb || this.thb; this.down = !!K.KeyC; this.pitchKey = this.enabled && !multi ? ((K.ArrowUp ? 1 : 0) - (K.ArrowDown ? 1 : 0)) : 0; this.fire = !!(this.enabled && (K.KeyF || (this.locked && this.mouseHeld) || this.tfire)); } };
+export const input = { x: 0, y: 0, run: false, hb: false, jump: false, down: false, fire: false, pitchKey: 0, enabled: false, mouseHeld: false, tx: 0, ty: 0, tgas: false, tbrake: false, trun: false, thb: false, tnit: false, tfire: false, look() { const r = { x: mx * sens * G.set.sens, y: my * sens * G.set.sens * (G.set.inv ? -1 : 1) }; mx = my = 0; return r; },
+  poll() { const multi = (G.splitCount || 1) >= 2; const g = pickPad(); let x = (K.KeyD || (!multi && K.ArrowRight) ? 1 : 0) - (K.KeyA || (!multi && K.ArrowLeft) ? 1 : 0), y = (K.KeyW || (!multi && K.ArrowUp) ? 1 : 0) - (K.KeyS || (!multi && K.ArrowDown) ? 1 : 0); let run = K.ShiftLeft || (!multi && K.ShiftRight), hb = K.Space; if (g) { const ls = radialDeadzone(g.axes[0] || 0, g.axes[1] || 0), rs = radialDeadzone(g.axes[2] || 0, g.axes[3] || 0); x += ls.x; y -= ls.y; mx += rs.x * 14; my += rs.y * 10; y += triggerVal(g.buttons[7]?.value || 0) - triggerVal(g.buttons[6]?.value || 0); hb ||= g.buttons[0]?.pressed; run ||= g.buttons[10]?.pressed || g.buttons[1]?.pressed; for (const [i, k] of [[3, 'KeyE'], [2, 'KeyV'], [8, 'KeyM'], [9, 'Escape'], [5, 'KeyH'], [4, 'KeyQ'], [12, 'KeyN'], [13, 'KeyK'], [14, 'KeyB'], [15, 'KeyL']]) { const p = g.buttons[i]?.pressed; if (p && !this['g' + i]) fire(k); this['g' + i] = p; } } const pedalY = (this.tgas ? 1 : 0) - (this.tbrake ? 1 : 0); if (!this.enabled) { x = y = 0; run = hb = false; } this.x = clamp(x + (this.enabled ? this.tx : 0), -1, 1); this.y = clamp(y + (this.enabled ? this.ty + pedalY : 0), -1, 1); this.run = !!run || (this.enabled && (this.trun || this.tnit)); if (hb && !this._j) this.jump = true; if (!hb && !this.thb) this.jump = false; this._j = hb; this.hb = !!hb || (this.enabled && this.thb); this.down = !!K.KeyC; this.pitchKey = this.enabled && !multi ? ((K.ArrowUp ? 1 : 0) - (K.ArrowDown ? 1 : 0)) : 0; this.fire = !!(this.enabled && (K.KeyF || (this.locked && this.mouseHeld) || this.tfire)); } };
 /** Lees invoer voor speler 0..3 in lokale splitscreen (toetsenbord + optioneel tot 4 gamepads). */
 export function readSplitInput(idx = 0) {
   const pads = navigator.getGamepads?.() || [];
@@ -15,7 +15,7 @@ export function readSplitInput(idx = 0) {
   let x = 0, y = 0, drift = false, item = false, boost = false, cam = false;
   if (idx === 0) {
     x = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0) + input.tx;
-    y = (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0) + input.ty;
+    y = (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0) + input.ty + (input.tgas ? 1 : 0) - (input.tbrake ? 1 : 0);
     drift = !!(K.Space || input.thb);
     item = !!(K.KeyF || input.tfire);
     boost = !!(K.ShiftLeft || input.tnit);
@@ -57,9 +57,88 @@ export function initInput(cv) {
   addEventListener('gamepaddisconnected', () => { G.padName = ''; G.onPad?.(false, ''); });
   addEventListener('keydown', e => { if (e.target.closest?.('input,select')) return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault(); if (!e.repeat) { K[e.code] = 1; fire(e.code); } }); addEventListener('keyup', e => { K[e.code] = 0; }); addEventListener('blur', () => { for (const k in K) K[k] = 0; });
   let held = false; cv.addEventListener('mousedown', e => { if (!input.enabled) return; held = input.mouseHeld = true; if (!document.pointerLockElement) try { cv.requestPointerLock?.()?.catch?.(() => {}); } catch {} }); addEventListener('mouseup', () => { held = input.mouseHeld = false; }); addEventListener('mousemove', e => { if (!input.enabled) return; if (document.pointerLockElement === cv || held) { mx += clamp(e.movementX, -160, 160); my += clamp(e.movementY, -160, 160); } }); document.addEventListener('pointerlockchange', () => { const l = document.pointerLockElement === cv; if (!l && input.locked && input.enabled && !input.keep) fire('unlock'); input.locked = l; input.keep = false; });
-  // aanraken: links sturen, rechts rondkijken
-  const js = document.getElementById('stick'), kn = js.firstElementChild; let jid = null, lid = null, sx, sy, lx, ly; cv.addEventListener('touchstart', e => { if (!input.enabled) return; e.preventDefault(); for (const t of e.changedTouches) { if (t.clientX < innerWidth * .45 && jid === null) { jid = t.identifier; sx = t.clientX; sy = t.clientY; js.style.cssText = `display:block;left:${sx - 60}px;top:${sy - 60}px`; } else if (lid === null) { lid = t.identifier; lx = t.clientX; ly = t.clientY; } } }, { passive: false });
-  cv.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) { if (t.identifier === jid) { let x = (t.clientX - sx) / 52, y = (t.clientY - sy) / 52; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } input.tx = Math.abs(x) < .12 ? 0 : x; input.ty = Math.abs(y) < .12 ? 0 : -y; input.trun = l > 1.5; kn.style.transform = `translate(${x * 40}px,${y * 40}px)`; } else if (t.identifier === lid) { mx += (t.clientX - lx) * 2.4; my += (t.clientY - ly) * 2.4; lx = t.clientX; ly = t.clientY; } } }, { passive: false });
-  const end = e => { for (const t of e.changedTouches) { if (t.identifier === jid) { jid = null; input.tx = input.ty = 0; input.trun = false; js.style.display = 'none'; } if (t.identifier === lid) lid = null; } }; cv.addEventListener('touchend', end); cv.addEventListener('touchcancel', end);
-  for (const b of document.querySelectorAll('#touch button')) { const k = b.dataset.k; const stopHold = () => { if (k === 'hb') input.thb = false; else if (k === 'ShiftLeft') input.tnit = false; else if (k === 'fire') input.tfire = false; }; b.addEventListener('touchstart', e => { e.preventDefault(); if (k === 'hb') { input.thb = true; input.jump = true; } else if (k === 'ShiftLeft') { input.tnit = true; } else if (k === 'fire') { input.tfire = true; } else fire(k); }, { passive: false }); b.addEventListener('touchend', stopHold); b.addEventListener('touchcancel', stopHold); }
+  // auto-activeer tablet-/aanraakbesturing zodra een echt aanraakscherm wordt gebruikt
+  const enableTouchUI = () => {
+    if (G.set?.touch === false) return;
+    if (!document.body.classList.contains('touch')) {
+      G.mobile = true;
+      document.body.classList.add('touch');
+      const st = document.getElementById('s-touch');
+      if (st) st.checked = true;
+    }
+  };
+  addEventListener('pointerdown', e => { if (e.pointerType === 'touch') enableTouchUI(); }, { passive: true, capture: true });
+  addEventListener('touchstart', enableTouchUI, { passive: true, capture: true });
+  // aanraken op het canvas: alleen rondkijken (niet over knoppen/joystick)
+  const uiBlock = '#t-pad,#touch,#hud button,#top,#styles,#mode-hud,#weapon-hud,#prompt,#mp-pop,#tuner,#phone,#intro,#menu';
+  let lid = null, lx = 0, ly = 0;
+  cv.addEventListener('touchstart', e => {
+    if (!input.enabled) return;
+    for (const t of e.changedTouches) {
+      if (t.target?.closest?.(uiBlock)) continue;
+      if (lid === null) { e.preventDefault(); lid = t.identifier; lx = t.clientX; ly = t.clientY; }
+    }
+  }, { passive: false });
+  cv.addEventListener('touchmove', e => {
+    if (lid === null) return;
+    for (const t of e.changedTouches) {
+      if (t.identifier === lid) { e.preventDefault(); mx += (t.clientX - lx) * 2.4; my += (t.clientY - ly) * 2.4; lx = t.clientX; ly = t.clientY; }
+    }
+  }, { passive: false });
+  const endLook = e => { for (const t of e.changedTouches) if (t.identifier === lid) lid = null; };
+  cv.addEventListener('touchend', endLook); cv.addEventListener('touchcancel', endLook);
+  // zichtbare virtuele joystick linksonder (#t-pad) via Pointer Events
+  const pad = document.getElementById('t-pad'), knob = document.getElementById('t-knob');
+  if (pad && knob) {
+    let pid = null;
+    const movePad = e => {
+      const r = pad.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, maxR = r.width * .36;
+      let dx = (e.clientX - cx) / maxR, dy = (e.clientY - cy) / maxR;
+      const l = Math.hypot(dx, dy);
+      if (l > 1) { dx /= l; dy /= l; }
+      input.tx = Math.abs(dx) < .10 ? 0 : dx;
+      input.ty = Math.abs(dy) < .10 ? 0 : -dy;
+      input.trun = l > .86;
+      knob.style.transform = `translate(${dx * maxR}px,${dy * maxR}px)`;
+    };
+    const resetPad = () => { pid = null; input.tx = input.ty = 0; input.trun = false; knob.style.transform = 'translate(0px,0px)'; };
+    pad.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      enableTouchUI();
+      pid = e.pointerId;
+      try { pad.setPointerCapture(pid); } catch {}
+      movePad(e);
+    });
+    pad.addEventListener('pointermove', e => { if (e.pointerId === pid) { e.preventDefault(); e.stopPropagation(); movePad(e); } });
+    pad.addEventListener('pointerup', e => { if (e.pointerId === pid) { e.stopPropagation(); resetPad(); } });
+    pad.addEventListener('pointercancel', e => { if (e.pointerId === pid) resetPad(); });
+    pad.addEventListener('lostpointercapture', () => { if (pid !== null) resetPad(); });
+  }
+  // alle rechter aanraakknoppen via Pointer Events (werkt op iPad, Android-tablet én muis-test)
+  const setHold = (k, onVal) => {
+    if (k === 'gas') input.tgas = onVal;
+    else if (k === 'brake') input.tbrake = onVal;
+    else if (k === 'hb') { input.thb = onVal; if (onVal) input.jump = true; }
+    else if (k === 'ShiftLeft') input.tnit = onVal;
+    else if (k === 'fire') input.tfire = onVal;
+  };
+  for (const b of document.querySelectorAll('#touch button')) {
+    const k = b.dataset.k, hold = b.dataset.hold === '1';
+    const release = () => { b.classList.remove('on'); if (hold) setHold(k, false); };
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      b.classList.add('on');
+      if (hold) { try { b.setPointerCapture(e.pointerId); } catch {} setHold(k, true); }
+      else fire(k);
+    });
+    b.addEventListener('pointerup', e => { e.stopPropagation(); release(); });
+    b.addEventListener('pointercancel', release);
+    b.addEventListener('lostpointercapture', release);
+  }
+  // #prompt direct aanklik-/tikbaar maken voor E-acties
+  const pr = document.getElementById('prompt');
+  if (pr) {
+    pr.addEventListener('pointerdown', e => { e.stopPropagation(); });
+    pr.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); if (input.enabled) fire('KeyE'); });
+  }
 }
