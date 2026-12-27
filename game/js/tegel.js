@@ -82,7 +82,7 @@ export function tegelUit(buf) {
   if (p.heeft('muur')) { const [o, , n] = p.deel('muur'), a = new Int16Array(n * 6), f = t.muur = new Float32Array(n * 6); vlak16(p.b, o, n, 6, a); for (let i = 0; i < n; i++) { const k = i * 6; f[k] = ox + a[k] / 100; f[k + 1] = -oy - a[k + 1] / 100; f[k + 2] = ox + a[k + 2] / 100; f[k + 3] = -oy - a[k + 3] / 100; f[k + 4] = a[k + 4] / 100; f[k + 5] = a[k + 5] / 100; } }
   if (p.heeft('hek')) { const [o, , n] = p.deel('hek'), a = new Int16Array(n * 8), f = t.hek = new Float32Array(n * 8); vlak16(p.b, o, n, 8, a); for (let i = 0; i < n; i++) { const k = i * 8; f[k] = ox + a[k] / 100; f[k + 1] = -oy - a[k + 1] / 100; f[k + 2] = a[k + 2] / 100; f[k + 3] = ox + a[k + 3] / 100; f[k + 4] = -oy - a[k + 4] / 100; f[k + 5] = a[k + 5] / 100; f[k + 6] = a[k + 6] / 100; f[k + 7] = a[k + 7]; } }
   if (p.heeft('struik')) { const [o, , n] = p.deel('struik'), a = new Int16Array(n * 3), b = new Uint8Array(n * 2), f = t.struik = new Float32Array(n * 5); vlak8(p.b, vlak16(p.b, o, n, 3, a), n, 2, b); for (let i = 0; i < n; i++) f.set([ox + a[i * 3] / 50, a[i * 3 + 2] / 100, -oy - a[i * 3 + 1] / 50, b[i * 2] / 80, b[i * 2 + 1] / 255], i * 5); }
-  if (t.pand) gevels(t); t.klas = p.ruw('klas'); if (p.heeft('top')) t.top = p.ruw('top'); t.hoogte = p.getallen('hoogte', 127 * 127); if (p.heeft('dek')) t.dek = p.getallen('dek', 252 * 252); if (t.gevel) voortuinen(t); if (t.hek) t.hekG = hekGeo(t.hek); return t;
+  if (t.pand) { zijgevel(t); gevels(t); } t.klas = p.ruw('klas'); if (t.hek) t.hek = achtertuin(t); if (p.heeft('top')) t.top = p.ruw('top'); t.hoogte = p.getallen('hoogte', 127 * 127); if (p.heeft('dek')) t.dek = p.getallen('dek', 252 * 252); if (t.gevel) voortuinen(t); if (t.hek) t.hekG = hekGeo(t.hek); return t;
 }
 // hekken, muren en hagen: 0 hek, 1 muur, 2 geluidsscherm, 3 haag, 4 schutting, 5 leuning -> punten, normalen, aF = (langs, omhoog, hoogte, soort)
 const DIK = [0, .11, .08, .32, .03, 0];
@@ -94,6 +94,19 @@ function hekGeo(F) {
     for (const s of [1, -1]) { const X = a * d * s, Z = c * d * s; pt(x0 + X, y0 - .1, z0 + Z, a * s, 0, c * s, u, -.1, h, k); pt(x1 + X, y1 - .1, z1 + Z, a * s, 0, c * s, u + L, -.1, h, k); pt(x1 + X, y1 + h, z1 + Z, a * s, 0, c * s, u + L, h, h, k); pt(x0 + X, y0 + h, z0 + Z, a * s, 0, c * s, u, h, h, k); vlak(); }
     const X = a * d, Z = c * d, t = h - (k === 3 ? .1 : 0); pt(x0 + X, y0 + t, z0 + Z, 0, 1, 0, u, h * .8, h, k); pt(x1 + X, y1 + t, z1 + Z, 0, 1, 0, u + L, h * .8, h, k); pt(x1 - X, y1 + t, z1 - Z, 0, 1, 0, u + L, h * .85, h, k); pt(x0 - X, y0 + t, z0 - Z, 0, 1, 0, u, h * .85, h, k); vlak(); }
   return { p: p.slice(0, v * 3), n: n.slice(0, v * 3), f: f.slice(0, v * 4), ix: ix.slice(0, q) };
+}
+/** Tuinschuttingen horen aan de achterkant. Ligt de straat aan de kant van de schutting dichterbij dan aan de andere kant van het huis, dan is dat de voortuin en vervalt hij. */
+function achtertuin(t) {
+  const F = t.hek, X0 = t.ix * 250, Z0 = -(t.iy + 1) * 250, uit = []; const kl = (x, z) => { const c = Math.floor((x - X0) * 2), r = Math.floor((z - Z0) * 2); return c < 0 || r < 0 || c > 499 || r > 499 ? -1 : t.klas[r * 500 + c]; };
+  // meters tot de rijbaan of de parkeerplaats; huizen onderweg (meer dan n) nemen het zicht weg
+  const straat = (x, z, dx, dz, n) => { let best = 34; for (const s of [0, -.35, .35]) { let muur = 0, m = 0; for (let d = 1; d < best; d += .5) { const k = kl(x + (dx - dz * s) * d, z + (dz + dx * s) * d); if (k === 18) { if (++muur === 6 && ++m > n) break; } else { muur = 0; if (k === 1 || k === 2 || k === 14) best = d; } } } return best; };
+  for (let i = 0; i < F.length; i += 8) { if (F[i + 7] === 4) { const L = Math.hypot(F[i + 3] - F[i], F[i + 4] - F[i + 1]) || 1, dx = (F[i + 3] - F[i]) / L, dz = (F[i + 4] - F[i + 1]) / L, v = straat(F[i], F[i + 1], dx, dz, 0); if (v < 22 && v + 2 < straat(F[i], F[i + 1], -dx, -dz, 1)) continue; } for (let j = 0; j < 8; j++) uit.push(F[i + j]); }
+  return new Float32Array(uit);
+}
+/** De zijgevel naast Global Phone (Raadstede) heeft in de bron een open vak van 10 bij 5 meter boven de plint: dichtmaken met de hoekpunten die er al staan. */
+function zijgevel(t) {
+  if (t.ix || t.iy) return; const { ix, v, nv } = t.pand, S = new Int16Array(v), B = new Int8Array(v), H = [[64.8, 3.4, -25.2], [66.2, 3.4, -35.3], [66.2, 8.7, -35.3], [64.8, 8.5, -25.2]].map(([x, y, z]) => { for (let k = 0; k < nv; k++) if (B[k * 24 + 11] === 0 && B[k * 24 + 8] > 120 && Math.abs(S[k * 12] / 100 + t.ox - x) < .1 && Math.abs(S[k * 12 + 2] / 100 - y) < .1 && Math.abs(t.oz - S[k * 12 + 1] / 100 - z) < .15) return k; return -1; });
+  if (H.includes(-1)) return; const J = new ix.constructor(ix.length + 6), [a, b, c, d] = H; J.set(ix); J.set([b, a, d, b, d, c], ix.length); t.pand.ix = J;
 }
 /** gevelvlakken (13 getallen) en dakdriehoeken (15 getallen) voor de aangebouwde details, zie detail.js */
 function gevels(t) {

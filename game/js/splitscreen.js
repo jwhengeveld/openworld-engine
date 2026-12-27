@@ -1,8 +1,8 @@
 // Lokale splitscreen voor 1 t/m 4 spelers op één scherm (toetsenbord + tot 4 controllers).
 import * as T from 'three'; import * as S from 'three/tsl';
-import { G, ground, collide, clamp, angDiff } from './core.js';
+import { G, ground, clamp, angDiff } from './core.js';
 import { cars, makeCar } from './actors.js';
-import { pl, enterCar } from './player.js';
+import { pl, enterCar, raakVast } from './player.js';
 import { readSplitInput } from './input.js';
 import { sparks, puff } from './fx.js';
 import { sfx } from './audio.js';
@@ -232,7 +232,7 @@ export function updateSplitScreen(dt) {
     p.vz = nsi * vf + nco * vs;
 
     const tmp = { x: p.x + p.vx * dt, z: p.z + p.vz * dt };
-    const hit = collide(tmp, 1.25, p.y, 1.6);
+    const hit = raakVast(tmp, 1.25, p.y, 1.6);
     if (hit) { p.vx *= 0.62; p.vz *= 0.62; }
     p.x = tmp.x; p.z = tmp.z;
     p.y = ground(p.x, p.z, p.y + 2.5).h;

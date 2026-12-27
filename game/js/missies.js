@@ -72,8 +72,8 @@ function showPhone(m) {
   el.querySelector('#ph-title').textContent = m.naam;
   el.querySelector('#ph-line').textContent = m.lijn;
   const b0 = el.querySelector('#ph-opt-0'), b1 = el.querySelector('#ph-opt-1');
-  if (b0) { b0.querySelector('b').textContent = `[1] ${m.opties[0].label}`; b0.querySelector('small').textContent = m.opties[0].sub; }
-  if (b1) { b1.querySelector('b').textContent = `[2] ${m.opties[1].label}`; b1.querySelector('small').textContent = m.opties[1].sub; }
+  if (b0) { b0.querySelector('b').innerHTML = '<kbd>1</kbd> '; b0.querySelector('b').append(m.opties[0].label); b0.querySelector('small').textContent = m.opties[0].sub; }
+  if (b1) { b1.querySelector('b').innerHTML = '<kbd>2</kbd> '; b1.querySelector('b').append(m.opties[1].label); b1.querySelector('small').textContent = m.opties[1].sub; }
 }
 
 export function buildMissies() {
@@ -99,7 +99,7 @@ export function triggerMissie(id) {
   state = 'RINGING';
   showPhone(m);
   sfx.tring?.();
-  ui.toast(`${m.beller} belt. Kies 1 of 2`, 'missie');
+  ui.toast(`${m.beller} belt. Kies 1, 2 of 3`, 'missie');
   return true;
 }
 

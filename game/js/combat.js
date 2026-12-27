@@ -245,7 +245,7 @@ export function fireWeapon(cam) {
   if (!combat.enabled || combat.dead || combat.uit || !cam || combat.cd > 0) return false;
   if (pl.mode === 'drone' || pl.mode === 'plane' || pl.mode === 'tram' || pl.swim) return false;
   const w = nu(), wi = combat.weaponIdx, voet = pl.mode === 'walk';
-  if (!voet && !w.kort && w.id !== 'smg') { if (!trek) ui.toast('Vanuit een voertuig schiet je met pistool of machinepistool', 'autoschot'); return false; }
+  if (!voet) { if (!trek) ui.toast('Stap eerst uit om te schieten', 'autoschot'); return false; }
   if (!w.auto && trek) return false;
   if (combat.mag[wi] <= 0) { if (!trek) { sfx.droog?.(); herlaad(); } return false; }
   if (combat.her > 0) { if (!w.perStuk) return false; combat.her = 0; }

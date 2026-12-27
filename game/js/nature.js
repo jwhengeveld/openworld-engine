@@ -62,6 +62,13 @@ function haagGeo() { const p = [], n = [], u = [], a = [], ix = []; let z = 7; c
 const M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), UP = new T.Vector3(0, 1, 0); let lx = 1e9, lz = 1e9;
 // ---- omvallende bomen: de staande boom verdwijnt uit beide lagen, de vallende tekent als extra exemplaar mee
 const vallend = [], AS = new T.Vector3(), QV = new T.Quaternion();
+/** hoogte van de voet van boom i */ export const boomHoogte = i => trees[i * 10 + 1];
+/** staat er een boomkroon tussen (x, y, z) en de kijker? */
+export function achterBoom(x, y, z, cam) {
+  const ax = cam.x - x, ay = cam.y - y, az = cam.z - z, L = Math.hypot(ax, ay, az) || 1, dx = ax / L, dy = ay / L, dz = az / L; let raak = false;
+  treeHash.near(x + dx * Math.min(L, 14) * .5, z + dz * Math.min(L, 14) * .5, 14, t => { if (raak || t.kapot || t.i === undefined) return; const o = t.i * 10, h = trees[o + 3], r = trees[o + 4], qx = trees[o] - x, qy = trees[o + 1] + h * .62 - y, qz = trees[o + 2] - z, s = qx * dx + qy * dy + qz * dz; if (s > 0 && s < L && Math.hypot(qx - dx * s, (qy - dy * s) * (r / Math.max(r, h * .4)), qz - dz * s) < r * .95) raak = true; });
+  return raak;
+}
 export function velBoom(t, vx, vz) {
   if (t.kapot || t.i === undefined) return false; t.kapot = 1; treeHash.del(t); const o = t.i * 10, l = Math.hypot(vx, vz) || 1;
   if (vallend.length > 11) vallend.shift(); vallend.push({ x: trees[o], y: trees[o + 1] - .05, z: trees[o + 2], h: trees[o + 3], r: trees[o + 4], s: trees[o + 5], d: trees[o + 6], k: trees[o + 8], nx: vx / l, nz: vz / l, a: .04, v: Math.min(1.1, l * .045), t: 0, lt: G.time });

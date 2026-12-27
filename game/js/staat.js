@@ -1,6 +1,6 @@
 // Gedeelde staat en kleine rekenfuncties. Wereld: x = oost, y = NAP-hoogte, z = -noord (meters, oorsprong = stadhuis).
 import * as T from 'three/webgpu';
-export const G = { time: 0, dt: 0, hour: 11.5, wet: 0, rain: 0, night: 0, quality: 1, eye: new T.Vector3(), w3: 1, wt: 0, wi: 0, vr: 0, rainK: 1, rainP: 1, hemel: null, spiegel: false, mobile: /Mobi|Android|iPhone|iPad|iPod|Tablet|Silk|PlayBook/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 0 && (matchMedia('(any-pointer:coarse)').matches || /Mac/.test(navigator.platform || navigator.userAgent))) };
+export const G = { time: 0, dt: 0, hour: 11.5, wet: 0, rain: 0, night: 0, quality: 1, eye: new T.Vector3(), w3: 1, wt: 0, wi: 0, vr: 0, rainK: 1, rainP: 1, hemel: null, spiegel: false, mobile: /Mobi|Android|iPhone|iPad|iPod|Tablet|Silk|PlayBook/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 0 && (matchMedia('(pointer:coarse)').matches || /Mac/.test(navigator.platform || navigator.userAgent))) };
 export const U = { // waarden die alle materialen delen (worden shaderknopen, zie glsl.js: uniform)
   uTime: { value: 0 }, uWet: { value: 0 }, uNight: { value: 0 }, uUit: { value: 0 }, uSun: { value: new T.Vector3(0, 1, 0) }, uSunCol: { value: new T.Color(1, 1, 1) }, uAmb: { value: new T.Color(.5, .6, .7) },
   uLampMap: { value: null }, uLampR: { value: new T.Vector4(0, 0, 600, 0) }, uOrtho: { value: null }, uPlayer: { value: new T.Vector3() }, uWind: { value: .5 }, uNear: { value: 55 }, uCam: { value: new T.Vector3() },

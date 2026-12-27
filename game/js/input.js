@@ -69,6 +69,8 @@ export function initInput(cv) {
     }
   };
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch') enableTouchUI(); }, { passive: true, capture: true });
+  // wie met toetsen gaat spelen, krijgt de aanraakknoppen weer uit beeld
+  addEventListener('keydown', e => { if (e.isTrusted && G.set?.touch !== true && /^(Arrow|Key|Shift|Space)/.test(e.code) && !e.target.closest?.('input,select')) document.body.classList.remove('touch'); }, { capture: true });
   addEventListener('touchstart', enableTouchUI, { passive: true, capture: true });
   // aanraken op het canvas: alleen rondkijken (niet over knoppen/joystick)
   const uiBlock = '#t-pad,#touch,#hud button,#keuze,#weapon-hud,#prompt,#mp-pop,#tuner,#phone,#intro,#menu';
