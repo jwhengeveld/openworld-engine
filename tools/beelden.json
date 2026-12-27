@@ -3,7 +3,9 @@
   "zoek": "q=hoog&gl",
   "begin": "NG.setView('3d', 1); NG.setSeason('zomer', 1); NG.setWeather('helder', 1); NG.G.wet = 0;",
   "beelden": [
-    { "naam": "opening", "maat": [1920, 1200], "rondes": 8, "tekening": true, "stap": "v(-560, -210, 105, -60, -50, 95, 19.4)" },
+    { "naam": "opening", "maat": [1920, 1200], "rondes": 8, "stap": "v(-560, -210, 105, -60, -50, 95, 19.4)",
+      "nl": { "onder": "Het centrum vanuit de lucht.", "alt": "Nieuwegein vanuit de lucht: flats, Cityplaza en in de verte de horizon" },
+      "en": { "onder": "The centre from the air.", "alt": "Nieuwegein from the air: apartment blocks, Cityplaza and the horizon in the distance" } },
     { "naam": "tram", "maat": [1920, 1080], "rondes": 8, "seconden": 0.1, "stap": "tramBeeld(-372, -95, 12, -4, 1.6, 18.6)",
       "nl": { "onder": "De sneltram. Loop naar voren en je rijdt zelf.", "alt": "De sneltram rijdt tussen de flats door" },
       "en": { "onder": "The tram. Walk to the front and you drive it yourself.", "alt": "The tram running between the apartment blocks" } },
