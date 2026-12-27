@@ -190,3 +190,21 @@ export function drawTrams(cx, cz) { for (const r of M) r[0].n = r[2].n = 0; cons
   for (const p of perrons) if (Math.hypot(p.x - cx, p.z - cz) < R + 45) for (const h of p.w) if (!h.path && Math.hypot(h.x - cx, h.z - cz) < R) drawHuman(h, h.x, h.y, h.z, h.h + Math.sin(G.time * .4 + h.ph) * .25, h.ph, 2, 0); for (const h of movers) if (Math.hypot(h.x - cx, h.z - cz) < R) drawHuman(h, h.x, h.y, h.z, h.h, h.ph, h.wait > 0 ? 2 : 0, h.wait > 0 ? 0 : h.v || 0);
   for (const r of M) { r[0].klaar(r[0].n); r[1].klaar(r[0].n); r[2].klaar(r[2].n); } }
 export const waiters = f => { for (const p of perrons) p.w.forEach(f); };
+/** Zet de speler direct in de cabine van een echte CAF Urbos 100 tram (trackIdx 0 = Lijn 20, 2 = Lijn 21) */
+export function boardTramDriver(trackIdx = 0) {
+  const c = tracks[trackIdx] || tracks[0]; if (!c) return null;
+  let t = trams.find(q => !q.uit && q.k === c.k) || trams.find(q => q.uit) || trams[0];
+  if (!t) return null;
+  const startStop = c.st.find(s => s.n.includes('City')) || c.st[Math.min(1, c.st.length - 1)] || c.st[0];
+  const s = clamp((startStop?.s ?? 200) - 95, 65, c.L - 80);
+  t.uit = false; t.leeg = 0; t.drv = true; t.comfort = 1; t.v = 0; t.dwell = 0; t.open = 0; t.opening = false; t.at = null; t.last = null;
+  put(t, c, s);
+  t.nextStop = c.st.find(q => q.s > t.s - 2) || null;
+  t.pax = SEATS.map(() => Math.random() < .45 ? guest() : null);
+  Object.assign(pl, { mode: 'tram', tram: t, tu: 2.6, tw: 0, sit: null, fp: true, pitch: -.10, tr0: 0, h: t.m[0].h, v: 0, vx: 0, vz: 0, show: false });
+  pl.yaw = t.m[0].h - Math.PI / 2;
+  notch.v = last = 0;
+  info(t, `Lijn ${NR[t.k]} richting ${t.dest}`);
+  label();
+  return t;
+}

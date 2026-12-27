@@ -7,7 +7,7 @@
 <meta name="description" content="Nieuwegein op ware grootte als openwereldspel in de browser. Loop, fiets, rijd auto en bestuur de tram.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="css/game.css">
-<script type="importmap">{"imports":{"three":"./js/drie.js","three/webgpu":"./vendor/three.webgpu.js","three/tsl":"./vendor/three.tsl.js","three/addons/":"./vendor/addons/"}}</script>
+<script type="importmap">{"imports":{"three":"./js/drie.js","three/webgpu":"./vendor/three.webgpu.js","three/tsl":"./vendor/three.tsl.js","three/addons/":"./vendor/addons/","trystero/mqtt":"./vendor/trystero-mqtt.js"}}</script>
 </head>
 <body class="start">
 <canvas id="c" aria-label="Spelbeeld"></canvas>
@@ -17,7 +17,8 @@
 <main id="intro">
   <div class="hero">
     <h1><span>Nieuwegein</span></h1>
-    <p>De echte stad op ware grootte, van de Bazuinlaan tot Vreeswijk. Loop, fiets, rijd auto en bestuur de tram.</p>
+    <p>Kies eerst je spelmodus — dezelfde 1:1 wereld van Nieuwegein, op jouw manier.</p>
+    <div id="modes" role="radiogroup" aria-label="Kies spelmodus"></div>
     <div class="go">
       <button id="play" disabled><b>Laden</b><i></i></button>
       <fieldset id="q"><legend>Beeldkwaliteit</legend>
@@ -41,8 +42,13 @@
 <div id="hud">
   <div id="job" hidden><b></b><span></span><em></em><small></small></div>
   <div id="rit" hidden><div><b></b><span></span><em></em></div><i></i><div><span></span><u><s></s></u></div></div>
+  <div id="dmg-flash" aria-hidden="true"></div>
+  <div id="crosshair" hidden aria-hidden="true"><i></i><div id="hitmarker"></div></div>
+  <div id="hp-bar" hidden><em>100 HP</em><u><s></s></u></div>
+  <div id="weapon-hud" hidden role="group" aria-label="Wapens"></div>
+  <div id="mode-hud" hidden></div>
   <div id="bubbles" aria-hidden="true"></div>
-  <div id="top"><span id="clock"></span><span id="wx"></span><span id="eur"></span></div>
+  <div id="top"><button id="mp-pill" type="button" title="Multiplayer (U)"><i></i><span>Offline</span></button><span id="clock"></span><span id="wx"></span><span id="eur"></span></div>
   <div id="styles" role="group" aria-label="Beeldstijl"><button data-v="3d" aria-pressed="true"><kbd>1</kbd>Op straat</button><button data-v="top" aria-pressed="false"><kbd>2</kbd>Bovenaf</button><button data-v="iso" aria-pressed="false"><kbd>3</kbd>Miniatuur</button></div>
   <div id="labels" aria-hidden="true"></div>
   <div id="place"><div id="sign"></div><canvas id="mini" width="440" height="440"></canvas></div>
@@ -51,6 +57,14 @@
   <div id="combo" hidden><b></b><span></span></div>
   <div id="news" hidden><b>LIVE</b><span></span></div>
   <div id="perf" hidden></div>
+  <aside id="mp-pop" hidden aria-label="Multiplayer">
+    <div class="mp-h"><b>Multiplayer</b><button type="button" id="mp-close" aria-label="Sluiten">×</button></div>
+    <p id="mp-status">Offline (lokaal spelen)</p>
+    <label>Jouw naam<input type="text" id="mp-name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Jouw naam"></label>
+    <button type="button" id="mp-invite" class="mp-pri">Nodig vrienden uit (?room=…)</button>
+    <div class="mp-row"><input type="text" id="mp-code" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Kamercode (bijv. KLAS8)"><button type="button" id="mp-join">Join</button></div>
+    <div class="mp-f"><button type="button" id="mp-pub">Publieke kamer</button><button type="button" id="mp-toggle">Verbinding uit</button></div>
+  </aside>
   <aside id="tuner" hidden aria-label="Voertuig-tuner">
     <div class="tun-h"><b>Voertuig-tuner</b><button type="button" id="tun-close" aria-label="Sluiten">×</button></div>
     <div class="tun-p" id="tun-presets"></div>
@@ -88,11 +102,12 @@
   <div id="help"></div>
 </div>
 <div id="stick"><i></i></div>
-<div id="touch"><button data-k="KeyE">Doe</button><button data-k="hb">Spring / rem</button><button data-k="ShiftLeft">Nitro</button><button data-k="KeyH">Claxon</button><button data-k="KeyV">Beeld</button><button data-k="Escape">Menu</button></div>
+<div id="touch"><button data-k="KeyE">Doe</button><button data-k="hb">Spring / rem</button><button data-k="fire" id="t-fire" hidden>Vuur</button><button data-k="ShiftLeft">Nitro</button><button data-k="KeyH">Claxon</button><button data-k="KeyV">Beeld</button><button data-k="Escape">Menu</button></div>
 
 <section id="menu" hidden aria-label="Menu">
-  <nav><button data-t="kaart">Kaart</button><button data-t="doen">Te doen</button><button data-t="stel">Instellingen</button><button data-t="toets">Besturing</button><button data-t="over">Over</button><button id="back">Terug naar het spel</button></nav>
+  <nav><button data-t="kaart">Kaart</button><button data-t="modus">Spelmodus</button><button data-t="doen">Te doen</button><button data-t="stel">Instellingen</button><button data-t="toets">Besturing</button><button data-t="over">Over</button><button id="back">Terug naar het spel</button></nav>
   <div class="tab" id="t-kaart"><canvas id="big"></canvas><aside><h2>Kaart</h2><label class="zoek">Zoeken<input type="search" id="zoek-in" placeholder="Winkel, straat of tramhalte" autocomplete="off" spellcheck="false"></label><ul id="treffers"></ul><p id="ontdek">Klik op de kaart voor een route. Ontdekte plekken kun je ook direct bezoeken.</p><button id="noway">Route wissen</button><ul id="places"></ul></aside></div>
+  <div class="tab" id="t-modus"><h2>Spelmodus kiezen</h2><p>Wissel direct van spelmodus zonder opnieuw te laden.</p><div id="menu-modes"></div></div>
   <div class="tab" id="t-doen"></div>
   <div class="tab" id="t-stel">
     <h2>Instellingen</h2>

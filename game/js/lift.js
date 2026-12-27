@@ -1,7 +1,7 @@
 // De lift in de koepelhal: roepen, instappen, kiezen, en een muziekje waar niemand om gevraagd heeft.
 import * as T from 'three'; import { G, patch, addSeg, muren, clamp, lerp, angDiff } from './core.js'; import { GB, propMat } from './geo.js'; import { sfx } from './audio.js'; import { ondertitel } from './omroep.js'; import { input } from './input.js'; import { say } from './actors.js';
-const H = [-1.55, 2.75, 7.15], NAAM = ['Kelder', 'Begane grond', 'Verdieping'], NR = ['-1', '0', '1'], WAT = ['Boodschappen, dierenvoer', 'Passage en koepelhal', 'Speelgoed, schoenen, eten'], PI = Math.PI;
-const ZEGT = [['Kelder. Boodschappen, dierenvoer en geen bereik.', 'Kelder. Lager gaan wij niet.'], ['Begane grond. Hier was u al.', 'Begane grond. De uitgang is overal om u heen.'], ['Eerste verdieping. Speelgoed, schoenen en pannenkoeken.', 'Eerste verdieping. Tevens de laatste.']];
+const H = [-1.55, 2.75, 7.15], NAAM = ['Parkeergarage P1 / Kelder', 'Begane grond', 'Verdieping'], NR = ['-1', '0', '1'], WAT = ['P1 Garage, Dirk, Pets Place', 'Passage en koepelhal', 'Speelgoed, schoenen, eten'], PI = Math.PI;
+const ZEGT = [['Kelder en Parkeergarage P1. Boodschappen, dierenvoer en uw auto.', 'Kelder en P1. Lager gaan wij niet.'], ['Begane grond. Hier was u al.', 'Begane grond. De uitgang is overal om u heen.'], ['Eerste verdieping. Speelgoed, schoenen en pannenkoeken.', 'Eerste verdieping. Tevens de laatste.']];
 /** deur: hoe ver elke deur open is; roep: gevraagde lagen; plek: wie er in de cabine staat */
 export const lift = { laag: 1, y: 2.75, v: 0, deur: [0, 0, 0], stand: 'stil', t: 0, doel: 1, roep: new Set(), plek: [null, null, null, null], kies: 1, ritten: 0, klaar: false };
 export const PLEK = [[-.52, -.52], [.52, -.52], [-.52, .52], [.52, .52]]; let X = 0, Z = 0, deuren = [], bord, bordC, wijzer = '', vis, paneel;

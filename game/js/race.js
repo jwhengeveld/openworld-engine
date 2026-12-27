@@ -175,6 +175,17 @@ export function stopStreetRace(msg) {
   if (msg) ui.toast(msg);
 }
 
+export function switchRaceCar(type = 'mustang') {
+  const x = pl.x, z = pl.z, h = pl.h;
+  const cols = { mustang: [.78, .03, .03], tt: [.92, .56, .02], merc: [.04, .18, .55], tesla: [.82, .84, .88], mini21: [.04, .48, .18] };
+  if (pl.car) { pl.car.driven = false; cars.del(pl.car); pl.car = null; }
+  const c = makeCar({ type, col: cols[type] || cols.mustang, x, z, y: ground(x, z, 2.5).h, h, state: 'park', raceSpeler: 1, gestolen: true });
+  cars.add(c);
+  enterCar(c);
+  pl.fp = false;
+  pl.nitro = 1;
+}
+
 /** start één van de 4 straatraces */
 export function startStreetRace(id) {
   const race = (typeof id === 'string' ? streetRaces.find(r => r.id === id) : id) || streetRaces[0];
@@ -198,7 +209,7 @@ export function startStreetRace(id) {
       col: [.04, .32, .85],
       x: sx + rx * -1.8,
       z: sz + rz * -1.8,
-      y: ground(sx, sz, 99).h,
+      y: ground(sx, sz, 2.5).h,
       h: h0,
       state: 'park',
       raceSpeler: 1
@@ -208,7 +219,7 @@ export function startStreetRace(id) {
   }
   pl.x = sx - rx * 1.8 - fx * 3;
   pl.z = sz - rz * 1.8 - fz * 3;
-  pl.y = ground(pl.x, pl.z, 99).h;
+  pl.y = ground(pl.x, pl.z, 2.5).h;
   pl.h = h0;
   pl.yaw = h0 - Math.PI / 2;
   pl.vx = pl.vz = pl.v = 0;

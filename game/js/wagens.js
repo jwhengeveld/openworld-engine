@@ -25,6 +25,55 @@ const FC = `gE=vec3(0.); gN=vec2(0.); int K=int(vK.x+.5); float fn=vK.y,id=fract
  if(K==10&&tc.a<.42)discard; if(K==1||K==3||K==8||K==10){ gN=tn.xy*2.-1.; gR=tn.z; gM=tn.w; col=tc.rgb; }
  if(K==2||K==3){ float mt=step(.32,fract(id*7.31)),ms=K==3?tc.a:1.; vec3 lk=lak; vec3 fw=fwidth(vO); float sp=h21(floor(vO.xy*420.)+floor(vO.z*420.)); lk*=1.+mt*(sp-.5)*.22*clamp(1.3-max(fw.x,max(fw.y,fw.z))*420.,0.,1.); col=K==3?mix(tc.rgb,lk,ms):lk; gM=mix(K==3?tn.w:0.,mt*.62,ms); gR=mix(K==3?max(tn.z,.2):.4,mix(.42,.33,mt),ms); gC=ms;
   if(vL>-.5&&uBel.z>uBel.x){ vec2 b=(vO.xy-uBel.xy)/(uBel.zw-uBel.xy); if(b.x>0.&&b.y>0.&&b.x<1.&&b.y<1.&&abs(vNo.z)>.4){ if(vO.z<uL.y)b.x=1.-b.x; vec4 bl=texture2D(tL,(vec2(mod(vL,uRas.x),floor(vL/uRas.x))+vec2(b.x,1.-b.y))*uRas.zw); col=mix(col,bl.rgb/max(bl.a,.01),bl.a*ms); gM*=1.-bl.a; } }
+  if(abs(vL-9.)<.25&&ms>.1){ // Nederlandse Nationale Politie 2019+ OOV-striping (koningsblauw + helder rood + wit)
+    vec3 pBlu=vec3(.004,.052,.34),pRed=vec3(.70,.009,.006),pWit=vec3(.90,.91,.92),pDrk=vec3(.002,.020,.14);
+    float isVan=step(2.,uL.z),zc=vO.z-uL.y;
+    // zijkant: brede schuine OOV-banen (onder-voor naar boven-achter op beide zijden)
+    if(abs(vNo.z)>.42){
+      float yLo=mix(.20,.34,isVan),yHi=mix(.60,1.02,isVan),per=mix(.52,.66,isVan);
+      float yIn=smoothstep(yLo-.015,yLo+.01,vO.y)*smoothstep(yHi+.015,yHi-.01,vO.y)*smoothstep(uBel.x-.30,uBel.x-.12,vO.x)*smoothstep(uBel.z+.35,uBel.z+.15,vO.x);
+      if(yIn>.01){
+        float dS=(vO.x+vO.y*.92)/per,fS=fract(dS),aa=max(.008,fwidth(dS)*.8);
+        vec3 sc=mix(pWit,pBlu,smoothstep(.0,aa,fS)*(1.-smoothstep(.38-aa,.38+aa,fS)));
+        sc=mix(sc,pRed,smoothstep(.50-aa,.50+aa,fS)*(1.-smoothstep(.88-aa,.88+aa,fS)));
+        float sill=smoothstep(yLo+.055,yLo+.035,vO.y);
+        sc=mix(sc,pDrk,sill*.92);
+        col=mix(col,sc,yIn*ms*.96); gM*=1.-yIn*.92; gR=mix(gR,.28,yIn*.6); gC=mix(gC,.28,yIn*.65);
+      }
+    }
+    // motorkap: symmetrische schuine OOV-flanken + POLITIE-tekst in het midden
+    if(vNo.y>.42&&vO.x>uL.x-1.62&&vO.x<uL.x-.08&&abs(zc)<.86){
+      if(abs(zc)>.34){
+        float dH=(abs(zc)+vO.x*.52)/.42,fH=fract(dH),aa=max(.01,fwidth(dH)*.8);
+        vec3 sc=mix(pWit,pBlu,smoothstep(.0,aa,fH)*(1.-smoothstep(.38-aa,.38+aa,fH)));
+        sc=mix(sc,pRed,smoothstep(.50-aa,.50+aa,fH)*(1.-smoothstep(.88-aa,.88+aa,fH)));
+        col=mix(col,sc,ms*.96); gM*=1.-ms*.92; gC=mix(gC,.22,ms*.7);
+      } else if(vO.x>uL.x-1.08&&vO.x<uL.x-.60&&abs(zc)<.34){
+        float hu=mix(.30,.90,clamp((.34-zc)/.68,0.,1.));
+        float hv=mix(.20,.43,clamp((vO.x-(uL.x-1.08))/.48,0.,1.));
+        vec4 blH=texture2D(tL,(vec2(mod(vL,uRas.x),floor(vL/uRas.x))+vec2(hu,hv))*uRas.zw);
+        col=mix(col,blH.rgb/max(blH.a,.01),blH.a*ms*.98); gM*=1.-blH.a; gC=mix(gC,.22,blH.a*.7);
+      }
+    }
+    // achterzijde: brede V-chevrons op de onderbumper/onderklep + schone witte bovenklep met POLITIE
+    if(vNo.x<-.42&&abs(zc)<.88){
+      float cLo=mix(.22,.36,isVan),cHi=mix(.58,.96,isVan);
+      float inC=smoothstep(cLo-.02,cLo+.01,vO.y)*smoothstep(cHi+.02,cHi-.01,vO.y);
+      if(inC>.01){
+        float dR=(abs(zc)-vO.y*.82)/.46,fR=fract(dR),aa=max(.01,fwidth(dR)*.8);
+        vec3 sc=mix(pWit,pBlu,smoothstep(.0,aa,fR)*(1.-smoothstep(.38-aa,.38+aa,fR)));
+        sc=mix(sc,pRed,smoothstep(.50-aa,.50+aa,fR)*(1.-smoothstep(.88-aa,.88+aa,fR)));
+        col=mix(col,sc,inC*ms*.96); gM*=1.-inC*.92; gR=mix(gR,.28,inC*.5); gC=mix(gC,.26,inC*.65);
+      }
+      float tLo=mix(.60,1.02,isVan),tHi=mix(.79,1.25,isVan),tW=mix(.36,.44,isVan);
+      if(vO.y>tLo&&vO.y<tHi&&abs(zc)<tW){
+        float ru=mix(.30,.90,clamp((zc+tW)/(tW*2.),0.,1.));
+        float rv=mix(.20,.43,clamp((tHi-vO.y)/(tHi-tLo),0.,1.));
+        vec4 blR=texture2D(tL,(vec2(mod(vL,uRas.x),floor(vL/uRas.x))+vec2(ru,rv))*uRas.zw);
+        col=mix(col,blR.rgb/max(blR.a,.01),blR.a*ms*.98); gM*=1.-blR.a; gC=mix(gC,.22,blR.a*.7);
+      }
+    }
+  }
   float v=smoothstep(.62,.10,vO.y)*(.35+.65*fbm(vec2(vO.x*2.3+id*19.,vO.y*3.+vO.z)))+.10*smoothstep(.55,.8,fbm(vO.xz*1.7+id*7.)); v*=.18+.55*h11(id*91.3); col=mix(col,vec3(.115,.098,.078),v*.75); gC*=1.-v*.85; gR=mix(gR,.75,v); gM*=1.-v; }
  else if(K==4){ col=vec3(.012,.016,.018); gR=.025; gAl=.26; } else if(K==5){ col=vec3(.012); gR=.03; gAl=.16; }
  else if(K==6){ float on=fn<1.5?max(nacht*.9,rem*3.2):fn<2.5?rem*3.6:fn<3.5?kn*3.:fn<4.5?nacht*5.:aan*(.55+nacht*1.6); vec3 lc=fn<2.5?vec3(1.,.018,.008):fn<3.5?vec3(1.,.28,.01):vec3(1.,.94,.84); gE=lc*on*(fn>3.5?1.7:1.9); gR=.22; col*=.8; }
@@ -68,8 +117,22 @@ export function busLijn(t) { if (!film) return .5; let i = film.L.get(t); if (i 
 const VAN = [['Lek & Zn.', 'loodgieters', 'Druppelt het? Bel. Stroomt het? Ren.', '#0b4f9e'], ['De Kwast', 'schilderwerken', 'Nooit geverfd, altijd geschilderd', '#b3261e'], ['Kapitein Klus', 'klusbedrijf', 'Hij komt echt. Dinsdag. Denk ik.', '#e07a10'], ['GeinNet', 'glasvezel', 'Sneller dan de sneltram', '#6a1b9a'], ['De Nok', 'dakdekkers', 'Wij zitten er bovenop', '#2b2b2b'], ['Dichtbij', 'thuiszorg', 'Met koffie en aandacht', '#1c8a6a'], ['Bezorgd!', 'pakketdienst', 'U was weer niet thuis', '#ee5a00'], ['Gras & Zo', 'hoveniers', 'Uw tuin, onze modder', '#3a7d1e']];
 function vanBeeld() { const W = 1024, H = 512, [c, g] = doek(W * 2, H * 5); VAN.forEach(([a, b, d, k], i) => { g.save(); g.translate(i % 2 * W, (i >> 1) * H); TX(g, a, 512, 170, 190, k, 900, 'center', 960); TX(g, b, 512, 318, 88, '#3a3a3a', 600, 'center', 900); g.fillStyle = k; g.fillRect(60, 385, 904, 7); TX(g, d, 512, 440, 48, k, 600, 'center', 900); g.restore(); });
   const st = (x0, y0, w, h, B) => { g.save(); g.translate(x0, y0); g.beginPath(); g.rect(0, 0, w, h); g.clip(); for (let i = -2; i < 12; i++) { const x = i * w / 9; B.forEach((k, j) => { g.fillStyle = k; g.beginPath(); const o = x + j * w / 24; g.moveTo(o, h); g.lineTo(o + w / 26, h); g.lineTo(o + w / 26 + h * .8, 0); g.lineTo(o + h * .8, 0); g.fill(); }); } g.restore(); };
-  g.save(); g.translate(0, H * 4); st(0, 330, W, 150, ['#0033a0', '#e4002b']); TX(g, 'AMBULANCE', 512, 190, 168, '#0033a0', 900, 'center', 940); g.restore(); g.save(); g.translate(W, H * 4); st(0, 300, W, 200, ['#1f3f94', '#ff3b1f']); TX(g, 'POLITIE', 512, 165, 200, '#1f3f94', 900, 'center', 900); g.restore(); return ctex(c); }
-let vb; const brandBeeld = () => { const [c, g] = doek(1024, 128); g.fillStyle = '#b3100c'; g.fillRect(0, 0, 1024, 128); TX(g, 'BRANDWEER', 512, 70, 112, '#ffffff', 900, 'center', 980); return ctex(c); }; const BEL = { brand: () => ({ L: brandBeeld(), bel: [-3.6, 2.78, -1.2, 3.08] }), hgv: () => ({ L: truckBeeld(), ras: [2, 4, .5, .25] }), bus: () => ({ L: busBeeld(), ras: [2, 32, .5, .0625] }), sprinter: () => ({ L: vb ??= vanBeeld(), ras: [2, 5, .5, .2], bel: [-2.72, .98, -.98, 1.98] }), gran: () => ({ L: vb ??= vanBeeld(), ras: [2, 5, .5, .2], bel: [-1.55, .42, 1.0, 1.02] }) };
+  g.save(); g.translate(0, H * 4); st(0, 330, W, 150, ['#0033a0', '#e4002b']); TX(g, 'AMBULANCE', 512, 190, 168, '#0033a0', 900, 'center', 940); g.restore();
+  // Nederlandse Nationale Politie — bovenflank: embleem + strak POLITIE-woordmerk + 0900-8844 (striping scherp in shader)
+  g.save(); g.translate(W, H * 4); g.clearRect(0, 0, W, H);
+  // gestileerd Politie-embleem (wetboek + vlam in koningsblauw/goud/wit, gecorrigeerd voor zij-projectie)
+  g.save(); g.translate(185, 165); g.scale(.56, 1.0);
+  g.fillStyle = '#003082'; g.beginPath(); g.roundRect(-62, -74, 124, 148, 22); g.fill();
+  g.strokeStyle = '#ffffff'; g.lineWidth = 7; g.stroke();
+  g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(-42, 42); g.lineTo(-42, -10); g.quadraticCurveTo(0, -2, 0, -10); g.lineTo(0, 42); g.quadraticCurveTo(-21, 50, -42, 42); g.fill();
+  g.beginPath(); g.moveTo(42, 42); g.lineTo(42, -10); g.quadraticCurveTo(0, -2, 0, -10); g.lineTo(0, 42); g.quadraticCurveTo(21, 50, 42, 42); g.fill();
+  g.fillStyle = '#f5b800'; g.beginPath(); g.moveTo(0, -58); g.quadraticCurveTo(26, -32, 16, -8); g.quadraticCurveTo(8, 6, 0, 12); g.quadraticCurveTo(-8, 6, -16, -8); g.quadraticCurveTo(-26, -32, 0, -58); g.fill();
+  g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(0, -34); g.quadraticCurveTo(11, -18, 6, -4); g.quadraticCurveTo(0, 4, -6, -4); g.quadraticCurveTo(-11, -18, 0, -34); g.fill();
+  g.restore();
+  TX(g, 'POLITIE', 615, 162, 144, '#003082', 900, 'center', 620);
+  TX(g, '0900-8844', 615, 250, 38, '#003082', 700, 'center', 360);
+  g.restore(); return ctex(c); }
+let vb; const brandBeeld = () => { const [c, g] = doek(1024, 128); g.fillStyle = '#b3100c'; g.fillRect(0, 0, 1024, 128); TX(g, 'BRANDWEER', 512, 70, 112, '#ffffff', 900, 'center', 980); return ctex(c); }; const BEL = { brand: () => ({ L: brandBeeld(), bel: [-3.6, 2.78, -1.2, 3.08] }), hgv: () => ({ L: truckBeeld(), ras: [2, 4, .5, .25] }), bus: () => ({ L: busBeeld(), ras: [2, 32, .5, .0625] }), sprinter: () => ({ L: vb ??= vanBeeld(), ras: [2, 5, .5, .2], bel: [-2.85, .52, 1.70, 1.92] }), gran: () => ({ L: vb ??= vanBeeld(), ras: [2, 5, .5, .2], bel: [-2.05, .34, 1.85, 1.05] }), merc: () => ({ L: vb ??= vanBeeld(), ras: [2, 5, .5, .2], bel: [-2.05, .32, 1.75, .94] }), tesla: () => ({ L: vb ??= vanBeeld(), ras: [2, 5, .5, .2], bel: [-2.08, .32, 1.80, .96] }), etron: () => ({ L: vb ??= vanBeeld(), ras: [2, 5, .5, .2], bel: [-2.12, .36, 1.85, 1.06] }) };
 /** laadt één model; geeft { h, geo:{0,1,2,g}, a, g } */
 export async function wagen(n) { const { h, m } = await ngm('w_' + n), t = h.tex ? await maps('w_' + n, h.tex) : { C: px(255, 255, 255, 255, true), N: px(128, 128, 128, 0) }; Object.assign(t, BEL[n]?.()); return { h, geo: m, ...mats(h, t) }; }
 

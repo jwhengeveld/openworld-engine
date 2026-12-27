@@ -34,7 +34,45 @@ function kits() { let b;
   // op auto's
   b = new GB().mat(.3).col([.05, .05, .055]); b.at(-.45, 1.64, 0).box(1.5, .28, .8); pool('dakkoffer', b, 16); b = new GB().mat(.35).col([.02, .02, .02]); for (const x of [.0, -.95]) b.at(x, 1.53, 0).box(.05, .05, 1.2); b.col([.95, .75, .1]); b.at(-.4, 1.62, .1).add(new T.SphereGeometry(1, 20, 8).scale(1.75, .07, .30)); b.col([.1, .4, .6]).at(-.4, 1.66, .1).box(2.9, .05, .05); pool('surfplank', b, 8);
   b = new GB().mat(.95); for (let k = 0; k < 5; k++) { b.col([.02, .10 + k * .015, .035]).at(-1.15 + k * .42, 1.72, 0, 0, 0, -PI / 2).add(new T.ConeGeometry(.34 - k * .05, .62, 9)); } b.col([.2, .12, .06]).at(-1.6, 1.72, 0, 0, 0, PI / 2).cyl(.05, .05, .4, 8); pool('kerstboom', b, 10);
-  b = new GB().mat(.12).col([.004, .02, .16]); b.at(.05, 1.545, 0).box(.26, .10, 1.16); b.col([.03, .03, .035]).mat(.5).at(.05, 1.49, 0).box(.20, .05, .9); pool('balk', b, 24); b = new GB().mat(.3, 0, 3).col([.04, .22, 1]); b.at(.05, 1.545, 0).box(.27, .085, .42); pool('zwaai', b, 24); b = new GB().mat(.4, 0, 3).col([1, .6, .05]); b.at(.0, 1.55, 0).box(.14, .16, .42); pool('taxi', b, 10);
+  // slanke Nederlandse LED-lichtbalk (Hänsch DBS 4000/5000-stijl) met ijsblauwe kappen, reflectoren, STOP-matrix & sprietantenne
+  b = new GB().mat(.22, .45).col([.018, .020, .025]);
+  for (const s of [-.44, .44]) { b.at(0, 1.482, s).box(.20, .026, .11); b.at(0, 1.500, s).box(.12, .020, .08); }
+  b.col([.04, .044, .052]).mat(.28, .72).at(0, 1.518, 0).box(.24, .016, 1.24);
+  b.col([.012, .10, .46]).mat(.06, .18).at(0, 1.552, -.40).box(.21, .054, .46).at(0, 1.552, .40).box(.21, .054, .46);
+  b.col([.72, .80, .92]).mat(.15, .92).at(0, 1.550, -.40).box(.04, .026, .34).at(0, 1.550, .40).box(.04, .026, .34);
+  b.col([.03, .035, .042]).mat(.34, .45).at(0, 1.554, 0).box(.25, .062, .34);
+  b.col([.02, .02, .02]).mat(.4, .85).at(-.44, 1.70, 0).cyl(.0035, .008, .48, 6);
+  pool('balk', b, 28);
+  b = new GB().mat(.18, 0, 3.8).col([.05, .38, 1]); b.at(0, 1.554, 0).box(.22, .060, .44); pool('zwaai', b, 56);
+  // STOP POLITIE rood LED-matrixtransparant (voor- en achterzijde van de middenmodule)
+  {
+    const sc = document.createElement('canvas'); sc.width = 256; sc.height = 64; const sx = sc.getContext('2d');
+    sx.fillStyle = '#09090b'; sx.fillRect(0, 0, 256, 64);
+    sx.fillStyle = '#ff2020'; sx.textAlign = 'center'; sx.textBaseline = 'middle';
+    sx.font = '900 28px Overpass, Arial, sans-serif'; sx.fillText('STOP', 128, 21);
+    sx.font = '900 22px Overpass, Arial, sans-serif'; sx.fillText('POLITIE', 128, 46);
+    const stx = new T.CanvasTexture(sc); stx.colorSpace = T.SRGBColorSpace;
+    const stopMat = new T.MeshBasicMaterial({ map: stx, toneMapped: false });
+    const sg = new T.BufferGeometry(), sp = [], su = [], si = [];
+    for (const dir of [1, -1]) { const o = sp.length / 3; const x = dir * .132; for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { sp.push(x, 1.528 + v * .052, (u - .5) * .30 * -dir); su.push(u, v); } si.push(o, o + 1, o + 2, o, o + 2, o + 3); }
+    sg.setAttribute('position', new T.Float32BufferAttribute(sp, 3)); sg.setAttribute('uv', new T.Float32BufferAttribute(su, 2)); sg.setIndex(si);
+    pools.stopBalk = new Pool(sg, stopMat, 28, false, false);
+  }
+  b = new GB().mat(.18, 0, 3.8).col([.06, .42, 1]); b.at(0, 0, -.20).box(.04, .045, .09).at(0, 0, .20).box(.04, .045, .09); pool('grille', b, 28);
+  // Nederlandse politiepet (operationeel tenue: donkerblauw + klep + zilveren badge) & opvallend veiligheidsvest
+  b = new GB().mat(.55, .1).col([.008, .022, .072]);
+  b.at(0, 1.73, 0).cyl(.118, .110, .075, 14);
+  b.col([.005, .012, .042]).mat(.25, .2).at(.085, 1.695, 0, 0, 0, -.12).box(.11, .014, .175);
+  b.col([.82, .85, .90]).mat(.3, .7).at(.112, 1.728, 0).box(.012, .030, .032);
+  pool('politiepet', b, 40);
+  b = new GB().mat(.5, .05).col([.010, .026, .080]);
+  b.at(0, 1.24, 0).box(.24, .34, .34);
+  b.col([.85, .95, .04]).mat(.35, 0, .35);
+  for (const y of [1.14, 1.26]) b.at(0, y, 0).box(.248, .042, .348);
+  b.col([.92, .94, .96]).mat(.3, 0, .2);
+  b.at(.125, 1.35, .09).box(.008, .028, .09).at(-.125, 1.34, 0).box(.008, .048, .21);
+  pool('politievest', b, 40);
+  b = new GB().mat(.4, 0, 3).col([1, .6, .05]); b.at(.0, 1.55, 0).box(.14, .16, .42); pool('taxi', b, 10);
 }
 let DB; const dbl = () => DB ||= patch(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide }), { key: 'dbl', vHead: 'attribute vec3 aRM; varying vec3 vRM;', vBegin: 'vRM=aRM;', fHead: 'varying vec3 vRM;', fRough: 'roughnessFactor=vRM.x;', fEmis: 'totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,.7);' });
 const CC = [[.6, .04, .04], [.03, .12, .45], [.02, .02, .025], [.75, .55, .05], [.05, .30, .16], [.45, .08, .30], [.75, .74, .70], [.05, .35, .42]];
@@ -45,11 +83,12 @@ const KM_ = new T.Matrix4(), KT = new T.Matrix4(), KP = new T.Vector3(), KQ = ne
 const aan = (h, bot, k, o, c, sc = 1, d = [0, 0, 0]) => { const M = botM(h, bot, KM_, ...d); if (!M) return false; KT.makeScale(sc, sc, sc).setPosition(-o[0] * sc, -o[1] * sc, -o[2] * sc); pools[k].putM(M.multiply(KT), c); return true; };
 export function drawKit(h, x, y, z, a, pose, v) { const s = h.s > 5 ? h.s - 10 : h.s;
   if (h.kit === 'rugzak') { if (pose !== 3) aan(h, BOT.rug, 'rugzak', [-.10, 1.27, 0], h.kc, 1, [-.10, 0, 0]); } else if (h.kit === 'tas') { if (pose !== 1 && pose !== 3 && palm(h, 1, KP)) { KQ.setFromAxisAngle(UPv, a); KS.setScalar(1); KM_.compose(KP, KQ, KS); KT.makeTranslation(-.02, -.82, -.27); pools.tas.putM(KM_.multiply(KT)); } } else if (h.kit && pose !== 1 && pose !== 3) pools[h.kit]?.put(x, y, z, a, s, h.kc);
-  if (h.pl && pose !== 1 && y < 200 && palm(h, 1, KP)) { KQ.setFromAxisAngle(UPv, a); KS.setScalar(1); KM_.compose(KP, KQ, KS); KT.makeTranslation(-.05, -1.16, -.16); pools.paraplu.putM(KM_.multiply(KT), h.kc); } if (h.hat && season.name === 'winter') aan(h, BOT.hoofd, 'muts', [-.005, 1.60, 0], null, 1.12, [.005, .02, 0]); if (h.sc) { aan(h, BOT.hoofd, 'helm', [0, 1.62, 0], h.bc, 1.06, [.012, .03, 0]); if (h.bx) pools.box.put(x, y, z, a, 1, h.kc); }
+  if (h.pl && pose !== 1 && y < 200 && palm(h, 1, KP)) { KQ.setFromAxisAngle(UPv, a); KS.setScalar(1); KM_.compose(KP, KQ, KS); KT.makeTranslation(-.05, -1.16, -.16); pools.paraplu.putM(KM_.multiply(KT), h.kc); } if (h.hat && season.name === 'winter' && !h.politie) aan(h, BOT.hoofd, 'muts', [-.005, 1.60, 0], null, 1.12, [.005, .02, 0]); if (h.politie) { aan(h, BOT.hoofd, 'politiepet', [0, 1.63, 0], null, pose === 3 ? .98 : 1.04, [.01, .02, 0]); if (pose !== 3) aan(h, BOT.rug, 'politievest', [0, 1.24, 0], null, 1.0, [0, 0, 0]); } if (h.sc) { aan(h, BOT.hoofd, 'helm', [0, 1.62, 0], h.bc, 1.06, [.012, .03, 0]); if (h.bx) pools.box.put(x, y, z, a, 1, h.kc); }
   const c = Math.cos(a), q = -Math.sin(a); if (h.dog) { const D = h.dog, wob = Math.sin(h.ph * .23) * .25; D.p = (D.p || 0) + (h.v || 0) * .16; pools.hond.put(x + c * (.75 + wob) - q * .55, y, z + q * (.75 + wob) + c * .55, a + wob * .5, D.s, D.c, D.p * 2 + (h.v > .1 ? h.ph * 1.9 : 0), 0); } if (h.kid) { const k = h.kid; drawHuman(k, x + c * .1 + q * .55, y, z + q * .1 - c * .55, a, h.ph * 1.45, 0, h.vis ?? h.v ?? 0); } }
 export const carKit = o => { if (o.kit) return o; const r = Math.random(), t = o.type; if (t === 'gran' || t === 'etron') o.kit = r < .2 ? 'dakkoffer' : null; else if (t === 'prius' || t === 'merc') o.kit = r < .45 ? 'taxi' : null; else if (t === 't2' || t === 't221' || t === 'c3') o.kit = r < .2 ? 'surfplank' : null; if (!o.kit && season.name === 'winter' && ['gran', 'etron', 'leon', 'c3', 'a2', 'micra', 'patrol'].includes(t) && r > .90) o.kit = 'kerstboom'; return o; };
 const DAK = { balk: [.0, 0], taxi: [.05, .02], dakkoffer: [0, .02], surfplank: [0, 0], kerstboom: [0, 0] };
-export function drawCarKit(c, t) { const p = pools[c.kit]; if (!p) return; const dy = t.H - 1.47 - (t.k === 'big' ? .1 : 0); p.put(c.x + Math.sin(c.pitch) * -dy * Math.cos(c.h), c.y + dy, c.z, c.h, 1, null, 0, 0, c.pitch, c.roll); if (c.kit === 'balk' && c.nood) { const f = G.time * 4.6 % 1 < .5 ? .36 : -.36; pools.zwaai.put(c.x + Math.sin(c.h) * f, c.y + dy, c.z + Math.cos(c.h) * f, c.h); } }
+const ROOF_FIT = { gran: [-.10, -.01], sprinter: [.78, -.03], merc: [-.22, -.01], tesla: [-.12, -.01], etron: [-.15, -.01] };
+export function drawCarKit(c, t) { const p = pools[c.kit]; if (!p) return; const [xOff, yAdj] = ROOF_FIT[c.type] || [0, 0]; const dy = t.H - 1.47 - (t.k === 'big' ? .1 : 0) + yAdj; const co = Math.cos(c.h), si = -Math.sin(c.h), lx = xOff - Math.sin(c.pitch || 0) * dy; const bx = c.x + co * lx, bz = c.z + si * lx, by = c.y + dy; p.put(bx, by, bz, c.h, 1, null, 0, 0, c.pitch, c.roll); if (c.kit === 'balk' && c.nood) { const ph = Math.floor(G.time * 12) % 8; const leftOn = ph === 0 || ph === 2, rightOn = ph === 4 || ph === 6; if (leftOn) pools.zwaai.put(bx - si * -.39, by, bz + co * -.39, c.h, 1, null, 0, 0, c.pitch, c.roll); if (rightOn) pools.zwaai.put(bx - si * .39, by, bz + co * .39, c.h, 1, null, 0, 0, c.pitch, c.roll); if (c.chase && (ph === 1 || ph === 2 || ph === 5 || ph === 6)) pools.stopBalk.put(bx, by, bz, c.h, 1, null, 0, 0, c.pitch, c.roll); if (ph === 0 || ph === 4) { const gx = t.L / 2 - .14, gy = t.k === 'van' ? .82 : .74; pools.grille.put(c.x + co * gx, c.y + gy, c.z + si * gx, c.h, 1, null, 0, 0, c.pitch, c.roll); } } }
 // ================= dieren
 const birds = [], geese = []; let boats = [], routes = [], seated = [], stalls = [], balloons = [], waterPts = []; export const things = []; // dingen waar je E bij kunt drukken
 function animals(W) { const m = anim();
@@ -101,10 +140,10 @@ function air() { const mk = (c1, c2, txt) => { const b = new GB().mat(.8), prof 
 export function buildLife(sc, W, uni) { scene = sc; G.uni = uni; kits(); animals(W); fleet(W); people(); crew(); air(); }
 let talk = 3, kramen = 0; export function updateLife(dt) { updateGasten(dt, G.pl, scene); if (!kramen && TG.has(tk(0, 0)) && TG.has(tk(0, -1))) { kramen = 1; market(); } updBirds(dt, G.eye.x, G.eye.z); updBoats(dt); for (const [i, b] of balloons.entries()) { const a = G.time * .004 + b[4]; b[0].position.set(b[1] + Math.cos(a) * 160, b[3] + Math.sin(G.time * .05 + i) * 8, b[2] + Math.sin(a) * 160); b[0].rotation.y = a * 2; b[0].visible = G.night < .5 && G.rain < .2 && !(G.wt > .5); }
   talk -= dt; if (talk < 0) { talk = 1; if (pl.mode === 'walk' && !inside.on && bubbles.length < 3) { const c = seated.filter(h => !h.off && Math.hypot(h.x - pl.x, h.z - pl.z) < 5.5 && Math.abs(h.y - pl.y) < 2.5); if (c.length && Math.random() < .5) { const h = pick(c); if (!h.said || G.time - h.said > 25) { h.said = G.time; say(h, pick(h.L)); talk = 4; } } } } }
-export function drawLife(cx, cz) { for (const s of stalls) if (s.g) { const d = Math.hypot(s.x - cx, s.z - cz); s.g.visible = d < Math.max(420, (G.vr || 0) * 1.5); kraamBeeld(s.g, G.w3 > .5 ? d : Math.max(16, d * 90 / Math.max(90, (G.vr || 0) * 1.3))); } for (const k in pools) if (!['hond', 'paraplu', 'rugzak', 'tas', 'muts', 'helm', 'box', 'rollator', 'kinderwagen', 'dakkoffer', 'surfplank', 'kerstboom', 'balk', 'zwaai', 'taxi'].includes(k)) pools[k].n = 0; const R = Math.max(130, (G.vr || 0) * 1.2); for (const b of birds) if (b.y !== undefined && Math.abs(b.x - cx) < (b.circ ? 600 : R) && Math.abs(b.z - cz) < (b.circ ? 600 : R)) pools[b.k].put(b.x, b.y, b.z, b.h, b.k === 'duif' ? .85 : b.k === 'meeuw' ? 1.35 : 1.25, null, b.gl ? .4 : b.ph, b.fly ? 1 : b.w ? .2 : 0); for (const g of geese) if (g.y !== undefined) pools.gans.put(g.x, g.y + .05, g.z, g.h, 2.1, null, g.ph, g.mad === 1 ? 1 : 0);
+export function drawLife(cx, cz) { for (const s of stalls) if (s.g) { const d = Math.hypot(s.x - cx, s.z - cz); s.g.visible = d < Math.max(420, (G.vr || 0) * 1.5); kraamBeeld(s.g, G.w3 > .5 ? d : Math.max(16, d * 90 / Math.max(90, (G.vr || 0) * 1.3))); } for (const k in pools) if (!['hond', 'paraplu', 'rugzak', 'tas', 'muts', 'helm', 'box', 'rollator', 'kinderwagen', 'dakkoffer', 'surfplank', 'kerstboom', 'balk', 'zwaai', 'stopBalk', 'grille', 'politiepet', 'politievest', 'taxi'].includes(k)) pools[k].n = 0; const R = Math.max(130, (G.vr || 0) * 1.2); for (const b of birds) if (b.y !== undefined && Math.abs(b.x - cx) < (b.circ ? 600 : R) && Math.abs(b.z - cz) < (b.circ ? 600 : R)) pools[b.k].put(b.x, b.y, b.z, b.h, b.k === 'duif' ? .85 : b.k === 'meeuw' ? 1.35 : 1.25, null, b.gl ? .4 : b.ph, b.fly ? 1 : b.w ? .2 : 0); for (const g of geese) if (g.y !== undefined) pools.gans.put(g.x, g.y + .05, g.z, g.h, 2.1, null, g.ph, g.mad === 1 ? 1 : 0);
   drawSchepen(cx, cz, (x, y, z, h, l, b) => { E.set(0, h, 0); Q.setFromEuler(E); P.set(x, y, z); Sc.set(l, 1, b); M.compose(P, Q, Sc); pools.kiel.putM(M); }); for (const b of boats) { if (Math.hypot(b.x - cx, b.z - cz) > 900) continue; pools[b.k].put(b.x, b.y, b.z, b.h, 1, null, 0, 0, Math.sin(b.ph * .8) * .006, Math.sin(b.ph) * .012); const c = Math.cos(b.h), q = -Math.sin(b.h); for (const p of b.crew) { const [x, z] = p.o; p.x = b.x + c * x - q * z; p.z = b.z + q * x + c * z; p.y = b.y + 1; drawHuman(p, p.x, b.y - .28, p.z, b.h, 0, 3, 0); } const W = b.k === 'schip' ? 26 : 7; E.set(0, b.h, 0); Q.setFromEuler(E); P.set(b.x + c * W * .18, b.y + (b.k === 'schip' ? .46 : .045), b.z + q * W * .18); Sc.set(W * 1.9, 1, W * .8); M.compose(P, Q, Sc); pools.kiel.putM(M); }
   if (!inside.on) for (const h of seated) { const d = Math.hypot(h.x - cx, h.z - cz); h.off = (h.ter && (G.rain > .3 || G.night > .85 || season.name === 'winter' && (season.wit || G.night > .5) && h.ph % 2)) || (!h.st && !h.ter && (G.rain > .4 || G.night > .8)); if (d < 95 && !h.off) drawHuman(h, h.x, h.y, h.z, h.h + Math.sin(G.time * .5 + h.ph * 1.7) * .08, h.ph + (h.st ? G.time * 1.5 : 0), h.pose, 0); }
 }
 export const drawBird = (k, x, y, z, h, ph, s = 1.6) => pools[k].put(x, y, z, h, s, null, ph, s > 4 ? .2 : 1);
-export const flushLife = () => { for (const k in pools) pools[k].end(); }, clearKits = () => { for (const k of ['hond', 'paraplu', 'rugzak', 'tas', 'muts', 'helm', 'box', 'rollator', 'kinderwagen', 'dakkoffer', 'surfplank', 'kerstboom', 'balk', 'zwaai', 'taxi']) if (pools[k]) pools[k].n = 0; };
+export const flushLife = () => { for (const k in pools) pools[k].end(); }, clearKits = () => { for (const k of ['hond', 'paraplu', 'rugzak', 'tas', 'muts', 'helm', 'box', 'rollator', 'kinderwagen', 'dakkoffer', 'surfplank', 'kerstboom', 'balk', 'zwaai', 'stopBalk', 'grille', 'politiepet', 'politievest', 'taxi']) if (pools[k]) pools[k].n = 0; };
 export { seated, stalls, waterPts, birds, geese, boats };

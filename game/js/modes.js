@@ -1,0 +1,334 @@
+// Centrale spelmodus-registry & lifecycle-manager voor alle 10 modi in Nieuwegein.
+import { G, ground } from './core.js';
+import { pl, applyHandlingPreset, enterCar, leave } from './player.js';
+import { cars, makeCar } from './actors.js';
+import { nearest, CARS, streetAt } from './net.js';
+import { resetPolitie } from './politie.js';
+import { startStreetRace, stopStreetRace, streetRaces, switchRaceCar } from './race.js';
+import { setWeather, setSeason } from './sky.js';
+import { zetLive } from './live.js';
+import { buildCombat, resetCombat, combat, WEAPONS, selectWeapon, updateCombat } from './combat.js';
+import { buildZombies, startZombies, stopZombies, updateZombies, zombieState, zombieMarkers, spawnZombieCar } from './zombies.js';
+import { buildPlane, startPlane, stopPlane, planeState, planeMarkers, togglePlaneSmoke, setPlaneType, PLANE_TYPES } from './vliegtuig.js';
+import { buildPolitieDienst, startPolitieDienst, stopPolitieDienst, updatePolitieDienst, dienstState, politieDienstMarkers, tryArrestCrook, politiePrompt, dropSpikeStrip, spikeState, switchPoliceVehicle, fireTaser, startSloopDerby, stopSloopDerby, updateSloopDerby, sloopDerby, switchSloopVehicle, sloopRank } from './politiedienst.js';
+import { buildOvSim, startOvSim, stopOvSim, updateOvSim, ovDoorAction, ovNearPrompt, ovMarkers, OV_SHIFTS, getOvHudInfo, ovState, skipOvStop } from './ovsim.js';
+import { buildHulpdiensten, startBrandweer, stopBrandweer, updateBrandweer, brandweerMarkers, brandState, startAmbulance, stopAmbulance, updateAmbulance, ambulanceActionE, ambulancePrompt, ambulanceMarkers, ambuState, startVrijStars, stopVrijStars, updateVrijStars, vrijMarkers, vrijState } from './hulpdiensten.js';
+import { ui } from './ui.js';
+import { view } from './view.js';
+
+export const GAME_MODES = [
+  { id: 'vrij', icon: '🌿', naam: 'Gewoon Rondlopen', tag: 'Kindvriendelijk', accent: '#22c55e', desc: 'Veilig verkennen, 10 Gouden Sterren, fietsen & Cityplaza.' },
+  { id: 'gta', icon: '🔥', naam: 'GTA Nieuwegein', tag: 'Actie · 12+', accent: '#ef4444', desc: '5 wapens (4–8), granaten, RPG, auto’s stelen & 5★ politie.' },
+  { id: 'race', icon: '🏎️', naam: 'Straatraces', tag: 'Need for Speed', accent: '#f97316', desc: 'Avondzon, 5 sportauto’s, nitro & 4 circuits met ghost.' },
+  { id: 'ov', icon: '🚌', naam: 'Bus & Tram Sim', tag: 'U-OV Realistisch', accent: '#eab308', desc: 'CAF Urbos 100, VDL Citea, Ebusco, Qbuzz & abri-haltes.' },
+  { id: 'politie', icon: '🚔', naam: 'Politie Dienst', tag: 'Boevenjacht', accent: '#3b82f6', desc: 'BMW/ME-bus, spijkermat, taser & 5 112-boevenzaken.' },
+  { id: 'brandweer', icon: '🚒', naam: 'Brandweer 112', tag: 'Brand Blussen', accent: '#f43f5e', desc: 'Rode brandweerwagen, waterkanon & 5 brandmeldingen.' },
+  { id: 'ambulance', icon: '🚑', naam: 'Ambulance 112', tag: 'Spoedrit · SEH', accent: '#10b981', desc: 'Patiënten ophalen & met spoed naar St. Antonius.' },
+  { id: 'zombie', icon: '🧟', naam: 'Zombie Apocalyps', tag: 'Nacht · Horror', accent: '#a855f7', desc: 'Zaklamp, boss-HP, nukes, medkits & Pantser-SUV.' },
+  { id: 'vliegen', icon: '✈️', naam: 'Vliegen', tag: 'Jet · Sport', accent: '#06b6d4', desc: 'F-35 Jet, Sport & Dubbeldekker · 12 gouden Sky Rings.' },
+  { id: 'sloop', icon: '💥', naam: 'Sloop-Derby', tag: 'Chaos · 2 min', accent: '#ec4899', desc: 'Vrachtwagen/Mustang, onbeperkte nitro, RPG & granaat.' },
+];
+
+const $ = id => document.getElementById(id);
+let chosen = 'vrij', active = 'vrij', lastHudT = 0;
+
+try {
+  const pm = new URLSearchParams(location.search).get('mode');
+  const sv = localStorage.getItem('nieuwegein-mode');
+  const pick = pm || sv;
+  if (pick && GAME_MODES.some(m => m.id === pick)) chosen = pick;
+} catch {}
+
+export const selectedModeId = () => chosen;
+export const activeModeId = () => active;
+
+export function selectMode(id) {
+  if (!GAME_MODES.some(m => m.id === id)) return chosen;
+  chosen = id;
+  try { localStorage.setItem('nieuwegein-mode', id); } catch {}
+  const wrap = $('modes');
+  if (wrap) for (const b of wrap.children) b.setAttribute('aria-checked', b.dataset.id === id ? 'true' : 'false');
+  const btn = $('play');
+  if (btn && !btn.disabled) {
+    const m = GAME_MODES.find(q => q.id === id);
+    btn.firstElementChild.textContent = `Spelen · ${m.naam}`;
+  }
+  return chosen;
+}
+
+export function buildModes(scene) {
+  buildCombat(scene);
+  buildZombies(scene);
+  buildPlane(scene);
+  buildPolitieDienst(scene);
+  buildOvSim(scene);
+  buildHulpdiensten(scene);
+
+  G.onPlayerDown = reason => {
+    if (active === 'zombie') {
+      zombieState.gameOver = true;
+      ui.toast(`GEGREPEN! Wave ${zombieState.wave} · ${zombieState.kills} monsters verslagen`, 'zdead');
+    } else if (active === 'gta') {
+      ui.toast(`GEWOND! ${reason || ''} — herstart bij het Stadshuis`, 'gtadown');
+      setTimeout(() => {
+        if (active === 'gta') {
+          resetCombat(true);
+          if (pl.mode !== 'walk') leave(true);
+          Object.assign(pl, { x: 67.5, z: 35.3, y: ground(67.5, 35.3).h, vx: 0, vz: 0, vy: 0 });
+        }
+      }, 2200);
+    }
+  };
+
+  G.ovPrompt = () => ovNearPrompt() || politiePrompt() || ambulancePrompt();
+  G.modeMarkers = modeMarkers;
+  G.switchMode = id => applyMode(id);
+  G.togglePlaneSmoke = togglePlaneSmoke;
+
+  const wrap = $('modes');
+  if (wrap) {
+    wrap.replaceChildren(...GAME_MODES.map(m => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mode-card';
+      b.dataset.id = m.id;
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', m.id === chosen ? 'true' : 'false');
+      b.style.setProperty('--acc', m.accent);
+      b.innerHTML = `<span class="mc-top"><em>${m.icon}</em><small>${m.tag}</small></span><b>${m.naam}</b><span>${m.desc}</span>`;
+      b.onclick = () => selectMode(m.id);
+      return b;
+    }));
+  }
+}
+
+export function applyMode(id = chosen) {
+  if (!GAME_MODES.some(m => m.id === id)) id = 'vrij';
+  chosen = active = id;
+  try { localStorage.setItem('nieuwegein-mode', id); } catch {}
+  G.gameMode = id;
+  document.body.dataset.mode = id;
+  if (id !== 'vrij') view.intro = 0;
+
+  stopZombies();
+  stopPlane();
+  if (pl.mode !== 'walk') leave(true);
+  stopPolitieDienst();
+  stopSloopDerby();
+  stopOvSim();
+  stopStreetRace();
+  stopBrandweer();
+  stopAmbulance();
+  stopVrijStars();
+  resetCombat(false);
+  resetPolitie();
+  G.crowd = G.set.crowd ?? 1;
+  G.ovDoorsLocked = false;
+  pl.fp = false;
+  pl.pose = 0; pl.vis = 0; pl.lean = 0; pl.show = true;
+
+  if (id === 'vrij') {
+    if (pl.mode === 'tram' || pl.mode === 'plane') leave(true);
+    applyHandlingPreset('standaard');
+    startVrijStars();
+    ui.toast('Kindvriendelijk rondlopen — verzamel alle 10 Gouden Sterren!', 'mode');
+  } else if (id === 'gta') {
+    if (pl.mode === 'tram' || pl.mode === 'plane') leave(true);
+    resetCombat(true);
+    selectWeapon(0);
+    ui.toast('GTA Nieuwegein! Klik/F schieten · 4–8 wapens (8=Granaat) · E auto stelen', 'mode');
+  } else if (id === 'race') {
+    zetLive(false);
+    G.hour = 19.6;
+    setWeather('helder', true);
+    setSeason('zomer', true);
+    applyHandlingPreset('supercar');
+    const q = nearest(-38, -174, CARS, 120) || { x: -38, z: -174, h: 0 };
+    const c = makeCar({ type: 'mustang', col: [.78, .03, .03], x: q.x, z: q.z, y: ground(q.x, q.z, 2.5).h, h: q.h, state: 'park', gestolen: true });
+    cars.add(c);
+    enterCar(c);
+    pl.nitro = 1;
+    startStreetRace('stad');
+    ui.toast('Need for Speed! Shift voor Nitro · Spatie drift · wissel auto linksboven', 'mode');
+  } else if (id === 'ov') {
+    zetLive(false);
+    G.hour = 9.5;
+    setWeather('wolken', true);
+    setSeason('zomer', true);
+    startOvSim('bus74');
+  } else if (id === 'politie') {
+    zetLive(false);
+    G.hour = 14.5;
+    setWeather('helder', true);
+    applyHandlingPreset('supercar');
+    startPolitieDienst();
+  } else if (id === 'brandweer') {
+    zetLive(false);
+    G.hour = 15.0;
+    setWeather('helder', true);
+    startBrandweer();
+  } else if (id === 'ambulance') {
+    zetLive(false);
+    G.hour = 11.5;
+    setWeather('wolken', true);
+    startAmbulance();
+  } else if (id === 'zombie') {
+    if (pl.mode === 'tram' || pl.mode === 'plane') leave(true);
+    zetLive(false);
+    G.hour = 23.6;
+    setWeather('mist', true);
+    G.crowd = 0.12;
+    resetCombat(true);
+    selectWeapon(1);
+    startZombies();
+  } else if (id === 'vliegen') {
+    zetLive(false);
+    G.hour = 13.0;
+    setWeather('helder', true);
+    setSeason('zomer', true);
+    startPlane(planeState.type);
+  } else if (id === 'sloop') {
+    zetLive(false);
+    G.hour = 16.5;
+    setWeather('helder', true);
+    applyHandlingPreset('supercar');
+    resetCombat(true);
+    selectWeapon(3);
+    startSloopDerby();
+  }
+
+  const sg = $('sign');
+  if (sg && id !== 'ov') sg.textContent = streetAt(pl.x, pl.z);
+
+  syncHudStatic();
+  renderModeHud();
+  return id;
+}
+
+export function modeActionE() {
+  if (active === 'ov' && ovDoorAction()) return true;
+  if (active === 'politie' && tryArrestCrook()) return true;
+  if (active === 'ambulance' && ambulanceActionE()) return true;
+  return false;
+}
+
+export function modeActionF() {
+  if (active === 'politie' && dienstState.phase === 'voet') return fireTaser();
+  return false;
+}
+
+export function modeMarkers() {
+  if (active === 'vrij') return vrijMarkers();
+  if (active === 'zombie') return zombieMarkers();
+  if (active === 'vliegen') return planeMarkers();
+  if (active === 'politie') return politieDienstMarkers();
+  if (active === 'brandweer') return brandweerMarkers();
+  if (active === 'ambulance') return ambulanceMarkers();
+  if (active === 'ov') return ovMarkers();
+  return [];
+}
+
+function syncHudStatic() {
+  const showCombat = combat.enabled;
+  const ch = $('crosshair'), wh = $('weapon-hud'), hb = $('hp-bar'), tf = $('t-fire');
+  if (ch) ch.hidden = !showCombat;
+  if (wh) wh.hidden = !showCombat;
+  if (hb) hb.hidden = !(active === 'gta' || active === 'zombie');
+  if (tf) tf.hidden = !(showCombat || active === 'brandweer');
+
+  if (wh && showCombat) {
+    wh.replaceChildren(...WEAPONS.map((w, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = i === combat.weaponIdx ? 'on' : '';
+      b.innerHTML = `<kbd>${w.key}</kbd><span>${w.naam}</span>`;
+      b.onclick = () => { selectWeapon(i); syncHudStatic(); };
+      return b;
+    }));
+  }
+}
+
+let lastWIdx = -1;
+export function updateModes(dt, cam, wantFire = false) {
+  if (combat.enabled) updateCombat(dt, cam, wantFire);
+  if (active === 'vrij') updateVrijStars(dt);
+  else if (active === 'zombie') updateZombies(dt, cam);
+  else if (active === 'politie') updatePolitieDienst(dt);
+  else if (active === 'brandweer') updateBrandweer(dt, wantFire || G.wantSpray);
+  else if (active === 'ambulance') updateAmbulance(dt);
+  else if (active === 'sloop') updateSloopDerby(dt);
+  else if (active === 'ov') updateOvSim(dt);
+
+  if (lastWIdx !== combat.weaponIdx) {
+    lastWIdx = combat.weaponIdx;
+    syncHudStatic();
+  }
+  const hb = $('hp-bar');
+  if (hb && !hb.hidden) {
+    const f = hb.querySelector('s');
+    if (f) f.style.transform = `scaleX(${(combat.hp / combat.maxHp).toFixed(2)})`;
+    const lbl = hb.querySelector('em');
+    if (lbl) lbl.textContent = `${Math.round(combat.hp)} HP`;
+  }
+
+  lastHudT -= dt;
+  if (lastHudT <= 0) {
+    lastHudT = 0.16;
+    renderModeHud();
+  }
+}
+
+function renderModeHud() {
+  const el = $('mode-hud');
+  if (!el) return;
+  el.hidden = false;
+
+  if (active === 'vrij') {
+    el.innerHTML = `<div class="mh-t">🌿 Speurtocht Nieuwegein</div><div class="mh-r"><span>Gouden Sterren: <b>${vrijState.found}/${vrijState.total}</b></span></div><div class="mh-btns"><button type="button" class="mh-chip" id="mh-reset-star">Herstart</button></div>`;
+    const rb = $('mh-reset-star'); if (rb) rb.onclick = () => startVrijStars();
+  } else if (active === 'gta') {
+    el.innerHTML = `<div class="mh-t">🔥 GTA Nieuwegein</div><div class="mh-r"><span>Schoten: <b>${combat.shots}</b></span><span>Explosies: <b>${combat.explosions}</b></span></div><div class="mh-btns"><button type="button" class="mh-chip" id="mh-car-gta">Sportauto</button><button type="button" class="mh-chip" id="mh-heal-gta">+HP</button></div>`;
+    const cb = $('mh-car-gta'); if (cb) cb.onclick = () => { const c = makeCar({ type: 'mustang', col: [.78, .03, .03], x: pl.x + 2, z: pl.z + 2, y: ground(pl.x, pl.z, 2.5).h, h: pl.h, state: 'park', gestolen: true }); cars.add(c); enterCar(c); pl.fp = false; };
+    const hb = $('mh-heal-gta'); if (hb) hb.onclick = () => { combat.hp = combat.maxHp; };
+  } else if (active === 'zombie') {
+    el.innerHTML = `<div class="mh-t">🧟 Wave ${zombieState.wave}</div><div class="mh-r"><span>Nog: <b>${zombieState.remaining}</b></span><span>Kills: <b>${zombieState.kills}</b></span><span>Rec: <b>W${zombieState.bestWave}</b></span></div><div class="mh-btns"><button type="button" class="mh-chip" id="mh-zsuv">Pantser-SUV</button>${zombieState.gameOver ? `<button type="button" class="mh-chip on" id="mh-retry">Opnieuw</button>` : ''}</div>`;
+    const zb = $('mh-zsuv'); if (zb) zb.onclick = () => spawnZombieCar();
+    const rb = $('mh-retry'); if (rb) rb.onclick = () => applyMode('zombie');
+  } else if (active === 'vliegen') {
+    const tBtns = Object.values(PLANE_TYPES).map(p => `<button type="button" class="mh-chip${planeState.type === p.id ? ' on' : ''}" data-pt="${p.id}">${p.naam}</button>`).join('');
+    el.innerHTML = `<div class="mh-t">✈️ ${PLANE_TYPES[planeState.type]?.naam || 'Vliegen'}</div><div class="mh-r"><span>Hoogte: <b>${planeState.alt} m</b></span><span><b>${planeState.speedKmh} km/u</b></span><span>Rings: <b>${planeState.ringsHit}/${planeState.ringsTotal}</b></span></div><div class="mh-r"><span>Koers ${planeState.headingDeg}°</span><span>Hell ${planeState.rollDeg}°</span><span>V: cockpit</span></div><div class="mh-btns">${tBtns}<button type="button" class="mh-chip" id="mh-smoke">Rook: ${planeState.smoke ? 'AAN' : 'UIT'}</button></div>`;
+    for (const b of el.querySelectorAll('[data-pt]')) b.onclick = () => { setPlaneType(b.dataset.pt); renderModeHud(); };
+    const sb = $('mh-smoke'); if (sb) sb.onclick = () => { togglePlaneSmoke(); renderModeHud(); };
+  } else if (active === 'politie') {
+    const pct = Math.round(dienstState.arrestP * 100);
+    el.innerHTML = `<div class="mh-t">🚔 ${dienstState.caseTitle || '112 Dienst'}</div><div class="mh-sub">${dienstState.rank} · ${dienstState.arrests}× aangehouden · ${dienstState.dist} m</div><div class="mh-r"><span>${dienstState.phase === 'voet' ? '🏃 Boef te voet! (F=Taser)' : `🚗 Auto HP: ${Math.round(dienstState.suspectHp)}%`}</span><span>${dienstState.streetName}</span></div>${pct > 0 ? `<div class="mh-bar"><s style="transform:scaleX(${dienstState.arrestP.toFixed(2)})"></s></div>` : ''}<div class="mh-btns"><button type="button" class="mh-chip" data-pv="gran">BMW</button><button type="button" class="mh-chip" data-pv="sprinter">ME Bus</button><button type="button" class="mh-chip${spikeState.cd <= 0 ? ' on' : ''}" id="mh-spike">Spijkermat${spikeState.cd > 0 ? ` (${Math.ceil(spikeState.cd)}s)` : ''}</button></div>`;
+    for (const b of el.querySelectorAll('[data-pv]')) b.onclick = () => switchPoliceVehicle(b.dataset.pv);
+    const sp = $('mh-spike'); if (sp) sp.onclick = () => dropSpikeStrip();
+  } else if (active === 'brandweer') {
+    const pct = Math.round(brandState.firePct);
+    el.innerHTML = `<div class="mh-t">🚒 ${brandState.title || '112 Brandweer'}</div><div class="mh-sub">Geblust: ${brandState.extinguished}× · ${brandState.dist} m · ${brandState.street}</div><div class="mh-r"><span>Brand: <b>${pct}%</b></span><span>${brandState.spraying ? '💧 Waterkanon AAN!' : 'Houd F/Spatie (&lt;28 m)'}</span></div><div class="mh-bar"><s style="background:#ff5500;transform:scaleX(${(pct / 100).toFixed(2)})"></s></div>`;
+  } else if (active === 'ambulance') {
+    const stTxt = ambuState.phase === 'ziekenhuis' ? '→ St. Antonius SEH' : '→ Patiënt ophalen';
+    el.innerHTML = `<div class="mh-t">🚑 ${ambuState.title || '112 Ambulance'}</div><div class="mh-sub">Gered: ${ambuState.saved}× · ${ambuState.dist} m · ${stTxt}</div><div class="mh-r"><span>Tijd: <b>${Math.ceil(ambuState.timeLeft)}s</b></span><span>Stabiel: <b>${Math.round(ambuState.stability)}%</b></span></div><div class="mh-r"><span>${ambuState.street}</span></div>`;
+  } else if (active === 'sloop') {
+    const mm = Math.floor(sloopDerby.timeLeft / 60), ss = Math.floor(sloopDerby.timeLeft % 60);
+    el.innerHTML = `<div class="mh-t">💥 Sloop-Derby · ${mm}:${String(ss).padStart(2, '0')}</div><div class="mh-sub">${sloopRank(sloopDerby.score)} · Record: ${sloopDerby.best}</div><div class="mh-r"><span>Score: <b>${sloopDerby.score}</b></span><span>Combo: <b>×${sloopDerby.combo}</b></span></div><div class="mh-btns"><button type="button" class="mh-chip" data-sv="mustang">Mustang</button><button type="button" class="mh-chip" data-sv="hgv">Truck</button><button type="button" class="mh-chip" data-sv="brand">Brandweer</button>${sloopDerby.timeLeft <= 0 ? `<button type="button" class="mh-chip on" id="mh-sloop">Opnieuw</button>` : ''}</div>`;
+    for (const b of el.querySelectorAll('[data-sv]')) b.onclick = () => switchSloopVehicle(b.dataset.sv);
+    const rb = $('mh-sloop'); if (rb) rb.onclick = () => applyMode('sloop');
+  } else if (active === 'race') {
+    const rBtns = streetRaces.map(r => `<button type="button" class="mh-chip" data-r="${r.id}">${r.naam.split(' ')[0]}</button>`).join('');
+    const cBtns = [['mustang', 'Mustang'], ['tt', 'TT'], ['merc', 'Merc'], ['tesla', 'Tesla']].map(([id, nm]) => `<button type="button" class="mh-chip" data-rc="${id}">${nm}</button>`).join('');
+    el.innerHTML = `<div class="mh-t">🏎️ Need for Speed · Nieuwegein</div><div class="mh-btns">${rBtns}</div><div class="mh-btns">${cBtns}</div>`;
+    for (const b of el.querySelectorAll('[data-r]')) b.onclick = () => startStreetRace(b.dataset.r);
+    for (const b of el.querySelectorAll('[data-rc]')) b.onclick = () => switchRaceCar(b.dataset.rc);
+  } else if (active === 'ov') {
+    const info = getOvHudInfo();
+    const btns = OV_SHIFTS.map(s => `<button type="button" class="mh-chip${s.id === ovState.shift.id ? ' on' : ''}" data-ov="${s.id}">${s.label}</button>`).join('');
+    el.innerHTML = `<div class="mh-t">🚌 ${info?.title || 'U-OV Simulator'}</div><div class="mh-sub">${info?.sub || ''}</div><div class="mh-r"><span>${info?.stop || ''}</span></div><div class="mh-r"><span>Tijd: <b>${info?.sched || '—'}</b></span><span class="ov-${info?.deltaCls || 'ok'}">${info?.delta || ''}</span><span>${info?.dist || ''}</span></div><div class="mh-r"><span>Comfort: <b>${info?.comfort ?? 100}%</b></span><span>Reizigers: <b>${info?.pax ?? 0}</b></span>${ovState.overspeed ? `<span class="ov-late">&gt;50!</span>` : ''}</div><div class="mh-btns">${btns}<button type="button" class="mh-chip" id="mh-ov-cam">Cam (V)</button>${ovState.shift.kind === 'bus' ? `<button type="button" class="mh-chip" id="mh-ov-skip">Volgende</button>` : ''}</div>`;
+    for (const b of el.querySelectorAll('[data-ov]')) b.onclick = () => { startOvSim(b.dataset.ov); renderModeHud(); };
+    const cv = $('mh-ov-cam'); if (cv) cv.onclick = () => { pl.fp = !pl.fp; };
+    const sk = $('mh-ov-skip'); if (sk) sk.onclick = () => { skipOvStop(); renderModeHud(); };
+  }
+}
+
+export { combat, zombieState, planeState, ovState, dienstState, sloopDerby, brandState, ambuState, vrijState };

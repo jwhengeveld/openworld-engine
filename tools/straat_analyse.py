@@ -57,13 +57,13 @@ def white_balance_factor(arr: np.ndarray) -> np.ndarray:
         mg = float(np.median(g[neut]))
         mb = float(np.median(b[neut]))
         avg = (mr + mg + mb) / 3.0
-        # Beperk kleurverschuiving tot max +/- 10% en helderheidsfactor tot [0.84, 1.18]
+        # Beperk kleurverschuiving tot max +/- 10% en helderheidsfactor tot [0.92, 1.14]
         gain = np.clip(np.array([avg / max(mr, 1.0), avg / max(mg, 1.0), avg / max(mb, 1.0)]), 0.90, 1.10)
-        exp_f = float(np.clip(205.0 / max(avg, 1.0), 0.84, 1.16))
-        return (gain * (0.55 + 0.45 * exp_f)).astype(np.float32)
-    # Zonrijke foto met blauwe lucht: lichte koele-tint compensatie niet forceren, alleen extreme exposure temperen
+        exp_f = float(np.clip(205.0 / max(avg, 1.0), 0.92, 1.14))
+        return (gain * (0.60 + 0.40 * exp_f)).astype(np.float32)
+    # Zonrijke foto met blauwe lucht: lichte koele-tint compensatie niet forceren, alleen extreme exposure zacht temperen
     med_all = float(np.median(srgb_to_lum(arr[..., 0], arr[..., 1], arr[..., 2])))
-    exp_f = float(np.clip(132.0 / max(med_all, 40.0), 0.86, 1.14))
+    exp_f = float(np.clip(138.0 / max(med_all, 40.0), 0.94, 1.12))
     return np.array([exp_f, exp_f, exp_f], dtype=np.float32)
 
 
@@ -177,8 +177,16 @@ def analyze_shot(args: tuple[str, list[int]]) -> dict | None:
     fsat = np.divide(fmx - fmn, fmx, out=np.zeros_like(fmx), where=fmx > 1.0)
     flum = srgb_to_lum(fr, fg, fb)
 
-    is_blue_sky = (fb > fr + 10.0) & (fb > fg + 4.0) & (fmx > 110.0)
-    is_ovc_sky = (fyy < 26) & (fmx > 195.0) & (fsat < 0.10)
+    # Luchtmasker vanaf de bovenrand van de hele foto (y=0..76): bewaart lichte/blauwwitte gevels onder dakranden
+    ar_, ag_, ab_ = arr[:76, :, 0], arr[:76, :, 1], arr[:76, :, 2]
+    amx = np.maximum(np.maximum(ar_, ag_), ab_)
+    amn = np.minimum(np.minimum(ar_, ag_), ab_)
+    asat = np.divide(amx - amn, amx, out=np.zeros_like(amx), where=amx > 1.0)
+    sky_all = ((ab_ > ar_ + 10.0) & (ab_ > ag_ + 4.0) & (amx > 110.0)) | ((amx > 192.0) & (asat < 0.12))
+    top_conn_all = np.minimum.accumulate(sky_all, axis=0)[20:76, :]
+
+    is_blue_sky = (fb > fr + 10.0) & (fb > fg + 4.0) & (fmx > 110.0) & top_conn_all
+    is_ovc_sky = (fyy < 30) & (fmx > 198.0) & (fsat < 0.10) & top_conn_all
     is_green = (fg > fr * 1.02) & (fg > fb * 1.04) & (fsat > 0.10)
     is_dgreen = (fg >= fr - 2.0) & (fg > fb + 6.0) & (flum < 120.0)
     is_dark = flum < 40.0
@@ -191,36 +199,35 @@ def analyze_shot(args: tuple[str, list[int]]) -> dict | None:
         vr, vg, vb = fr[fval], fg[fval], fb[fval]
         vsat, vlum, vw = fsat[fval], flum[fval], side_w[fval]
 
-        is_brick = (vr >= vg - 2.0) & (vr >= vb + 8.0) & (vsat >= 0.11) & (vlum >= 50.0) & (vlum <= 205.0)
-        is_stucco = (vsat < 0.13) & (vlum >= 148.0) & (vlum <= 236.0)
-        is_metal = (vsat < 0.14) & (vlum >= 72.0) & (vlum < 148.0) & (vb >= vr - 4.0)
-        is_dark_panel = (vlum >= 38.0) & (vlum < 82.0) & (vsat < 0.22)
+        is_brick = (vr >= vg - 1.0) & (vr >= vb + 10.0) & (vsat >= 0.14) & (vlum >= 48.0) & (vlum <= 182.0)
+        is_stucco = (vsat < 0.17) & (vlum >= 134.0) & (vlum <= 242.0)
+        is_metal = (vsat < 0.13) & (vlum >= 78.0) & (vlum < 138.0)
+        is_dark_panel = (vlum >= 38.0) & (vlum < 82.0) & (vsat < 0.18)
 
-        vw_adj = vw * np.where(is_brick, 1.80, np.where(is_stucco, 1.25, np.where(is_metal, 1.05, 0.70)))
-        tot_w = float(vw_adj.sum()) + 1e-6
-        bw = float(vw_adj[is_brick].sum()) / tot_w
-        sw = float(vw_adj[is_stucco].sum()) / tot_w
-        mw_f = float(vw_adj[is_metal].sum()) / tot_w
-        dw = float(vw_adj[is_dark_panel].sum()) / tot_w
+        tot_w = float(vw.sum()) + 1e-6
+        bw = float(vw[is_brick].sum()) / tot_w
+        sw = float(vw[is_stucco].sum()) / tot_w
+        mw_f = float(vw[is_metal].sum()) / tot_w
+        dw = float(vw[is_dark_panel].sum()) / tot_w
 
-        if bw >= 0.33:
+        if sw >= 0.32 and sw >= bw * 0.85:
+            mask = is_stucco
+            med_sat = float(np.median(vsat[is_stucco])) if int(is_stucco.sum()) > 0 else 0.0
+            fmat_r = 0.44 if med_sat < 0.085 else 0.33
+        elif mw_f >= 0.34 and mw_f >= bw * 0.90:
+            mask = is_metal
+            fmat_r = 0.68
+        elif dw >= 0.36 and dw >= bw:
+            mask = is_dark_panel
+            fmat_r = 0.92
+        elif bw >= 0.32:
             mask = is_brick
             fmat_r = 0.08
-        elif sw >= 0.40:
-            mask = is_stucco
-            fmat_r = 0.38
-        elif mw_f >= 0.38:
-            mask = is_metal
-            fmat_r = 0.72
-        elif dw >= 0.36:
-            mask = is_dark_panel
-            fmat_r = 0.94
         else:
             mask = np.ones_like(vr, dtype=bool)
-            # Mengwaarde: hoe neutraler en koeler, hoe dichter bij stuc/beton
-            fmat_r = float(np.clip(0.08 + 0.30 * sw + 0.62 * mw_f, 0.0, 1.0))
+            fmat_r = float(np.clip(0.08 + 0.34 * sw + 0.60 * mw_f + 0.82 * dw, 0.0, 1.0))
 
-        mr, mg, mb, mwt = vr[mask], vg[mask], vb[mask], vw_adj[mask]
+        mr, mg, mb, mwt = vr[mask], vg[mask], vb[mask], vw[mask]
         ml = srgb_to_lum(mr, mg, mb)
         lo, hi = np.percentile(ml, [18, 85])
         keep = (ml >= lo) & (ml <= hi)
@@ -404,23 +411,27 @@ def main() -> None:
     a_rm = np.where(v_rm, np.clip(1.0 - np.exp(-w_rm * 1.15), 0.0, 1.0) * 250.0, 0.0)
     kb_rm = save_rgba(args.out_dir / "straatmat.png", np.round(val_rm).astype(np.uint8), np.round(a_rm).astype(np.uint8), v_rm, (60, 110, 140))
 
-    # 3. gevelkleur.png (10 m/px, sigma=28 m, rad=6 => scherp per straatblok)
-    acc_fc, w_fc = splat_grid(fac_col_pts, sigma=28.0, rad=6, ch=3)
+    # 3. gevelmat.png (10 m/px, sigma=18 m, rad=4 => scherp per straatblok zonder uitsmeren)
+    acc_fm, w_fm = splat_grid(fac_mat_pts, sigma=18.0, rad=4, ch=3)
+    v_fm = w_fm > 0.06
+    fm_norm = np.zeros((GH, GW, 3), dtype=np.float64)
+    fm_norm[v_fm] = np.clip(acc_fm[v_fm] / w_fm[v_fm, None], 0.0, 1.0)
+    val_fm = fm_norm * 255.0
+    a_fm = np.where(v_fm, np.clip(1.0 - np.exp(-w_fm * 0.95), 0.0, 1.0) * 245.0, 0.0)
+    kb_fm = save_rgba(args.out_dir / "gevelmat.png", np.round(val_fm).astype(np.uint8), np.round(a_fm).astype(np.uint8), v_fm, (25, 140, 115))
+
+    # 4. gevelkleur.png (10 m/px, sigma=18 m, rad=4 => scherp per straatblok, alleen baksteen lichte chroma-boost)
+    acc_fc, w_fc = splat_grid(fac_col_pts, sigma=18.0, rad=4, ch=3)
     v_fc = w_fc > 0.06
     rgb_fc = np.zeros((GH, GW, 3), dtype=np.float64)
     rgb_fc[v_fc] = acc_fc[v_fc] / w_fc[v_fc, None]
     flum = srgb_to_lum(rgb_fc[..., 0], rgb_fc[..., 1], rgb_fc[..., 2])[..., None]
-    rgb_fc[v_fc] = np.clip(flum[v_fc] + (rgb_fc[v_fc] - flum[v_fc]) * 1.24, 42.0, 232.0)
+    fm_r = fm_norm[..., 0]
+    brick_ness = np.clip((0.32 - fm_r) / 0.32, 0.0, 1.0)
+    chroma_k = 1.0 + 0.12 * brick_ness[..., None]
+    rgb_fc[v_fc] = np.clip(flum[v_fc] + (rgb_fc[v_fc] - flum[v_fc]) * chroma_k[v_fc], 42.0, 238.0)
     a_fc = np.where(v_fc, np.clip(1.0 - np.exp(-w_fc * 0.95), 0.0, 1.0) * 240.0, 0.0)
     kb_fc = save_rgba(args.out_dir / "gevelkleur.png", np.round(rgb_fc).astype(np.uint8), np.round(a_fc).astype(np.uint8), v_fc, (145, 118, 98))
-
-    # 4. gevelmat.png (lineaire gewichten: R=materiaal, G=kozijntint, B=dakpanwarmte)
-    acc_fm, w_fm = splat_grid(fac_mat_pts, sigma=28.0, rad=6, ch=3)
-    v_fm = w_fm > 0.06
-    val_fm = np.zeros((GH, GW, 3), dtype=np.float64)
-    val_fm[v_fm] = np.clip(acc_fm[v_fm] / w_fm[v_fm, None], 0.0, 1.0) * 255.0
-    a_fm = np.where(v_fm, np.clip(1.0 - np.exp(-w_fm * 0.95), 0.0, 1.0) * 245.0, 0.0)
-    kb_fm = save_rgba(args.out_dir / "gevelmat.png", np.round(val_fm).astype(np.uint8), np.round(a_fm).astype(np.uint8), v_fm, (25, 140, 115))
 
     print(
         f"Opgeslagen ({GW}x{GH} @ {STEP:.0f} m/px):\n"

@@ -60,15 +60,17 @@ export function buildPolitie(sc) {
   b.at(1.05, 1.04, 0).sph(.07, 8, 6);
   barrierGeo = b.build();
 
-  // Nederlandse politiehelikopter (actief vanaf 3 sterren!)
+  // Nederlandse politiehelikopter Airbus EC135/H135 "Zulu" (wit + koningsblauw + 2019 OOV helderrood)
   const hg = new T.Group();
-  const body = new GB().mat(.35, .25);
-  body.col([.90, .92, .94]).at(0, 0, 0).box(1.7, 1.35, 3.8); // cabine
-  body.col([.06, .22, .62]).at(0, -.12, .1).box(1.74, .42, 3.84); // blauwe streep
-  body.col([.96, .32, .05]).at(0, -.38, .1).box(1.75, .18, 3.82); // oranje streep
+  const body = new GB().mat(.30, .25);
+  body.col([.90, .91, .92]).at(0, 0, 0).box(1.7, 1.35, 3.8); // cabine
+  body.col([.004, .058, .35]).at(0, -.26, .08).box(1.74, .54, 3.86); // donkerblauw onderdek
+  body.col([.78, .014, .009]).at(0, .06, .2, .32, 0, 0).box(1.76, .20, 2.2); // schuine rode OOV-baan
+  body.col([.004, .058, .35]).at(0, .18, -.55, .32, 0, 0).box(1.76, .20, 2.1); // schuine blauwe OOV-baan
   body.col([.04, .08, .14]).mat(.08, .6).at(0, .20, 1.48).box(1.48, .72, 1.15); // cockpitruit
-  body.col([.90, .92, .94]).mat(.35, .25).at(0, .15, -3.4).box(.48, .48, 3.4); // staartboom
-  body.col([.06, .22, .62]).at(0, .62, -4.95).box(.16, 1.25, .62); // staartvin
+  body.col([.90, .91, .92]).mat(.30, .25).at(0, .15, -3.4).box(.48, .48, 3.4); // staartboom
+  body.col([.78, .014, .009]).at(0, .15, -2.5).box(.50, .16, 1.3); // rode staartstreep
+  body.col([.004, .058, .35]).at(0, .62, -4.95).box(.16, 1.25, .62); // staartvin
   for (const s of [-.95, .95]) {
     body.col([.14, .15, .16]).mat(.5, .5).at(s, -.98, .2).box(.12, .12, 3.6); // ski
     body.at(s, -.72, -.7).box(.08, .55, .08).at(s, -.72, .9).box(.08, .55, .08);
@@ -84,8 +86,8 @@ export function buildPolitie(sc) {
   heliTail = new T.Mesh(new T.BoxGeometry(.08, 1.65, .18), rotMat);
   heliTail.position.set(.28, .3, -5.0);
   hg.add(heliTail);
-  heliRed = new T.PointLight(0xff2233, 0, 18, 1.5); heliRed.position.set(-.6, -.7, -1.2); hg.add(heliRed);
-  heliBlue = new T.PointLight(0x1e73ff, 0, 18, 1.5); heliBlue.position.set(.6, -.7, -1.2); hg.add(heliBlue);
+  heliRed = new T.PointLight(0x1264ff, 0, 18, 1.5); heliRed.position.set(-.6, -.7, -1.2); hg.add(heliRed);
+  heliBlue = new T.PointLight(0x1678ff, 0, 18, 1.5); heliBlue.position.set(.6, -.7, -1.2); hg.add(heliBlue);
   heliSpot = new T.SpotLight(0xfff6dc, 0, 95, .34, .45, 1.2);
   heliSpot.castShadow = false;
   scene.add(heliSpot, heliSpot.target);
@@ -114,7 +116,7 @@ function updateStars() {
 
 /** verhoog politie-heat (0..5) */
 export function heatUp(k, why = '') {
-  if (inside.on) return;
+  if (inside.on || ['vrij', 'politie', 'vliegen', 'zombie', 'ov', 'brandweer', 'ambulance'].includes(G.gameMode)) return;
   const o = Math.ceil(heat);
   heat = clamp(heat + k, 0, MAX_HEAT);
   coolT = Math.max(coolT, 10);
@@ -136,16 +138,17 @@ export function heatUp(k, why = '') {
   lastStar = n;
 }
 
-/** kies een voertuigtype voor een nieuwe politie-eenheid */
+/** kies een voertuigtype voor een nieuwe politie-eenheid (80% opvallend OOV, 20% onopvallend VROS) */
 function kiesCopType(rol, star) {
   if (rol === 'interceptor' || (star >= 3 && Math.random() < .35)) {
-    const t = Math.random() < .5 ? 'merc' : 'tesla';
-    return { type: t, col: t === 'merc' ? [.03, .06, .16] : [.76, .78, .82], bel: -1, vmax: 43, acc: 10.5, kit: 'balk', inter: 1 };
+    const t = Math.random() < .35 ? 'etron' : Math.random() < .5 ? 'merc' : 'tesla';
+    const stealth = Math.random() < .2;
+    return { type: t, col: stealth ? [.02, .035, .09] : [.90, .91, .92], bel: stealth ? -1 : 9, vmax: 43, acc: 10.5, kit: stealth ? null : 'balk', inter: 1 };
   }
   if (rol === 'me' || (star >= 4 && Math.random() < .22)) {
-    return { type: 'sprinter', col: [.80, .80, .79], bel: 9, vmax: 30, acc: 7.2, kit: 'balk', me: 1 };
+    return { type: 'sprinter', col: [.90, .91, .92], bel: 9, vmax: 30, acc: 7.2, kit: 'balk', me: 1 };
   }
-  return { type: 'gran', col: [.80, .80, .79], bel: 9, vmax: star >= 3 ? 38 : 34, acc: 8.8, kit: 'balk' };
+  return { type: 'gran', col: [.90, .91, .92], bel: 9, vmax: star >= 3 ? 38 : 34, acc: 8.8, kit: 'balk' };
 }
 
 /** zoek een veilig spawn-punt op het wegennet rond de speler */
@@ -230,7 +233,7 @@ function spawnWegblokkade() {
     const cx = q.x + nx * side, cz = q.z + nz * side;
     const cc = makeCar({
       type: Math.random() < .5 ? 'sprinter' : 'gran',
-      col: [.80, .80, .79],
+      col: [.86, .87, .88],
       bel: 9,
       kit: 'balk',
       nood: 1,
@@ -614,21 +617,24 @@ export function updatePolitie(dt) {
     busted = 0; escape = 0;
   }
 
-  // dynamische blauw/rode zwaailichten op 2 dichtstbijzijnde wagens
+  // dynamische Nederlandse double-strobe blauw-blauw zwaailichten (conform ECE-R65, geen Amerikaans rood)
   nearestCops.sort((a, b) => a[0] - b[0]);
-  const blink = Math.sin(G.time * 18) > 0;
+  const ph = Math.floor(G.time * 12) % 8;
+  const flashL = ph === 0 || ph === 2, flashR = ph === 4 || ph === 6;
   const c0 = nearestCops[0]?.[1];
   const c1 = nearestCops[1]?.[1];
-  const plCop = pl.mode === 'car' && pl.car?.kit === 'balk' && pl.car?.nood ? pl.car : null;
+  const plCop = pl.mode === 'car' && (pl.car?.kit === 'balk' || pl.car?.inter) && pl.car?.nood ? pl.car : null;
   const l0 = plCop || c0;
   if (l0 && Math.hypot(l0.x - pl.x, l0.z - pl.z) < 95) {
-    lightB.position.set(l0.x, l0.y + 2.1, l0.z);
-    lightB.intensity = blink ? 38 : 6;
+    lightB.color.setHex(0x1264ff);
+    lightB.position.set(l0.x, l0.y + 2.15, l0.z);
+    lightB.intensity = flashL ? 46 : 4;
   } else lightB.intensity = 0;
   const l1 = plCop && c0 ? c0 : c1;
   if (l1 && Math.hypot(l1.x - pl.x, l1.z - pl.z) < 95) {
-    lightR.position.set(l1.x, l1.y + 2.1, l1.z);
-    lightR.intensity = blink ? 6 : 30;
+    lightR.color.setHex(0x1264ff);
+    lightR.position.set(l1.x, l1.y + 2.15, l1.z);
+    lightR.intensity = flashR ? 44 : 4;
   } else lightR.intensity = 0;
 
   // sirene-volume (0..1) voor audio.js

@@ -21,18 +21,97 @@ const inHal = (x, z) => x > -322 && x < -62 && Math.abs(z + 105.1) < 5.6 || z < 
 function facade(b, w) { const { s, W, H, fl, sd, bk } = w; if (w.y < 2.4 && Math.abs(w.x + w.tx * W / 2 + 183.8) < 9 && Math.abs(w.z + w.tz * W / 2 + 120.8) < 9 || inHal(w.x + w.tx * W / 2 + w.nx * .7, w.z + w.tz * W / 2 + w.nz * .7) || inHal(w.x + w.nx * .7, w.z + w.nz * .7) || inHal(w.x + w.tx * W + w.nx * .7, w.z + w.tz * W + w.nz * .7)) return; const S = STY[s]; if (!S || s === 10 || s === 12) return; const side = fl % 4, top = (fl >> 3 & 1) > 0, gable = (fl >> 4 & 1) > 0, hb = h11(bk * 1.37 + .3), hs = h11(sd * 2.31 + .7); if (top) return; b.frame([w.x, w.y, w.z], [w.tx, 0, w.tz], [0, 1, 0], [w.nx, 0, w.nz]); const front = side === 1, seed = sd * 13.7 + bk * 3.1 + W;
   const fh = S[0], nF = Math.max(1, Math.floor((H + .45) / fh)), marg = W < S[1] * 1.4 ? .1 : .35, nc = Math.max(1, Math.floor((W - 2 * marg) / S[1] + .35)), cw = (W - 2 * marg) / nc, summer = SZ === 'zomer' || SZ === 'lente';
   if (!gable && W > 1.2 && H > 2) { if (s <= 3) { b.col(ZINK, .45, .5).box(-.05, W + .05, H - .13, H - .01, 0, .15); if (front || side === 2) b.pipe(.09, .06, 0, H - .1, .04); } else if (s !== 9 && H > 2.6) b.col(s === 4 ? [.42, .41, .39] : hb < .5 ? ANT : ZINK, .4, .4).box(-.06, W + .06, H - .22, H + .10, -.06, .07, true); else if (s === 9) b.col(ANT, .5).box(-.04, W + .04, H - .12, H + .04, -.05, .05, true); }
-  if (side < 1 || W < 1.35 || gable || s === 9) { return; }
-  let dx = null; const dw = .98; if (front && s <= 3 && W > 3.2) dx = hs < .5 ? .55 : W - .55 - dw;
-  for (let fi = 0; fi < nF; fi++) for (let ci = 0; ci < nc; ci++) { const cid = ci + fi * 17 + sd * 131, hc = h11(cid * .731); let ww = Math.min(S[2], cw - .28), wh = S[3], sl = S[4], cx = marg + (ci + .5) * cw; if (s === 6 || s === 11) ww = cw - (s === 11 ? .12 : .08); if (s === 1) { if (side > 1 && fi < 1) { wh = 2.05; sl = .12; } if ((ci + Math.floor(hb * 2)) % 2 && fi > 0 && hb > .35) ww *= .55; if (fi < 1 && front) { ww = Math.min(2.4, cw - .3); wh = 1.5; sl = .72; } } if (s === 7 && fi > 0) { if (hb >= .45) continue; ww = Math.min(1.7, cw - .5); wh = 1.6; sl = 1.2; } if (s === 7 && !fi) continue; if (s === 8 && hc <= .35) continue;
-    if (dx !== null && fi === 0) { if (ci) continue; const a0 = hs < .5 ? dx + dw + .3 : marg, a1 = hs < .5 ? W - marg : dx - .3, w0 = Math.min(a1 - a0, s === 0 ? 1.5 : 2.7); if (w0 <= .7) continue; ww = w0; cx = (a0 + a1) / 2; }
+  if (side < 1 || W < 1.35 || s === 9) { return; }
+  const isBay = !top && side === 1 && s <= 3 && W > 3.2 && !gable;
+  const dw = 1.02;
+  if (gable && s <= 3) {
+    if (!(side === 1 && W > 4.2)) return;
+    // straatzijde kopgevel: raamdorpels op begane grond en 1e verdieping in de puntgevel
+    for (let fi = 0; fi < nF; fi++) for (let ci = 0; ci < nc; ci++) {
+      const ww = Math.min(S[2], cw - .28), wh = S[3], sl = S[4], cx = marg + (ci + .5) * cw;
+      const u0 = cx - ww / 2, u1 = cx + ww / 2, v0 = fi * fh + sl, v1 = v0 + wh; if (v1 > H - .1) continue;
+      b.col(s === 0 || s === 2 ? [.34, .33, .31] : s === 1 ? [.16, .08, .06] : ANT, .6).box(u0 - .07, u1 + .07, v0 - .08, v0 - .005, -.02, .085);
+      if (s === 0) b.col([.40, .39, .36], .7).box(u0 - .1, u1 + .1, v1, v1 + .2, -.02, .035);
+    }
+    const gWins = W > 5.4 ? [[W * .5 - .95, 1.05], [W * .5 + .95, 1.05]] : [[W * .5, 1.30]];
+    const slopeTop = Math.max(0, W * .5 - 1.70 * .78 - .35);
+    for (const [gx, gw] of gWins) {
+      if (Math.abs(gx - W * .5) + gw * .45 > slopeTop + .35) continue;
+      const u0 = Math.max(W * .5 - slopeTop, gx - gw / 2), u1 = Math.min(W * .5 + slopeTop, gx + gw / 2);
+      if (u1 - u0 < .4) continue;
+      b.col(s === 0 || s === 2 ? [.34, .33, .31] : s === 1 ? [.16, .08, .06] : ANT, .6).box(u0 - .06, u1 + .06, H + .37, H + .445, -.02, .085);
+    }
+    return;
+  }
+  const fGrond = u => { const g = grond(w.x + w.tx * u + w.nx * .6, w.z + w.tz * u + w.nz * .6) - w.y; return Math.abs(g) < .8 ? g : 0; };
+  if (isBay) {
+    const nH = W > 8.2 ? Math.max(1, Math.floor(W / 5.4 + .35)) : 1, hw = W / nH;
+    for (let hi = 0; hi < nH; hi++) {
+      const bx0 = hi * hw, doorL = ((hi + (hs >= .5 ? 1 : 0)) % 2) === 0;
+      const dx = doorL ? .48 : hw - .48 - dw, a0 = doorL ? dx + dw + .26 : .30, a1 = doorL ? hw - .30 : dx - .26;
+      const w0 = Math.min(a1 - a0, s === 0 ? 1.65 : 2.65), c0 = (a0 + a1) * .5;
+      const baySeed = seed + hi * 29.3;
+      // 3D raamdorpels, zonneschermen & bloembakken per huisstramien (exact gelijk aan world.js)
+      for (let fi = 0; fi < nF; fi++) {
+        const wins = [];
+        if (fi === 0) { if (w0 > .7) wins.push([c0, w0, s === 0 ? .72 : .64, s === 0 ? 1.68 : 1.56, 0]); }
+        else if (s === 1 && hb > .65) { wins.push([c0, Math.min(hw - .6, Math.max(w0, 2.9)), .88, 1.32, 0]); }
+        else {
+          wins.push([c0, Math.min(w0 * .92, s === 0 ? 1.35 : 2.15), S[4], S[3], 0]);
+          if (hw >= 4.4) wins.push([dx + dw * .5, Math.min(dw + .04, 1.05), S[4] + (s === 0 ? 0 : .05), S[3] * .92, 7]);
+        }
+        for (const [lcx, ww, sl, wh, coff] of wins) {
+          const u0 = bx0 + lcx - ww / 2, u1 = bx0 + lcx + ww / 2, v0 = fi * fh + sl, v1 = v0 + wh;
+          if (v1 > H) continue;
+          const cid = hi * 29 + fi * 17 + sd * 131 + coff, h = h11(cid * 2.37 + bk);
+          b.col(s === 0 || s === 2 ? [.34, .33, .31] : s === 1 ? [.16, .08, .06] : ANT, .6).box(u0 - .07, u1 + .07, v0 - .08, v0 - .005, -.02, .085);
+          if (s === 3) b.col(ANT, .4, .3).box(u0 - .05, u0, v0, v1, -.02, .045).box(u1, u1 + .05, v0, v1, -.02, .045).box(u0 - .05, u1 + .05, v1, v1 + .05, -.02, .055);
+          if (s === 0) b.col([.40, .39, .36], .7).box(u0 - .1, u1 + .1, v1, v1 + .2, -.02, .035);
+          if (ww > 1.1 && h < (s === 1 ? .34 : .22)) {
+            const c = pick(DOEK, h11(bk * 5.1 + (h < .1 ? cid : 0)));
+            b.col(WIT, .45).box(u0 - .08, u1 + .08, v1 - .02, v1 + .15, 0, .15);
+            if (summer && h11(cid * 9.1) < .55) {
+              if (s === 1 || s === 2) {
+                const n = Math.max(4, Math.round(ww / .22));
+                for (let k = 0; k < n; k++) { b.col(k % 2 ? c : [.62, .60, .54], .85); const a = u0 + ww * k / n, z = u0 + ww * (k + 1) / n; b.hex([b.pt(a, v1 - .62, .92), b.pt(z, v1 - .62, .92), b.pt(z, v1 - .60, .93), b.pt(a, v1 - .60, .93), b.pt(a, v1 + .04, .14), b.pt(z, v1 + .04, .14), b.pt(z, v1 + .07, .14), b.pt(a, v1 + .07, .14)]); b.box(a, z, v1 - .76, v1 - .60, .915, .93); }
+              } else b.col(c, .85).box(u0, u1, v0 + wh * (.15 + .5 * h11(cid * 7)), v1, .06, .075);
+            }
+          } else if (fi > 0 && h > .90) {
+            b.col([.20, .11, .06], .8).box(u0, u1, v0 - .06, v0 + .14, .09, .29);
+            for (let k = 0; k < ww / .3; k++) plant(b, u0 + .15 + k * .3, v0 + .02, .19, cid + k * 7, .7);
+          }
+        }
+      }
+      // voordeur-luifel, lamp, mat, huisnummer, brievenbus & schaarse kliko's langs de gevel
+      const wdx = bx0 + dx, c = wdx + dw / 2, g = fGrond(c), k = h11(baySeed);
+      b.col(k < .4 ? WIT : k < .7 ? ANT : [.30, .18, .09], .5).box(wdx - .20, wdx + dw + .20, 2.50, 2.61, 0, .82);
+      if (k < .28) b.col([.4, .4, .4], .4, .6).pipe(wdx - .13, .76, g, 2.50, .035);
+      b.col([.05, .05, .05], .4).box(wdx + dw + .14, wdx + dw + .26, 1.92, 2.12, 0, .11);
+      b.col([1, .72, .38], .5, 0, 1).box(wdx + dw + .16, wdx + dw + .24, 1.86, 1.94, .02, .10);
+      b.col([.05, .045, .04], .98).box(c - .38, c + .38, g + .002, g + .03, .10, .60);
+      const nx = doorL ? wdx + dw + .14 : wdx - .30;
+      b.col([.03, .05, .14], .3).box(nx, nx + .16, 1.56, 1.72, 0, .02);
+      if (h11(baySeed + 3) < .5) {
+        const uP = doorL ? wdx - .22 : wdx + dw + .22, gg = fGrond(uP);
+        b.col(pick([[.32, .13, .06], ANT, [.45, .44, .40]], h11(baySeed + 4)), .8).pipe(uP, .40, gg, gg + .36, .16, 10);
+        plant(b, uP, gg + .32, .40, baySeed, 1.0);
+      }
+      if (h11(baySeed + 6) < .16) {
+        const uK = doorL ? bx0 + .34 : bx0 + hw - .34, gg = fGrond(uK);
+        b.col([.05, .055, .06], .55).hex([b.pt(uK - .21, gg + .05, .58), b.pt(uK + .21, gg + .05, .58), b.pt(uK + .25, gg + .94, .66), b.pt(uK - .25, gg + .94, .66), b.pt(uK - .21, gg + .05, .12), b.pt(uK + .21, gg + .05, .12), b.pt(uK + .25, gg + .94, .09), b.pt(uK - .25, gg + .94, .09)]);
+        b.col([[.03, .22, .06], [.55, .28, .02], [.02, .12, .42], [.05, .055, .06]][(h11(baySeed + 8) * 4) | 0], .5).box(uK - .27, uK + .27, gg + .94, gg + 1.01, .05, .70);
+      }
+    }
+    return;
+  }
+  if (gable) return;
+  for (let fi = 0; fi < nF; fi++) for (let ci = 0; ci < nc; ci++) { const cid = ci + fi * 17 + sd * 131, hc = h11(cid * .731); let ww = Math.min(S[2], cw - .28), wh = S[3], sl = S[4], cx = marg + (ci + .5) * cw; if (s === 6 || s === 11) ww = cw - (s === 11 ? .12 : .08); if (s === 1) { if (side > 1 && fi < 1) { if (ci % 2 === 0 || hb < .55) { wh = 1.58; sl = .56; } else { wh = 2.02; sl = .14; } } if ((ci + Math.floor(hb * 2)) % 2 && fi > 0 && hb > .35) ww *= .55; } if (s === 7 && fi > 0) { if (hb >= .45) continue; ww = Math.min(1.7, cw - .5); wh = 1.6; sl = 1.2; } if (s === 7 && !fi) continue; if (s === 8 && hc <= .35) continue;
     const u0 = cx - ww / 2, u1 = cx + ww / 2, v0 = fi * fh + sl, v1 = v0 + wh, h = h11(cid * 2.37 + bk); if (v1 > H) continue;
     if (s < 6) { b.col(s === 0 || s === 2 ? [.34, .33, .31] : s === 1 ? [.16, .08, .06] : ANT, .6).box(u0 - .07, u1 + .07, v0 - .08, v0 - .005, -.02, .085); if (s === 3 || s === 5) { b.col(ANT, .4, .3).box(u0 - .05, u0, v0, v1, -.02, .045).box(u1, u1 + .05, v0, v1, -.02, .045).box(u0 - .05, u1 + .05, v1, v1 + .05, -.02, .055); } if (s === 0) b.col([.40, .39, .36], .7).box(u0 - .1, u1 + .1, v1, v1 + .2, -.02, .035); }
     if (s <= 5 && ww > 1.1 && h < (s === 1 ? .42 : .26)) { const c = pick(DOEK, h11(bk * 5.1 + (h < .1 ? cid : 0))); b.col(WIT, .45).box(u0 - .08, u1 + .08, v1 - .02, v1 + .15, 0, .15); if (summer && h11(cid * 9.1) < .6) { if (s === 1 || s === 2) { const n = Math.max(4, Math.round(ww / .22)); for (let k = 0; k < n; k++) { b.col(k % 2 ? c : [.62, .60, .54], .85); const a = u0 + ww * k / n, z = u0 + ww * (k + 1) / n; b.hex([b.pt(a, v1 - .62, .92), b.pt(z, v1 - .62, .92), b.pt(z, v1 - .60, .93), b.pt(a, v1 - .60, .93), b.pt(a, v1 + .04, .14), b.pt(z, v1 + .04, .14), b.pt(z, v1 + .07, .14), b.pt(a, v1 + .07, .14)]); b.box(a, z, v1 - .76, v1 - .60, .915, .93); } } else b.col(c, .85).box(u0, u1, v0 + wh * (.15 + .5 * h11(cid * 7)), v1, .06, .075); } }
     else if (s <= 3 && fi > 0 && h > .90) { b.col([.20, .11, .06], .8).box(u0, u1, v0 - .06, v0 + .14, .09, .29); for (let k = 0; k < ww / .3; k++) plant(b, u0 + .15 + k * .3, v0 + .02, .19, cid + k * 7, .7); }
     if (s === 6 && hb < .5) b.col([.45, .46, .47], .35, .7).box(marg + ci * cw - .03, marg + ci * cw + .03, fi ? fi * fh : .3, (fi + 1) * fh, 0, .22); if ((s === 6 && hb >= .5 || s === 11) && ci === 0) for (let k = 0; k < 3; k++) b.col(s === 11 ? [.42, .41, .39] : [.45, .46, .47], .4, .5).box(.1, W - .1, v1 + .02 + k * .09, v1 + .045 + k * .09, .04, .38 - k * .06);
     if (s === 4 && !front && h > .82) { const c = [u1 + .2, v0 + .5]; b.col([.55, .55, .54], .5); for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283, e = (k + 1) / 8 * 6.283; b.quad(b.pt(c[0], c[1], .30), b.pt(c[0] + Math.cos(a) * .33, c[1] + .08 + Math.sin(a) * .33, .42 + Math.sin(a) * .1), b.pt(c[0] + Math.cos(e) * .33, c[1] + .08 + Math.sin(e) * .33, .42 + Math.sin(e) * .1), b.pt(c[0], c[1], .30)); } b.box(c[0] - .02, c[0] + .02, c[1] - .02, c[1] + .02, 0, .3); } }
-  if (dx !== null) { const c = dx + dw / 2, f = u => { const g = grond(w.x + w.tx * u + w.nx * .6, w.z + w.tz * u + w.nz * .6) - w.y; return Math.abs(g) < .8 ? g : 0; }, g = f(c), k = h11(seed); b.col(k < .4 ? WIT : k < .7 ? ANT : [.30, .18, .09], .5).box(dx - .22, dx + dw + .22, 2.44, 2.56, 0, .85); if (k < .3) b.col([.4, .4, .4], .4, .6).pipe(dx - .15, .78, g, 2.44, .035); b.col([.05, .05, .05], .4).box(dx + dw + .16, dx + dw + .28, 1.9, 2.1, 0, .11); b.col([1, .72, .38], .5, 0, 1).box(dx + dw + .18, dx + dw + .26, 1.84, 1.92, .02, .1); b.col([.05, .045, .04], .98).box(c - .38, c + .38, g + .002, g + .03, .1, .62); b.col([.03, .05, .14], .3).box(dx - .34, dx - .16, 1.55, 1.72, 0, .02); b.col(ANT, .4, .3).box(dx - .42, dx - .14, 1.05, 1.42, 0, .12); if (h11(seed + 3) < .6) { const u = dx - .25, gg = f(u); b.col(pick([[.32, .13, .06], ANT, [.45, .44, .40]], h11(seed + 4)), .8).pipe(u, .42, gg, gg + .38, .17, 10); plant(b, u, gg + .34, .42, seed, 1.1); }
-    if (h11(seed + 6) < .5) { let u = hs < .5 ? W - .8 : .75; for (let q = 0; q < 1 + h11(seed + 8) * 3 | 0; q++, u += hs < .5 ? -.68 : .68) { const gg = f(u); b.col([.05, .055, .06], .55); b.hex([b.pt(u - .23, gg + .05, .62), b.pt(u + .23, gg + .05, .62), b.pt(u + .28, gg + .98, .72), b.pt(u - .28, gg + .98, .72), b.pt(u - .23, gg + .05, .14), b.pt(u + .23, gg + .05, .14), b.pt(u + .28, gg + .98, .1), b.pt(u - .28, gg + .98, .1)]); b.col([[.03, .22, .06], [.55, .28, .02], [.02, .12, .42], [.05, .055, .06]][(h11(seed + q * 3) * 4) | 0], .5).box(u - .30, u + .30, gg + .98, gg + 1.05, .06, .76); } } }
   if (s === 4 && front) for (let fi = 1; fi < nF; fi++) { const y = fi * fh, c = hb < .33 ? [.10, .20, .30] : hb < .66 ? [.42, .40, .36] : [.32, .12, .07]; b.col([.42, .41, .39], .8).box(0, W, y - .20, y - .02, 0, 1.35); if (hb < .6) { b.col(c, .55).box(.02, W - .02, y + .06, y + .98, 1.28, 1.32, true); } else { b.col(ZINK, .4, .6); for (let k = 0; k < W / .14; k++) b.box(k * .14, k * .14 + .02, y, y + 1, 1.29, 1.31); } b.col(ZINK, .35, .7).box(0, W, y + 1.0, y + 1.05, 1.26, 1.34, true); for (let k = 1; k * 6.8 < W; k++) b.col([.40, .39, .37], .8).box(k * 6.8 - .1, k * 6.8 + .1, y - fh + (fi > 1 ? 0 : 0), y - .2, 1.05, 1.28, true); for (let ci = 0; ci < nc; ci++) if (h11(seed + fi * 7 + ci) < .3) plant(b, marg + ci * cw + .3, y, .5, seed + ci + fi, 1.3); }
   if (s === 5 && front) for (let fi = 1; fi < nF; fi++) for (let ci = 0; ci < nc; ci += 2) { const y = fi * fh, u0 = marg + ci * cw + .05, u1 = u0 + Math.min(cw * 1.25, W - u0 - .05), D = 1.35, q = seed + fi * 5 + ci; b.col([.40, .39, .37], .8).box(u0, u1, y - .18, y - .01, 0, D); const bars = (a, z, f) => { for (let k = 0; k <= (z - a) / .11; k++) f(a + k * .11); }; if (hb < .5) { b.col([.03, .035, .04], .35, .6); bars(u0, u1, u => b.box(u, u + .015, y, y + 1.05, D - .03, D - .015, true)); bars(.05, D, d => { b.box(u0, u0 + .015, y, y + 1.05, d, d + .015); b.box(u1 - .015, u1, y, y + 1.05, d, d + .015); }); } else { b.col(hb < .75 ? [.22, .30, .30] : [.40, .36, .28], .12).box(u0, u1, y + .08, y + 1.0, D - .04, D - .02, true).box(u0, u0 + .02, y + .08, y + 1, .05, D - .02, true).box(u1 - .02, u1, y + .08, y + 1, .05, D - .02, true); } b.col(ANT, .35, .6).box(u0, u1, y + 1.04, y + 1.09, D - .05, D + .01, true).box(u0, u0 + .05, y + 1.04, y + 1.09, 0, D).box(u1 - .05, u1, y + 1.04, y + 1.09, 0, D); const r = h11(q); if (r < .45) plant(b, u0 + .35, y, D - .35, q, 1.5); if (r > .3 && r < .7) { b.col(pick(DOEK, h11(q + 1)), .8).box(u1 - .75, u1 - .3, y + .40, y + .45, .5, .95, true).box(u1 - .75, u1 - .3, y + .45, y + .9, .5, .54, true); b.col([.5, .5, .5], .4, .5); for (const k of [u1 - .74, u1 - .33]) b.box(k, k + .03, y, y + .4, .52, .55).box(k, k + .03, y, y + .4, .9, .93); } if (r > .8 && summer) for (let k = 0; k < 5; k++) b.col([h11(q + k) * .6, h11(q + k * 2) * .5, h11(q + k * 3) * .6], .9).box(u0 + .3 + k * .32, u0 + .54 + k * .32, y + .62, y + 1.08, D + .012, D + .024, true); }
   if (s === 8 && front && W > 9) { for (let u = 2; u < W - 4; u += 7.5) { const g = 0; b.col([.55, .42, .03], .6).box(u - .2, u - .05, g, 1.1, .3, .45).box(u + 3.35, u + 3.5, g, 1.1, .3, .45); b.col([.38, .39, .40], .4, .4); for (let k = 0; k < 9; k++) b.box(u, u + 3.3, .05 + k * .42, .44 + k * .42, 0, .05 + (k % 2) * .012); b.col([.06, .06, .065], .5).box(u - .12, u + 3.42, 3.85, 4.1, 0, .32); b.col([1, .85, .6], .5, 0, 1).box(u + 1.45, u + 1.85, 4.3, 4.42, .05, .35); } } }

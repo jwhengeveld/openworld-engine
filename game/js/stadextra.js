@@ -25,6 +25,8 @@ let scene = null;
 export const brandkranen = [];
 export const dinos = [];
 export const vaten = [];
+const derbyVaten = [];
+let _vatGeo = null, _bandGeo = null, _vatMat = null, _bandMat = null;
 export let spuitPlek = null;
 let fonteinPos = null, vuurwerkPos = null;
 
@@ -342,10 +344,10 @@ export function buildStadExtra(sc) {
   sc.add(taxiFareM, taxiGoalM);
 
   // -- 6g. Exploderende olievaten met kettingreactie (CodingFreeze/Fable_GTA-stijl)
-  const vatGeo = new T.CylinderGeometry(.32, .32, .94, 12).translate(0, .47, 0);
-  const bandGeo = new T.CylinderGeometry(.332, .332, .16, 12).translate(0, .52, 0);
-  const vatMat = new T.MeshStandardMaterial({ color: 0xc81e1e, roughness: .42, metalness: .35 });
-  const bandMat = new T.MeshStandardMaterial({ color: 0xfacc15, roughness: .45, metalness: .1 });
+  const vatGeo = _vatGeo = new T.CylinderGeometry(.32, .32, .94, 12).translate(0, .47, 0);
+  const bandGeo = _bandGeo = new T.CylinderGeometry(.332, .332, .16, 12).translate(0, .52, 0);
+  const vatMat = _vatMat = new T.MeshStandardMaterial({ color: 0xc81e1e, roughness: .42, metalness: .35 });
+  const bandMat = _bandMat = new T.MeshStandardMaterial({ color: 0xfacc15, roughness: .45, metalness: .1 });
   const vatClusters = [
     [140, 120], [180, -240], [-320, 420], [1180, -920], [1420, -1100],
     [1520, -1260], [640, 1980], [-480, -1380], [280, -1520], [-210, -2480],
@@ -371,6 +373,46 @@ export function buildStadExtra(sc) {
       vaten.push(vRec);
     }
   }
+}
+
+export function spawnDerbyVaten() {
+  clearDerbyVaten();
+  if (!scene || !_vatGeo) return 0;
+  const spots = [[-44, -148], [-32, -198], [-52, -230], [-22, -124]];
+  for (const [cx, cz] of spots) {
+    const base = nearest(cx, cz, CARS, 80) || { x: cx, z: cz, h: 0 };
+    const sx = -Math.sin(base.h || 0), sz = Math.cos(base.h || 0);
+    const bx = base.x + sx * 2.8, bz = base.z + sz * 2.8;
+    for (let k = 0; k < 3; k++) {
+      const a = k * 2.1, vx = bx + Math.cos(a) * .92, vz = bz + Math.sin(a) * .92;
+      const vy = ground(vx, vz, 2.5).h;
+      const g = new T.Group();
+      const body = new T.Mesh(_vatGeo, _vatMat);
+      const band = new T.Mesh(_bandGeo, _bandMat);
+      body.castShadow = true; body.receiveShadow = true;
+      g.add(body, band);
+      g.position.set(vx, vy, vz);
+      scene.add(g);
+      const pole = { x: vx, z: vz, y: vy, r: .38, vat: null };
+      const vRec = { x: vx, y: vy, z: vz, mesh: g, pole, intact: true, timer: 0, respawn: 0, derby: true };
+      pole.vat = vRec;
+      poles.add(pole);
+      vaten.push(vRec);
+      derbyVaten.push(vRec);
+    }
+  }
+  return derbyVaten.length;
+}
+
+export function clearDerbyVaten() {
+  for (const v of derbyVaten) {
+    v.intact = false; v.timer = 0;
+    v.pole.kapot = true;
+    scene?.remove(v.mesh);
+    const idx = vaten.indexOf(v);
+    if (idx !== -1) vaten.splice(idx, 1);
+  }
+  derbyVaten.length = 0;
 }
 
 function ontplofVat(v) {
@@ -403,6 +445,7 @@ function ontplofVat(v) {
     G.heatUp?.(1, 'Explosie!');
     postNieuws('Knallen gemeld in Nieuwegein! Hulpdiensten rukken uit.');
   }
+  if (G.gameMode === 'sloop') G.onSloopBonus?.(2.5);
   // Kettingreactie: naburige vaten binnen 6.5 m ontploffen na 0.18 s
   for (const o of vaten) {
     if (o !== v && o.intact && o.timer <= 0 && Math.hypot(o.x - v.x, o.z - v.z) < 6.5) {

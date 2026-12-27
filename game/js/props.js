@@ -71,7 +71,7 @@ export function updateProps(x, z) { lampVenster(x, z); bordVenster(x, z); spoorV
 
 // ---- hekken en hagen, per tegel; de geometrie komt kant en klaar uit de hulpdraad (tegel.js)
 function hekken(scene) { // 0 hek 1 muur 2 geluidsscherm 3 haag 4 schutting 5 leuning
-  const m = patch(new T.MeshStandardMaterial({ side: T.DoubleSide }), { key: 'fence', vHead: 'attribute vec4 aF; varying vec4 vF;', vBegin: 'vF=aF;', fHead: 'varying vec4 vF;', fColor: /* glsl */`float u=vF.x,v=vF.y,h=vF.z; int k=int(vF.w+.5); vec3 c=vec3(.3); float rr=.7; float d=length(vW-cameraPosition);
+  const m = patch(new T.MeshStandardMaterial({ side: T.DoubleSide }), { key: 'fence', vHead: 'attribute vec4 aF; varying vec4 vF;', vBegin: 'vF=aF;', fHead: 'varying vec4 vF;', fColor: /* glsl */`if((abs(vW.x+175.)<4.9&&vW.z>-18.&&vW.z<2.5&&vW.y<3.4)||(abs(vW.x+112.)<4.5&&vW.z>-134.5&&vW.z<-112.&&vW.y<3.4))discard; float u=vF.x,v=vF.y,h=vF.z; int k=int(vF.w+.5); vec3 c=vec3(.3); float rr=.7; float d=length(vW-cameraPosition);
  if(k==0){ float b=abs(fract(u/.115)-.5)*.115; bool on=b>.0475||abs(v-h+.03)<.025||abs(v-.14)<.02||abs(fract(u/2.5)-.5)*2.5>1.225; if(d>45.){ if(h21(floor(gl_FragCoord.xy))>.34)discard; } else if(!on)discard; c=vec3(.045,.07,.055); rr=.45; }
  else if(k==1){ vec2 q=vec2(u/.22,v/.06); q.x+=.5*mod(floor(q.y),2.); vec2 f=fract(q); float j=step(.05,f.x)*step(.17,f.y); c=mix(vec3(.33,.31,.28),vec3(.24,.115,.075)*(.75+.5*h21(floor(q))),j); if(v>h-.07)c=vec3(.36,.35,.33); }
  else if(k==2){ c=vec3(.16,.20,.17)*(.8+.3*step(.5,fract(v/.5))); if(abs(fract(u/3.)-.5)*3.>1.42)c=vec3(.3); }

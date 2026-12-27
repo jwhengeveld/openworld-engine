@@ -39,7 +39,9 @@ export const PLACES = [
   ['batterijen', 'Fort De Batterijen', 2159, -1160, 65, 'Verdedigingswerk van de Nieuwe Hollandse Waterlinie, aan de overkant van het kanaal bij de Plofsluis.'],
   ['downunder', 'Down Under', 2714, -2345, 75, 'Strand en waterskibaan aan de Laagravense plas. Australië in het klein, zonder krokodillen.'],
   ['windmolens', 'Windmolens bij het Klooster', 2543, 1175, 150, 'Torens van ruim honderd meter met wieken van vierenveertig meter. Zo weet je in heel Nieuwegein waar de wind vandaan komt.'],
-  ['zuid', 'Eindpunt Nieuwegein-Zuid', 100, 2372, 45, 'Verder gaat lijn 20 niet. De tram maakt hier kop en rijdt terug naar Utrecht. Jij mag voorin zitten.']];
+  ['zuid', 'Eindpunt Nieuwegein-Zuid', 100, 2372, 45, 'Verder gaat lijn 20 niet. De tram maakt hier kop en rijdt terug naar Utrecht. Jij mag voorin zitten.'],
+  ['garage', 'Parkeergarage P1 Cityplaza', -175, -62, 34, 'Ondergrondse parkeergarage onder Cityplaza met 770 plaatsen, kleurzones A–D, twee inritten met slagbomen en directe liften naar het winkelcentrum en de Markt.'],
+  ['fietspomp', 'Fietsenstalling De Fietspomp', 84, -57, 24, 'Overdekte gratis fietsenstalling aan de Lantaarnstede naast het Stadshuis en Theater DE KOM, met dubbellaags rekken, e-bike laadpunten en fietspomp.']];
 const KEY = 'nieuwegein', LEEG = () => ({ found: [], art: [], euro: 0, jobs: 0, best: 0, best2: 0, km: 0, fiets: 0, haltes: 0, perfect: 0, trams: 0, eggs: [], gold: [], klus: {} }), sv = LEEG(); try { const o = localStorage.getItem(KEY); Object.assign(sv, JSON.parse(o || localStorage.getItem('nieuwegein-1km') || '{}')); if (!o) sv.art = []; } catch {} export const S = sv; G.stats = sv; let dirty = 0; export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(sv)); } catch {} };
 export const reset = () => { Object.assign(sv, LEEG()); save(); };
 /** dichtstbijzijnde uit een lijst */ const dichtst = L => L.reduce((a, b) => Math.hypot(b.x - pl.x, b.z - pl.z) < Math.hypot(a.x - pl.x, a.z - pl.z) ? b : a);
