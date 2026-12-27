@@ -36,7 +36,7 @@ export function updateSky(dt, scene, cam, renderer) {
   U.uAmb.value.copy(HZ).multiplyScalar(1.0); stars.material.uniforms.o.value = G.night * (1 - over) * (1 - .93 * blauw); stars.visible = G.night > .05; stars.position.copy(cam.position); glow.position.copy(cam.position); glow.visible = G.night > .02 || blauw > .01; glow.material.uniforms.n.value = G.night; glow.material.uniforms.o.value = smooth(.3, 1, W.clouds);
   nacht.intensity = .62 * G.night * (1 + .35 * W.clouds + .5 * G.snow) + .95 * blauw * lerp(1, .7, over); const key = e * 40 + W.clouds * 14 + W.dens * 5; if (Math.abs(key - lastEnv) > 1 || !envRT) { lastEnv = key; G.envGround.material.color.copy(HZ).multiplyScalar(.33); if (!envRT) { envRT = pm.fromScene(envScene, .02, 1, 1000); G.hemel = Q.pmremTexture(envRT.texture); } else pm.fromScene(envScene, .02, 1, 1000, { renderTarget: envRT }); } scene.environmentIntensity = lerp(1.0, .40, over) * lerp(3.2, 1.28, day);
   if (G.kerst) G.kerst.material.color.setRGB(1, .72, .38).multiplyScalar(1.2 + 5 * G.night);
-  renderer.toneMappingExposure = (1 + .30 * (G.halIn || 0) * day) * (1 - .16 * G.snow * day) * lerp(1.55, .97, smooth(-.12, .28, e)) * lerp(1, .92, over * day);
+  renderer.toneMappingExposure = (1 + .30 * (G.halIn || 0) * day) * (1 - .16 * G.snow * day) * lerp(1.52, .88, smooth(-.12, .28, e)) * lerp(1, .94, over * day);
 }
 // ---- droog onder een dak: rond de camera loopt een raster mee met per vakje de hoogte waaronder het niet regent of sneeuwt
 const DN = 96, DV = new Uint8Array(DN * DN), DU = new Uint8Array(DN * DN), DT = new T.DataTexture(DU, DN, DN, T.RedFormat); DT.unpackAlignment = 1; DT.minFilter = DT.magFilter = T.NearestFilter; DT.generateMipmaps = false;

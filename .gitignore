@@ -2,3 +2,8 @@ __pycache__/
 node_modules/
 game/proef*.html
 dist/
+desktop/node_modules/
+desktop/release/
+desktop/dist/
+._*
+**/._*

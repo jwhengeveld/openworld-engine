@@ -145,6 +145,9 @@ ${t.dingen.map(q => `  <article><p class="label" style="color:var(--${q.kleur})"
   <div class="kopregel"><h2 class="display">${d.kop}</h2></div>
   <div class="cutline"></div>
   <div class="halen-in${x.offline ? '' : ' halen-een'}">
+    <article class="sheet haal"><h3 class="display">${e(d.desktop.titel)}</h3><p>${e(d.desktop.tekst)}</p>
+      <p class="knoppen"><a class="knop" href="${d.desktop.url}" target="_blank" rel="noopener noreferrer">${e(d.desktop.mac)}</a><a class="knop knop-lijn" href="${d.desktop.url}" target="_blank" rel="noopener noreferrer">${e(d.desktop.win)}</a></p>
+      <p class="hulp">${e(d.desktop.let)}</p></article>
 ${x.offline ? `    <article class="sheet haal" id="als-app"><h3 class="display">${d.app.titel}</h3><p>${e(d.app.tekst)}</p>
       <p class="knoppen"><button class="knop" type="button" id="installeer" data-t="${e(JSON.stringify(d.app))}">${d.app.knop}</button></p><p class="hulp" id="installeer-hulp" hidden></p>
       <div class="zonder" data-t="${e(JSON.stringify({ ...d.zonder, stand: d.zonder.stand('{a}', '{b}', '{n}', '{m}'), vol: d.zonder.vol.replace('{spel}', x.groot.spel) }))}"><h4>${d.zonder.titel}</h4><p>${vul(d.zonder.tekst)}</p><p class="knoppen"><button class="knop knop-lijn" type="button" id="haal">${d.zonder.knop}</button><button class="weg label" type="button" id="weg" hidden>${d.zonder.weg}</button></p>

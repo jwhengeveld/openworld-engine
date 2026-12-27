@@ -324,14 +324,15 @@ function updateCop(c, dt, idx, star) {
   let tx = pl.x, tz = pl.z, targetSpeed = c.chase ? c.vmax * (.86 + star * .035) : 11.5;
   if (c.chase) {
     c.nood = 1;
-    if (dP <= 42) {
-      // korte afstand: directe onderschepping + rol (PIT / afsnijden / flanken)
-      const lead = clamp(dP / 22, .15, 1.25);
+    if (dP <= 60) {
+      // korte/middellange afstand: Yuka-stijl voorspellende onderschepping + tactisch flanken
+      const lead = clamp(dP / Math.max(8, Math.abs(c.v) + Math.abs(pl.v) + 4), .15, 1.6);
       const role = idx % 3;
       const sx = -Math.sin(pl.h), sz = -Math.cos(pl.h);
-      const sideOff = role === 1 ? 2.4 : role === 2 ? -2.4 : 0;
-      tx = pl.x + (pl.vx || 0) * lead + sx * sideOff;
-      tz = pl.z + (pl.vz || 0) * lead + sz * sideOff;
+      const sideOff = role === 1 ? 3.0 : role === 2 ? -3.0 : 0;
+      const fwdOff = role === 0 && dP > 14 ? 4.5 : 0;
+      tx = pl.x + (pl.vx || 0) * lead + sx * sideOff + Math.cos(pl.h) * fwdOff;
+      tz = pl.z + (pl.vz || 0) * lead + sz * sideOff - Math.sin(pl.h) * fwdOff;
       if (dP < 12 && Math.abs(pl.v) < 6) targetSpeed = Math.max(4, Math.abs(pl.v) + 5);
     } else {
       // lange afstand: weg-navigatie met rustige 0.75s refresh

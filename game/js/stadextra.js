@@ -23,6 +23,7 @@ const pick = a => a[Math.random() * a.length | 0];
 let scene = null;
 export const brandkranen = [];
 export const dinos = [];
+export const vaten = [];
 export let spuitPlek = null;
 let fonteinPos = null, vuurwerkPos = null;
 
@@ -338,6 +339,71 @@ export function buildStadExtra(sc) {
   taxiGoalM = new T.Mesh(beamGeo, new T.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: .35, side: T.DoubleSide, depthWrite: false }));
   taxiFareM.visible = taxiGoalM.visible = false;
   sc.add(taxiFareM, taxiGoalM);
+
+  // -- 6g. Exploderende olievaten met kettingreactie (CodingFreeze/Fable_GTA-stijl)
+  const vatGeo = new T.CylinderGeometry(.32, .32, .94, 12).translate(0, .47, 0);
+  const bandGeo = new T.CylinderGeometry(.332, .332, .16, 12).translate(0, .52, 0);
+  const vatMat = new T.MeshStandardMaterial({ color: 0xc81e1e, roughness: .42, metalness: .35 });
+  const bandMat = new T.MeshStandardMaterial({ color: 0xfacc15, roughness: .45, metalness: .1 });
+  const vatClusters = [
+    [140, 120], [180, -240], [-320, 420], [1180, -920], [1420, -1100],
+    [1520, -1260], [640, 1980], [-480, -1380], [280, -1520], [-210, -2480],
+    [820, 440], [950, 520],
+  ];
+  for (const [cx, cz] of vatClusters) {
+    const base = nearest(cx, cz, CARS, 120) || { x: cx, z: cz };
+    const bx = base.x + 5.5, bz = base.z + 3.5;
+    for (let k = 0; k < 3; k++) {
+      const a = k * 2.1, vx = bx + Math.cos(a) * .95, vz = bz + Math.sin(a) * .95;
+      const vy = ground(vx, vz).h;
+      const g = new T.Group();
+      const body = new T.Mesh(vatGeo, vatMat);
+      const band = new T.Mesh(bandGeo, bandMat);
+      body.castShadow = true; body.receiveShadow = true;
+      g.add(body, band);
+      g.position.set(vx, vy, vz);
+      sc.add(g);
+      const pole = { x: vx, z: vz, y: vy, r: .38, vat: null };
+      const vRec = { x: vx, y: vy, z: vz, mesh: g, pole, intact: true, timer: 0, respawn: 0 };
+      pole.vat = vRec;
+      poles.add(pole);
+      vaten.push(vRec);
+    }
+  }
+}
+
+function ontplofVat(v) {
+  if (!v.intact) return;
+  v.intact = false; v.timer = 0; v.respawn = 45;
+  v.mesh.visible = false;
+  v.pole.kapot = true;
+  sfx.boom?.();
+  for (let i = 0; i < 22; i++) {
+    const a = Math.random() * 6.283, sp = 2 + Math.random() * 7;
+    puff(2, v.x, v.y + .6, v.z, Math.cos(a) * sp, 2 + Math.random() * 7, Math.sin(a) * sp, .42 + Math.random() * .4, .65 + Math.random() * .35, i % 2 ? [9, 3.6, .6] : [8, 1.4, .2], 1);
+  }
+  for (let i = 0; i < 14; i++) {
+    const a = Math.random() * 6.283, sp = 1 + Math.random() * 4;
+    puff(0, v.x, v.y + .9, v.z, Math.cos(a) * sp, 2.5 + Math.random() * 4, Math.sin(a) * sp, .85, 2.1, [.16, .16, .18], .68);
+  }
+  sparks(v.x, v.y + .6, v.z, 20);
+  // Impuls aan de speler als je dichtbij bent
+  const dp = Math.hypot(pl.x - v.x, pl.z - v.z);
+  if (dp < 11) {
+    const nx = (pl.x - v.x) / (dp || 1), nz = (pl.z - v.z) / (dp || 1), f = (1 - dp / 11) * (pl.mode === 'car' ? 14 : 9);
+    pl.vx += nx * f; pl.vz += nz * f;
+    if (pl.mode === 'walk') { pl.vy = Math.max(pl.vy, 5.5); pl.air = .25; }
+  }
+  if (dp < 60) {
+    G.heatUp?.(1, 'Explosie!');
+    postNieuws('Knallen gemeld in Nieuwegein! Hulpdiensten rukken uit.');
+  }
+  // Kettingreactie: naburige vaten binnen 6.5 m ontploffen na 0.18 s
+  for (const o of vaten) {
+    if (o !== v && o.intact && o.timer <= 0 && Math.hypot(o.x - v.x, o.z - v.z) < 6.5) {
+      o.timer = .18 + Math.random() * .12;
+    }
+  }
 }
 
 // ---- 7. DRIFT & NEAR-MISS COMBO + BACKFIRE
@@ -349,6 +415,24 @@ let fT = 0;
 export function updateStadExtra(dt) {
   if (!scene) return;
   fT += dt;
+
+  // Exploderende olievaten + kettingreactie + respawn
+  for (const v of vaten) {
+    if (!v.intact) {
+      v.respawn -= dt;
+      if (v.respawn <= 0 && Math.hypot(pl.x - v.x, pl.z - v.z) > 45) {
+        v.intact = true; v.pole.kapot = false; v.mesh.visible = true;
+      }
+      continue;
+    }
+    if (v.timer > 0) {
+      v.timer -= dt;
+      if (v.timer <= 0) { ontplofVat(v); continue; }
+    }
+    if (pl.mode === 'car' && Math.abs(pl.v) > 4 && Math.hypot(pl.x - v.x, pl.z - v.z) < 2.1) {
+      ontplofVat(v);
+    }
+  }
 
   // Nieuws-ticker timer
   nieuwsCd = Math.max(0, nieuwsCd - dt);

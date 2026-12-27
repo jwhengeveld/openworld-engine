@@ -24,7 +24,7 @@ export const outfit = () => { const r = a => a[Math.random() * a.length | 0]; re
 
 // ---------- spelen met route-volgers
 /** voetgangers buiten blijven buiten: binnen Cityplaza lopen de bezoekers uit gasten.js */ const FEETB = (k, e) => FEET(k) && !(e.dak ??= e.p.some(q => q[1] > 1.9 && plafond(q[0], q[2], q[1] + .2) !== null));
-const CNT = { laag: [30, 60, 16], middel: [56, 125, 34], hoog: [84, 200, 52] }; const O = {}, O2 = {};
+const CNT = { laag: [30, 60, 16], middel: [56, 125, 34], hoog: [84, 200, 52], ultra: [110, 260, 68] }; const O = {}, O2 = {};
 let cx = 0, cz = 0, fx = 0, fz = 1; // camera
 function spawnRoute(kinds, off, corner, rMin, rMax, weight, opt = {}) { for (let t = 0; t < 14; t++) { const a = Math.random() * 6.283, r = lerp(rMin, rMax, Math.random()), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (rand(x, z) < -40) continue; if (r < (G.vr || 0)) continue; const vis = ((x - cx) * fx + (z - cz) * fz) / r > .35; if (vis && r < (opt.far || 150)) continue; const c = []; nearSegs(x, z, 30, (e, k) => { if (kinds(e.k, e) && e.L > 6) c.push([e, k]); }); if (!c.length) continue; const [e, k] = c[Math.random() * c.length | 0]; if (weight && Math.random() > weight(e)) continue; const d = e.o && opt.oneway !== false ? 1 : Math.random() < .5 ? 1 : -1, R = new Route(kinds, off, corner); R.weight = weight; R.oneway = opt.oneway; if (opt.turn === false) R.turn = false; R.e0k = e.k; R.start(e, d, d > 0 ? k / (e.p.length - 1) : 1 - (k + 1) / (e.p.length - 1)); R.s = R.s0; const q = R.at(R.s, {}); const dd = Math.hypot(q.x - cx, q.z - cz); if (dd < rMin * .7) continue; return R; } return null; }
 export const carOff = e => e.o ? (e.k <= 2 ? 0 : .1) : e.k <= 2 ? 1.75 : e.k === 6 ? .9 : 1.4;

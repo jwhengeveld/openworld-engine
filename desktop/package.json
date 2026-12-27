@@ -1,0 +1,119 @@
+{
+  "name": "nieuwegein-desktop",
+  "productName": "Nieuwegein",
+  "version": "1.0.0",
+  "description": "Heel Nieuwegein op ware grootte als native desktopgame (WebGPU, multi-core, automatische updates).",
+  "author": "Jan Willem Hengeveld <https://jwh.app>",
+  "homepage": "https://nieuwegein.jwh.app",
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:mac": "electron-builder --mac --arm64 --publish never",
+    "dist:mac:all": "electron-builder --mac --arm64 --x64 --publish never",
+    "dist:win": "electron-builder --win --x64 --publish never",
+    "release:mac": "electron-builder --mac --arm64 --x64 --publish always",
+    "release:win": "electron-builder --win --x64 --publish always"
+  },
+  "dependencies": {
+    "electron-updater": "^6.6.2"
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "app.jwh.nieuwegein",
+    "productName": "Nieuwegein",
+    "copyright": "Copyright © 2026 Jan Willem Hengeveld",
+    "directories": {
+      "buildResources": "build",
+      "output": "release"
+    },
+    "files": [
+      "main.mjs",
+      "preload.mjs",
+      "updater.mjs",
+      "package.json",
+      "!._*",
+      "!**/._*"
+    ],
+    "extraResources": [
+      {
+        "from": "../game",
+        "to": "game",
+        "filter": [
+          "**/*",
+          "!._*",
+          "!**/._*",
+          "!proef*.html"
+        ]
+      }
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "jwhengeveld",
+        "repo": "Nieuwegein"
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.games",
+      "icon": "build/icon.icns",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Nieuwegein-${version}-mac-${arch}.${ext}",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
+    },
+    "dmg": {
+      "title": "Nieuwegein ${version}",
+      "contents": [
+        {
+          "x": 140,
+          "y": 190
+        },
+        {
+          "x": 400,
+          "y": 190,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    },
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Nieuwegein-Setup-${version}-win-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Nieuwegein",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

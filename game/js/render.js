@@ -1,10 +1,15 @@
 // Tekenmotor: WebGPU (of WebGL 2 als dat er niet is), zon met schaduwcascades en nabewerking met een eigen afwerking per beeldstijl.
 import * as T from 'three'; import * as S from 'three/tsl'; import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js'; import { ao } from 'three/addons/tsl/display/GTAONode.js'; import { traa } from 'three/addons/tsl/display/TRAANode.js'; import { bloom } from 'three/addons/tsl/display/BloomNode.js'; import { G, U } from './staat.js'; import { glsl, wolk } from './mat.js'; import { buildOog, updateOog } from './oog.js';
-export const QUALITY = { laag: { px: .75, sh: 1024, cas: 2, far: 140, ao: 0, bloom: 0, taa: 0, near: 28, grass: 0 }, middel: { px: 1, sh: 2048, cas: 3, far: 260, ao: 1, bloom: 1, taa: 1, near: 45, grass: 1 }, hoog: { px: 1.5, sh: 2048, cas: 4, far: 420, ao: 2, bloom: 1, taa: 1, near: 62, grass: 1 } };
+export const QUALITY = {
+  laag: { px: .75, sh: 1024, cas: 2, far: 140, ao: 0, bloom: 0, taa: 0, near: 28, grass: 0, nabij: 300 },
+  middel: { px: 1, sh: 2048, cas: 3, far: 260, ao: 1, bloom: 1, taa: 1, near: 45, grass: 1, nabij: 330 },
+  hoog: { px: 1.5, sh: 2048, cas: 4, far: 420, ao: 2, bloom: 1, taa: 1, near: 62, grass: 1, nabij: 360 },
+  ultra: { px: 2, sh: 4096, cas: 4, far: 620, ao: 2, bloom: 1, taa: 1, near: 95, grass: 1, nabij: 480 },
+};
 /** om de hoeveel beelden een schaduwcascade opnieuw getekend wordt, per stand van de zuinigheid */ const RITME = [[1, 1, 2, 3], [1, 2, 3, 5], [1, 2, 4, 8], [1, 3, 6, 12]];
 export async function buildRenderer(canvas, qn, gl) {
-  const q = QUALITY[qn], r = new T.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance', forceWebGL: !!gl, stencil: false }); await r.init(); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.toneMapping = T.NoToneMapping; G.gpu = !!r.backend.isWebGPUBackend; G.aniso = r.getMaxAnisotropy?.() || 8;
-  const scene = new T.Scene(), cam = new T.PerspectiveCamera(62, 1, .12, 6500); G.q = q; G.qn = qn; G.kA = .56 * Math.PI; U.uNear.value = q.near;
+  const q = QUALITY[qn] || QUALITY.middel, r = new T.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance', forceWebGL: !!gl, stencil: false }); await r.init(); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.toneMapping = T.NoToneMapping; G.gpu = !!r.backend.isWebGPUBackend; G.aniso = Math.min(16, r.getMaxAnisotropy?.() || (qn === 'ultra' || G.desktop ? 16 : 8));
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(62, 1, .12, 6500); G.q = q; G.qn = qn; G.nabij = q.nabij; G.kA = .56 * Math.PI; U.uNear.value = q.near;
   const zon = new T.DirectionalLight(0xffffff, 3), kl = S.uniform(new T.Color()).setGroup(S.renderGroup); zon.castShadow = true; zon.shadow.mapSize.set(q.sh, q.sh); zon.shadow.camera.near = 1; zon.shadow.camera.far = 1400; zon.shadow.bias = -.00006; zon.shadow.normalBias = .035; zon.shadow.radius = 1.6; scene.add(zon, zon.target);
   zon.colorNode = S.Fn(() => kl.mul(wolk(S.positionWorld)))(); // wolkenschaduw trekt over het land
   const csm = new CSMShadowNode(zon, { cascades: q.cas, maxFar: q.far, mode: 'custom', lightMargin: 260, customSplitsCallback: (n, a, f, out) => { out.push(...(G.splits || { 2: [.16, 1], 3: [.055, .24, 1], 4: [.032, .12, .38, 1] }[n])); } }); csm.fade = true; { const i0 = csm._init; csm._init = function (b) { i0.call(this, { camera: cam, renderer: b.renderer }); }; } /* altijd de kijker volgen, ook als de spiegeling als eerste tekent */ zon.shadow.shadowNode = csm;

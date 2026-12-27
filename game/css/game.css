@@ -99,3 +99,24 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 24px;align-ite
 #big-txt{position:absolute;inset:0;display:grid;place-content:center;text-align:center;opacity:0;pointer-events:none;background:rgba(60,4,0,.45);transition:opacity .4s}#big-txt.on{opacity:1}#big-txt.nat{background:rgba(0,28,60,.5)}#big-txt b{font-size:clamp(56px,13vw,168px);line-height:1;font-weight:900;letter-spacing:.02em;color:#ff4a2e;text-shadow:0 4px 0 #000,0 0 60px rgba(0,0,0,.6)}#big-txt.nat b{color:#5cc8ff}#big-txt span{font-size:clamp(18px,2.4vw,28px);font-weight:700}
 @media(max-width:900px){#stars{top:92px;right:14px}#pursuit{top:128px;right:14px;width:155px}.touch #radio{bottom:230px}}
 .eggs{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px 28px}.eggs li{display:grid;opacity:.75}.eggs b{font-size:18px}.eggs span{font-size:15px}.eggs .ok{opacity:1}.eggs .ok b{color:#ffd24a}
+#perf{position:fixed;top:52px;left:16px;padding:7px 11px;border-radius:7px;background:rgba(6,18,38,.78);color:#d7e7ff;font:600 12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre;pointer-events:none;z-index:12;border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(6px)}
+#desk-upd{position:fixed;bottom:18px;right:18px;display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:8px;background:rgba(11,63,158,.94);color:#fff;font:600 13px/1.3 Overpass,Arial,sans-serif;z-index:30;box-shadow:0 8px 24px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.25)}
+#desk-upd[hidden]{display:none!important}
+#desk-upd button{background:#ff5722;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:700;cursor:pointer}
+#desk-box{margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.18);display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#desk-box[hidden]{display:none!important}
+#desk-ver{margin:0;width:100%;font-size:13px;opacity:.82}
+#gear-row{display:flex;align-items:center;gap:6px;margin-top:4px;width:100%}
+#gear{display:inline-flex;align-items:center;justify-content:center;width:22px;height:20px;border-radius:4px;background:#ffd24a;color:#0b1424;font:800 12px/1 Overpass,Arial,sans-serif;font-style:normal}
+#gear-row u{flex:1;height:6px;border-radius:99px;background:rgba(255,255,255,.22);overflow:hidden;display:block;text-decoration:none}
+#gear-row s{display:block;height:100%;width:100%;transform-origin:left;background:linear-gradient(90deg,#34d399 0%,#facc15 65%,#ef4444 100%);transition:transform .06s linear}
+#tuner{position:fixed;top:60px;right:18px;width:270px;padding:12px 14px;border-radius:10px;background:rgba(8,20,42,.92);color:#eef4ff;font:500 12px/1.35 Overpass,Arial,sans-serif;z-index:25;border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(10px);box-shadow:0 12px 32px rgba(0,0,0,.45)}
+#tuner[hidden]{display:none!important}
+.tun-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:14px}
+.tun-h button{background:none;border:0;color:#fff;font-size:20px;cursor:pointer;line-height:1}
+.tun-p,.tun-d,.tun-f{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+.tun-p button,.tun-d button,.tun-f button{flex:1 1 auto;padding:4px 7px;border-radius:5px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#fff;font:600 11px Overpass,Arial,sans-serif;cursor:pointer}
+.tun-p button.on,.tun-d button.on{background:#ff5722;border-color:#ff5722}
+#tuner label{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin-bottom:6px;font-size:11px;opacity:.92}
+#tuner label input{grid-column:1 / -1;accent-color:#ff5722;margin:0}
+.tun-f{margin:10px 0 0}

@@ -24,6 +24,7 @@
         <label><input type="radio" name="q" id="q-laag" value="laag"><span>Laag</span></label>
         <label><input type="radio" name="q" id="q-middel" value="middel"><span>Middel</span></label>
         <label><input type="radio" name="q" id="q-hoog" value="hoog"><span>Hoog</span></label>
+        <label><input type="radio" name="q" id="q-ultra" value="ultra"><span>Ultra</span></label>
       </fieldset>
       <fieldset id="sz"><legend>Tijd</legend>
         <label><input type="radio" name="sz" value="nu"><span>Nu</span></label>
@@ -45,10 +46,23 @@
   <div id="styles" role="group" aria-label="Beeldstijl"><button data-v="3d" aria-pressed="true"><kbd>1</kbd>Op straat</button><button data-v="top" aria-pressed="false"><kbd>2</kbd>Bovenaf</button><button data-v="iso" aria-pressed="false"><kbd>3</kbd>Miniatuur</button></div>
   <div id="labels" aria-hidden="true"></div>
   <div id="place"><div id="sign"></div><canvas id="mini" width="440" height="440"></canvas></div>
-  <div id="speed" hidden><b>0</b><span>km/u</span></div>
+  <div id="speed" hidden><b>0</b><span>km/u</span><div id="gear-row"><em id="gear">1</em><u><s id="rpm"></s></u></div></div>
   <div id="nitro" hidden><span>NITRO</span><u><s></s></u></div>
   <div id="combo" hidden><b></b><span></span></div>
   <div id="news" hidden><b>LIVE</b><span></span></div>
+  <div id="perf" hidden></div>
+  <aside id="tuner" hidden aria-label="Voertuig-tuner">
+    <div class="tun-h"><b>Voertuig-tuner</b><button type="button" id="tun-close" aria-label="Sluiten">×</button></div>
+    <div class="tun-p" id="tun-presets"></div>
+    <div class="tun-d" id="tun-drive"></div>
+    <label>Vermogen <output id="to-power"></output><input type="range" id="ti-power" min=".5" max="2" step=".05"></label>
+    <label>Topsnelheid <output id="to-topSpeed"></output><input type="range" id="ti-topSpeed" min=".6" max="1.7" step=".05"></label>
+    <label>Grip <output id="to-grip"></output><input type="range" id="ti-grip" min=".45" max="1.7" step=".05"></label>
+    <label>Drift <output id="to-drift"></output><input type="range" id="ti-drift" min=".5" max="1.9" step=".05"></label>
+    <label>Vering <output id="to-suspension"></output><input type="range" id="ti-suspension" min=".5" max="1.9" step=".05"></label>
+    <div class="tun-f"><button type="button" id="tun-json">JSON kopiëren</button><button type="button" id="tun-reset">Reset</button></div>
+  </aside>
+  <div id="desk-upd" hidden><span></span><button type="button" id="desk-upd-btn" hidden></button></div>
   <div id="prompt" hidden><kbd>E</kbd><span></span></div>
   <div id="stars" aria-hidden="true"></div>
   <div id="pursuit" hidden><b></b><u><s></s></u></div>
@@ -61,7 +75,7 @@
   <div id="help"></div>
 </div>
 <div id="stick"><i></i></div>
-<div id="touch"><button data-k="KeyE">Doe</button><button data-k="hb">Spring / rem</button><button data-k="KeyV">Beeld</button><button data-k="Escape">Menu</button></div>
+<div id="touch"><button data-k="KeyE">Doe</button><button data-k="hb">Spring / rem</button><button data-k="ShiftLeft">Nitro</button><button data-k="KeyH">Claxon</button><button data-k="KeyV">Beeld</button><button data-k="Escape">Menu</button></div>
 
 <section id="menu" hidden aria-label="Menu">
   <nav><button data-t="kaart">Kaart</button><button data-t="doen">Te doen</button><button data-t="stel">Instellingen</button><button data-t="toets">Besturing</button><button data-t="over">Over</button><button id="back">Terug naar het spel</button></nav>
@@ -74,13 +88,15 @@
     <label class="chk"><input type="checkbox" id="s-clock"> De klok loopt door</label>
     <label>Seizoen <select id="s-sz"><option value="nu">Nu, het echte moment</option><option value="lente">Lente</option><option value="zomer">Zomer</option><option value="herfst">Herfst</option><option value="winter">Winter</option></select></label>
     <label>Weer <select id="s-wx"><option value="">Wisselt vanzelf</option><option value="helder">Helder</option><option value="wolken">Wolkenvelden</option><option value="bewolkt">Bewolkt</option><option value="regen">Regen</option><option value="mist">Mist</option></select></label>
-    <label>Beeldkwaliteit <select id="s-q"><option value="laag">Laag</option><option value="middel">Middel</option><option value="hoog">Hoog</option></select></label>
+    <label>Beeldkwaliteit <select id="s-q"><option value="laag">Laag</option><option value="middel">Middel</option><option value="hoog">Hoog</option><option value="ultra">Ultra (Desktop)</option></select></label>
     <label class="chk"><input type="checkbox" id="s-dyn"> Resolutie automatisch aanpassen</label>
+    <label class="chk"><input type="checkbox" id="s-perf"> Prestatie-info tonen (F3)</label>
     <label>Drukte op straat <input type="range" id="s-crowd" min="0" max="1.5" step=".1"></label>
     <label>Geluid <input type="range" id="s-vol" min="0" max="1" step=".05"></label>
     <label>Gevoeligheid van de muis <input type="range" id="s-sens" min=".3" max="2.5" step=".1"></label>
     <label class="chk"><input type="checkbox" id="s-inv"> Omhoog en omlaag kijken omdraaien</label>
-    <button id="s-full">Volledig scherm</button> <button id="s-reset">Voortgang wissen</button>
+    <button id="s-full">Volledig scherm</button> <button id="s-tuner" type="button">Voertuig-tuner (F4)</button> <button id="s-reset">Voortgang wissen</button>
+    <div id="desk-box" hidden><p id="desk-ver"></p><button type="button" id="desk-check">Op updates controleren</button> <button type="button" id="desk-quit">Spel afsluiten</button></div>
   </div>
   <div class="tab" id="t-toets"><h2>Besturing</h2><dl id="keys"></dl></div>
   <div class="tab" id="t-over">
@@ -95,7 +111,7 @@
     <p>Live: dienstregeling en actuele reisinformatie van trams en bussen via OVapi en Stichting OpenGeo (open data; dit spel spreekt niet namens de vervoerders). Matrixborden en verkeersmetingen: Nationaal Dataportaal Wegverkeer (NDW, CC0). Weergegevens: <a href="https://www.buienradar.nl">Buienradar.nl</a>.</p>
     <p>Kadaster en PDOK: BGT, BAG, 3D Basisvoorziening. Het Waterschapshuis: AHN. Luchtfoto: Beeldmateriaal Nederland via PDOK, CC BY 4.0. © OpenStreetMap-bijdragers, ODbL, via Overture Maps Foundation. Plekinformatie: <a href="https://www.archdaily.com/220899/stadshuis-nieuwegein-3xn">ArchDaily</a>, <a href="https://www.visitutrechtregion.com/en/discover-utrecht-region/nieuwegein">Visit Utrecht Region</a>, <a href="https://oceanoutdoor.com/?p=555833">Ocean Outdoor</a>, <a href="https://www.dagjeweg.nl/tip/9152/Stadstheater-DE-KOM">DagjeWeg</a>. Winkels: <a href="https://www.cityplaza.nl/nl/winkels">Cityplaza</a>, <a href="https://www.openingstijden.nl/Nieuwegein/">openingstijden.nl</a>.</p>
     <p>Logo’s: Wikimedia Commons (vrij van auteursrecht, behalve Jumbo, Sports Direct en Xenos: CC BY-SA 4.0, Bruna en Pearle: CC BY-SA 3.0, Bram Ladage: CC BY 4.0), Simple Icons (CC0) en de websites van de winkels. Namen en logo’s zijn merken van hun eigenaars en staan er alleen om de stad herkenbaar te maken. De winkels en Cityplaza zijn niet bij dit spel betrokken.</p>
-    <p>Voertuigen en bomen: bewerkt naar modellen van CARLA (CARLA-team, CC BY 4.0). Mensen en hun bewegingen: Microsoft Rocketbox (© 2020 Microsoft, MIT). Waren op de markt en in winkels: eigen modellen en scans uit de YCB Object and Model Set (CC BY 4.0) en Google Scanned Objects (Google Research, CC BY 4.0). Techniek: WebGPU, three.js en meshoptimizer (MIT), lettertypen Overpass en Caveat Brush (SIL OFL) en letters op puien uit lettertypen van Google Fonts (SIL OFL en Apache 2.0). Methode: <a href="https://april-zhu.com/pocketcity">Pocket City</a>. Dit is geen uitgave van de gemeente Nieuwegein.</p>
+    <p>Voertuigen en bomen: bewerkt naar modellen van CARLA (CARLA-team, CC BY 4.0). Mensen en hun bewegingen: Microsoft Rocketbox (© 2020 Microsoft, MIT). Waren op de markt en in winkels: eigen modellen en scans uit de YCB Object and Model Set (CC BY 4.0) en Google Scanned Objects (Google Research, CC BY 4.0). Spelmechanieken mede geïnspireerd op open-source projecten: Sketchbook / SketchbookAI, Fable_GTA, pmndrs/racing-game, Yuka, gta7, OpenCity en donmutti/city. Techniek: WebGPU, three.js en meshoptimizer (MIT), lettertypen Overpass en Caveat Brush (SIL OFL) en letters op puien uit lettertypen van Google Fonts (SIL OFL en Apache 2.0). Methode: <a href="https://april-zhu.com/pocketcity">Pocket City</a>. Dit is geen uitgave van de gemeente Nieuwegein.</p>
   </div>
 </section>
 <script type="module" src="js/main.js"></script>

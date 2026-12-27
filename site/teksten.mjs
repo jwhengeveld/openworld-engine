@@ -93,6 +93,14 @@ export const nl = {
       boom: [['LEES MIJ.txt', 'eerst lezen'], ['Start (Windows).cmd', 'dubbelklikken'], ['Start (Mac).command', 'dubbelklikken'], ['start-linux.sh', 'openen'], ['server', 'geeft het spel door aan je browser'], ['spel', 'alle bestanden']],
       let: 'Je computer kan bij het eerste keer openen waarschuwen, omdat het bestand van internet komt. In LEES MIJ.txt staat wat je dan doet.',
     },
+    desktop: {
+      titel: 'Desktop-app (Windows & Mac)',
+      tekst: 'Installeer Nieuwegein als zelfstandige app met volledige GPU/CPU-versnelling (WebGPU, Metal/Vulkan, multi-core tegelladers) en automatische updates.',
+      mac: 'Download voor Mac (.dmg)',
+      win: 'Download voor Windows (.exe)',
+      url: 'https://github.com/jwhengeveld/Nieuwegein/releases/latest',
+      let: 'De desktop-app kiest automatisch hogere beeldkwaliteit (incl. Ultra) en controleert bij het opstarten stil op nieuwe versies.',
+    },
   },
 
   voet: {
@@ -195,6 +203,14 @@ export const en = {
       inhoud: 'What is inside',
       boom: [['LEES MIJ.txt', 'read me, also in English'], ['Start (Windows).cmd', 'double-click'], ['Start (Mac).command', 'double-click'], ['start-linux.sh', 'open'], ['server', 'passes the game to your browser'], ['spel', 'all the files']],
       let: 'Your computer may show a warning the first time, because the file comes from the internet. LEES MIJ.txt tells you what to do then.',
+    },
+    desktop: {
+      titel: 'Desktop app (Windows & Mac)',
+      tekst: 'Install Nieuwegein as a standalone app with native GPU/CPU acceleration (WebGPU, Metal/Vulkan, multi-core tile workers) and automatic updates.',
+      mac: 'Download for Mac (.dmg)',
+      win: 'Download for Windows (.exe)',
+      url: 'https://github.com/jwhengeveld/Nieuwegein/releases/latest',
+      let: 'The desktop app unlocks higher graphics presets (including Ultra) and silently checks for updates on launch.',
     },
   },
 
