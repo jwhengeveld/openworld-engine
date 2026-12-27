@@ -19,7 +19,7 @@ let pm; export const propMat = () => pm ||= patch(new T.MeshStandardMaterial({ v
 export class Scatter {
   constructor(scene, geo, items = [], { R = 220, cap = 400, mat, shadow = true, kleur = false, step = 9 } = {}) { this.R = R; this.cap = cap; this.step = step * (.8 + Math.random() * .4); this.c = new Map(); this.x = this.z = 1e9; this.mesh = new Veel(geo, mat || propMat(), cap, { kleur }); this.mesh.castShadow = shadow; if (items.BYTES_PER_ELEMENT) for (let i = 0; i < items.length; i += 5) this.add(Array.from(items.subarray(i, i + 5))); else for (const q of items) this.add(q); scene.add(this.mesh); (G.scatters ||= []).push(this); }
   k(x, z) { return (Math.floor(x / 50) + 100) * 1000 + Math.floor(z / 50) + 100; }
-  add(q) { const k = this.k(q[0], q[2]), l = this.c.get(k); if (l) l.push(q); else this.c.set(k, [q]); this.x = 1e9; return q; }
+  add(q) { const k = this.k(q[0], q[2]), l = this.c.get(k); if (l) l.push(q); else this.c.set(k, [q]); this.x = 1e9; G.nieuwDing?.(q, this); return q; }
   /** een ding ergens anders neerzetten */ verzet(q, x, y, z, h) { const l = this.c.get(this.k(q[0], q[2])), i = l ? l.indexOf(q) : -1; if (i >= 0) l.splice(i, 1); q[0] = x; q[1] = y; q[2] = z; q[3] = h; q.uit = 0; return this.add(q); }
   /** alles in een tegel weghalen */ wis(t) { for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) this.c.delete(this.k(t.ix * 250 + i * 50 + 25, -(t.iy + 1) * 250 + j * 50 + 25)); this.x = 1e9; }
   near(x, z, r, f) { for (let i = Math.floor((x - r) / 50); i <= Math.floor((x + r) / 50); i++) for (let j = Math.floor((z - r) / 50); j <= Math.floor((z + r) / 50); j++) for (const q of this.c.get((i + 100) * 1000 + j + 100) || []) { const d = Math.hypot(q[0] - x, q[2] - z); if (d < r) f(q, d); } }

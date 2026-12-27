@@ -138,6 +138,15 @@ function ruimOp(it) {
   });
 }
 
+/** paal, bord of lantaarn tijdelijk weghalen zonder puin; geeft terug hoe hij weer terugkomt */
+export function haalWeg(o) {
+  const b = o.breek; poles.del(o); if (!b || o.kapot) return () => poles.add(o);
+  const uit = b.item?.uit, l3 = b.licht?.[3], bew = b.soort === 'bord' && b.geo?.index && b.ixN > 0 ? b.geo.index.array.slice(b.ix0, b.ix0 + b.ixN) : null;
+  const vers = () => { if (b.sc) b.sc.x = 1e9; if (b.soort === 'naam') G.bordVuil = 1; if (b.licht) G.lampVuil = 1; if (bew) b.geo.index.needsUpdate = true; };
+  if (b.item) b.item.uit = 1; if (bew) b.geo.index.array.fill(0, b.ix0, b.ix0 + b.ixN); if (b.licht) b.licht[3] = 1; vers();
+  return () => { if (b.item) b.item.uit = uit; if (bew) b.geo.index.array.set(bew, b.ix0); if (b.licht) b.licht[3] = l3; vers(); poles.add(o); };
+}
+
 /** sla een breekbare paal, lantaarn of verkeersbord om */
 export function slaOm(o, vx, vz, carX = o.x, carZ = o.z, doorSpeler = true) {
   if (!scene || !o || o.kapot || !o.breek) return false;
