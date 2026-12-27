@@ -1,5 +1,5 @@
 // Compacte modellen (NGM, gemaakt met tools/modellen) uitpakken tot geometrie en texturen.
-import * as T from 'three'; import { G, bin, image } from './core.js';
+import * as T from 'three'; import { G, bin, image, eenmalig } from './core.js';
 function dec(u, o, n, k, bits, A, st = k) { // verschilcodering, zigzag en byte-vlakken
   const w = bits / 8; for (let c = 0; c < k; c++) { let a = 0; const p = o + c * n * w; if (w === 1) for (let i = 0; i < n; i++) { const z = u[p + i]; a = a + ((z >>> 1) ^ -(z & 1)) & 255; A[i * st + c] = a; } else for (let i = 0, q = p + n; i < n; i++) { const z = u[p + i] | u[q + i] << 8; a = a + ((z >>> 1) ^ -(z & 1)) & 65535; A[i * st + c] = a; } } return A; }
 /** één bestand: { h: kop, m: { naam: BufferGeometry } } */
@@ -13,7 +13,7 @@ export function unpack(buf) {
   return { h, m };
 }
 export const cv = (im, w, h) => { const c = new OffscreenCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, w, h); im.close?.(); return g.getImageData(0, 0, w, h).data; };
-export const dt = (D, w, h, srgb, aniso) => { const t = new T.DataTexture(D, w, h, T.RGBAFormat); t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t; };
+export const dt = (D, w, h, srgb, aniso) => { const t = new T.DataTexture(D, w, h, T.RGBAFormat); t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return eenmalig(t); };
 /** drie beelden (kleur, normaal+ruw, metaal+masker) worden twee texturen: C = kleur+masker, N = normaal.xy, ruw, metaal */
 export async function maps(url, size) { const S = Math.min(size, G.qn === 'laag' ? 512 : 4096), an = G.aniso || 8; const [c, n, m] = await Promise.all(['c', 'n', 'm'].map(k => image(`tex/${url}_${k}.webp`))); const C = cv(c, S, S), N = cv(n, S, S), M = cv(m, S, S); for (let i = 0; i < C.length; i += 4) { C[i + 3] = M[i + 1]; N[i + 3] = M[i]; } return { C: dt(new Uint8Array(C.buffer), S, S, true, an), N: dt(new Uint8Array(N.buffer), S, S, false, an) }; }
 export const px = (r, g, b, a, s) => dt(new Uint8Array([r, g, b, a]), 1, 1, s, 1);

@@ -125,7 +125,7 @@ export function kop(src, env, { U = {}, vary = new Map(), frag = false } = {}) {
 }
 /** uniform van een {value}-object dat van buitenaf wordt bijgewerkt */
 export function uniform(u, t) { const x = u.value; if (x?.isTexture || x === null || x === undefined) { const k = x?.isCubeTexture || t === 'samplerCube' ? (x ? S.cubeTexture(x) : S.cubeTexture()) : S.texture(x || leegTex); koppel(u, k); return k; } const k = (x.isColor ? S.uniform(x) : S.uniform(x, t)).setGroup(S.renderGroup); koppel(u, k); return k; }
-function koppel(u, k) { Object.defineProperty(u, 'value', { get: () => k.value, set: v => { if (v !== null && v !== undefined) k.value = v; }, configurable: true, enumerable: true }); }
+function koppel(u, k) { Object.defineProperty(u, 'value', { get: () => k.value, set: v => { if (v !== null && v !== undefined) { if (v.isTexture && v !== k.value && !u.stil) globalThis.NGV.e++; /* stil: wordt alleen in de nabewerking gelezen */ k.value = v; } }, configurable: true, enumerable: true }); }
 const leegTex = new T.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); leegTex.needsUpdate = true;
 /** opdrachten (een haakje van patch) uitvoeren in de huidige Fn */
 export const voer = (src, env) => { if (src) doe(lees(src, 'opdrachten'), env); };

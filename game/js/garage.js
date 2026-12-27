@@ -122,7 +122,7 @@ function bouwParkeergarage(sc) {
     const w = x1 - x0, d = z1 - z0;
     if (w < .1 || d < .1) return;
     b.col([.20, .21, .23]).mat(.88, 0).at((x0 + x1) / 2, Y_CEIL + .12, (z0 + z1) / 2).box(w, .24, d);
-    b.col([.32, .32, .31]).mat(.82, 0).at((x0 + x1) / 2, Y_MARKT - .06, (z0 + z1) / 2).box(w, .12, d);
+    b.col([.32, .32, .31]).mat(.82, 0).at((x0 + x1) / 2, Y_CEIL + .27, (z0 + z1) / 2).box(w, .06, d); // blijft onder het plein en de winkelvloer (2,75 m): op gelijke hoogte schemert het beton door de tegels heen
   };
   const h0 = L2X - 1.4, h1 = L2X + 1.4, k0 = L2Z - 1.4, k1 = L2Z + 1.4;
   ceilSlab(GX0, GX1, GZ0, k0);

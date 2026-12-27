@@ -22739,6 +22739,46 @@ class CanvasTarget extends EventDispatcher {
 
 const _vector4$1 = /*@__PURE__*/ new Vector4();
 
+// NG-aanpassing (zie docs/PRESTATIES.md)
+let _ngZ = 0;
+
+/**
+ * Ligt dit voorwerp buiten beeld, of is het kleiner dan ongeveer een beeldpunt? Dan hoeft het niet getekend.
+ * object.detail: grootste losse onderdeel in meters, voor een mesh met veel kleine dingen verspreid over een groot vak (borden, paaltjes).
+ */
+function buitenBeeld( object, camera, frustum, vp, renderer ) {
+
+	const geometry = object.geometry;
+	if ( geometry.boundingSphere === null ) geometry.computeBoundingSphere();
+
+	const c = geometry.boundingSphere.center, e = object.matrixWorld.elements;
+	const x = e[ 0 ] * c.x + e[ 4 ] * c.y + e[ 8 ] * c.z + e[ 12 ], y = e[ 1 ] * c.x + e[ 5 ] * c.y + e[ 9 ] * c.z + e[ 13 ], z = e[ 2 ] * c.x + e[ 6 ] * c.y + e[ 10 ] * c.z + e[ 14 ];
+	const m = vp.elements;
+
+	if ( object.frustumCulled === true ) {
+
+		const r = geometry.boundingSphere.radius * Math.sqrt( Math.max( e[ 0 ] * e[ 0 ] + e[ 1 ] * e[ 1 ] + e[ 2 ] * e[ 2 ], e[ 4 ] * e[ 4 ] + e[ 5 ] * e[ 5 ] + e[ 6 ] * e[ 6 ], e[ 8 ] * e[ 8 ] + e[ 9 ] * e[ 9 ] + e[ 10 ] * e[ 10 ] ) );
+		const V = frustum.planes;
+
+		for ( let i = 0; i < 6; i ++ ) { const n = V[ i ].normal; if ( n.x * x + n.y * y + n.z * z + V[ i ].constant < - r ) return true; }
+
+		if ( globalThis.NGV.klein > 0 ) {
+
+			const P = camera.projectionMatrix.elements, w = camera.matrixWorld.elements, rt = renderer._renderTarget;
+			const maat = object.detail > 0 ? object.detail * .6 : 2 * r; // .6: een los onderdeel mag pas weg onder 1,7 beeldpunt
+			let px = maat * Math.abs( P[ 5 ] ) * ( rt !== null ? rt.height : globalThis.NGV.hoog ) * .5;
+			if ( camera.isPerspectiveCamera === true ) { const dx = x - w[ 12 ], dy = y - w[ 13 ], dz = z - w[ 14 ]; px /= Math.max( .1, Math.sqrt( dx * dx + dy * dy + dz * dz ) - r ); }
+			if ( px < globalThis.NGV.klein ) return true;
+
+		}
+
+	}
+
+	_ngZ = ( m[ 2 ] * x + m[ 6 ] * y + m[ 10 ] * z + m[ 14 ] ) / ( m[ 3 ] * x + m[ 7 ] * y + m[ 11 ] * z + m[ 15 ] );
+	return false;
+
+}
+
 /**
  * Decides which objects of a scene are rendered and how they are submitted to the render list.
  * The default implementation performs frustum culling and pushes every renderable object as a
@@ -22961,11 +23001,18 @@ class StandardDrawingPipeline {
 
 			} else if ( object.isMesh || object.isLine || object.isPoints ) {
 
-				if ( this.isCulled( object, camera ) === false ) {
+				// NG-aanpassing: buiten beeld en te klein in een keer bepalen, zie buitenBeeld()
+				const snel = object.isMesh === true && object.isInstancedMesh !== true && camera.isArrayCamera !== true && this._bundleDepth === 0;
+
+				if ( snel ? buitenBeeld( object, camera, this._frustum, this._projScreenMatrix, renderer ) === false : this.isCulled( object, camera ) === false ) {
 
 					const { geometry, material } = object;
 
-					if ( renderer.sortObjects === true ) {
+					if ( snel ) {
+
+						_vector4$1.z = _ngZ;
+
+					} else if ( renderer.sortObjects === true ) {
 
 						if ( geometry.boundingSphere === null ) geometry.computeBoundingSphere();
 
@@ -48580,7 +48627,9 @@ class WebGPUBindingUtils {
 
 		const updateRanges = binding.updateRanges;
 
-		if ( updateRanges.length === 0 ) {
+		// NG-aanpassing: een klein blok in een keer schrijven is veel goedkoper dan elke losse waarde apart
+
+		if ( updateRanges.length === 0 || array.byteLength <= 4096 ) {
 
 			device.queue.writeBuffer(
 				buffer,

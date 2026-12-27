@@ -27981,8 +27981,20 @@ class NodeMaterialObserver {
 	 */
 	needsRefresh( renderObject, nodeFrame ) {
 
-		if ( this.hasNode || this.hasAnimation || this.hasDynamicInstancing( renderObject.object ) || this.firstInitialization( renderObject ) || this.needsVelocity( nodeFrame.renderer ) )
-			return RenderObjectRefreshType.FULL;
+		if ( this.hasNode || this.hasAnimation || this.hasDynamicInstancing( renderObject.object ) || this.firstInitialization( renderObject ) || this.needsVelocity( nodeFrame.renderer ) ) {
+
+			// NG-aanpassing (Nieuwegein, zie docs/PRESTATIES.md): three.js ververst voorwerpen met knoopmaterialen bij elke tekenpas helemaal.
+			// Wat stilstaat en niet veranderde slaat dat hier over; alleen de gedeelde waarden (tijd, camera, licht) gaan dan nog mee.
+			// De camerastand van het vorige beeld hoort bij geen enkel voorwerp: een keer per tekenbeurt bijwerken, ook als het eerste voorwerp stilstaat.
+			if ( NGV.beurt !== nodeFrame.renderId && this.needsVelocity( nodeFrame.renderer ) ) { NGV.beurt = nodeFrame.renderId; NGV.cam.frameId = nodeFrame.frameId; NGV.cam.camera = renderObject.camera; NGV.cam.object = renderObject.object; velocity.update( NGV.cam ); }
+
+			if ( rustig( renderObject ) === false ) { this.renderId = nodeFrame.renderId; return RenderObjectRefreshType.FULL; }
+
+			if ( this.renderId !== nodeFrame.renderId ) { this.renderId = nodeFrame.renderId; return RenderObjectRefreshType.SHARED; }
+
+			return RenderObjectRefreshType.NONE;
+
+		}
 
 		const { renderId } = nodeFrame;
 
@@ -28041,6 +28053,39 @@ class NodeMaterialObserver {
 		return refreshType;
 
 	}
+
+}
+
+// NG-aanpassing: hoort bij needsRefresh hierboven. NGV.e ophogen (G.ververs) dwingt alles een keer tot volledig verversen, bv. als een gedeelde textuur is omgewisseld.
+const NGV = globalThis.NGV ||= { e: 0, uit: false, klein: 1, hoog: 900, beurt: - 1, cam: { frameId: 0, camera: null, object: null } };
+
+/** staat dit voorwerp stil en is er niets aan veranderd sinds de vorige volledige verversing? */
+function rustig( ro ) {
+
+	const o = ro.object, m = ro.material;
+	if ( NGV.uit || m.transparent === true || o.isQuadMesh === true || o.isInstancedMesh === true || m.isMeshStandardNodeMaterial !== true && m.isShadowPassMaterial !== true ) return false;
+
+	const w = o.matrixWorld.elements;
+	let d = ro.ng, gelijk = true;
+
+	if ( d === undefined ) { d = ro.ng = { e: - 1, n: ro.id & 15, v: - 1, w: new Float64Array( 16 ), rust: 0 }; gelijk = false; }
+
+	const q = d.w;
+	if ( q[ 12 ] !== w[ 12 ] || q[ 14 ] !== w[ 14 ] || q[ 13 ] !== w[ 13 ] || q[ 0 ] !== w[ 0 ] || q[ 2 ] !== w[ 2 ] || q[ 5 ] !== w[ 5 ] || q[ 1 ] !== w[ 1 ] || q[ 4 ] !== w[ 4 ] || q[ 6 ] !== w[ 6 ] || q[ 8 ] !== w[ 8 ] || q[ 9 ] !== w[ 9 ] || q[ 10 ] !== w[ 10 ] ) { q.set( w ); gelijk = false; }
+
+	// som van de versies van alle buffers: verandert zodra er iets opnieuw geupload moet worden
+	const L = ro.getAttributes(), ix = ro.geometry.index;
+	let v = m.version + ( ix !== null ? ix.version : 0 );
+	for ( let i = 0; i < L.length; i ++ ) { const a = L[ i ]; v += a.isInterleavedBufferAttribute === true ? a.data.version : a.version; }
+	if ( v !== d.v ) { d.v = v; gelijk = false; }
+
+	const omgewisseld = d.e !== NGV.e; // een keer volledig is dan genoeg
+	d.e = NGV.e;
+
+	// na een verandering nog twee keer volledig (de bewegingsvector kijkt een beeld terug), en verder om de 16 keer, verspreid
+	if ( gelijk === false ) d.rust = 2; else if ( d.rust > 0 ) { d.rust --; gelijk = false; }
+
+	return ( ++ d.n & 15 ) !== 0 && gelijk && omgewisseld === false;
 
 }
 

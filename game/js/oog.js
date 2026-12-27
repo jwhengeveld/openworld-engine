@@ -2,7 +2,7 @@
 // Naar een idee uit OpenWorld (MIT, post/exposure.ts), met eigen code. G.oog = 0 zet het uit.
 import * as T from 'three'; import * as S from 'three/tsl'; import { G } from './staat.js'; import { glsl } from './mat.js';
 const mk = () => new T.RenderTarget(1, 1, { type: T.HalfFloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: false, generateMipmaps: false });
-let voor, na, quad, E, t0 = 0, nr = 0; const tK = { value: null }, tV = { value: null }, m = { value: new T.Vector4(1, 1, 0, 1) }, g = { value: new T.Vector4(0, 0, 0, 0) };
+let voor, na, quad, E, t0 = 0, nr = 0; const tK = { value: null }, tV = { value: null, stil: true }, m = { value: new T.Vector4(1, 1, 0, 1) }, g = { value: new T.Vector4(0, 0, 0, 0) };
 /** grenswaarden: gewenste helderheid (stops), hoe sterk het oog meegaat, en hoeveel stops omlaag en omhoog, overdag en 's nachts */
 export const OOG = { dag: [-2.5, .45, -.35, .5], nacht: [-4.3, .35, -.5, .35] }; /* gemeten: plein overdag -2,6, hal van Cityplaza -2,0, plein om 21 uur -4,1, onverlichte weg -5,0 */
 /** knoop met de belichtingsfactor voor het eindbeeld */
