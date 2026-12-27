@@ -16,6 +16,7 @@ BUILD		:= build
 SOURCES		:= source
 DATA		:= data
 INCLUDES	:= include
+ROMFS		:= romfs
 
 APP_TITLE	:= Nieuwegein 3D
 APP_AUTHOR	:= Jan Willem Hengeveld
@@ -40,7 +41,7 @@ export OUTPUT	:= $(CURDIR)/$(TARGET)
 export TOPDIR	:= $(CURDIR)
 export VPATH	:= $(foreach dir,$(SOURCES),$(CURDIR)/$(dir))
 export DEPSDIR	:= $(CURDIR)/$(BUILD)
-export NROFLAGS	:= --icon=$(TOPDIR)/icon.jpg --nacp=$(OUTPUT).nacp
+export NROFLAGS	:= --icon=$(TOPDIR)/icon.jpg --nacp=$(OUTPUT).nacp --romfsdir=$(TOPDIR)/$(ROMFS)
 
 CFILES		:= $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
 export LD	:= $(CXX)
@@ -50,7 +51,7 @@ export INCLUDE	:= $(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) \
 				   -I$(CURDIR)/$(BUILD)
 export LIBPATHS	:= $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
 
-.PHONY: $(BUILD) clean all
+.PHONY: $(BUILD) clean all nsp-kit
 
 all: $(BUILD)
 
@@ -58,9 +59,19 @@ $(BUILD):
 	@[ -d $@ ] || mkdir -p $@
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
+nsp-kit: all
+	@rm -rf $(TOPDIR)/nsp_staging
+	@mkdir -p $(TOPDIR)/nsp_staging/exefs $(TOPDIR)/nsp_staging/romfs $(TOPDIR)/nsp_staging/control
+	@elf2nso $(OUTPUT).elf $(TOPDIR)/nsp_staging/exefs/main
+	@npdmtool $(TOPDIR)/application.json $(TOPDIR)/nsp_staging/exefs/main.npdm
+	@cp $(OUTPUT).nacp $(TOPDIR)/nsp_staging/control/control.nacp
+	@cp $(TOPDIR)/icon.jpg $(TOPDIR)/nsp_staging/control/icon_AmericanEnglish.dat
+	@cp -r $(TOPDIR)/$(ROMFS)/. $(TOPDIR)/nsp_staging/romfs/
+	@echo "NSP staging kit ready in $(TOPDIR)/nsp_staging/"
+
 clean:
 	@echo clean ...
-	@rm -fr $(BUILD) $(TARGET).nro $(TARGET).nacp $(TARGET).elf
+	@rm -fr $(BUILD) $(TARGET).nro $(TARGET).nacp $(TARGET).elf $(TOPDIR)/nsp_staging
 
 else
 

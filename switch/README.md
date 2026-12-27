@@ -1,35 +1,45 @@
-# Nieuwegein 3D — Offline Nintendo Switch Homebrew (`.nro`)
+# Nieuwegein 3D — Offline Nintendo Switch (`.nsp` Kit + `.nro`)
 
-Volledig zelfstandig, **100% offline** Nintendo Switch homebrew-spel met:
-- **Echte Nieuwegein 3D-stad** (Cityplaza, Noordstedeweg, Vreeswijk, Merwedekanaal, gebouwen en water — direct ingebakken in de `.nro`, geen internet of losse bestanden nodig!).
-- **Locked 60 FPS** via hardware-versnelde **`EGL` + `GLESv2`** op de Tegra X1 GPU (`GL_STATIC_DRAW` voor de stad, dynamische batch-VBO voor karts/items/HUD, minimale draw calls).
+100% **offline** Nintendo Switch homebrew-versie met:
+- **Echte Nieuwegein RomFS-wereld (`nieuwegein_world.bin`)**:
+  - **2.800 echte straten** uit `net.bin` met **echte Street View-wegdek-kleuren** (`straatkleur.png`).
+  - **1.600 echte gebouwen** uit de Nieuwegein `kaart`-grid (Cityplaza, Stadshuis, Batau, Vreeswijk, Galecop) met **echte Street View-gevelkleuren** (`gevelkleur.png`).
+  - **500 echte watervlakken** (Merwedekanaal, Doorslag, Park Oudegein) en **600 echte bomen**.
+- **Locked 60 FPS op Tegra X1 GPU**:
+  - Spatial **`4×4` chunk VBO-grid (16 `GL_STATIC_DRAW` VBO's)** — elk scherm rendert alleen de dichtbijzijnde stadsblokken (`< 520 m`).
+  - Dynamische batch-VBO voor **multi-part 3D-karts** (chassis, cabine, achterspoiler, 4 wielen, koplampen, remlichten, politiezwaailicht), `?`-itemblokken, boostpads, schilden, bananen, live **minimap** en **5×7 bitmap HUD**.
+- **Ingebouwde offline synth-audio** (`libnx` `audout`, 48 kHz stereo PCM): motorgeluid op snelheid, turbo-boost, pickup-bel en botsing.
 - **1–4 spelers lokale splitscreen** met Handheld, Pro Controller, dubbele Joy-Con of tot **4 losse zijwaartse Joy-Cons**.
-- **Nieuwegein Kart GP** (5 circuits: Cityplaza, Vreeswijk Sluis, Park Oudegein, Galecop Neon, Lekdijk Rainbow), `?`-itemblokken, boostpads, drift mini-turbo & 6 power-ups (**Paddo, Banaan, Groen Schild, Rood Schild, Superster, Bliksem**).
-- **Vrij Rondrijden** en **Politie Achtervolging**.
+- **Modi**: **Nieuwegein Kart GP** (5 banen, 6 power-ups, drift mini-turbo), **Vrij Rondrijden**, **Politie Jacht**.
 
-## Installeren op een offline Nintendo Switch (SD-kaart)
+---
 
-1. Kopieer `nieuwegein.nro` naar je SD-kaart in:
+## Optie 1 — Direct als `.nro` (zonder `prod.keys`)
+
+1. Kopieer `nieuwegein.nro` (nu mét volledige ingebakken **RomFS**!) naar:
    ```text
    sdmc:/switch/nieuwegein/nieuwegein.nro
    ```
-2. Stop de SD-kaart in je Nintendo Switch en start de **Homebrew Launcher (hbmenu)**.
-3. Kies **Nieuwegein 3D** — draait ook in **Vliegtuigmodus / emuMMC / 90DNS**.
+2. Start via **Homebrew Launcher (hbmenu)** (houd bij voorkeur `R` ingedrukt bij een bestaand spel voor **Title Takeover** met volledig geheugen).
 
-## Besturing (Joy-Con / Pro Controller / Handheld)
+## Optie 2 — Echt als game-tegel op je thuisscherm (`.nsp`)
+
+Een `.nsp` moet versleuteld zijn met **jouw eigen `prod.keys`** (van je eigen Switch gedumpt met Lockpick_RCM). Die sleutels mogen wettelijk niet worden meegeleverd.
+
+1. Download **`nieuwegein-switch-nsp-kit.zip`** van GitHub Release `switch-latest` en pak uit.
+2. Zorg dat `hacbrewpack` in je `PATH` staat.
+3. Draai:
+   - **macOS / Linux**: `./build_nsp.sh /pad/naar/prod.keys`
+   - **Windows**: `build_nsp.bat C:\pad\naar\prod.keys`
+4. Installeer de aangemaakte `out_nsp/nieuwegein.nsp` via **DBI**, **Awoo** of **Goldleaf** — het spel verschijnt direct als losse game-tegel met icoon op je Switch-thuisscherm en werkt volledig offline!
+
+## Besturing
 
 | Actie | Knop |
 |---|---|
-| Sturen | Linker stick of D-pad |
+| Sturen | Linker stick / D-pad |
 | Gas / Rem | `ZR` / `ZL` of `A` / `B` |
 | Drift (mini-turbo) | `R` / `SR` |
-| Power-up gebruiken | `L` / `SL` / `X` / `Y` |
+| Power-up | `L` / `SL` / `X` / `Y` |
 | Menu (modus, baan, 1P–4P) | `+` |
-| Terug naar hbmenu | `-` |
-
-## Zelf bouwen met Docker (`devkitpro/devkita64`)
-
-```bash
-python3 tools/export_map.py
-docker run --rm --platform linux/amd64 -v "$PWD:/src" -w /src devkitpro/devkita64 make
-```
+| Sluiten | `-` |
