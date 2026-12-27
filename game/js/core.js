@@ -4,16 +4,19 @@ export * from './staat.js'; import { eenmalig } from './geheugen.js'; export { e
 
 // ---- laden met echte voortgang
 const prog = { got: 0, total: 61.2e6 }; export const klaarMetLaden = () => { G.geladen = prog.got; prog.got = -1e12; }; export let onProgress = () => {}; export const setProgress = f => onProgress = f;
-async function haal(url) {
+/** wat er straks nodig is alvast ophalen, zodat het laden niet telkens op het volgende bestand hoeft te wachten: de volgorde blijft, met een paar tegelijk */
+const VOOR = new Map(); let lopend = 0; const rij = [], volgende = () => { while (lopend < 8 && rij.length) { const u = rij.shift(); if (VOOR.get(u) !== 0) continue; lopend++; const p = haal(u, 'low'); p.catch(() => {}).finally(() => { lopend--; volgende(); }); VOOR.set(u, p); } };
+export function vooruit(urls) { if (window.PAK) return; for (const u of urls) if (!VOOR.has(u)) { VOOR.set(u, 0); rij.push(u); } volgende(); }
+async function haal(url, priority = 'auto') {
   const isBin = url.endsWith('.bin');
   if (isBin) { const hit = await cacheGet(url); if (hit) { G.cacheHits = (G.cacheHits || 0) + 1; prog.got += hit.byteLength; if (prog.got > 0) onProgress(Math.min(.98, prog.got / prog.total)); return hit; } }
-  const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
+  const r = await fetch(url, { priority }); if (!r.ok) throw new Error(url + ' ' + r.status);
   const rd = r.body.getReader(), parts = []; let n = 0;
   for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; prog.got += value.length; if (prog.got > 0) onProgress(Math.min(.98, prog.got / prog.total)); }
   const o = new Uint8Array(n); let q = 0; for (const p of parts) { o.set(p, q); q += p.length; } if (isBin) cachePut(url, o); return o;
 }
 const pakken = {}; /** pakketten loslaten zodra het spel draait, dat scheelt geheugen */ export const losPak = () => { for (const k in pakken) delete pakken[k]; };
-export async function bytes(url) { const p = window.PAK?.[url]; if (!p) return haal(url); const u = await (pakken[p[0]] ||= haal('pak/' + p[0] + '.bin')); return u.slice(p[1], p[1] + p[2]); }
+export async function bytes(url) { const p = window.PAK?.[url]; if (!p) { const v = VOOR.get(url); VOOR.delete(url); return v ? v.catch(() => haal(url)) : haal(url); } const u = await (pakken[p[0]] ||= haal('pak/' + p[0] + '.bin')); return u.slice(p[1], p[1] + p[2]); }
 export async function bin(name) { return uitpak(await bytes('data/' + name + '.bin')); }
 /** los databestand ophalen en uitpakken */ export const uitpakUrl = name => bin(name);
 export const pak = async name => new Pak(await bin(name));

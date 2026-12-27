@@ -48,7 +48,11 @@ async function bouw() {
   const OFFLINE = existsSync(join(SITE, 'sw.js')), kopregels = `<link rel="icon" href="../icoon.svg" type="image/svg+xml">\n<link rel="apple-touch-icon" href="../icoon-180.png">\n<meta name="theme-color" content="#0b3f9e">\n${OFFLINE ? '<link rel="manifest" href="manifest.webmanifest">\n' : ''}<link rel="canonical" href="${BASIS}/spel/">\n`;
   // op de site krijgt het beginscherm van het spel een link terug naar de startpagina; in de zip niet
   const terug = `<a id="naar-start" href="../" style="position:fixed;z-index:5;top:max(14px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));display:none;align-items:center;min-height:44px;padding:0 16px;border-radius:6px;background:rgba(6,28,72,.86);color:#fff;font-weight:700;text-decoration:none">Over dit spel en de maker</a>\n<style>body.start #naar-start{display:flex!important}</style>\n`;
-  const metSite = h => h.replace(/<\/head>/i, () => kopregels + '</head>').replace(/(<body[^>]*>)/i, (_, b) => b + '\n' + terug);
+  // alle onderdelen van het spel meteen aankondigen: anders ontdekt de browser ze pas laag voor laag, met elke keer een ronde over het net
+  const JS = new Map(spel.filter(s => s.pad.endsWith('.js')).map(s => [s.pad, s.data.toString()])), kaart = JSON.parse(/<script type="importmap">([\s\S]*?)<\/script>/.exec(spel.find(s => s.pad === 'index.html').data.toString())[1]).imports, delen = new Set();
+  const volg = p => { if (delen.has(p) || !JS.has(p)) return; delen.add(p); for (const [, n] of JS.get(p).matchAll(/(?:^|[\n;}\s])(?:import|export)\s*(?:[\w$*{][^'"()]*?from\s*)?['"]([^'"]+)['"]/g)) { if (n.startsWith('.')) volg(posix.join(posix.dirname(p), n)); else { const k = Object.keys(kaart).filter(k => n === k || k.endsWith('/') && n.startsWith(k)).sort((a, b) => b.length - a.length)[0]; if (k) volg(posix.normalize(kaart[k] + n.slice(k.length))); } } };
+  volg('js/main.js'); const vooraf = [...delen].map(p => `<link rel="modulepreload" href="${p}">\n`).join('') + '<link rel="preload" as="fetch" crossorigin href="data/world.json">\n';
+  const metSite = h => h.replace(/<\/head>/i, () => kopregels + vooraf + '</head>').replace(/(<body[^>]*>)/i, (_, b) => b + '\n' + terug);
   await samen([...new Set(spel.map(s => posix.dirname(s.pad)))], d => mkdir(join(UIT, 'spel', d), { recursive: true }));
   await samen(spel, s => writeFile(join(UIT, 'spel', s.pad), s.pad === 'index.html' ? metSite(s.data.toString()) : s.data), 16);
 
