@@ -1,9 +1,6 @@
 name: Desktop Release (Windows & macOS)
 
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
 
 permissions:

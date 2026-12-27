@@ -395,6 +395,7 @@ function ontplofVat(v) {
     if (pl.mode === 'walk') { pl.vy = Math.max(pl.vy, 5.5); pl.air = .25; }
   }
   if (dp < 60) {
+    G.shake?.(dp < 15 ? .85 : .45);
     G.heatUp?.(1, 'Explosie!');
     postNieuws('Knallen gemeld in Nieuwegein! Hulpdiensten rukken uit.');
   }
