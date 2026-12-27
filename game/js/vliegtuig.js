@@ -1,305 +1,128 @@
-// Vliegen boven Nieuwegein: 3 vliegtuigen (Sport, F-35 Straaljager, Dubbeldekker), Sky Ring pijl, cockpitview & rook.
+// Vliegen boven de stad: drie toestellen, een baan van ringen op tijd, starten en landen.
+// Het gevoel van de assen komt uit tailfin (MIT, © 2026 Felix Yang), de meekantelende camera en het vliegen naar een
+// richtpunt uit slop-singapore (MIT, © 2026 Mr.doob) en OpenSkyFlight (MIT, © jeanjerome).
 import * as T from 'three';
-import { G, rand, ground, clamp, lerp } from './core.js';
+import { G, rand, ground, clamp, lerp, rayWalls } from './core.js';
 import { pl } from './player.js';
 import { input } from './input.js';
 import { sfx } from './audio.js';
 import { puff, sparks } from './fx.js';
 import { addMoney } from './game.js';
 import { ui } from './ui.js';
+import { toestel, beweeg } from './toestel.js';
+import { Linten } from './lint.js';
+import { triggerExplosion } from './combat.js';
 
+/** min/kruis/max/turbo in m/s; rol en neus: [grootste hoek, draaisnelheid, versnelling] in graden; bocht: hoeveel scherper dan echt */
 export const PLANE_TYPES = {
-  sport: { id: 'sport', naam: 'Sport', cruise: 38, max: 54, turbo: 76, turn: 1.18 },
-  jet: { id: 'jet', naam: 'F-35 Jet', cruise: 62, max: 88, turbo: 118, turn: 1.48 },
-  biplane: { id: 'biplane', naam: 'Dubbeldekker', cruise: 30, max: 44, turbo: 62, turn: 1.55 },
+  sport: { id: 'sport', naam: 'Sportvliegtuig', min: 20, kruis: 40, max: 56, turbo: 74, rol: [58, 100, 420], neus: [34, 48, 190], bocht: 2.1, ver: 11.5, hoog: 2.7, trek: .55 },
+  jet: { id: 'jet', naam: 'Straaljager', min: 34, kruis: 70, max: 104, turbo: 168, rol: [74, 165, 760], neus: [52, 62, 260], bocht: 2.5, ver: 17.5, hoog: 3.9, trek: .8 },
+  biplane: { id: 'biplane', naam: 'Dubbeldekker', min: 15, kruis: 30, max: 42, turbo: 54, rol: [54, 88, 340], neus: [32, 46, 180], bocht: 1.9, ver: 10.5, hoog: 2.6, trek: .5 },
 };
+const GR = Math.PI / 180, hoekV = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
-export const plane = {
-  x: 20, y: 64, z: 120,
-  h: Math.PI / 2, pitch: 0.02, roll: 0,
-  speed: 38, propAng: 0,
-};
-
-export const planeState = {
-  active: false,
-  type: 'sport',
-  ringsHit: 0,
-  ringsTotal: 12,
-  smoke: true,
-  alt: 64,
-  speedKmh: 137,
-  headingDeg: 0,
-  pitchDeg: 0,
-  rollDeg: 0,
-};
-
-const RING_COORDS = [
-  [0, 58, -40], [-20, 62, -260], [-180, 68, -720], [-480, 74, -1450],
-  [220, 78, -2150], [920, 72, -1350], [1250, 66, -320], [1050, 62, 540],
-  [480, 58, 1280], [360, 56, 2080], [-380, 64, 1520], [-460, 60, 420],
-];
-
-let scene = null, rootGrp = null, propGrp = null, arrowMesh = null, camSnap = false;
-const models = {}, rings = [], burnerCones = [];
-
-function makeSport() {
-  const g = new T.Group();
-  const white = new T.MeshStandardMaterial({ color: 0xf4f6f9, roughness: 0.28, metalness: 0.15 });
-  const blue = new T.MeshStandardMaterial({ color: 0x0b3f9e, roughness: 0.3, metalness: 0.2 });
-  const orange = new T.MeshStandardMaterial({ color: 0xff6200, roughness: 0.28, metalness: 0.15 });
-  const dark = new T.MeshStandardMaterial({ color: 0x1e242c, roughness: 0.5, metalness: 0.6 });
-  const glass = new T.MeshStandardMaterial({ color: 0x152538, roughness: 0.08, metalness: 0.85, transparent: true, opacity: 0.78 });
-  const fuse = new T.Mesh(new T.BoxGeometry(5.6, 1.05, 1.12), white);
-  const tailBoom = new T.Mesh(new T.BoxGeometry(3.2, 0.72, 0.68), white); tailBoom.position.set(-3.9, 0.16, 0);
-  const nose = new T.Mesh(new T.BoxGeometry(1.15, 0.92, 0.98), orange); nose.position.set(3.25, -0.02, 0);
-  const stripe = new T.Mesh(new T.BoxGeometry(8.8, 0.20, 1.16), blue); stripe.position.set(-0.6, -0.14, 0);
-  const canopy = new T.Mesh(new T.BoxGeometry(2.3, 0.72, 0.92), glass); canopy.position.set(0.55, 0.72, 0);
-  const wing = new T.Mesh(new T.BoxGeometry(1.75, 0.16, 10.8), white); wing.position.set(0.45, 0.12, 0);
-  const tipL = new T.Mesh(new T.BoxGeometry(1.15, 0.55, 0.14), orange); tipL.position.set(0.25, 0.36, -5.4);
-  const tipR = new T.Mesh(new T.BoxGeometry(1.15, 0.55, 0.14), orange); tipR.position.set(0.25, 0.36, 5.4);
-  const vTail = new T.Mesh(new T.BoxGeometry(1.55, 1.95, 0.15), blue); vTail.position.set(-4.85, 1.05, 0);
-  const hTail = new T.Mesh(new T.BoxGeometry(1.1, 0.12, 3.6), white); hTail.position.set(-4.75, 0.38, 0);
-  const pg = new T.Group(); pg.position.set(3.92, -0.02, 0);
-  pg.add(new T.Mesh(new T.SphereGeometry(0.2, 8, 6), dark), new T.Mesh(new T.BoxGeometry(0.06, 2.35, 0.22), dark));
-  g.userData.prop = pg;
-  g.add(fuse, tailBoom, nose, stripe, canopy, wing, tipL, tipR, vTail, hTail, pg);
-  return g;
-}
-
-function makeJet() {
-  const g = new T.Group();
-  const hull = new T.MeshStandardMaterial({ color: 0x3b424d, roughness: 0.32, metalness: 0.65 });
-  const dark = new T.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.4, metalness: 0.75 });
-  const glass = new T.MeshStandardMaterial({ color: 0xd4a020, roughness: 0.06, metalness: 0.9, transparent: true, opacity: 0.78 });
-  const glow = new T.MeshBasicMaterial({ color: 0x33aaff, transparent: true, opacity: 0.85 });
-
-  const body = new T.Mesh(new T.BoxGeometry(8.2, 1.05, 1.85), hull);
-  const nose = new T.Mesh(new T.ConeGeometry(0.85, 3.4, 8).rotateZ(-Math.PI / 2), dark); nose.position.set(5.75, -0.05, 0);
-  const canopy = new T.Mesh(new T.BoxGeometry(2.8, 0.68, 1.0), glass); canopy.position.set(2.2, 0.72, 0);
-  // Deltavleugels & dubbele gekantelde staartvinnen
-  const wing = new T.Mesh(new T.BoxGeometry(3.8, 0.14, 10.6), hull); wing.position.set(-0.6, 0.05, 0);
-  const tailL = new T.Mesh(new T.BoxGeometry(2.1, 1.85, 0.14), hull); tailL.position.set(-3.4, 1.05, -1.05); tailL.rotation.x = -0.35;
-  const tailR = new T.Mesh(new T.BoxGeometry(2.1, 1.85, 0.14), hull); tailR.position.set(-3.4, 1.05, 1.05); tailR.rotation.x = 0.35;
-  const hTail = new T.Mesh(new T.BoxGeometry(1.8, 0.12, 4.8), hull); hTail.position.set(-3.8, 0.1, 0);
-  // Afterburner nozzles + flames
-  const noz = new T.Mesh(new T.CylinderGeometry(0.45, 0.55, 0.9, 10).rotateZ(Math.PI / 2), dark); noz.position.set(-4.35, 0, 0);
-  const flame = new T.Mesh(new T.ConeGeometry(0.42, 3.2, 8).rotateZ(Math.PI / 2), glow); flame.position.set(-6.2, 0, 0);
-  burnerCones.push(flame);
-  g.add(body, nose, canopy, wing, tailL, tailR, hTail, noz, flame);
-  return g;
-}
-
-function makeBiplane() {
-  const g = new T.Group();
-  const red = new T.MeshStandardMaterial({ color: 0xcc1f1a, roughness: 0.32, metalness: 0.15 });
-  const cream = new T.MeshStandardMaterial({ color: 0xf4ecd6, roughness: 0.45 });
-  const dark = new T.MeshStandardMaterial({ color: 0x222226, roughness: 0.5, metalness: 0.6 });
-  const fuse = new T.Mesh(new T.BoxGeometry(5.2, 1.1, 1.05), red);
-  const nose = new T.Mesh(new T.CylinderGeometry(0.55, 0.52, 0.7, 10).rotateZ(Math.PI / 2), cream); nose.position.set(2.85, 0, 0);
-  const wLow = new T.Mesh(new T.BoxGeometry(1.45, 0.14, 9.2), red); wLow.position.set(0.7, -0.2, 0);
-  const wTop = new T.Mesh(new T.BoxGeometry(1.45, 0.14, 9.6), red); wTop.position.set(0.85, 1.45, 0);
-  for (const s of [-2.4, 2.4]) {
-    const st = new T.Mesh(new T.BoxGeometry(0.1, 1.65, 0.1), cream); st.position.set(0.8, 0.62, s); g.add(st);
+/** een stuuras: een tik geeft een kleine correctie, vasthouden de volle uitslag, loslaten brengt hem vanzelf terug */
+class As {
+  constructor() { this.hoek = this.snel = this.vast = this.kant = 0; }
+  nul(h = 0) { this.hoek = h; this.snel = this.vast = this.kant = 0; }
+  stap(dt, as, [groot, rate, acc], { doel = null, rust = 0, terug = .8 } = {}) {
+    const R = rate * GR, A = acc * GR, M = groot * GR, n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
+    for (let i = 0; i < n; i++) {
+      const k = Math.sign(as); if (k !== this.kant) this.vast = 0; this.kant = k; let d = doel ?? rust, mr = doel === null ? R * terug : R;
+      if (as) { d = as * M; const t = Math.min(1, (this.vast + h / 2) / .32), gezag = .38 + .62 * t * t * (3 - 2 * t), herstel = clamp(-as * this.hoek / (8 * GR), 0, 1); mr = R * Math.max(gezag, herstel); this.vast += h; }
+      const wil = clamp((clamp(d, -M, M) - this.hoek) * 3.6, -mr, mr), p = this.snel; this.snel += clamp((wil - p) * (1 - Math.exp(-h / .06)), -A * h, A * h); this.hoek += (p + this.snel) / 2 * h;
+    }
+    return this.hoek;
   }
-  const vTail = new T.Mesh(new T.BoxGeometry(1.3, 1.5, 0.14), cream); vTail.position.set(-2.9, 0.8, 0);
-  const hTail = new T.Mesh(new T.BoxGeometry(1.0, 0.12, 3.2), red); hTail.position.set(-2.9, 0.25, 0);
-  const pg = new T.Group(); pg.position.set(3.26, 0, 0);
-  pg.add(new T.Mesh(new T.SphereGeometry(0.18, 8, 6), dark), new T.Mesh(new T.BoxGeometry(0.06, 2.4, 0.22), cream));
-  g.userData.prop = pg;
-  g.add(fuse, nose, wLow, wTop, vTail, hTail, pg);
-  return g;
 }
+const rol = new As(), neus = new As();
+export const plane = { x: 20, y: 64, z: 120, h: Math.PI / 2, pitch: 0, roll: 0, speed: 38, gas: .55, vy: 0, grond: false, neer: 0 };
+export const planeState = { active: false, type: 'sport', ringsHit: 0, ringsTotal: 12, smoke: true, alt: 64, speedKmh: 137, headingDeg: 0, tijd: 0, best: 0, klaar: 0, overtrek: false, laag: 0 };
 
-export function buildPlane(sc) {
-  scene = sc;
-  rootGrp = new T.Group();
-  rootGrp.visible = false;
-  models.sport = makeSport();
-  models.jet = makeJet();
-  models.biplane = makeBiplane();
-  Object.values(models).forEach(m => { m.visible = false; rootGrp.add(m); });
+/** de baan: van ring naar ring, in deze volgorde een ronde over de stad */
+const RINGEN = [[0, 58, -40], [-20, 62, -260], [-180, 68, -720], [-480, 74, -1450], [220, 78, -2150], [920, 72, -1350], [1250, 66, -320], [1050, 62, 540], [480, 58, 1280], [360, 56, 2080], [-380, 64, 1520], [-460, 60, 420]];
+const START = [70, 84, 520];
+let scene = null, grp = null, tuig = null, pijl = null, rook = null, damp = null, snap = true, toeren = 0, hulp = 0, stof = 0;
+const rings = [], Q = new T.Quaternion(), Qs = new T.Quaternion(), E = new T.Euler(), V = new T.Vector3(), W = new T.Vector3(), UP = new T.Vector3();
+const muis = { aan: false, h: 0, p: 0 };
+const record = () => { try { return +localStorage.getItem('ng-vlucht-' + planeState.type) || 0; } catch { return 0; } };
 
-  // Gouden 3D-pijl boven de neus die altijd naar de dichtstbijzijnde Sky Ring wijst
-  arrowMesh = new T.Mesh(
-    new T.ConeGeometry(0.55, 1.8, 6).rotateZ(-Math.PI / 2),
-    new T.MeshBasicMaterial({ color: 0xffd24a })
-  );
-  arrowMesh.position.set(0, 3.2, 0);
-  rootGrp.add(arrowMesh);
-  scene.add(rootGrp);
-
-  const ringGeo = new T.TorusGeometry(9.5, 0.62, 10, 28);
-  const ringMat = new T.MeshStandardMaterial({ color: 0xffd24a, emissive: 0xffa800, emissiveIntensity: 1.4, roughness: 0.2, metalness: 0.8 });
-  for (const [x, y, z] of RING_COORDS) {
-    const m = new T.Mesh(ringGeo, ringMat);
-    m.position.set(x, y, z);
-    m.visible = false;
-    scene.add(m);
-    rings.push({ x, y, z, mesh: m, hit: false });
-  }
-  G.planeStep = planeStep;
-  G.planeCam = planeCam;
+export function buildPlane(sc) { scene = sc; G.planeStep = planeStep; G.planeCam = planeCam; }
+function opbouwen() {
+  if (grp) return; grp = new T.Group(); grp.visible = false; scene.add(grp);
+  pijl = new T.Mesh(new T.ConeGeometry(.34, 1.25, 4).rotateZ(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffc917, fog: false })); pijl.visible = false; scene.add(pijl);
+  const vorm = new T.TorusGeometry(10, .42, 10, 48), rand_ = new T.TorusGeometry(10.55, .16, 6, 48), wit = new T.MeshStandardMaterial({ color: 0xffffff, roughness: .4 });
+  RINGEN.forEach(([x, y, z], i) => { const a = i ? RINGEN[i - 1] : [START[0], START[1], START[2]], b = RINGEN[(i + 1) % RINGEN.length], m = new T.Group(), kl = new T.MeshStandardMaterial({ color: 0xff7a1a, emissive: 0xff5a00, emissiveIntensity: 1, roughness: .35 }); m.add(new T.Mesh(vorm, kl), new T.Mesh(rand_, wit)); m.position.set(x, y, z); const p = Math.hypot(x - a[0], z - a[2]) || 1, q = Math.hypot(b[0] - x, b[2] - z) || 1; m.rotation.y = Math.atan2((x - a[0]) / p + (b[0] - x) / q, (z - a[2]) / p + (b[2] - z) / q); m.visible = false; scene.add(m); rings.push({ x, y, z, mesh: m, kl }); });
+  rook = new Linten(scene, [[.75, .02, .03], [.95, .95, .95], [.02, .09, .5]], { n: 110, stap: .09, breedte: t => .32 + Math.sqrt(t) * 1.05, dekking: .8 }); damp = new Linten(scene, [[1, 1, 1], [1, 1, 1]], { n: 40, stap: .045, breedte: t => .06 + t * .3, dekking: .5, wind: [0, 0, 0] });
 }
-
 export function setPlaneType(type = 'sport') {
-  if (!PLANE_TYPES[type]) type = 'sport';
-  planeState.type = type;
-  for (const [k, m] of Object.entries(models)) m.visible = k === type;
-  propGrp = models[type]?.userData?.prop || null;
-  if (planeState.active) ui.toast(`Vliegtuig: ${PLANE_TYPES[type].naam}`, 'ptype');
+  if (!PLANE_TYPES[type]) type = 'sport'; opbouwen(); planeState.type = type; if (tuig) grp.remove(tuig); tuig = toestel(type, G.q?.tex === 'laag' || G.mobile ? 1024 : 2048); grp.add(tuig); planeState.best = record(); snap = true;
+  if (planeState.active) { const t = PLANE_TYPES[type]; plane.speed = clamp(plane.speed, t.min, t.max); if (planeState.ringsHit) opnieuw(); }
 }
-
+function opnieuw() { planeState.ringsHit = 0; planeState.tijd = 0; planeState.klaar = 0; toonRingen(); }
+function toonRingen() { rings.forEach((r, i) => { const d = i - planeState.ringsHit; r.mesh.visible = planeState.active && d >= 0 && d < 4; r.kl.emissiveIntensity = d === 0 ? 1.5 : .25; r.kl.color.setHex(d === 0 ? 0xff7a1a : 0xc9ced6); r.kl.emissive.setHex(d === 0 ? 0xff5a00 : 0x30363f); }); }
+function zet(x, y, z, h, v) { Object.assign(plane, { x, y, z, h, speed: v, vy: 0, grond: false, neer: 0 }); rol.nul(); neus.nul(); muis.aan = false; pl.yaw = pl.pitch = 0; snap = true; rook?.wis(); damp?.wis(); }
 export function startPlane(type = planeState.type) {
-  planeState.active = true;
-  planeState.ringsHit = 0;
-  planeState.smoke = true;
-  setPlaneType(type);
-  for (const r of rings) { r.hit = false; r.mesh.visible = true; }
-  Object.assign(plane, { x: 20, y: 66, z: 120, h: Math.PI / 2, pitch: 0.0, roll: 0.0, speed: PLANE_TYPES[type].cruise });
-  Object.assign(pl, { mode: 'plane', x: plane.x, y: plane.y, z: plane.z, h: plane.h, v: plane.speed, show: false, fp: false, nitro: 1, nitroOn: false });
-  if (rootGrp) rootGrp.visible = true;
-  camSnap = true;
-  ui.toast('Vlieg door de gouden ringen. Met de pijltjes klim en duik je', 'plane');
+  opbouwen(); planeState.active = true; planeState.smoke = true; plane.gas = .55; setPlaneType(type); const [x, y, z] = START; zet(x, y, z, Math.atan2(-(RINGEN[0][2] - z), RINGEN[0][0] - x), PLANE_TYPES[type].kruis); opnieuw();
+  Object.assign(pl, { mode: 'plane', x, y, z, h: plane.h, v: plane.speed, show: false, fp: false, nitro: 1, nitroOn: false }); grp.visible = true; ui.toast('Vlieg door de oranje ringen, zo snel als je kunt', 'plane');
 }
-
 export function stopPlane() {
-  planeState.active = false;
-  if (rootGrp) rootGrp.visible = false;
-  for (const r of rings) r.mesh.visible = false;
+  if (!planeState.active && pl.mode !== 'plane') return; planeState.active = false; if (grp) grp.visible = pijl.visible = false; rook?.wis(); damp?.wis(); for (const r of rings) r.mesh.visible = false;
   if (pl.mode === 'plane') { pl.mode = 'walk'; pl.show = true; pl.fp = false; pl.y = ground(pl.x, pl.z, 2.5).h; pl.vy = pl.v = pl.vx = pl.vz = 0; }
 }
+export function togglePlaneSmoke() { if (!planeState.active) return; planeState.smoke = !planeState.smoke; ui.toast(planeState.smoke ? 'Rook aan' : 'Rook uit', 'psmoke'); }
 
-export function togglePlaneSmoke() {
-  if (!planeState.active) return;
-  planeState.smoke = !planeState.smoke;
-  ui.toast(planeState.smoke ? 'Airshow-rook AAN' : 'Airshow-rook UIT', 'psmoke');
+function crash(reden) {
+  if (plane.neer > 0) return; plane.neer = 2.6; grp.visible = false; pijl.visible = false; triggerExplosion(plane.x, plane.y, plane.z, 12, 1); rook.wis(); ui.toast(reden, 'crash');
+}
+function terug() { // na een klap: iets terug, hoog genoeg, neus naar de volgende ring
+  const r = RINGEN[planeState.ringsHit % RINGEN.length], h = Math.atan2(-(r[2] - plane.z), r[0] - plane.x); let x = plane.x, z = plane.z; if (Math.hypot(r[0] - x, r[2] - z) < 160) { x -= Math.cos(h) * 160; z += Math.sin(h) * 160; } zet(x, Math.max(95, ground(x, z, 5).h + 80), z, h, PLANE_TYPES[planeState.type].kruis); grp.visible = true;
 }
 
-let smokeT = 0;
 export function planeStep(dt) {
-  if (!planeState.active) return;
-  const spec = PLANE_TYPES[planeState.type] || PLANE_TYPES.sport;
-  const boost = !!input.run;
-  pl.nitroOn = boost;
-  const targetSpd = boost ? spec.turbo : input.y > 0 ? spec.max : input.y < 0 ? spec.cruise * 0.65 : spec.cruise;
-  plane.speed = lerp(plane.speed, targetSpd, 1 - Math.exp(-dt * 2.4));
-
-  const targetRoll = -input.x * 0.95;
-  plane.roll = lerp(plane.roll, targetRoll, 1 - Math.exp(-dt * 4.4));
-  plane.h += -Math.sin(plane.roll) * spec.turn * dt;
-
-  let pitchIn = input.pitchKey || 0;
-  if (!pitchIn && Math.abs(pl.pitch) > 0.04) pitchIn = clamp(-pl.pitch * 0.9, -1, 1);
-  plane.pitch = lerp(plane.pitch, pitchIn * 0.68, 1 - Math.exp(-dt * 3.0));
-
-  const cp = Math.cos(plane.pitch), sp = Math.sin(plane.pitch);
-  const co = Math.cos(plane.h), si = -Math.sin(plane.h);
-  plane.x += co * cp * plane.speed * dt;
-  plane.z += si * cp * plane.speed * dt;
-  plane.y += sp * plane.speed * dt;
-
-  if (rand(plane.x, plane.z) < -360) {
-    const ang = Math.atan2(plane.z, -plane.x);
-    plane.h += clamp(Math.atan2(Math.sin(ang - plane.h), Math.cos(ang - plane.h)), -1, 1) * dt * 1.8;
-  }
-  const gh = ground(plane.x, plane.z, plane.y + 5).h;
-  if (plane.y < gh + 3.5) {
-    plane.y = gh + 3.5;
-    plane.pitch = Math.max(plane.pitch, 0.22);
-    sparks(plane.x, plane.y - 1.2, plane.z, 3);
-  }
-  plane.y = Math.min(plane.y, 280);
-
-  planeState.alt = Math.round(plane.y - Math.max(0, gh));
-  planeState.speedKmh = Math.round(plane.speed * 3.6); G.vlucht = { v: plane.speed * 3.6, hoogte: planeState.alt, koers: planeState.headingDeg };
-  planeState.headingDeg = Math.round(((90 - plane.h * 180 / Math.PI) % 360 + 360) % 360);
-  planeState.pitchDeg = Math.round(plane.pitch * 180 / Math.PI);
-  planeState.rollDeg = Math.round(plane.roll * 180 / Math.PI);
-
+  if (!planeState.active) return; const t = PLANE_TYPES[planeState.type], I = input.vlieg;
+  if (plane.neer > 0) { plane.neer -= dt; if (plane.neer <= 0) terug(); pl.v = 0; return; }
+  // gashendel blijft staan waar je hem laat
+  plane.gas = clamp(plane.gas + I.gas * dt * .65, 0, 1); const boost = !!input.run; pl.nitroOn = boost; const wil = boost ? t.turbo : plane.gas < .55 ? lerp(t.min * 1.12, t.kruis, plane.gas / .55) : lerp(t.kruis, t.max, (plane.gas - .55) / .45);
+  // muis verplaatst een richtpunt; het toestel vliegt er zelf netjes heen. Toetsen gaan altijd voor
+  const mx = pl.yaw, my = pl.pitch; pl.yaw = pl.pitch = 0; const stuur = I.x || I.neus;
+  if (mx || my) { if (!muis.aan) { muis.aan = true; muis.h = plane.h; muis.p = plane.pitch; } muis.h = plane.h + clamp(hoekV(plane.h, muis.h) + mx * 1.5, -1.15, 1.15); muis.p = clamp(muis.p + my * 1.3, -t.neus[0] * GR * .95, t.neus[0] * GR * .95); } if (stuur) muis.aan = false;
+  const G_ = plane.grond, dr = muis.aan ? clamp(-hoekV(plane.h, muis.h) * 2.1, -t.rol[0] * GR, t.rol[0] * GR) : null, dn = muis.aan ? muis.p : null;
+  if (G_) rol.stap(dt, 0, t.rol); else rol.stap(dt, I.x, t.rol, { doel: dr }); const inv = G.set.inv ? -1 : 1, vlucht = clamp((plane.speed - t.min * .8) / (t.min * .5), 0, 1); neus.stap(dt, G_ && vlucht < .5 ? 0 : I.neus * inv, t.neus, { doel: dn, rust: G_ ? 0 : -(1 - vlucht) * .5 }); if (G_) neus.hoek = clamp(neus.hoek, 0, .3);
+  plane.roll = rol.hoek; plane.pitch = neus.hoek;
+  // snelheid: klimmen kost vaart, duiken levert vaart op
+  const zw = G_ ? 0 : 9.81 * Math.sin(plane.pitch) * t.trek; plane.speed += ((wil - plane.speed) * (boost ? 1.1 : .62) - zw) * dt; if (G_) { if (plane.gas < .06 && !boost) plane.speed = Math.max(0, plane.speed - 14 * dt); else plane.speed = Math.max(plane.speed, 0); if (I.gas < 0) plane.speed = Math.max(0, plane.speed - 16 * dt); } else plane.speed = clamp(plane.speed, t.min * .7, t.turbo * 1.15);
+  planeState.overtrek = !G_ && plane.speed < t.min * .95;
+  // bocht: hoe schuiner, hoe scherper
+  plane.h -= G_ ? I.x * clamp(plane.speed / 8, 0, 1) * .9 / (1 + plane.speed / 18) * dt : 9.81 * Math.tan(clamp(plane.roll, -1.25, 1.25)) * t.bocht / Math.max(22, plane.speed) * dt;
+  if (rand(plane.x, plane.z) < -360 && !G_) { const a = Math.atan2(plane.z, -plane.x); plane.h += clamp(hoekV(plane.h, a), -1, 1) * dt * 1.8; if (hulp <= 0) { hulp = 8; ui.toast('Hier houdt de kaart op. Je draait vanzelf terug', 'rand'); } } hulp -= dt;
+  const cpi = Math.cos(plane.pitch), co = Math.cos(plane.h), si = -Math.sin(plane.h), zak = G_ ? 0 : (1 - vlucht) * 7, ox = plane.x, oy = plane.y, oz = plane.z; plane.vy = Math.sin(plane.pitch) * plane.speed - zak; plane.x += co * cpi * plane.speed * dt; plane.z += si * cpi * plane.speed * dt; plane.y = Math.min(420, plane.y + plane.vy * dt);
+  const u = tuig.userData, gh = ground(plane.x, plane.z, plane.y + 3).h, laagste = gh + u.onder;
+  if (plane.y <= laagste) { if (!G_) { if (plane.vy < -7.5 || Math.abs(plane.roll) > .5 || plane.pitch < -.32) return crash('Te hard neergekomen. Trek de neus op tijd op'); plane.grond = true; sfx.landing?.(clamp(-plane.vy / 7, .3, 1)); G.shake?.(.35); sparks(plane.x, gh + .1, plane.z, 6); if (plane.speed > 12) ui.toast('Geland. Gas dicht om te stoppen, gas open en neus omhoog om weer op te stijgen', 'land'); } plane.y = laagste; neus.hoek = Math.max(0, neus.hoek); } else if (G_ && plane.y > laagste + .5) plane.grond = false; else if (G_ && plane.pitch < .03) plane.y = lerp(plane.y, laagste, 1 - Math.exp(-dt * 12));
+  if (rayWalls(ox, oy, oz, plane.x + co * 2.4, plane.y, plane.z + si * 2.4) < 1) return crash('Dat was een gebouw. Je krijgt een nieuw toestel');
+  planeState.alt = Math.max(0, Math.round(plane.y - u.onder - Math.max(0, gh))); planeState.speedKmh = Math.round(plane.speed * 3.6); planeState.headingDeg = Math.round(((90 - plane.h / GR) % 360 + 360) % 360); G.vlucht = { v: plane.speed * 3.6, hoogte: planeState.alt, koers: planeState.headingDeg, rol: plane.roll, neus: plane.pitch, gas: plane.gas, soort: planeState.type, boost, overtrek: planeState.overtrek, top: t.turbo * 3.6 * 1.1, richt: muis.aan ? [muis.h, muis.p] : null };
   Object.assign(pl, { x: plane.x, y: plane.y, z: plane.z, h: plane.h, v: plane.speed, vx: co * plane.speed, vz: si * plane.speed });
-  if (rootGrp) {
-    rootGrp.visible = true;
-    rootGrp.position.set(plane.x, plane.y, plane.z);
-    rootGrp.rotation.set(plane.roll, plane.h, plane.pitch, 'YXZ');
-  }
-  if (propGrp) {
-    plane.propAng += dt * (28 + plane.speed * 0.8);
-    propGrp.rotation.x = plane.propAng;
-  }
-  for (const fc of burnerCones) {
-    fc.scale.y = boost ? 1.8 + Math.random() * 0.45 : 0.75 + Math.random() * 0.15;
-  }
-
-  // Richtingpijl naar dichtstbijzijnde Sky Ring
-  let nearR = null, nearD = 1e9;
-  for (const r of rings) {
-    if (r.hit) continue;
-    const d = Math.hypot(r.x - plane.x, r.z - plane.z);
-    if (d < nearD) { nearD = d; nearR = r; }
-  }
-  if (arrowMesh && nearR) {
-    arrowMesh.visible = !pl.fp;
-    const targetH = Math.atan2(-(nearR.z - plane.z), nearR.x - plane.x);
-    arrowMesh.rotation.set(0, targetH - plane.h, 0);
-  }
-
-  smokeT -= dt;
-  if (smokeT <= 0 && (planeState.smoke || boost)) {
-    smokeT = 0.04;
-    if (planeState.smoke) {
-      const col = (G.frame % 3 === 0) ? [0.95, 0.36, 0.04] : (G.frame % 3 === 1) ? [0.95, 0.96, 0.98] : [0.06, 0.32, 0.95];
-      puff(0, plane.x - co * 5.8, plane.y, plane.z - si * 5.8, 0, 0.2, 0, 0.95, 2.2, col, 0.45);
-    }
-    if (boost) {
-      for (const side of [-5.2, 5.2]) {
-        puff(0, plane.x - si * side, plane.y + 0.1, plane.z + co * side, 0, 0, 0, 0.32, 1.0, [0.95, 0.97, 1.0], 0.35);
-      }
-    }
-  }
-
-  for (const r of rings) {
-    if (r.hit) continue;
-    r.mesh.rotation.y += dt * 0.9;
-    if (Math.hypot(plane.x - r.x, plane.y - r.y, plane.z - r.z) < 12.2) {
-      r.hit = true;
-      r.mesh.visible = false;
-      planeState.ringsHit++;
-      addMoney(25);
-      sfx.ring?.();
-      sparks(r.x, r.y, r.z, 26);
-      if (planeState.ringsHit >= planeState.ringsTotal) {
-        addMoney(250);
-        sfx.win?.();
-        ui.toast('Alle twaalf ringen gehaald. € 250 erbij, ze hangen er weer opnieuw', 'ringwin');
-        planeState.ringsHit = 0;
-        for (const q of rings) { q.hit = false; q.mesh.visible = true; }
-      } else {
-        ui.toast(`Ring ${planeState.ringsHit} van ${planeState.ringsTotal}. € 25 erbij`, 'ring');
-      }
-    }
-  }
+  grp.visible = true; grp.position.set(plane.x, plane.y, plane.z); grp.rotation.set(plane.roll, plane.h, plane.pitch, 'YZX'); grp.updateMatrixWorld(true);
+  toeren += dt * (G_ && plane.gas < .05 ? 14 : 31 + plane.speed * .2); if (u.ruit) u.ruit.visible = !pl.fp; beweeg(tuig, { rol: clamp(I.x + (dr === null ? 0 : (dr - plane.roll) * 1.5), -1, 1), neus: clamp(I.neus * inv + (dn === null ? 0 : (dn - plane.pitch) * 2), -1, 1), gas: plane.gas, boost, toeren, t: G.time });
+  // rook uit de staart en damp van de tippen bij een scherpe bocht
+  const oog = G.eye, uit = u.uitlaat; rook.stapVoort(dt, oog, (i, o) => o.set(uit[0], uit[1], uit[2] + (i - 1) * .5).applyMatrix4(grp.matrixWorld), planeState.smoke && !G_ ? 1 : 0); damp.stapVoort(dt, oog, (i, o) => o.set(...u.tippen[i]).applyMatrix4(grp.matrixWorld), G_ ? 0 : clamp((1 / Math.cos(Math.min(1.35, Math.abs(plane.roll))) - 1.45) * .9, 0, 1) * clamp(plane.speed / t.kruis - .6, 0, 1));
+  // laag vliegen blaast stof en blad op
+  stof -= dt; if (!G_ && planeState.alt < 9 && stof <= 0 && plane.speed > 20) { stof = .06; puff(0, plane.x - co * 4 + Math.random() * 3, gh + .3, plane.z - si * 4 + Math.random() * 3, co * 4, 1.4, si * 4, .8, 1.1, [.62, .56, .46], .3); }
+  ringen(dt);
+}
+function ringen(dt) {
+  const r = rings[planeState.ringsHit]; if (planeState.klaar > 0) { planeState.klaar -= dt; pijl.visible = false; if (planeState.klaar <= 0) opnieuw(); return; } if (!r) return; if (planeState.ringsHit) planeState.tijd += dt; r.mesh.scale.setScalar(1 + Math.sin(G.time * 5) * .025);
+  const dx = r.x - plane.x, dy = r.y - plane.y, dz = r.z - plane.z, d = Math.hypot(dx, dy, dz); pijl.visible = !pl.fp && d > 45; if (pijl.visible) { pijl.position.set(plane.x, plane.y + 2.9, plane.z); pijl.rotation.set(0, Math.atan2(-dz, dx), Math.atan2(dy, Math.hypot(dx, dz)), 'YZX'); }
+  if (d > 11.5) return; planeState.ringsHit++; addMoney(25); sfx.ring?.(); sparks(r.x, r.y, r.z, 26); if (planeState.ringsHit < rings.length) return toonRingen();
+  toonRingen(); addMoney(250); sfx.win?.(); const s = planeState.tijd, oud = planeState.best, f = v => `${v / 60 | 0}:${String(Math.floor(v % 60)).padStart(2, '0')}`; if (!oud || s < oud) { planeState.best = s; try { localStorage.setItem('ng-vlucht-' + planeState.type, s.toFixed(1)); } catch {} } planeState.klaar = 7; G.big?.(!oud || s < oud ? 'Nieuw record' : 'Rondje klaar', `${f(s)} met het ${PLANE_TYPES[planeState.type].naam.toLowerCase()}${oud ? `, je record was ${f(oud)}` : ''}. € 250 erbij`, 'race');
 }
 
 export function planeCam(dt, cam, setFov) {
-  const co = Math.cos(plane.h), si = -Math.sin(plane.h);
-  if (pl.fp) {
-    if (rootGrp) rootGrp.visible = true;
-    cam.position.set(plane.x + co * 1.4, plane.y + 0.95, plane.z + si * 1.4);
-    cam.lookAt(plane.x + co * 45, plane.y + plane.pitch * 35, plane.z + si * 45);
-    setFov(cam, 72 + (pl.nitroOn ? 10 : 0), dt);
-    return;
-  }
-  const back = (planeState.type === 'jet' ? 19.5 : 16.5) + (pl.nitroOn ? 3.5 : 0);
-  const k = camSnap ? 1 : 1 - Math.exp(-dt * 6);
-  camSnap = false;
-  cam.position.x = lerp(cam.position.x, plane.x - co * back, k);
-  cam.position.y = lerp(cam.position.y, plane.y + 5.2 - plane.pitch * 6.0, k);
-  cam.position.z = lerp(cam.position.z, plane.z - si * back, k);
-  cam.lookAt(plane.x + co * 18, plane.y + plane.pitch * 8, plane.z + si * 18);
-  setFov(cam, 62 + clamp((plane.speed - 35) * 0.4, 0, 20) + (pl.nitroOn ? 6 : 0), dt);
+  const t = PLANE_TYPES[planeState.type], u = tuig?.userData; if (!u) return; Q.setFromEuler(E.set(plane.roll, plane.h, plane.pitch, 'YZX')); if (snap) Qs.copy(Q); else Qs.slerp(Q, 1 - Math.exp(-dt * 3.4)); snap = false;
+  if (plane.neer > 0) { W.set(plane.x, plane.y, plane.z); cam.up.set(0, 1, 0); cam.position.y = Math.max(cam.position.y + dt * 3, W.y + 4); cam.lookAt(W); setFov(cam, 60, dt); return; }
+  if (pl.fp) { cam.up.copy(UP.set(0, 1, 0).applyQuaternion(Q)); cam.position.copy(V.set(...u.oog).applyQuaternion(Q)).add(grp.position); cam.lookAt(V.set(60, u.oog[1] - 2.2, 0).applyQuaternion(Q).add(grp.position)); cam.up.set(0, 1, 0); setFov(cam, 74 + (pl.nitroOn ? 8 : 0), dt); return; }
+  // van achteren: de camera komt iets later mee en de horizon kantelt voor de helft
+  const extra = clamp(plane.speed / t.kruis - 1, 0, 2) * 2.2, k = pl.nitroOn ? Math.sin(G.time * 47) * .018 : 0; V.set(-(t.ver + extra), t.hoog, 0).applyQuaternion(Qs).add(grp.position); V.y = Math.max(V.y, ground(V.x, V.z, V.y + 2).h + .9); cam.position.copy(V); W.set(16, 1.4 + k, 0).applyQuaternion(Qs).add(grp.position); cam.up.copy(UP.set(0, 1, 0).applyQuaternion(Qs).lerp(V.set(0, 1, 0), .58).normalize()); cam.lookAt(W); cam.up.set(0, 1, 0);
+  setFov(cam, 58 + clamp((plane.speed / t.kruis - .8) * 15, 0, 15) + (pl.nitroOn ? 6 : 0), dt);
 }
-
-export function planeMarkers() {
-  if (!planeState.active) return [];
-  return rings.filter(r => !r.hit).map(r => ({ x: r.x, z: r.z, r: 7.5, c: '#ffd24a', s: '#7a4f00', tx: '◯' }));
-}
+export function planeMarkers() { if (!planeState.active) return []; return rings.slice(planeState.ringsHit).map((r, i) => ({ x: r.x, z: r.z, r: i ? 5 : 8, c: i ? '#fff' : '#ff7a1a', s: '#7a3a00', tx: String(planeState.ringsHit + i + 1) })); }

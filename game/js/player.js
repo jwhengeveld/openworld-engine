@@ -45,7 +45,7 @@ const carCircles = (c, f) => { const L = TYPES[c.type].L, co = Math.cos(c.h), si
 function edge() { const n = rand(pl.x, pl.z) < 0 && terug(pl); if (n) { const vn = pl.vx * n.x + pl.vz * n.z; if (vn > 0) { pl.vx -= vn * n.x; pl.vz -= vn * n.z; pl.v *= .9; } ui.toast(pl.x < -1400 && pl.z > -900 ? 'Hier begint de rest van IJsselstein. Dat is een ander spel' : pl.z < -1800 ? 'Hier houdt Nieuwegein op. Daarachter ligt Utrecht, en daar is parkeren pas echt een spel' : pl.x > 1500 ? 'Hier houdt Nieuwegein op. Daarachter ligt Houten, dat vindt niemand zonder fiets' : 'Hier houdt Nieuwegein op. Daarachter is het vast ook gezellig', 'rand'); } }
 export function nearThing() { // wat kan ik hier doen?
   if (inside.on) { const [a, b] = toL(pl.x, pl.z), S = inside.S; if (b < 1.5 && Math.abs(a) < 1.6) return { t: 'buiten', txt: 'Naar buiten' }; if (inside.till && Math.hypot(a - inside.till[0], b - inside.till[1]) < 1.7) return { t: 'koop', txt: buy.label(S) }; return null; }
-  if (pl.mode === 'tram') return tramThing(); if (pl.mode === 'drone') return null; if (pl.mode === 'car' && ['race', 'kart', 'sloop', 'split'].includes(G.gameMode)) return null; if (pl.mode !== 'walk') return Math.abs(pl.v) < 6 ? { t: 'uit', txt: pl.mode === 'car' ? 'Uitstappen' : 'Afstappen', soft: true } : null;
+  if (pl.mode === 'tram') return tramThing(); if (pl.mode === 'drone' || pl.mode === 'plane') return null; if (pl.mode === 'car' && ['race', 'kart', 'sloop', 'split'].includes(G.gameMode)) return null; if (pl.mode !== 'walk') return Math.abs(pl.v) < 6 ? { t: 'uit', txt: pl.mode === 'car' ? 'Uitstappen' : 'Afstappen', soft: true } : null;
   { const q = tramThing() || liftThing(pl) || garageLiftThing(pl); if (q) return q; }
   for (const o of things) if (Math.hypot(o.x - pl.x, o.z - pl.z) < o.r && (!o.on || o.on())) return { t: 'ding', o, txt: o.txt() };
   { const S = nearShop(pl.x, pl.z, pl.y); if (S) return { t: 'winkel', o: S, txt: `${S.name} binnengaan` }; }
@@ -91,9 +91,9 @@ export function leave(quiet) {
   if (pl.mode === 'car') { const c = pl.car, w = 1.45, sx = Math.sin(c.h), sz = Math.cos(c.h); const p = try_(pl.x - sx * w, pl.z - sz * w) || try_(pl.x + sx * w, pl.z + sz * w) || { x: pl.x - sx * w, z: pl.z - sz * w }; c.driven = false; c.brake = false; c.vx = pl.vx; c.vz = pl.vz; c.v = 0; if (Math.hypot(pl.vx, pl.vz) > .5) bump(c, 0, 0, 0); pl.car = null; pl.x = p.x; pl.z = p.z; if (!quiet) sfx.door(); }
   else if (pl.mode === 'bike') { G.bikeScatter.verzet(pl.bi, pl.x, ground(pl.x, pl.z, pl.y + 1).h, pl.z, pl.h); const p = try_(pl.x - Math.sin(pl.h) * .7, pl.z - Math.cos(pl.h) * .7) || pl; pl.x = p.x; pl.z = p.z; }
   else if (pl.mode === 'tram') exitTram();
-  else if (pl.mode === 'drone') { pl.x = pl.px; pl.z = pl.pz; }
+  else if (pl.mode === 'drone') { pl.x = pl.px; pl.z = pl.pz; G.droneWeg?.(); }
   Object.assign(pl, { mode: 'walk', show: true, pose: 0, vx: 0, vz: 0, vy: 0, v: 0, lean: 0 }); pl.y = ground(pl.x, pl.z, pl.y + 1.2).h; pl.steer = 0; }
-export function toggleDrone() { if (inside.on || pl.lift) return; if (pl.mode === 'drone') { leave(true); return; } if (pl.mode === 'tram') return; if (pl.mode !== 'walk') leave(true); pl.mode = 'drone'; pl.px = pl.x; pl.pz = pl.z; pl.dx = cp.x; pl.dy = cp.y + 1; pl.dz = cp.z; ui.toast('Fotodrone: W/A/S/D vliegen, spatie omhoog, C omlaag, P stopt'); }
+export function toggleDrone() { if (inside.on || pl.lift || G.gameMode === 'drone') return; if (pl.mode === 'drone') { leave(true); return; } if (pl.mode === 'tram' || pl.mode === 'plane') return; if (pl.mode !== 'walk') leave(true); G.drone(cp.x, cp.y + 1, cp.z); ui.toast('Fotodrone. F maakt een foto, P haalt hem terug'); }
 
 /** wie een hele roltrap tegen de richting in loopt, heeft iets verdiend */ function roltrap(r, a, dt) { if (a > -.3) return; pl.tegen = (pl.tegen || 0) + Math.max(0, -a * .45 - Math.hypot(r[0], r[1])) * dt; if (pl.tegen > 6 && !pl.tegenD) { pl.tegenD = 1; G.ev?.('roltrap'); } }
 function walkStep(dt) { G.droog = inside.on || overdekt(pl.x, pl.z, pl.y + .5); if (pl.lift === 'g') { garageLiftStep(dt, pl); return; } if (pl.lift) { liftSpeler(dt, pl); return; }
@@ -188,7 +188,7 @@ export function updatePlayer(dt, cam) {
   if (G.kartActive && pl.mode === 'car') { pl.fp = false; pl.show = false; G.kartStap(dt); G.kartCam(dt, cam, setFov); camInit = false; spot.intensity = 0; return; }
   if (pl.mode === 'plane') { G.planeStep?.(dt); G.planeCam?.(dt, cam, setFov); spot.intensity = 0; return; }
   if (pl.mode === 'walk') walkStep(dt); else if (pl.mode === 'car') carStep(dt); else { pl.nitroOn = false; if (pl.mode === 'bike') bikeStep(dt); else if (pl.mode === 'tram') tramStep(dt); }
-  if (pl.mode === 'drone') { const s = Math.sin(pl.yaw), c = Math.cos(pl.yaw), v = (input.run ? 38 : 11) * dt, cp_ = Math.cos(pl.pitch); pl.dx += (-s * input.y * cp_ + c * input.x) * v; pl.dz += (-c * input.y * cp_ - s * input.x) * v; pl.dy += (Math.sin(pl.pitch) * input.y + (input.hb ? 1 : 0) - (input.down ? 1 : 0)) * v; if (rand(pl.dx, pl.dz) < -80) { const o = { x: pl.dx, z: pl.dz }; terug(o, -80); pl.dx = o.x; pl.dz = o.z; } pl.dy = clamp(pl.dy, ground(pl.dx, pl.dz).h + .6, 420); cam.position.set(pl.dx, pl.dy, pl.dz); cam.rotation.set(pl.pitch, pl.yaw, 0, 'YXZ'); pl.show = true; pl.vis = 0; return; }
+  if (pl.mode === 'drone') { G.droneStap(dt, cam); return; }
   camera(dt, cam); const night = smooth(.25, .7, G.night); if (pl.mode === 'car' || pl.mode === 'bike') { const co = Math.cos(pl.h), si = -Math.sin(pl.h), f = pl.mode === 'car' ? 2 : .6; spot.position.set(pl.x + co * f, pl.y + .75, pl.z + si * f); spot.target.position.set(pl.x + co * 16, pl.y - .4, pl.z + si * 16); spot.intensity = night * (pl.mode === 'car' ? 150 : 26); } else spot.intensity = 0; }
 function camera(dt, cam) {
   if (G.w3 < .5 && pl.mode === 'walk') { pl.yaw += angDiff(pl.yaw, pl.h - Math.PI / 2) * (1 - Math.exp(-dt * 3)); pl.pitch = lerp(pl.pitch, -.12, 1 - Math.exp(-dt * 3)); }

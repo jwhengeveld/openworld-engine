@@ -33,7 +33,7 @@ const MAX_HEAT = 5;
 const MSG_SLOOP = ['Vernieling van gemeentelijk eigendom!', 'Die lantaarnpaal had nog maar twintig jaar te gaan!', 'Meldkamer: verdachte ruimt de straatmeubilair-inventaris op', 'Verkeersborden tellen ook als overheidseigendom!'];
 const MSG_START = ['Meldkamer Nieuwegein: een surveillancewagen kijkt mee', 'Politie gealarmeerd! Zwaailicht gaat aan', 'Meerdere eenheden opgeroepen in Nieuwegein!', 'WEGBLOKKADES! Snelle interventie-eenheid ingezet!', 'MEEST GEZOCHT IN NIEUWEGEIN! Alles rijdt uit!'];
 
-export const NO_POLICE_MODES = new Set(['vrij', 'politie', 'vliegen', 'zombie', 'ov', 'brandweer', 'ambulance', 'kart', 'split', 'sloop', 'race']);
+export const NO_POLICE_MODES = new Set(['vrij', 'politie', 'vliegen', 'drone', 'zombie', 'ov', 'brandweer', 'ambulance', 'kart', 'split', 'sloop', 'race']);
 export const isPolitieEnabled = () => G.politieEnabled !== false;
 export const wanted = () => heat;
 export function neemPolitieAuto(c) {
