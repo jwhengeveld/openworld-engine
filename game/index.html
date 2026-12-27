@@ -15,19 +15,25 @@
 <div id="wissel"></div>
 <div id="flash"></div><div id="fade"></div>
 
-<main id="intro">
-  <h1>Nieuwegein</h1>
-  <div id="modes" role="radiogroup" aria-label="Kies een spel"></div>
-  <div class="uitleg">
-    <h2 id="m-naam"></h2><p id="m-desc"></p>
-    <div class="go">
-      <button id="play" disabled><b>Laden</b><i></i></button>
+<main id="intro" class="laadt">
+  <section id="laden" aria-label="Laden">
+    <h1>Nieuwegein</h1>
+    <div class="bord">
+      <div class="lijn"><ol id="l-haltes"></ol><svg class="trammetje" viewBox="0 0 120 34" aria-hidden="true"><path d="M8 4h104c5 0 8 4 8 10v10c0 3-2 5-5 5H5c-3 0-5-2-5-5V12C0 7 3 4 8 4z"/><path class="ruit" d="M6 9h9v9H4v-5c0-2 1-4 2-4zM20 9h16v9H20zM41 9h16v9H41zM63 9h16v9H63zM84 9h16v9H84zM105 9h8c2 0 3 2 3 4v5h-11z"/><path d="M48 4l8-4 8 4" class="beugel"/><circle cx="24" cy="29" r="4"/><circle cx="38" cy="29" r="4"/><circle cx="82" cy="29" r="4"/><circle cx="96" cy="29" r="4"/></svg></div>
+      <div class="stand"><div role="status"><p id="l-wat">Even geduld</p><p id="l-hoe"></p></div><b id="l-pct">0%</b><button type="button" id="l-weer" hidden>Opnieuw proberen</button></div>
+    </div>
+  </section>
+  <section id="kies" aria-label="Kies een spel" inert>
+    <div id="kies-beeld" aria-hidden="true"><i></i><i></i></div>
+    <p class="plaats">Nieuwegein</p>
+    <div class="uitleg"><h2 id="m-naam"></h2><p id="m-desc"></p><button id="play" disabled><b>Spelen</b></button></div>
+    <div class="opties">
       <fieldset id="sz"><legend>Tijd en seizoen</legend><label><input type="radio" name="sz" value="nu"><span>Nu</span></label><label><input type="radio" name="sz" value="lente"><span>Lente</span></label><label><input type="radio" name="sz" value="zomer"><span>Zomer</span></label><label><input type="radio" name="sz" value="herfst"><span>Herfst</span></label><label><input type="radio" name="sz" value="winter"><span>Winter</span></label></fieldset>
       <fieldset id="q"><legend>Beeldkwaliteit</legend><label><input type="radio" name="q" id="q-laag" value="laag"><span>Laag</span></label><label><input type="radio" name="q" id="q-middel" value="middel"><span>Middel</span></label><label><input type="radio" name="q" id="q-hoog" value="hoog"><span>Hoog</span></label><label><input type="radio" name="q" id="q-ultra" value="ultra"><span>Ultra</span></label></fieldset>
       <button type="button" id="intro-fs">Volledig scherm</button>
     </div>
-    <p id="err" role="alert" hidden></p>
-  </div>
+    <div id="modes" role="radiogroup" aria-label="Kies een spel"></div>
+  </section>
 </main>
 
 <div id="hud">

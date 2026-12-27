@@ -22,8 +22,6 @@ const P = {
   ster: '<path d="m12 1.800 3.100 6.700 7.300.8-5.400 5 1.500 7.200L12 17.900l-6.500 3.600L7 14.300l-5.400-5 7.300-.8z"/>'
 };
 export const icoon = id => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" d="M0 0h24v24H0z"/>${P[id] || P.vrij}</svg>`;
-/** een spelmodus als bord op een wegwijzer */
-export const wegwijzer = (m, aan, f) => { const b = el('button', { type: 'button', className: 'ww', title: m.desc }); b.dataset.id = m.id; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', aan ? 'true' : 'false'); b.innerHTML = `<i></i>${icoon(m.id)}<b>${esc(m.naam)}</b>${m.merk ? `<em>${esc(m.merk)}</em>` : ''}`; b.onclick = f; return b; };
 
 // ---- snelheid: een ronde meter met wijzer, of cijfers met een toerenbalk
 const boog = (r, a, b) => { const p = t => [145 + r * Math.cos(t * Math.PI / 180), 145 + r * Math.sin(t * Math.PI / 180)].map(v => v.toFixed(1)).join(' '); return `M${p(a)}A${r} ${r} 0 ${b - a > 180 ? 1 : 0} 1 ${p(b)}`; };

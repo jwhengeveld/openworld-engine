@@ -17,7 +17,7 @@ import { buildOvSim, startOvSim, stopOvSim, updateOvSim, ovDoorAction, ovNearPro
 import { buildHulpdiensten, startBrandweer, stopBrandweer, updateBrandweer, brandweerMarkers, brandState, startAmbulance, stopAmbulance, updateAmbulance, ambulanceActionE, ambulancePrompt, ambulanceMarkers, ambuState, startVrijStars, stopVrijStars, updateVrijStars, vrijMarkers, vrijState } from './hulpdiensten.js';
 import { buildSplitScreen, setSplitPlayers, stopSplitScreen, updateSplitScreen, splitHudUpdate, splitState } from './splitscreen.js';
 import { buildKart, startKart, stopKart, kartUseItem, grantKartItem, kartMarkers, kartState, kartRonden } from './kart.js';
-import { ui, help } from './ui.js'; import { toonStand, wegwijzer, zetStijl, keuzes } from './hud.js';
+import { ui, help } from './ui.js'; import { toonStand, zetStijl, keuzes } from './hud.js'; import { spelTegel, toonSpel, bedienKeuze } from './start.js';
 import { view } from './view.js';
 
 export const GAME_MODES = [
@@ -61,8 +61,7 @@ export function selectMode(id) {
   onthoud(id);
   const wrap = $('modes');
   if (wrap) for (const b of wrap.children) b.setAttribute('aria-checked', b.dataset.id === id ? 'true' : 'false');
-  const m = GAME_MODES.find(q => q.id === id) || GEHEIM, btn = $('play'); $('m-naam').textContent = m.naam; $('m-desc').textContent = m.desc;
-  if (btn && !btn.disabled) btn.firstElementChild.textContent = 'Spelen';
+  toonSpel(GAME_MODES.find(q => q.id === id) || GEHEIM);
   return chosen;
 }
 
@@ -100,7 +99,7 @@ export function buildModes(scene) {
 
   const wrap = $('modes');
   if (wrap) {
-    wrap.replaceChildren(...GAME_MODES.map(m => wegwijzer(m, m.id === chosen, () => { sfx.ok?.(); selectMode(m.id); }))); selectMode(chosen);
+    wrap.replaceChildren(...GAME_MODES.map(m => spelTegel(m, m.id === chosen, () => { sfx.ok?.(); if (chosen === m.id) $('play').click(); else selectMode(m.id); }))); selectMode(chosen); bedienKeuze(GAME_MODES.map(m => m.id), () => chosen, selectMode);
   }
 }
 

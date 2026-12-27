@@ -3,16 +3,16 @@ import * as T from 'three'; import { G, GEB, TEGEL, clamp, lerp } from './staat.
 export * from './staat.js'; import { eenmalig } from './geheugen.js'; export { eenmalig }; export { patch, COMMON, glsl, Veel, Vrij, eigenTex, eigenWaarde, perDing, variant, verweef } from './mat.js';
 
 // ---- laden met echte voortgang
-const prog = { got: 0, total: 61.2e6 }; export const klaarMetLaden = () => { G.geladen = prog.got; prog.got = -1e12; }; export let onProgress = () => {}; export const setProgress = f => onProgress = f;
+const prog = { got: 0, net: 0, eind: 0, total: 61.2e6 }; /** wat er binnen is: got = alles, net = opgehaald van internet, total = schatting vooraf */ export { prog as stand }; export const klaarMetLaden = () => { prog.eind = G.geladen = prog.got; };
 /** wat er straks nodig is alvast ophalen, zodat het laden niet telkens op het volgende bestand hoeft te wachten: de volgorde blijft, met een paar tegelijk */
 const VOOR = new Map(); let lopend = 0; const rij = [], volgende = () => { while (lopend < 8 && rij.length) { const u = rij.shift(); if (VOOR.get(u) !== 0) continue; lopend++; const p = haal(u, 'low'); p.catch(() => {}).finally(() => { lopend--; volgende(); }); VOOR.set(u, p); } };
 export function vooruit(urls) { if (window.PAK) return; for (const u of urls) if (!VOOR.has(u)) { VOOR.set(u, 0); rij.push(u); } volgende(); }
 async function haal(url, priority = 'auto') {
   const isBin = url.endsWith('.bin');
-  if (isBin) { const hit = await cacheGet(url); if (hit) { G.cacheHits = (G.cacheHits || 0) + 1; prog.got += hit.byteLength; if (prog.got > 0) onProgress(Math.min(.98, prog.got / prog.total)); return hit; } }
+  if (isBin) { const hit = await cacheGet(url); if (hit) { G.cacheHits = (G.cacheHits || 0) + 1; if (!prog.eind) prog.got += hit.byteLength; return hit; } }
   const r = await fetch(url, { priority }); if (!r.ok) throw new Error(url + ' ' + r.status);
   const rd = r.body.getReader(), parts = []; let n = 0;
-  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; prog.got += value.length; if (prog.got > 0) onProgress(Math.min(.98, prog.got / prog.total)); }
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; if (!prog.eind) { prog.got += value.length; prog.net += value.length; } }
   const o = new Uint8Array(n); let q = 0; for (const p of parts) { o.set(p, q); q += p.length; } if (isBin) cachePut(url, o); return o;
 }
 const pakken = {}; /** pakketten loslaten zodra het spel draait, dat scheelt geheugen */ export const losPak = () => { for (const k in pakken) delete pakken[k]; };
