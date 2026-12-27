@@ -161,6 +161,7 @@ async function haal(naam, soort) {
   const wi = kiesWerker();
   if (wi >= 0 && !window.PAK) try {
     const v = await vraagOp(wi, { soort, url: new URL('data/' + naam + '.bin', document.baseURI).href });
+    if (v?.cached) G.cacheHits = (G.cacheHits || 0) + 1;
     if (soort !== 'ver') v.wIdx = wi;
     return v;
   } catch { /* dan zelf */ }

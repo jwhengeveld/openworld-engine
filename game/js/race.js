@@ -11,10 +11,29 @@ import { ui } from './ui.js';
 import { sfx } from './audio.js';
 import { sparks } from './fx.js';
 import { heatUp } from './politie.js';
+import { saveRaceGhost, loadRaceGhost } from './records.js';
 
 export const streetRaces = [];
 let scene = null, active = null;
-let gateCur = null, gateNext = null;
+let gateCur = null, gateNext = null, ghostMesh = null;
+
+function maakGhost() {
+  const g = new T.Group();
+  const mat = new T.MeshBasicMaterial({ color: 0x44f0ff, transparent: true, opacity: .38, depthWrite: false });
+  const body = new T.Mesh(new T.BoxGeometry(4.35, .66, 1.88), mat);
+  body.position.y = .68;
+  const cab = new T.Mesh(new T.BoxGeometry(2.15, .52, 1.6), mat);
+  cab.position.set(-.18, 1.24, 0);
+  const edgeMat = new T.LineBasicMaterial({ color: 0xffd24a, transparent: true, opacity: .82 });
+  const bodyE = new T.LineSegments(new T.EdgesGeometry(body.geometry), edgeMat);
+  bodyE.position.copy(body.position);
+  const cabE = new T.LineSegments(new T.EdgesGeometry(cab.geometry), edgeMat);
+  cabE.position.copy(cab.position);
+  g.add(body, cab, bodyE, cabE);
+  g.renderOrder = 6;
+  g.visible = false;
+  return g;
+}
 
 const DEFS = [
   {
@@ -118,7 +137,8 @@ export function buildRaces(sc) {
   scene = sc;
   gateCur = maakPoort(0xff7700, 0xffd24a, 1);
   gateNext = maakPoort(0x00aaff, 0x44e0ff, .45);
-  scene.add(gateCur, gateNext);
+  ghostMesh = maakGhost();
+  scene.add(gateCur, gateNext, ghostMesh);
 
   streetRaces.length = 0;
   for (const d of DEFS) {
@@ -150,6 +170,7 @@ export function stopStreetRace(msg) {
   active = null;
   gateCur.visible = false;
   gateNext.visible = false;
+  if (ghostMesh) ghostMesh.visible = false;
   ui.job(null);
   if (msg) ui.toast(msg);
 }
@@ -237,8 +258,14 @@ export function startStreetRace(id) {
     lastCd: 4,
     prog: 0,
     hudT: 0,
-    copT: 2
+    copT: 2,
+    rec: [],
+    recT: 0,
+    ghost: null
   };
+  loadRaceGhost(race.id).then(g => {
+    if (active?.r.id === race.id && g?.samples?.length > 2) active.ghost = g.samples;
+  });
   updateGates();
   return true;
 }
@@ -366,6 +393,24 @@ export function updateRaces(dt) {
   }
 
   a.t += dt;
+  // eigen ghost-rit opnemen (elke 0.15s, max 2400 punten)
+  a.recT -= dt;
+  if (a.recT <= 0 && a.rec.length < 2400) {
+    a.recT = .15;
+    a.rec.push([+a.t.toFixed(2), +pl.x.toFixed(2), +pl.y.toFixed(2), +pl.z.toFixed(2), +pl.h.toFixed(3)]);
+  }
+  // opgeslagen ghost-car vloeiend afspelen
+  if (ghostMesh && a.ghost?.length > 2) {
+    const gs = a.ghost;
+    if (a.t <= gs[gs.length - 1][0]) {
+      let idx = 0;
+      while (idx < gs.length - 2 && gs[idx + 1][0] < a.t) idx++;
+      const s0 = gs[idx], s1 = gs[idx + 1], f = clamp((a.t - s0[0]) / Math.max(.001, s1[0] - s0[0]), 0, 1);
+      ghostMesh.position.set(lerp(s0[1], s1[1], f), lerp(s0[2], s1[2], f), lerp(s0[3], s1[3], f));
+      ghostMesh.rotation.y = s0[4] + angDiff(s0[4], s1[4]) * f;
+      ghostMesh.visible = true;
+    } else ghostMesh.visible = false;
+  } else if (ghostMesh) ghostMesh.visible = false;
   const C = a.r.C;
   const cur = C[a.cp];
   const plProg = (a.lap + a.cp / C.length) * a.r.P.length;
@@ -395,12 +440,12 @@ export function updateRaces(dt) {
         const prijs = a.r.prijs[pos - 1] || 10;
         S.sr ||= {};
         const rec = !S.sr[a.r.id] || a.t < S.sr[a.r.id];
-        if (rec) S.sr[a.r.id] = Math.round(a.t * 10) / 10;
+        if (rec) { S.sr[a.r.id] = Math.round(a.t * 10) / 10; saveRaceGhost(a.r.id, a.t, a.rec); }
         save();
         addMoney(prijs);
         sfx.win();
         const posLbl = `${pos}e PLAATS!`;
-        G.big?.(posLbl, `${fmt(a.t)} · +€ ${prijs}${rec ? ' · Nieuw record!' : ''}`, 'win');
+        G.big?.(posLbl, `${fmt(a.t)} · +€ ${prijs}${rec ? ' · Nieuw record! · Ghost opgeslagen!' : ''}`, 'win');
         if (pos === 1) G.egg?.('straatkoning');
         stopStreetRace();
         return;

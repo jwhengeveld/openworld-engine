@@ -6,7 +6,7 @@ import { G, ground, cls, collide, clamp, lerp, angDiff } from './core.js';
 import { GB, propMat, Scatter } from './geo.js';
 import { poles } from './props.js';
 import { cars } from './actors.js';
-import { nearest, CARS } from './net.js';
+import { nearest, CARS, streetAt } from './net.js'; import { saveDriftRecord } from './records.js';
 import { pl } from './player.js';
 import { things } from './life.js';
 import { PLACES, S, save, addMoney, fmt } from './game.js';
@@ -399,6 +399,7 @@ function ontplofVat(v) {
   }
   if (dp < 60) {
     G.shake?.(dp < 15 ? .85 : .45);
+    if (dp < 30) G.rumble?.(.9, .7, 260);
     G.heatUp?.(1, 'Explosie!');
     postNieuws('Knallen gemeld in Nieuwegein! Hulpdiensten rukken uit.');
   }
@@ -572,9 +573,11 @@ export function updateStadExtra(dt) {
     } else if (driftPts > 180 && comboT > 0) {
       comboT -= dt;
       if (comboT <= 0) {
-        const euro = clamp(Math.round(driftPts / 180), 2, 35);
+        const pts = Math.round(driftPts), euro = clamp(Math.round(pts / 180), 2, 35);
         addMoney(euro);
-        if (driftPts > 900) postNieuws(`Spectaculaire drift van ${Math.round(driftPts)} punten in Nieuwegein!`);
+        const st = streetAt(pl.x, pl.z) || 'Nieuwegein';
+        if (saveDriftRecord(pts, st)) ui.toast(`Nieuw drift-record: ${pts} pt (${st})!`, 'drec');
+        if (pts > 900) postNieuws(`Spectaculaire drift van ${pts} punten in ${st}!`);
         driftPts = 0; driftMult = 1;
       }
     } else {
@@ -594,6 +597,7 @@ export function updateStadExtra(dt) {
           comboT = 1.8;
           comboTxt = 'RAKELINGS!';
           comboSub = '+200 pt · +nitro';
+          G.rumble?.(.2, .4, 80);
           sfx.checkpoint?.();
         }
       });
