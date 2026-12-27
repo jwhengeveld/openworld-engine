@@ -1,14 +1,15 @@
 // Centrale spelmodus-registry & lifecycle-manager voor alle 10 modi in Nieuwegein.
 import { G, ground } from './core.js';
 import { pl, applyHandlingPreset, enterCar, leave } from './player.js';
-import { cars, makeCar } from './actors.js';
+import { cars, makeCar, ruimVerkeer } from './actors.js';
 import { nearest, CARS, streetAt } from './net.js';
 import { resetPolitie, setPolitieEnabled } from './politie.js';
 import { startStreetRace, stopStreetRace, streetRaces, switchRaceCar } from './race.js';
 import { setWeather, setSeason } from './sky.js';
 import { zetLive } from './live.js';
+import { poortOpen, vraagPoort } from './poort.js';
 import { WAPENICOON } from './wapens.js';
-import { buildCombat, resetCombat, combat, WEAPONS, selectWeapon, updateCombat, gewapend } from './combat.js';
+import { buildCombat, resetCombat, combat, WEAPONS, selectWeapon, updateCombat, stapBranden, gewapend } from './combat.js';
 import { buildZombies, startZombies, stopZombies, updateZombies, zombieState, zombieMarkers, spawnZombieCar } from './zombies.js';
 import { buildPlane, startPlane, stopPlane, planeState, planeMarkers, togglePlaneSmoke, setPlaneType, PLANE_TYPES } from './vliegtuig.js';
 import { buildPolitieDienst, startPolitieDienst, stopPolitieDienst, updatePolitieDienst, dienstState, politieDienstMarkers, tryArrestCrook, politiePrompt, dropSpikeStrip, spikeState, switchPoliceVehicle, fireTaser, startSloopDerby, stopSloopDerby, updateSloopDerby, sloopDerby, switchSloopVehicle, sloopRank } from './politiedienst.js';
@@ -21,7 +22,6 @@ import { view } from './view.js';
 
 export const GAME_MODES = [
   { id: 'vrij', icon: '🌿', naam: 'Gewoon Rondlopen', tag: 'Kindvriendelijk', accent: '#22c55e', desc: 'Veilig verkennen, 10 Gouden Sterren, fietsen & Cityplaza.' },
-  { id: 'gta', icon: '🔥', naam: 'GTA Nieuwegein', tag: 'Actie · 12+', accent: '#ef4444', desc: '5 wapens (4–8), granaten, RPG, auto’s stelen & 5★ politie.' },
   { id: 'race', icon: '🏎️', naam: 'Straatraces', tag: 'Need for Speed', accent: '#f97316', desc: 'Avondzon, 5 sportauto’s, nitro & 4 circuits met ghost.' },
   { id: 'kart', icon: '🏁', naam: 'Nieuwegein Kart', tag: 'Karten · 6 banen', accent: '#f59e0b', desc: 'Driften, voorwerpen en een beker over 6 banen, met 1 tot 4 spelers.' },
   { id: 'split', icon: '🎮', naam: 'Splitscreen 4P', tag: 'Lokaal · 2–4P', accent: '#0ea5e9', desc: 'Rijd samen op 1 scherm met toetsenbord of 4 controllers.' },
@@ -29,33 +29,41 @@ export const GAME_MODES = [
   { id: 'politie', icon: '🚔', naam: 'Politie Dienst', tag: 'Boevenjacht', accent: '#3b82f6', desc: 'BMW/ME-bus, spijkermat, taser & 5 112-boevenzaken.' },
   { id: 'brandweer', icon: '🚒', naam: 'Brandweer 112', tag: 'Brand Blussen', accent: '#f43f5e', desc: 'Rode brandweerwagen, waterkanon & 5 brandmeldingen.' },
   { id: 'ambulance', icon: '🚑', naam: 'Ambulance 112', tag: 'Spoedrit · SEH', accent: '#10b981', desc: 'Patiënten ophalen & met spoed naar St. Antonius.' },
-  { id: 'zombie', icon: '🧟', naam: 'Zombie Apocalyps', tag: 'Nacht · Horror', accent: '#a855f7', desc: 'Zaklamp, boss-HP, nukes, medkits & Pantser-SUV.' },
+  { id: 'zombie', icon: '🧟', naam: 'Zombie-overleven', tag: 'Nacht · 18+', accent: '#a855f7', desc: 'Golven ondoden in een lege stad. Alleen voor volwassenen.' },
   { id: 'vliegen', icon: '✈️', naam: 'Vliegen', tag: 'Jet · Sport', accent: '#06b6d4', desc: 'F-35 Jet, Sport & Dubbeldekker · 12 gouden Sky Rings.' },
   { id: 'sloop', icon: '💥', naam: 'Sloop-Derby', tag: 'Chaos · 2 min', accent: '#ec4899', desc: 'Vrachtwagen/Mustang, onbeperkte nitro, RPG & granaat.' },
 ];
 
 const $ = id => document.getElementById(id);
 let chosen = 'vrij', active = 'vrij', lastHudT = 0;
+// staat bewust niet in GAME_MODES: gaat alleen open met de code, en na opnieuw laden weer dicht
+const GEHEIM = { id: 'gta', naam: 'GTA Nieuwegein' }, HASH = 2900048465;
+let open = false;
+const bestaat = id => GAME_MODES.some(m => m.id === id) || (open && id === GEHEIM.id);
+const VOLWASSEN = 'zombie', onthoud = id => { if (id === GEHEIM.id || id === VOLWASSEN) return; try { localStorage.setItem('nieuwegein-mode', id); } catch {} };
+/** controleert een ingetikte code; geeft true als de geheime modus daarmee opent */
+export function geheimeCode(t) { let h = 2166136261; for (const c of String(t).toLowerCase().replace(/[^a-z]/g, '')) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; if (h !== HASH) return false; open = true; if (G.speelt?.()) applyMode(GEHEIM.id); else selectMode(GEHEIM.id); return true; }
 
 try {
   const pm = new URLSearchParams(location.search).get('mode');
   const sv = localStorage.getItem('nieuwegein-mode');
   const pick = pm || sv;
-  if (pick && GAME_MODES.some(m => m.id === pick)) chosen = pick;
+  if (pick && pick !== VOLWASSEN && bestaat(pick)) chosen = pick;
 } catch {}
 
 export const selectedModeId = () => chosen;
 export const activeModeId = () => active;
 
 export function selectMode(id) {
-  if (!GAME_MODES.some(m => m.id === id)) return chosen;
+  if (!bestaat(id)) return chosen;
+  if (id === VOLWASSEN && !poortOpen()) { vraagPoort(() => selectMode(id)); return chosen; }
   chosen = id;
-  try { localStorage.setItem('nieuwegein-mode', id); } catch {}
+  onthoud(id);
   const wrap = $('modes');
   if (wrap) for (const b of wrap.children) b.setAttribute('aria-checked', b.dataset.id === id ? 'true' : 'false');
   const btn = $('play');
   if (btn && !btn.disabled) {
-    const m = GAME_MODES.find(q => q.id === id);
+    const m = GAME_MODES.find(q => q.id === id) || GEHEIM;
     btn.firstElementChild.textContent = `Spelen · ${m.naam}`;
   }
   return chosen;
@@ -74,7 +82,7 @@ export function buildModes(scene) {
   G.onPlayerDown = reason => {
     if (active === 'zombie') {
       zombieState.gameOver = true;
-      ui.toast(`GEGREPEN! Wave ${zombieState.wave} · ${zombieState.kills} monsters verslagen`, 'zdead');
+      G.big?.('GEGREPEN', `Golf ${zombieState.wave}, ${zombieState.kills} ondoden verslagen. Druk op R voor een nieuwe poging`, 'zombie');
     } else if (active === 'gta') {
       ui.toast(`GEWOND! ${reason || ''} — herstart bij het Stadshuis`, 'gtadown');
       setTimeout(() => {
@@ -87,6 +95,7 @@ export function buildModes(scene) {
     }
   };
 
+  G.geheimeCode = geheimeCode;
   G.ovPrompt = () => ovNearPrompt() || politiePrompt() || ambulancePrompt();
   G.modeMarkers = modeMarkers;
   G.switchMode = id => applyMode(id);
@@ -110,9 +119,10 @@ export function buildModes(scene) {
 }
 
 export function applyMode(id = chosen) {
-  if (!GAME_MODES.some(m => m.id === id)) id = 'vrij';
+  if (!bestaat(id)) id = 'vrij';
+  if (id === VOLWASSEN && !poortOpen()) return void vraagPoort(() => applyMode(id));
   chosen = active = id;
-  try { localStorage.setItem('nieuwegein-mode', id); } catch {}
+  onthoud(id);
   G.gameMode = id;
   document.body.dataset.mode = id;
   if (id !== 'vrij') view.intro = 0;
@@ -133,7 +143,7 @@ export function applyMode(id = chosen) {
   resetPolitie();
   const modeWantsPol = (id === 'gta' || id === 'race');
   setPolitieEnabled(modeWantsPol && G.set?.politie !== false, false);
-  G.crowd = G.set.crowd ?? 1;
+  G.crowd = G.set.crowd ?? 1; G.geenBurgers = false;
   G.ovDoorsLocked = false;
   pl.fp = false;
   pl.pose = 0; pl.vis = 0; pl.lean = 0; pl.show = true;
@@ -188,7 +198,7 @@ export function applyMode(id = chosen) {
     zetLive(false);
     G.hour = 23.6;
     setWeather('mist', true);
-    G.crowd = 0.12;
+    G.crowd = 0; G.geenBurgers = true; ruimVerkeer(); G.leegOV?.();
     resetCombat(true);
     selectWeapon(1);
     startZombies();
@@ -281,6 +291,7 @@ function wapenStand() {
 }
 let lastWIdx = -1;
 export function updateModes(dt, cam, wantFire = false) {
+  if (active !== 'kart') stapBranden(dt);
   if (combat.enabled) { updateCombat(dt, cam, wantFire); wapenStand(); } else if (document.body.classList.contains('vizier')) document.body.classList.remove('vizier');
   if (active === 'vrij') updateVrijStars(dt);
   else if (active === 'zombie') updateZombies(dt, cam);
@@ -319,12 +330,12 @@ function renderModeHud() {
     el.innerHTML = `<div class="mh-t">🌿 Speurtocht Nieuwegein</div><div class="mh-r"><span>Gouden Sterren: <b>${vrijState.found}/${vrijState.total}</b></span></div><div class="mh-btns"><button type="button" class="mh-chip" id="mh-reset-star">Herstart</button></div>`;
     const rb = $('mh-reset-star'); if (rb) rb.onclick = () => startVrijStars();
   } else if (active === 'gta') {
-    el.innerHTML = `<div class="mh-t">🔥 GTA Nieuwegein</div><div class="mh-r"><span>Schoten: <b>${combat.shots}</b></span><span>Explosies: <b>${combat.explosions}</b></span></div><div class="mh-btns"><button type="button" class="mh-chip" id="mh-car-gta">Sportauto</button><button type="button" class="mh-chip" id="mh-heal-gta">+HP</button>${polChip()}</div>`;
+    el.innerHTML = `<div class="mh-t">GTA Nieuwegein</div><div class="mh-r"><span>Schoten: <b>${combat.shots}</b></span><span>Explosies: <b>${combat.explosions}</b></span></div><div class="mh-btns"><button type="button" class="mh-chip" id="mh-car-gta">Sportauto</button><button type="button" class="mh-chip" id="mh-heal-gta">+HP</button>${polChip()}</div>`;
     const cb = $('mh-car-gta'); if (cb) cb.onclick = () => { const c = makeCar({ type: 'mustang', col: [.78, .03, .03], x: pl.x + 2, z: pl.z + 2, y: ground(pl.x, pl.z, 2.5).h, h: pl.h, state: 'park', gestolen: true }); cars.add(c); enterCar(c); pl.fp = false; };
     const hb = $('mh-heal-gta'); if (hb) hb.onclick = () => { combat.hp = combat.maxHp; };
     wirePolChip();
   } else if (active === 'zombie') {
-    el.innerHTML = `<div class="mh-t">🧟 Wave ${zombieState.wave}</div><div class="mh-r"><span>Nog: <b>${zombieState.remaining}</b></span><span>Kills: <b>${zombieState.kills}</b></span><span>Rec: <b>W${zombieState.bestWave}</b></span></div><div class="mh-btns"><button type="button" class="mh-chip" id="mh-zsuv">Pantser-SUV</button>${zombieState.gameOver ? `<button type="button" class="mh-chip on" id="mh-retry">Opnieuw</button>` : ''}</div>`;
+el.innerHTML = `<div class="mh-t">Golf ${zombieState.wave}</div><div class="mh-r"><span>${zombieState.pauze > 0 ? `Volgende golf over <b>${Math.ceil(zombieState.pauze)}</b> s` : `Nog <b>${zombieState.remaining}</b>`}</span><span>Verslagen <b>${zombieState.kills}</b></span><span>Hoofdschoten <b>${zombieState.koppen}</b></span></div><div class="mh-r"><span>Record golf <b>${zombieState.bestWave}</b></span>${zombieState.reeks > 2 ? `<span>Reeks <b>${zombieState.reeks}</b></span>` : ''}</div><div class="mh-btns"><button type="button" class="mh-chip" id="mh-zsuv">Pantserwagen</button>${zombieState.gameOver ? `<button type="button" class="mh-chip on" id="mh-retry">Opnieuw</button>` : ''}</div>`;
     const zb = $('mh-zsuv'); if (zb) zb.onclick = () => spawnZombieCar();
     const rb = $('mh-retry'); if (rb) rb.onclick = () => applyMode('zombie');
   } else if (active === 'vliegen') {

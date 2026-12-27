@@ -5,6 +5,7 @@ import { poles } from './props.js';
 import { cars, bump } from './actors.js';
 import { TYPES } from './geo.js';
 import { slaOm } from './sloop.js';
+import { velBomen } from './nature.js';
 import { vaten } from './stadextra.js';
 import { heatUp } from './politie.js';
 import { pl } from './player.js';
@@ -57,6 +58,7 @@ export function buildCombat(sc) {
   bouwWapens(sc);
   G.tekenGevecht = () => tekenGevecht(G.R.cam);
   G.padVuur = () => gewapend();
+  G.raakAuto = raakAuto;
   G.combatAan = () => combat.enabled;
   G.wapenHanden = () => (combat.enabled && !combat.uit && !combat.dead && pl.mode === 'walk' && !pl.swim && !pl.lift ? handen() : null);
   G.mikM = () => (gewapend() ? combat.mik : 0);
@@ -170,6 +172,8 @@ export function triggerExplosion(x, y, z, radius = 11, power = 1.0) {
     }
   });
 
+  velBomen(x, z, radius * .62);
+
   // Kettingreactie vaten
   for (const v of vaten) {
     if (v.intact && Math.hypot(v.x - x, v.z - z) < radius) {
@@ -201,12 +205,12 @@ export function triggerExplosion(x, y, z, radius = 11, power = 1.0) {
 }
 
 /** schade aan een auto: eerst rook, dan brand, dan een klap */
-function raakAuto(c, n, klap = false) {
+export function raakAuto(c, n, klap = false) {
   if (c.uitgebrand || c.driven && !klap) return;
   c.schade = (c.schade || 0) + n;
   if (c.schade > 210 && !branden.some(b => b.c === c)) branden.push({ c, t: 0, kl: 0 });
 }
-function stapBranden(dt) {
+export function stapBranden(dt) {
   for (let i = branden.length - 1; i >= 0; i--) {
     const b = branden[i], c = b.c, brand = c.schade > 430 || b.t > 0, co = Math.cos(c.h), si = -Math.sin(c.h), x = c.x + co * 1.35, z = c.z + si * 1.35;
     if (Math.hypot(c.x - pl.x, c.z - pl.z) > 220) { branden.splice(i, 1); continue; }
@@ -216,6 +220,7 @@ function stapBranden(dt) {
     if (Math.random() < dt * n) puff(0, x + (Math.random() - .5) * .9, c.y + 1.05, z + (Math.random() - .5) * .9, .3, 1.6 + Math.random(), .2, .34, 2.4, brand || c.uitgebrand ? [.035, .035, .04] : [.5, .5, .52], .55);
     if (brand && Math.random() < dt * (c.uitgebrand ? 16 : 60)) { const q = c.uitgebrand ? (Math.random() - .7) * 3 : 0; puff(0, x + co * q + (Math.random() - .5) * 1.1, c.y + .85, z + si * q + (Math.random() - .5) * 1.1, 0, 1.7 + Math.random() * 1.3, 0, .20 + Math.random() * .14, .42, [5.5, 1.7, .25], .75); }
     if (!brand || c.uitgebrand) continue;
+    if (!b.t && c.drv && c.state === 'wreck') { G.uitstap?.(c); c.drv = null; }
     b.t += dt;
     if (b.t > 3.6 && !c.driven) { c.uitgebrand = true; c.brandT = 26; c.schade = 0; c.col = [.018, .017, .016]; c.lt = 0; c.nood = 0; triggerExplosion(c.x, c.y + .5, c.z, 8.5, .95); }
   }
@@ -369,7 +374,6 @@ export function updateCombat(dt, cam, wantFire = false) {
   stapHouding(dt, cam, wantFire);
   if (wantFire && combat.enabled && !combat.dead) fireWeapon(cam);
   trek = !!wantFire;
-  stapBranden(dt);
 
   // Tracers faden
   for (let i = tracers.length - 1; i >= 0; i--) {

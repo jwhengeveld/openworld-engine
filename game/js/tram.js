@@ -111,6 +111,7 @@ function ruimte(t) { let r = 1e9; for (const o of trams) { if (o === t || o.uit)
 let fadeT = 0; const fade = f => { const e = document.getElementById('fade'); e.classList.add('on'); fadeT = 1; const g = () => { f(); e.classList.remove('on'); fadeT = 0; }; G.debug ? g() : setTimeout(g, 480); };
 const info = (t, s) => { if (t.info !== s) { t.info = s; label(); } };
 export function updateTrams(dt, p) {
+  if (G.geenBurgers) return;
   moveFolk(dt); const nuEcht = echt(), vol = nuEcht ? Math.round(spits() * 11) : 9; for (const p of perrons) if (Math.random() < dt / 9) { if (p.w.length < vol) addWaiter(p); else if (p.w.length > vol + 1 && Math.hypot(p.x - pl.x, p.z - pl.z) > 200) p.w.pop(); } if (nuEcht) dienst(dt);
   for (const t of trams) { if (t.uit) continue; const mine = pl.mode === 'tram' && pl.tram === t, nx = t.leeg === 1 ? null : t.leeg === 2 ? t.st.find(q => q.eind) : t.st.find(q => q.s > t.s - (t.drv ? 9 : .5) && t.last !== q); t.nextStop = nx; if (nx && t.gong !== nx && nx.s - t.s < 230 && t.dwell <= 0) { t.gong = nx; info(t, `Volgende halte: ${nx.n}`); if (mine) { sfx.gong?.(); speak?.(`Volgende halte: ${nx.n}.${nx.eind ? ' Dit is het eindpunt. Vergeet uw spullen niet, en uw kinderen ook niet.' : nx.i % 3 ? '' : ` Uitstapzijde ${nx.kant > 0 ? 'rechts' : 'links'}. Denk aan uw spullen, en aan uw medemens.`}`); } }
     t.open = clamp(t.open + (t.opening ? dt : -dt) * .8, 0, 1); const ahead = ruimte(t);

@@ -96,7 +96,7 @@
   <div id="stars" aria-hidden="true"></div>
   <div id="pursuit" hidden><b></b><u><s></s></u></div>
   <div id="radio" aria-hidden="true"><b></b><span></span></div>
-  <form id="code" hidden><label>Geincode <input id="code-in" maxlength="16" autocomplete="off" spellcheck="false"></label></form>
+  <form id="code" hidden><label>Geincode <input id="code-in" maxlength="24" autocomplete="off" spellcheck="false"></label></form>
   <div id="egg" role="status"><small></small><b></b></div>
   <div id="big-txt" aria-hidden="true"><b></b><span></span></div>
   <div id="toast" role="status"></div>
@@ -127,7 +127,8 @@
     <label>Gevoeligheid van de muis <input type="range" id="s-sens" min=".3" max="2.5" step=".1"></label>
     <label class="chk"><input type="checkbox" id="s-inv"> Omhoog en omlaag kijken omdraaien</label>
     <label class="chk"><input type="checkbox" id="s-touch"> Tablet- / aanraakbesturing tonen</label>
-    <label class="chk"><input type="checkbox" id="s-politie"> Politie & achtervolgingen aan (in GTA/Race)</label>
+    <label class="chk"><input type="checkbox" id="s-politie"> Politie & achtervolgingen aan (bij straatraces)</label>
+    <form id="s-code"><label>Code <input id="s-code-in" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button>Invoeren</button></form>
     <button id="s-full">Volledig scherm</button> <button id="s-tuner" type="button">Voertuig-tuner (F4)</button> <button id="s-reset">Voortgang wissen</button>
     <div id="desk-box" hidden><p id="desk-ver"></p><button type="button" id="desk-check">Op updates controleren</button> <button type="button" id="desk-quit">Spel afsluiten</button></div>
   </div>
@@ -147,6 +148,15 @@
     <p>Voertuigen en bomen: bewerkt naar modellen van CARLA (CARLA-team, CC BY 4.0). Mensen en hun bewegingen: Microsoft Rocketbox (© 2020 Microsoft, MIT). Waren op de markt en in winkels: eigen modellen en scans uit de YCB Object and Model Set (CC BY 4.0) en Google Scanned Objects (Google Research, CC BY 4.0). Spelmechanieken mede geïnspireerd op open-source projecten: Sketchbook / SketchbookAI, Fable_GTA, pmndrs/racing-game, Yuka, gta7, OpenCity, donmutti/city, three-pinata, three.quarks, Tone.js, Theatre.js, camera-controls, Turf.js, ngraph.path, XState, Ink, Leva, detect-gpu, r3f-perf, gamecontroller.js, GSAP/Motion en Dexie.js. Techniek: WebGPU, three.js en meshoptimizer (MIT), lettertypen Overpass en Caveat Brush (SIL OFL) en letters op puien uit lettertypen van Google Fonts (SIL OFL en Apache 2.0). Methode: <a href="https://april-zhu.com/pocketcity">Pocket City</a>. Dit is geen uitgave van de gemeente Nieuwegein.</p>
   </div>
 </section>
+<dialog id="poort" aria-labelledby="poort-kop"><form id="poort-form" novalidate>
+  <h2 id="poort-kop">Alleen voor volwassenen</h2>
+  <p>In de zombiemodus wordt geschoten en is het griezelig. Je moet 18 jaar of ouder zijn.</p>
+  <fieldset id="poort-vak"><div class="poort-rij" role="group" aria-label="Geboortedatum"><label>Dag <input id="poort-d" inputmode="numeric" maxlength="2" autocomplete="off"></label><label>Maand <input id="poort-m" inputmode="numeric" maxlength="2" autocomplete="off"></label><label>Geboortejaar <input id="poort-j" inputmode="numeric" maxlength="4" autocomplete="off"></label></div>
+  <label class="poort-reken"><span id="poort-som"></span> <input id="poort-uit" inputmode="numeric" maxlength="5" autocomplete="off" aria-label="Uitkomst van de keersom"></label></fieldset>
+  <p id="poort-fout" role="alert"></p>
+  <p class="klein">We bewaren je geboortedatum niet.</p>
+  <div class="poort-knop"><button type="button" id="poort-terug">Terug</button><button class="go">Openen</button></div>
+</form></dialog>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@ import * as T from 'three';
 import { G, ground, clamp } from './core.js';
 import { propMat } from './geo.js';
 import { poles } from './props.js';
-import { sparks, glassBurst } from './fx.js';
+import { sparks, glassBurst, puff } from './fx.js';
 import { sfx } from './audio.js';
 
 export const sloopStats = { totaal: 0, lamp: 0, bord: 0, licht: 0, paaltje: 0, bak: 0, naam: 0 };
@@ -14,6 +14,8 @@ let scene = null, flashLight = null, flashT = 0;
 let shardBoxGeo = null, shardTetGeo = null, shardMats = null;
 
 export function buildSloop(sc) {
+  G.boomOm = (t, sp) => { sloopStats.totaal++; const d = Math.hypot(t.x - G.pl.x, t.z - G.pl.z); if (d < 90) sfx.boomKraak?.(d); const y = ground(t.x, t.z).h; for (let i = 0; i < 26; i++) puff(4, t.x + (Math.random() - .5) * 3, y + t.h * (.35 + Math.random() * .5), t.z + (Math.random() - .5) * 3, (Math.random() - .5) * 2, -.5 - Math.random(), (Math.random() - .5) * 2, .07, 3, [.12, .20, .05], .9); fractureBurst(t.x, y + .5, t.z, 0, 0, 'hout', 7); };
+  G.boomPlof = b => { const d = Math.hypot(b.x - G.pl.x, b.z - G.pl.z); if (d < 110) { sfx.boomPlof?.(d); G.shake?.(Math.min(.5, b.h * .03) / (1 + d * .05)); } for (let i = 0; i < 22; i++) { const u = b.h * (.2 + Math.random() * .75), x = b.x + b.nx * u + (Math.random() - .5) * 3, z = b.z + b.nz * u + (Math.random() - .5) * 3; puff(i % 3 ? 4 : 1, x, b.y + .3 + Math.random(), z, (Math.random() - .5) * 3, 1 + Math.random() * 1.6, (Math.random() - .5) * 3, i % 3 ? .07 : .7, i % 3 ? 2.6 : 1.4, i % 3 ? [.12, .20, .05] : [.30, .26, .20], i % 3 ? .9 : .35); } };
   scene = sc;
   flashLight = new T.PointLight(0xffb866, 0, 14, 1.8);
   scene.add(flashLight);
@@ -23,6 +25,7 @@ export function buildSloop(sc) {
     glass: new T.MeshStandardMaterial({ color: 0xbce8ff, emissive: 0x226688, emissiveIntensity: .6, roughness: .12, metalness: .15 }),
     metal: new T.MeshStandardMaterial({ color: 0x626872, roughness: .38, metalness: .72 }),
     concrete: new T.MeshStandardMaterial({ color: 0x8b877d, roughness: .88, metalness: .05 }),
+    hout: new T.MeshStandardMaterial({ color: 0x6b4a2c, roughness: .9 }),
     plastic: new T.MeshStandardMaterial({ color: 0x2d6a4f, roughness: .52, metalness: .08 }),
     vat: new T.MeshStandardMaterial({ color: 0xc82820, roughness: .42, metalness: .35 })
   };
@@ -126,6 +129,7 @@ function maakPuin(o, b) {
   m.castShadow = true;
   m.position.set(o.x, o.y, o.z);
   m.rotation.y = b.h || 0;
+  if (b.soort === 'spul') m.scale.setScalar(b.item[4] || 1);
   if (disposeMat) m.userData.disposeMat = true;
   return m;
 }

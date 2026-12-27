@@ -1,400 +1,168 @@
-// Zombie Apocalyps modus: donkere mistige nacht, golven monsters (Lopers, Sprinters, Brute Reuzen), zaklamp & medkits.
+// Zombie-overleven: mistige nacht, golven ondoden met het gewone mensmodel (slepend, rennend of reusachtig), zaklamp, voorraadkisten.
 import * as T from 'three';
-import { G, ground, collide, clamp } from './core.js';
+import { G, ground, collide, clamp, lerp, angDiff } from './core.js';
 import { pl } from './player.js';
-import { damagePlayer, healPlayer, setZombieHitHandlers, combat } from './combat.js';
+import { damagePlayer, healPlayer, setZombieHitHandlers, combat, vulMunitie } from './combat.js';
 import { sfx } from './audio.js';
 import { sparks, puff } from './fx.js';
 import { addMoney } from './game.js';
 import { ui } from './ui.js';
+import { GB, propMat } from './geo.js';
+import { Veel } from './mat.js';
+import { zetMens, botM, figInfo, BOT } from './mensen.js';
 
 export const zombies = [];
-export const medkits = [];
-export const nukes = [];
-export const zombieState = {
-  active: false,
-  wave: 1,
-  kills: 0,
-  remaining: 0,
-  bestWave: +(localStorage.getItem('nieuwegein-zbest') || 0),
-  gameOver: false,
+/** wat er te rapen ligt: soort 'verband', 'kist' (munitie en verband) of 'lading' (ruimt alles in de buurt op) */
+export const buit = [];
+export const zombieState = { active: false, wave: 1, kills: 0, remaining: 0, bestWave: +(localStorage.getItem('nieuwegein-zbest') || 0), gameOver: false, pauze: 0, koppen: 0, reeks: 0, reeksT: 0 };
+const S = zombieState, PI = Math.PI, MAXZ = 26, LIG = 7;
+const SOORT = {
+  loper: { hp: 60, v: 1.25, maat: [.94, 1.05], klap: 11, bereik: 1.25, geld: 10, fig: ['ma02', 'fa04', 'ma12', 'fa09', 'ma17', 'fa14', 'fa06', 'ma13', 'mbouw', 'fb02', 'farts'] },
+  renner: { hp: 42, v: 4.6, maat: [.95, 1.0], klap: 9, bereik: 1.2, geld: 15, fig: ['mloop', 'fsport', 'ma06', 'fa13', 'ma07', 'mvoet'] },
+  reus: { hp: 420, v: 1.9, maat: [1.34, 1.42], klap: 26, bereik: 1.9, geld: 50, fig: ['mb07', 'mb02', 'mb06', 'mbouw'] },
 };
+const VAAL = [[.10, .09, .07], [.07, .08, .09], [.12, .10, .08], [.06, .07, .05], [.13, .12, .11], [.09, .05, .04]];
+let scene = null, lamp = null, lampS = 1, spawnCd = 0, kreunT = 3, toSpawn = 0, ogen = null, dingen = null;
+const M = new T.Matrix4(), M2 = new T.Matrix4(), V = new T.Vector3(), R = Math.random, een = a => a[R() * a.length | 0], tussen = (a, b) => a + R() * (b - a);
 
-let scene = null, flashlight = null, spawnCd = 0, wavePause = 0, groanT = 3, toSpawn = 0;
-const _mats = {};
-
-function getMats() {
-  if (_mats.skin) return _mats;
-  _mats.skin = new T.MeshStandardMaterial({ color: 0x5c7554, roughness: 0.9 });
-  _mats.skinFast = new T.MeshStandardMaterial({ color: 0x3b3842, roughness: 0.85 });
-  _mats.skinBrute = new T.MeshStandardMaterial({ color: 0x455848, roughness: 0.92 });
-  _mats.coat = new T.MeshStandardMaterial({ color: 0x262d28, roughness: 0.95 });
-  _mats.eyeGreen = new T.MeshBasicMaterial({ color: 0x55ff33 });
-  _mats.eyeRed = new T.MeshBasicMaterial({ color: 0xff2233 });
-  _mats.eyeViolet = new T.MeshBasicMaterial({ color: 0xd933ff });
-  _mats.medW = new T.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.35 });
-  _mats.medG = new T.MeshBasicMaterial({ color: 0x22ee66 });
-  _mats.hpBg = new T.MeshBasicMaterial({ color: 0x111111 });
-  _mats.hpFg = new T.MeshBasicMaterial({ color: 0xff2e4c });
-  _mats.nuke = new T.MeshBasicMaterial({ color: 0xffd24a });
-  return _mats;
-}
-
-const _geo = {};
-function getGeo() {
-  if (_geo.body) return _geo;
-  _geo.body = new T.BoxGeometry(0.52, 0.72, 0.30);
-  _geo.head = new T.BoxGeometry(0.34, 0.34, 0.34);
-  _geo.arm = new T.BoxGeometry(0.16, 0.62, 0.16);
-  _geo.leg = new T.BoxGeometry(0.19, 0.68, 0.19);
-  _geo.eye = new T.BoxGeometry(0.06, 0.05, 0.04);
-  _geo.medBox = new T.BoxGeometry(0.62, 0.42, 0.24);
-  _geo.medCrossH = new T.BoxGeometry(0.28, 0.09, 0.28);
-  _geo.medCrossV = new T.BoxGeometry(0.09, 0.28, 0.28);
-  return _geo;
-}
-
-function makeZombieMesh(kind) {
-  const m = getMats(), g = getGeo();
-  const root = new T.Group();
-  const skinMat = kind === 'brute' ? m.skinBrute : kind === 'sprinter' ? m.skinFast : m.skin;
-  const eyeMat = kind === 'brute' ? m.eyeViolet : kind === 'sprinter' ? m.eyeRed : m.eyeGreen;
-  const scale = kind === 'brute' ? 1.56 : kind === 'sprinter' ? 0.96 : 1.0;
-
-  const legL = new T.Mesh(g.leg, m.coat); legL.position.set(-0.14, 0.34, 0);
-  const legR = new T.Mesh(g.leg, m.coat); legR.position.set(0.14, 0.34, 0);
-  const body = new T.Mesh(g.body, kind === 'sprinter' ? skinMat : m.coat); body.position.set(0, 1.04, 0);
-  body.rotation.x = kind === 'sprinter' ? 0.28 : 0.12;
-  const head = new T.Mesh(g.head, skinMat); head.position.set(0, 1.56, kind === 'sprinter' ? 0.12 : 0.06);
-  const eyeL = new T.Mesh(g.eye, eyeMat); eyeL.position.set(-0.08, 1.59, kind === 'sprinter' ? 0.29 : 0.23);
-  const eyeR = new T.Mesh(g.eye, eyeMat); eyeR.position.set(0.08, 1.59, kind === 'sprinter' ? 0.29 : 0.23);
-  const armL = new T.Mesh(g.arm, skinMat); armL.position.set(-0.34, 1.24, 0.24); armL.rotation.x = -1.35;
-  const armR = new T.Mesh(g.arm, skinMat); armR.position.set(0.34, 1.24, 0.24); armR.rotation.x = -1.25;
-
-  let hpBar = null;
-  if (kind === 'brute') {
-    const bg = new T.Mesh(new T.BoxGeometry(1.1, 0.12, 0.06), m.hpBg);
-    bg.position.set(0, 2.08, 0);
-    hpBar = new T.Mesh(new T.BoxGeometry(1.04, 0.08, 0.08), m.hpFg);
-    hpBar.position.set(0, 2.08, 0);
-    root.add(bg, hpBar);
-  }
-
-  root.add(legL, legR, body, head, eyeL, eyeR, armL, armR);
-  root.scale.setScalar(scale);
-  return { root, legL, legR, armL, armR, scale, hpBar };
-}
-
-function spawnNuke(x, y, z) {
-  if (!scene || nukes.length > 2) return;
-  const m = getMats();
-  const grp = new T.Group();
-  const core = new T.Mesh(new T.SphereGeometry(0.32, 12, 10), m.nuke);
-  const ring = new T.Mesh(new T.TorusGeometry(0.55, 0.06, 8, 18), m.nuke);
-  grp.add(core, ring);
-  grp.position.set(x, y + 0.85, z);
-  scene.add(grp);
-  nukes.push({ x, y, z, grp, life: 22 });
-}
-
-export function spawnZombieCar() {
-  import('./actors.js').then(({ cars, makeCar }) => {
-    import('./player.js').then(({ enterCar }) => {
-      const c = makeCar({ type: 'patrol', col: [.10, .14, .10], x: pl.x + 2, z: pl.z + 2, y: ground(pl.x, pl.z, 2.5).h, h: pl.h, state: 'park', gestolen: true });
-      cars.add(c); enterCar(c); pl.fp = false;
-      ui.toast('Pantser-SUV klaar! Rijd dwars door de monsters heen!', 'zcar');
-    });
-  });
-}
-
-function spawnMedkit(x, y, z) {
-  if (!scene || medkits.length > 8) return;
-  const m = getMats(), g = getGeo();
-  const grp = new T.Group();
-  grp.add(
-    new T.Mesh(g.medBox, m.medW),
-    new T.Mesh(g.medCrossH, m.medG),
-    new T.Mesh(g.medCrossV, m.medG)
-  );
-  grp.position.set(x, y + 0.65, z);
-  scene.add(grp);
-  medkits.push({ x, y, z, grp, life: 26 });
-}
+function kist() { const b = new GB(); b.mat(.7).col([.10, .13, .06]).at(0, .24, 0).rbox(.84, .44, .52, .03, 2).col([.07, .09, .045]); for (const x of [-.30, .30]) b.at(x, .24, 0).box(.05, .47, .55); b.at(0, .43, 0).box(.86, .03, .54).mat(.4, .8).col([.42, .42, .40]).at(0, .33, .275).box(.10, .10, .02).mat(.6).col([.75, .60, .10]).at(0, .458, 0).box(.40, .012, .12); for (const x of [-.44, .44]) b.mat(.8).col([.03, .03, .03]).at(x, .30, 0, 0, 0, 0).box(.03, .03, .18); return b.build(); }
+function verband() { const b = new GB(); b.mat(.45).col([.80, .81, .80]).at(0, .16, 0).rbox(.46, .30, .18, .035, 3).col([.62, .02, .02]).at(0, .16, 0).box(.17, .05, .186).at(0, .16, 0).box(.05, .17, .186).mat(.5).col([.05, .05, .05]).at(0, .335, 0).box(.16, .02, .03); for (const x of [-.07, .07]) b.at(x, .32, 0).box(.02, .03, .03); return b.build(); }
+function lading() { const b = new GB(); b.mat(.35, .6).col([.45, .30, .04]).at(0, .30, 0).cyl(.20, .20, .52, 20).col([.04, .04, .04]).at(0, .30, 0).cyl(.206, .206, .10, 20).mat(.3, .9).col([.35, .35, .36]).at(0, .58, 0).cyl(.10, .14, .06, 16).at(0, .63, 0).cyl(.03, .03, .08, 10); return b.build(); }
+function oog() { const b = new GB(); b.mat(.3, 0, 2.9).col([.95, .52, .10]).at(0, 0, 0).sph(.0135, 8, 6); return b.build(); }
 
 export function buildZombies(sc) {
   scene = sc;
-  flashlight = new T.SpotLight(0xfff4d8, 0, 58, 0.52, 0.55, 1.3);
-  flashlight.castShadow = false;
-  scene.add(flashlight, flashlight.target);
+  lamp = new T.SpotLight(0xfff1d6, 0, 62, .50, .7, .62); lamp.castShadow = false; scene.add(lamp, lamp.target);
+  const pm = G.propM || propMat(); ogen = new Veel(oog(), pm, MAXZ * 2); ogen.castShadow = false;
+  dingen = { kist: new Veel(kist(), pm, 4), verband: new Veel(verband(), pm, 10), lading: new Veel(lading(), pm, 3) };
+  scene.add(ogen, ...Object.values(dingen));
   setZombieHitHandlers(hitZombiesRay, hitZombiesBlast);
+  G.tekenZombies = tekenZombies;
 }
-
+const golfTal = w => 7 + w * 4;
 export function startZombies() {
-  stopZombies();
-  zombieState.active = true;
-  zombieState.wave = 1;
-  zombieState.kills = 0;
-  zombieState.gameOver = false;
-  toSpawn = 8 + zombieState.wave * 4;
-  zombieState.remaining = toSpawn;
-  spawnCd = 0.2;
-  wavePause = 0;
-  groanT = 2.0;
-  // Spawn 5 eerste zombies meteen voor de speler zodat gloeiende ogen direct zichtbaar zijn
-  for (let i = 0; i < 5; i++) spawnOne(true);
-  ui.toast(`WAVE 1 — ${zombieState.remaining} monsters in aantocht! F/Klik schieten`, 'zwave');
-  sfx.zombie?.();
+  stopZombies(); Object.assign(S, { active: true, wave: 1, kills: 0, koppen: 0, reeks: 0, reeksT: 0, gameOver: false, pauze: 0 });
+  toSpawn = S.remaining = golfTal(1); spawnCd = 3.2; kreunT = 1.5;
+  for (let i = 0; i < 4; i++) if (spawnOne(true)) toSpawn--;
+  leg('kist', pl.x + Math.cos(pl.h + 1.1) * 4, pl.z - Math.sin(pl.h + 1.1) * 4);
+  G.big?.('GOLF 1', `${S.remaining} ondoden komen op je af`, 'zombie');
 }
-
-export function stopZombies() {
-  zombieState.active = false;
-  zombieState.gameOver = false;
-  toSpawn = 0;
-  for (const z of zombies) scene?.remove(z.mesh.root);
-  zombies.length = 0;
-  for (const mk of medkits) scene?.remove(mk.grp);
-  medkits.length = 0;
-  for (const nk of nukes) scene?.remove(nk.grp);
-  nukes.length = 0;
-  if (flashlight) flashlight.intensity = 0;
+export function stopZombies() { S.active = S.gameOver = false; toSpawn = 0; zombies.length = 0; buit.length = 0; if (lamp) lamp.intensity = 0; if (ogen) { ogen.klaar(0); for (const k in dingen) dingen[k].klaar(0); } }
+export function spawnZombieCar() {
+  import('./actors.js').then(({ cars, makeCar }) => import('./player.js').then(({ enterCar }) => { const c = makeCar({ type: 'patrol', col: [.10, .14, .10], x: pl.x + 2, z: pl.z + 2, y: ground(pl.x, pl.z, 2.5).h, h: pl.h, state: 'park', gestolen: true }); cars.add(c); enterCar(c); pl.fp = false; ui.toast('Pantserwagen. Rijd ze omver.', 'zcar'); }));
 }
-
+/** plek op begaanbare grond, liefst niet recht in beeld */
+function plek(near) {
+  for (let t = 0; t < 24; t++) {
+    const a = near ? pl.yaw + PI / 2 + (R() - .5) * 1.5 : R() * PI * 2, d = near ? tussen(17, 27) : tussen(24, 46), x = pl.x + Math.cos(a) * d, z = pl.z - Math.sin(a) * d, g = ground(x, z, pl.y + 2);
+    if (g.c === 17 || g.c === 18 || Math.abs(g.h - pl.y) > 4) continue; const p = { x, z }; if (collide(p, .6, g.h, 1.6)) continue; return { x, z, y: g.h };
+  }
+  return null;
+}
 export function spawnOne(near = false) {
-  if (!scene || zombies.length >= 24) return false;
-  const r = Math.random();
-  const kind = zombieState.wave >= 2 && r > 0.84 ? 'brute' : r > 0.56 ? 'sprinter' : 'loper';
-  const baseHp = kind === 'brute' ? 220 : kind === 'sprinter' ? 42 : 58;
-  const spd = kind === 'brute' ? 2.55 : kind === 'sprinter' ? 5.65 : 3.05;
-  const waveMul = 1 + (zombieState.wave - 1) * 0.08;
-
-  let sx = pl.x, sz = pl.z, sy = pl.y;
-  for (let t = 0; t < 16; t++) {
-    const a = near ? (pl.h + (Math.random() - 0.5) * 0.95) : Math.random() * Math.PI * 2;
-    const d = near ? (12 + Math.random() * 14) : (24 + Math.random() * 34);
-    const tx = pl.x + Math.cos(a) * d, tz = pl.z - Math.sin(a) * d;
-    const g = ground(tx, tz, pl.y + 4);
-    if (g.c !== 17 && Math.abs(g.h - pl.y) < 6) {
-      sx = tx; sz = tz; sy = g.h; break;
-    }
-  }
-  const mesh = makeZombieMesh(kind);
-  mesh.root.position.set(sx, sy, sz);
-  scene.add(mesh.root);
-  zombies.push({
-    x: sx, y: sy, z: sz, h: 0,
-    kind, hp: baseHp * waveMul, maxHp: baseHp * waveMul, speed: spd,
-    mesh, ph: Math.random() * 6.28, atkCd: 0,
-    dead: false, vy: 0, vx: 0, vz: 0, deadT: 0,
-  });
-  return true;
+  if (!scene || zombies.length >= MAXZ) return false; const p = plek(near); if (!p) return false;
+  const w = S.wave, r = R(), levend = zombies.filter(z => !z.dead), kind = w >= 3 && r > .90 && levend.filter(z => z.kind === 'reus').length < 1 + w / 5 ? 'reus' : w >= 2 && r > .72 - Math.min(.3, w * .03) ? 'renner' : 'loper', K = SOORT[kind];
+  const figs = K.fig.filter(n => figInfo(n)), hp = K.hp * (1 + (w - 1) * .10);
+  zombies.push({ ...p, kind, K, hp, maxHp: hp, h: R() * 6.28, s: 1, sc: tussen(...K.maat), fig: figs.length ? een(figs) : 'ma06', eigen: true, t1: [...een(VAAL), .72], t2: [...een(VAAL), .72], zomb: 1, nrz: R(), v: 0, sp: K.v * tussen(.88, 1.14) * (1 + Math.min(.3, w * .02)), op: 1, wankel: 0, reik: 0, sla: 0, atkCd: 0, omweg: 0, omT: 0, vast: 0, dead: false, val: 0, ligT: 0, vx: 0, vz: 0, dy: 0 });
+  puff(1, p.x, p.y + .1, p.z, 0, .5, 0, .5, 1.2, [.16, .13, .09], .6); return true;
 }
+function leg(soort, x, z) { const g = ground(x, z, pl.y + 2); if (g.c === 17) return; const p = { x, z }; collide(p, .5, g.h, 1); buit.push({ soort, x: p.x, z: p.z, y: g.h, life: soort === 'kist' ? 90 : 32, r: R() * 6 }); }
 
-function killZombie(z, launchVx = 0, launchVz = 0) {
-  if (z.dead) return;
-  z.dead = true;
-  z.deadT = 0.85;
-  z.vx = launchVx;
-  z.vz = launchVz;
-  z.vy = Math.hypot(launchVx, launchVz) > 3 ? 6.5 : 2.2;
-  zombieState.kills++;
-  zombieState.remaining = Math.max(0, zombieState.remaining - 1);
-  addMoney(z.kind === 'brute' ? 35 : 10);
-  puff(0, z.x, z.y + 1.0, z.z, 0, 0.8, 0, 0.55, 0.7, [0.22, 0.65, 0.16], 0.65);
-  if (Math.random() < 0.25) spawnMedkit(z.x, z.y, z.z);
-  else if (Math.random() < 0.14) spawnNuke(z.x, z.y, z.z);
+function dood(z, vx = 0, vz = 0, kop = false) {
+  if (z.dead) return; z.dead = true; z.ligT = LIG; z.val = 0; z.vx = vx; z.vz = vz; z.dy = Math.hypot(vx, vz) > 6 ? 3.6 : 0;
+  z.kant = Math.cos(z.h) * vx - Math.sin(z.h) * vz <= 0 ? 1 : -1; // achterover als de klap van voren kwam
+  S.kills++; S.remaining = Math.max(0, S.remaining - 1); if (kop) S.koppen++;
+  S.reeks = S.reeksT > 0 ? S.reeks + 1 : 1; S.reeksT = 4; const geld = z.K.geld * (kop ? 2 : 1) * Math.min(4, 1 + (S.reeks / 4 | 0)); addMoney(geld);
+  if (z.kind === 'reus') leg('lading', z.x, z.z); else if (R() < .13) leg('verband', z.x, z.z);
+  sfx.kreun?.(Math.hypot(z.x - pl.x, z.z - pl.z), kant(z), z.kind, true);
 }
+const kant = z => clamp(Math.sin(angDiff(pl.yaw + PI / 2, Math.atan2(-(z.z - pl.z), z.x - pl.x))) * -1, -1, 1);
 
+/** kogel tegen romp of hoofd; een hoofdschot telt driedubbel */
 export function hitZombiesRay(ox, oy, oz, dx, dy, dz, maxD, dmg) {
-  if (!zombieState.active) return null;
-  let best = null;
-  for (const z of zombies) {
-    if (z.dead) continue;
-    const hRad = 0.58 * z.mesh.scale;
-    const hMid = z.y + 0.95 * z.mesh.scale;
-    const tx = z.x - ox, ty = hMid - oy, tz = z.z - oz;
-    const proj = tx * dx + ty * dy + tz * dz;
-    if (proj > 0.6 && proj < maxD && (!best || proj < best.d)) {
-      const perp = Math.hypot(tx - dx * proj, ty - dy * proj, tz - dz * proj);
-      if (perp < hRad + 0.28) {
-        best = { z, d: proj, x: ox + dx * proj, y: oy + dy * proj, zPos: oz + dz * proj };
-      }
-    }
-  }
-  if (!best) return null;
-  if (dmg > 0) {
-    best.z.hp -= dmg;
-    const killed = best.z.hp <= 0;
-    if (killed) killZombie(best.z, dx * 4.5, dz * 4.5);
-    return { d: best.d, x: best.x, y: best.y, z: best.zPos, killed };
-  }
-  return { d: best.d, x: best.x, y: best.y, z: best.zPos, killed: false };
+  if (!S.active) return null; let best = null;
+  const bol = (z, x, y, q, r, kop) => { const tx = x - ox, ty = y - oy, tz = q - oz, p = tx * dx + ty * dy + tz * dz; if (p < .2 || p > maxD || (best && p > best.d + (best.z === z && kop ? .3 : 0))) return; if (Math.hypot(tx - dx * p, ty - dy * p, tz - dz * p) < r) best = { z, d: p, x: ox + dx * p, y: oy + dy * p, zPos: oz + dz * p, kop }; };
+  for (const z of zombies) { if (z.dead) continue; const s = z.sc, laag = z.op * 1.1; if (Math.hypot(z.x - ox, z.z - oz) > maxD + 2) continue; const c = Math.cos(z.h), d = -Math.sin(z.h); for (const [y, r, v] of [[.35, .24, 0], [.75, .27, .02], [1.15, .29, .12]]) bol(z, z.x + c * v * s, z.y + (y - laag * y) * s, z.z + d * v * s, r * s, false); if (z.op < .3) { const k = z.hoofd; bol(z, k ? k.x : z.x + c * .25 * s, k ? k.y : z.y + 1.52 * s, k ? k.z : z.z + d * .25 * s, .155 * s, true); } }
+  if (!best) return null; const z = best.z, uit = { d: best.d, x: best.x, y: best.y, z: best.zPos, killed: false, kop: best.kop };
+  if (dmg > 0) { z.hp -= dmg * (best.kop ? 3 : 1); z.wankel = Math.min(z.kind === 'reus' ? .12 : .42, z.wankel + dmg / (z.kind === 'reus' ? 700 : 130)); z.tik = .16; if (z.hp <= 0) { dood(z, dx * 3.2, dz * 3.2, best.kop); uit.killed = true; } }
+  return uit;
 }
-
 export function hitZombiesBlast(x, y, z, radius, dmg) {
-  if (!zombieState.active) return 0;
-  let k = 0;
-  for (const zo of zombies) {
-    if (zo.dead) continue;
-    const dx = zo.x - x, dz = zo.z - z, d = Math.hypot(dx, dz) || 1;
-    if (d < radius) {
-      zo.hp -= dmg * (1 - (d / radius) * 0.5);
-      if (zo.hp <= 0) {
-        killZombie(zo, (dx / d) * 12, (dz / d) * 12);
-        k++;
-      }
-    }
-  }
+  if (!S.active) return 0; let k = 0;
+  for (const q of zombies) { if (q.dead) continue; const dx = q.x - x, dz = q.z - z, d = Math.hypot(dx, dz) || 1; if (d < radius) { q.hp -= dmg * (1 - d / radius * .5); q.wankel = .6; if (q.hp <= 0) { dood(q, dx / d * 9, dz / d * 9); k++; } } }
   return k;
 }
 
+function beweeg(z, dt, snel) {
+  const dx = pl.x - z.x, dz = pl.z - z.z, dist = Math.hypot(dx, dz) || 1, K = z.K;
+  if (z.op > 0) { z.op = Math.max(0, z.op - dt / (z.kind === 'renner' ? 1.1 : 1.9)); z.v = 0; z.y = ground(z.x, z.z, z.y + 1).h; return; }
+  // vast achter een muur: een poosje schuin langs de gevel lopen
+  if ((z.omT -= dt) < 0) z.omweg *= Math.exp(-dt * 2);
+  let a = Math.atan2(-dz, dx) + z.omweg; const slinger = z.kind === 'loper' ? Math.sin(G.time * .9 + z.nrz * 20) * .35 * clamp(dist / 8, 0, 1) : 0;
+  z.h += clamp(angDiff(z.h, a + slinger), -3.4 * dt, 3.4 * dt) * (z.sla > 0 ? .3 : 1);
+  z.wankel = Math.max(0, z.wankel - dt); z.tik = Math.max(0, (z.tik || 0) - dt);
+  const bij = dist < K.bereik * .8, wil = S.gameOver ? (dist > 1.6 ? .7 : 0) : bij || z.wankel > 0 ? 0 : z.sla > 0 ? z.sp * .35 : z.sp * (z.kind === 'loper' ? .75 + .35 * Math.sin(G.time * 2.3 + z.nrz * 9) : 1);
+  z.v += clamp(wil - z.v, -9 * dt, 5 * dt);
+  let vx = Math.cos(z.h) * z.v, vz = -Math.sin(z.h) * z.v; if (z.wankel > 0) { vx -= dx / dist * z.wankel * 1.6; vz -= dz / dist * z.wankel * 1.6; }
+  for (const q of zombies) { if (q === z || q.dead) continue; const ex = z.x - q.x, ez = z.z - q.z, e = Math.hypot(ex, ez), r = .34 * (z.sc + q.sc); if (e < r && e > .01) { const k = (r - e) / r * 2.6; vx += ex / e * k; vz += ez / e * k; } }
+  const ox = z.x, oz = z.z, p = { x: z.x + vx * dt, z: z.z + vz * dt }, g = ground(p.x, p.z, z.y + 1); if (g.c === 17 && !g.deck) { p.x = ox; p.z = oz; }
+  collide(p, .32 * z.sc, z.y, 1.6); z.x = p.x; z.z = p.z; const y = ground(z.x, z.z, z.y + 1).h; z.y = Math.abs(z.y - y) > .9 ? y : lerp(z.y, y, Math.min(1, dt * 12));
+  const kreeg = Math.hypot(z.x - ox, z.z - oz) / Math.max(dt, .001); z.vis = lerp(z.vis || 0, kreeg, .2);
+  if (wil > .5 && kreeg < wil * .35) { if ((z.vast += dt) > .5) { z.vast = 0; z.omT = tussen(1.2, 2.6); z.omweg = (z.omweg ? Math.sign(z.omweg) * (R() < .75 ? 1 : -1) : R() < .5 ? 1 : -1) * tussen(1.1, 1.8); } } else z.vast = 0;
+  if (dist > 80) { const q = plek(false); if (q) Object.assign(z, q, { op: 1 }); }
+  // grijpen: eerst uithalen, dan pas raak
+  z.reik = lerp(z.reik, S.gameOver ? 0 : z.kind === 'renner' ? clamp(1 - (dist - 2) / 5, .15, 1) : clamp(1 - (dist - 2) / 12, .35, 1), Math.min(1, dt * 3)); z.atkCd -= dt;
+  const reikt = K.bereik * (pl.mode === 'car' ? 1.9 : 1);
+  if (z.sla > 0) { const v = z.sla; z.sla = Math.max(0, z.sla - dt / (z.kind === 'reus' ? 1.05 : .75)); if (v > .45 && z.sla <= .45) { sfx.worp?.(); if (dist < reikt * 1.3 && Math.abs(pl.y - z.y) < 1.7 && !S.gameOver && z.wankel <= 0) { if (pl.mode === 'car') { if (snel < 4.5) { G.shake?.(.28); sfx.hit?.(.4); damagePlayer(K.klap * .35, 'Gegrepen'); } } else { damagePlayer(K.klap, 'Gegrepen'); pl.vx = (pl.vx || 0) + dx / dist * 2.4; pl.vz = (pl.vz || 0) + dz / dist * 2.4; } } } }
+  else if (dist < reikt && z.atkCd <= 0 && !S.gameOver && z.wankel <= 0) { z.sla = 1; z.atkCd = tussen(1.3, 1.9); }
+}
+
 export function updateZombies(dt, cam) {
-  if (!zombieState.active) return;
-
-  // Zaklamp op de camera-richting in de donkere nacht
-  if (flashlight && cam) {
-    const fw = cam.getWorldDirection(_fv);
-    flashlight.position.set(cam.position.x, cam.position.y - 0.15, cam.position.z);
-    flashlight.target.position.set(cam.position.x + fw.x * 22, cam.position.y + fw.y * 22, cam.position.z + fw.z * 22);
-    flashlight.intensity = 240;
+  if (!S.active) return;
+  if (lamp && cam) { const f = cam.getWorldDirection(V), h = Math.hypot(f.x, f.z) || 1, x = pl.x + f.x / h * .45 - f.z / h * .2, z = pl.z + f.z / h * .45 + f.x / h * .2, y = pl.y + 1.42; lamp.position.set(x, y, z); lamp.target.position.set(x + f.x * 24, y + f.y * 24, z + f.z * 24); let dicht = 9; for (const q of zombies) { if (q.dead) continue; const ex = q.x - x, ez = q.z - z, e = Math.hypot(ex, ez); if (e < dicht && (ex * f.x + ez * f.z) / h > e * .75) dicht = e; } lampS = lerp(lampS, clamp(dicht / 9, .10, 1), Math.min(1, dt * 7)); lamp.intensity = pl.mode === 'walk' ? 44 * lampS : 0; }
+  const levend = zombies.reduce((n, z) => n + !z.dead, 0); S.reeksT = Math.max(0, S.reeksT - dt); if (!S.reeksT) S.reeks = 0;
+  if (!S.gameOver) {
+    if (S.pauze > 0) { S.pauze -= dt; if (S.pauze <= 0) { S.pauze = 0; S.wave++; if (S.wave > S.bestWave) { S.bestWave = S.wave; try { localStorage.setItem('nieuwegein-zbest', String(S.wave)); } catch {} } toSpawn = S.remaining = golfTal(S.wave); spawnCd = .5; G.big?.(`GOLF ${S.wave}`, `${toSpawn} ondoden${S.wave === 3 ? '. Er loopt nu ook een reus rond' : ''}`, 'zombie'); sfx.kreun?.(4, 0, 'reus'); } }
+    else if (toSpawn > 0) { if ((spawnCd -= dt) <= 0 && levend < Math.min(MAXZ - 4, 8 + S.wave * 2)) { if (spawnOne()) toSpawn--; spawnCd = Math.max(.5, 1.7 - S.wave * .12); } }
+    else if (!levend) { S.pauze = 9; S.remaining = 0; const a = pl.yaw + PI / 2; leg('kist', pl.x + Math.cos(a) * 5, pl.z - Math.sin(a) * 5); addMoney(25 * S.wave); sfx.ok?.(); G.big?.('GOLF OVERLEEFD', `€ ${25 * S.wave} erbij. Er staat een voorraadkist voor je`, 'zombie'); }
   }
-
-  // Wave management
-  if (toSpawn > 0 && zombies.filter(z => !z.dead).length < 22) {
-    spawnCd -= dt;
-    if (spawnCd <= 0) {
-      if (spawnOne(false)) toSpawn--;
-      spawnCd = 0.85;
-    }
-  } else if (toSpawn <= 0 && zombies.every(z => z.dead)) {
-    wavePause += dt;
-    if (wavePause >= 2.8) {
-      wavePause = 0;
-      zombieState.wave++;
-      if (zombieState.wave > zombieState.bestWave) {
-        zombieState.bestWave = zombieState.wave;
-        try { localStorage.setItem('nieuwegein-zbest', String(zombieState.bestWave)); } catch {}
-      }
-      toSpawn = 8 + zombieState.wave * 4;
-      zombieState.remaining = toSpawn;
-      ui.toast(`WAVE ${zombieState.wave} — ${toSpawn} nieuwe monsters!`, 'zwave');
-      sfx.zombie?.();
-    }
-  }
-
-  groanT -= dt;
-  if (groanT <= 0 && zombies.length) {
-    groanT = 4.5 + Math.random() * 5;
-    sfx.zombie?.();
-  }
-
-  const carSpd = pl.mode === 'car' ? Math.hypot(pl.vx, pl.vz) : 0;
-
+  const snel = pl.mode === 'car' ? Math.hypot(pl.vx, pl.vz) : 0;
+  if ((kreunT -= dt) <= 0 && levend) { const L = zombies.filter(z => !z.dead && z.op < .5), z = L.length && een(L); kreunT = tussen(.7, 2.6) * clamp(9 / (levend + 3), .4, 2); if (z) sfx.kreun?.(Math.hypot(z.x - pl.x, z.z - pl.z), kant(z), z.kind); }
   for (let i = zombies.length - 1; i >= 0; i--) {
     const z = zombies[i];
-    if (z.dead) {
-      z.deadT -= dt;
-      z.vy -= 14 * dt;
-      z.x += z.vx * dt;
-      z.z += z.vz * dt;
-      z.y = Math.max(ground(z.x, z.z, z.y + 1).h, z.y + z.vy * dt);
-      z.mesh.root.position.set(z.x, z.y, z.z);
-      z.mesh.root.rotation.x += dt * 7;
-      z.mesh.root.scale.setScalar(z.mesh.scale * clamp(z.deadT / 0.85, 0.05, 1));
-      if (z.deadT <= 0) { scene?.remove(z.mesh.root); zombies.splice(i, 1); }
-      continue;
-    }
-
-    const dx = pl.x - z.x, dz = pl.z - z.z, dist = Math.hypot(dx, dz) || 1;
-    // Aanrijden met auto!
-    if (pl.mode === 'car' && carSpd > 4.5 && dist < 2.2) {
-      z.hp -= z.kind === 'brute' ? 125 : 999;
-      sparks(z.x, z.y + 1.0, z.z, 10);
-      sfx.hit?.(0.55);
-      G.shake?.(0.2);
-      if (z.hp <= 0) {
-        killZombie(z, pl.vx * 1.1, pl.vz * 1.1);
-        combat.kills++;
-        continue;
-      } else {
-        z.x -= (dx / dist) * 2.4;
-        z.z -= (dz / dist) * 2.4;
-      }
-    }
-
-    const vx = (dx / dist) * z.speed, vz = (dz / dist) * z.speed;
-    const p = { x: z.x + vx * dt, z: z.z + vz * dt };
-    collide(p, 0.45 * z.mesh.scale, z.y, 1.6);
-    z.x = p.x; z.z = p.z;
-    z.y = ground(z.x, z.z, z.y + 2).h;
-    z.h = Math.atan2(dx, dz);
-    z.ph += z.speed * dt * 2.6;
-
-    const r = z.mesh;
-    r.root.position.set(z.x, z.y, z.z);
-    r.root.rotation.y = z.h;
-    if (r.hpBar) r.hpBar.scale.x = clamp(z.hp / z.maxHp, 0.04, 1);
-    r.legL.rotation.x = Math.sin(z.ph) * 0.55;
-    r.legR.rotation.x = -Math.sin(z.ph) * 0.55;
-    r.armL.rotation.x = -1.35 + Math.sin(z.ph + 0.6) * 0.25;
-    r.armR.rotation.x = -1.25 - Math.sin(z.ph + 0.6) * 0.25;
-
-    if (z.atkCd > 0) z.atkCd -= dt;
-    if (dist < 1.9 * z.mesh.scale && z.atkCd <= 0 && !zombieState.gameOver) {
-      z.atkCd = 1.05;
-      if (pl.mode === 'car' && carSpd < 4.5) {
-        G.shake?.(0.28);
-        sfx.hit?.(0.4);
-        damagePlayer(z.kind === 'brute' ? 8 : 4, 'Gegrepen!');
-      } else if (pl.mode !== 'car') {
-        damagePlayer(z.kind === 'brute' ? 22 : 12, 'Gegrepen door een monster!');
-      }
-    }
+    if (z.dead) { z.val = Math.min(1, z.val + dt / .62); z.ligT -= dt; const g = ground(z.x, z.z, z.y + 1).h, k = Math.exp(-dt * 3.2), p = { x: z.x + z.vx * dt, z: z.z + z.vz * dt }; collide(p, .3, z.y, 1); z.x = p.x; z.z = p.z; z.vx *= k; z.vz *= k; z.dy -= 12 * dt; z.y = Math.max(g, z.y + z.dy * dt); if (z.y <= g) z.dy = 0; if (z.val === 1 && !z.plof) { z.plof = 1; puff(1, z.x, g + .15, z.z, 0, .4, 0, .5, .8, [.2, .18, .15], .4); } if (z.ligT <= 0) zombies.splice(i, 1); continue; }
+    const d = Math.hypot(pl.x - z.x, pl.z - z.z);
+    if (snel > 4 && d < 1.9 * z.sc) { z.hp -= z.kind === 'reus' ? 150 * dt * 20 : 999; sparks(z.x, z.y + 1, z.z, 4); sfx.hit?.(.5); G.shake?.(.2); z.wankel = .5; if (z.hp <= 0) { dood(z, pl.vx * .8, pl.vz * .8); combat.kills++; continue; } }
+    beweeg(z, dt, snel);
   }
-
-  // Medkits
-  for (let i = medkits.length - 1; i >= 0; i--) {
-    const mk = medkits[i];
-    mk.life -= dt;
-    mk.grp.rotation.y += dt * 2.2;
-    mk.grp.position.y = mk.y + 0.65 + Math.sin(G.time * 4 + i) * 0.14;
-    if (Math.hypot(mk.x - pl.x, mk.z - pl.z) < 2.2) {
-      healPlayer(25);
-      scene?.remove(mk.grp);
-      medkits.splice(i, 1);
-    } else if (mk.life <= 0) {
-      scene?.remove(mk.grp);
-      medkits.splice(i, 1);
+  for (let i = buit.length - 1; i >= 0; i--) {
+    const b = buit[i]; b.life -= dt; const d = Math.hypot(b.x - pl.x, b.z - pl.z); let weg = b.life <= 0;
+    if (d < 1.7 && !S.gameOver) {
+      if (b.soort === 'verband') { if (combat.hp < combat.maxHp) { healPlayer(30); weg = true; } }
+      else if (b.soort === 'kist') { vulMunitie(.6); combat.hp = Math.min(combat.maxHp, combat.hp + 40); sfx.magazijn?.(1); ui.toast('Munitie en verband aangevuld', 'zkist'); weg = true; }
+      else { const n = hitZombiesBlast(b.x, b.y, b.z, 45, 9999); combat.kills += n; sfx.boom?.(); G.shake?.(.7); for (let q = 0; q < 26; q++) { const a = q / 26 * 6.283; puff(1, b.x, b.y + .4, b.z, Math.cos(a) * 16, 1, Math.sin(a) * 16, 1.1, 1.1, [.6, .45, .2], .6); } ui.toast(`${n} ondoden opgeruimd`, 'zlading'); weg = true; }
     }
-  }
-
-  // Gouden Nuke pickups (48 m sweep!)
-  for (let i = nukes.length - 1; i >= 0; i--) {
-    const nk = nukes[i];
-    nk.life -= dt;
-    nk.grp.rotation.y += dt * 2.8;
-    nk.grp.children[1].rotation.x += dt * 3.2;
-    if (Math.hypot(nk.x - pl.x, nk.z - pl.z) < 2.5) {
-      const killed = hitZombiesBlast(nk.x, nk.y, nk.z, 48, 999);
-      combat.kills += killed;
-      addMoney(100);
-      sfx.boom?.();
-      G.shake?.(0.75);
-      ui.toast(`NUKE! ${killed} monsters uitgeschakeld! +€100`, 'nuke');
-      scene?.remove(nk.grp);
-      nukes.splice(i, 1);
-    } else if (nk.life <= 0) {
-      scene?.remove(nk.grp);
-      nukes.splice(i, 1);
-    }
+    if (weg) buit.splice(i, 1);
   }
 }
 
-const _fv = new T.Vector3();
+/** tekent de figuren, hun ogen en wat er ligt; loopt mee in de tekenronde van alle mensen */
+function tekenZombies() {
+  if (!S.active) return; let n = 0;
+  for (const z of zombies) {
+    if (z.fig && z.sc > 1.2) z.s = 1.1; let pitch = 0, y = z.y; const uit = q => q * q * (3 - 2 * q);
+    if (z.dead) { const k = z.val < 1 ? z.val * z.val : 1; pitch = z.kant * k * PI / 2 * .985; y += k * .11 * z.sc - (z.ligT < 1.6 ? (1.6 - z.ligT) * .3 : 0); z.lig = 1; }
+    else if (z.op > 0) { const k = uit(z.op); pitch = -k * PI / 2 * .96; y += k * .10 - Math.max(0, z.op - .7) * 1.3; z.lig = 1; } else z.lig = 0;
+    zetMens(z, z.x, y, z.z, z.h, 1, z.dead || z.op > 0 ? 0 : z.vis || 0, z.sc / (z.s > 1.09 ? 1.1 : 1), pitch ? { pitch } : null);
+    if (z.dead || !z.mn) { z.hoofd = null; continue; }
+    if (botM(z, BOT.hoofd, M)) { z.hoofd = (z.hoofd || new T.Vector3()).set(.02, .09, 0).applyMatrix4(M); for (const s of [-1, 1]) { M2.copy(M).multiply(OOG[s < 0 ? 0 : 1]); if (n < MAXZ * 2) ogen.leg(n++, M2); } }
+  }
+  ogen.klaar(n);
+  for (const k in dingen) { let i = 0; const m = dingen[k]; for (const b of buit) if (b.soort === k && i < m.cap) m.zet(i++, b.x, b.y + (k === 'kist' ? 0 : .22 + Math.sin(G.time * 2.4 + b.r) * .06), b.z, k === 'kist' ? b.r : G.time * 1.3 + b.r, b.life < 4 && G.time % .4 < .15 ? .001 : 1); m.klaar(i); }
+}
+const OOG = [-1, 1].map(s => new T.Matrix4().makeTranslation(.092, .072, s * .0315));
 
 export function zombieMarkers() {
-  if (!zombieState.active) return [];
-  return zombies.filter(z => !z.dead).map(z => ({
-    x: z.x, z: z.z, r: z.kind === 'brute' ? 6.5 : 4.2,
-    c: z.kind === 'brute' ? '#d933ff' : '#ff2e4c', s: '#111'
-  }));
+  if (!S.active) return [];
+  return [...zombies.filter(z => !z.dead).map(z => ({ x: z.x, z: z.z, r: z.kind === 'reus' ? 6.5 : 4.2, c: z.kind === 'reus' ? '#ffb020' : '#e8443a', s: '#111' })), ...buit.map(b => ({ x: b.x, z: b.z, r: 5, c: '#7fd36b', s: '#111' }))];
 }
