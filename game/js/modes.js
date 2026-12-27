@@ -4,19 +4,19 @@ import { pl, applyHandlingPreset, enterCar, leave } from './player.js';
 import { cars, makeCar, ruimVerkeer } from './actors.js';
 import { nearest, CARS, streetAt } from './net.js';
 import { resetPolitie, setPolitieEnabled } from './politie.js';
-import { startStreetRace, stopStreetRace, streetRaces, switchRaceCar } from './race.js';
+import { startStreetRace, stopStreetRace, streetRaces, switchRaceCar, activeRace } from './race.js';
 import { setWeather, setSeason } from './sky.js';
 import { zetLive } from './live.js';
 import { poortOpen, vraagPoort } from './poort.js';
 import { WAPENICOON } from './wapens.js';
 import { buildCombat, resetCombat, combat, WEAPONS, selectWeapon, updateCombat, stapBranden, gewapend } from './combat.js';
-import { buildZombies, startZombies, stopZombies, updateZombies, zombieState, zombieMarkers, spawnZombieCar } from './zombies.js';
+import { sfx } from './audio.js'; import { buildZombies, startZombies, stopZombies, updateZombies, zombieState, zombieMarkers, spawnZombieCar, zombieDruk } from './zombies.js';
 import { buildPlane, startPlane, stopPlane, planeState, planeMarkers, togglePlaneSmoke, setPlaneType, PLANE_TYPES } from './vliegtuig.js';
 import { buildPolitieDienst, startPolitieDienst, stopPolitieDienst, updatePolitieDienst, dienstState, politieDienstMarkers, tryArrestCrook, politiePrompt, dropSpikeStrip, spikeState, switchPoliceVehicle, fireTaser, startSloopDerby, stopSloopDerby, updateSloopDerby, sloopDerby, switchSloopVehicle, sloopRank } from './politiedienst.js';
 import { buildOvSim, startOvSim, stopOvSim, updateOvSim, ovDoorAction, ovNearPrompt, ovMarkers, OV_SHIFTS, getOvHudInfo, ovState, skipOvStop } from './ovsim.js';
 import { buildHulpdiensten, startBrandweer, stopBrandweer, updateBrandweer, brandweerMarkers, brandState, startAmbulance, stopAmbulance, updateAmbulance, ambulanceActionE, ambulancePrompt, ambulanceMarkers, ambuState, startVrijStars, stopVrijStars, updateVrijStars, vrijMarkers, vrijState } from './hulpdiensten.js';
 import { buildSplitScreen, setSplitPlayers, stopSplitScreen, updateSplitScreen, splitHudUpdate, splitState } from './splitscreen.js';
-import { buildKart, startKart, stopKart, kartUseItem, grantKartItem, kartMarkers, kartState } from './kart.js';
+import { buildKart, startKart, stopKart, kartUseItem, grantKartItem, kartMarkers, kartState, kartRonden } from './kart.js';
 import { ui } from './ui.js';
 import { view } from './view.js';
 
@@ -81,7 +81,7 @@ export function buildModes(scene) {
 
   G.onPlayerDown = reason => {
     if (active === 'zombie') {
-      zombieState.gameOver = true;
+      zombieState.gameOver = true; sfx.verloren();
       G.big?.('GEGREPEN', `Golf ${zombieState.wave}, ${zombieState.kills} ondoden verslagen. Druk op R voor een nieuwe poging`, 'zombie');
     } else if (active === 'gta') {
       ui.toast(`GEWOND! ${reason || ''} — herstart bij het Stadshuis`, 'gtadown');
@@ -237,6 +237,20 @@ export function applyMode(id = chosen) {
   return id;
 }
 
+const LAAG = (a, b = 0, c = 0) => [a, b, c], dicht = (v, a, b) => Math.max(0, Math.min(1, (v - a) / (b - a)));
+/** welke muziek er nu hoort, en hoe spannend: elke modus vertaalt zijn eigen stand naar drie lagen */
+G.muziekStand = () => { const ster = G.wantedLevel || 0;
+  if (active === 'kart') { const f = kartState.fase, k = kartState.karts.filter(q => q.mens), ik = k[0], R = k.some(q => q.ronde >= kartRonden() && !q.klaar); if (f === 'laden' || f === 'kies') return { naam: 'kart', lagen: LAAG(.75) }; if (f === 'aftellen') return { naam: 'kart', lagen: LAAG(kartState.tel > 3 ? .55 : .16) }; if (f === 'race') return { naam: 'kart', lagen: LAAG(1, 1, R ? 1 : 0), tempo: R ? 1.07 : 1, over: ik?.ster > .4 && k.length === 1 ? 'ster' : null }; return { naam: 'kart', lagen: LAAG(.8, f === 'klaar' ? .5 : .2) }; }
+  if (active === 'race') { const a = activeRace(); if (a) { const laatste = a.lap + 1 >= a.r.rondes && a.cp > a.r.C.length * .55; return { naam: 'race', lagen: a.cd > 0 ? LAAG(.45) : LAAG(1, .95, ster || laatste || pl.nitroOn ? .95 : 0), tempo: laatste ? 1.03 : 1 }; } return ster ? { naam: 'jacht', lagen: LAAG(1, ster > 1 ? 1 : 0, ster > 3 ? 1 : 0) } : { naam: 'race', lagen: LAAG(.5) }; }
+  if (active === 'zombie') { const z = zombieState; if (z.gameOver) return { naam: 'zombie', lagen: LAAG(1) }; const d = zombieDruk(); return { naam: 'zombie', lagen: LAAG(1, z.pauze > 0 ? .25 : .45 + .55 * d, z.pauze > 0 ? 0 : dicht(d + (z.wave - 1) * .08, .35, .75)), tempo: 1 + Math.min(.10, (z.wave - 1) * .015) }; }
+  if (active === 'politie') { const d = dienstState; return { naam: 'jacht', lagen: d.phase === 'wacht' || !d.suspect ? LAAG(.6) : LAAG(1, d.dist < 140 ? 1 : .25, d.dist < 45 || d.phase === 'voet' ? .9 : 0) }; }
+  if (active === 'brandweer') { const b = brandState; return { naam: 'hulp', lagen: b.waitT > 0 ? LAAG(.55) : LAAG(1, b.dist < 160 ? 1 : .35, b.spraying && b.firePct < 45 ? .9 : 0) }; }
+  if (active === 'ambulance') { const a = ambuState; return { naam: 'hulp', lagen: a.phase === 'wacht' ? LAAG(.55) : LAAG(1, a.phase === 'ziekenhuis' ? 1 : .4, a.timeLeft < 25 || a.stability < 35 ? 1 : 0), tempo: a.phase !== 'wacht' && a.timeLeft < 15 ? 1.06 : 1 }; }
+  if (active === 'sloop') { const s = sloopDerby; return s.active && s.timeLeft > 0 ? { naam: 'race', lagen: LAAG(1, .9, s.timeLeft < 25 || s.combo > 3 ? .95 : 0), tempo: s.timeLeft < 15 ? 1.06 : 1 } : { naam: 'race', lagen: LAAG(.5) }; }
+  if (active === 'vliegen') return { naam: 'vlucht', lagen: LAAG(1, planeState.alt > 25 ? .9 : .2, pl.nitroOn || planeState.speedKmh > 330 ? .8 : 0) };
+  if (active === 'split') return { naam: 'race', lagen: LAAG(.9, .7) };
+  if (ster) return { naam: 'jacht', lagen: LAAG(1, ster > 1 ? 1 : .2, ster > 3 ? 1 : 0) };
+  return null; };
 export function modeActionE() {
   if (active === 'kart') return true;
   if (active === 'ov' && ovDoorAction()) return true;

@@ -14,6 +14,7 @@ import { zetMens, botM, figInfo, BOT } from './mensen.js';
 export const zombies = [];
 /** wat er te rapen ligt: soort 'verband', 'kist' (munitie en verband) of 'lading' (ruimt alles in de buurt op) */
 export const buit = [];
+/** hoe benauwd het is: 0 = niemand in de buurt, 1 = ze staan om je heen */ export const zombieDruk = () => { let d = 0; for (const z of zombies) if (!z.dead) d += Math.max(0, 1 - Math.hypot(z.x - pl.x, z.z - pl.z) / 26) * (z.kind === 'reus' ? 2 : 1); return Math.min(1, d / 2.6); };
 export const zombieState = { active: false, wave: 1, kills: 0, remaining: 0, bestWave: +(localStorage.getItem('nieuwegein-zbest') || 0), gameOver: false, pauze: 0, koppen: 0, reeks: 0, reeksT: 0 };
 const S = zombieState, PI = Math.PI, MAXZ = 26, LIG = 7;
 const SOORT = {
@@ -122,9 +123,9 @@ export function updateZombies(dt, cam) {
   if (lamp && cam) { const f = cam.getWorldDirection(V), h = Math.hypot(f.x, f.z) || 1, x = pl.x + f.x / h * .45 - f.z / h * .2, z = pl.z + f.z / h * .45 + f.x / h * .2, y = pl.y + 1.42; lamp.position.set(x, y, z); lamp.target.position.set(x + f.x * 24, y + f.y * 24, z + f.z * 24); let dicht = 9; for (const q of zombies) { if (q.dead) continue; const ex = q.x - x, ez = q.z - z, e = Math.hypot(ex, ez); if (e < dicht && (ex * f.x + ez * f.z) / h > e * .75) dicht = e; } lampS = lerp(lampS, clamp(dicht / 9, .10, 1), Math.min(1, dt * 7)); lamp.intensity = pl.mode === 'walk' ? 44 * lampS : 0; }
   const levend = zombies.reduce((n, z) => n + !z.dead, 0); S.reeksT = Math.max(0, S.reeksT - dt); if (!S.reeksT) S.reeks = 0;
   if (!S.gameOver) {
-    if (S.pauze > 0) { S.pauze -= dt; if (S.pauze <= 0) { S.pauze = 0; S.wave++; if (S.wave > S.bestWave) { S.bestWave = S.wave; try { localStorage.setItem('nieuwegein-zbest', String(S.wave)); } catch {} } toSpawn = S.remaining = golfTal(S.wave); spawnCd = .5; G.big?.(`GOLF ${S.wave}`, `${toSpawn} ondoden${S.wave === 3 ? '. Er loopt nu ook een reus rond' : ''}`, 'zombie'); sfx.kreun?.(4, 0, 'reus'); } }
+    if (S.pauze > 0) { S.pauze -= dt; if (S.pauze <= 0) { S.pauze = 0; S.wave++; if (S.wave > S.bestWave) { S.bestWave = S.wave; try { localStorage.setItem('nieuwegein-zbest', String(S.wave)); } catch {} } toSpawn = S.remaining = golfTal(S.wave); spawnCd = .5; G.big?.(`GOLF ${S.wave}`, `${toSpawn} ondoden${S.wave === 3 ? '. Er loopt nu ook een reus rond' : ''}`, 'zombie'); sfx.golf(); sfx.kreun?.(4, 0, 'reus'); } }
     else if (toSpawn > 0) { if ((spawnCd -= dt) <= 0 && levend < Math.min(MAXZ - 4, 8 + S.wave * 2)) { if (spawnOne()) toSpawn--; spawnCd = Math.max(.5, 1.7 - S.wave * .12); } }
-    else if (!levend) { S.pauze = 9; S.remaining = 0; const a = pl.yaw + PI / 2; leg('kist', pl.x + Math.cos(a) * 5, pl.z - Math.sin(a) * 5); addMoney(25 * S.wave); sfx.ok?.(); G.big?.('GOLF OVERLEEFD', `€ ${25 * S.wave} erbij. Er staat een voorraadkist voor je`, 'zombie'); }
+    else if (!levend) { S.pauze = 9; S.remaining = 0; const a = pl.yaw + PI / 2; leg('kist', pl.x + Math.cos(a) * 5, pl.z - Math.sin(a) * 5); addMoney(25 * S.wave); sfx.rust(); G.big?.('GOLF OVERLEEFD', `€ ${25 * S.wave} erbij. Er staat een voorraadkist voor je`, 'zombie'); }
   }
   const snel = pl.mode === 'car' ? Math.hypot(pl.vx, pl.vz) : 0;
   if ((kreunT -= dt) <= 0 && levend) { const L = zombies.filter(z => !z.dead && z.op < .5), z = L.length && een(L); kreunT = tussen(.7, 2.6) * clamp(9 / (levend + 3), .4, 2); if (z) sfx.kreun?.(Math.hypot(z.x - pl.x, z.z - pl.z), kant(z), z.kind); }
