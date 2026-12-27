@@ -188,23 +188,23 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 24px;align-ite
 .mp-f{display:flex;gap:6px}
 .mp-f button{flex:1}
 #dmg-flash{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle,transparent 40%,rgba(220,20,20,.65) 100%);transition:opacity .12s;z-index:15}
-#crosshair{position:fixed;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);pointer-events:none;z-index:14}
-#crosshair::before,#crosshair::after{content:'';position:absolute;background:rgba(255,255,255,.92);box-shadow:0 0 3px #000}
-#crosshair::before{left:10px;top:2px;width:2px;height:18px}
-#crosshair::after{top:10px;left:2px;height:2px;width:18px}
-#crosshair i{position:absolute;left:9px;top:9px;width:4px;height:4px;border-radius:50%;background:#ff4d4d}
-#hitmarker{position:absolute;inset:-4px;opacity:0;pointer-events:none;transition:opacity .08s}
+#crosshair{position:fixed;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:14;--g:8px;transition:opacity .12s}#crosshair.weg{opacity:0}
+#crosshair>i{position:absolute;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.55)}#crosshair>i:nth-child(1){left:-1px;width:2px;height:9px;bottom:var(--g)}#crosshair>i:nth-child(2){left:-1px;width:2px;height:9px;top:var(--g)}#crosshair>i:nth-child(3){top:-1px;height:2px;width:9px;right:var(--g)}#crosshair>i:nth-child(4){top:-1px;height:2px;width:9px;left:var(--g)}#crosshair>i:nth-child(5){left:-1px;top:-1px;width:2px;height:2px}
+#vizier{position:fixed;inset:0;display:none;pointer-events:none;z-index:13;background:radial-gradient(circle at 50% 50%,transparent 0 min(41vh,41vw),#000 min(41.6vh,41.6vw))}body.vizier #vizier{display:block}
+#vizier:before,#vizier:after{content:"";position:absolute;background:#000}#vizier:before{left:50%;top:50%;width:min(82vh,82vw);height:1px;transform:translate(-50%,-50%)}#vizier:after{left:50%;top:50%;height:min(82vh,82vw);width:1px;transform:translate(-50%,-50%)}
+body.vizier #mode-hud,body.vizier #map,body.vizier #styles{opacity:.25}
+#hitmarker{position:absolute;left:-15px;top:-15px;width:30px;height:30px;opacity:0;pointer-events:none;transition:opacity .08s}
 #hitmarker::before,#hitmarker::after{content:'';position:absolute;left:14px;top:4px;width:2px;height:22px;background:#ff3344;box-shadow:0 0 4px #fff}
 #hitmarker::before{transform:rotate(45deg)}
 #hitmarker::after{transform:rotate(-45deg)}
 #hp-bar{position:fixed;left:18px;bottom:278px;width:220px;background:rgba(8,20,42,.82);padding:5px 9px 6px;border-radius:7px;border:1px solid rgba(255,255,255,.18);z-index:12;text-shadow:none}
-#hp-bar em{display:block;font-style:normal;font-size:11px;font-weight:800;letter-spacing:.06em;margin-bottom:3px;color:#fca5a5}
+#hp-bar em{display:block;font-style:normal;font-size:12px;font-weight:800;margin-bottom:3px;color:#fff}
 #hp-bar u{display:block;height:7px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden}
-#hp-bar s{display:block;height:100%;background:linear-gradient(90deg,#ef4444,#22c55e);transform-origin:left;transition:transform .12s}
-#weapon-hud{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:6px;pointer-events:auto;z-index:13}
-#weapon-hud button{display:flex;align-items:center;gap:6px;padding:6px 10px 5px;min-height:36px;border-radius:7px;background:rgba(8,20,42,.82);color:#e2e8f0;border:1px solid rgba(255,255,255,.2);font:700 12px/1 Overpass,Arial,sans-serif}
-#weapon-hud button.on{background:#ff5722;color:#fff;border-color:#ff5722}
-#weapon-hud kbd{font-size:11px;padding:2px 5px;background:rgba(255,255,255,.2);color:#fff}
+#hp-bar s{display:block;height:100%;background:#e8443a;transform-origin:left;transition:transform .12s}
+#weapon-hud{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;z-index:13;color:#fff;font:800 14px/1 Overpass,Arial,sans-serif;pointer-events:none}#weapon-hud[hidden]{display:none}
+.wh-nu{text-align:right;text-shadow:0 0 3px #071326,0 2px 0 #071326}.wh-nu[hidden]{display:none}.wh-naam{font-size:14px;margin-bottom:3px}.wh-mun{display:flex;justify-content:flex-end;align-items:baseline;gap:8px;font-variant-numeric:tabular-nums}.wh-mun b{font-size:46px;font-weight:900;line-height:.9}.wh-mun span{font-size:20px;color:#cbd6e4}.wh-nu.laag b{color:#ff8a5c}.wh-nu u{display:block;height:4px;margin-top:4px;overflow:hidden;text-decoration:none}.wh-nu s{display:block;height:100%;background:#ffd24a;transform:scaleX(0);transform-origin:right}
+.wh-rij{display:flex;gap:4px;pointer-events:auto}#weapon-hud button{position:relative;width:62px;height:40px;padding:5px 7px;min-height:0;border-radius:5px;background:rgba(8,20,42,.78);border:2px solid transparent;color:#aebccd}#weapon-hud button svg{width:100%;height:100%;fill:currentColor;display:block}#weapon-hud button.on{color:#fff;border-color:#ffd24a;background:rgba(8,20,42,.94)}#weapon-hud button.leeg{opacity:.4}#weapon-hud kbd{position:absolute;left:3px;top:3px;font:800 9px/1 Overpass,Arial,sans-serif;padding:0;background:none;border:0;color:#cbd6e4}.touch #weapon-hud kbd{display:none}
+@media(max-width:900px){#weapon-hud button{width:46px;height:34px;padding:4px}.wh-mun b{font-size:32px}}
 #mode-hud{position:fixed;left:18px;top:64px;min-width:236px;max-width:340px;padding:10px 13px;border-radius:9px;background:rgba(8,20,42,.86);border:1px solid rgba(255,255,255,.2);color:#f1f5f9;backdrop-filter:blur(8px);pointer-events:auto;z-index:13;text-shadow:none;font:500 12px/1.35 Overpass,Arial,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.38)}
 .rijdt #mode-hud{top:106px}
 #mode-hud[hidden]{display:none!important}
@@ -218,7 +218,7 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 24px;align-ite
 .mh-chip.on{background:#eab308;color:#0b1424;border-color:#eab308}
 .mh-btn{width:100%;margin-top:6px;padding:6px 10px;min-height:32px;font-size:12px;border-radius:6px;background:#ff5722;color:#fff;font-weight:700}
 .ov-ok{color:#4ade80;font-weight:700}.ov-late{color:#f87171;font-weight:700}.ov-early{color:#60a5fa;font-weight:700}
-@media(max-width:900px){#wijk{bottom:205px;right:14px}#phone{bottom:18px;left:14px}#mp-pop{top:52px;right:12px;width:min(270px,calc(100vw - 24px))}#mode-hud{top:52px;left:10px;min-width:190px;max-width:60vw}#weapon-hud{bottom:14px}#hp-bar{bottom:160px;left:12px;width:132px}}
+@media(max-width:900px){#wijk{bottom:205px;right:14px}#phone{bottom:18px;left:14px}#mp-pop{top:52px;right:12px;width:min(270px,calc(100vw - 24px))}#mode-hud{top:52px;left:10px;min-width:190px;max-width:60vw}#hp-bar{bottom:160px;left:12px;width:132px}}
 /* ---- Split-Screen (1–4P) & Nieuwegein Kart GP ---- */
 #split-hud{position:fixed;inset:0;display:grid;pointer-events:none;z-index:12}
 #split-hud[hidden]{display:none!important}

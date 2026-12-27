@@ -7,7 +7,8 @@ import { resetPolitie, setPolitieEnabled } from './politie.js';
 import { startStreetRace, stopStreetRace, streetRaces, switchRaceCar } from './race.js';
 import { setWeather, setSeason } from './sky.js';
 import { zetLive } from './live.js';
-import { buildCombat, resetCombat, combat, WEAPONS, selectWeapon, updateCombat } from './combat.js';
+import { WAPENICOON } from './wapens.js';
+import { buildCombat, resetCombat, combat, WEAPONS, selectWeapon, updateCombat, gewapend } from './combat.js';
 import { buildZombies, startZombies, stopZombies, updateZombies, zombieState, zombieMarkers, spawnZombieCar } from './zombies.js';
 import { buildPlane, startPlane, stopPlane, planeState, planeMarkers, togglePlaneSmoke, setPlaneType, PLANE_TYPES } from './vliegtuig.js';
 import { buildPolitieDienst, startPolitieDienst, stopPolitieDienst, updatePolitieDienst, dienstState, politieDienstMarkers, tryArrestCrook, politiePrompt, dropSpikeStrip, spikeState, switchPoliceVehicle, fireTaser, startSloopDerby, stopSloopDerby, updateSloopDerby, sloopDerby, switchSloopVehicle, sloopRank } from './politiedienst.js';
@@ -146,7 +147,7 @@ export function applyMode(id = chosen) {
     if (pl.mode === 'tram' || pl.mode === 'plane') leave(true);
     resetCombat(true);
     selectWeapon(0);
-    ui.toast('GTA Nieuwegein! Klik/F schieten · 4–8 wapens (8=Granaat) · E auto stelen', 'mode');
+    ui.toast('Rechts klikken richt, links schiet · R herlaadt · 4 t/m 0 of scrollen kiest een wapen', 'mode');
   } else if (id === 'race') {
     zetLive(false);
     G.hour = 19.6;
@@ -259,22 +260,28 @@ function syncHudStatic() {
   if (wh) wh.hidden = !showCombat;
   if (hb) hb.hidden = !(active === 'gta' || active === 'zombie');
   if (tf) tf.hidden = !(showCombat || active === 'brandweer');
+  const ta = $('t-aim'); if (ta) ta.hidden = !showCombat;
 
   if (wh && showCombat) {
-    wh.replaceChildren(...WEAPONS.map((w, i) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = i === combat.weaponIdx ? 'on' : '';
-      b.innerHTML = `<kbd>${w.key}</kbd><span>${w.naam}</span>`;
-      b.onclick = () => { selectWeapon(i); syncHudStatic(); };
-      return b;
-    }));
+    const nu = document.createElement('div'); nu.className = 'wh-nu'; nu.innerHTML = '<div class="wh-naam"></div><div class="wh-mun"><b></b><span></span></div><u><s></s></u>';
+    const rij = document.createElement('div'); rij.className = 'wh-rij';
+    rij.append(...WEAPONS.map((w, i) => { const b = document.createElement('button'); b.type = 'button'; b.title = w.naam; b.setAttribute('aria-label', w.naam); b.innerHTML = `${WAPENICOON[w.id]}<kbd>${w.key}</kbd>`; b.onclick = () => selectWeapon(i, true); return b; }));
+    wh.replaceChildren(nu, rij); munStand = '';
   }
 }
 
+let munStand = '';
+/** munitie, kruis en vizier: elk beeld, maar alleen schrijven wat verandert */
+function wapenStand() {
+  const i = combat.weaponIdx, w = WEAPONS[i], open = gewapend(), kijk = !!G.mikKijker?.(), st = `${i}|${combat.uit}|${combat.mag[i]}|${combat.extra[i]}|${WEAPONS.map((q, k) => combat.mag[k] + combat.extra[k] > 0 ? 1 : 0).join('')}`, wh = $('weapon-hud'), ch = $('crosshair');
+  if (wh && st !== munStand) { munStand = st; const nu = wh.querySelector('.wh-nu'); if (nu) { nu.hidden = combat.uit; nu.querySelector('.wh-naam').textContent = w.naam; nu.querySelector('b').textContent = combat.mag[i]; nu.querySelector('span').textContent = combat.extra[i]; nu.classList.toggle('laag', combat.mag[i] <= Math.ceil(w.mag * .25) && w.mag > 1); wh.querySelectorAll('button').forEach((b, k) => { b.className = (k === i && !combat.uit ? 'on' : '') + (combat.mag[k] + combat.extra[k] > 0 ? '' : ' leeg'); }); } }
+  if (wh) { const s = wh.querySelector('.wh-nu s'); if (s) { s.style.transform = `scaleX(${combat.her > 0 ? combat.her.toFixed(2) : 0})`; } }
+  if (ch) { ch.classList.toggle('weg', kijk || combat.uit || (pl.mode === 'walk' && !open)); const g = 5 + (w.spread * (combat.mik > .5 ? .38 : 1) * 260) * (1 + combat.spreid * 1.6) + (pl.v > .5 ? 5 : 0); if (Math.abs(g - (ch._g || 0)) > .4) { ch._g = g; ch.style.setProperty('--g', g.toFixed(1) + 'px'); } }
+  document.body.classList.toggle('vizier', kijk);
+}
 let lastWIdx = -1;
 export function updateModes(dt, cam, wantFire = false) {
-  if (combat.enabled) updateCombat(dt, cam, wantFire);
+  if (combat.enabled) { updateCombat(dt, cam, wantFire); wapenStand(); } else if (document.body.classList.contains('vizier')) document.body.classList.remove('vizier');
   if (active === 'vrij') updateVrijStars(dt);
   else if (active === 'zombie') updateZombies(dt, cam);
   else if (active === 'politie') updatePolitieDienst(dt);
@@ -284,10 +291,7 @@ export function updateModes(dt, cam, wantFire = false) {
   else if (active === 'ov') updateOvSim(dt);
   else if (active === 'split') { updateSplitScreen(dt); splitHudUpdate(null); }
 
-  if (lastWIdx !== combat.weaponIdx) {
-    lastWIdx = combat.weaponIdx;
-    syncHudStatic();
-  }
+  if (lastWIdx < 0) { lastWIdx = 0; syncHudStatic(); }
   const hb = $('hp-bar');
   if (hb && !hb.hidden) {
     const f = hb.querySelector('s');

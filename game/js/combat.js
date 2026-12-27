@@ -1,27 +1,31 @@
 // Wapens, projectielen, explosies & HP voor GTA- en Zombie-modus.
 import * as T from 'three';
-import { G, ground, rayWalls, clamp } from './core.js';
+import { G, ground, rayWalls, clamp, lerp } from './core.js';
 import { poles } from './props.js';
 import { cars, bump } from './actors.js';
+import { TYPES } from './geo.js';
 import { slaOm } from './sloop.js';
 import { vaten } from './stadextra.js';
 import { heatUp } from './politie.js';
 import { pl } from './player.js';
 import { sfx } from './audio.js';
-import { puff, sparks } from './fx.js';
+import { puff, sparks, splash } from './fx.js';
 import { ui } from './ui.js';
+import { WEAPONS, hou, bouwWapens, tekenWapen, weg as wapenWeg, handen, schot, gat, stapWapens, wisSporen } from './wapens.js';
+import { input } from './input.js';
 
-export const WEAPONS = [
-  { id: 'pistol', naam: 'Pistool', key: '4', cd: 0.24, dmg: 34, range: 90, pellets: 1, spread: 0.008, color: 0xffe066, snd: 'shot' },
-  { id: 'shotgun', naam: 'Shotgun', key: '5', cd: 0.72, dmg: 26, range: 46, pellets: 7, spread: 0.065, color: 0xffaa33, snd: 'shotgun' },
-  { id: 'smg', naam: 'SMG', key: '6', cd: 0.085, dmg: 18, range: 78, pellets: 1, spread: 0.028, color: 0xfff08a, snd: 'smg' },
-  { id: 'rpg', naam: 'RPG', key: '7', cd: 1.35, dmg: 260, range: 140, pellets: 1, spread: 0.0, color: 0xff5a1f, snd: 'rpg', rocket: true },
-  { id: 'grenade', naam: 'Granaat', key: '8', cd: 1.1, dmg: 230, range: 35, pellets: 1, spread: 0.0, color: 0x33ff66, snd: 'plof', grenade: true },
-];
+export { WEAPONS };
 
 export const combat = {
   enabled: false,
   weaponIdx: 0,
+  uit: false,
+  mag: [],
+  extra: [],
+  her: 0,
+  mik: 0,
+  schietT: 0,
+  spreid: 0,
   hp: 100,
   maxHp: 100,
   dead: false,
@@ -35,15 +39,11 @@ export const combat = {
   sinceHit: 9,
 };
 
-let scene = null, muzzleLight = null, zombieRayFn = null, zombieBlastFn = null;
-const tracers = [], rockets = [], grenades = [];
-const _grenGeo = new T.SphereGeometry(0.14, 10, 8);
-const _grenMat = new T.MeshStandardMaterial({ color: 0x2f5a2f, roughness: 0.45, metalness: 0.5 });
-const _dir = new T.Vector3(), _orig = new T.Vector3(), _up = new T.Vector3(0, 1, 0);
-const _p1 = new T.Vector3(), _p2 = new T.Vector3(), _q = new T.Quaternion();
-const _tracerGeo = new T.BoxGeometry(0.055, 0.055, 1);
-const _rocketGeo = new T.CylinderGeometry(0.09, 0.11, 0.72, 8).rotateX(Math.PI / 2);
-const _flameGeo = new T.ConeGeometry(0.14, 0.45, 7).rotateX(-Math.PI / 2);
+let scene = null, muzzleLight = null, zombieRayFn = null, zombieBlastFn = null, trek = false, terugP = 0, wissel = 0;
+const tracers = [], rockets = [], grenades = [], branden = [];
+const _dir = new T.Vector3(), _orig = new T.Vector3(), _p1 = new T.Vector3(), _p2 = new T.Vector3();
+const _tracerGeo = new T.BoxGeometry(0.022, 0.022, 1);
+const nu = () => WEAPONS[combat.weaponIdx];
 
 export function setZombieHitHandlers(rayFn, blastFn) {
   zombieRayFn = rayFn;
@@ -54,10 +54,29 @@ export function buildCombat(sc) {
   scene = sc;
   muzzleLight = new T.PointLight(0xffb84d, 0, 16, 1.5);
   scene.add(muzzleLight);
+  bouwWapens(sc);
+  G.tekenGevecht = () => tekenGevecht(G.R.cam);
+  G.padVuur = () => gewapend();
+  G.combatAan = () => combat.enabled;
+  G.wapenHanden = () => (combat.enabled && !combat.uit && !combat.dead && pl.mode === 'walk' && !pl.swim && !pl.lift ? handen() : null);
+  G.mikM = () => (gewapend() ? combat.mik : 0);
+  G.mikRicht = () => gewapend() && (combat.mik > .05 || combat.schietT > 0);
+  G.mikZoom = () => nu().zoom;
+  G.mikKijker = () => gewapend() && nu().kijker && combat.mik > .92;
 }
+/** heeft de speler te voet een wapen in de hand? */
+export const gewapend = () => combat.enabled && !combat.uit && !combat.dead && pl.mode === 'walk' && !pl.swim;
 
 export function resetCombat(enable = false) {
   combat.enabled = !!enable;
+  combat.mag = WEAPONS.map(w => w.mag);
+  combat.extra = WEAPONS.map(w => w.extra);
+  combat.uit = false;
+  combat.her = combat.mik = combat.schietT = combat.spreid = 0;
+  branden.length = 0;
+  if (scene) { wapenWeg(); wisSporen(); stapWapens(0, []); }
+  hou.uit = false;
+  terugP = 0;
   combat.hp = combat.maxHp;
   combat.dead = false;
   combat.kills = 0;
@@ -66,9 +85,8 @@ export function resetCombat(enable = false) {
   combat.flashT = 0;
   for (const t of tracers) { scene?.remove(t.mesh); t.mesh.material?.dispose?.(); }
   tracers.length = 0;
-  for (const r of rockets) { scene?.remove(r.group); }
   rockets.length = 0;
-  for (const g of grenades) { scene?.remove(g.mesh); }
+  for (const g of grenades) scene?.remove(g.mesh);
   grenades.length = 0;
   combat.hitT = 0;
   combat.sinceHit = 9;
@@ -79,22 +97,45 @@ export function resetCombat(enable = false) {
   if (hm) hm.style.opacity = '0';
 }
 
-export function selectWeapon(idx) {
+/** wapen kiezen; nog een keer dezelfde toets steekt het weg */
+export function selectWeapon(idx, knop = false) {
   const n = clamp(idx | 0, 0, WEAPONS.length - 1);
-  if (combat.weaponIdx === n) return;
+  if (combat.weaponIdx === n && !combat.uit) { if (knop) { combat.uit = true; combat.her = 0; sfx.wapenklik?.(.7); } return; }
   combat.weaponIdx = n;
-  sfx.tick?.();
+  combat.uit = false;
+  combat.her = 0;
+  wissel = .32;
+  combat.cd = Math.max(combat.cd, .3);
+  sfx.wapenklik?.(1);
 }
+export function cycleWeapon(dir = 1) { combat.uit = false; selectWeapon((combat.weaponIdx + dir + WEAPONS.length) % WEAPONS.length); }
 
-export function cycleWeapon(dir = 1) {
-  const n = (combat.weaponIdx + dir + WEAPONS.length) % WEAPONS.length;
-  selectWeapon(n);
+/** herladen: hagelgeweer per patroon, de rest een heel magazijn */
+export function herlaad() {
+  const w = nu(), i = combat.weaponIdx;
+  if (!combat.enabled || combat.uit || combat.dead || combat.her > 0 || combat.mag[i] >= w.mag) return false;
+  if (!combat.extra[i]) { ui.toast(`Geen munitie meer voor je ${w.naam.toLowerCase()}`, 'ammo'); return false; }
+  combat.her = .0001; combat.herT = w.herlaad;
+  sfx.magazijn?.(0);
+  return true;
 }
+function stapHerladen(dt) {
+  if (!(combat.her > 0)) return;
+  const w = nu(), i = combat.weaponIdx, oud = combat.her;
+  combat.her += dt / combat.herT;
+  if (oud < .62 && combat.her >= .62) sfx.magazijn?.(w.perStuk ? 2 : 1);
+  if (combat.her < 1) return;
+  const n = w.perStuk ? 1 : Math.min(w.mag - combat.mag[i], combat.extra[i]);
+  combat.mag[i] += n; combat.extra[i] -= n; combat.her = 0;
+  if (w.perStuk && combat.mag[i] < w.mag && combat.extra[i] > 0 && !trek) herlaad(); else if (!w.grenade) sfx.wapenklik?.(1.3);
+}
+/** munitie erbij, bijvoorbeeld uit een kist */
+export function vulMunitie(deel = 1) { WEAPONS.forEach((w, i) => { combat.extra[i] = Math.min(w.extra * 2, combat.extra[i] + Math.ceil(w.extra * deel)); if (!combat.mag[i]) combat.mag[i] = w.mag; }); }
 
 function addTracer(a, b, colorHex, dur = 0.11) {
   if (!scene) return;
   const dist = a.distanceTo(b);
-  if (dist < 0.4) return;
+  if (dist < 3) return;
   const mat = new T.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95, depthWrite: false });
   const m = new T.Mesh(_tracerGeo, mat);
   m.scale.set(1, 1, dist);
@@ -106,6 +147,7 @@ function addTracer(a, b, colorHex, dur = 0.11) {
 
 export function triggerExplosion(x, y, z, radius = 11, power = 1.0) {
   combat.explosions++;
+  G.schrikMensen?.(x, z, 75);
   sfx.boom?.();
   G.shake?.(clamp(0.95 * power, 0.35, 1.0));
   G.rumble?.(0.9, 0.7, 260);
@@ -142,6 +184,7 @@ export function triggerExplosion(x, y, z, radius = 11, power = 1.0) {
     if (d < radius) {
       const f = (1 - d / radius) * 22 * power;
       bump(c, (dx / d) * f, (dz / d) * f, (Math.random() - 0.5) * 4);
+      raakAuto(c, 420 * power * (1 - d / radius), true);
     }
   });
 
@@ -157,169 +200,115 @@ export function triggerExplosion(x, y, z, radius = 11, power = 1.0) {
   }
 }
 
+/** schade aan een auto: eerst rook, dan brand, dan een klap */
+function raakAuto(c, n, klap = false) {
+  if (c.uitgebrand || c.driven && !klap) return;
+  c.schade = (c.schade || 0) + n;
+  if (c.schade > 210 && !branden.some(b => b.c === c)) branden.push({ c, t: 0, kl: 0 });
+}
+function stapBranden(dt) {
+  for (let i = branden.length - 1; i >= 0; i--) {
+    const b = branden[i], c = b.c, brand = c.schade > 430 || b.t > 0, co = Math.cos(c.h), si = -Math.sin(c.h), x = c.x + co * 1.35, z = c.z + si * 1.35;
+    if (Math.hypot(c.x - pl.x, c.z - pl.z) > 220) { branden.splice(i, 1); continue; }
+    b.kl += dt;
+    if (c.uitgebrand) { c.brandT -= dt; if (c.brandT <= 0) { branden.splice(i, 1); continue; } }
+    const n = c.uitgebrand ? 9 : brand ? 26 : 10;
+    if (Math.random() < dt * n) puff(0, x + (Math.random() - .5) * .9, c.y + 1.05, z + (Math.random() - .5) * .9, .3, 1.6 + Math.random(), .2, .34, 2.4, brand || c.uitgebrand ? [.035, .035, .04] : [.5, .5, .52], .55);
+    if (brand && Math.random() < dt * (c.uitgebrand ? 16 : 60)) { const q = c.uitgebrand ? (Math.random() - .7) * 3 : 0; puff(0, x + co * q + (Math.random() - .5) * 1.1, c.y + .85, z + si * q + (Math.random() - .5) * 1.1, 0, 1.7 + Math.random() * 1.3, 0, .20 + Math.random() * .14, .42, [5.5, 1.7, .25], .75); }
+    if (!brand || c.uitgebrand) continue;
+    b.t += dt;
+    if (b.t > 3.6 && !c.driven) { c.uitgebrand = true; c.brandT = 26; c.schade = 0; c.col = [.018, .017, .016]; c.lt = 0; c.nood = 0; triggerExplosion(c.x, c.y + .5, c.z, 8.5, .95); }
+  }
+}
+/** helling van de muur op de plek van inslag, uit een tweede straal ernaast */
+function muurRichting(o, d, t, bereik) {
+  const h = Math.hypot(d.x, d.z) || 1, rx = -d.z / h, rz = d.x / h, e = .10, f = rayWalls(o.x + rx * e, o.y, o.z + rz * e, o.x + rx * e + d.x * bereik, o.y + d.y * bereik, o.z + rz * e + d.z * bereik) * bereik;
+  if (Math.abs(f - t) > 1.2) return null;
+  const tx = rx * e + d.x * (f - t), tz = rz * e + d.z * (f - t), l = Math.hypot(tx, tz) || 1; let nx = -tz / l, nz = tx / l;
+  if (nx * d.x + nz * d.z > 0) { nx = -nx; nz = -nz; }
+  return [nx, 0, nz];
+}
+function mikpunt(cam) {
+  cam.getWorldPosition(_orig); cam.getWorldDirection(_dir);
+  if (G.view3d && !G.view3d()) { _orig.set(pl.x, pl.y + 1.35, pl.z); _dir.set(Math.cos(pl.h), 0, -Math.sin(pl.h)); }
+  // begin pas ter hoogte van de speler: wat achter je staat telt niet
+  const v = Math.max(0, (pl.x - _orig.x) * _dir.x + (pl.y + 1.4 - _orig.y) * _dir.y + (pl.z - _orig.z) * _dir.z) * (pl.mode === 'walk' ? 1 : .6);
+  _orig.addScaledVector(_dir, v);
+}
 export function fireWeapon(cam) {
-  if (!combat.enabled || combat.dead || !cam || combat.cd > 0) return false;
-  if (pl.mode === 'drone' || pl.mode === 'plane') return false;
-  const w = WEAPONS[combat.weaponIdx];
+  if (!combat.enabled || combat.dead || combat.uit || !cam || combat.cd > 0) return false;
+  if (pl.mode === 'drone' || pl.mode === 'plane' || pl.mode === 'tram' || pl.swim) return false;
+  const w = nu(), wi = combat.weaponIdx, voet = pl.mode === 'walk';
+  if (!voet && !w.kort && w.id !== 'smg') { if (!trek) ui.toast('Vanuit een voertuig schiet je met pistool of machinepistool', 'autoschot'); return false; }
+  if (!w.auto && trek) return false;
+  if (combat.mag[wi] <= 0) { if (!trek) { sfx.droog?.(); herlaad(); } return false; }
+  if (combat.her > 0) { if (!w.perStuk) return false; combat.her = 0; }
+  // eerst het wapen omhoog, dan pas schieten
+  combat.schietT = 1.5;
+  if (voet && !pl.fp && hou.mik < .72) return false;
   combat.cd = w.cd;
   combat.shots++;
+  combat.mag[wi]--;
   sfx[w.snd]?.();
-  G.shake?.(w.rocket ? 0.34 : w.id === 'shotgun' ? 0.22 : 0.07);
+  G.shake?.(w.rocket ? .34 : .05 + w.kracht * .10);
+  G.rumble?.(.2 + w.kracht * .3, .3, 70);
+  mikpunt(cam);
+  if (voet && hou.W) _p1.copy(hou.mond); else _p1.set(pl.x + _dir.x * 1.1, pl.y + 1.25, pl.z + _dir.z * 1.1);
+  schot(w);
+  const kick = w.terug * Math.PI / 180 * (combat.mik > .5 ? .62 : 1);
+  pl.pitch = clamp(pl.pitch + kick, -1.35, 1.2); pl.yaw += (Math.random() - .5) * kick * .55; terugP += kick;
+  const spreiding = (w.spread * (combat.mik > .5 ? .38 : 1) + (w.ruw || 0) * (1 - combat.mik)) * (1 + combat.spreid * 1.6) + (pl.v > .5 ? .012 : 0);
+  combat.spreid = Math.min(1, combat.spreid + (w.auto ? .14 : .4));
+  if (muzzleLight && !w.grenade) { muzzleLight.position.copy(_p1); muzzleLight.color.setHex(0xffb060); muzzleLight.intensity = 10 + w.kracht * 12; combat.muzzleT = .05; }
+  if (!w.grenade && !(combat.bangT > G.time)) { combat.bangT = G.time + .5; G.schrikMensen?.(pl.x, pl.z, 26 + w.kracht * 14); }
 
-  cam.getWorldPosition(_orig);
-  cam.getWorldDirection(_dir);
-
-  // Muzzle start iets rechts/onder de camera voor leesbare 3D-tracers
-  const rightX = -_dir.z, rightZ = _dir.x;
-  const rLen = Math.hypot(rightX, rightZ) || 1;
-  _p1.set(
-    _orig.x + _dir.x * 1.1 + (rightX / rLen) * 0.24,
-    _orig.y + _dir.y * 1.1 - 0.18,
-    _orig.z + _dir.z * 1.1 + (rightZ / rLen) * 0.24
-  );
-
-  if (muzzleLight) {
-    muzzleLight.position.copy(_p1);
-    muzzleLight.color.setHex(w.color);
-    muzzleLight.intensity = w.rocket ? 26 : 16;
-    combat.muzzleT = 0.065;
-  }
-
-  // Handgranaat gooien met boog en stuit
   if (w.grenade) {
-    const m = new T.Mesh(_grenGeo, _grenMat);
-    m.position.copy(_p1);
-    scene?.add(m);
-    grenades.push({
-      mesh: m,
-      x: _p1.x, y: _p1.y, z: _p1.z,
-      vx: _dir.x * 22 + (pl.vx || 0) * 0.4,
-      vy: _dir.y * 16 + 6.5,
-      vz: _dir.z * 22 + (pl.vz || 0) * 0.4,
-      fuse: 1.55,
-    });
+    const m = new T.Mesh(G.granaatGeo, G.propM); m.castShadow = true; scene?.add(m);
+    grenades.push({ mesh: m, x: _p1.x, y: _p1.y, z: _p1.z, vx: _dir.x * 17 + (pl.vx || 0) * .4, vy: _dir.y * 15 + 5.2, vz: _dir.z * 17 + (pl.vz || 0) * .4, fuse: 2.2, dr: 0 });
+    if (combat.extra[wi] > 0) herlaad();
     return true;
   }
-
-  // Raketwerper: vliegend 3D-projectiel
+  // richt vanuit de loop op het punt onder het kruis
+  let ver = w.range; ver *= rayWalls(_orig.x, _orig.y, _orig.z, _orig.x + _dir.x * ver, _orig.y + _dir.y * ver, _orig.z + _dir.z * ver);
   if (w.rocket) {
-    const g = new T.Group();
-    const body = new T.Mesh(_rocketGeo, new T.MeshStandardMaterial({ color: 0x3b4448, metalness: 0.6, roughness: 0.4 }));
-    const flame = new T.Mesh(_flameGeo, new T.MeshBasicMaterial({ color: 0xffaa22 }));
-    flame.position.z = -0.52;
-    g.add(body, flame);
-    g.position.copy(_p1);
-    g.lookAt(_p1.x + _dir.x * 10, _p1.y + _dir.y * 10, _p1.z + _dir.z * 10);
-    scene?.add(g);
-    rockets.push({
-      group: g,
-      x: _p1.x, y: _p1.y, z: _p1.z,
-      vx: _dir.x * 62, vy: _dir.y * 62, vz: _dir.z * 62,
-      life: 3.4,
-    });
+    _p2.copy(_orig).addScaledVector(_dir, Math.max(6, ver)).sub(_p1).normalize();
+    rockets.push({ x: _p1.x, y: _p1.y, z: _p1.z, vx: _p2.x * 58, vy: _p2.y * 58, vz: _p2.z * 58, life: 3.4 });
     return true;
   }
-
-  // Hitscan kogels / shotgun pellets
-  let anyCarHit = false;
+  let autoRaak = false;
   for (let i = 0; i < w.pellets; i++) {
-    const sx = (Math.random() - 0.5) * w.spread;
-    const sy = (Math.random() - 0.5) * w.spread;
-    const sz = (Math.random() - 0.5) * w.spread;
-    let dx = _dir.x + sx, dy = _dir.y + sy, dz = _dir.z + sz;
-    const dl = Math.hypot(dx, dy, dz) || 1;
-    dx /= dl; dy /= dl; dz /= dl;
-
-    let maxD = w.range;
-    // Grond-snijpunt inschatten (raymarch)
-    const ex = _orig.x + dx * maxD, ey = _orig.y + dy * maxD, ez = _orig.z + dz * maxD;
-    const wf = rayWalls(_orig.x, _orig.y, _orig.z, ex, ey, ez);
-    maxD = Math.min(maxD, maxD * wf);
-
-    // Check grond
-    for (let s = 2; s < maxD; s += 2.2) {
-      const gx = _orig.x + dx * s, gy = _orig.y + dy * s, gz = _orig.z + dz * s;
-      if (gy <= ground(gx, gz, gy + 1.5).h) { maxD = s; break; }
-    }
-
-    let hitSomething = false;
-    // 1. Zombies
-    if (zombieRayFn) {
-      const zh = zombieRayFn(_orig.x, _orig.y, _orig.z, dx, dy, dz, maxD, w.dmg);
-      if (zh) {
-        maxD = zh.d;
-        hitSomething = true;
-        combat.hitT = 0.16;
-        sfx.tick?.();
-        if (zh.killed) combat.kills++;
-        sparks(zh.x, zh.y, zh.z, 6);
-      }
-    }
-
-    // 2. Exploderende vaten
-    for (const v of vaten) {
-      if (!v.intact) continue;
-      const vx = v.x - _orig.x, vy = (v.y + 0.5) - _orig.y, vz = v.z - _orig.z;
-      const proj = vx * dx + vy * dy + vz * dz;
-      if (proj > 0 && proj < maxD) {
-        const perp = Math.hypot(vx - dx * proj, vy - dy * proj, vz - dz * proj);
-        if (perp < 0.72) {
-          maxD = proj;
-          hitSomething = true;
-          v.timer = 0.02;
-          triggerExplosion(v.x, v.y, v.z, 10, 0.9);
-          break;
-        }
-      }
-    }
-
-    // 3. Straatpalen / verkeersborden
-    if (!hitSomething) {
-      poles.near(_orig.x + dx * Math.min(maxD, 45), _orig.z + dz * Math.min(maxD, 45), 45, o => {
-        if (o.kapot || !o.breek) return;
-        const px = o.x - _orig.x, pz = o.z - _orig.z;
-        const hLen = Math.hypot(dx, dz) || 1;
-        const proj = (px * dx + pz * dz) / hLen;
-        if (proj > 1 && proj < maxD) {
-          const hy = _orig.y + (dy / hLen) * proj;
-          if (hy >= (o.y ?? 0) && hy <= (o.y ?? 0) + 4.8) {
-            const perp = Math.hypot(px - (dx / hLen) * proj, pz - (dz / hLen) * proj);
-            if (perp < Math.max(0.42, o.r + 0.25)) {
-              slaOm(o, dx * 22, dz * 22, _orig.x, _orig.z, true);
-              sparks(o.x, hy, o.z, 8);
-            }
-          }
-        }
-      });
-    }
-
-    // 4. Auto's
-    cars.near(_orig.x + dx * Math.min(maxD, 50), _orig.z + dz * Math.min(maxD, 50), 50, c => {
-      if (c.driven) return;
-      const cx = c.x - _orig.x, cy = (c.y + 0.85) - _orig.y, cz = c.z - _orig.z;
-      const proj = cx * dx + cy * dy + cz * dz;
-      if (proj > 1.5 && proj < maxD) {
-        const perp = Math.hypot(cx - dx * proj, cy - dy * proj, cz - dz * proj);
-        if (perp < 1.35) {
-          maxD = proj;
-          hitSomething = true;
-          anyCarHit = true;
-          bump(c, dx * (w.id === 'shotgun' ? 3.2 : 1.6), dz * (w.id === 'shotgun' ? 3.2 : 1.6), (Math.random() - 0.5) * 0.4);
-          sparks(c.x, c.y + 0.9, c.z, 8);
-        }
-      }
+    const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * spreiding, h = Math.hypot(_dir.x, _dir.z) || 1;
+    let dx = _dir.x - _dir.z / h * Math.cos(a) * r, dy = _dir.y + Math.sin(a) * r, dz = _dir.z + _dir.x / h * Math.cos(a) * r;
+    const l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l;
+    let maxD = w.range * rayWalls(_orig.x, _orig.y, _orig.z, _orig.x + dx * w.range, _orig.y + dy * w.range, _orig.z + dz * w.range), soort = maxD < w.range - .05 ? 'muur' : '';
+    if (dy < .02) for (let s = .6, st = .6; s < maxD; s += st) { st = Math.min(2.5, .4 + s * .06); const gx = _orig.x + dx * s, gy = _orig.y + dy * s, gz = _orig.z + dz * s, g = ground(gx, gz, gy + 1.2); if (gy <= g.h) { maxD = s - (g.h - gy) / Math.max(.05, -dy); soort = g.c === 17 && !g.deck ? 'water' : 'grond'; break; } }
+    if (zombieRayFn) { const zh = zombieRayFn(_orig.x, _orig.y, _orig.z, dx, dy, dz, maxD, w.dmg); if (zh) { maxD = zh.d; soort = 'monster'; combat.hitT = .16; sfx.tik?.(zh.killed); if (zh.killed) combat.kills++; for (let q = 0; q < 5; q++) puff(0, zh.x, zh.y, zh.z, dx * 2 + Math.random() - .5, Math.random() * 1.6, dz * 2 + Math.random() - .5, .07, .4, [.10, .22, .06], .8); } }
+    for (const v of vaten) { if (!v.intact) continue; const vx = v.x - _orig.x, vy = v.y + .5 - _orig.y, vz = v.z - _orig.z, t = vx * dx + vy * dy + vz * dz; if (t > 0 && t < maxD && Math.hypot(vx - dx * t, vy - dy * t, vz - dz * t) < .6) { maxD = t; soort = 'vat'; v.timer = .02; triggerExplosion(v.x, v.y, v.z, 10, .9); break; } }
+    cars.near(_orig.x + dx * Math.min(maxD, 60) / 2, _orig.z + dz * Math.min(maxD, 60) / 2, Math.min(maxD, 60) / 2 + 4, c => {
+      if (c.driven || c === pl.car) return; const t = kistRaak(c, _orig, dx, dy, dz, maxD); if (t === null) return;
+      maxD = t; soort = 'auto'; autoRaak = true; bump(c, dx * .25 * w.kracht, dz * .25 * w.kracht, (Math.random() - .5) * .06); raakAuto(c, w.dmg);
     });
-
+    if (soort !== 'auto') { const m = Math.min(maxD, 60); let beste = null, bt = maxD; poles.near(_orig.x + dx * m / 2, _orig.z + dz * m / 2, m / 2 + 2, o => { if (o.kapot || !o.breek) return; const hl = Math.hypot(dx, dz) || 1, px = o.x - _orig.x, pz = o.z - _orig.z, t = (px * dx + pz * dz) / hl; if (t < .5 || t / hl > bt) return; const y = _orig.y + dy / hl * t; if (y < (o.y ?? 0) || y > (o.y ?? 0) + 4.6 || Math.abs(-px * dz + pz * dx) / hl > Math.max(.09, Math.min(.35, o.r))) return; beste = o; bt = t / hl; }); if (beste) { maxD = bt; soort = 'paal'; beste.kogels = (beste.kogels || 0) + w.dmg; if (beste.kogels > 120) slaOm(beste, dx * 9, dz * 9, _orig.x, _orig.z, true); } }
     _p2.set(_orig.x + dx * maxD, _orig.y + dy * maxD, _orig.z + dz * maxD);
-    addTracer(_p1, _p2, w.color, w.id === 'smg' ? 0.07 : 0.11);
-    if (!hitSomething && maxD < w.range - 0.5) sparks(_p2.x, _p2.y, _p2.z, 4);
+    if (i % 3 === 0) addTracer(_p1, _p2, 0xffd9a0, .045);
+    inslag(soort, _p2, dx, dy, dz, maxD, w);
   }
-
-  if (anyCarHit) { combat.hitT = 0.16; sfx.tick?.(); }
-  if (G.gameMode === 'gta' && (anyCarHit || combat.shots % 4 === 1)) {
-    heatUp(anyCarHit ? 0.35 : 0.16, anyCarHit ? 'Auto beschoten in Nieuwegein!' : 'Schietpartij gemeld!');
-  }
+  if (autoRaak) combat.hitT = .16;
+  // de meldkamer telt per seconde, niet per kogel
+  if (G.gameMode === 'gta' && !(combat.meldT > G.time)) { combat.meldT = G.time + 1.1; heatUp(autoRaak ? .26 : .13, autoRaak ? 'Auto beschoten in Nieuwegein!' : 'Schietpartij gemeld!'); }
   return true;
+}
+/** kogel tegen de kast van een auto, in de assen van de auto */
+function kistRaak(c, o, dx, dy, dz, max) {
+  const t = TYPES[c.type], co = Math.cos(c.h), si = -Math.sin(c.h), ox = o.x - c.x, oz = o.z - c.z, X = ox * co + oz * si, Z = -ox * si + oz * co, Y = o.y - c.y, DX = dx * co + dz * si, DZ = -dx * si + dz * co;
+  let a = 0, b = max; for (const [p, d, lo, hi] of [[X, DX, -t.L / 2, t.L / 2], [Y, dy, .15, t.H], [Z, DZ, -t.w, t.w]]) { if (Math.abs(d) < 1e-6) { if (p < lo || p > hi) return null; continue; } let u = (lo - p) / d, v = (hi - p) / d; if (u > v) [u, v] = [v, u]; a = Math.max(a, u); b = Math.min(b, v); if (a > b) return null; }
+  return a > .2 ? a : null;
+}
+function inslag(soort, p, dx, dy, dz, d, w) {
+  if (soort === 'muur') { const n = muurRichting(_orig, { x: dx, y: dy, z: dz }, d, w.range); if (n) gat(p.x, p.y, p.z, ...n); const k = n || [-dx, 0, -dz]; for (let q = 0; q < 4; q++) puff(0, p.x + k[0] * .05, p.y, p.z + k[2] * .05, k[0] * (.8 + Math.random() * 1.5) + (Math.random() - .5), .3 + Math.random() * .9, k[2] * (.8 + Math.random() * 1.5) + (Math.random() - .5), .05 + Math.random() * .05, .55, [.62, .58, .53], .5); if (Math.random() < .5) sparks(p.x, p.y, p.z, 2); sfx.inslag?.(d); }
+  else if (soort === 'grond') { gat(p.x, p.y + .01, p.z, 0, 1, 0); for (let q = 0; q < 4; q++) puff(0, p.x, p.y + .03, p.z, (Math.random() - .5) * 1.2, .9 + Math.random() * 1.4, (Math.random() - .5) * 1.2, .06, .5, [.42, .38, .32], .5); }
+  else if (soort === 'water') splash(p.x, p.y, p.z, 7);
+  else if (soort === 'auto' || soort === 'paal') { sparks(p.x, p.y, p.z, 5); sfx.metaal?.(); }
 }
 
 export function damagePlayer(amount, reason = '') {
@@ -365,22 +354,22 @@ export function updateCombat(dt, cam, wantFire = false) {
 
   // Stuiterende granaten
   for (let i = grenades.length - 1; i >= 0; i--) {
-    const g = grenades[i];
-    g.fuse -= dt;
-    g.vy -= 18 * dt;
-    g.x += g.vx * dt; g.y += g.vy * dt; g.z += g.vz * dt;
-    const gh = ground(g.x, g.z, g.y + 1.5).h + 0.14;
-    if (g.y < gh) { g.y = gh; g.vy = Math.abs(g.vy) * 0.45; g.vx *= 0.7; g.vz *= 0.7; }
-    g.mesh.position.set(g.x, g.y, g.z);
-    g.mesh.rotation.x += dt * 9;
-    if (g.fuse <= 0) {
-      triggerExplosion(g.x, g.y, g.z, 11.5, 1.1);
-      scene?.remove(g.mesh);
-      grenades.splice(i, 1);
-    }
+    const g = grenades[i], ox = g.x, oz = g.z;
+    g.fuse -= dt; g.vy -= 14 * dt;
+    const nx = g.x + g.vx * dt, nz = g.z + g.vz * dt;
+    if (rayWalls(ox, g.y, oz, nx, g.y, nz) < .999) { g.vx *= -.35; g.vz *= -.35; sfx.granaat?.(); } else { g.x = nx; g.z = nz; }
+    g.y += g.vy * dt;
+    const gh = ground(g.x, g.z, g.y + 1).h + .035;
+    if (g.y < gh) { if (g.vy < -1.2) sfx.granaat?.(); g.y = gh; g.vy = Math.abs(g.vy) * .38; g.vx *= .62; g.vz *= .62; }
+    g.dr += Math.hypot(g.vx, g.vz) * dt * 9;
+    g.mesh.position.set(g.x, g.y, g.z); g.mesh.rotation.set(g.dr * .6, g.dr * .2, g.dr);
+    if (g.fuse <= 0) { triggerExplosion(g.x, g.y, g.z, 9.5, 1.05); scene?.remove(g.mesh); grenades.splice(i, 1); }
   }
 
+  stapHouding(dt, cam, wantFire);
   if (wantFire && combat.enabled && !combat.dead) fireWeapon(cam);
+  trek = !!wantFire;
+  stapBranden(dt);
 
   // Tracers faden
   for (let i = tracers.length - 1; i >= 0; i--) {
@@ -404,19 +393,41 @@ export function updateCombat(dt, cam, wantFire = false) {
     let boom = r.life <= 0 || ny <= gh + 0.15 || rayWalls(r.x, r.y, r.z, nx, ny, nz) < 0.99;
     if (!boom && zombieRayFn) {
       const sp = Math.hypot(r.vx, r.vy, r.vz) * dt;
-      if (zombieRayFn(r.x, r.y, r.z, r.vx / 62, r.vy / 62, r.vz / 62, sp + 0.8, 0)) boom = true;
+      if (zombieRayFn(r.x, r.y, r.z, r.vx / 58, r.vy / 58, r.vz / 58, sp + 0.8, 0)) boom = true;
     }
     if (!boom) {
       cars.near(nx, nz, 2.5, c => { if (!c.driven && Math.abs(c.y + 0.9 - ny) < 1.3) boom = true; });
     }
     if (boom) {
       triggerExplosion(nx, Math.max(ny, gh), nz, 12, 1.15);
-      scene?.remove(r.group);
       rockets.splice(i, 1);
     } else {
       r.x = nx; r.y = ny; r.z = nz;
-      r.group.position.set(nx, ny, nz);
-      puff(0, nx, ny, nz, (Math.random() - 0.5) * 0.8, 0.3, (Math.random() - 0.5) * 0.8, 0.36, 0.55, [0.85, 0.85, 0.82], 0.5);
+      for (let q = 0; q < 2; q++) puff(0, nx - r.vx * dt * q / 2, ny - r.vy * dt * q / 2, nz - r.vz * dt * q / 2, (Math.random() - .5) * .8, .3, (Math.random() - .5) * .8, .16, 1.1, [.8, .8, .79], .5); puff(2, nx - r.vx * .008, ny - r.vy * .008, nz - r.vz * .008, 0, 0, 0, .11, .07, [7, 3, .6], 1);
     }
   }
 }
+
+/** richten, laten zakken, terugslag laten uitrollen en het wapen in de hand zetten */
+function stapHouding(dt, cam, vuur) {
+  const w = nu(), voet = gewapend(), wil = voet && input.aim && !(combat.her > 0 && w.kijker) ? 1 : 0;
+  if (combat.schietT > 0) combat.schietT -= dt;
+  if (wissel > 0) wissel -= dt;
+  combat.mik = lerp(combat.mik, wil, 1 - Math.exp(-dt * 13)); if (Math.abs(combat.mik - wil) < .004) combat.mik = wil;
+  combat.spreid = Math.max(0, combat.spreid - dt * 2.6);
+  const op = voet && (wil || combat.schietT > 0 || vuur) ? 1 : 0;
+  hou.w = combat.enabled && !combat.uit && !combat.dead ? combat.weaponIdx : -1;
+  hou.uit = !voet;
+  hou.mik = lerp(hou.mik, op, 1 - Math.exp(-dt * 15));
+  hou.her = combat.her > 0 ? Math.min(1, combat.her) : 0;
+  hou.hefT = Math.max(0, wissel) / .32;
+  hou.loop = pl.ph;
+  hou.pitch = clamp(pl.pitch + (pl.fp ? 0 : .02), -1.1, 1.1);
+  // de helft van de opslag zakt vanzelf terug
+  const z = terugP * (1 - Math.exp(-dt * 7)); terugP -= z; pl.pitch = clamp(pl.pitch - z * .72, -1.35, 1.2);
+  stapHerladen(dt);
+  if (!combat.her && combat.mag[combat.weaponIdx] === 0 && combat.extra[combat.weaponIdx] > 0 && combat.cd <= 0 && voet) herlaad();
+  stapWapens(dt, rockets);
+}
+/** na het tekenen van de figuren: het wapen vast aan de hand of voor de lens */
+export function tekenGevecht(cam) { if (!combat.enabled) return; if (!gewapend() || G.view3d && !G.view3d() && !pl.show) { wapenWeg(); return; } hou.uit = false; tekenWapen(pl, cam, pl.fp || G.mikKijker(), combat.mag[combat.weaponIdx] > 0); }

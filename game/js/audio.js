@@ -13,6 +13,8 @@ export function initAudio() { if (ac) { ac.resume?.().catch?.(() => {}); return;
 export const setVol = v => { if (out) out.gain.value = v; };
 import { attach, playRadio, tune, station } from './radio.js'; export { tune, station }; const tone = (f, t, v, type = 'sine', f2 = f, dl = 0) => { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(), n = ac.currentTime + dl; o.type = type; o.frequency.setValueAtTime(f, n); o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), n + t); g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(v, n + .006); g.gain.exponentialRampToValueAtTime(.0001, n + t); o.connect(g).connect(doel || out); o.start(n); o.stop(n + t + .05); };
 const burst = (f, t, v, type = 'bandpass', q = 1, dl = 0) => { if (!ac) return; const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(), n = ac.currentTime + dl; s.buffer = nb; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.setValueAtTime(v, n); g.gain.exponentialRampToValueAtTime(.0001, n + t); s.connect(fl).connect(g).connect(doel || out); s.start(n, Math.random()); s.stop(n + t + .05); };
+/** een schot: v sterkte, f klapkleur, t duur, laag = dreun in Hz, echo = lengte van de galm */
+const schotKlank = o => { if (!ac) return; const p = .96 + Math.random() * .08; burst(5200, .012, o.v * .55, 'highpass', .7); burst(o.f * p, o.t, o.v * .95, 'bandpass', .55); burst(o.f * 2.3 * p, o.t * .55, o.v * .42, 'bandpass', .8, .002); burst(o.laag * 2.2, o.dreun, o.v * .85, 'lowpass', .8); tone(o.laag * p, o.dreun * 1.2, o.v * .62, 'sine', o.laag * .42); const binnen = zaal && G.droog; for (const [dl, v, k] of binnen ? [[.018, .30, 1.4], [.045, .22, 1.2], [.09, .16, 1]] : [[.055, .11, 1], [.13, .075, .8], [.24, .045, .6]]) burst(o.el * k * p, o.echo * (binnen ? .6 : 1), o.v * v, 'lowpass', .6, dl); };
 /** geluid dat door de hal galmt */ const inHal = f => { if (!zaal) return; doel = zaal; f(); doel = null; };
 /** de klank van de overdekte gangen: galm, geroezemoes, roltrap, regen op glas */
 function binnenklank() {
@@ -58,10 +60,23 @@ Object.assign(sfx, {
   /** startmotor en aanslaan */ start(zwaar) { for (let i = 0; i < (zwaar ? 6 : 4); i++) { burst(zwaar ? 300 : 520, .09, .20, 'bandpass', 2.5, .05 + i * .11); tone(zwaar ? 74 : 118, .10, .10, 'sawtooth', zwaar ? 88 : 142, .05 + i * .11); } burst(210, .30, .34, 'lowpass', 1, zwaar ? .66 : .50); },
   shift() { burst(420, .09, .18, 'bandpass', 1.4); burst(240, .12, .22, 'lowpass', 1, .02); tone(95, .10, .16, 'sawtooth', 48); },
   boom() { tone(95, .65, .65, 'sine', 24); burst(140, .85, .75, 'lowpass', .8); burst(850, .42, .38, 'bandpass', 1.2, .02); burst(2400, .28, .18, 'highpass', 1, .04); },
-  shot() { burst(1700, .09, .45, 'bandpass', 1.1); burst(320, .08, .35, 'lowpass'); tone(190, .06, .30, 'triangle', 55); },
-  shotgun() { burst(950, .22, .65, 'lowpass', .9); burst(2800, .14, .40, 'bandpass', 1.6, .01); tone(120, .18, .48, 'sawtooth', 36); burst(1900, .05, .16, 'bandpass', 4, .22); },
-  smg() { burst(2100, .055, .30, 'bandpass', 1.3); tone(260, .04, .20, 'square', 85); },
-  rpg() { tone(180, .55, .28, 'sawtooth', 75); burst(480, .65, .42, 'bandpass', .8); burst(120, .45, .38, 'lowpass'); },
+  // schoten in lagen: droge klik, klap uit de loop, dreun en de weerkaatsing tussen de huizen
+  shot() { schotKlank({ v: .62, f: 1500, t: .085, laag: 150, dreun: .10, echo: .30, el: 700 }); },
+  smg() { schotKlank({ v: .42, f: 1900, t: .055, laag: 190, dreun: .055, echo: .14, el: 900 }); },
+  geweer() { schotKlank({ v: .60, f: 1250, t: .10, laag: 125, dreun: .11, echo: .34, el: 620 }); },
+  shotgun() { schotKlank({ v: .92, f: 760, t: .17, laag: 88, dreun: .22, echo: .55, el: 480 }); },
+  zwaar() { schotKlank({ v: 1.0, f: 900, t: .16, laag: 78, dreun: .26, echo: .95, el: 420 }); },
+  rpg() { schotKlank({ v: .7, f: 420, t: .30, laag: 70, dreun: .30, echo: .5, el: 380 }); burst(900, .9, .26, 'bandpass', .6, .05); burst(2600, .7, .10, 'highpass', .7, .05); },
+  worp() { burst(900, .16, .10, 'bandpass', .8); tone(2600, .05, .04, 'triangle', 3100); },
+  droog() { burst(3800, .018, .16, 'highpass', .8); tone(1700, .02, .05, 'square', 1300); },
+  wapenklik(p = 1) { burst(2600 * p, .028, .15, 'bandpass', 2.5); burst(1200 * p, .05, .10, 'bandpass', 1.5, .045); },
+  magazijn(n) { if (n === 0) { burst(1700, .04, .16, 'bandpass', 2); burst(600, .09, .11, 'bandpass', 1.2, .05); } else if (n === 1) { burst(1100, .05, .22, 'bandpass', 1.6); burst(2900, .03, .20, 'bandpass', 3, .04); burst(2100, .03, .18, 'bandpass', 2.5, .24); burst(1500, .05, .20, 'bandpass', 1.8, .33); } else { burst(1400, .035, .17, 'bandpass', 2); burst(2500, .03, .13, 'bandpass', 3, .03); } },
+  wapenpomp(g) { const d = g ? .16 : .11; burst(1300, .07, .20, 'bandpass', 1.4); burst(2400, .035, .16, 'bandpass', 2.6, .05); burst(1000, .07, .22, 'bandpass', 1.4, d); burst(2800, .03, .19, 'bandpass', 3, d + .05); },
+  huls(gr) { const p = .9 + Math.random() * .25; if (gr) { burst(1300 * p, .05, .05, 'bandpass', 3); tone(900 * p, .05, .02, 'triangle', 700); return; } for (const [f, v] of [[5200, .022], [7300, .014]]) { tone(f * p, .16, v, 'sine', f * p * .985); tone(f * p * 1.03, .08, v * .6, 'sine', f * p, .10); } },
+  inslag(d = 10) { const v = .22 / (1 + d * .06); burst(1500 + Math.random() * 900, .06, v, 'bandpass', 1.1, d / 340); burst(4200, .10, v * .35, 'highpass', .8, d / 340 + .02); },
+  metaal() { const p = .85 + Math.random() * .4; burst(2300 * p, .035, .20, 'bandpass', 4); tone(1250 * p, .13, .045, 'triangle', 1180 * p); tone(2870 * p, .09, .03, 'sine', 2790 * p); },
+  granaat() { tone(1900, .06, .05, 'triangle', 1750); burst(1500, .04, .10, 'bandpass', 3); },
+  tik(dood) { tone(dood ? 740 : 1180, .05, .10, 'triangle', dood ? 520 : 1100); },
   zombie() { tone(88 + Math.random() * 28, .75, .18, 'sawtooth', 54); burst(340, .65, .14, 'bandpass', 3.2, .04); },
   hurt() { tone(110, .22, .45, 'triangle', 42); burst(260, .18, .38, 'lowpass'); },
   ring() { tone(659, .18, .16, 'triangle', 880); tone(988, .28, .15, 'sine', 1318, .08); },
