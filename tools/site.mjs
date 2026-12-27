@@ -60,10 +60,9 @@ async function bouw() {
   const vast = new Map(), leg = async (naam, data) => { const e = extname(naam), n = `/vast/${posix.basename(naam, e)}.${hash(data).slice(0, 8)}${e}`; vast.set(naam, n); await zet(n, data); };
   for (const p of await lijst(join(SITE, 'letters'))) await leg('letters/' + p, await readFile(join(SITE, 'letters', p)));
   for (const p of await lijst(join(SITE, 'beeld'))) await leg('beeld/' + p, await readFile(join(SITE, 'beeld', p)));
-  await leg('merk/movimo.svg', await readFile(join(SITE, 'merk/movimo.svg')));
   await leg('stijl.css', (await readFile(join(SITE, 'stijl.css'), 'utf8')).replace(/url\((letters\/[^)]+)\)/g, (_, p) => `url(${vast.get(p)})`).replace(/\/\*[\s\S]*?\*\/\n?/g, ''));
   await leg('pagina.js', await readFile(join(SITE, 'pagina.js')));
-  const plan = JSON.parse(await readFile(join(WORTEL, 'tools/beelden.json'), 'utf8')).beelden, maten = Object.fromEntries(plan.map(b => [b.naam, b.maat])); maten['opening-lijn'] = maten.opening;
+  const plan = JSON.parse(await readFile(join(WORTEL, 'tools/beelden.json'), 'utf8')).beelden, maten = Object.fromEntries(plan.map(b => [b.naam, b.maat]));
   const toneel = plan.filter(b => b.nl && vast.has(`beeld/${b.naam}-1920.webp`)); for (const b of plan) if (b.nl && !toneel.includes(b)) console.warn(`let op: geen beeld voor "${b.naam}", het filmblok slaat hem over`);
   const x = t => ({ basis: BASIS, vast: n => { if (!vast.has(n)) throw new Error('ontbreekt in site/: ' + n); return vast.get(n); }, maten, toneel, offline: OFFLINE, jaar: new Date().getFullYear(), groot: { start: mb(start, t.taal), spel: mb(totaal, t.taal), zip: mb(zipMaat, t.taal) } });
   await zet('index.html', pagina(nl, x(nl))); await zet('en/index.html', pagina(en, x(en))); await zet('404.html', weg(nl, x(nl)));
