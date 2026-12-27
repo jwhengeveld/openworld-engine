@@ -14,6 +14,7 @@ import { ui } from './ui.js';
 import { sfx } from './audio.js';
 import { puff, sparks, splash } from './fx.js';
 import { resetPolitie } from './politie.js';
+import { fractureBurst } from './sloop.js';
 import { setWeather, setSeason } from './sky.js';
 import { zetLive } from './live.js';
 
@@ -387,6 +388,8 @@ function ontplofVat(v) {
     puff(0, v.x, v.y + .9, v.z, Math.cos(a) * sp, 2.5 + Math.random() * 4, Math.sin(a) * sp, .85, 2.1, [.16, .16, .18], .68);
   }
   sparks(v.x, v.y + .6, v.z, 20);
+  fractureBurst(v.x, v.y + .5, v.z, 0, 0, 'vat', 12);
+  G.slowMo?.(.42, .65);
   // Impuls aan de speler als je dichtbij bent
   const dp = Math.hypot(pl.x - v.x, pl.z - v.z);
   if (dp < 11) {

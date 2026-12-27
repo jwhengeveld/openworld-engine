@@ -263,7 +263,7 @@ function ruimBlok(b) {
 }
 
 export function resetPolitie() {
-  heat = 0; coolT = 0; escape = 0; busted = 0; lastStar = 0;
+  heat = 0; coolT = 0; escape = 0; busted = 0; lastStar = 0; G.wantedLevel = 0;
   updateStars();
   for (const b of wegblokkades) ruimBlok(b);
   wegblokkades.length = 0;
@@ -457,6 +457,7 @@ function updateCop(c, dt, idx, star) {
 export function updatePolitie(dt) {
   if (!scene) return;
   const star = Math.ceil(heat);
+  G.wantedLevel = star;
 
   // opruimen van kapotte of verre wegblokkades
   for (let i = wegblokkades.length - 1; i >= 0; i--) {
@@ -571,6 +572,7 @@ export function updatePolitie(dt) {
         const boete = Math.min(S.euro, 15 * star);
         addMoney(-boete);
         G.big?.('AANGEHOUDEN', `€ ${boete} boete (${star} ${star === 1 ? 'ster' : 'sterren'}). De sleutels krijg je zo terug.`, 'cop');
+        if (star >= 3) G.slowMo?.(.35, 1.1);
         sfx.bad();
         G.egg?.('bekeurd');
         resetPolitie();
@@ -599,6 +601,7 @@ export function updatePolitie(dt) {
           const bel = 15 * star;
           addMoney(bel);
           G.big?.('ONTSNAPT!', `+€ ${bel}! De meldkamer geeft het op.`, 'win');
+          if (star >= 3) G.slowMo?.(.35, 1.1);
           sfx.win();
           G.egg?.('ontsnapt');
           if (star >= 5) G.egg?.('hotpursuit');

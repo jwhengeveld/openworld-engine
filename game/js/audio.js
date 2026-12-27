@@ -1,6 +1,6 @@
 // Geluid, volledig gesynthetiseerd met WebAudio.
 import { G, clamp, lerp, overdekt } from './core.js';
-let ac, out, nb, doel, zaal, pratG, rolG, dakG, liftG, eng, eg, ef, e2, rainG, windG, humG, tyreG, tyreF, roadG, sqG, birdT = 3, sirO, sirG, sirF, sirPh = 0, nitroG, nitroO, nitroOG;
+let ac, out, nb, doel, zaal, pratG, rolG, dakG, liftG, eng, eg, ef, e2, rainG, windG, humG, tyreG, tyreF, roadG, sqG, birdT = 3, sirO, sirG, sirF, sirPh = 0, nitroG, nitroO, nitroOG, turboO, turboG, chaseT = 0, chaseStep = 0;
 const noise = () => { const b = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l = l * .02 + (Math.random() * 2 - 1) * .98; d[i] = l; } return b; };
 const loop = (type, f, q = .7, uit = out) => { const s = ac.createBufferSource(); s.buffer = nb; s.loop = true; const fl = ac.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = ac.createGain(); g.gain.value = 0; s.connect(fl).connect(g).connect(uit); s.start(); return [g, fl]; };
 export function initAudio() { if (ac) { ac.resume?.().catch?.(() => {}); return; } try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; } out = ac.createGain(); out.gain.value = G.set.vol; const cp = ac.createDynamicsCompressor(); out.connect(cp).connect(ac.destination); nb = noise(); attach(ac, out, nb, (n, t) => G.radioTxt?.(n, t)); [rainG] = loop('highpass', 1800); [windG] = loop('bandpass', 380, .5); [humG] = loop('lowpass', 210); [roadG] = loop('lowpass', 700); [tyreG, tyreF] = loop('bandpass', 950, 5); [sqG] = loop('bandpass', 3100, 22); binnenklank();
@@ -8,6 +8,7 @@ export function initAudio() { if (ac) { ac.resume?.().catch?.(() => {}); return;
   // Nederlandse tweetonige politiesirene (tatu-tatu) + nitro turbo-whoosh
   sirO = ac.createOscillator(); sirO.type = 'triangle'; sirF = ac.createBiquadFilter(); sirF.type = 'bandpass'; sirF.frequency.value = 540; sirF.Q.value = 1.6; sirG = ac.createGain(); sirG.gain.value = 0; sirO.connect(sirF).connect(sirG).connect(out); sirO.start();
   [nitroG] = loop('bandpass', 1100, 1.4); nitroO = ac.createOscillator(); nitroO.type = 'sine'; nitroO.frequency.value = 180; nitroOG = ac.createGain(); nitroOG.gain.value = 0; nitroO.connect(nitroOG).connect(out); nitroO.start();
+  turboO = ac.createOscillator(); turboO.type = 'sine'; turboO.frequency.value = 1100; turboG = ac.createGain(); turboG.gain.value = 0; turboO.connect(turboG).connect(out); turboO.start();
   ac.resume?.().catch?.(() => {}); }
 export const setVol = v => { if (out) out.gain.value = v; };
 import { attach, playRadio, tune, station } from './radio.js'; export { tune, station }; const tone = (f, t, v, type = 'sine', f2 = f, dl = 0) => { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(), n = ac.currentTime + dl; o.type = type; o.frequency.setValueAtTime(f, n); o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), n + t); g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(v, n + .006); g.gain.exponentialRampToValueAtTime(.0001, n + t); o.connect(g).connect(doel || out); o.start(n); o.stop(n + t + .05); };
@@ -53,7 +54,7 @@ Object.assign(sfx, {
   knal() { burst(240, .10, .26, 'lowpass'); tone(135, .09, .18, 'triangle', 55); },
   geiser(v = 1) { burst(1200, .5, .18 * v, 'bandpass', .9); },
   alarm() { for (let i = 0; i < 4; i++) { tone(440, .14, .10, 'square', 435, i * .28); tone(554, .14, .09, 'square', 548, i * .28); } },
-  shift() { burst(420, .09, .18, 'bandpass', 1.4); tone(120, .08, .12, 'sawtooth', 62); },
+  shift() { burst(420, .09, .18, 'bandpass', 1.4); burst(240, .12, .22, 'lowpass', 1, .02); tone(95, .10, .16, 'sawtooth', 48); },
   boom() { tone(95, .65, .65, 'sine', 24); burst(140, .85, .75, 'lowpass', .8); burst(850, .42, .38, 'bandpass', 1.2, .02); burst(2400, .28, .18, 'highpass', 1, .04); }
 });
 /** omroep met de spraakstem van het apparaat, alleen als er een Nederlandse is */
@@ -63,7 +64,25 @@ G.honk = o => sfx.horn(dv(o)); G.bell = o => { if (dv(o) > .2) sfx.bell(); }; G.
 export function updateAudio(dt, pl, W) { if (!ac) return; playRadio(dt, pl.mode === 'car'); const k = Math.min(1, dt * 6), S = (g, v) => { g.gain.value = lerp(g.gain.value, v, k); }; const hal = pl.mode === 'car' || pl.mode === 'tram' ? 0 : G.halIn ?? (overdekt(G.eye.x, G.eye.z, G.eye.y) ? 1 : 0); const nat = W.rain * (1 - (G.snow || 0)), sch = pl.mode === 'car' || pl.mode === 'tram' ? .92 : Math.max(hal, G.schuil || 0); /* regen: open lucht tegenover getik op een dak */ S(dakG, nat * .055 * sch); S(rainG, nat * .11 * (1 - sch * .86)); S(windG, (.012 + W.wind * .035) * (1 - hal * .85) + (pl.mode === 'bike' ? Math.abs(pl.v) * .004 : 0) + (pl.mode === 'drone' ? .03 : 0)); S(humG, .05 * (1 - G.night * .5) * (1 - hal * .7)); binnen(dt, pl, hal); const car = pl.mode === 'car', v = Math.abs(pl.v); S(roadG, car ? Math.min(.16, v * .0055) : pl.mode === 'tram' ? Math.min(.16, v * .012) : 0); S(tyreG, car ? (pl.skid || 0) * .16 : 0); tyreF.frequency.value = 850 + v * 9;
   if (car) { const rpm = 850 + clamp(pl.rpm || .2, .15, 1) * 4400 + (pl.thr || 0) * 350, f = rpm / 60 * 1.9 * (pl.nitroOn ? 1.22 : 1); eng.frequency.value = lerp(eng.frequency.value, f, k); e2.frequency.value = eng.frequency.value * .5; ef.frequency.value = 180 + (pl.thr || 0) * 650 + rpm * .12 + (pl.nitroOn ? 520 : 0); S(eg, .065 + (pl.thr || 0) * .085 + (pl.rpm || 0) * .035 + (pl.nitroOn ? .055 : 0)); } else if (pl.mode === 'tram') { eng.frequency.value = 60 + v * 22; e2.frequency.value = 40 + v * 11; ef.frequency.value = 500; S(eg, v > .3 ? .035 : 0); } else S(eg, 0);
   if (nitroG) { const nOn = car && pl.nitroOn ? 1 : 0; S(nitroG, nOn * .14); S(nitroOG, nOn * .045); nitroO.frequency.value = lerp(nitroO.frequency.value, nOn ? 240 + v * 12 : 160, k); }
+  if (turboG) { const trb = car && (pl.nitroOn || (pl.rpm || 0) > .72 && (pl.thr || 0) > .3) ? clamp(((pl.rpm || 0) - .68) * 2.5 + (pl.nitroOn ? .5 : 0), 0, 1) : 0; S(turboG, trb * .022); turboO.frequency.value = lerp(turboO.frequency.value, 950 + (pl.rpm || 0) * 1450 + (pl.nitroOn ? 350 : 0), k); }
+  chaseMusic(dt, G.wantedLevel || 0, hal);
   if (sirG) { const sv = clamp(G.sireneVol || 0, 0, 1); sirPh += dt * 1.45; const hi = Math.sin(sirPh * Math.PI * 2) > 0 ? 580 : 435; sirO.frequency.value = lerp(sirO.frequency.value, hi, Math.min(1, dt * 22)); sirF.frequency.value = hi * 1.1; S(sirG, sv * .09); }
   birdT -= dt; if (birdT < 0) { birdT = 1.5 + Math.random() * 6; if (G.night < .3 && W.rain < .3 && pl.mode !== 'tram' && hal < .5) { const b = 2300 + Math.random() * 2300, n = 2 + Math.random() * 5 | 0; for (let i = 0; i < n; i++) tone(b * (1 + Math.random() * .2), .07 + Math.random() * .08, .016, 'sine', b * (.8 + Math.random() * .5), i * (.10 + Math.random() * .05)); } } }
 let kasT = 4; const ROL = [[-198, -112.4], [-170.6, -112.3], [-184.35, -118.6]]; /** geluid onder het dak: hoe meer mensen in de buurt, hoe meer gepraat */
+/** Adaptieve Hot Pursuit achtervolgingsmuziek (Tone.js-stijl) op basis van sterren 1..5 */
+const CHASE_BASS = [38, 38, 41, 38, 43, 38, 45, 43, 38, 38, 41, 43, 46, 45, 43, 41];
+const CHASE_ARP = [62, 65, 69, 72, 69, 65, 62, 69, 67, 70, 74, 72, 69, 65, 67, 64];
+function chaseMusic(dt, stars, hal) {
+  if (!ac || stars < 1 || hal > .5 || G.set.vol < .05) { chaseT = 0; return; }
+  const n = ac.currentTime, bpm = 114 + stars * 5.6, stepD = 60 / bpm / 4;
+  if (chaseT < n) chaseT = n + .05;
+  while (chaseT < n + .18) {
+    const d = chaseT - n, i = chaseStep & 15, vol = clamp(.022 + stars * .009, .025, .07);
+    if ((i & 1) === 0 || stars >= 4) tone(HZ(CHASE_BASS[i] - 12), stepD * 1.5, vol, 'sawtooth', HZ(CHASE_BASS[i] - 12), d);
+    if (i % 4 === 0) tone(92, .11, vol * 1.4, 'sine', 38, d);
+    if (i % 2 === 1 || stars >= 2) burst(7600, .03, vol * (i % 4 === 2 ? .55 : .28), 'highpass', .9, d);
+    if (stars >= 3 && (i % 2 === 0)) tone(HZ(CHASE_ARP[i]), stepD * 1.1, vol * .38, 'triangle', HZ(CHASE_ARP[i]), d);
+    chaseStep++; chaseT += stepD;
+  }
+}
 function binnen(dt, pl, hal) { if (!zaal) return; const k = Math.min(1, dt * 3), S = (g, v) => { if (g) g.gain.value = lerp(g.gain.value, v, k); }, druk = G.halDruk || 0, open = G.halOpen ?? 1; S(pratG, hal * clamp(druk / 16, 0, 1) * .34); let r = 99; for (const q of ROL) r = Math.min(r, Math.hypot(q[0] - G.eye.x, q[1] - G.eye.z)); S(rolG, hal * clamp(1.15 - r / 17, 0, 1) * .5); S(liftG, G.liftV ? .5 : 0); deuntje(dt, pl.lift ? .85 : hal * open * .16, !!pl.lift); if (hal > .5 && open && (kasT -= dt) < 0) { kasT = 1.2 + Math.random() * 6; if (druk > 1) sfx.kassa(.25 + Math.random() * .5); } }
