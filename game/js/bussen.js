@@ -3,7 +3,7 @@ import { G, clamp, lerp } from './core.js'; import { live, stand, punt, totVertr
 import { cars, moving, makeCar, carOff } from './actors.js'; import { carKit } from './life.js'; import { pl } from './player.js'; import { ui } from './ui.js'; import { TYPES } from './geo.js'; import { busLijn } from './wagens.js';
 const VM = [17, 14, 13, 9.5, 8, 5, 5];
 /** Route langs de lijn uit de dienstregeling, op de rijbaan gelegd. Elk punt weet ook hoeveel meter het in de dienstregeling is (d) */
-class LijnRoute extends Route {
+export class LijnRoute extends Route {
   constructor(r, d) { super(CARS, carOff, 7); this.r = r; this.D = Math.max(r.p.s[0], d - 16); this.eind = r.p.s[r.p.s.length - 1]; this.ox = this.oz = 0; for (let i = 0; i < 5; i++) this.stap(i === 0); this.s = this.s0 = Math.min(16, d - this.p[0].d); this.oneway = true; this.e = this.p[0].e; this.extend(); }
   stap(eerst) { if (this.end) return; const q = punt(this.r.p, this.D, {}), n = nearest(q.x, q.z, CARS, 14); let dx = Math.cos(q.h), dz = -Math.sin(q.h), x = q.x, z = q.z, y = n ? n.y : this.p.at(-1)?.y ?? 0, k = n ? n.e.k : 5, e = n?.e || this.p.at(-1)?.e, tx = 0, tz = 0;
     if (n) { const c = Math.cos(n.h) * dx - Math.sin(n.h) * dz; if (Math.abs(c) > .8 && !(n.e.o && c < 0)) { const g = Math.sign(c), hx = Math.cos(n.h) * g, hz = -Math.sin(n.h) * g, o = carOff(n.e); tx = n.x - hz * o - x; tz = n.z + hx * o - z; } else if (this.p.length) { tx = this.ox; tz = this.oz; } }
@@ -13,7 +13,7 @@ class LijnRoute extends Route {
   /** meters in de dienstregeling op plek s */
   meter(s) { const i = clamp(this.idx, 0, this.p.length - 2), a = this.p[i], b = this.p[i + 1]; return a.d + (b.d - a.d) * clamp((s - a.s) / (b.s - a.s || 1), 0, 1); }
 }
-const KL = { 'U-OV': [.80, .42, .004], Qbuzz: [.10, .28, .12], 'Bravo (Arriva)': [.20, .05, .28], RRReis: [.42, .02, .20] };
+export const KL = { 'U-OV': [.80, .42, .004], Qbuzz: [.10, .28, .12], 'Bravo (Arriva)': [.20, .05, .28], RRReis: [.42, .02, .20] };
 /** hoe hard de bus nu mag: het tempo van de echte rit, met stops bij de echte haltes */
 export function busTempo(c, vt, dt) { const r = c.rit, R = c.R, p = r.p; if (!live.aan) { c.rit = null; r.car = null; return vt; } stand(r); const D = R.meter(R.s), e = r.d - D; c.D = D;
   if (R.end && R.s > R.p.at(-1).s - 5) return 0;

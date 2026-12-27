@@ -1,6 +1,6 @@
 // Vertakkende GTA-stijl telefoonmissies met een expliciete finite state machine
 // (geïnspireerd op statelyai/xstate & inkle/inkjs, zonder zware runtime-dependencies).
-import { ground } from './core.js';
+import { ground, G } from './core.js';
 import { pl } from './player.js';
 import { S, save, addMoney, goTo, setWay, fmt } from './game.js';
 import { ui } from './ui.js';
@@ -148,7 +148,7 @@ function finishMissie(ok, why) {
 
 export function updateMissies(dt) {
   if (state === 'IDLE') {
-    if (!autoDone && pl.mode === 'car' && Math.abs(pl.v) > 8) {
+    if (!autoDone && (G.gameMode === 'vrij' || G.gameMode === 'gta') && pl.mode === 'car' && Math.abs(pl.v) > 8) {
       autoRingT -= dt;
       if (autoRingT <= 0) {
         autoDone = true;

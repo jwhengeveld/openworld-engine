@@ -1,421 +1,77 @@
-// Volwaardige U-OV Bus & Tram Simulator voor Nieuwegein:
-// Echte voertuigtypes (CAF Urbos 100 tram, VDL Citea SLF-120 Electric, Ebusco 2.2, Qbuzz streekbus, Solaris Urbino 12),
-// realistische routes langs Nieuwegeinse wijken, dienstregeling met punctualiteit, halte-omroep, deuren en comfort.
-import * as T from 'three';
-import { G, ground, clamp } from './core.js';
-import { cars, makeCar } from './actors.js';
-import { nearest, CARS } from './net.js';
-import { pl, enterCar, leave, applyHandlingPreset } from './player.js';
-import { busLijn } from './wagens.js';
-import { boardTramDriver } from './tram.js';
-import { goTo, addMoney } from './game.js';
-import { ui } from './ui.js';
-import { sfx, speak } from './audio.js';
-
-export const OV_SHIFTS = [
-  {
-    id: 'tram20', kind: 'tram', lijn: '20', operator: 'U-OV',
-    voertuig: 'CAF Urbos 100 (7-delig)', label: 'Tram 20', trackIdx: 0,
-    routeNaam: 'Zuilenstein → Nieuwegein City → Nieuwegein-Zuid',
-    col: [.86, .50, .008],
-  },
-  {
-    id: 'tram21', kind: 'tram', lijn: '21', operator: 'U-OV',
-    voertuig: 'CAF Urbos 100 (7-delig)', label: 'Tram 21', trackIdx: 2,
-    routeNaam: 'Zuilenstein → Nieuwegein City → IJsselstein-Zuid',
-    col: [.86, .50, .008],
-  },
-  {
-    id: 'bus74', kind: 'bus', lijn: '74', operator: 'U-OV',
-    voertuig: 'VDL Citea SLF-120 Electric', label: 'Bus 74',
-    routeNaam: 'Nieuwegein City → Fokkesteeg → Vreeswijk Sluis',
-    col: [.86, .52, .006],
-    stops: [
-      { naam: 'Nieuwegein City (Perron A)', x: -45, z: -176, sec: 0 },
-      { naam: 'Merwestein', x: 260, z: 185, sec: 55 },
-      { naam: 'Fokkesteeg', x: 350, z: 760, sec: 120 },
-      { naam: 'Park Oudegein', x: 180, z: 1320, sec: 185 },
-      { naam: 'Vreeswijk Sluis', x: 480, z: 2050, sec: 260 },
-    ],
-  },
-  {
-    id: 'bus77', kind: 'bus', lijn: '77', operator: 'U-OV',
-    voertuig: 'Ebusco 2.2 Electric', label: 'Bus 77',
-    routeNaam: 'Nieuwegein City → Batau-Noord → Galecop',
-    col: [.84, .56, .01],
-    stops: [
-      { naam: 'Nieuwegein City (Perron B)', x: 40, z: -40, sec: 0 },
-      { naam: 'Batau-Zuid', x: -340, z: -640, sec: 75 },
-      { naam: 'Batau-Noord', x: -480, z: -1460, sec: 155 },
-      { naam: 'Galecop West', x: -240, z: -2220, sec: 235 },
-      { naam: 'Galecop P+R', x: 520, z: -2320, sec: 310 },
-    ],
-  },
-  {
-    id: 'bus48', kind: 'bus', lijn: '48', operator: 'Qbuzz',
-    voertuig: 'Qbuzz Streekbus (Mercedes Citaro)', label: 'Bus 48',
-    routeNaam: 'Nieuwegein City → Jutphaas → Rijnhuizen → Plettenburg',
-    col: [.10, .32, .14],
-    stops: [
-      { naam: 'Nieuwegein City (Streek)', x: -45, z: -176, sec: 0 },
-      { naam: 'Jutphaas-Wijkersloot', x: 360, z: -560, sec: 75 },
-      { naam: 'Rijnhuizen', x: 860, z: -620, sec: 140 },
-      { naam: 'Plettenburg', x: 1180, z: 220, sec: 220 },
-    ],
-  },
-  {
-    id: 'bus66', kind: 'bus', lijn: '66', operator: 'U-OV',
-    voertuig: 'Solaris Urbino 12 Electric', label: 'Bus 66',
-    routeNaam: 'Nieuwegein City → Het Klooster → De Wiers',
-    col: [.82, .48, .005],
-    stops: [
-      { naam: 'Nieuwegein City', x: -45, z: -176, sec: 0 },
-      { naam: 'Merwestein Oost', x: 460, z: 180, sec: 60 },
-      { naam: 'Het Klooster', x: 1460, z: 180, sec: 145 },
-      { naam: 'De Wiers / Inundatiedok', x: 1320, z: 980, sec: 225 },
-    ],
-  },
-];
-
-export const ovState = {
-  active: false,
-  shift: OV_SHIFTS[0],
-  stopIdx: 0,
-  elapsed: 0,
-  baseHourSec: 0,
-  doorsOpen: false,
-  dwellLeft: 0,
-  comfort: 1.0,
-  passengers: 12,
-  announced: false,
-  deltaSec: 0,
-  dist: 0,
-  done: false,
-  busCar: null,
-};
-
-let scene = null, stopZone = null, stopBeacon = null, stopShelter = null;
-const waiters = [];
-
-function fmtClock(sec) {
-  const s = ((Math.round(sec) % 86400) + 86400) % 86400;
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const ss = s % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
-}
-
-function snapStopToRoad(st) {
-  const q = nearest(st.x, st.z, CARS, 120);
-  if (q) return { ...st, x: q.x, z: q.z, h: q.h, y: ground(q.x, q.z, 2.5).h };
-  return { ...st, h: 0, y: ground(st.x, st.z, 2.5).h };
-}
-
-export function buildOvSim(sc) {
-  scene = sc;
-  const grp = new T.Group();
-  const baseMat = new T.MeshBasicMaterial({ color: 0xffc400, transparent: true, opacity: 0.32, side: T.DoubleSide, depthWrite: false });
-  const pad = new T.Mesh(new T.PlaneGeometry(12, 3.6).rotateX(-Math.PI / 2), baseMat);
-  pad.position.y = 0.14;
-  const edge = new T.LineSegments(
-    new T.EdgesGeometry(new T.BoxGeometry(12, 0.25, 3.6)),
-    new T.LineBasicMaterial({ color: 0x0b3f9e })
-  );
-  edge.position.y = 0.24;
-  grp.add(pad, edge);
-  grp.visible = false;
-  stopZone = grp;
-  scene.add(stopZone);
-
-  const bGrp = new T.Group();
-  const pole = new T.Mesh(new T.CylinderGeometry(0.08, 0.08, 4.4, 8), new T.MeshStandardMaterial({ color: 0x1a2638, metalness: 0.6 }));
-  pole.position.y = 2.2;
-  const sign = new T.Mesh(new T.BoxGeometry(1.1, 1.1, 0.16), new T.MeshBasicMaterial({ color: 0x0b3f9e }));
-  sign.position.y = 4.65;
-  const stripe = new T.Mesh(new T.BoxGeometry(1.14, 0.30, 0.20), new T.MeshBasicMaterial({ color: 0xffd24a }));
-  stripe.position.y = 4.65;
-  bGrp.add(pole, sign, stripe);
-  bGrp.visible = false;
-  stopBeacon = bGrp;
-  scene.add(stopBeacon);
-
-  // 3D U-OV Abri (glazen wachthokje) + 4 wachtende passagiers
-  stopShelter = new T.Group();
-  const metal = new T.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.65 });
-  const gls = new T.MeshStandardMaterial({ color: 0x88b4d4, roughness: 0.1, transparent: true, opacity: 0.42 });
-  const roof = new T.Mesh(new T.BoxGeometry(4.6, 0.16, 1.8), metal); roof.position.set(0, 2.55, 0);
-  const back = new T.Mesh(new T.BoxGeometry(4.4, 2.1, 0.08), gls); back.position.set(0, 1.4, -0.75);
-  const bench = new T.Mesh(new T.BoxGeometry(2.6, 0.12, 0.42), new T.MeshStandardMaterial({ color: 0x8a5a2b })); bench.position.set(0, 0.55, -0.45);
-  for (const x of [-2.1, 2.1]) {
-    const leg = new T.Mesh(new T.BoxGeometry(0.12, 2.55, 0.12), metal); leg.position.set(x, 1.28, -0.75); stopShelter.add(leg);
-  }
-  stopShelter.add(roof, back, bench);
-  stopShelter.visible = false;
-  scene.add(stopShelter);
-
-  const pColors = [0xdc2626, 0x2563eb, 0x16a34a, 0x9333ea];
-  for (let i = 0; i < 4; i++) {
-    const wg = new T.Group();
-    const bdy = new T.Mesh(new T.BoxGeometry(0.42, 0.68, 0.24), new T.MeshStandardMaterial({ color: pColors[i] })); bdy.position.y = 1.02;
-    const hd = new T.Mesh(new T.SphereGeometry(0.16, 8, 6), new T.MeshStandardMaterial({ color: 0xe6be9e })); hd.position.y = 1.56;
-    const lg = new T.Mesh(new T.BoxGeometry(0.36, 0.68, 0.22), new T.MeshStandardMaterial({ color: 0x1e293b })); lg.position.y = 0.34;
-    wg.add(bdy, hd, lg);
-    wg.visible = false;
-    scene.add(wg);
-    waiters.push(wg);
-  }
-}
-
-let snappedStops = [];
-
-export function startOvSim(shiftId = 'bus74') {
-  stopOvSim();
-  const sh = OV_SHIFTS.find(s => s.id === shiftId) || OV_SHIFTS[0];
-  ovState.active = true;
-  ovState.shift = sh;
-  ovState.stopIdx = 0;
-  ovState.elapsed = 0;
-  ovState.baseHourSec = Math.floor(G.hour * 3600);
-  ovState.doorsOpen = false;
-  ovState.dwellLeft = 0;
-  ovState.comfort = 1.0;
-  ovState.passengers = 10 + Math.floor(Math.random() * 12);
-  ovState.announced = false;
-  ovState.deltaSec = 0;
-  ovState.done = false;
-  G.ovDoorsLocked = false;
-
-  if (sh.kind === 'tram') {
-    if (pl.mode !== 'walk') leave(true);
-    const t = boardTramDriver(sh.trackIdx || 0);
-    if (t) ui.toast(`${sh.operator} Lijn ${sh.lijn} (${sh.voertuig}) — W gas, S rem, E deuren, H bel`, 'ov');
-    return;
-  }
-
-  // Bus-dienst
-  snappedStops = sh.stops.map(snapStopToRoad);
-  ovState.stopIdx = Math.min(1, snappedStops.length - 1);
-  const startPos = snappedStops[0];
-  const busCar = makeCar({
-    type: 'bus', col: sh.col,
-    x: startPos.x, z: startPos.z, y: startPos.y, h: startPos.h,
-    state: 'park', gestolen: true,
-  });
-  const eindNaam = sh.stops[sh.stops.length - 1].naam.split('(')[0].trim();
-  busCar.id = busLijn(`${sh.lijn}  ${eindNaam}`);
-  cars.add(busCar);
-  ovState.busCar = busCar;
-  enterCar(busCar);
-  pl.fp = false;
-  applyHandlingPreset('realistisch');
-
-  const nx = snappedStops[ovState.stopIdx];
-  if (nx) {
-    try { goTo(nx.x, nx.z, 1); } catch {}
-    placeStopMarker(nx);
-  }
-  ui.toast(`${sh.operator} Lijn ${sh.lijn} · ${sh.voertuig} — rijd naar ${nx?.naam || 'volgende halte'}!`, 'ov');
-}
-
-function placeStopMarker(st) {
-  if (!stopZone || !stopBeacon || !st) return;
-  const sx = Math.sin(st.h || 0), cx = Math.cos(st.h || 0);
-  stopZone.visible = true;
-  stopZone.position.set(st.x, st.y, st.z);
-  stopZone.rotation.y = st.h || 0;
-  stopBeacon.visible = true;
-  stopBeacon.position.set(st.x - sx * 2.6, st.y, st.z - cx * 2.6);
-  if (stopShelter) {
-    stopShelter.visible = true;
-    stopShelter.position.set(st.x - sx * 4.1, st.y, st.z - cx * 4.1);
-    stopShelter.rotation.y = st.h || 0;
-  }
-  waiters.forEach((w, i) => {
-    w.visible = true;
-    const off = (i - 1.5) * 1.1;
-    w.position.set(st.x - sx * 3.1 + cx * off, st.y, st.z - cx * 3.1 - sx * off);
-  });
-}
-
-export function skipOvStop() {
-  if (!ovState.active || ovState.shift.kind !== 'bus' || ovState.done) return;
-  ovState.stopIdx++;
-  ovState.announced = false;
-  if (ovState.stopIdx >= snappedStops.length) {
-    ovState.done = true;
-    if (stopZone) stopZone.visible = false;
-    if (stopBeacon) stopBeacon.visible = false;
-    if (stopShelter) stopShelter.visible = false;
-    waiters.forEach(w => { w.visible = false; });
-    sfx.win?.();
-  } else {
-    const nx = snappedStops[ovState.stopIdx];
-    ovState.elapsed = nx.sec - 45;
-    placeStopMarker(nx);
-    try { goTo(nx.x, nx.z, 1); } catch {}
-    ui.toast(`Volgende halte: ${nx.naam}`, 'ovnext');
-  }
-}
-
-export function stopOvSim() {
-  ovState.active = false;
-  ovState.doorsOpen = false;
-  ovState.done = false;
-  G.ovDoorsLocked = false;
-  if (stopZone) stopZone.visible = false;
-  if (stopBeacon) stopBeacon.visible = false;
-  if (stopShelter) stopShelter.visible = false;
-  waiters.forEach(w => { w.visible = false; });
-  if (ovState.busCar && !ovState.busCar.driven) { cars.del(ovState.busCar); }
-  else if (ovState.busCar) { const c = ovState.busCar; if (pl.car === c) leave(true); cars.del(c); }
-  ovState.busCar = null;
-}
-
-export function ovNearPrompt() {
-  if (!ovState.active || ovState.shift.kind !== 'bus' || ovState.done) return null;
-  const st = snappedStops[ovState.stopIdx];
-  if (!st) return null;
-  if (ovState.doorsOpen) {
-    return { txt: ovState.dwellLeft > 0 ? `Passagiers stappen in (${Math.ceil(ovState.dwellLeft)}s)...` : 'Busdeuren sluiten & vertrekken' };
-  }
-  const d = Math.hypot(pl.x - st.x, pl.z - st.z);
-  if (d < 10.5 && Math.abs(pl.v || 0) < 1.8) return { txt: `Busdeuren openen (${st.naam})` };
-  return null;
-}
-
-export function ovDoorAction() {
-  if (!ovState.active || ovState.shift.kind !== 'bus' || ovState.done) return false;
-  const st = snappedStops[ovState.stopIdx];
-  if (!st) return false;
-
-  if (ovState.doorsOpen) {
-    if (ovState.dwellLeft > 0) {
-      ui.toast('Wacht even, reizigers stappen nog in!', 'ovwait');
-      return true;
-    }
-    ovState.doorsOpen = false;
-    G.ovDoorsLocked = false;
-    sfx.doorT?.(1);
-    const pts = Math.round((30 + Math.max(0, 20 - Math.abs(ovState.deltaSec) * 0.5)) * (0.4 + 0.6 * ovState.comfort));
-    addMoney(pts);
-    ovState.stopIdx++;
-    ovState.announced = false;
-    if (ovState.stopIdx >= snappedStops.length) {
-      ovState.done = true;
-      if (stopZone) stopZone.visible = false;
-      if (stopBeacon) stopBeacon.visible = false;
-      sfx.win?.();
-      ui.toast(`Rit voltooid! Lijn ${ovState.shift.lijn} binnen (+€${pts}) · Comfort ${Math.round(ovState.comfort * 100)}%`, 'ovwin');
-    } else {
-      const nx = snappedStops[ovState.stopIdx];
-      placeStopMarker(nx);
-      try { goTo(nx.x, nx.z, 1); } catch {}
-      ui.toast(`+€${pts} · Volgende halte: ${nx.naam}`, 'ovnext');
-    }
-    return true;
-  }
-
-  const d = Math.hypot(pl.x - st.x, pl.z - st.z);
-  if (d < 10.5 && Math.abs(pl.v || 0) < 1.8) {
-    ovState.doorsOpen = true;
-    ovState.dwellLeft = 4.2;
-    G.ovDoorsLocked = true;
-    sfx.doorT?.(1);
-    speak?.(`Halte ${st.naam}`);
-    waiters.forEach(w => { w.visible = false; });
-    const board = Math.floor(Math.random() * 8) - 2;
-    ovState.passengers = clamp(ovState.passengers + board, 4, 48);
-    ui.toast(`Halte ${st.naam} — deuren open! Reizigers: ${ovState.passengers}`, 'ovopen');
-    return true;
-  }
-  return false;
-}
-
-export function updateOvSim(dt) {
-  if (!ovState.active) return;
-  ovState.elapsed += dt;
-
-  if (ovState.shift.kind === 'tram') {
-    const t = pl.tram;
-    if (t) {
-      ovState.passengers = t.pax ? t.pax.filter(Boolean).length : 0;
-      ovState.comfort = t.comfort ?? 1;
-      ovState.dist = t.nextStop ? Math.max(0, Math.round(t.nextStop.s - t.s)) : 0;
-    }
-    return;
-  }
-
-  if (ovState.done) return;
-  const st = snappedStops[ovState.stopIdx];
-  if (!st) return;
-
-  if (ovState.doorsOpen && ovState.dwellLeft > 0) {
-    ovState.dwellLeft = Math.max(0, ovState.dwellLeft - dt);
-  }
-  if (stopBeacon && stopBeacon.visible) {
-    stopBeacon.rotation.y += dt * 1.4;
-  }
-
-  const d = Math.hypot(pl.x - st.x, pl.z - st.z);
-  ovState.dist = Math.round(d);
-  ovState.deltaSec = Math.round(ovState.elapsed - st.sec + 55);
-  ovState.overspeed = Math.abs(pl.v || 0) * 3.6 > 56;
-
-  // Comfort daalt bij te hard remmen, wild sturen of te hard rijden binnen de bebouwde kom
-  if ((pl.mode === 'car' && (pl.skid || 0) > 0.35 && Math.abs(pl.v) > 6) || ovState.overspeed) {
-    ovState.comfort = clamp(ovState.comfort - dt * (ovState.overspeed ? 0.05 : 0.14), 0, 1);
-  } else {
-    ovState.comfort = clamp(ovState.comfort + dt * 0.015, 0, 1);
-  }
-
-  // Automatische halte-omroep op 115 m
-  if (!ovState.announced && d < 115) {
-    ovState.announced = true;
-    sfx.gong?.();
-    speak?.(`Volgende halte: ${st.naam}`);
-    ui.toast(`Omroep: Volgende halte ${st.naam}`, 'ovann');
-  }
-}
-
-export function getOvHudInfo() {
-  if (!ovState.active) return null;
-  const sh = ovState.shift;
-  if (sh.kind === 'tram') {
-    const t = pl.tram;
-    const stopNaam = t?.at?.n || t?.nextStop?.n || 'Onderweg';
-    return {
-      title: `${sh.operator} Tram ${sh.lijn}`,
-      sub: sh.voertuig,
-      stop: stopNaam,
-      sched: fmtClock(ovState.baseHourSec + ovState.elapsed),
-      delta: 'Op spoor',
-      deltaCls: 'ok',
-      dist: `${ovState.dist} m`,
-      comfort: Math.round(ovState.comfort * 100),
-      pax: ovState.passengers,
-    };
-  }
-  const st = snappedStops[ovState.stopIdx];
-  const dl = ovState.deltaSec;
-  const deltaTxt = dl > 10 ? `+${dl}s laat` : dl < -10 ? `${dl}s vroeg` : 'Op tijd';
-  const deltaCls = dl > 10 ? 'late' : dl < -10 ? 'early' : 'ok';
-  return {
-    title: `${sh.operator} Bus ${sh.lijn}`,
-    sub: sh.voertuig,
-    stop: ovState.done ? 'Eindpunt bereikt!' : `${ovState.stopIdx + 1}/${snappedStops.length}: ${st?.naam || ''}`,
-    sched: fmtClock(ovState.baseHourSec + (st?.sec || 0)),
-    now: fmtClock(ovState.baseHourSec + ovState.elapsed),
-    delta: deltaTxt,
-    deltaCls,
-    dist: ovState.done ? '—' : `${ovState.dist} m`,
-    comfort: Math.round(ovState.comfort * 100),
-    pax: ovState.passengers,
-  };
-}
-
-export function ovMarkers() {
-  if (!ovState.active || ovState.shift.kind !== 'bus' || ovState.done) return [];
-  const st = snappedStops[ovState.stopIdx];
-  if (!st) return [];
-  return [{ x: st.x, z: st.z, r: 9.5, c: '#ffd24a', s: '#0b3f9e', tx: 'H' }];
-}
+// Dienst rijden met tram of bus. De bussen rijden hun echte lijn langs hun echte haltes, met de rijtijden uit de dienstregeling.
+import * as T from 'three'; import { G, ground, clamp, lerp, angDiff, rand } from './core.js'; import { cars, makeCar, outfit, drawHuman, say } from './actors.js'; import { nearest, CARS } from './net.js'; import { pl, enterCar, leave, applyHandlingPreset } from './player.js'; import { busLijn } from './wagens.js';
+import { boardTramDriver, tramKnop, tramZicht } from './tram.js'; import { goTo, setWay, game, addMoney } from './game.js'; import { ui, help } from './ui.js'; import { sfx, speak } from './audio.js'; import { live, haalRegeling, patronen, lijnen, rijtijden, klok } from './live.js'; import { LijnRoute, KL } from './bussen.js';
+import { busZicht, inBus, busStaat, opBus, STOEL } from './busbak.js'; import { Dienst } from './rijmodel.js'; import { cabLicht, indrukken } from './cabine.js'; import { GB, propMat } from './geo.js';
+/** de diensten in het menu; bij een bus zoeken we het vaakst gereden traject van die lijn op */
+export const OV_SHIFTS = [{ id: 'tram20', kind: 'tram', lijn: '20', label: 'Tram 20', trackIdx: 0 }, { id: 'tram21', kind: 'tram', lijn: '21', label: 'Tram 21', trackIdx: 2 }, ...['48', '65', '66', '74', '77'].map(l => ({ id: 'bus' + l, kind: 'bus', lijn: l, label: 'Bus ' + l }))];
+export const ovState = { active: false, shift: OV_SHIFTS[0], terug: false, klaar: false, laadt: false };
+let D = null, beurt = 0; const pick = a => a[Math.random() * a.length | 0], KMU = [100, 70, 50, 50, 50, 30, 30];
+/** toetsen die in een tram of bus iets anders doen dan te voet */
+const TRAMTOETS = { KeyH: 'bel', KeyZ: 'zand', KeyX: 'ruit', KeyR: 'richting' }, BUSTOETS = { KeyX: 'ruit', KeyZ: 'haltrem', KeyR: 'omroep', KeyH: 'bel' };
+G.toetsVoor = k => { if (ui.open) return false; if (pl.mode === 'tram' && pl.tram?.drv) return k === 'KeyV' ? tramZicht() : TRAMTOETS[k] ? tramKnop(TRAMTOETS[k]) : false; if (!inBus()) return false; if (k === 'KeyV') return busZicht(); if (BUSTOETS[k] && (D || k === 'KeyX')) { indrukken(BUSTOETS[k]); return busKnop(BUSTOETS[k]); } return false; };
+function busKnop(n) { switch (n) { case 'deur': if (!ovDoorAction()) { sfx.bad(); ui.toast(!D ? 'Zonder dienst blijven de deuren dicht' : Math.abs(pl.v) > .5 ? 'De deuren gaan pas open als je stilstaat' : 'Stop eerst bij de halte', 'deur'); } return true;
+  case 'bel': sfx.horn(); G.honkPl = G.time; return true; case 'ruit': busStaat.wis = !busStaat.wis; return true; case 'licht': cabLicht.value = cabLicht.value ? 0 : 1; return true; case 'alarm': busStaat.alarm = !busStaat.alarm; return true; case 'haltrem': if (!D || Math.abs(pl.v) > 1) { ui.toast('De halterem werkt alleen als je stilstaat', 'rem'); return true; } busStaat.vast = !busStaat.vast; return true;
+  case 'omroep': if (D && !D.klaar) omroep(D.st[D.i]); return true; } return false; }
+busStaat.knop = busKnop;
+const omroep = h => { if (!h) return; sfx.gong?.(); speak?.(`Volgende halte: ${h.n}`); };
+// ================= haltepaal
+let paal = null, bord = null; function maakPaal(scene) { const b = new GB(); b.col([.32, .34, .36]).mat(.4, .6); b.at(0, 1.45, 0).cyl(.035, .035, 2.9, 12); b.at(0, .03, 0).cyl(.16, .18, .06, 14); b.col([.02, .10, .34]).mat(.45); b.at(0, 2.62, 0).box(.62, .56, .05); b.col([.85, .86, .86]).at(0, 1.55, 0).box(.42, .62, .04); paal = new T.Mesh(b.build(), propMat()); paal.castShadow = true; const c = document.createElement('canvas'); c.width = 256; c.height = 232; bord = { c: c.getContext('2d'), t: new T.CanvasTexture(c) }; bord.t.colorSpace = T.SRGBColorSpace; for (const r of [0, Math.PI]) { const m = new T.Mesh(new T.PlaneGeometry(.60, .544), new T.MeshStandardMaterial({ map: bord.t, roughness: .5 })); m.position.set(0, 2.62, r ? -.027 : .027); m.rotation.y = r; paal.add(m); } paal.visible = false; scene.add(paal); }
+function zetPaal(h) { if (!paal) return; paal.visible = !!h; if (!h) return; paal.position.set(h.px, h.py, h.pz); paal.rotation.y = h.r + Math.PI / 2; const g = bord.c; g.fillStyle = '#0b3f9e'; g.fillRect(0, 0, 256, 232); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = 'bold 30px Overpass,Arial'; g.fillText(h.n.replace('Nieuwegein ', ''), 128, 40, 236); g.fillRect(14, 54, 228, 3); g.fillStyle = '#fcd900'; const L = h.lijnen.slice(0, 6); L.forEach((l, i) => { const x = 16 + (i % 3) * 77, y = 70 + (i / 3 | 0) * 76; g.fillStyle = l === D?.p.L[1] ? '#fcd900' : '#dfe6ee'; g.fillRect(x, y, 70, 64); g.fillStyle = '#101a22'; g.font = 'bold 36px Overpass,Arial'; g.fillText(l, x + 35, y + 46, 62); }); bord.t.needsUpdate = true; }
+export function buildOvSim(sc) { maakPaal(sc); }
+/** tijdens een dienst loopt de klok in echte seconden, anders klopt de dienstregeling niet */
+G.echteTijd = () => ovState.active && (!!D || !!pl.tram?.drv); /** achter het stuur is E voor de deuren, niet voor uitstappen */ G.inDienst = () => !!D && !D.klaar && pl.car === D.c && pl.mode === 'car';
+// ================= dienst
+export function startOvSim(id = ovState.shift.id) { stopOvSim(); const sh = OV_SHIFTS.find(s => s.id === id) || OV_SHIFTS[0], n = ++beurt; Object.assign(ovState, { active: true, shift: sh, klaar: false });
+  if (sh.kind === 'tram') { if (pl.mode !== 'walk') leave(true); const t = boardTramDriver(sh.trackIdx + (ovState.terug ? 1 : 0)); help(); if (t) ui.toast(`Lijn ${sh.lijn} naar ${t.dest}. W is rijden, S is remmen, alles op de tafel werkt ook met de muis`, 'ov'); return; }
+  ovState.laadt = true; haalRegeling().then(() => { ovState.laadt = false; if (n === beurt && ovState.active) busDienst(sh); }).catch(e => { ovState.laadt = false; console.warn(e); ui.toast('De dienstregeling kon niet geladen worden. Kies de lijn nog een keer', 'ov'); }); }
+/** beide richtingen van een lijn: per eindbestemming het traject met de meeste ritten en genoeg haltes op de kaart */
+function trajecten(l) { const best = new Map(); for (const p of patronen()) { if (p.L[1] !== l) continue; const n = p.h.filter(i => i >= 0).length; if (n < 8) continue; const q = opKaart(p); if (q.length < 6) continue; const a = q[0], z = q.at(-1), H = live.haltes, v = [H[p.h[z]].x - H[p.h[a]].x, H[p.h[z]].z - H[p.h[a]].z], k = v[Math.abs(v[0]) > Math.abs(v[1]) ? 0 : 1] > 0 ? 'a' : 'b', s = q.length * 1000 + rijtijden(p).ritten; if (!best.has(k) || best.get(k).s < s) best.set(k, { p, s, q }); } return [best.get('a'), best.get('b')].filter(Boolean); }
+/** haltes op de kaart, ruim binnen de rand en langs een weg waar de bus kan komen */
+const opKaart = p => p.h.map((i, k) => i >= 0 && rand(live.haltes[i].x, live.haltes[i].z) > 120 ? k : -1).filter(k => k >= 0);
+function busDienst(sh) { const L = trajecten(sh.lijn), tr = L[ovState.terug ? L.length - 1 : 0]; if (!tr) { ui.toast(`Lijn ${sh.lijn} heeft geen traject op deze kaart`, 'ov'); return; } const { p, q } = tr, T_ = rijtijden(p), R = new LijnRoute({ p }, Math.max(p.s[0], p.d[q[0]] - 45)); while (!R.end && R.p.at(-1).d < p.d[q.at(-1)] + 40) R.stap(); const P = R.p;
+  const st = q.map((k, i) => { const h = live.haltes[p.h[k]], w = bijD(P, p.d[k]), a = P[w], zij = (h.x - a.x) * -a.dz + (h.z - a.z) * a.dx, off = clamp(zij, 2.6, 7.5), s = p.d[k] - a.d, px = a.x + a.dx * s - a.dz * off, pz = a.z + a.dz * s + a.dx * off; return { k, n: h.n.replace(/^(Nieuwegein|Utrecht|Houten), /, ''), h, d: p.d[k], px, pz, py: ground(px, pz, a.y + 1.5).h, r: Math.atan2(-a.dz, a.dx), lijnen: h.lijnen.filter(l => /^\d/.test(l)), t: T_.V[k] - T_.V[q[0]] }; });
+  const u0 = 20, H = st.map((h, i) => ({ n: h.n, aan: u0 + ((T_.A[h.k] - T_.V[q[0]]) * 1.12 + i * 12) * (i ? 1 : 0), af: u0 + h.t * 1.12 + i * 12 + 25 })); D = Object.assign(new Dienst(H), { p, P, st, i: 0, u: 0, begin: G.hour * 3600, w: 0, d: P[0].d, open: 0, dicht: true, pax: STOEL.map(() => null), loop: [], wacht: new Map(), a: 0, v0: 0, zacht: 1, geld: 0, om: -1 });
+  // al onderweg: een paar reizigers zitten er al in
+  for (let i = 0; i < STOEL.length; i++) if (Math.random() < .3) D.pax[i] = { ...outfit(), ph: Math.random() * 6, naar: 1 + (Math.random() * (st.length - 1) | 0) };
+  const s = P[Math.min(P.length - 1, 2)], c = makeCar({ type: 'bus', col: KL[p.L[3]] || KL['U-OV'], x: s.x, z: s.z, y: ground(s.x, s.z, s.y + 1.5).h, h: Math.atan2(-s.dz, s.dx), state: 'park', gestolen: true }); cars.near(s.x, s.z, 16, o => { if (o !== c && !o.driven) (D.ruim ||= []).push(o); }); for (const o of D.ruim || []) if (o.state === 'park') cars.del(o); c.id = busLijn(`${p.L[1]}  ${p.naar}`); cars.add(c); D.c = c; enterCar(c); applyHandlingPreset('realistisch'); G.busDienst = true; busStaat.vast = busStaat.alarm = busStaat.wis = false; busZicht(0); help(); vulHaltes(); setWay(null); ui.toast(`Lijn ${p.L[1]} naar ${p.naar}. Eerste halte: ${st[0].n}. E opent de deuren, V wisselt van standpunt`, 'ov'); }
+const bijD = (P, d) => { let a = 0, b = P.length - 1; while (b - a > 1) { const m = a + b >> 1; P[m].d <= d ? a = m : b = m; } return a; };
+/** wachtenden bij de komende twee haltes */
+function vulHaltes() { for (const k of [...D.wacht.keys()]) if (k < D.i - 1) D.wacht.delete(k); for (let k = D.i; k < Math.min(D.i + 2, D.st.length - 1); k++) { if (D.wacht.has(k)) continue; const h = D.st[k], n = Math.random() < .16 ? 0 : 1 + (Math.random() * (/City|Stadshuis|Westraven/.test(h.n) ? 7 : 4) | 0), c = Math.cos(h.r), s = -Math.sin(h.r), L = []; for (let i = 0; i < n; i++) { const u = -.8 - i * .75 - Math.random() * .4, w = .5 + Math.random() * 1.1, x = h.px + c * u - s * w, z = h.pz + s * u + c * w; L.push({ ...outfit(), ph: Math.random() * 6, x, z, y: ground(x, z, h.py + 1).h, h: h.r + 1.1 + Math.random() * .9, pose: 2, v: 0, naar: k + 1 + (Math.random() * (D.st.length - k - 1) | 0) }); } D.wacht.set(k, L); } zetPaal(D.st[D.i]); }
+export function stopOvSim() { beurt++; ovState.active = ovState.klaar = false; G.busDienst = G.ovDoorsLocked = false; busStaat.open = 0; busStaat.vast = busStaat.stop = false; busStaat.bord = { lijn: '–', naar: 'Geen dienst', haltes: [], klok: '', verschil: '' }; zetPaal(null); const e = document.getElementById('uitslag'); if (e) e.hidden = true; if (D) { game.route = null; const c = D.c; D = null; if (c) { if (pl.car === c) leave(true); cars.del(c); } } }
+/** voorbijrijden mag als er niemand in of uit wil */
+const nodig = k => k === D.st.length - 1 || k === 0 && !D.gedaan || (D.wacht.get(k)?.length || 0) > 0 || D.pax.some(h => h && h.naar === k);
+function volgende() { D.i++; busStaat.stop = false; if (D.i < D.st.length) vulHaltes(); else zetPaal(null); }
+export function skipOvStop() { if (!D || D.klaar || D.i >= D.st.length - 1) return; const h = D.st[D.i + 1], P = D.P, w = Math.max(0, bijD(P, h.d) - 14), s = P[w], c = D.c; for (const q of D.pax.keys()) if (D.pax[q]?.naar === D.i) D.pax[q] = null; D.sla(D.i); volgende(); D.w = w; D.d = s.d; D.u = Math.max(D.u, D.h[D.i].aan - 15); Object.assign(pl, { x: s.x, z: s.z, y: ground(s.x, s.z, s.y + 1.5).h, h: Math.atan2(-s.dz, s.dx), vx: 0, vz: 0, v: 0, camWeg: 1 }); pl.yaw = pl.h - Math.PI / 2; c.x = pl.x; c.z = pl.z; c.h = pl.h; cars.move(c); }
+/** staat de bus goed: voordeur bij de paal, dicht langs de stoep */
+const F = {}; function stand() { const h = D.st[D.i]; if (!h) return null; opBus(D.c, 1.3, .9, F); const c = Math.cos(h.r), s = -Math.sin(h.r), dx = F.x - h.px, dz = F.z - h.pz; return { langs: dx * c + dz * s, zij: -( -dx * s + dz * c) }; }
+const goed = q => q && Math.abs(q.langs) < 9 && q.zij > -3 && q.zij < 5.5 && Math.abs(pl.v) < .4 && Math.abs(angDiff(D.c.h, D.st[D.i].r)) < .7;
+export function ovNearPrompt() { if (!D || D.klaar || pl.car !== D.c) return null; if (D.open) return { txt: druk() ? 'Reizigers stappen in en uit' : D.u < D.h[D.i].af - 4 ? `Deuren sluiten (vertrek over ${Math.ceil(D.h[D.i].af - D.u)} s)` : 'Deuren sluiten' }; return goed(stand()) ? { txt: 'Deuren openen' } : null; }
+const druk = () => D.loop.some(q => q.eind === 'in' || q.uitstap);
+export function ovDoorAction() { if (!D || D.klaar || pl.car !== D.c) return false;
+  if (D.open) { if (druk()) { sfx.bad(); ui.toast('Wacht even, er loopt nog iemand door de deur', 'ovwait'); return true; } D.open = 0; busStaat.open = 0; sfx.doorT?.(1); const q = D.fout, eur = Math.round((5 + 6 * clamp(1 - q / 6, 0, 1) + Math.min(12, D.mens)) * (.4 + .6 * D.zacht)); D.geld += eur; addMoney(eur); ui.toast(`€ ${eur} verdiend: ${D.mens === 1 ? '1 reiziger' : D.mens + ' reizigers'}, ${q.toFixed(1).replace('.', ',')} m van de paal`, 'ovnext'); volgende(); return true; }
+  const s = stand(); if (!goed(s)) return Math.abs(pl.v) > .5 ? false : (sfx.bad(), ui.toast(s && s.zij >= 5.5 ? 'Zet de bus dichter langs de stoep' : s && Math.abs(s.langs) < 40 ? s.langs < 0 ? `Nog ${Math.round(-s.langs)} m vooruit` : `${Math.round(s.langs)} m te ver. Rij een stukje achteruit` : 'Deuren open kan alleen bij een halte', 'deur'), true);
+  D.open = 1; busStaat.open = 1; sfx.doorT?.(1); D.fout = Math.abs(s.langs); D.mens = 0; const k = D.i, eind = k === D.st.length - 1; if (D.om !== k) speak?.(D.st[k].n); if (D.fout < 1) sfx.win(); let n = 0;
+  D.pax.forEach((h, i) => { if (!h || h.naar !== k && !eind) return; const q = STOEL[i]; D.pax[i] = null; D.mens++; const a = opBus(D.c, 0, q[2]), b = opBus(D.c, .5, 5.9), u = opBus(D.c, 2.1 + Math.random() * .8, 5.9), w = opBus(D.c, 3 + Math.random() * 1.6, Math.random() < .5 ? -14 : 26); Object.assign(h, opBus(D.c, q[0], q[2]), { h: D.c.h, v: 0 }); h.y = D.c.y + .36; D.loop.push({ h, wacht: 1.1 + n++ * .75, uitstap: 1, pad: [[a.x, a.z], [b.x, b.z], [u.x, u.z, 1], [w.x, w.z]], eind: 'weg' }); }); n = 0;
+  if (!eind) for (const h of D.wacht.get(k) || []) { const vrij = D.pax.map((p, i) => p || D.loop.some(q => q.stoel === i) ? -1 : i).filter(i => i >= 0); if (!vrij.length) break; const i = pick(vrij), q = STOEL[i], a = opBus(D.c, 1.9, .9), b = opBus(D.c, .35, 1.0), m = opBus(D.c, 0, 2.6), e = opBus(D.c, 0, q[2]), z = opBus(D.c, q[0], q[2]); D.mens++; D.loop.push({ h, wacht: 1.4 + n++ * 1.1, stoel: i, pad: [[a.x, a.z], [b.x, b.z, 2, 1], [m.x, m.z], [e.x, e.z], [z.x, z.z]], eind: 'in' }); } if (!eind) D.wacht.set(k, []); return true; }
+function loop(dt) { for (let i = D.loop.length - 1; i >= 0; i--) { const q = D.loop[i], h = q.h; if ((q.wacht -= dt) > 0) continue; const p = q.pad[0], dx = p[0] - h.x, dz = p[1] - h.z, d = Math.hypot(dx, dz), v = 1.4; h.v = lerp(h.v || 0, v, Math.min(1, dt * 7)); h.pose = 0; if (d < .1 + v * dt) { if (p[2] === 1) { q.uitstap = 0; q.buiten = 1; } if (p[2] === 2) { q.binnen = 1; if (p[3]) sfx.piep?.(); } q.pad.shift(); if (!q.pad.length) { D.loop.splice(i, 1); if (q.eind === 'in') D.pax[q.stoel] = h; } continue; } h.x += dx / d * v * dt; h.z += dz / d * v * dt; h.h += angDiff(h.h, Math.atan2(-dz, dx)) * Math.min(1, dt * 8); h.ph += v * dt * 4.1; const y = q.binnen || q.uitstap ? D.c.y + .36 : ground(h.x, h.z, h.y + .8).h; h.y = lerp(h.y, y, Math.min(1, dt * 9)); } }
+/** waar de bus op zijn lijn is: het dichtstbijzijnde stuk rond de vorige plek */
+function plaats() { const P = D.P, zoek = (a, b) => { let bd = 1e9, bi = D.w, bu = 0; for (let i = Math.max(0, a); i < Math.min(P.length - 1, b); i++) { const x = P[i], y = P[i + 1], vx = y.x - x.x, vz = y.z - x.z, u = clamp(((pl.x - x.x) * vx + (pl.z - x.z) * vz) / (vx * vx + vz * vz || 1), 0, 1), d = Math.hypot(x.x + vx * u - pl.x, x.z + vz * u - pl.z); if (d < bd) { bd = d; bi = i; bu = u; } } return [bd, bi, bu]; }; let q = zoek(D.w - 8, D.w + 30); if (q[0] > 25) { const doel = bijD(P, D.st[Math.min(D.i, D.st.length - 1)].d), r = zoek(D.w - 60, doel + 6); if (r[0] < q[0]) q = r; } D.af = q[0]; D.w = q[1]; D.d = P[q[1]].d + (P[q[1] + 1].d - P[q[1]].d) * q[2]; }
+/** eerstvolgende bocht op de lijn: [1 = rechts, meters] */
+function bocht() { const P = D.P; let s0 = 0; for (let i = D.w + 1; i < P.length - 6 && s0 < 260; i++) { s0 = P[i].s - P[D.w].s; const a = P[i], b = P[i + 5], w = angDiff(Math.atan2(a.dz, a.dx), Math.atan2(b.dz, b.dx)); if (Math.abs(w) > .85) return [Math.sign(w), Math.max(0, Math.round((s0 + 10) / 10) * 10)]; } return null; }
+let tik = 0, navT = 0; export function updateOvSim(dt) { if (!ovState.active || !D) return; const mijn = pl.car === D.c && pl.mode === 'car', c = D.c; loop(dt); D.u += dt; if (!mijn) { G.ovDoorsLocked = false; if (D.klaar) return; if ((tik -= dt) < 0) { tik = 6; ui.toast('Je bus staat nog te wachten. Loop erheen en stap weer in', 'ovbus'); goTo(c.x, c.z); } return; }
+  G.ovDoorsLocked = D.open > 0 || busStaat.vast; plaats(); const v = Math.abs(pl.v), a = clamp((pl.v - D.v0) / Math.max(dt, .004), -14, 14); D.v0 = pl.v; D.a = lerp(D.a, a, 1 - Math.exp(-dt * 6)); if ((D.nt = (D.nt || 0) - dt) < 0) { D.nt = .4; const n = nearest(pl.x, pl.z, CARS, 14); busStaat.lim = D.lim = n ? KMU[n.e.k] ?? 50 : D.lim || 50; D.bocht = bocht(); }
+  const zij = Math.abs((pl.yr || 0) * pl.v), ruw = D.a < -3.1 || zij > 3.4 || (pl.skid || 0) > .4, hard = v * 3.6 > D.lim + 4; D.zacht = clamp(D.zacht + (ruw ? -.16 : hard ? -.03 : .012) * dt, 0, 1); if (ruw && v > 2 && !(D.moan > G.time)) { D.moan = G.time + 7; ui.toast(pick(D.a < -3.1 ? ['Achterin rolt een kratje mandarijnen naar voren', 'Reizigers grijpen naar de lussen', 'Iemand mist nu een slok koffie'] : ['De staande reizigers hangen aan de lussen', 'Rustig in de bocht, dit is twaalf meter bus']), 'ruw'); }
+  if (D.klaar) return; const h = D.st[D.i]; if (h) { const s = stand(), rest = h.d - D.d; busStaat.stop = nodig(D.i) && D.i > 0 && rest < 400 && D.pax.some(q => q && q.naar === D.i); if (D.om !== D.i && rest < 260 && rest > 20) { D.om = D.i; omroep(h); }
+    const bij = Math.abs(s.langs) < 9 && Math.abs(s.zij) < 7; D.zie(dt, D.u, { halte: bij ? D.i : 99, vast: false, ruw: ruw && D.a < -3.1, v, hard, slip: false, deuren: D.open > 0 }); if (!D.open && D.d > h.d + 32 && D.af < 25) { const mis = nodig(D.i); if (mis) { sfx.bad(); D.zacht = Math.max(0, D.zacht - .2); for (const i of D.pax.keys()) if (D.pax[i]?.naar === D.i) D.pax[i].naar = Math.min(D.st.length - 1, D.i + 1); ui.toast(`${h.n} voorbijgereden. De wachtenden zwaaien, maar niet vriendelijk`, 'mis'); } else { D.sla(D.i); ui.toast(`Bij ${h.n} hoefde niemand in of uit. Doorrijden mag`, 'mis'); } volgende(); } }
+  if ((navT -= dt) < 0) { navT = .7; if (D.af > 45 && D.i < D.st.length) { if (!game.way) goTo(D.st[D.i].px, D.st[D.i].pz); } else { if (game.way) setWay(null); const r = []; for (let i = D.w; i < D.P.length && D.P[i].d < (D.st[Math.min(D.i + 1, D.st.length - 1)].d) + 5; i++) r.push([D.P[i].x, D.P[i].z]); r[0] = [pl.x, pl.z]; game.route = r.length > 1 ? r : null; } }
+  if (D.klaar && !ovState.klaar) einde(); const o = tijd(), t = G.hour * 3600; busStaat.bord = { lijn: D.p.L[1], naar: D.p.naar, haltes: D.st.slice(D.i, D.i + 3).map((q, i) => [q.n, klok(t + D.h[D.i + i].aan - D.u)]), klok: klok(t), verschil: o.tekst[0].toUpperCase() + o.tekst.slice(1), laat: o.laat, bocht: D.bocht }; }
+function einde() { ovState.klaar = true; setWay(null); game.route = null; zetPaal(null); const p = D.p; G.uitslag?.('bus' + p.L[1] + (ovState.terug ? 'b' : 'a'), `Lijn ${p.L[1]} naar ${p.naar}`, D.uitslag(), () => startOvSim(ovState.shift.id)); }
+/** eerder stoppen: uitslag over het gereden stuk */
+export function stopDienst() { if (!D || D.klaar) return; if (!D.gedaan) { ui.toast('Bedien eerst een halte, dan krijg je een uitslag', 'ov'); return; } D.klaar = true; einde(); }
+const tijd = () => { const e = Math.round(D.achter(D.u)), h = D.h[Math.min(D.i, D.h.length - 1)]; return { laat: e > 75, tekst: e > 25 ? `${e < 90 ? e + ' s' : Math.round(e / 60) + ' min'} laat` : D.open && D.u < h.af - 4 ? `nog ${Math.ceil(h.af - D.u)} s wachten` : 'op tijd' }; };
+/** dezelfde regel linksboven als in de tram */
+G.busHud = () => { if (!D || pl.car !== D.c || pl.mode !== 'car') return null; const h = D.st[D.i]; if (!h || D.klaar) return { stop: 'Eindpunt', d: `€ ${D.geld} verdiend`, echt: '', tijd: null, lim: D.lim || 50, over: false, n: D.pax.filter(Boolean).length, c: D.zacht }; const s = stand(), r = h.d - D.d, dicht = Math.abs(s.langs) < 60 && r < 90; return { stop: h.n, d: D.open ? druk() ? 'Reizigers stappen in en uit' : 'Iedereen zit. Deuren dicht en gaan!' : D.af > 45 ? 'Volg de gele lijn terug naar de route' : dicht ? goed(s) ? 'Je staat goed' : Math.abs(s.langs) < 6 && s.zij >= 5.5 ? 'Dichter naar de stoep' : Math.abs(s.langs) < 6 && s.zij <= -3 ? 'Je staat te ver op de stoep' : s.langs > 1.5 ? `${Math.round(s.langs)} m te ver` : `Nog ${Math.max(0, Math.round(-s.langs))} m` : `Nog ${r > 950 ? (r / 1000).toFixed(1).replace('.', ',') + ' km' : Math.max(0, Math.round(r / 10) * 10) + ' m'}`, echt: '', tijd: tijd(), lim: D.lim || 50, over: Math.abs(pl.v) * 3.6 > (D.lim || 50) + 4, n: D.pax.filter(Boolean).length, c: D.zacht }; };
+export function ovMarkers() { if (!D || D.klaar) return []; const h = D.st[D.i]; return h ? [{ x: h.px, z: h.pz, r: 9.5, c: '#ffd24a', s: '#0b3f9e', tx: 'H' }] : []; }
+// ================= mensen in en om de bus
+const M = {}; G.tekenBus = () => { if (D) { for (const L of D.wacht.values()) for (const h of L) { h.vast = D.open > 0; if (Math.hypot(h.x - pl.x, h.z - pl.z) < 170) drawHuman(h, h.x, h.y, h.z, h.h + Math.sin(G.time * .4 + h.ph) * .22, h.ph, 2, 0); } for (const q of D.loop) q.h.vast = true, drawHuman(q.h, q.h.x, q.h.y, q.h.z, q.h.h, q.h.ph, q.wacht > 0 ? 2 : 0, q.wacht > 0 ? 0 : q.h.v || 0); }
+  if (!G.busBinnen || !D || pl.car !== D.c) return; const c = D.c; D.pax.forEach((h, i) => { if (!h) return; const q = STOEL[i]; opBus(c, q[0], q[2] + .02, M); h.vast = true; h.x = M.x; h.y = M.y + 1; h.z = M.z; drawHuman(h, M.x, M.y + q[1] - .45, M.z, c.h + Math.sin(G.time * .3 + h.ph) * .06, h.ph, 3, 0); }); };

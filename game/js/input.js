@@ -1,6 +1,6 @@
 // Toetsenbord, muis, gamepad en aanraking.
 import { G, clamp } from './core.js';
-const K = {}; let mx = 0, my = 0, sens = .0022; export const taps = {}; export const on = (k, f) => (taps[k] ||= []).push(f); /** toetsen die tijdens het karten niets anders mogen doen */ const KARTDICHT = new Set('KeyC KeyN KeyB KeyL KeyK KeyG KeyP KeyX KeyZ KeyT KeyJ KeyR KeyO KeyI KeyU Tab Digit1 Digit2 Digit3 KeyE'.split(' ')); const fire = k => { if (G.kartActive && KARTDICHT.has(k)) return; (taps[k] || []).forEach(f => f()); }; export const ingedrukt = k => !!K[k];
+const K = {}; let mx = 0, my = 0, sens = .0022; export const taps = {}; export const on = (k, f) => (taps[k] ||= []).push(f); /** toetsen die tijdens het karten niets anders mogen doen */ const KARTDICHT = new Set('KeyC KeyN KeyB KeyL KeyK KeyG KeyP KeyX KeyZ KeyT KeyJ KeyR KeyO KeyI KeyU Tab Digit1 Digit2 Digit3 KeyE'.split(' ')); const fire = k => { if (G.kartActive && KARTDICHT.has(k) || G.toetsVoor?.(k)) return; (taps[k] || []).forEach(f => f()); }; export const ingedrukt = k => !!K[k];
 // Radiale deadzone & analoge triggers (aangepast van depixeled-chris/gta7 gamepad.ts)
 export function radialDeadzone(x, y, dz = .12) { const mag = Math.hypot(x, y); if (mag <= dz) return { x: 0, y: 0 }; const s = Math.min(1, (mag - dz) / (1 - dz)) / mag; return { x: x * s, y: y * s }; }
 const triggerVal = (v, dz = .06) => (v > dz ? v : 0);

@@ -13,7 +13,7 @@ import { buildCombat, resetCombat, combat, WEAPONS, selectWeapon, updateCombat, 
 import { sfx } from './audio.js'; import { buildZombies, startZombies, stopZombies, updateZombies, zombieState, zombieMarkers, spawnZombieCar, zombieDruk } from './zombies.js';
 import { buildPlane, startPlane, stopPlane, planeState, planeMarkers, togglePlaneSmoke, setPlaneType, PLANE_TYPES } from './vliegtuig.js';
 import { buildPolitieDienst, startPolitieDienst, stopPolitieDienst, updatePolitieDienst, dienstState, politieDienstMarkers, tryArrestCrook, politiePrompt, dropSpikeStrip, spikeState, switchPoliceVehicle, fireTaser, startSloopDerby, stopSloopDerby, updateSloopDerby, sloopDerby, switchSloopVehicle, sloopRank } from './politiedienst.js';
-import { buildOvSim, startOvSim, stopOvSim, updateOvSim, ovDoorAction, ovNearPrompt, ovMarkers, OV_SHIFTS, getOvHudInfo, ovState, skipOvStop } from './ovsim.js';
+import { buildOvSim, startOvSim, stopOvSim, updateOvSim, ovDoorAction, ovNearPrompt, ovMarkers, OV_SHIFTS, ovState, skipOvStop, stopDienst } from './ovsim.js';
 import { buildHulpdiensten, startBrandweer, stopBrandweer, updateBrandweer, brandweerMarkers, brandState, startAmbulance, stopAmbulance, updateAmbulance, ambulanceActionE, ambulancePrompt, ambulanceMarkers, ambuState, startVrijStars, stopVrijStars, updateVrijStars, vrijMarkers, vrijState } from './hulpdiensten.js';
 import { buildSplitScreen, setSplitPlayers, stopSplitScreen, updateSplitScreen, splitHudUpdate, splitState } from './splitscreen.js';
 import { buildKart, startKart, stopKart, kartUseItem, grantKartItem, kartMarkers, kartState, kartRonden } from './kart.js';
@@ -389,12 +389,11 @@ el.innerHTML = `<div class="mh-t">Golf ${zombieState.wave}</div><div class="mh-r
     const kb = $('mh-sp-kart'); if (kb) kb.onclick = () => { active = 'kart'; G.gameMode = 'kart'; document.body.dataset.mode = 'kart'; setPolitieEnabled(false, false); startKart(kartState.baan, splitState.count); renderModeHud(); };
     wirePolChip();
   } else if (active === 'ov') {
-    const info = getOvHudInfo();
-    const btns = OV_SHIFTS.map(s => `<button type="button" class="mh-chip${s.id === ovState.shift.id ? ' on' : ''}" data-ov="${s.id}">${s.label}</button>`).join('');
-    el.innerHTML = `<div class="mh-t">🚌 ${info?.title || 'U-OV Simulator'}</div><div class="mh-sub">${info?.sub || ''}</div><div class="mh-r"><span>${info?.stop || ''}</span></div><div class="mh-r"><span>Tijd: <b>${info?.sched || '—'}</b></span><span class="ov-${info?.deltaCls || 'ok'}">${info?.delta || ''}</span><span>${info?.dist || ''}</span></div><div class="mh-r"><span>Comfort: <b>${info?.comfort ?? 100}%</b></span><span>Reizigers: <b>${info?.pax ?? 0}</b></span>${ovState.overspeed ? `<span class="ov-late">&gt;50!</span>` : ''}</div><div class="mh-btns">${btns}<button type="button" class="mh-chip" id="mh-ov-cam">Cam (V)</button>${ovState.shift.kind === 'bus' ? `<button type="button" class="mh-chip" id="mh-ov-skip">Volgende</button>` : ''}</div>`;
-    for (const b of el.querySelectorAll('[data-ov]')) b.onclick = () => { startOvSim(b.dataset.ov); renderModeHud(); };
-    const cv = $('mh-ov-cam'); if (cv) cv.onclick = () => { pl.fp = !pl.fp; };
-    const sk = $('mh-ov-skip'); if (sk) sk.onclick = () => { skipOvStop(); renderModeHud(); };
+    const bus = ovState.shift.kind === 'bus', chip = (id, t) => `<button type="button" class="mh-chip" id="${id}">${t}</button>`, kies = ovState.kies || !G.echteTijd?.();
+    const html = (kies ? `<div class="mh-t">Kies je lijn</div><div class="mh-btns">${OV_SHIFTS.map(s => `<button type="button" class="mh-chip${s.id === ovState.shift.id ? ' on' : ''}" data-ov="${s.id}">${s.label}</button>`).join('')}</div>${chip('mh-ov-om', 'Andere richting')}` : `<div class="mh-btns">${chip('mh-ov-kies', 'Andere lijn')}${chip('mh-ov-cam', 'Standpunt')}${bus && !ovState.klaar ? chip('mh-ov-skip', 'Halte overslaan') + chip('mh-ov-stop', 'Afronden') : ''}</div>`) + (ovState.laadt ? '<div class="mh-sub">Dienstregeling laden</div>' : ''), sl = [kies, ovState.shift.id, ovState.klaar, ovState.laadt].join(); if (el.firstElementChild?.dataset.sl === sl) return; el.innerHTML = `<div data-sl="${sl}">${html}</div>`;
+    const zet = (id, f) => { const e = $(id); if (e) e.onclick = f; }; zet('mh-ov-kies', () => { ovState.kies = true; renderModeHud(); });
+    for (const b of el.querySelectorAll('[data-ov]')) b.onclick = () => { ovState.terug = ovState.kies = false; startOvSim(b.dataset.ov); renderModeHud(); };
+    zet('mh-ov-om', () => { ovState.terug = !ovState.terug; ovState.kies = false; startOvSim(); renderModeHud(); }); zet('mh-ov-cam', () => G.toetsVoor('KeyV')); zet('mh-ov-skip', () => skipOvStop()); zet('mh-ov-stop', () => stopDienst());
   }
 }
 

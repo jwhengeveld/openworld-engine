@@ -99,6 +99,9 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 24px;align-ite
 
 #wissel{position:fixed;inset:0;background:#0b0f14;opacity:0;transition:opacity .55s;pointer-events:none}#wissel.on{opacity:1}
 #fade{position:fixed;inset:0;background:#0b0f14;opacity:0;transition:opacity .45s;pointer-events:none;z-index:4}#fade.on{opacity:1}
+#cabtip{position:absolute;z-index:4;margin:0;padding:5px 11px;transform:translate(16px,-50%);background:var(--pane);border-radius:6px;font-size:15px;white-space:nowrap;pointer-events:none}body.cabwijs canvas{cursor:pointer}
+body.cabine::after{content:"";position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.45);opacity:.75;pointer-events:none}body.cabine.cabwijs::after{width:16px;height:16px;margin:-8px;background:none;border:2px solid #fff;box-sizing:border-box;opacity:1}
+#uitslag{position:absolute;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);width:min(400px,calc(100vw - 32px));background:var(--pane);border-radius:10px;padding:20px 22px;text-shadow:none;pointer-events:auto}#uitslag h3{margin:0 0 2px;font-size:20px;line-height:1.2}#uitslag p{margin:0;opacity:.85;font-size:15px}#uitslag strong{display:block;font-size:56px;line-height:1.1;font-variant-numeric:tabular-nums}#uitslag dl{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:12px 0 16px;font-size:16px}#uitslag dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}#uitslag div{display:flex;gap:8px}
 #rit em{display:block;margin-top:3px;font-style:normal;font-size:14px;font-weight:500;color:#ffc766}#rit em:empty{display:none}#rit{position:absolute;left:16px;top:16px;display:flex;align-items:center;gap:14px;background:var(--pane);border-radius:8px;padding:12px 16px;text-shadow:none;max-width:min(430px,calc(100vw - 32px))}
 #rit b{display:block;font-size:20px;line-height:1.15}#rit span{font-size:15px;opacity:.9;font-variant-numeric:tabular-nums}
 #rit i{flex:none;width:52px;height:52px;border-radius:50%;background:#fff;border:7px solid #d5101a;color:#111;font:800 19px/1 Overpass,Arial;display:grid;place-items:center;padding-top:3px;transition:transform .2s}#rit i.over{transform:scale(1.18);background:#ffd9d4}
@@ -293,3 +296,4 @@ body:has(#kart-kies:not([hidden])) #kart-hud{visibility:hidden}/* ruimte maken v
 @media(max-width:1240px) and (min-width:901px){body:has(#job:not([hidden])) #mode-hud{top:166px}}
 body:has(#weapon-hud:not([hidden])) #speed{bottom:168px}body:has(#weapon-hud:not([hidden])) #nitro{bottom:140px}
 @media(max-height:520px){#card{width:250px;padding:10px 14px 8px}#card h2{font-size:19px}#card p{display:none}body:has(#weapon-hud:not([hidden])) #speed{bottom:134px}body:has(#weapon-hud:not([hidden])) #nitro{bottom:112px}}
+body.cabine #speed{display:none}body.cabine #prompt{bottom:auto;top:24%}
