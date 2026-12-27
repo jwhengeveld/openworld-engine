@@ -264,7 +264,7 @@ export function buildStadExtra(sc) {
           addMoney(50);
           pl.boost = 120;
           sfx.win();
-          ui.toast('JACKPOT! De wensfontein keert € 50 én turbo-energie uit!');
+          ui.toast('De wensfontein geeft € 50 terug, en je hebt weer energie');
           postNieuws('Geluksvogel wint € 50 uit de wensfontein op het Stadsplein.');
         } else {
           sfx.ok();
@@ -575,7 +575,7 @@ export function updateStadExtra(dt) {
           taxi.aboard = true;
           taxi.t = 70;
           sfx.ok();
-          ui.toast(`Klant ingestapt: ${pick(TAXI_ZINNEN)} → ${taxi.naam}`);
+          ui.toast(`Klant ingestapt: ${pick(TAXI_ZINNEN)} Naar ${taxi.naam}`);
         }
       } else {
         taxiFareM.visible = false; taxiGoalM.visible = true;
@@ -611,15 +611,15 @@ export function updateStadExtra(dt) {
       driftPts += dt * sp * 14 * driftMult;
       driftMult = Math.min(4, 1 + Math.floor(driftPts / 320));
       comboT = 1.6;
-      comboTxt = `DRIFT ${Math.round(driftPts)} pt`;
-      comboSub = `×${driftMult} · +nitro`;
+      comboTxt = `Drift ${Math.round(driftPts)}`;
+      comboSub = `${driftMult > 1 ? driftMult + ' keer zoveel, ' : ''}nitro erbij`;
     } else if (driftPts > 180 && comboT > 0) {
       comboT -= dt;
       if (comboT <= 0) {
         const pts = Math.round(driftPts), euro = clamp(Math.round(pts / 180), 2, 35);
         addMoney(euro);
         const st = streetAt(pl.x, pl.z) || 'Nieuwegein';
-        if (saveDriftRecord(pts, st)) ui.toast(`Nieuw drift-record: ${pts} pt (${st})!`, 'drec');
+        if (saveDriftRecord(pts, st)) ui.toast(`Nieuw driftrecord: ${pts} punten (${st})`, 'drec');
         if (pts > 900) postNieuws(`Spectaculaire drift van ${pts} punten in ${st}!`);
         driftPts = 0; driftMult = 1;
       }
@@ -638,8 +638,8 @@ export function updateStadExtra(dt) {
           pl.nitro = Math.min(1, (pl.nitro || 0) + .18);
           driftPts += 200;
           comboT = 1.8;
-          comboTxt = 'RAKELINGS!';
-          comboSub = '+200 pt · +nitro';
+          comboTxt = 'Rakelings!';
+          comboSub = '200 punten en nitro';
           G.rumble?.(.2, .4, 80);
           sfx.checkpoint?.();
         }

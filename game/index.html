@@ -7,6 +7,7 @@
 <meta name="description" content="Nieuwegein op ware grootte als openwereldspel in de browser. Loop, fiets, rijd auto en bestuur de tram.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/hud.css">
 <script type="importmap">{"imports":{"three":"./js/drie.js","three/webgpu":"./vendor/three.webgpu.js","three/tsl":"./vendor/three.tsl.js","three/addons/":"./vendor/addons/","trystero/mqtt":"./vendor/trystero-mqtt.js"}}</script>
 </head>
 <body class="start">
@@ -15,59 +16,45 @@
 <div id="flash"></div><div id="fade"></div>
 
 <main id="intro">
-  <div class="hero">
-    <h1><span>Nieuwegein</span></h1>
-    <p>Kies eerst je spelmodus — dezelfde 1:1 wereld van Nieuwegein, op jouw manier.</p>
-    <div id="modes" role="radiogroup" aria-label="Kies spelmodus"></div>
+  <h1>Nieuwegein</h1>
+  <div id="modes" role="radiogroup" aria-label="Kies een spel"></div>
+  <div class="uitleg">
+    <h2 id="m-naam"></h2><p id="m-desc"></p>
     <div class="go">
       <button id="play" disabled><b>Laden</b><i></i></button>
-      <button type="button" id="intro-fs" title="Volledig scherm" aria-label="Volledig scherm">⛶ Volledig scherm</button>
-      <fieldset id="q"><legend>Beeldkwaliteit</legend>
-        <label><input type="radio" name="q" id="q-laag" value="laag"><span>Laag</span></label>
-        <label><input type="radio" name="q" id="q-middel" value="middel"><span>Middel</span></label>
-        <label><input type="radio" name="q" id="q-hoog" value="hoog"><span>Hoog</span></label>
-        <label><input type="radio" name="q" id="q-ultra" value="ultra"><span>Ultra</span></label>
-      </fieldset>
-      <fieldset id="sz"><legend>Tijd</legend>
-        <label><input type="radio" name="sz" value="nu"><span>Nu</span></label>
-        <label><input type="radio" name="sz" value="lente"><span>Lente</span></label>
-        <label><input type="radio" name="sz" value="zomer"><span>Zomer</span></label>
-        <label><input type="radio" name="sz" value="herfst"><span>Herfst</span></label>
-        <label><input type="radio" name="sz" value="winter"><span>Winter</span></label>
-      </fieldset>
+      <fieldset id="sz"><legend>Tijd en seizoen</legend><label><input type="radio" name="sz" value="nu"><span>Nu</span></label><label><input type="radio" name="sz" value="lente"><span>Lente</span></label><label><input type="radio" name="sz" value="zomer"><span>Zomer</span></label><label><input type="radio" name="sz" value="herfst"><span>Herfst</span></label><label><input type="radio" name="sz" value="winter"><span>Winter</span></label></fieldset>
+      <fieldset id="q"><legend>Beeldkwaliteit</legend><label><input type="radio" name="q" id="q-laag" value="laag"><span>Laag</span></label><label><input type="radio" name="q" id="q-middel" value="middel"><span>Middel</span></label><label><input type="radio" name="q" id="q-hoog" value="hoog"><span>Hoog</span></label><label><input type="radio" name="q" id="q-ultra" value="ultra"><span>Ultra</span></label></fieldset>
+      <button type="button" id="intro-fs">Volledig scherm</button>
     </div>
     <p id="err" role="alert" hidden></p>
   </div>
 </main>
 
 <div id="hud">
-  <div id="job" hidden><b></b><span></span><em></em><small></small></div>
+  <div id="ov" hidden></div><div id="ov-rest" hidden></div><div id="vlucht" hidden></div>
+  <div id="links"><div id="mode-hud" hidden></div><div id="job" hidden><b></b><span></span><em></em><small></small></div></div>
   <p id="cabtip" hidden></p>
   <div id="uitslag" hidden></div>
-  <div id="rit" hidden><div><b></b><span></span><em></em></div><i></i><div><span></span><u><s></s></u></div></div>
   <div id="dmg-flash" aria-hidden="true"></div>
   <div id="vizier" aria-hidden="true"></div><div id="crosshair" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><div id="hitmarker"></div></div>
   <div id="hp-bar" hidden><em>100 HP</em><u><s></s></u></div>
   <div id="weapon-hud" hidden role="group" aria-label="Wapens"></div>
-  <div id="mode-hud" hidden></div>
   <div id="split-hud" hidden></div>
   <div id="bubbles" aria-hidden="true"></div>
-  <div id="top"><button id="mp-pill" type="button" title="Multiplayer (U)"><i></i><span>Offline</span></button><button id="fs-btn" type="button" title="Volledig scherm" aria-label="Volledig scherm">⛶</button><span id="clock"></span><span id="wx"></span><span id="eur"></span></div>
-  <div id="styles" role="group" aria-label="Beeldstijl"><button data-v="3d" aria-pressed="true"><kbd>1</kbd>Op straat</button><button data-v="top" aria-pressed="false"><kbd>2</kbd>Bovenaf</button><button data-v="iso" aria-pressed="false"><kbd>3</kbd>Miniatuur</button></div>
+  <div id="rechts"><div id="mode-rechts" hidden><span></span><small></small></div><span id="eur"></span><span id="tijd"><span id="clock"></span><span id="wx"></span></span><span id="ov-tijd"></span><button id="mp-pill" type="button" hidden><i></i><span></span></button><div id="stars" aria-hidden="true"></div><div id="pursuit" hidden><b></b><u><s></s></u></div></div>
   <div id="labels" aria-hidden="true"></div>
-  <div id="place"><div id="sign"></div><canvas id="mini" width="440" height="440"></canvas></div>
-  <div id="speed" hidden><b>0</b><span>km/u</span><div id="gear-row"><em id="gear">1</em><u><s id="rpm"></s></u></div></div>
-  <div id="nitro" hidden><span>NITRO</span><u><s></s></u></div>
+  <div id="place"><div id="kaartje"><canvas id="mini" width="440" height="440"></canvas></div><div id="sign"></div></div>
+  <div id="speed" hidden></div>
   <div id="combo" hidden><b></b><span></span></div>
   <div id="news" hidden><b>LIVE</b><span></span></div>
   <div id="perf" hidden></div>
-  <aside id="mp-pop" hidden aria-label="Multiplayer">
-    <div class="mp-h"><b>Multiplayer</b><button type="button" id="mp-close" aria-label="Sluiten">×</button></div>
-    <p id="mp-status">Offline (lokaal spelen)</p>
+  <aside id="mp-pop" hidden aria-label="Samen spelen">
+    <div class="mp-h"><b>Samen spelen</b><button type="button" id="mp-close" aria-label="Sluiten">×</button></div>
+    <p id="mp-status">Je speelt alleen</p>
     <label>Jouw naam<input type="text" id="mp-name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Jouw naam"></label>
-    <button type="button" id="mp-invite" class="mp-pri">Nodig vrienden uit (?room=…)</button>
-    <div class="mp-row"><input type="text" id="mp-code" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Kamercode (bijv. KLAS8)"><button type="button" id="mp-join">Join</button></div>
-    <div class="mp-f"><button type="button" id="mp-pub">Publieke kamer</button><button type="button" id="mp-toggle">Verbinding uit</button></div>
+    <button type="button" id="mp-invite" class="mp-pri">Uitnodigingslink kopiëren</button>
+    <div class="mp-row"><input type="text" id="mp-code" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Kamercode"><button type="button" id="mp-join">Naar kamer</button></div>
+    <div class="mp-f"><button type="button" id="mp-pub">Open kamer</button><button type="button" id="mp-toggle">Verbinding uit</button></div>
   </aside>
   <aside id="tuner" hidden aria-label="Voertuig-tuner">
     <div class="tun-h"><b>Voertuig-tuner</b><button type="button" id="tun-close" aria-label="Sluiten">×</button></div>
@@ -79,7 +66,7 @@
     <label>Drift <output id="to-drift"></output><input type="range" id="ti-drift" min=".5" max="1.9" step=".05"></label>
     <label>Vering <output id="to-suspension"></output><input type="range" id="ti-suspension" min=".5" max="1.9" step=".05"></label>
     <label>Zwaartekracht <output id="to-grav"></output><input type="range" id="ti-grav" min=".3" max="2" step=".1"></label>
-    <div class="tun-d" id="tun-heat"><span class="tun-lbl">Politie:</span><button type="button" id="tun-pol-off">Uit</button><button type="button" data-h="0">0★</button><button type="button" data-h="2">2★</button><button type="button" data-h="4">4★</button><button type="button" data-h="5">5★</button></div>
+    <div class="tun-d" id="tun-heat"><span class="tun-lbl">Politie:</span><button type="button" id="tun-pol-off">Uit</button><button type="button" data-h="0">0</button><button type="button" data-h="2">2</button><button type="button" data-h="4">4</button><button type="button" data-h="5">5</button></div>
     <div class="tun-f"><button type="button" id="tun-slow">Slow-Mo</button><button type="button" id="tun-missie">Missie-bel</button></div>
     <div class="tun-f"><button type="button" id="tun-json">JSON kopiëren</button><button type="button" id="tun-reset">Reset</button></div>
   </aside>
@@ -95,7 +82,6 @@
   </aside>
   <div id="desk-upd" hidden><span></span><button type="button" id="desk-upd-btn" hidden></button></div>
   <div id="prompt" hidden><kbd>E</kbd><span></span></div>
-  <div id="stars" aria-hidden="true"></div>
   <div id="pursuit" hidden><b></b><u><s></s></u></div>
   <div id="radio" aria-hidden="true"><b></b><span></span></div>
   <form id="code" hidden><label>Geincode <input id="code-in" maxlength="24" autocomplete="off" spellcheck="false"></label></form>
@@ -104,20 +90,22 @@
   <div id="toast" role="status"></div>
   <article id="card" hidden><small></small><h2></h2><p></p></article>
   <div id="help"></div>
+  <aside id="keuze" hidden aria-label="Keuzes bij dit spel"><div></div></aside>
 </div>
 <div id="stick"><i></i></div>
 <div id="t-pad" aria-label="Stuurstick"><span class="tp-arr tp-u">▲</span><span class="tp-arr tp-d">▼</span><span class="tp-arr tp-l">◀</span><span class="tp-arr tp-r">▶</span><i id="t-knob"></i></div>
-<div id="touch" aria-label="Aanraakbesturing"><button type="button" id="t-gas" data-k="gas" data-hold="1" class="t-pri" hidden>▲ Gas</button><button type="button" id="t-brake" data-k="brake" data-hold="1" hidden>▼ Rem</button><button type="button" id="t-act" data-k="KeyE" class="t-act">Actie</button><button type="button" id="t-hb" data-k="hb" data-hold="1">Spring</button><button type="button" id="t-aim" data-k="aim" data-hold="1" hidden>Richt</button><button type="button" id="t-fire" data-k="fire" data-hold="1" class="t-fire" hidden>Vuur</button><button type="button" id="t-nit" data-k="ShiftLeft" data-hold="1">Ren</button><button type="button" id="t-horn" data-k="KeyH">Claxon</button><button type="button" id="t-cam" data-k="KeyV">Beeld</button><button type="button" id="t-map" data-k="KeyM">Kaart</button><button type="button" id="t-menu" data-k="Escape">Menu</button></div>
+<div id="touch" aria-label="Aanraakbesturing"><button type="button" id="t-gas" data-k="gas" data-hold="1" class="t-pri" hidden>Gas</button><button type="button" id="t-brake" data-k="brake" data-hold="1" hidden>Rem</button><button type="button" id="t-act" data-k="KeyE" class="t-act">Actie</button><button type="button" id="t-hb" data-k="hb" data-hold="1">Spring</button><button type="button" id="t-aim" data-k="aim" data-hold="1" hidden>Richt</button><button type="button" id="t-fire" data-k="fire" data-hold="1" class="t-fire" hidden>Vuur</button><button type="button" id="t-nit" data-k="ShiftLeft" data-hold="1">Ren</button><button type="button" id="t-horn" data-k="KeyH">Claxon</button><button type="button" id="t-cam" data-k="KeyV">Beeld</button><button type="button" id="t-map" data-k="KeyM">Kaart</button><button type="button" id="t-keus" data-k="KeyI">Keuzes</button><button type="button" id="t-menu" data-k="Escape">Menu</button></div>
 
 <section id="menu" hidden aria-label="Menu">
-  <nav><button data-t="kaart">Kaart</button><button data-t="modus">Spelmodus</button><button data-t="doen">Te doen</button><button data-t="stel">Instellingen</button><button data-t="toets">Besturing</button><button data-t="over">Over</button><button id="back">Terug naar het spel</button></nav>
+  <nav><button data-t="kaart">Kaart</button><button data-t="modus">Spel kiezen</button><button data-t="doen">Te doen</button><button data-t="stel">Instellingen</button><button data-t="toets">Besturing</button><button data-t="over">Over</button><button id="nav-mp" type="button">Samen spelen</button><button id="back">Terug naar het spel</button></nav>
   <div class="tab" id="t-kaart"><canvas id="big"></canvas><aside><h2>Kaart</h2><label class="zoek">Zoeken<input type="search" id="zoek-in" placeholder="Winkel, straat of tramhalte" autocomplete="off" spellcheck="false"></label><ul id="treffers"></ul><p id="ontdek">Klik op de kaart voor een route. Ontdekte plekken kun je ook direct bezoeken.</p><button id="noway">Route wissen</button><ul id="places"></ul></aside></div>
-  <div class="tab" id="t-modus"><h2>Spelmodus kiezen</h2><p>Wissel direct van spelmodus zonder opnieuw te laden.</p><div id="menu-modes"></div></div>
+  <div class="tab" id="t-modus"><h2>Kies een spel</h2><div id="menu-modes"></div><div id="kz-kop"><h2>Keuzes bij dit spel</h2><p>Tijdens het spelen open je deze met de toets I.</p><div id="menu-keuze" class="kz"></div></div></div>
   <div class="tab" id="t-doen"></div>
   <div class="tab" id="t-stel">
     <h2>Instellingen</h2>
     <p id="s-live" hidden></p>
     <label>Tijd van de dag <output id="o-hour"></output><input type="range" id="s-hour" min="0" max="24" step=".1"></label>
+    <div class="beeld"><span>Beeld</span><div id="styles" role="group" aria-label="Beeld"><button type="button" data-v="3d" aria-pressed="true">Op straat</button><button type="button" data-v="top" aria-pressed="false">Bovenaf</button><button type="button" data-v="iso" aria-pressed="false">Miniatuur</button></div></div>
     <label class="chk"><input type="checkbox" id="s-clock"> De klok loopt door</label>
     <label>Seizoen <select id="s-sz"><option value="nu">Nu, het echte moment</option><option value="lente">Lente</option><option value="zomer">Zomer</option><option value="herfst">Herfst</option><option value="winter">Winter</option></select></label>
     <label>Weer <select id="s-wx"><option value="">Wisselt vanzelf</option><option value="helder">Helder</option><option value="wolken">Wolkenvelden</option><option value="bewolkt">Bewolkt</option><option value="regen">Regen</option><option value="mist">Mist</option></select></label>
@@ -130,7 +118,7 @@
     <label>Gevoeligheid van de muis <input type="range" id="s-sens" min=".3" max="2.5" step=".1"></label>
     <label class="chk"><input type="checkbox" id="s-inv"> Omhoog en omlaag kijken omdraaien</label>
     <label class="chk"><input type="checkbox" id="s-touch"> Tablet- / aanraakbesturing tonen</label>
-    <label class="chk"><input type="checkbox" id="s-politie"> Politie & achtervolgingen aan (bij straatraces)</label>
+    <label class="chk"><input type="checkbox" id="s-politie"> Politie en achtervolgingen aan (bij straatraces)</label>
     <form id="s-code"><label>Code <input id="s-code-in" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button>Invoeren</button></form>
     <button id="s-full">Volledig scherm</button> <button id="s-tuner" type="button">Voertuig-tuner (F4)</button> <button id="s-reset">Voortgang wissen</button>
     <div id="desk-box" hidden><p id="desk-ver"></p><button type="button" id="desk-check">Op updates controleren</button> <button type="button" id="desk-quit">Spel afsluiten</button></div>
@@ -149,7 +137,7 @@
     <p>Kadaster en PDOK: BGT, BAG, 3D Basisvoorziening. Het Waterschapshuis: AHN. Luchtfoto: Beeldmateriaal Nederland via PDOK, CC BY 4.0. © OpenStreetMap-bijdragers, ODbL, via Overture Maps Foundation. Plekinformatie: <a href="https://www.archdaily.com/220899/stadshuis-nieuwegein-3xn">ArchDaily</a>, <a href="https://www.visitutrechtregion.com/en/discover-utrecht-region/nieuwegein">Visit Utrecht Region</a>, <a href="https://oceanoutdoor.com/?p=555833">Ocean Outdoor</a>, <a href="https://www.dagjeweg.nl/tip/9152/Stadstheater-DE-KOM">DagjeWeg</a>. Winkels: <a href="https://www.cityplaza.nl/nl/winkels">Cityplaza</a>, <a href="https://www.openingstijden.nl/Nieuwegein/">openingstijden.nl</a>.</p>
     <p>Logo’s: Wikimedia Commons (vrij van auteursrecht, behalve Jumbo, Sports Direct en Xenos: CC BY-SA 4.0, Bruna en Pearle: CC BY-SA 3.0, Bram Ladage: CC BY 4.0), Simple Icons (CC0) en de websites van de winkels. Namen en logo’s zijn merken van hun eigenaars en staan er alleen om de stad herkenbaar te maken. De winkels en Cityplaza zijn niet bij dit spel betrokken.</p>
     <p>Trambediening, rijgedrag en railgeluid: bewerkt naar ratikka van Emilia (emiliarepo).</p>
-    <p>Voertuigen en bomen: bewerkt naar modellen van CARLA (CARLA-team, CC BY 4.0). Mensen en hun bewegingen: Microsoft Rocketbox (© 2020 Microsoft, MIT). Waren op de markt en in winkels: eigen modellen en scans uit de YCB Object and Model Set (CC BY 4.0) en Google Scanned Objects (Google Research, CC BY 4.0). Spelmechanieken mede geïnspireerd op open-source projecten: Sketchbook / SketchbookAI, Fable_GTA, pmndrs/racing-game, Yuka, gta7, OpenCity, donmutti/city, three-pinata, three.quarks, Tone.js, Theatre.js, camera-controls, Turf.js, ngraph.path, XState, Ink, Leva, detect-gpu, r3f-perf, gamecontroller.js, GSAP/Motion en Dexie.js. Techniek: WebGPU, three.js en meshoptimizer (MIT), lettertypen Overpass en Caveat Brush (SIL OFL) en letters op puien uit lettertypen van Google Fonts (SIL OFL en Apache 2.0). Methode: <a href="https://april-zhu.com/pocketcity">Pocket City</a>. Dit is geen uitgave van de gemeente Nieuwegein.</p>
+    <p>Voertuigen en bomen: bewerkt naar modellen van CARLA (CARLA-team, CC BY 4.0). Mensen en hun bewegingen: Microsoft Rocketbox (© 2020 Microsoft, MIT). Waren op de markt en in winkels: eigen modellen en scans uit de YCB Object and Model Set (CC BY 4.0) en Google Scanned Objects (Google Research, CC BY 4.0). Spelmechanieken mede geïnspireerd op open-source projecten: Sketchbook / SketchbookAI, Fable_GTA, pmndrs/racing-game, Yuka, gta7, OpenCity, donmutti/city, three-pinata, three.quarks, Tone.js, Theatre.js, camera-controls, Turf.js, ngraph.path, XState, Ink, Leva, detect-gpu, r3f-perf, gamecontroller.js, GSAP/Motion en Dexie.js. Techniek: WebGPU, three.js en meshoptimizer (MIT), lettertypen Overpass, Caveat Brush en Sofia Sans Extra Condensed (SIL OFL) en letters op puien uit lettertypen van Google Fonts (SIL OFL en Apache 2.0). Methode: <a href="https://april-zhu.com/pocketcity">Pocket City</a>. Dit is geen uitgave van de gemeente Nieuwegein.</p>
   </div>
 </section>
 <dialog id="poort" aria-labelledby="poort-kop"><form id="poort-form" novalidate>

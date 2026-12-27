@@ -72,7 +72,7 @@ export function dropSpikeStrip() {
   spikeMesh.position.set(spikeState.x, spikeState.y, spikeState.z);
   spikeMesh.rotation.y = pl.h;
   sfx.piep?.();
-  ui.toast('Spijkermat gelegd!', 'spike');
+  ui.toast('De spijkermat ligt', 'spike');
   return true;
 }
 
@@ -100,7 +100,7 @@ export function fireTaser() {
   sparks(cr.x, cr.y + 1.0, cr.z, 18);
   sfx.piep?.();
   say(cr, 'AU! MIJN BEEN!', 2.2);
-  ui.toast('Taser raak! Boef vertraagd — sla hem in de boeien!', 'taser');
+  ui.toast('Raak. Loop ernaartoe en druk op E om aan te houden', 'taser');
   return true;
 }
 
@@ -189,7 +189,7 @@ function spawnSuspect() {
   dienstState.streetName = streetAt(c.x, c.z) || 'Nieuwegein';
   try { goTo(c.x, c.z, 1); } catch {}
   sfx.alarm?.();
-  ui.toast(`112: ${sc.title} (${sc.suspect}) — rij klem of ram tot hij uitstapt!`, '112');
+  ui.toast(`${sc.title}: ${sc.suspect}. Rijd de auto klem tot de verdachte uitstapt`, '112');
 }
 
 function bailOutCrook() {
@@ -205,7 +205,7 @@ function bailOutCrook() {
   s.R = null; s.v = 0; s.vx = 0; s.vz = 0;
   puff(0, s.x, s.y + 1.1, s.z, 0, 1.2, 0, 0.9, 1.4, [0.32, 0.32, 0.34], 0.72);
   say(dienstState.crook, 'NOOIT! IK GEEF ME NIET OVER!', 4.2);
-  ui.toast(`BOEF ${dienstState.suspectName} vlucht te voet! Druk E of rijd ervoor om te arresteren!`, 'bail');
+  ui.toast(`${dienstState.suspectName} vlucht te voet. Kom dichtbij en druk op E om aan te houden`, 'bail');
   sfx.alarm?.();
 }
 
@@ -231,7 +231,7 @@ function completeArrest() {
   sfx.arrest?.();
   const target = dienstState.crook || dienstState.suspect;
   if (target) sparks(target.x, target.y + 1.0, target.z, 22);
-  ui.toast(`BOEF IN DE BOEIEN! +€200 · Rang: ${dienstState.rank} (${dienstState.arrests}×)`, 'arrest');
+  ui.toast(`Aangehouden. € 200 erbij, je rang is ${dienstState.rank}`, 'arrest');
   cleanupSuspect();
   dienstState.phase = 'wacht';
   dienstState.dispatchT = 3.2;
@@ -282,7 +282,7 @@ export function updatePolitieDienst(dt) {
       s.v = Math.min(s.v || 0, 5);
       sparks(s.x, s.y + 0.5, s.z, 26);
       sfx.hit?.(0.9);
-      ui.toast('BANDEN LEK door spijkermat!', 'spikehit');
+      ui.toast('De spijkermat heeft de banden lek geprikt', 'spikehit');
     }
   }
 
@@ -401,7 +401,7 @@ export function startSloopDerby() {
   pl.fp = false;
   pl.nitro = 1;
   spawnDerbyVaten();
-  ui.toast('SLOOP-DERBY! 2 minuten chaos · Onbeperkte Nitro + RPG + Granaat!', 'sderby');
+  ui.toast('Je hebt twee minuten. De nitro raakt niet op en je hebt een raketwerper en granaten', 'sderby');
 }
 
 export function stopSloopDerby() {
@@ -437,6 +437,6 @@ export function updateSloopDerby(dt) {
   if (sloopDerby.timeLeft <= 0) {
     sloopDerby.active = false;
     sfx.win?.();
-    ui.toast(`Sloop-Derby klaar! Score: ${sloopDerby.score} (Record: ${sloopDerby.best})`, 'sderbyend');
+    ui.toast(`De tijd is om: ${sloopDerby.score} punten. Je record is ${sloopDerby.best}`, 'sderbyend');
   }
 }

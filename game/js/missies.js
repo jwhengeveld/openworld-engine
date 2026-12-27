@@ -19,8 +19,8 @@ export const MISSIES = [
     pickup: [-130, -20, 'Cityplaza'],
     deliver: [758, 2560, 'Oude Sluis Vreeswijk'],
     opties: [
-      { label: 'Stille afhaal', sub: '0★ · € 85 · rustig leveren', heat: 0, pay: 85, time: 210, sloop: 0 },
-      { label: 'Heet transport', sub: '2★ politie · € 150 · volgas!', heat: 2, pay: 150, time: 180, sloop: 0 },
+      { label: 'Stille afhaal', sub: '€ 85, rustig leveren', heat: 0, pay: 85, time: 210, sloop: 0 },
+      { label: 'Heet transport', sub: '€ 150, met politie achter je aan', heat: 2, pay: 150, time: 180, sloop: 0 },
     ],
   },
   {
@@ -33,7 +33,7 @@ export const MISSIES = [
     deliver: [896, -1043, 'Kasteel Rijnhuizen'],
     opties: [
       { label: 'Toeristische route', sub: '180 s · € 95 · veilig', heat: 0, pay: 95, time: 180, sloop: 0 },
-      { label: 'Volgas tijdrit', sub: '95 s · 1★ risico · € 165', heat: 1, pay: 165, time: 95, sloop: 0 },
+      { label: 'Volgas tijdrit', sub: '€ 165, binnen 95 seconden', heat: 1, pay: 165, time: 95, sloop: 0 },
     ],
   },
   {
@@ -45,7 +45,7 @@ export const MISSIES = [
     deliver: [44, 38, 'Stadshuis'],
     opties: [
       { label: 'Sloop-uitdaging', sub: '4 palen omver · € 140', heat: 1, pay: 140, time: 210, sloop: 4, altDeliver: [-1, 900, 'Park Oudegein'] },
-      { label: 'Snelle sprint', sub: 'Directe vlucht · 2★ · € 130', heat: 2, pay: 130, time: 135, sloop: 0 },
+      { label: 'Snelle sprint', sub: '€ 130, met politie achter je aan', heat: 2, pay: 130, time: 135, sloop: 0 },
     ],
   },
 ];
@@ -99,7 +99,7 @@ export function triggerMissie(id) {
   state = 'RINGING';
   showPhone(m);
   sfx.tring?.();
-  ui.toast(`Inkomende oproep: ${m.beller} — kies [1] of [2]`, 'missie');
+  ui.toast(`${m.beller} belt. Kies 1 of 2`, 'missie');
   return true;
 }
 
@@ -133,7 +133,7 @@ function finishMissie(ok, why) {
     addMoney(opt.pay);
     S.missies = (S.missies || 0) + 1;
     save();
-    G.big?.('MISSIE GESLAAGD!', `+€ ${opt.pay} · ${cur.naam}`, 'win');
+    G.big?.('Gelukt', `${cur.naam}. € ${opt.pay} erbij`, 'win');
     G.slowMo?.(.46, .75);
     sfx.win?.();
   } else {

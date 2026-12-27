@@ -394,7 +394,7 @@ export function updateRaces(dt) {
     if (n !== a.lastCd && n >= 0) {
       a.lastCd = n;
       if (n > 0) { G.big?.(String(n), a.r.naam, 'win'); sfx.countdown?.(false); }
-      else { G.big?.('GO!', 'Gebruik Shift voor nitro!', 'win'); sfx.countdown?.(true); }
+      else { G.big?.('Start!', 'Shift geeft nitro', 'win'); sfx.countdown?.(true); }
     }
     if (a.cd > 0) {
       pl.vx *= .5; pl.vz *= .5; pl.v = 0;
@@ -444,7 +444,7 @@ export function updateRaces(dt) {
       if (a.lap + 1 < a.r.rondes) {
         a.lap++;
         a.cp = 0;
-        ui.toast(`Laatste ronde! ${a.r.naam}`);
+        ui.toast('Laatste ronde');
       } else {
         // FINISH!
         const pos = spelerPositie(a);
@@ -455,7 +455,7 @@ export function updateRaces(dt) {
         save();
         addMoney(prijs);
         sfx.win();
-        const posLbl = `${pos}e PLAATS!`;
+        const posLbl = `${pos}e plaats`;
         G.big?.(posLbl, `${fmt(a.t)} · +€ ${prijs}${rec ? ' · Nieuw record! · Ghost opgeslagen!' : ''}`, 'win');
         if (pos === 1) G.egg?.('straatkoning');
         stopStreetRace();
@@ -478,8 +478,8 @@ export function raceHud() {
   const cur = C[active.cp];
   const pos = spelerPositie(active);
   return {
-    t: `${active.r.naam} · ${pos}e / 4`,
-    d: active.cd > 0 ? 'Klaar voor de start...' : `Ronde ${active.lap + 1}/${active.r.rondes} · Punt ${active.cp + 1}/${C.length}`,
+    plek: pos, t: `${active.r.naam}, ${pos}e van 4`,
+    d: active.cd > 0 ? 'Klaar voor de start' : `Ronde ${active.lap + 1} van ${active.r.rondes}, punt ${active.cp + 1} van ${C.length}`,
     time: active.t,
     up: true,
     dist: cur ? Math.hypot(cur.x - pl.x, cur.z - pl.z) : null

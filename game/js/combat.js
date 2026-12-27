@@ -332,7 +332,7 @@ export function damagePlayer(amount, reason = '') {
 export function healPlayer(amount) {
   combat.hp = Math.min(combat.maxHp, combat.hp + amount);
   sfx.ok?.();
-  ui.toast(`+${amount} HP hersteld!`, 'heal');
+  ui.toast(`Je gezondheid gaat ${amount} omhoog`, 'heal');
 }
 
 export function updateCombat(dt, cam, wantFire = false) {

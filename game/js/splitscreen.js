@@ -8,10 +8,10 @@ import { sparks, puff } from './fx.js';
 import { sfx } from './audio.js';
 
 const P_META = [
-  { label: 'P1', color: '#ef4444', col: [.82, .05, .05], type: 'mustang', keys: 'WASD · Spatie drift · F item' },
-  { label: 'P2', color: '#3b82f6', col: [.05, .28, .88], type: 'tt', keys: 'Pijlen · / drift · Enter item' },
-  { label: 'P3', color: '#22c55e', col: [.06, .68, .22], type: 'merc', keys: 'IJKL · N drift · U item' },
-  { label: 'P4', color: '#eab308', col: [.92, .72, .04], type: 'mini21', keys: 'Num8456 · Num0 drift · Num+ item' },
+  { label: 'P1', color: '#ef4444', col: [.82, .05, .05], type: 'mustang', keys: 'WASD, Spatie drift, F item' },
+  { label: 'P2', color: '#3b82f6', col: [.05, .28, .88], type: 'tt', keys: 'Pijlen, / drift, Enter item' },
+  { label: 'P3', color: '#22c55e', col: [.06, .68, .22], type: 'merc', keys: 'IJKL, N drift, U item' },
+  { label: 'P4', color: '#eab308', col: [.92, .72, .04], type: 'mini21', keys: 'Num8456, Num0 drift, Num+ item' },
 ];
 
 export const splitState = {
@@ -361,7 +361,7 @@ export function splitHudUpdate(kartInfoFn = null) {
       `<div class="sp-pane">` +
         `<div class="sp-top">` +
           `<span class="sp-badge" style="background:${p.color}">${p.label}</span>` +
-          (ki ? `<span class="sp-rank">${ki.rank}e/${ki.total}</span><span class="sp-lap">R ${ki.lap}/${ki.laps}</span><span class="sp-coin">🪙${ki.coins}</span>` : '') +
+          (ki ? `<span class="sp-rank">${ki.rank}e/${ki.total}</span><span class="sp-lap">R ${ki.lap}/${ki.laps}</span><span class="sp-coin">${ki.coins} munten</span>` : '') +
         `</div>` +
         (ki ? itemBox : '') +
         `<div class="sp-bot">` +

@@ -70,7 +70,7 @@ export function initInput(cv) {
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch') enableTouchUI(); }, { passive: true, capture: true });
   addEventListener('touchstart', enableTouchUI, { passive: true, capture: true });
   // aanraken op het canvas: alleen rondkijken (niet over knoppen/joystick)
-  const uiBlock = '#t-pad,#touch,#hud button,#top,#styles,#mode-hud,#weapon-hud,#prompt,#mp-pop,#tuner,#phone,#intro,#menu';
+  const uiBlock = '#t-pad,#touch,#hud button,#keuze,#weapon-hud,#prompt,#mp-pop,#tuner,#phone,#intro,#menu';
   let lid = null, lx = 0, ly = 0;
   cv.addEventListener('touchstart', e => {
     if (!input.enabled) return;

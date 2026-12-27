@@ -68,7 +68,7 @@ function dispatchFire() {
   fireLight.intensity = 42;
   try { goTo(brandState.x, brandState.z, 1); } catch {}
   sfx.alarm?.();
-  ui.toast(`112 BRAND: ${fc.title} (${brandState.street})! Houd F of Spatie om te blussen!`, 'brand');
+  ui.toast(`${fc.title}, ${brandState.street}. Houd bij de brand F of spatie ingedrukt om te blussen`, 'brand');
 }
 
 export function startBrandweer() {
@@ -147,7 +147,7 @@ export function updateBrandweer(dt, wantSpray = false) {
       if (fireGrp) fireGrp.visible = false;
       brandState.spraying = false;
       brandState.waitT = 3.0;
-      ui.toast(`BRAND GEBLUST! +€225 (Totaal: ${brandState.extinguished})`, 'firewin');
+      ui.toast('De brand is geblust. € 225 erbij', 'firewin');
     }
   }
 }
@@ -226,7 +226,7 @@ function dispatchAmbu() {
   ambuZone.position.set(ambuState.tx, ambuState.ty + 0.16, ambuState.tz);
   try { goTo(ambuState.tx, ambuState.tz, 1); } catch {}
   sfx.alarm?.();
-  ui.toast(`112 AMBULANCE: ${ac.title} (${ambuState.street}) — haal patiënt op!`, 'ambu');
+  ui.toast(`${ac.title}, ${ambuState.street}. Haal de patiënt op`, 'ambu');
 }
 
 export function startAmbulance() {
@@ -284,7 +284,7 @@ function advanceAmbuPhase() {
     ambuZone.position.set(ambuState.tx, ambuState.ty + 0.16, ambuState.tz);
     try { goTo(ambuState.tx, ambuState.tz, 1); } catch {}
     sfx.ok?.();
-    ui.toast('Patiënt aan boord! Met spoed naar St. Antonius Ziekenhuis (Koekoekslaan)!', 'ambuhosp');
+    ui.toast('De patiënt ligt in de wagen. Rijd naar het St. Antonius aan de Koekoekslaan', 'ambuhosp');
   } else if (ambuState.phase === 'ziekenhuis') {
     ambuState.saved++;
     const bonus = Math.round(180 + ambuState.stability * 0.7);
@@ -295,7 +295,7 @@ function advanceAmbuPhase() {
     ambuZone.visible = false;
     ambuState.phase = 'wacht';
     ambuState.waitT = 3.0;
-    ui.toast(`PATIËNT GERED! +€${bonus} (St. Antonius SEH · Totaal: ${ambuState.saved})`, 'ambusave');
+    ui.toast(`De patiënt is op tijd binnen. € ${bonus} erbij`, 'ambusave');
   }
 }
 
@@ -314,7 +314,7 @@ export function updateAmbulance(dt) {
     ambuState.timeLeft = Math.max(0, ambuState.timeLeft - dt);
     if ((pl.dash || 0) > 0.2) ambuState.stability = Math.max(20, ambuState.stability - dt * 12);
     if (ambuState.timeLeft <= 0) {
-      ui.toast('Tijd om! Nieuwe 112-oproep wordt doorgeschakeld...', 'ambufail');
+      ui.toast('De tijd is om. Een andere ambulance neemt het over, er komt een nieuwe melding', 'ambufail');
       ambuState.phase = 'wacht';
       ambuState.waitT = 2.0;
       return;
@@ -381,10 +381,10 @@ export function updateVrijStars(dt) {
       if (vrijState.found >= vrijState.total) {
         addMoney(200);
         sfx.win?.();
-        ui.toast('Hoera! Alle 10 Gouden Sterren gevonden! +€200 bonus', 'starwin');
+        ui.toast('Je hebt alle tien de sterren gevonden. € 200 erbij', 'starwin');
         startVrijStars();
       } else {
-        ui.toast(`Gouden Ster ${vrijState.found}/${vrijState.total} gevonden! +€20`, 'star');
+        ui.toast(`Ster ${vrijState.found} van ${vrijState.total} gevonden. € 20 erbij`, 'star');
       }
     }
   }

@@ -1,4 +1,4 @@
-// Zombie-overleven: mistige nacht, golven ondoden met het gewone mensmodel (slepend, rennend of reusachtig), zaklamp, voorraadkisten.
+// Zombie-overleven: mistige nacht, golven zombies met het gewone mensmodel (slepend, rennend of reusachtig), zaklamp, voorraadkisten.
 import * as T from 'three';
 import { G, ground, collide, clamp, lerp, angDiff } from './core.js';
 import { pl } from './player.js';
@@ -46,7 +46,7 @@ export function startZombies() {
   toSpawn = S.remaining = golfTal(1); spawnCd = 3.2; kreunT = 1.5;
   for (let i = 0; i < 4; i++) if (spawnOne(true)) toSpawn--;
   leg('kist', pl.x + Math.cos(pl.h + 1.1) * 4, pl.z - Math.sin(pl.h + 1.1) * 4);
-  G.big?.('GOLF 1', `${S.remaining} ondoden komen op je af`, 'zombie');
+  G.big?.('Golf 1', `${S.remaining} zombies komen op je af`, 'zombie');
 }
 export function stopZombies() { S.active = S.gameOver = false; toSpawn = 0; zombies.length = 0; buit.length = 0; if (lamp) lamp.intensity = 0; if (ogen) { ogen.klaar(0); for (const k in dingen) dingen[k].klaar(0); } }
 export function spawnZombieCar() {
@@ -123,9 +123,9 @@ export function updateZombies(dt, cam) {
   if (lamp && cam) { const f = cam.getWorldDirection(V), h = Math.hypot(f.x, f.z) || 1, x = pl.x + f.x / h * .45 - f.z / h * .2, z = pl.z + f.z / h * .45 + f.x / h * .2, y = pl.y + 1.42; lamp.position.set(x, y, z); lamp.target.position.set(x + f.x * 24, y + f.y * 24, z + f.z * 24); let dicht = 9; for (const q of zombies) { if (q.dead) continue; const ex = q.x - x, ez = q.z - z, e = Math.hypot(ex, ez); if (e < dicht && (ex * f.x + ez * f.z) / h > e * .75) dicht = e; } lampS = lerp(lampS, clamp(dicht / 9, .10, 1), Math.min(1, dt * 7)); lamp.intensity = pl.mode === 'walk' ? 44 * lampS : 0; }
   const levend = zombies.reduce((n, z) => n + !z.dead, 0); S.reeksT = Math.max(0, S.reeksT - dt); if (!S.reeksT) S.reeks = 0;
   if (!S.gameOver) {
-    if (S.pauze > 0) { S.pauze -= dt; if (S.pauze <= 0) { S.pauze = 0; S.wave++; if (S.wave > S.bestWave) { S.bestWave = S.wave; try { localStorage.setItem('nieuwegein-zbest', String(S.wave)); } catch {} } toSpawn = S.remaining = golfTal(S.wave); spawnCd = .5; G.big?.(`GOLF ${S.wave}`, `${toSpawn} ondoden${S.wave === 3 ? '. Er loopt nu ook een reus rond' : ''}`, 'zombie'); sfx.golf(); sfx.kreun?.(4, 0, 'reus'); } }
+    if (S.pauze > 0) { S.pauze -= dt; if (S.pauze <= 0) { S.pauze = 0; S.wave++; if (S.wave > S.bestWave) { S.bestWave = S.wave; try { localStorage.setItem('nieuwegein-zbest', String(S.wave)); } catch {} } toSpawn = S.remaining = golfTal(S.wave); spawnCd = .5; G.big?.(`Golf ${S.wave}`, `${toSpawn} zombies${S.wave === 3 ? '. Er loopt nu ook een reus rond' : ''}`, 'zombie'); sfx.golf(); sfx.kreun?.(4, 0, 'reus'); } }
     else if (toSpawn > 0) { if ((spawnCd -= dt) <= 0 && levend < Math.min(MAXZ - 4, 8 + S.wave * 2)) { if (spawnOne()) toSpawn--; spawnCd = Math.max(.5, 1.7 - S.wave * .12); } }
-    else if (!levend) { S.pauze = 9; S.remaining = 0; const a = pl.yaw + PI / 2; leg('kist', pl.x + Math.cos(a) * 5, pl.z - Math.sin(a) * 5); addMoney(25 * S.wave); sfx.rust(); G.big?.('GOLF OVERLEEFD', `€ ${25 * S.wave} erbij. Er staat een voorraadkist voor je`, 'zombie'); }
+    else if (!levend) { S.pauze = 9; S.remaining = 0; const a = pl.yaw + PI / 2; leg('kist', pl.x + Math.cos(a) * 5, pl.z - Math.sin(a) * 5); addMoney(25 * S.wave); sfx.rust(); G.big?.('Overleefd', `€ ${25 * S.wave} erbij. Er staat een voorraadkist voor je`, 'zombie'); }
   }
   const snel = pl.mode === 'car' ? Math.hypot(pl.vx, pl.vz) : 0;
   if ((kreunT -= dt) <= 0 && levend) { const L = zombies.filter(z => !z.dead && z.op < .5), z = L.length && een(L); kreunT = tussen(.7, 2.6) * clamp(9 / (levend + 3), .4, 2); if (z) sfx.kreun?.(Math.hypot(z.x - pl.x, z.z - pl.z), kant(z), z.kind); }
@@ -141,7 +141,7 @@ export function updateZombies(dt, cam) {
     if (d < 1.7 && !S.gameOver) {
       if (b.soort === 'verband') { if (combat.hp < combat.maxHp) { healPlayer(30); weg = true; } }
       else if (b.soort === 'kist') { vulMunitie(.6); combat.hp = Math.min(combat.maxHp, combat.hp + 40); sfx.magazijn?.(1); ui.toast('Munitie en verband aangevuld', 'zkist'); weg = true; }
-      else { const n = hitZombiesBlast(b.x, b.y, b.z, 45, 9999); combat.kills += n; sfx.boom?.(); G.shake?.(.7); for (let q = 0; q < 26; q++) { const a = q / 26 * 6.283; puff(1, b.x, b.y + .4, b.z, Math.cos(a) * 16, 1, Math.sin(a) * 16, 1.1, 1.1, [.6, .45, .2], .6); } ui.toast(`${n} ondoden opgeruimd`, 'zlading'); weg = true; }
+      else { const n = hitZombiesBlast(b.x, b.y, b.z, 45, 9999); combat.kills += n; sfx.boom?.(); G.shake?.(.7); for (let q = 0; q < 26; q++) { const a = q / 26 * 6.283; puff(1, b.x, b.y + .4, b.z, Math.cos(a) * 16, 1, Math.sin(a) * 16, 1.1, 1.1, [.6, .45, .2], .6); } ui.toast(`${n} zombies opgeruimd`, 'zlading'); weg = true; }
     }
     if (weg) buit.splice(i, 1);
   }

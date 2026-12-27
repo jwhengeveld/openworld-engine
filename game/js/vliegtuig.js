@@ -159,14 +159,14 @@ export function startPlane(type = planeState.type) {
   Object.assign(pl, { mode: 'plane', x: plane.x, y: plane.y, z: plane.z, h: plane.h, v: plane.speed, show: false, fp: false, nitro: 1, nitroOn: false });
   if (rootGrp) rootGrp.visible = true;
   camSnap = true;
-  ui.toast('Vliegen! W/S gas · A/D bocht · ↑/↓ klim/duik · Shift turbo · V cockpit · Spatie rook', 'plane');
+  ui.toast('Vlieg door de gouden ringen. Met de pijltjes klim en duik je', 'plane');
 }
 
 export function stopPlane() {
   planeState.active = false;
   if (rootGrp) rootGrp.visible = false;
   for (const r of rings) r.mesh.visible = false;
-  if (pl.mode === 'plane') { pl.mode = 'walk'; pl.show = true; pl.fp = false; }
+  if (pl.mode === 'plane') { pl.mode = 'walk'; pl.show = true; pl.fp = false; pl.y = ground(pl.x, pl.z, 2.5).h; pl.vy = pl.v = pl.vx = pl.vz = 0; }
 }
 
 export function togglePlaneSmoke() {
@@ -211,8 +211,8 @@ export function planeStep(dt) {
   plane.y = Math.min(plane.y, 280);
 
   planeState.alt = Math.round(plane.y - Math.max(0, gh));
-  planeState.speedKmh = Math.round(plane.speed * 3.6);
-  planeState.headingDeg = Math.round(((-plane.h * 180 / Math.PI) % 360 + 360) % 360);
+  planeState.speedKmh = Math.round(plane.speed * 3.6); G.vlucht = { v: plane.speed * 3.6, hoogte: planeState.alt, koers: planeState.headingDeg };
+  planeState.headingDeg = Math.round(((90 - plane.h * 180 / Math.PI) % 360 + 360) % 360);
   planeState.pitchDeg = Math.round(plane.pitch * 180 / Math.PI);
   planeState.rollDeg = Math.round(plane.roll * 180 / Math.PI);
 
@@ -270,11 +270,11 @@ export function planeStep(dt) {
       if (planeState.ringsHit >= planeState.ringsTotal) {
         addMoney(250);
         sfx.win?.();
-        ui.toast('Alle 12 Sky Rings gepakt! +€250 bonus — nieuwe ronde!', 'ringwin');
+        ui.toast('Alle twaalf ringen gehaald. € 250 erbij, ze hangen er weer opnieuw', 'ringwin');
         planeState.ringsHit = 0;
         for (const q of rings) { q.hit = false; q.mesh.visible = true; }
       } else {
-        ui.toast(`Sky Ring ${planeState.ringsHit}/${planeState.ringsTotal}! +€25`, 'ring');
+        ui.toast(`Ring ${planeState.ringsHit} van ${planeState.ringsTotal}. € 25 erbij`, 'ring');
       }
     }
   }

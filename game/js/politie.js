@@ -52,7 +52,7 @@ export function setPolitieEnabled(on, toast = false) {
       if (!c.driven) verwijderCop(c);
     }
   }
-  if (toast) ui.toast(v ? '🚔 Politie ingeschakeld' : '🚔 Politie uitgeschakeld', 'poltog');
+  if (toast) ui.toast(v ? 'De politie let weer op' : 'De politie doet even niet mee', 'poltog');
   return v;
 }
 
@@ -276,7 +276,7 @@ function spawnWegblokkade() {
     blok.meshes.push(m);
   }
   wegblokkades.push(blok);
-  ui.toast('Let op: politiewegblokkade verderop! Breek er tussendoor!', 'blok');
+  ui.toast('Verderop staat een wegversperring. Zoek het gat', 'blok');
 }
 
 function ruimBlok(b) {
@@ -609,7 +609,7 @@ export function updatePolitie(dt) {
       if (busted >= 1) {
         const boete = Math.min(S.euro, 15 * star);
         addMoney(-boete);
-        G.big?.('AANGEHOUDEN', `€ ${boete} boete (${star} ${star === 1 ? 'ster' : 'sterren'}). De sleutels krijg je zo terug.`, 'cop');
+        G.big?.('Aangehouden', `€ ${boete} boete (${star} ${star === 1 ? 'ster' : 'sterren'}). De sleutels krijg je zo terug.`, 'cop');
         if (star >= 3) G.slowMo?.(.35, 1.1);
         sfx.bad();
         G.egg?.('bekeurd');
@@ -638,7 +638,7 @@ export function updatePolitie(dt) {
         if (escape >= 1) {
           const bel = 15 * star;
           addMoney(bel);
-          G.big?.('ONTSNAPT!', `+€ ${bel}! De meldkamer geeft het op.`, 'win');
+          G.big?.('Ontsnapt', `De meldkamer geeft het op. € ${bel} erbij`, 'win');
           if (star >= 3) G.slowMo?.(.35, 1.1);
           sfx.win();
           G.egg?.('ontsnapt');
@@ -681,7 +681,7 @@ export function updatePolitie(dt) {
 export function politieHud() {
   const star = Math.ceil(heat);
   if (star < 1) return null;
-  if (busted > .03) return { txt: 'AANGEHOUDEN!', p: busted, cls: 'bust' };
-  if (escape > .03) return { txt: 'ONTSNAPPEN...', p: escape, cls: 'esc' };
-  return { txt: star >= 5 ? 'MEEST GEZOCHT' : 'ACHTERVOLGING', p: star / MAX_HEAT, cls: 'chase' };
+  if (busted > .03) return { txt: 'Je wordt aangehouden', p: busted, cls: 'bust' };
+  if (escape > .03) return { txt: 'Je ontsnapt', p: escape, cls: 'esc' };
+  return { txt: star >= 5 ? 'Meest gezocht' : 'Achtervolging', p: star / MAX_HEAT, cls: 'chase' };
 }
