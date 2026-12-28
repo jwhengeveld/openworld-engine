@@ -33,6 +33,21 @@ Een `.nsp` moet versleuteld zijn met **jouw eigen `prod.keys`** (van je eigen Sw
    - **Windows**: `build_nsp.bat C:\pad\naar\prod.keys`
 4. Installeer de aangemaakte `out_nsp/nieuwegein.nsp` via **DBI**, **Awoo** of **Goldleaf** — het spel verschijnt direct als losse game-tegel met icoon op je Switch-thuisscherm en werkt volledig offline!
 
+## Losse stadspakketten (SD-kaart, zonder nieuwe `.nro`/`.nsp`)
+
+De Switch-engine ondersteunt nu **meerdere steden** en losse stadsupdates:
+1. Exporteer een stad naar het compacte `NGW1`-formaat:
+   ```bash
+   python3 switch/tools/export_map.py --stad <id>
+   ```
+   Dit schrijft `switch/romfs/cities/<id>/world.bin` (en voor `nieuwegein` ook het legacy `romfs:/nieuwegein_world.bin`).
+2. Voor een losse stadsupdate op je SD-kaart kopieer je dat bestand naar:
+   ```text
+   sdmc:/switch/opencity/cities/<id>/world.bin
+   ```
+   Bestanden op de SD-kaart krijgen automatisch voorrang boven `romfs:/cities/<id>/world.bin`.
+3. In het spel open je het `+`-menu en kies je bij **`STAD`** met Links/Rechts welke stad geladen wordt.
+
 ## Besturing
 
 | Actie | Knop |

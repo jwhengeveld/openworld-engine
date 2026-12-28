@@ -1,7 +1,53 @@
 // Gegevens van de gekozen stad: steden/<id>/stad.json. main.js zet ze klaar vóór het spel geladen wordt, want het venster
 // van de kaart wordt in de shaders gebakken. De hulpdraad (tegelwerk.js) krijgt wat hij nodig heeft mee in zijn naam.
 export const STAD = globalThis.STAD || JSON.parse(globalThis.name || '{}');
-/** kaartbestanden van deze stad (grond, gebouwen, wegennet). Modellen, mensen en texturen zijn van alle steden en staan in game/data en game/tex */ export const stadsbestand = n => (STAD.data || `steden/${STAD.id}/data/`) + n;
+export const STAD_ID = STAD.id || 'nieuwegein';
+export const STAD_VERSIE = STAD.versie || '1.0.0';
+
+/** Linksrijdende landen (bewerkt naar perezjoan/opengeoworld, MIT, © 2026 Urban Geo Analytics). */
+export function leftHand(lat, lon) {
+  if (lat == null || lon == null) return false;
+  // VK & Ierland
+  if (lat > 49.8 && lat < 60.9 && lon > -10.7 && lon < 1.8) return true;
+  // Japan
+  if (lat > 24.0 && lat < 45.6 && lon > 122.9 && lon < 145.9) return true;
+  // Australië & Nieuw-Zeeland
+  if (lat < -10.0 && lat > -47.5 && lon > 112.0 && lon < 179.0) return true;
+  // Singapore & Maleisië & Indonesië (ruwe regio)
+  if (lat > 1.15 && lat < 7.5 && lon > 99.5 && lon < 119.3) return true;
+  if (lat > -11.0 && lat < 6.0 && lon > 95.0 && lon < 141.0) return true;
+  // India & Sri Lanka
+  if (lat > 5.8 && lat < 35.5 && lon > 68.0 && lon < 97.5) return true;
+  // Zuidelijk Afrika (ZA, ZW, BW, NA, ZM, MZ)
+  if (lat < -15.0 && lat > -35.0 && lon > 11.5 && lon < 36.0) return true;
+  return false;
+}
+
+/** Rijrichting: 1 = rechts (NL/EU/VS), -1 = links (VK/Japan/Singapore/AU). */
+export const ZIJ = STAD.rijdt === 'links' ? -1 : STAD.rijdt === 'rechts' ? 1 : (STAD.plek && leftHand(STAD.plek[0], STAD.plek[1]) ? -1 : 1);
+
+/** Opslagsleutel per stad zodat meerdere steden elkaar nooit overschrijven. */
+export const sleutel = naam => `${STAD_ID}-${naam}`;
+
+/** Lees een opslagsleutel met automatische fallback naar de oude 'nieuwegein-*' sleutel. */
+export function leesOud(naam, oudNaam) {
+  try {
+    const v = localStorage.getItem(sleutel(naam));
+    if (v !== null) return v;
+    if (STAD_ID === 'nieuwegein' && oudNaam) {
+      const o = localStorage.getItem(oudNaam);
+      if (o !== null) return o;
+    }
+  } catch {}
+  return null;
+}
+
+/** kaartbestanden van deze stad (grond, gebouwen, wegennet). Modellen, mensen en texturen zijn van alle steden en staan in game/data en game/tex */
+export const stadsbestand = n => {
+  if (STAD.basisUrl) return (STAD.basisUrl.endsWith('/') ? STAD.basisUrl : STAD.basisUrl + '/') + n;
+  return (STAD.data || `steden/${STAD_ID}/data/`) + n;
+};
+
 /** in welk vak [x0, x1, z0, z1, …] van lijst L ligt deze plek? */
 export const inGat = (L, x, z) => { for (const g of L) if (x > g[0] && x < g[1] && z > g[2] && z < g[3]) return g; return null; };
 const g = STAD.gaten || {};

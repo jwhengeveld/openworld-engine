@@ -95,8 +95,52 @@ function dubbel(maat) {
   const ruitG = new Bouw(); for (const x of [.52, -.58]) ruitG.voeg([[x, .47, -.26], [x, .47, .26], [x - .16, .74, .2], [x - .16, .74, -.2]], Array(4).fill(WIT), [0, 1, 2, 0, 2, 3]); const ruit = new T.Mesh(ruitG.klaar(), glas(0xbfd4e4, .35)), prop = new T.Group(); prop.position.set(2.78, 0, 0); const n = new Bouw(); n.romp([[-.06, .13], [.06, .12], [.16, .04]].map(([x, r]) => snede(x, 0, 2 * r, r, r, 2, { n: 12 })), METAAL); const sch = schijf(1.16, 2, '#f3c400'); prop.add(new T.Mesh(n.klaar(), mesh.material), sch);
   inzittenden(ruit, wie); g.add(mesh, ruit, prop); g.userData = { prop, hoogte, rol, ruit, oog: [-.95, 1.0, 0], uitlaat: [-4, .15, 0], tippen: [[.1, 1.4, 4.4], [.1, 1.4, -4.4]], onder: 1.42, lampen: [] }; return g;
 }
-const MAAK = { sport, jet, biplane: dubbel }, klaar = {};
+function heli(maat) {
+  const l = lak({ x0: -5.6, x1: 3.6, y0: -1.1, y1: 2.3, sp: 1.5, k0: -1.5, k1: 1.5, maat }), g = new T.Group(), b = new Bouw(), wie = new Bouw(), RL = ['r', 'l'], BO = ['b', 'o'], BL = '#0b3f9e', OR = '#ff6a00';
+  l.vul(RL, '#f4f6f9'); l.vlak(RL, [[3.6, -1.1], [3.6, -.15], [1.2, -.2], [-1.8, .05], [-5.6, .55], [-5.6, -1.1]], BL);
+  l.vlak(RL, [[3.6, -.15], [3.6, -.02], [1.2, -.06], [-1.8, .19], [-5.6, .69], [-5.6, .55], [-1.8, .05], [1.2, -.2]], OR);
+  l.tekst(RL, 'PH-NGH', -2.6, .35, .28, BL);
+  l.vul(BO, '#f4f6f9');
+  // Cabine-romp
+  romp(b, [[2.55, -.08, .65, .36, .34, 2.2], [2.25, -.02, 1.32, .68, .56, 2.4], [1.5, .06, 1.66, .88, .68, 2.6], [.3, .12, 1.72, .92, .72, 2.7], [-1.1, .16, 1.36, .74, .58, 2.5], [-2.1, .28, .66, .38, .3, 2.2], [-3.8, .44, .4, .22, .2, 2.1], [-5.25, .58, .28, .16, .15, 2]], l);
+  // Staartvin
+  b.vleugel({ wortel: [[.6, -4.45], [.6, -5.45]], tip: [[1.95, -5.05], [1.95, -5.65]], d0: .14, d1: .06, plaats: (h, k, d) => [k, h, d], uvB: l.uvKant(1), uvO: l.uvKant(-1) });
+  // Horizontale stabilo op de staart
+  vleugels(b, {}, { wortel: [[.1, -3.55], [.1, -4.0]], tip: [[.95, -3.65], [.95, -3.95]], d0: .06, d1: .04, n: 3, kl: [1, .35, 0], zet: (s, k, d, q) => [k, .5 + d, q * s] });
+  // Landingsgestel (skids)
+  for (const s of [1, -1]) {
+    b.buis([1.75, -.98, s * .92], [-1.55, -.98, s * .92], .055, .055, STAAL, 8);
+    b.buis([1.75, -.98, s * .92], [2.15, -.82, s * .92], .055, .04, STAAL, 8, false);
+    b.buis([.95, -.42, s * .62], [.95, -.96, s * .92], .042, .042, STAAL, 6);
+    b.buis([-.85, -.4, s * .6], [-.85, -.96, s * .92], .042, .042, STAAL, 6);
+  }
+  // Rotorhuis & mast
+  b.buis([0, .92, 0], [0, 1.56, 0], .14, .11, DONKER, 12);
+  piloot(wie, .78, -.1, .32, [.9, .9, .92], [.05, .15, .5]); piloot(wie, .78, -.1, -.32, [.15, .2, .28], [.9, .35, .05]);
+  const mesh = samen(b, l, { roughness: .34, metalness: .16 });
+  const ruit = kap([[2.55, .08, .66, .04], [2.2, .12, 1.28, .48], [1.45, .16, 1.62, .72], [.75, .22, 1.54, .68], [.2, .3, 1.22, .38]], glas(0x1f3954, .46));
+  // Hoofdrotor (4 bladen + wazige rotorschijf)
+  const rotor = new T.Group(); rotor.position.set(0, 1.58, 0);
+  const bladMat = new T.MeshStandardMaterial({ color: 0x22262c, roughness: .42, metalness: .25 });
+  const tipMat = new T.MeshStandardMaterial({ color: 0xff6a00, roughness: .38 });
+  for (let i = 0; i < 4; i++) {
+    const arm = new T.Group(); arm.rotation.y = i * Math.PI / 2;
+    const blad = new T.Mesh(new T.BoxGeometry(4.6, .035, .22), bladMat); blad.position.x = 2.4; blad.castShadow = true;
+    const tip = new T.Mesh(new T.BoxGeometry(.45, .038, .225), tipMat); tip.position.x = 4.55;
+    arm.add(blad, tip); rotor.add(arm);
+  }
+  const hSch = schijf(4.75, 4, '#ff6a00'); hSch.rotation.set(0, 0, Math.PI / 2); hSch.position.y = -.02; rotor.add(hSch);
+  // Staartrotor
+  const staartRotor = new T.Group(); staartRotor.position.set(-5.35, 1.32, .22);
+  for (let i = 0; i < 2; i++) {
+    const sb = new T.Mesh(new T.BoxGeometry(.09, 1.22, .03), bladMat); sb.rotation.z = i * Math.PI / 2; staartRotor.add(sb);
+  }
+  inzittenden(ruit, wie); g.add(mesh, ruit, rotor, staartRotor);
+  g.userData = { rotor, staartRotor, ruit, oog: [.85, .58, 0], uitlaat: [-1.45, .95, 0], tippen: [[0, 1.55, 4.7], [0, 1.55, -4.7]], onder: 1.04, lampen: [lamp(0xff2010, .4, .2, -.88, .5), lamp(0x18ff50, .4, .2, .88, .5), lamp(0xffffff, -5.45, 1.95, 0, .9)] };
+  g.add(...g.userData.lampen); return g;
+}
+const MAAK = { sport, jet, biplane: dubbel, heli }, klaar = {};
 /** het toestel met deze naam; wordt pas gebouwd als het nodig is */
 export function toestel(id, maat = 2048) { return klaar[id] ||= MAAK[id](maat); }
 /** roeren, schroef, vlam en lampen laten meebewegen. s: { rol, neus, gas, boost, toeren, t } */
-export function beweeg(g, s) { const u = g.userData; if (u.hoogte) u.hoogte.rotation.z = -s.neus * .42; u.rol?.forEach((r, i) => { r.rotation.z = (i ? 1 : -1) * -s.rol * .4; }); if (u.prop) u.prop.rotation.x = s.toeren; if (u.vlam) { const k = s.boost ? 1.5 + Math.random() * .35 : .28 + s.gas * .5 + Math.random() * .05; u.vlam.scale.set(k, s.boost ? 1.12 : .8, s.boost ? 1.12 : .8); } u.lampen.forEach((l, i) => { l.visible = i < 2 || (s.t * 1.1 % 1) < .08; }); }
+export function beweeg(g, s) { const u = g.userData; if (u.hoogte) u.hoogte.rotation.z = -s.neus * .42; u.rol?.forEach((r, i) => { r.rotation.z = (i ? 1 : -1) * -s.rol * .4; }); if (u.prop) u.prop.rotation.x = s.toeren; if (u.rotor) u.rotor.rotation.y = s.toeren * .55; if (u.staartRotor) u.staartRotor.rotation.z = s.toeren * 2.1; if (u.vlam) { const k = s.boost ? 1.5 + Math.random() * .35 : .28 + s.gas * .5 + Math.random() * .05; u.vlam.scale.set(k, s.boost ? 1.12 : .8, s.boost ? 1.12 : .8); } u.lampen.forEach((l, i) => { l.visible = i < 2 || (s.t * 1.1 % 1) < .08; }); }

@@ -1,8 +1,9 @@
 // Leeftijdspoort voor modi die niet voor kinderen zijn: geboortedatum (18+) en een lastige keersom.
 // De geboortedatum wordt alleen hier uitgerekend en nergens bewaard; de poort blijft open tot het spel opnieuw laadt.
 import { input } from '../kern/input.js';
+import { sleutel } from '../kern/stad.js';
 
-const SLOT = 'nieuwegein-poort', WACHT = 10 * 60e3, JAAR = 18;
+const SLOT = sleutel('poort'), WACHT = 10 * 60e3, JAAR = 18;
 let open = false, som = null, fout = 0, dlg = null, klaar = null;
 const $ = i => document.getElementById(i), tot = () => { try { return +localStorage.getItem(SLOT) || 0; } catch { return 0; } };
 const opSlot = () => { try { localStorage.setItem(SLOT, String(Date.now() + WACHT)); } catch {} };

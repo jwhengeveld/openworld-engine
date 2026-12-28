@@ -185,7 +185,7 @@ W1,W2,O1,JO=(151,-2200),(146,-2222),(169,-2140),(-320,-11)
 _e=stuk2(O1,JO); _k=int(np.argmin(np.hypot(_e[:,0]-MW[0],_e[:,1]-MW[1]))); KEER=[stuk2(ZE,W2),stuk2(W2,W1),stuk2(W1,O1),_e[:_k+1]]
 lijnen=[dict(n='20',r=[route((N0,CZ),(CZ,ZE)),route(*KEER,(MW,CN),(CN,NS),(NS,(1488,3226)))]),dict(n='21',r=[route((N0,CZ),(CZ,IJ)),route((IJ2,CN),(CN,NS),(NS,(1488,3226)))])]
 for l in lijnen: print('lijn',l['n'],[(len(q),q[0,:2].round(),q[-1,:2].round()) for q in l['r']])
-HL=[('Zuilenstein',361,2004),('Batau-Noord',-327,1481),('Wijkersloot',-466,904),('Merwestein',55,-223),('Fokkesteeg',260,-997),('Wiersdijk',255,-1764),('Nieuwegein-Zuid',104,-2391),('St. Antonius Ziekenhuis',-391,-290),('Doorslag',-754,-803),('Hooghe Waerd',-2249,-283),('Nieuwegein Stadscentrum',-393,123)]
+HL=[tuple(h) for h in PIJP.get('tramHaltes',[])]
 # perrons langs elke rijrichting: [naam, begin, eind, kant (1 rechts, -1 links), binnenrand, buitenrand] in meters
 def perrons(q):
     c=q[:,:2]; s=np.r_[0,np.cumsum(np.hypot(*np.diff(c,axis=0).T))]; S=np.arange(0,s[-1],1.); P=np.column_stack([np.interp(S,s,c[:,0]),np.interp(S,s,c[:,1])]); t=np.gradient(P,axis=0); t/=np.hypot(*t.T)[:,None]; o=[]
@@ -193,7 +193,7 @@ def perrons(q):
     for kant in(1,-1):
         ws=np.arange(0.,10.,.25); M=np.array([kl(w*kant) for w in ws]); j=M[:14].any(0); j=ndi.binary_opening(ndi.binary_closing(j,iterations=6),iterations=10); lab,n=ndi.label(j)
         for a in ndi.find_objects(lab):
-            m=M[:,a[0]]; r_=[(ws[(i:=int(np.argmax(v)))],ws[i+(int(np.argmin(v[i:])) if not v[i:].all() else len(v)-i-1)]) for v in m.T if v[:14].any()]; w0,w1=map(float,np.median(np.array(r_),0)); mid=P[(a[0].start+a[0].stop)//2]; h=min(HL,key=lambda h:np.hypot(h[1]-mid[0],h[2]-mid[1])); o.append([h[0],int(a[0].start),int(a[0].stop),kant,w0,w1,round(float(np.hypot(h[1]-mid[0],h[2]-mid[1])))])
+            m=M[:,a[0]]; r_=[(ws[(i:=int(np.argmax(v)))],ws[i+(int(np.argmin(v[i:])) if not v[i:].all() else len(v)-i-1)]) for v in m.T if v[:14].any()]; w0,w1=map(float,np.median(np.array(r_),0)); mid=P[(a[0].start+a[0].stop)//2]; h=min(HL,key=lambda h:np.hypot(h[1]-mid[0],h[2]-mid[1])) if HL else ('Halte',mid[0],mid[1]); o.append([h[0],int(a[0].start),int(a[0].stop),kant,w0,w1,round(float(np.hypot(h[1]-mid[0],h[2]-mid[1])))])
     return sorted(o,key=lambda x:x[1])
 # het spoor langs elk perron precies op instapafstand leggen (de hartlijnen in de bron liggen er tot een meter naast)
 INSTAP=1.52; oud=[]; ver=[]
@@ -242,7 +242,8 @@ van_de_gevel(edges,np.concatenate([np.asarray(v).reshape(-1,6) for v in pickle.l
 inpand=lambda P:bld[px(*P.T)]>0
 from knip import plaza,noord,strook,buiten
 JP=plaza(); OVERD=shapely.union_all([shapely.make_valid(shapely.Polygon(noord(p))) for p,h,f in JP['gangen'].values()]+[strook(r,1.7,.3) for r in JP['puien']+buiten() if r[2] not in('boven','onder')]); shapely.prepare(OVERD); binnen=lambda P:shapely.intersects_xy(OVERD,P[:,0],P[:,1])   # overdekt, of vlak voor een pui
-deur=lambda P:(P[:,0]>-189)&(P[:,0]<-178)&(P[:,1]>70)&(P[:,1]<81)   # de zuiddeur van Cityplaza blijft vrij
+_VD=PIJP.get('vrijeDeur')
+deur=(lambda P:(P[:,0]>_VD[0])&(P[:,0]<_VD[1])&(P[:,1]>_VD[2])&(P[:,1]<_VD[3])) if _VD else (lambda P:np.zeros(len(P),dtype=bool))   # vrije doorgang uit pijplijn.json
 UIT['bomen']=UIT['bomen'][~(binnen(UIT['bomen']['p'][:,:2]/20.)|deur(UIT['bomen']['p'][:,:2]/20.))]; UIT['struiken']=UIT['struiken'][~binnen(UIT['struiken']['p'][:,:2]/20.)]; h_=UIT['hekken']; UIT['hekken']=h_[~(binnen(h_[:,:2])|binnen(h_[:,3:5]))]
 for n,l in F.items():
     if l: k_=binnen(np.array([q[:2] for q in l],float)); F[n]=[q for q,w in zip(l,k_) if not w]; k_.any() and print('  onder dak of voor een pui weg:',n,int(k_.sum()))

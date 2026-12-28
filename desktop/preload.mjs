@@ -13,6 +13,11 @@ contextBridge.exposeInMainWorld('NG_DESKTOP', {
   installUpdate: () => ipcRenderer.invoke('ng:install-update'),
   toggleFullscreen: () => ipcRenderer.invoke('ng:toggle-fullscreen'),
   quit: () => ipcRenderer.invoke('ng:quit'),
+  listCities: () => ipcRenderer.invoke('ng:list-cities'),
+  installCityPack: url => ipcRenderer.invoke('ng:install-city-pack', url),
+  deleteCityPack: id => ipcRenderer.invoke('ng:delete-city-pack', id),
+  openCitiesFolder: () => ipcRenderer.invoke('ng:open-cities-folder'),
+  getEngineInfo: () => ipcRenderer.invoke('ng:get-engine-info'),
   onUpdate: cb => {
     if (typeof cb !== 'function') return;
     ipcRenderer.on('ng:update-status', (_ev, data) => cb(data));

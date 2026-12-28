@@ -3,6 +3,9 @@ Gebruik: python3 tools/ov.py <gtfs-nl.zip>   ->  game/data/ov.json
 Het spel rijdt hiermee elke echte rit; de live vertraging komt er tijdens het spelen bij via api/ov.mjs."""
 import sys,zipfile,io,json,collections,numpy as np,shapely
 from common import *
+from stad import J as STAD_J
+_PLAT, _PLON = STAD_J.get('plek', [52.03, 5.08])
+_STAD_PREF = STAD_J.get('naam', 'Nieuwegein') + ', '
 Z=zipfile.ZipFile(sys.argv[1]); RUIM=SPEEL.buffer(450)
 def rijen(n):
     f=io.TextIOWrapper(Z.open(n),'utf8'); k={a:i for i,a in enumerate(f.readline().rstrip('\r\n').split(','))}; return k,f
@@ -14,9 +17,8 @@ k,f=rijen('shapes.txt'); a,b,c,d,e=(k[q] for q in('shape_id','shape_pt_lat','sha
 for l in f:
     r=l.split(',')
     la=r[b]
-    if la[:3]!='52.' and la[:3]!='51.': continue
     la=float(la); lo=float(r[c])
-    if 51.96<la<52.10 and 4.98<lo<5.19: V[r[a]].append((int(r[e]),la,lo,float(r[d])))
+    if abs(la-_PLAT)<0.09 and abs(lo-_PLON)<0.14: V[r[a]].append((int(r[e]),la,lo,float(r[d])))
 S={}
 for q,v in V.items():
     v.sort(); v=np.array(v); x,y=WGS.transform(v[:,2],v[:,1]); p=np.stack([x-CX,y-CY],1); i=np.nonzero(binnen(p,0,RUIM))[0]
@@ -56,7 +58,7 @@ for q,v in R.items():
     if len(w)<2 or not DG[sv]: continue
     st=[]
     for _,h,_,_,s in w:
-        n,la,lo,pl=H[h]; x,y=WGS.transform(lo,la); x-=CX; y-=CY; st.append((nr(hal,(n.split(', ',1)[-1] if n.startswith('Nieuwegein, ') else n,round(x,1),round(y,1),pl,h)) if RUIM.contains(shapely.Point(x,y)) else -1,round(s)))
+        n,la,lo,pl=H[h]; x,y=WGS.transform(lo,la); x-=CX; y-=CY; st.append((nr(hal,(n.split(', ',1)[-1] if n.startswith(_STAD_PREF) else n,round(x,1),round(y,1),pl,h)) if RUIM.contains(shapely.Point(x,y)) else -1,round(s)))
     li=nr(lijn,(':'.join(rt.split(':')[:2]),sn,'tram' if ty in(0,900) else 'bus',AG.get(ag,ag),kl,tk)); g=np.round(np.c_[p,ds[:,None]]*[10,10,1]).astype(int); q0,q1=np.diff(g[:-1,:2],axis=0),np.diff(g[1:,:2],axis=0); g=g[np.r_[True,(np.abs(q0[:,0]*q1[:,1]-q0[:,1]*q1[:,0])>3)|(np.diff(g[:-1,2])>60),True]]
     pa=nr(pat,(li,hd,tuple(st),tuple(np.diff(g,axis=0,prepend=np.zeros((1,3),int)).ravel().tolist()))); t0=w[0][3]; pr=nr(prof,tuple(z for r in w for z in(r[2]-t0,r[3]-t0))); rit.setdefault((pa,pr,t0,int(rt.split(':')[-1])),set()).update(di[d] for d in DG[sv])
 mask={}; RT=[[*k,nr(mask,sum(1<<d for d in v))] for k,v in sorted(rit.items(),key=lambda q:(q[0][0],q[0][2]))]

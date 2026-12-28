@@ -6,6 +6,7 @@ const STIJL = {
   sport: { bord: '#23272d', rand: '#0e1013', plaat: '#0b0c0e', cijfer: '#f4f5f6', naald: '#ff6a00', top: 0x1a1c20, snel: 280, stap: 40 },
   jet: { bord: '#3a4048', rand: '#15181c', plaat: '#07090b', cijfer: '#dfe8e2', naald: '#ffb000', top: 0x16181b, snel: 700, stap: 100 },
   biplane: { bord: '#6b3f1d', rand: '#b08a3c', plaat: '#f2ead6', cijfer: '#2a1c10', naald: '#8c1014', top: 0x3a1c0c, snel: 220, stap: 20 },
+  heli: { bord: '#1d242e', rand: '#0b0f14', plaat: '#090d12', cijfer: '#dceaf5', naald: '#28c7ff', top: 0x11161c, snel: 260, stap: 40 },
 };
 const HOEK = v => (-225 + 270 * clamp(v, 0, 1)) * GR;
 /** wijzerplaat zonder naald */

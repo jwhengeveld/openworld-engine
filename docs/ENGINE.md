@@ -1,6 +1,6 @@
-# De engine: één basis, elke stad, elk spel
+# Open City Engine v2 — Eén basis, elke stad, 5 platformen
 
-Het spel bestaat uit drie lagen. Een laag mag alleen naar beneden kijken.
+Het spel bestaat uit drie strikte lagen. Een laag mag alleen naar beneden kijken.
 
 | Laag | Map | Weet van |
 |---|---|---|
@@ -10,89 +10,71 @@ Het spel bestaat uit drie lagen. Een laag mag alleen naar beneden kijken.
 
 `python3 tools/test/lagen.py` controleert dit. De test hoort bij elke commit, net als `imports.py` en `namen.sh`.
 
-## Engine
+## Engine (`game/engine/`)
 
 | Map | Inhoud |
 |---|---|
-| `kern` | gedeelde staat, bestanden laden, ondergrond en botsingen, invoer, voortgang, meldingen, stadsgegevens |
-| `beeld` | tekenmotor, materialen, licht, lucht, spiegeling, camera's |
+| `kern` | gedeelde staat, bestanden laden (met voorrangswachtrij & IndexedDB-overlay), ondergrond en botsingen, invoer, voortgang, meldingen, stadsgegevens (`stad.js`), onafhankelijke updates (`updates.js`) |
+| `beeld` | tekenmotor (WebGPU/WebGL2), materialen, licht, lucht, spiegeling, camera's, verrekijker (`kijker.js`) |
 | `bouw` | vormen, modellen, borden en logo's maken in code |
-| `wereld` | tegels, gevels, groen, wegennet, straatmeubilair, winkels |
-| `leven` | auto's, fietsers, voetgangers, dieren, schepen |
+| `wereld` | tegels (met upload-budget en fallback-texturen), gevels, groen, wegennet (`ZIJ` rechts/linksrijdend), straatmeubilair, winkels |
+| `leven` | auto's (rijdersprofielen, deadlock-breker, 5 m spatial ped grid), fietsers (inclusief bakfiets & Nederlands fietsgedrag), voetgangers, dieren, schepen |
 | `ov` | tram en bus, met cabine, dienstregeling en rijmodel |
-| `speler` | lopen, rijden, zwemmen, botsen |
+| `speler` | lopen, rijden, zwemmen, botsen, Hollandse sloep & zeilboot (`boot.js`) |
 | `geluid`, `effect`, `samen`, `scherm` | geluid, rook en ontploffingen, samen spelen, laadscherm en HUD |
 
-## Een stad
+### Nieuwe engine-mogelijkheden (v2)
+- **Onafhankelijke engine- en stadsupdates**: `game/engine/versie.json` (API v2) en per stad `stad.json` + `pack.json` worden apart gecontroleerd en bijgewerkt.
+- **Linksrijdend & rechtsrijdend verkeer**: automatische detectie via `leftHand(lat, lon)` of `"rijdt": "links"|"rechts"` in `stad.json` (`ZIJ`).
+- **Verrekijker (`B` te voet)**: 4×–12× zoom met muiswiel, kompas, raycast-afstand en herkenning van `STAD.plekken`.
+- **Helikopter (`heli` in Vliegen)**: VTOL-fysica met echt stilhangen (hover), klimmen/dalen en overal landen.
+- **Sloep & Zeilboot (`E` bij water)**: golf-drijfvermogen, rompsleep, roer, motorstand én zeilstand (`Spatie`) met schijnbare wind en helling.
+- **Stadskiezer & wijk-chips**: wissel op het startscherm of in Instellingen tussen steden (`?stad=<id>` of `?stadUrl=<pack.json>`), en spring via de kaart direct naar een wijk of landmark.
 
-Een stad is een map met twee tot vier onderdelen:
+## Een stad (`game/steden/<id>/`)
+
+Een stad is een map met:
 
 | Bestand | Wat | Nodig |
 |---|---|---|
-| `stad.json` | gegevens: naam, oorsprong, venster, speelplekken, wijken, gaten in de kaart | ja |
+| `stad.json` | gegevens: naam, versie, `engineMin`, bron (`nl`/`osm`), rijrichting, dichtheid, oorsprong, venster, speelplekken, wijken, gaten | ja |
 | `data/` | kaartbestanden uit de pijplijn: tegels, water, wegennet, panden, winkels, dienstregeling | ja |
+| `pack.json` | gegenereerd update-manifest met bestandsgroottes en SHA-256 hashes | voor losse updates |
+| `pijplijn.json` | stadsspecifieke pijplijn-uitzonderingen (bruggen, sluizen, vrije doorgangen, haltes) | nee |
 | `stad.js` | code: nagebouwde gebouwen, grappen, eigen opdrachten (`"code"` in stad.json) | nee |
 | `dak.js` | een overdekte straat, met plafond en licht (`"hal"` in stad.json) | nee |
 
-Modellen, mensen, bewegingen en texturen zijn van alle steden en staan in `game/data` en `game/tex`.
+`game/steden/steden.json` bevat de index van gebundelde steden. `main.js` leest `?stad=<id>` (standaard `nieuwegein`) of `?stadUrl=<url>`.
 
-`main.js` leest `?stad=<id>` (standaard `nieuwegein`), haalt `stad.json` op en start daarna pas het spel. Dat moet in die volgorde, want het venster van de kaart en het licht onder een dak worden in de shaders gebakken.
+## Universele stadspijplijn (`tools/maak_stad.py`)
 
-### Wat er in stad.json kan
+```bash
+python3 tools/maak_stad.py init utrecht --naam "Utrecht" --plek 52.0907,5.1214 --bron nl --grens
+python3 tools/maak_stad.py build utrecht
+python3 tools/maak_stad.py pack utrecht
+python3 tools/maak_stad.py check utrecht
+```
 
-Alleen de eerste regel is verplicht. Wat ontbreekt krijgt een gewone waarde of blijft weg.
+Modulaire bronadapters staan in `tools/bronnen/`:
+- `gemeente.py` — PDOK Bestuurlijke Gebieden (WFS) gemeentegrenzen
+- `bag_jaar.py` — bouwjaar- en gevelkleurpaletten
+- `spitsen.py` — toren- en spitsdetectie
+- `bomen.py` — gemeentelijke bomenkaarten (GeoJSON)
+- `snelheid.py` — snelheidslimiet-normalisatie
+- `osm.py` — wereldwijde Overpass OSM-adapter buiten Nederland
 
-| Sleutel | Betekenis |
-|---|---|
-| `naam`, `rd`, `venster`, `tegel` | naam, oorsprong in Rijksdriehoek, kaartvenster `{x, z, w, h}` in meters, tegelmaat 250 |
-| `plek`, `startWeg` | breedte en lengte voor zon en weer; waar je begint |
-| `gaten` | `grond`, `pand`, `hek`, `eigen`, `ingericht`, `holte`, `binnengevel`, `hekopening`: waar de kaart plaatsmaakt voor een nagebouwd stuk |
-| `wijken`, `rand`, `lampen`, `bakken` | vakken `[x0, z0, x1, z1, waarde]`; het eerste vak dat past telt |
-| `raadgevels` | als hierboven, met daarachter de grenzen van de kijkrichting `nx0, nx1, nz0, nz1` |
-| `start`, `spuiterij`, `dinos` | beginpunt te voet; plek van de spuiterijboog; dino's `[x, z, draaiing]` |
-| `stallingen` | parkeergarages en fietsenstallingen op de kaart: `[x, z, 'P1' of 'F']` |
-| `regenboog` | regenboogzebrapaden `[x, z, looprichting, halve breedte, halve lengte]` |
-| `wijzers`, `bussen`, `tram`, `firmas`, `wijnen`, `drift` | namen op borden, bussen, vrachtwagens en etiketten |
-| `races`, `kartbanen`, `ringen`, `fotoplekken`, `boeven`, `ov` | gegevens van een spel. Ontbreekt de lijst, dan staat het spel niet in het menu |
-| `sterren`, `depots`, `missies`, `ziekenhuis`, `brandkranen`, `plekken`, `titelbeelden` | plekken om te vinden, opdrachten, beelden achter het menu |
+## 5 platformen & losse stadsupdates (`tools/compileer.mjs`)
 
-### Haken
-
-De engine vraagt de stad nooit iets bij naam. De stad (of een spel) meldt zich aan met `haak(naam, f)` uit `engine/kern/haken.js`.
-
-| Haak | Wanneer | Krijgt |
+| Platform | Commando | Hoe stadsupdates werken |
 |---|---|---|
-| `bouwWinkels`, `bouw`, `bouwLaat` | tijdens het laden, na elkaar; mag wachten | scène, gegevens |
-| `trek` | de speler is een eind verder: laden en opruimen | x, z |
-| `stap`, `leven`, `pret` | elk beeld | dt, speler |
-| `omgeving` | elk beeld, voor licht en geluid van de plek | dt |
-| `mensen`, `teken` | bij het tekenen van de menigte | tekenhulpjes |
-| `ding` | welk voorwerp ligt binnen handbereik (toets E)? eerste antwoord telt | speler |
-| `binnenin`, `meerijden` | staat de speler in een ruimte of op iets dat beweegt? | speler |
-| `code` | een ingetikte code; antwoord `true` als hij klopt | tekst |
+| Browser | `node tools/compileer.mjs browser` | IndexedDB (`opencity-cache`, store `citypacks`) |
+| macOS | `node tools/compileer.mjs mac` | Overlay `userData/cities/<id>/` boven gebundelde `game/steden/` |
+| Windows | `node tools/compileer.mjs win` | Overlay `userData/cities/<id>/` boven gebundelde `game/steden/` |
+| Android | `node tools/compileer.mjs android` | Capacitor-wrapper (`android/`) + IndexedDB `citypacks` |
+| Nintendo Switch | `node tools/compileer.mjs switch` | SD-kaart `sdmc:/switch/opencity/cities/<id>/world.bin` boven `romfs:/cities/` |
 
-### Een nieuwe stad maken
-
-1. Maak `steden/<id>/stad.json` met `naam`, `rd` en `venster`, op hele tegels van 250 m. `steden/kaal/` is het kleinste voorbeeld dat werkt; het leent de kaart van Nieuwegein met `"data"`.
-2. Haal de brondata op en maak de tegels. Alle scripts lezen dezelfde `stad.json`:
-   ```
-   export STAD=<id>
-   python3 tools/fetch_raster.py; python3 tools/fetch_bgt.py; python3 tools/fetch_overture.py; python3 tools/fetch_3dtiles.py
-   python3 tools/terrain.py; python3 tools/ground.py; python3 tools/buildings.py; python3 tools/objects.py; python3 tools/tegels.py; python3 tools/hemel.py
-   ```
-3. `python3 tools/spelplekken.py` kiest circuits, kartbanen, vliegringen, sterren en een ziekenhuis op het wegennet. Wat je zelf al hebt ingevuld blijft staan.
-4. Optioneel: `tools/ov.py` (dienstregeling), `tools/weg.py` (matrixborden), `tools/shops.py` (winkels).
-5. Open `/spel/?stad=<id>`. De stad is meteen speelbaar.
-6. Voeg daarna `stad.js` toe voor wat de kaart niet weet: onderdoorgangen, binnenruimtes, herkenbare gebouwen.
-
-De stappen 2 en 4 zijn voor Nieuwegein gedraaid met de oude vaste maten; met `stad.json` zijn ze nog niet voor een tweede stad uitgevoerd. Stap 3 en 5 zijn getest met `kaal`.
-
-Buiten Nederland ontbreken BGT, BAG en de 3D Basisvoorziening. Daar is een andere bron voor de tegels nodig; het tegelformaat blijft hetzelfde.
-
-## Een spel
-
-Elk spel staat in een eigen map onder `spellen/` en heeft een regel in `ALLE` in `modes.js`. Met `heeft: '<sleutel>'` zeg je welke lijst een stad moet hebben; zonder die lijst blijft het spel weg. `applyMode` stopt eerst alle andere spellen en start daarna het nieuwe.
+Gebruik `node tools/compileer.mjs status` om de engine-versie, beschikbare steden en geïnstalleerde toolchains te controleren, en `node tools/compileer.mjs pack <stad>` om zowel `pack.json` als Switch `world.bin` te genereren.
 
 ## Waar het vandaan komt
 
-Wat we van andere projecten hebben geleerd staat in `docs/studie/`. Overgenomen code staat met licentie in `game/licenties.txt`.
+Wat we van andere projecten hebben geleerd staat in `docs/studie/`. Overgenomen en aangepaste MIT-code staat met licentie in `game/licenties.txt`.

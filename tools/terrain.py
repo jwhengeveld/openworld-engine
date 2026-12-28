@@ -45,8 +45,8 @@ for it in range(12):
     for i in range(len(W)):
         q=b[a==i]; nl[i]=np.average(lv[q],weights=ar[q])
     lv=nl
-# in de kolken van de Beatrixsluis meet het hoogtebestand schepen: zij krijgen het peil van de kant waar de deur openstaat
-for x,y,q in((1646,-1616.5,.84),(1668.6,-1539.8,.84),(1640.4,-1635.7,.84),(1706.5,-1411.4,.84),(1672.9,-1624.4,-.33),(1695.5,-1547.7,-.33),(1667.3,-1643.6,-.33),(1733.4,-1419.3,-.33),(1755.5,-1611,.84)):
+# vaste waterpeilen uit pijplijn.json (bijv. sluiskolken waar het hoogtebestand schepen meet)
+for x,y,q in PIJP.get('waterHoogte',[]):
     i=[k for k in range(len(W)) if W[k][0].contains(shapely.Point(x,y))]; print('  kolk',x,y,[(round(float(lv[k]),2),q) for k in i]); lv[i]=q
 print('peilen',np.percentile(lv,[0,10,50,90,100]).round(2))
 wl=ras(((w[0],float(l)) for w,l in zip(W,lv)),fill=-99,dt='float32')

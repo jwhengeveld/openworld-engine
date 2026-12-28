@@ -1,8 +1,9 @@
-"""Exports REAL Nieuwegein roads, water quads, buildings (with real Street View RGB colors!),
-trees & 5 Kart GP circuits from game/data/ into BOTH:
-  - switch/romfs/nieuwegein_world.bin  (compact NGW1 binary embedded into .nro RomFS & .nsp RomFS)
-  - switch/source/nieuwegein_map.h     (compact fallback header)
+"""Exports city roads, water quads, buildings (with Street View RGB colors when available),
+and trees from game/steden/<id>/ into compact NGW1 binary format:
+  - switch/romfs/cities/<id>/world.bin  (multi-city RomFS & SD-card city pack)
+  - switch/romfs/nieuwegein_world.bin   (legacy path when --stad nieuwegein)
 """
+import argparse
 import gzip
 import json
 import math
@@ -11,12 +12,28 @@ import struct
 import numpy as np
 from PIL import Image
 
-ROOT = '/Volumes/JWH/Developer/Webapps/Nieuwegein'
-OUT_BIN = os.path.join(ROOT, 'switch/romfs/nieuwegein_world.bin')
-os.makedirs(os.path.dirname(OUT_BIN), exist_ok=True)
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 
-# World bounds matching GEB in game/engine/kern/staat.js
-GEB_X, GEB_Z, GEB_W, GEB_H = -2500.0, -4000.0, 6000.0, 7750.0
+
+def parse_args():
+    p = argparse.ArgumentParser(description='Exporteer stad naar Switch NGW1 world.bin')
+    p.add_argument('--stad', default='nieuwegein', help='Stad-id onder game/steden/')
+    return p.parse_args()
+
+
+ARGS = parse_args()
+STAD_ID = ARGS.stad.strip().lower()
+STAD_DIR = os.path.join(ROOT, 'game', 'steden', STAD_ID)
+STAD_JSON = json.load(open(os.path.join(STAD_DIR, 'stad.json'), encoding='utf-8'))
+DATA_DIR = os.path.normpath(os.path.join(ROOT, 'game', STAD_JSON['data'])) if STAD_JSON.get('data') else os.path.join(STAD_DIR, 'data')
+
+OUT_BIN = os.path.join(ROOT, 'switch', 'romfs', 'cities', STAD_ID, 'world.bin')
+os.makedirs(os.path.dirname(OUT_BIN), exist_ok=True)
+LEGACY_BIN = os.path.join(ROOT, 'switch', 'romfs', 'nieuwegein_world.bin') if STAD_ID == 'nieuwegein' else None
+
+# World bounds from stad.json venster
+V = STAD_JSON.get('venster', {'x': -2500.0, 'z': -4000.0, 'w': 6000.0, 'h': 7750.0})
+GEB_X, GEB_Z, GEB_W, GEB_H = float(V['x']), float(V['z']), float(V['w']), float(V['h'])
 
 
 def load_pak(path):
@@ -62,12 +79,20 @@ def vlak24(buf, o, n, kol, scale=1.0):
     return out, o
 
 
-# Load Street View color maps (600x775 RGBA)
-sv_road = np.array(Image.open(os.path.join(ROOT, 'game/steden/nieuwegein/data/straatkleur.png')).convert('RGBA'))
-sv_fac = np.array(Image.open(os.path.join(ROOT, 'game/steden/nieuwegein/data/gevelkleur.png')).convert('RGBA'))
+# Load optional Street View color maps (600x775 RGBA)
+def load_optional_rgba(path):
+    if os.path.exists(path):
+        return np.array(Image.open(path).convert('RGBA'))
+    return None
+
+
+sv_road = load_optional_rgba(os.path.join(DATA_DIR, 'straatkleur.png'))
+sv_fac = load_optional_rgba(os.path.join(DATA_DIR, 'gevelkleur.png'))
 
 
 def sample_sv(img, wx, wz, fallback):
+    if img is None:
+        return fallback
     ih, iw = img.shape[:2]
     px = int((wx - GEB_X) / GEB_W * iw)
     pz = int((wz - GEB_Z) / GEB_H * ih)
@@ -78,8 +103,8 @@ def sample_sv(img, wx, wz, fallback):
     return fallback
 
 
-# 1. Decode REAL Nieuwegein road network (net.bin)
-nh, nb, no = load_pak(os.path.join(ROOT, 'game/steden/nieuwegein/data/net.bin'))
+# 1. Decode road network (net.bin)
+nh, nb, no = load_pak(os.path.join(DATA_DIR, 'net.bin'))
 wo, _, n_edges = nh['s']['weg']
 a_e, o = vlak16(nb, no + wo, n_edges, 4)
 k_e, _ = vlak8(nb, o, n_edges, 2)
@@ -120,8 +145,8 @@ for i in range(n_edges):
 roads.sort(key=lambda s: (s[8], abs(s[0]) + abs(s[1])))
 roads = roads[:2800]
 
-# 2. Decode REAL Nieuwegein kaart grid (3000 x 3875, 2m/px) from basis.bin!
-bh, bb, bo = load_pak(os.path.join(ROOT, 'game/steden/nieuwegein/data/basis.bin'))
+# 2. Decode kaart grid (2m/px) from basis.bin!
+bh, bb, bo = load_pak(os.path.join(DATA_DIR, 'basis.bin'))
 k_off, k_len, k_w = bh['s']['kaart']
 k_h = k_len // k_w
 kaart = np.frombuffer(bb, dtype=np.uint8, count=k_len, offset=bo + k_off).reshape((k_h, k_w))
@@ -223,5 +248,8 @@ for tx, tz in trees:
 
 with open(OUT_BIN, 'wb') as f:
     f.write(buf)
+if LEGACY_BIN:
+    with open(LEGACY_BIN, 'wb') as f:
+        f.write(buf)
 
-print(f'Wrote {OUT_BIN}: {len(buf)/1024:.1f} KB | roads={len(roads)} bldgs={len(buildings)} waters={len(waters)} trees={len(trees)}')
+print(f'Wrote {OUT_BIN} ({STAD_ID}): {len(buf)/1024:.1f} KB | roads={len(roads)} bldgs={len(buildings)} waters={len(waters)} trees={len(trees)}')

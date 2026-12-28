@@ -1,5 +1,5 @@
 // Politie Dienst (echte 112 boevenjacht in 2 fases: auto-achtervolging + te voet aanhouden) & Sloop-Derby (120s chaos).
-import { STAD } from '../../engine/kern/stad.js'; import * as T from 'three';
+import { STAD, sleutel, leesOud } from '../../engine/kern/stad.js'; import * as T from 'three';
 import { G, ground, collide, clamp, angDiff } from '../../engine/kern/core.js';
 import { cars, makeCar, say, outfit } from '../../engine/leven/actors.js';
 import { Route, nearest, CARS, nearSegs, streetAt, startWeg } from '../../engine/wereld/net.js';
@@ -37,7 +37,7 @@ export const sloopDerby = {
   combo: 1,
   comboT: 0,
   lastTotal: 0,
-  best: +(localStorage.getItem('nieuwegein-sloop-best') || 0),
+  best: +(leesOud('sloop-best', 'nieuwegein-sloop-best') || 0),
 };
 
 let scene = null, beacon = null, copCar = null, sloopCar = null, spikeMesh = null, pinT = 0, caseIdx = 0;
@@ -401,7 +401,7 @@ export function addSloopScore(pts) {
   sloopDerby.combo = Math.min(10, sloopDerby.combo + 1); sloopDerby.reeks = Math.max(sloopDerby.reeks, sloopDerby.combo);
   if (sloopDerby.score > sloopDerby.best) {
     sloopDerby.best = sloopDerby.score;
-    try { localStorage.setItem('nieuwegein-sloop-best', String(sloopDerby.best)); } catch {}
+    try { localStorage.setItem(sleutel('sloop-best'), String(sloopDerby.best)); } catch {}
   }
 }
 

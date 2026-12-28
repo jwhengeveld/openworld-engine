@@ -1,5 +1,6 @@
 """Stap 6: winkels, horeca en diensten buiten Cityplaza. Eerst de nagelopen lijst (winkels/overig.txt) op het echte adres, daarna wat er verder nog in winkelpanden zit (Overture Maps places). Elke zaak krijgt een stuk gevel en de ruimte erachter."""
 from common import *
+from stad import J as STAD_J
 from rasters import laad
 import pyarrow.parquet as pq,re,pickle,collections
 WK=os.path.join(os.path.dirname(os.path.abspath(__file__)),'winkels'); MERK={l.split('|')[0]:l.rstrip('\n').split('|') for l in open(f'{WK}/merken.txt') if l[0]!='#'}
@@ -18,14 +19,16 @@ for l in open(f'{WK}/overig.txt'):
     q=MERK.get(m); C.append((m,n or q[1],s or q[2],p,float(w),True,ad))
 zeker=[(stam(c[1]),c[3]) for c in C]; vast={c[0] for c in C}
 P=[p for p in pq.read_table(f'{D}/place.parquet').to_pylist() if (p.get('confidence') or 0)>.6 and p.get('operating_status')!='permanently_closed']; g=to_local(shapely.from_wkb([p['geometry'] for p in P])); seen=[]
-BI=shapely.box(-395,-70,90,205)   # Cityplaza en omgeving staan in cityplaza.json
+_WV=PIJP.get('winkelcentrumVak')
+BI=shapely.box(*_WV) if _WV else None   # winkelcentrum uit pijplijn.json (wordt apart ingevuld)
+_STAD_RX=re.escape(STAD_J.get('naam','Nieuwegein'))
 for p,q in sorted(zip(P,g),key=lambda a:-(a[0]['confidence'])):
-    if not binnen((q.x,q.y),-20,SPEEL) or BI.contains(q): continue
+    if not binnen((q.x,q.y),-20,SPEEL) or (BI is not None and BI.contains(q)): continue
     n=re.sub(r'\s+',' ',re.sub('[\U0001F000-\U0001FFFF\u2600-\u27BF\uFE0F\u200D]','',p['names']['primary'])).strip(); low=n.lower(); k=KIND.get(p.get('basic_category'))
     if re.search(WEG,low): continue
     m=next((b for a,b in OPN if re.search(a,low)),'-'); k=MERK[m][2] if m!='-' else k
     if not k: continue
-    n=re.sub(r'\s*[-|(,].*$','',n) if len(n)>16 else n; n=re.sub(r'\s+(nieuwegein|city ?plaza|nederland|cityplaza)\b.*$','',n,flags=re.I).strip() or n
+    n=re.sub(r'\s*[-|(,].*$','',n) if len(n)>16 else n; n=re.sub(rf'\s+({_STAD_RX}|city ?plaza|nederland|cityplaza)\b.*$','',n,flags=re.I).strip() or n
     if len(n)>26 or any(stam(n)==a and q.distance(b)<(160 if m=='-' else 350) for a,b in zeker) or (m!='-' and q.x>-1700): continue   # merken binnen Nieuwegein staan in de nagelopen lijst
     if any(stam(n)==a and q.distance(b)<90 for a,b in seen): continue
     seen.append((stam(n),q)); C.append((m,n,k,q,WENS.get(k,6.4),p['confidence'],''))

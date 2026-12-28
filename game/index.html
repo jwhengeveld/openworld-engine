@@ -25,7 +25,7 @@
   </section>
   <section id="kies" aria-label="Kies een spel" inert>
     <div id="kies-beeld" aria-hidden="true"><i></i><i></i></div>
-    <p class="plaats">Nieuwegein</p>
+    <div class="stad-bar"><p class="plaats">Nieuwegein</p><select id="stad-kies" aria-label="Stad kiezen" hidden></select></div>
     <div class="uitleg"><h2 id="m-naam"></h2><p id="m-desc"></p><button id="play" disabled><b>Spelen</b></button></div>
     <div class="opties">
       <fieldset id="sz"><legend>Tijd en seizoen</legend><label><input type="radio" name="sz" value="nu"><span>Nu</span></label><label><input type="radio" name="sz" value="lente"><span>Lente</span></label><label><input type="radio" name="sz" value="zomer"><span>Zomer</span></label><label><input type="radio" name="sz" value="herfst"><span>Herfst</span></label><label><input type="radio" name="sz" value="winter"><span>Winter</span></label></fieldset>
@@ -42,7 +42,7 @@
   <p id="cabtip" hidden></p>
   <div id="uitslag" hidden></div>
   <div id="dmg-flash" aria-hidden="true"></div>
-  <div id="vizier" aria-hidden="true"></div><div id="crosshair" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><div id="hitmarker"></div></div>
+  <div id="vizier" aria-hidden="true"></div><div id="kijker" hidden aria-hidden="true"><div class="kj-ring"></div><div class="kj-info"><span id="kj-kompas">N 0°</span><b id="kj-plek" hidden></b><span id="kj-afst">—</span><small id="kj-zoom">6,0×</small></div></div><div id="crosshair" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><div id="hitmarker"></div></div>
   <div id="hp-bar" hidden><em>100 HP</em><u><s></s></u></div>
   <div id="weapon-hud" hidden role="group" aria-label="Wapens"></div>
   <div id="split-hud" hidden></div>
@@ -104,7 +104,7 @@
 
 <section id="menu" hidden aria-label="Menu">
   <nav><button data-t="kaart">Kaart</button><button data-t="modus">Spel kiezen</button><button data-t="doen">Te doen</button><button data-t="stel">Instellingen</button><button data-t="toets">Besturing</button><button data-t="over">Over</button><button id="nav-mp" type="button">Samen spelen</button><button id="back">Terug naar het spel</button></nav>
-  <div class="tab" id="t-kaart"><canvas id="big"></canvas><aside><h2>Kaart</h2><label class="zoek">Zoeken<input type="search" id="zoek-in" placeholder="Winkel, straat of tramhalte" autocomplete="off" spellcheck="false"></label><ul id="treffers"></ul><p id="ontdek">Klik op de kaart voor een route. Ontdekte plekken kun je ook direct bezoeken.</p><button id="noway">Route wissen</button><ul id="places"></ul></aside></div>
+  <div class="tab" id="t-kaart"><canvas id="big"></canvas><aside><h2>Kaart</h2><label class="zoek">Zoeken<input type="search" id="zoek-in" placeholder="Winkel, straat, plek of tramhalte" autocomplete="off" spellcheck="false"></label><ul id="treffers"></ul><div id="wijk-chips" class="wijk-chips" aria-label="Snel naar wijk"></div><p id="ontdek">Klik op de kaart voor een route. Ontdekte plekken kun je ook direct bezoeken.</p><button id="noway">Route wissen</button><ul id="places"></ul></aside></div>
   <div class="tab" id="t-modus"><h2>Kies een spel</h2><div id="menu-modes"></div><div id="kz-kop"><h2>Keuzes bij dit spel</h2><p>Tijdens het spelen open je deze met de toets I.</p><div id="menu-keuze" class="kz"></div></div></div>
   <div class="tab" id="t-doen"></div>
   <div class="tab" id="t-stel">
@@ -133,6 +133,17 @@
     <label class="chk"><input type="checkbox" id="s-toetsen"> Sneltoetsen in beeld (F1)</label>
     <label class="chk"><input type="checkbox" id="s-touch"> Tablet- / aanraakbesturing tonen</label>
     <label class="chk"><input type="checkbox" id="s-politie"> Politie en achtervolgingen aan (bij straatraces)</label>
+    <h3>Stad &amp; Updates</h3>
+    <label>Actieve stad <select id="s-stad"></select></label>
+    <div id="upd-box">
+      <p id="upd-ver">Engine &amp; stad laden…</p>
+      <div class="upd-btns">
+        <button type="button" id="upd-engine">Controleer engine-update</button>
+        <button type="button" id="upd-stad">Controleer stadsupdate</button>
+      </div>
+      <div class="upd-url"><input type="url" id="upd-pack-url" placeholder="https://…/pack.json" aria-label="URL van stadspakket"><button type="button" id="upd-pack-btn">Stadspakket laden</button></div>
+      <p id="upd-msg" role="status"></p>
+    </div>
     <h3>Overig</h3>
     <form id="s-code"><label>Code <input id="s-code-in" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button>Invoeren</button></form>
     <button id="s-full">Volledig scherm</button> <button id="s-tuner" type="button">Voertuig-tuner (F4)</button> <button id="s-reset">Voortgang wissen</button>

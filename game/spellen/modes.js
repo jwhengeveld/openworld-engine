@@ -1,5 +1,5 @@
 // Centrale spelmodus-registry & lifecycle-manager voor alle spellen.
-import { dienstKleding } from './game.js'; import { STAD } from '../engine/kern/stad.js'; import { G, ground } from '../engine/kern/core.js';
+import { dienstKleding } from './game.js'; import { STAD, sleutel, leesOud } from '../engine/kern/stad.js'; import { G, ground } from '../engine/kern/core.js';
 import { START, pl, applyHandlingPreset, enterCar, leave } from '../engine/speler/player.js';
 import { cars, makeCar, ruimVerkeer } from '../engine/leven/actors.js';
 import { nearest, CARS, streetAt, startWeg } from '../engine/wereld/net.js';
@@ -43,13 +43,13 @@ let chosen = 'vrij', active = 'vrij', lastHudT = 0;
 const GEHEIM = { id: 'gta', naam: `GTA ${STAD.naam}`, desc: 'De hele stad, zonder regels.' }, HASH = 2900048465;
 let open = false;
 const bestaat = id => GAME_MODES.some(m => m.id === id) || (open && id === GEHEIM.id);
-const VOLWASSEN = 'zombie', onthoud = id => { if (id === GEHEIM.id || id === VOLWASSEN) return; try { localStorage.setItem('nieuwegein-mode', id); } catch {} };
+const VOLWASSEN = 'zombie', onthoud = id => { if (id === GEHEIM.id || id === VOLWASSEN) return; try { localStorage.setItem(sleutel('mode'), id); } catch {} };
 /** controleert een ingetikte code; geeft true als de geheime modus daarmee opent */
 export function geheimeCode(t) { let h = 2166136261; for (const c of String(t).toLowerCase().replace(/[^a-z]/g, '')) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; if (h !== HASH) return false; open = true; if (G.speelt?.()) applyMode(GEHEIM.id); else selectMode(GEHEIM.id); return true; }
 
 try {
   const pm = new URLSearchParams(location.search).get('mode');
-  const sv = localStorage.getItem('nieuwegein-mode');
+  const sv = leesOud('mode', 'nieuwegein-mode');
   const pick = pm || sv;
   if (pick && pick !== VOLWASSEN && bestaat(pick)) chosen = pick;
 } catch {}

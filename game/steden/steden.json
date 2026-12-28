@@ -1,0 +1,23 @@
+{
+  "versie": 1,
+  "steden": [
+    {
+      "id": "nieuwegein",
+      "naam": "Nieuwegein",
+      "regio": "Utrecht, NL",
+      "bron": "nl",
+      "versie": "2.0.0",
+      "beschrijving": "Heel Nieuwegein op ware grootte met Cityplaza, Fort Jutphaas, Vreeswijk, tram 20/21 en live data.",
+      "standaard": true
+    },
+    {
+      "id": "kaal",
+      "naam": "Kale proefstad",
+      "regio": "Proefstad",
+      "bron": "nl",
+      "versie": "2.0.0",
+      "beschrijving": "Minimale stad zonder eigen 3D-code als startpunt voor eigen steden.",
+      "standaard": false
+    }
+  ]
+}

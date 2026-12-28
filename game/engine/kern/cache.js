@@ -1,8 +1,12 @@
-// Offline IndexedDB-cache voor tegels, databestanden en race-ghosts (geïnspireerd op Dexie.js).
-const DB_NAME = 'nieuwegein-cache';
-const DB_VER = 1;
-const CACHE_VER = 'ng-2026-12';
+// Offline IndexedDB-cache voor Open City Engine:
+// Gescheiden namespaces voor 'engine:*' en 'city:<id>@<versie>:*', zodat de engine en stadspakketten
+// volledig los van elkaar geüpdatet en geleegd kunnen worden (geïnspireerd op Dexie.js).
+const DB_NAME = 'opencity-cache';
+const DB_VER = 2;
+let engineVer = '2.0.0';
 let dbP = null;
+
+export const setEngineCacheVersion = v => { if (v) engineVer = String(v); };
 
 function openDb() {
   if (dbP) return dbP;
@@ -14,6 +18,8 @@ function openDb() {
         const db = req.result;
         if (!db.objectStoreNames.contains('bin')) db.createObjectStore('bin', { keyPath: 'k' });
         if (!db.objectStoreNames.contains('ghosts')) db.createObjectStore('ghosts', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('citypacks')) db.createObjectStore('citypacks', { keyPath: 'k' });
+        if (!db.objectStoreNames.contains('citymeta')) db.createObjectStore('citymeta', { keyPath: 'id' });
       };
       req.onsuccess = () => res(req.result);
       req.onerror = () => res(null);
@@ -25,16 +31,29 @@ function openDb() {
   return dbP;
 }
 
+function activeCityNs() {
+  const s = globalThis.STAD;
+  if (!s?.id) return 'engine';
+  return `city:${s.id}@${s.versie || '1.0.0'}`;
+}
+
+function cacheKey(key) {
+  if (/^(engine|city):/.test(key)) return key;
+  if (key.startsWith('steden/')) return `${activeCityNs()}:${key}`;
+  return `engine@${engineVer}:${key}`;
+}
+
 export async function cacheGet(key) {
   const db = await openDb();
   if (!db) return null;
+  const k = cacheKey(key);
   return new Promise(res => {
     try {
       const tx = db.transaction('bin', 'readonly');
-      const req = tx.objectStore('bin').get(key);
+      const req = tx.objectStore('bin').get(k);
       req.onsuccess = () => {
         const rec = req.result;
-        if (!rec || rec.ver !== CACHE_VER || !rec.v) return res(null);
+        if (!rec || !rec.v) return res(null);
         res(new Uint8Array(rec.v));
       };
       req.onerror = () => res(null);
@@ -45,6 +64,8 @@ export async function cacheGet(key) {
 }
 
 export function cachePut(key, data) {
+  const k = cacheKey(key);
+  const ns = k.startsWith('city:') ? k.split(':').slice(0, 2).join(':') : `engine@${engineVer}`;
   openDb().then(db => {
     if (!db) return;
     try {
@@ -55,7 +76,7 @@ export function cachePut(key, data) {
           : null;
       if (!buf) return;
       const tx = db.transaction('bin', 'readwrite');
-      tx.objectStore('bin').put({ k: key, v: buf, ver: CACHE_VER, t: Date.now() });
+      tx.objectStore('bin').put({ k, ns, v: buf, t: Date.now() });
       tx.onerror = () => {};
     } catch {
       /* negeer QuotaExceededError of gesloten database */
@@ -63,6 +84,118 @@ export function cachePut(key, data) {
   });
 }
 
+async function clearByPrefix(storeName, prefix) {
+  const db = await openDb();
+  if (!db) return 0;
+  return new Promise(res => {
+    try {
+      let n = 0;
+      const tx = db.transaction(storeName, 'readwrite');
+      const st = tx.objectStore(storeName);
+      const cur = st.openCursor();
+      cur.onsuccess = () => {
+        const c = cur.result;
+        if (!c) return;
+        if (String(c.key).startsWith(prefix)) { c.delete(); n++; }
+        c.continue();
+      };
+      tx.oncomplete = () => res(n);
+      tx.onerror = () => res(0);
+    } catch {
+      res(0);
+    }
+  });
+}
+
+/** Verwijder alleen gecachete tegels van één stad (engine-cache blijft intact). */
+export const cacheClearCity = id => clearByPrefix('bin', `city:${id}@`);
+
+/** Verwijder alleen gecachete engine-bestanden (stadstegels blijven intact). */
+export const cacheClearEngine = () => clearByPrefix('bin', 'engine');
+
+// ---- Los geïnstalleerde/geüpdatete stadspakketten (Browser & Android)
+const packKey = (id, path) => `${id}:${path.replace(/^\/+/, '')}`;
+
+export async function cityPackPut(id, path, data) {
+  const db = await openDb();
+  if (!db) return false;
+  const buf = data instanceof Uint8Array ? data.slice().buffer : data instanceof ArrayBuffer ? data.slice(0) : null;
+  if (!buf) return false;
+  return new Promise(res => {
+    try {
+      const tx = db.transaction('citypacks', 'readwrite');
+      tx.objectStore('citypacks').put({ k: packKey(id, path), id, path: path.replace(/^\/+/, ''), v: buf, t: Date.now() });
+      tx.oncomplete = () => res(true);
+      tx.onerror = () => res(false);
+    } catch {
+      res(false);
+    }
+  });
+}
+
+export async function cityPackGet(id, path) {
+  const db = await openDb();
+  if (!db) return null;
+  return new Promise(res => {
+    try {
+      const tx = db.transaction('citypacks', 'readonly');
+      const req = tx.objectStore('citypacks').get(packKey(id, path));
+      req.onsuccess = () => res(req.result?.v ? new Uint8Array(req.result.v) : null);
+      req.onerror = () => res(null);
+    } catch {
+      res(null);
+    }
+  });
+}
+
+export async function cityPackMetaPut(id, meta) {
+  const db = await openDb();
+  if (!db) return false;
+  return new Promise(res => {
+    try {
+      const tx = db.transaction('citymeta', 'readwrite');
+      tx.objectStore('citymeta').put({ ...meta, id, t: Date.now() });
+      tx.oncomplete = () => res(true);
+      tx.onerror = () => res(false);
+    } catch {
+      res(false);
+    }
+  });
+}
+
+export async function cityPackList() {
+  const db = await openDb();
+  if (!db) return [];
+  return new Promise(res => {
+    try {
+      const tx = db.transaction('citymeta', 'readonly');
+      const req = tx.objectStore('citymeta').getAll();
+      req.onsuccess = () => res(req.result || []);
+      req.onerror = () => res([]);
+    } catch {
+      res([]);
+    }
+  });
+}
+
+export async function cityPackDelete(id) {
+  const db = await openDb();
+  if (!db) return false;
+  await clearByPrefix('citypacks', `${id}:`);
+  await cacheClearCity(id);
+  return new Promise(res => {
+    try {
+      const tx = db.transaction('citymeta', 'readwrite');
+      tx.objectStore('citymeta').delete(id);
+      tx.oncomplete = () => res(true);
+      tx.onerror = () => res(false);
+    } catch {
+      res(false);
+    }
+  });
+}
+
+// ---- Race ghosts
 export async function ghostGet(id) {
   const db = await openDb();
   if (!db) return null;
