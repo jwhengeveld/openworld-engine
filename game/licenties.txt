@@ -16,6 +16,7 @@ Kaartgegevens (steden/<id>/data)
 - Kunstwerken en monumenten (kunst.json): Wikidata, CC0.
 - Dienstregeling: OVapi en Stichting OpenGeo (open data). Matrixborden en metingen: Nationaal Dataportaal Wegverkeer (NDW, CC0). Weer: Buienradar.nl.
 - Winkels en hun plek: Cityplaza, openingstijden.nl en Overture Maps.
+- Een stad die in de browser wordt gemaakt (engine/maak): in Nederland BGT, 3D Basisvoorziening, AHN, luchtfoto en NWB via PDOK (licenties als hierboven; NWB: Rijkswaterstaat, CC0); overal (c) OpenStreetMap-bijdragers, ODbL, via Overpass en Nominatim; hoogte buiten Nederland: Terrain Tiles (Mapzen, met gegevens van onder meer SRTM, EU-DEM en GMTED; bronnen op https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 
 Modellen en bewegingen
 - Voertuigen (data/w_*.bin, tex/w_*) en bomen (data/treegeo.bin): bewerkt naar modellen van CARLA, (c) CARLA-team, CC BY 4.0.
