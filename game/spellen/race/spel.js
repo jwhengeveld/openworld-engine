@@ -1,19 +1,19 @@
 // Straatrace: vier circuits door de stad tegen drie tegenstanders (race.js, racelijn.js, rakelings.js). Je beste rit rijdt als schim mee.
 import { G, ground } from '../../engine/kern/core.js'; import { pl, applyHandlingPreset, enterCar } from '../../engine/speler/player.js'; import { cars, makeCar } from '../../engine/leven/actors.js'; import { startWeg } from '../../engine/wereld/net.js';
 import { setWeather, setSeason } from '../../engine/beeld/sky.js'; import { zetLive } from '../../engine/kern/live.js'; import { ui } from '../../engine/kern/melding.js';
-import { startStreetRace, stopStreetRace, streetRaces, switchRaceCar, activeRace, raceHud } from './race.js'; import { klok, LAAG, politieKeus } from '../deel.js';
+import { startStreetRace, stopStreetRace, streetRaces, switchRaceCar, activeRace, raceHud, opAanraak } from './race.js'; import { autoHerstel } from '../stadextra.js'; import { klok, LAAG, politieKeus } from '../deel.js';
 
 export default {
   id: 'race', heeft: 'races', naam: 'Straatrace', desc: 'Race bij avondzon over vier circuits tegen drie tegenstanders. Je beste rit rijdt als schim met je mee.',
   start() {
     zetLive(false); G.hour = 19.6; setWeather('helder', true); setSeason('zomer', true); applyHandlingPreset('supercar');
-    const q = startWeg(), c = makeCar({ type: 'mustang', col: [.78, .03, .03], x: q.x, z: q.z, y: ground(q.x, q.z, 2.5).h, h: q.h, state: 'park', gestolen: true });
+    const q = startWeg(), c = makeCar({ type: 'mustang', col: [.78, .03, .03], x: q.x, z: q.z, y: ground(q.x, q.z, 99).h, h: q.h, state: 'park', gestolen: true });
     cars.add(c); enterCar(c); pl.nitro = 1; startStreetRace();
-    ui.toast('Shift geeft nitro, met spatie drift je. Een andere baan of auto kies je met I', 'mode');
+    ui.toast(opAanraak() ? 'Nitro en Drift zitten rechtsonder. Een andere baan of auto vind je bij Keuzes' : 'Shift geeft nitro, met spatie drift je. Een andere baan of auto kies je met I', 'mode');
   },
   stop: () => stopStreetRace(),
-  stand() { const a = activeRace(); if (!a) return { t: 'Kies een baan', toets: ['I', 'Banen en auto’s'] }; const h = raceHud(); return { groot: h.plek, eenheid: 'e van 4', rechts: { groot: klok(a.t, true), s: a.cd > 0 ? 'Klaar voor de start' : a.r.rondes > 1 ? `Ronde ${a.lap + 1} van ${a.r.rondes}` : `Punt ${a.cp + 1} van ${a.r.C.length}` } }; },
-  keuzes: () => [{ kop: 'Baan', opties: streetRaces.map(r => ({ t: r.naam, aan: activeRace()?.r.id === r.id, f: () => startStreetRace(r.id) })) }, { kop: 'Auto', opties: [['mustang', 'Mustang'], ['tt', 'Audi TT'], ['merc', 'Mercedes'], ['tesla', 'Tesla'], ['mini21', 'Mini']].map(([id, t]) => ({ t, f: () => switchRaceCar(id) })) }, politieKeus()],
+  stand() { const a = activeRace(); if (!a) return { t: 'Kies een baan', toets: ['I', 'Banen en auto’s'] }; const h = raceHud(); return { groot: h.plek, eenheid: 'e van 4', rechts: { groot: klok(a.t, true), s: a.cd > 0 ? 'Klaar voor de start' : a.r.rondes > 1 ? `Ronde ${a.lap + 1} van ${a.r.rondes}` : `Punt ${a.cp + 1} van ${a.r.C.length}, ${h.m > 100 ? Math.round(h.m / 50) * 50 : Math.round(h.m / 10) * 10} m` } }; },
+  keuzes: () => [{ kop: 'Baan', opties: streetRaces.map(r => ({ t: r.naam, aan: activeRace()?.r.id === r.id, f: () => startStreetRace(r.id) })) }, { kop: 'Auto', opties: [['mustang', 'Mustang'], ['tt', 'Audi TT'], ['merc', 'Mercedes'], ['tesla', 'Tesla'], ['mini21', 'Mini']].map(([id, t]) => ({ t, f: () => switchRaceCar(id) })) }, { kop: 'Onderweg', opties: [{ t: 'Terug op de baan', f: () => { if (activeRace()) autoHerstel(); } }] }, politieKeus()],
   /** ster = hoe hard de politie je zoekt */
   muziek(ster) { const a = activeRace(); if (a) { const laatste = a.lap + 1 >= a.r.rondes && a.cp > a.r.C.length * .55; return { naam: 'race', lagen: a.cd > 0 ? LAAG(.45) : LAAG(1, .95, ster || laatste || pl.nitroOn ? .95 : 0), tempo: laatste ? 1.03 : 1 }; } return ster ? { naam: 'jacht', lagen: LAAG(1, ster > 1 ? 1 : 0, ster > 3 ? 1 : 0) } : { naam: 'race', lagen: LAAG(.5) }; },
   hulp: m => m === 'car' ? [['Nitro', 'Shift'], ['Driften', 'Spatie'], ['Terug op de baan', 'K'], ['Andere baan', 'I']] : null,

@@ -1,7 +1,7 @@
 // Straatraces in Nieuwegein (Need for Speed stijl): 4 routes op het echte wegennet, 3 AI-racers, 3D checkpoint-poorten en records.
 import { toonUitslag, sluitUitslag } from '../uitslag.js';
 import { STAD } from '../../engine/kern/stad.js'; import * as T from 'three';
-import { G, ground, cls, collide, clamp, lerp, angDiff, Veel } from '../../engine/kern/core.js';
+import { G, ground, cls, CLS, collide, clamp, lerp, angDiff, Veel } from '../../engine/kern/core.js';
 import { propMat } from '../../engine/bouw/geo.js';
 import { bochtBord } from '../kart/kartbaan.js';
 import { poles } from '../../engine/wereld/props.js';
@@ -13,7 +13,7 @@ import { S, save, addMoney, fmt } from '../../engine/kern/voortgang.js'; import 
 import { ui } from '../../engine/kern/melding.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { sparks } from '../../engine/effect/fx.js';
-import { heatUp } from '../actie/politie.js';
+import { heatUp } from '../actie/politie.js'; import { uitlegToets } from '../../engine/kern/toetsen.js';
 import { stapRakelings } from './rakelings.js'; import { maakLijn, volgPunt, denk } from './racelijn.js';
 import { saveRaceGhost, loadRaceGhost } from '../../engine/samen/records.js';
 
@@ -39,7 +39,7 @@ function maakGhost() {
   return g;
 }
 
-const DEFS = STAD.races || [];
+const DEFS = STAD.races || [], RIJ = new Set([CLS.asphalt, CLS.brick, CLS.parking, CLS.paved, CLS.track]);
 
 const NAAM = { mustang: 'Mustang', tt: 'Audi TT', merc: 'Mercedes', tesla: 'Tesla', mini21: 'Mini', etron: 'Audi e-tron' };
 const RIVALS = [
@@ -75,6 +75,20 @@ function maakPoort(kleur, lichtKleur, op) {
 
   g.visible = false;
   return g;
+}
+
+// bord boven de oranje poort: welk punt je nu haalt, en bij de laatste een geblokte finish
+let bord = null, bordTex = null;
+function maakBord(poort) {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 112; bordTex = new T.CanvasTexture(cv); bordTex.colorSpace = T.SRGBColorSpace; bord = cv.getContext('2d');
+  const geo = new T.PlaneGeometry(11, 2.4), mat = new T.MeshBasicMaterial({ map: bordTex });
+  for (const k of [-1, 1]) { const m = new T.Mesh(geo, mat); m.position.set(k * .23, 9.9, 0); m.rotation.y = k * Math.PI / 2; poort.add(m); }
+}
+function zetBord(tekst, finish) {
+  const g = bord; g.fillStyle = '#14161c'; g.fillRect(0, 0, 512, 112);
+  if (finish) for (let x = 0; x < 512; x += 28) for (let y = 0; y < 112; y += 28) { g.fillStyle = (x + y) / 28 % 2 ? '#14161c' : '#f2f2f2'; g.fillRect(x, y, 28, 28); }
+  if (finish) { g.fillStyle = '#14161c'; g.fillRect(116, 14, 280, 84); }
+  g.fillStyle = '#ffd24a'; g.font = 'italic 900 76px Sofia, Overpass, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(tekst, 256, 60); bordTex.needsUpdate = true;
 }
 
 function bouwRoute(def) {
@@ -132,6 +146,7 @@ export function buildRaces(sc) {
   gateCur = maakPoort(0xff7700, 0xffd24a, 1);
   gateNext = maakPoort(0x00aaff, 0x44e0ff, .45);
   ghostMesh = maakGhost();
+  maakBord(gateCur);
   scene.add(gateCur, gateNext, ghostMesh);
 
   streetRaces.length = 0;
@@ -151,6 +166,14 @@ export function nearStreetRace(rMax = 10) {
     if (d < bd) { bd = d; best = r; }
   }
   return best;
+}
+
+/** de startopstelling op de rechter rijbaan: twee naast elkaar, of achter elkaar als die te smal is. Geeft [meters naar rechts, meters vooruit] */
+function opstelling(x, z, h) {
+  const fx = Math.cos(h), fz = -Math.sin(h), rx = Math.sin(h), rz = Math.cos(h), vrij = l => [-3, 3.5].every(v => RIJ.has(cls(x + rx * l + fx * v, z + rz * l + fz * v)));
+  let beste = null; for (let l = -9, van = null; l <= 9.5; l += .5) { if (l <= 9 && vrij(l)) { van ??= l; continue; } if (van !== null) { const q = { m: (van + l - .5) / 2, w: l - van }; if (q.w >= 2 && Math.abs(q.m) <= 5 && (!beste || q.m > beste.m)) beste = q; van = null; } }
+  const { m, w } = beste || { m: 1.6, w: 6 };
+  return w >= 4.4 ? [[m + 1.6, -3], [m - 1.6, -3], [m - 1.6, 3.5], [m + 1.6, 3.5]] : [[m, -3], [m, 3.5], [m, 10], [m, 16.5]];
 }
 
 function ruimRacers(a) {
@@ -174,7 +197,7 @@ export function switchRaceCar(type = 'mustang') {
   const x = pl.x, z = pl.z, h = pl.h;
   const cols = { mustang: [.78, .03, .03], tt: [.92, .56, .02], merc: [.04, .18, .55], tesla: [.82, .84, .88], mini21: [.04, .48, .18] };
   if (pl.car) { pl.car.driven = false; cars.del(pl.car); pl.car = null; }
-  const c = makeCar({ type, col: cols[type] || cols.mustang, x, z, y: ground(x, z, 2.5).h, h, state: 'park', raceSpeler: 1, gestolen: true });
+  const c = makeCar({ type, col: cols[type] || cols.mustang, x, z, y: ground(x, z, pl.y + 1).h, h, state: 'park', raceSpeler: 1, gestolen: true });
   cars.add(c);
   enterCar(c);
   pl.fp = false;
@@ -190,10 +213,12 @@ export function startStreetRace(id) {
   const sx = race.x, sz = race.z, h0 = race.h0;
   const fx = Math.cos(h0), fz = -Math.sin(h0), rx = -Math.sin(h0), rz = -Math.cos(h0);
 
+  const l = race.l ||= maakLijn(race.P, race.rondes > 1), grid = opstelling(sx, sz, h0);
+
   // houd de startgrid vrij van geparkeerde of passerende voertuigen
   const weg = [];
-  cars.near(sx, sz, 11, o => {
-    if (o !== pl.car && o.state === 'park' && Math.hypot(o.x - sx, o.z - sz) < 9.5) weg.push(o);
+  cars.near(sx, sz, 20, o => {
+    if (o !== pl.car && o.state === 'park' && Math.hypot(o.x - sx, o.z - sz) < 17) weg.push(o);
   });
   for (const o of weg) cars.del(o);
 
@@ -204,7 +229,7 @@ export function startStreetRace(id) {
       col: [.04, .32, .85],
       x: sx + rx * -1.8,
       z: sz + rz * -1.8,
-      y: ground(sx, sz, 2.5).h,
+      y: ground(sx, sz, 99).h,
       h: h0,
       state: 'park',
       raceSpeler: 1
@@ -212,9 +237,10 @@ export function startStreetRace(id) {
     cars.add(car);
     enterCar(car);
   }
-  pl.x = sx - rx * 1.8 - fx * 3;
-  pl.z = sz - rz * 1.8 - fz * 3;
-  pl.y = ground(pl.x, pl.z, 2.5).h;
+  const [pr, pv] = grid[0]; // rx, rz wijst naar links
+  pl.x = sx - rx * pr + fx * pv;
+  pl.z = sz - rz * pr + fz * pv;
+  pl.y = ground(pl.x, pl.z, 99).h; // van boven af: op een brug of talud kom je anders in het water uit
   pl.h = h0;
   pl.yaw = h0 - Math.PI / 2;
   pl.vx = pl.vz = pl.v = 0;
@@ -228,10 +254,9 @@ export function startStreetRace(id) {
   // 3 AI-tegenstanders in 2x2 startgrid
   const rivals = [];
   const pool = [...RIVALS].sort(() => Math.random() - .5).slice(0, 3);
-  const offsets = [[1.8, -3], [-1.8, 3.5], [1.8, 3.5]];
   pool.forEach((sp, i) => {
-    const [lat, lon] = offsets[i];
-    const x = sx + rx * lat + fx * lon, z = sz + rz * lat + fz * lon;
+    const [rechts, voor] = grid[i + 1];
+    const x = sx - rx * rechts + fx * voor, z = sz - rz * rechts + fz * voor;
     const c = makeCar({
       type: sp.type,
       col: sp.col,
@@ -260,7 +285,7 @@ export function startStreetRace(id) {
     t: 0,
     cd: 3.4,
     lastCd: 4,
-    l: race.l ||= maakLijn(race.P, race.rondes > 1), pli: 0,
+    l, pli: 0, start: { x: pl.x, z: pl.z, h: h0 }, pos: 4, posT: 0, rakel: 0, fout: 0, wegT: 0, al: null,
     hudT: 0,
     copT: 2,
     rec: [],
@@ -283,6 +308,8 @@ function updateGates() {
     gateCur.visible = true;
     gateCur.position.set(cur.x, ground(cur.x, cur.z, 99).h, cur.z);
     gateCur.rotation.y = cur.h;
+    const eind = active.cp === C.length - 1;
+    zetBord(!eind ? `Punt ${active.cp + 1} van ${C.length}` : active.lap + 1 < active.r.rondes ? 'Laatste ronde' : 'Finish', eind);
   }
   const hasNext = active.cp + 1 < C.length || active.lap + 1 < active.r.rondes;
   if (nxt && hasNext) {
@@ -325,9 +352,9 @@ function updateRival(c, dt, a) {
   });
 
   // contact met speler
-  const dx = pl.x - c.x, dz = pl.z - c.z, d = Math.hypot(dx, dz);
-  if (pl.mode === 'car' && d < 3.0 && d > .05) {
-    const nx = dx / d, nz = dz / d, push = 3.0 - d;
+  const n = pl.mode === 'car' && Math.abs(pl.y - c.y) < 2 && raak(c, pl.x, pl.z);
+  if (n) {
+    const nx = n[0], nz = n[1], push = Math.min(n[2], .5);
     pl.x += nx * push * .5; pl.z += nz * push * .5;
     c.x -= nx * push * .5; c.z -= nz * push * .5;
     const rn = (c.vx - pl.vx) * nx + (c.vz - pl.vz) * nz;
@@ -351,9 +378,31 @@ function spelerPositie(a) {
   return pos;
 }
 
+/** de plek in beeld wisselt pas als hij even zo blijft: naast elkaar rijden laat het cijfer niet knipperen */
+function stapPlek(a, dt) { const p = spelerPositie(a); if (p === a.pos) a.posT = 0; else if ((a.posT += dt) > .45) { a.pos = p; a.posT = 0; } }
+
+export const opAanraak = () => !!document.querySelector('.touch');
+/** verkeerde kant op of een poort voorbij: zeg wat je moet doen */
+function stapKoers(a, dt, cur) {
+  const l = a.l, q = a.pli, afstand = Math.hypot(l.x[q] - pl.x, l.z[q] - pl.z), terug = pl.vx * Math.cos(l.h[q]) - pl.vz * Math.sin(l.h[q]) < -5;
+  a.fout = terug && afstand < 30 ? a.fout + dt : 0;
+  const voorbij = cur && afstand < 45 && q * l.len / l.n > cur.s + 45;
+  a.wegT = voorbij || afstand > 40 ? a.wegT + dt : 0;
+  if (a.fout > 1.2) ui.toast(`Verkeerde kant op. Keer om, of ${opAanraak() ? 'kies bij Keuzes: Terug op de baan' : `zet je terug met ${uitlegToets('K')}`}`, 'baan');
+  else if (a.wegT > 2) ui.toast(`${voorbij ? 'Controlepunt gemist' : 'Je bent van de baan'}. ${opAanraak() ? 'Kies bij Keuzes: Terug op de baan' : `${uitlegToets('K')} zet je terug`}`, 'baan');
+}
+
+/** duw twee auto's uit elkaar als ze elkaar raken: langwerpig, dus er vlak naast rijden mag */
+function raak(c, x, z) {
+  const co = Math.cos(c.h), si = -Math.sin(c.h), dx = x - c.x, dz = z - c.z, f = dx * co + dz * si, w = -dx * si + dz * co, pf = 4.4 - Math.abs(f), pw = 2 - Math.abs(w);
+  if (pf <= 0 || pw <= 0) return null;
+  const opzij = pw < pf * .6, k = Math.sign(opzij ? w : f) || 1;
+  return opzij ? [-si * k, co * k, pw] : [co * k, si * k, pf];
+}
+
 /** waar je bent op de racelijn: het dichtstbijzijnde punt, gezocht rond de poort die nu aan de beurt is */
 function opLijn(a) { const P = a.r.P, s1 = a.r.C[a.cp]?.s ?? 0, s0 = a.cp ? a.r.C[a.cp - 1].s : 0; let run = 0, b = 0, bd = 1e9; for (let i = 0; i < P.length; i++) { if (i) run += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (run < s0 - 60 || run > s1 + 5) continue; const d = Math.hypot(P[i][0] - pl.x, P[i][1] - pl.z); if (d < bd) { bd = d; b = i; } } return b; }
-/** K zet je terug op de racelijn, met de neus de goede kant op */ G.terugOpLijn = () => { if (!active) return null; const P = active.r.P, i = Math.min(opLijn(active), P.length - 2), dx = P[i + 1][0] - P[i][0], dz = P[i + 1][1] - P[i][1]; return { x: P[i][0], z: P[i][1], y: ground(P[i][0], P[i][1], pl.y + 3).h, h: Math.atan2(-dz, dx) }; };
+/** K zet je terug op de racelijn, met de neus de goede kant op en nooit voorbij de poort die nog moet */ G.terugOpLijn = () => { if (!active) return null; const a = active, l = a.l, p = a.r.C[a.cp]; const i = Math.max(0, p ? Math.min(a.pli, Math.round(p.s / l.len * (l.n - 1)) - 10) : a.pli); a.pli = i; a.fout = a.wegT = 0; let g = ground(l.x[i], l.z[i], pl.y + 3); if (g.c === CLS.water && !g.deck) g = ground(l.x[i], l.z[i], 99); return { x: l.x[i], z: l.z[i], y: g.h, h: l.h[i] }; };
 let lijnT = 0;
 export function updateRaces(dt) {
   if (!active) return;
@@ -367,16 +416,20 @@ export function updateRaces(dt) {
     if (n !== a.lastCd && n >= 0) {
       a.lastCd = n;
       if (n > 0) { G.big?.(String(n), a.r.naam, 'win'); sfx.countdown?.(false); }
-      else { G.big?.('Start!', 'Shift geeft nitro', 'win'); sfx.countdown?.(true); }
+      else { G.big?.('Start!', opAanraak() ? 'Tik op Nitro voor extra vaart' : 'Shift geeft nitro', 'win'); sfx.countdown?.(true); }
     }
     if (a.cd > 0) {
-      pl.vx *= .5; pl.vz *= .5; pl.v = 0;
+      // op je plek tot de start, ook met het gas al in
+      const q = a.start; pl.x = q.x; pl.z = q.z; pl.h = q.h; pl.vx = pl.vz = pl.v = 0;
+      if (pl.car) { pl.car.x = pl.x; pl.car.z = pl.z; pl.car.h = pl.h; cars.move(pl.car); }
       ui.job(raceHud());
       return;
     }
   }
 
   a.t += dt;
+  // het startwoord na een tel weg, zodat je de eerste bocht ziet
+  if (a.t > .9 && !a.vrij) { a.vrij = 1; const b = document.getElementById('big-txt'); if (b?.children[0].textContent === 'Start!') b.className = ''; }
   // eigen ghost-rit opnemen (elke 0.15s, max 2400 punten)
   a.recT -= dt;
   if (a.recT <= 0 && a.rec.length < 2400) {
@@ -392,7 +445,10 @@ export function updateRaces(dt) {
       const s0 = gs[idx], s1 = gs[idx + 1], f = clamp((a.t - s0[0]) / Math.max(.001, s1[0] - s0[0]), 0, 1);
       ghostMesh.position.set(lerp(s0[1], s1[1], f), lerp(s0[2], s1[2], f), lerp(s0[3], s1[3], f));
       ghostMesh.rotation.y = s0[4] + angDiff(s0[4], s1[4]) * f;
-      ghostMesh.visible = true;
+      // vlak bij je vervaagt hij, anders zit je in een blauwe doos
+      const k = clamp((Math.hypot(ghostMesh.position.x - pl.x, ghostMesh.position.z - pl.z) - 4) / 8, 0, 1);
+      ghostMesh.children[0].material.opacity = .38 * k; ghostMesh.children[2].material.opacity = .82 * k;
+      ghostMesh.visible = k > .02;
     } else ghostMesh.visible = false;
   } else if (ghostMesh) ghostMesh.visible = false;
   const C = a.r.C;
@@ -400,7 +456,8 @@ export function updateRaces(dt) {
   { const q = volgPunt(a.l, pl.x, pl.z, a.pli, 40); if (Math.hypot(a.l.x[q] - pl.x, a.l.z[q] - pl.z) < 45) a.pli = q; else { const s = C[a.cp ? a.cp - 1 : 0]; if (a.cp) a.pli = Math.round(s.s / a.l.len * a.l.n) % a.l.n; } }
 
   for (const r of a.rivals) updateRival(r, dt, a);
-  slipstroom(a, dt); stapRakelings(dt);
+  for (let i = 0; i < a.rivals.length; i++) for (let j = i + 1; j < a.rivals.length; j++) { const p = a.rivals[i], q = a.rivals[j], n = raak(p, q.x, q.z); if (n) { const d = n[2] * Math.min(.5, dt * 8); p.x -= n[0] * d; p.z -= n[1] * d; q.x += n[0] * d; q.z += n[1] * d; cars.move(p); cars.move(q); } }
+  slipstroom(a, dt); a.rakel += stapRakelings(dt); stapPlek(a, dt); stapKoers(a, dt, cur);
 
   // Hot Pursuit: keihard straatracen kan politie wekken
   a.copT -= dt;
@@ -410,7 +467,9 @@ export function updateRaces(dt) {
   }
 
   // checkpoint gehaald?
-  if (cur && Math.hypot(cur.x - pl.x, cur.z - pl.z) < 16) {
+  let door = false;
+  if (cur) { const co = Math.cos(cur.h), si = -Math.sin(cur.h), dx = pl.x - cur.x, dz = pl.z - cur.z, f = dx * co + dz * si; door = Math.hypot(dx, dz) < 16 || a.al?.p === cur && a.al.f < 0 && f >= 0 && f < 8 && Math.abs(-dx * si + dz * co) < 26; a.al = { p: cur, f }; }
+  if (door) {
     a.cp++;
     sfx.checkpoint?.();
     pl.nitro = Math.min(1, (pl.nitro || 0) + .18);
@@ -422,7 +481,7 @@ export function updateRaces(dt) {
       } else {
         // FINISH!
         const pos = spelerPositie(a);
-        const prijs = a.r.prijs[pos - 1] || 10;
+        const extra = Math.min(a.rakel, 15) * 3, prijs = (a.r.prijs[pos - 1] || 10) + extra;
         S.sr ||= {};
         const rec = !S.sr[a.r.id] || a.t < S.sr[a.r.id];
         if (rec) { S.sr[a.r.id] = Math.round(a.t * 10) / 10; saveRaceGhost(a.r.id, a.t, a.rec); }
@@ -434,7 +493,7 @@ export function updateRaces(dt) {
         const rijen = a.rivals.map(c => ({ naam: NAAM[c.type] || 'Tegenstander', kleur: c.col, t: c.klaar ?? a.t + Math.max(.1, (a.r.len - meters(a, c)) / 24) })).sort((p, q) => p.t - q.t);
         rijen.splice(pos - 1, 0, { naam: 'Jij', kleur: pl.car?.col || [1, 1, 1], t: a.t, ik: 1 }); for (const q of rijen) q.tijd = fmt(q.t);
         const nr = streetRaces.indexOf(a.r), volgende = streetRaces[(nr + 1) % streetRaces.length]; stopStreetRace();
-        setTimeout(() => { if (!active && G.gameMode === 'race') toonUitslag({ baan: a.r.naam, rijen, tekst: `€ ${prijs} verdiend. ${rec ? 'Dit is je beste tijd, je schim rijdt de volgende keer mee.' : `Je beste tijd is ${fmt(S.sr[a.r.id])}.`}`, knoppen: [['Nog een keer', () => startStreetRace(a.r.id)], [`Door naar ${volgende.naam}`, () => startStreetRace(volgende.id)], ['Vrij rondrijden']] }); }, 900);
+        setTimeout(() => { if (!active && G.gameMode === 'race') toonUitslag({ baan: a.r.naam, rijen, tekst: `€ ${prijs} verdiend${a.rakel ? `, waarvan € ${extra} voor ${a.rakel} keer rakelings langs` : ''}. ${rec ? 'Dit is je beste tijd, je schim rijdt de volgende keer mee.' : `Je beste tijd is ${fmt(S.sr[a.r.id])}.`}`, knoppen: [['Nog een keer', () => startStreetRace(a.r.id)], [`Door naar ${volgende.naam}`, () => startStreetRace(volgende.id)], ['Vrij rondrijden']] }); }, 900);
         if (G.gameMode !== 'race') G.big?.(`${pos}e plaats`, `${fmt(a.t)}, € ${prijs} erbij`, 'win');
         return;
       }
@@ -453,11 +512,11 @@ export function raceHud() {
   if (!active) return null;
   const C = active.r.C;
   const cur = C[active.cp];
-  const pos = spelerPositie(active);
+  const pos = active.pos;
   return {
     plek: pos, t: `${active.r.naam}, ${pos}e van 4`,
     d: active.cd > 0 ? 'Klaar voor de start' : `${active.r.rondes > 1 ? `Ronde ${active.lap + 1} van ${active.r.rondes}, punt` : 'Punt'} ${active.cp + 1} van ${C.length}`,
-    time: active.t,
+    time: active.t, m: cur ? Math.hypot(cur.x - pl.x, cur.z - pl.z) : 0,
     up: true,
     dist: cur ? Math.hypot(cur.x - pl.x, cur.z - pl.z) : null
   };
