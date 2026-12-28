@@ -1,16 +1,59 @@
 // Vloeiende 60 FPS multiplayer-spelers met echte CARLA-auto's, fietsers, lopende avatars en GTA-naamlabels.
 import * as T from 'three';
 import { angDiff, clamp } from '../kern/core.js';
-import { CODE_MODES } from './network.js';
+import { STAD } from '../kern/stad.js';
+import { CODE_MODES, MAX_PLAYERS_PER_ROOM, schoonNaam } from './network.js';
+import { WAGENS } from '../leven/wagens.js';
+import { figuren } from '../leven/mensen.js';
 
 const M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), P = new T.Vector3(), S1 = new T.Vector3(1, 1, 1);
 
+// alles van een ander is onbetrouwbaar: soorten alleen uit de eigen lijsten, getallen eindig en binnen de stad
+const KITS = ['', 'balk', 'taxi', 'dakkoffer', 'surfplank', 'kerstboom'];
+const FIGUUR = /^[mf][a-z0-9]{2,7}$/;
+// het kaartvenster met een ruime rand om buiten de stad te rijden en te vliegen
+const V = STAD.venster, RAND = 4000;
+const VAK = V ? [V.x - RAND, V.x + V.w + RAND, V.z - RAND, V.z + V.h + RAND] : [-20000, 20000, -20000, 20000];
+
+const tekst = (v, terugval) => (typeof v === 'string' ? v : terugval);
+function kleur(c, terugval) {
+  return Array.isArray(c) && c.length === 3 && c.every(Number.isFinite) ? c.map(v => clamp(v, 0, 1)) : terugval;
+}
+
+export function schoonMeta(meta) {
+  const m = meta && typeof meta === 'object' ? meta : {};
+  const carType = tekst(m.carType, ''), fig = tekst(m.fig, ''), color = tekst(m.color, ''), mode = tekst(m.mode, ''), kit = tekst(m.kit, '');
+  return {
+    name: schoonNaam(m.name),
+    color: /^#[0-9a-f]{6}$/i.test(color) ? color : '#ef4444',
+    carType: Object.hasOwn(WAGENS, carType) ? carType : 'leon',
+    mode: CODE_MODES.includes(mode) ? mode : 'walk',
+    bel: Number.isInteger(m.bel) && m.bel >= -1 && m.bel < 32 ? m.bel : -1,
+    kit: KITS.includes(kit) ? kit : '',
+    fig: FIGUUR.test(fig) ? fig : 'ma06',
+    c1: kleur(m.c1, [.12, .22, .48]),
+    c2: kleur(m.c2, [.04, .05, .08]),
+    c3: kleur(m.c3, [.08, .05, .02]),
+  };
+}
+
+/** [x, y, z, h, speed, steer, modeCode] of null als er iets niet klopt */
+export function schoonPose(pose) {
+  if (!Array.isArray(pose) || pose.length < 4 || pose.length > 7) return null;
+  const [x, y, z, h, speed = 0, steer = 0, code = 0] = pose;
+  if (![x, y, z, h, speed, steer].every(Number.isFinite)) return null;
+  if (x < VAK[0] || x > VAK[1] || z < VAK[2] || z > VAK[3] || y < -200 || y > 3000 || Math.abs(h) > 1e6) return null;
+  return [x, y, z, h, clamp(speed, -200, 200), clamp(steer, -0.7, 0.7), Number.isInteger(code) ? CODE_MODES[code] : undefined];
+}
+
 function hexToLinear(hex) {
-  if (Array.isArray(hex) && hex.length >= 3) return hex;
-  const h = String(hex || '#ef4444').replace('#', '');
-  const s = h.length === 6 ? h : 'ef4444';
-  const c = [0, 2, 4].map(i => parseInt(s.slice(i, i + 2), 16) / 255);
-  return c.map(v => Math.pow(clamp(v, 0, 1), 2.2));
+  return [1, 3, 5].map(i => Math.pow(parseInt(hex.slice(i, i + 2), 16) / 255, 2.2));
+}
+
+// het figuur onthoudt zijn houding en beweging, dus per speler hetzelfde voorwerp tot hij van kleding wisselt
+function pop(p, soort, kenmerk) {
+  if (p[soort]?.kenmerk !== kenmerk) p[soort] = { kenmerk, s: 1 };
+  return p[soort];
 }
 
 function createNameLabel(name, color = '#38bdf8') {
@@ -68,22 +111,13 @@ export class RemotePlayersManager {
 
   addOrUpdatePlayer(peerId, meta = {}) {
     const existing = this.players.get(peerId);
-    const cleanMeta = {
-      name: String(meta.name || 'Speler').slice(0, 16),
-      color: String(meta.color || '#ef4444'),
-      carType: String(meta.carType || 'leon'),
-      mode: String(meta.mode || 'walk'),
-      bel: typeof meta.bel === 'number' ? meta.bel : -1,
-      kit: String(meta.kit || ''),
-      fig: String(meta.fig || 'ma06'),
-      c1: Array.isArray(meta.c1) ? meta.c1 : [.12, .22, .48],
-      c2: Array.isArray(meta.c2) ? meta.c2 : [.04, .05, .08],
-      c3: Array.isArray(meta.c3) ? meta.c3 : [.08, .05, .02],
-    };
+    if (!existing && this.players.size >= MAX_PLAYERS_PER_ROOM) return null;
+    const cleanMeta = schoonMeta(meta);
 
     if (existing) {
       const labelChanged = existing.meta.name !== cleanMeta.name || existing.meta.color !== cleanMeta.color;
       existing.meta = cleanMeta;
+      existing.stuk = false;
       existing.colLin = hexToLinear(cleanMeta.color);
       if (labelChanged) {
         this._disposeSprite(existing.nameSprite);
@@ -130,17 +164,17 @@ export class RemotePlayersManager {
   }
 
   updateTargetPose(peerId, pose) {
-    let p = this.players.get(peerId);
-    if (!p) p = this.addOrUpdatePlayer(peerId, { name: 'Speler' });
-
-    const [x, y, z, h, speed = 0, steer = 0, modeCode] = pose;
-    if (![x, y, z, h].every(Number.isFinite)) return;
+    const goed = schoonPose(pose);
+    if (!goed) return;
+    const p = this.players.get(peerId) || this.addOrUpdatePlayer(peerId, { name: 'Speler' });
+    if (!p) return;
+    const [x, y, z, h, speed, steer, mode] = goed;
 
     p.brake = speed < p.tSpeed - 1.2 || Math.abs(speed) < 0.15;
     p.tx = x; p.ty = y; p.tz = z; p.th = h;
-    p.tSpeed = Number.isFinite(speed) ? speed : 0;
-    p.tSteer = Number.isFinite(steer) ? clamp(steer, -0.7, 0.7) : 0;
-    if (typeof modeCode === 'number' && CODE_MODES[modeCode]) p.mode = CODE_MODES[modeCode];
+    p.tSpeed = speed;
+    p.tSteer = steer;
+    if (mode) p.mode = mode;
     p.lastSeen = performance.now();
 
     // Eerste update: direct plaatsen i.p.v. vanaf (0, 0, 0) aanvliegen
@@ -160,7 +194,7 @@ export class RemotePlayersManager {
     const lx = localPlayerPos?.x ?? 0, ly = localPlayerPos?.y ?? 0, lz = localPlayerPos?.z ?? 0;
 
     for (const p of this.players.values()) {
-      if (!p.initialized) {
+      if (!p.initialized || p.stuk) {
         p.nameSprite.visible = false;
         continue;
       }
@@ -194,41 +228,48 @@ export class RemotePlayersManager {
    * Tekent alle zichtbare remote spelers binnen beginVloot/beginMensen van actors.js.
    */
   draw(d, cx, cz) {
-    if (!this.players.size) return;
-    const { zetWagen, zetMens, contact, drawCarKit, human, biker, WAGENS, TYPES } = d;
-
     for (const p of this.players.values()) {
-      if (!p.initialized) continue;
+      if (!p.initialized || p.stuk) continue;
       if (Math.hypot(p.x - cx, p.z - cz) > 260) continue;
-
-      if (p.mode === 'car') {
-        const type = WAGENS[p.meta.carType] ? p.meta.carType : 'leon';
-        const t = TYPES[type];
-        E.set(0, p.h, 0, 'YZX');
-        Q.setFromEuler(E);
-        P.set(p.x, p.y, p.z);
-        M.compose(P, Q, S1);
-        const steerVal = clamp(p.steer, -0.7, 0.7) + (p.brake ? 10 : 0);
-        const isPol = p.meta.bel === 9 || p.meta.kit === 'balk';
-        const lod = zetWagen(type, M, p.colLin, p.dist, p.nr, steerVal, isPol ? 8 : 0, p.meta.bel, Math.max(4.3, t.L), p);
-        if (lod === 0 && t.oog) {
-          P.set(t.oog[0], t.oog[1], t.oog[2]).applyQuaternion(Q);
-          const drv = { fig: p.meta.fig, c1: p.meta.c1, c2: p.meta.c2, c3: p.meta.c3, s: 1 };
-          if (isPol) { drv.rol = 'boa'; drv.politie = true; drv.t1 = [.008, .022, .068, .96]; drv.t2 = [.007, .016, .045, .96]; }
-          zetMens(drv, p.x + P.x, p.y + P.y, p.z + P.z, p.h, 3, 0, 1, { auto: { oog: true }, stuur: p.steer });
-        }
-        contact(p.x, p.y, p.z, p.h, 0, t.L / 2 - 0.06, t.w + 0.02, 0.78);
-        if (p.meta.kit) drawCarKit({ x: p.x, y: p.y, z: p.z, h: p.h, type, kit: p.meta.kit, bel: p.meta.bel, nood: isPol ? 1 : 0, state: 'ai' }, t);
-      } else if (p.mode === 'bike') {
-        const bp = {
-          x: p.x, y: p.y, z: p.z, h: p.h, dist: p.dist, v: Math.abs(p.speed), lean: clamp(-p.steer * 0.4, -0.25, 0.25),
-          bc: p.colLin, soort: 'oma', nr: p.nr, fig: p.meta.fig, c1: p.meta.c1, c2: p.meta.c2, c3: p.meta.c3, s: 1,
-        };
-        biker(bp, bp.dist, bp.h, bp.lean);
-      } else if (p.mode === 'walk') {
-        const hp = { x: p.x, y: p.y, z: p.z, h: p.h, fig: p.meta.fig, c1: p.meta.c1, c2: p.meta.c2, c3: p.meta.c3, s: 1 };
-        human(hp, p.x, p.y, p.z, p.h, p.ph, 0, Math.abs(p.speed));
+      // wat er ook in de gegevens van een ander zit: het tekenen gaat door, alleen die speler valt weg
+      try { this._teken(d, p); } catch (err) {
+        p.stuk = true; p.nameSprite.visible = false;
+        console.warn('[MP] speler niet getekend:', err?.message || err);
       }
+    }
+  }
+
+  _teken(d, p) {
+    const { zetWagen, zetMens, contact, drawCarKit, human, biker, WAGENS, TYPES } = d;
+    const fig = figuren().includes(p.meta.fig) ? p.meta.fig : 'ma06', { c1, c2, c3 } = p.meta;
+
+    if (p.mode === 'car') {
+      const type = Object.hasOwn(WAGENS, p.meta.carType) && Object.hasOwn(TYPES, p.meta.carType) ? p.meta.carType : 'leon';
+      const t = TYPES[type];
+      E.set(0, p.h, 0, 'YZX');
+      Q.setFromEuler(E);
+      P.set(p.x, p.y, p.z);
+      M.compose(P, Q, S1);
+      const steerVal = clamp(p.steer, -0.7, 0.7) + (p.brake ? 10 : 0);
+      const isPol = p.meta.bel === 9 || p.meta.kit === 'balk';
+      const lod = zetWagen(type, M, p.colLin, p.dist, p.nr, steerVal, isPol ? 8 : 0, p.meta.bel, Math.max(4.3, t.L), p);
+      if (lod === 0 && t.oog) {
+        P.set(t.oog[0], t.oog[1], t.oog[2]).applyQuaternion(Q);
+        const drv = Object.assign(pop(p, 'drv', `${fig}|${isPol}`), { fig, c1, c2, c3 });
+        if (isPol) { drv.rol = 'boa'; drv.politie = true; drv.t1 = [.008, .022, .068, .96]; drv.t2 = [.007, .016, .045, .96]; }
+        zetMens(drv, p.x + P.x, p.y + P.y, p.z + P.z, p.h, 3, 0, 1, { auto: { oog: true }, stuur: p.steer });
+      }
+      contact(p.x, p.y, p.z, p.h, 0, t.L / 2 - 0.06, t.w + 0.02, 0.78);
+      if (p.meta.kit) drawCarKit({ x: p.x, y: p.y, z: p.z, h: p.h, type, kit: p.meta.kit, bel: p.meta.bel, nood: isPol ? 1 : 0, state: 'ai' }, t);
+    } else if (p.mode === 'bike') {
+      const bp = Object.assign(pop(p, 'bp', fig), {
+        x: p.x, y: p.y, z: p.z, h: p.h, dist: p.dist, v: Math.abs(p.speed), lean: clamp(-p.steer * 0.4, -0.25, 0.25),
+        bc: p.colLin, soort: 'oma', nr: p.nr, fig, c1, c2, c3,
+      });
+      biker(bp, bp.dist, bp.h, bp.lean);
+    } else if (p.mode === 'walk') {
+      const hp = Object.assign(pop(p, 'hp', fig), { x: p.x, y: p.y, z: p.z, h: p.h, fig, c1, c2, c3 });
+      human(hp, p.x, p.y, p.z, p.h, p.ph, 0, Math.abs(p.speed));
     }
   }
 

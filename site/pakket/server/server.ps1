@@ -1,5 +1,5 @@
 # Klein servertje voor Nieuwegein: geeft de bestanden uit de map spel door aan je eigen browser.
-# Alleen deze computer kan erbij (127.0.0.1). Er gaat niets naar internet. Alleen onderdelen van Windows zelf.
+# Alleen deze computer kan erbij (127.0.0.1). Dit servertje stuurt zelf niets naar internet (wat het spel doet staat in LEES MIJ.txt). Alleen onderdelen van Windows zelf.
 # Alleen gewone ASCII-tekens in dit bestand: Windows PowerShell 5.1 leest het anders verkeerd.
 param([switch]$GeenBrowser)
 $ErrorActionPreference = 'Stop'

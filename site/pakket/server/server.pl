@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 # Klein servertje voor Nieuwegein: geeft de bestanden uit de map spel door aan je eigen browser.
-# Alleen deze computer kan erbij (127.0.0.1). Er gaat niets naar internet. Alleen onderdelen die bij Perl zelf horen.
+# Alleen deze computer kan erbij (127.0.0.1). Dit servertje stuurt zelf niets naar internet (wat het spel doet staat in LEES MIJ.txt). Alleen onderdelen die bij Perl zelf horen.
 use strict; use warnings; use IO::Socket::INET; use File::Basename qw(dirname); use File::Spec; use Cwd qw(abs_path);
 $| = 1; $SIG{PIPE} = 'IGNORE';
 my $wortel = abs_path(File::Spec->catdir(dirname(abs_path($0)), '..', 'spel')); my $start = 1;

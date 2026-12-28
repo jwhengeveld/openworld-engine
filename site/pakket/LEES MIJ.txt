@@ -11,8 +11,20 @@ STARTEN
 3. Er gaat een klein venster open en daarna je browser, met het spel.
    Laat het kleine venster open zolang je speelt. Sluit het om te stoppen.
 
-Het spel draait op je eigen computer. Er is geen internet nodig en er gaat
-niets naar buiten. Je voortgang staat in je browser.
+Het spel draait op je eigen computer en je voortgang staat in je browser.
+
+INTERNET
+Zonder internet werkt alles, behalve samen spelen en de stand Nu met de
+echte dienstregeling en het echte weer.
+
+Samen spelen staat uit tot je het zelf aanzet (in het menu, Samen spelen).
+Dan zien andere spelers je figuur en je naam. Je computer verbindt via
+openbare servers rechtstreeks met die van hen, en zij kunnen daarbij je
+IP-adres zien. Weer uitzetten kan op dezelfde plek.
+
+De stand Nu staat de eerste keer AAN. Het spel haalt dan meteen bij het
+starten de gegevens op bij nieuwegein.jwh.app. Wil je dat niet, kies dan bij
+Tijd en seizoen een seizoen in plaats van Nu. Dat wordt onthouden.
 
 ALS JE COMPUTER WAARSCHUWT
 Het bestand komt van internet en is niet ondertekend. Daarom vraagt je
@@ -46,7 +58,15 @@ ENGLISH
 3. A small window opens, and then your browser with the game. Keep the small
    window open while you play. Close it to stop.
 
-The game runs on your own computer, without internet. The game is in Dutch.
+The game runs on your own computer. The game is in Dutch.
+Everything works without internet, except playing together and the "Nu" (now)
+setting with the real timetable and weather.
+Playing together is off until you switch it on yourself (menu, Samen spelen).
+Other players then see your character and name. Your computer connects
+directly to theirs through public servers, and they can see your IP address.
+The "Nu" setting is ON the first time: the game fetches its data from
+nieuwegein.jwh.app as soon as it starts. To stop this, pick a season instead
+of Nu under Tijd en seizoen. Your choice is remembered.
 Does your computer show a warning? The file comes from the internet and is
 not signed.
 Windows  Choose More info and then Run anyway, or choose Run.

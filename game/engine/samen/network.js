@@ -8,6 +8,42 @@ export const MAX_PLAYERS_PER_ROOM = 20;
 const SEND_INTERVAL_MS = 66; // ~15 updates per seconde
 const NAME_KEY = sleutel('mp-name');
 const COLOR_KEY = sleutel('mp-color');
+const AAN_KEY = sleutel('mp-aan');
+
+// samen spelen staat uit tot de speler het zelf aanzet; aan of uit blijft bewaard (zonder opslag: tot herladen)
+let aanNu = null;
+export function samenAan() {
+  if (aanNu === null) { try { aanNu = localStorage.getItem(AAN_KEY) === '1'; } catch { aanNu = false; } }
+  return aanNu;
+}
+export function zetSamen(aan) {
+  aanNu = !!aan;
+  try { localStorage.setItem(AAN_KEY, aan ? '1' : '0'); } catch {}
+}
+
+// Namen zijn zichtbaar voor vreemden: kort, alleen letters, cijfers en een paar leestekens, geen adressen en geen grove woorden.
+// 'deel' telt overal in de naam, 'woord' alleen als los woord (anders valt een gewone naam als Lulof of Hoeree ook weg)
+const GROF = {
+  deel: ['kanker', 'kkr', 'tering', 'tyfus', 'neuk', 'klootzak', 'kutwijf', 'mongool', 'flikker', 'nazi', 'hitler', 'porno', 'penis', 'vagina', 'fuck', 'shit', 'bitch', 'cunt', 'nigger', 'nigga', 'faggot', 'whore', 'pussy', 'rapist'],
+  woord: ['kut', 'lul', 'hoer', 'slet', 'tiet', 'tieten', 'pik', 'sex', 'seks', 'porn', 'ass', 'cock', 'slut', 'fag', 'kys'],
+};
+const ADRES = /@|:\/\/|www\.|\.\s*(nl|be|com|net|org|eu|de|io|gg|me|tv|app|xyz|ly)(?![a-z])|\d(?:[\s._-]*\d){5}/i;
+const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't' };
+
+export function schoonNaam(naam) {
+  const neutraal = STAD.inwoner || 'Speler';
+  if (typeof naam !== 'string') return neutraal;
+  const ruw = naam.slice(0, 64).normalize('NFKC');
+  const kort = ruw.replace(/[^\p{L}\p{N} .'_!-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16).trim();
+  const plat = kort.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[013457]/g, c => LEET[c]);
+  const woorden = plat.split(/[^\p{L}]+/u), aaneen = woorden.join('');
+  if (!kort || ADRES.test(ruw) || GROF.deel.some(w => aaneen.includes(w)) || GROF.woord.some(w => aaneen === w || woorden.includes(w))) return neutraal;
+  return kort;
+}
+
+// per medespeler hoeveel berichten: [per seconde, uitschieter]; een houding komt normaal 15 keer per seconde
+const TEMPO = { pose: [30, 45], meta: [2, 8], honk: [.7, 3] };
+const MAX_META = 800; // tekens; een gewoon bericht is er zo'n 250
 
 export const MODE_CODES = { walk: 0, car: 1, bike: 2, tram: 3, drone: 4, boat: 5, plane: 6 };
 export const CODE_MODES = ['walk', 'car', 'bike', 'tram', 'drone', 'boat', 'plane'];
@@ -17,7 +53,7 @@ const DEFAULT_COLORS = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '
 export function loadPlayerName() {
   try {
     const saved = leesOud('mp-name', 'nieuwegein-mp-name')?.trim();
-    if (saved) return saved.slice(0, 16);
+    if (saved) return schoonNaam(saved);
   } catch {}
   const gen = `${STAD.inwoner || 'Speler'}-${Math.floor(100 + Math.random() * 900)}`;
   savePlayerName(gen);
@@ -25,7 +61,7 @@ export function loadPlayerName() {
 }
 
 export function savePlayerName(name) {
-  const clean = String(name || '').trim().slice(0, 16) || STAD.inwoner || 'Speler';
+  const clean = schoonNaam(String(name || ''));
   try { localStorage.setItem(NAME_KEY, clean); } catch {}
   return clean;
 }
@@ -71,6 +107,7 @@ export class NetworkManager {
       fig: 'ma06',
       ...myMeta,
     };
+    this.myMeta.name = schoonNaam(this.myMeta.name);
     this.callbacks = callbacks;
     this.sendPoseFn = null;
     this.sendMetaFn = null;
@@ -78,13 +115,15 @@ export class NetworkManager {
     this.lastSendTime = 0;
     this._unsubs = [];
     this._epoch = 0;
+    this._tellers = new Map();
   }
 
   /**
-   * Start automatisch in een privé-kamer (via ?room=CODE) of zoekt
-   * de eerste publieke kamer (nieuwegein-1 t/m nieuwegein-15) met plek.
+   * Verbindt alleen als de speler samen spelen eerder zelf heeft aangezet: dan in de privé-kamer van ?room=CODE, anders
+   * in de eerste publieke kamer (nieuwegein-1 t/m nieuwegein-15) met plek.
    */
   async connectAuto() {
+    if (!samenAan()) { this.notifyRoomState(); return ''; }
     const params = new URLSearchParams(window.location.search);
     const urlRoom = cleanRoomCode(params.get('room'));
     if (urlRoom) {
@@ -98,6 +137,7 @@ export class NetworkManager {
    * Zoekt automatisch een publieke kamer met minder dan MAX_PLAYERS_PER_ROOM spelers.
    */
   async joinPublicRoom() {
+    zetSamen(true);
     const myEpoch = ++this._epoch;
     this.connecting = true;
     this.notifyRoomState();
@@ -130,6 +170,7 @@ export class NetworkManager {
   async joinPrivateRoom(code) {
     const cleanCode = cleanRoomCode(code);
     if (!cleanCode) throw new Error('Ongeldige kamercode');
+    zetSamen(true);
 
     try {
       const url = new URL(window.location.href);
@@ -202,16 +243,21 @@ export class NetworkManager {
     this.connecting = false;
     this._unsubs = [];
 
-    const [sendPose, getPose] = room.makeAction('pose');
-    const [sendMeta, getMeta] = room.makeAction('meta');
-    const [sendHonk, getHonk] = room.makeAction('honk');
+    // elke soort is een voorwerp met send, onMessage en onReceive; onReceive weigert te grote berichten al bij binnenkomst
+    const actie = (soort, maxBytes) => {
+      const a = room.makeAction(soort);
+      a.onReceive?.(info => info.byteLength <= maxBytes);
+      return a;
+    };
+    const pose = actie('pose', 200), meta = actie('meta', MAX_META * 2), honk = actie('honk', 16);
+    const stuur = a => (data, to) => a.send(data, to ? { target: to } : undefined).catch(() => {});
 
-    this.sendPoseFn = sendPose;
-    this.sendMetaFn = sendMeta;
-    this.sendHonkFn = sendHonk;
+    this.sendPoseFn = stuur(pose);
+    this.sendMetaFn = stuur(meta);
+    this.sendHonkFn = stuur(honk);
 
     // 1. Nieuwe speler komt binnen -> stuur direct eigen naam, modus & autokleur
-    // (Trystero 0.27 geeft context object { peerId } of string peerId)
+    // (Trystero geeft een context-object { peerId } of een string peerId)
     const pid = ctx => (typeof ctx === 'string' ? ctx : ctx?.peerId || ctx?.id || '');
 
     const uJoin = room.onPeerJoin?.(ctx => {
@@ -225,7 +271,7 @@ export class NetworkManager {
     // 2. Speler verlaat de game -> verwijder uit 3D-wereld
     const uLeave = room.onPeerLeave?.(ctx => {
       const id = pid(ctx);
-      if (id) this.callbacks.onPeerLeave?.(id);
+      if (id) { this.callbacks.onPeerLeave?.(id); this._tellers.delete(id); }
       this.notifyRoomState();
     });
 
@@ -235,30 +281,38 @@ export class NetworkManager {
 
     for (const u of [uJoin, uLeave, uErr]) if (typeof u === 'function') this._unsubs.push(u);
 
-    // 3. Ontvang metadata van andere spelers
-    getMeta?.((meta, peerId) => {
-      const id = pid(peerId);
-      if (!id || !meta) return;
-      this.callbacks.onPeerJoin?.(id, meta);
-    });
-
-    // 4. Ontvang 15Hz positie-updates: [x, y, z, h, speed, steer, modeCode]
-    getPose?.((pose, peerId) => {
-      const id = pid(peerId);
-      if (!id || !Array.isArray(pose) || pose.length < 4) return;
-      this.callbacks.onPeerPose?.(id, pose);
-    });
-
-    // 5. Ontvang claxon
-    getHonk?.((_, peerId) => {
-      const id = pid(peerId);
-      if (!id) return;
-      this.callbacks.onPeerHonk?.(id);
-    });
+    // 3. metadata van anderen, 4. houding op 15 Hz [x, y, z, h, speed, steer, modeCode], 5. claxon
+    meta.onMessage((data, ctx) => this.ontvang('meta', data, pid(ctx)));
+    pose.onMessage((data, ctx) => this.ontvang('pose', data, pid(ctx)));
+    honk.onMessage((_, ctx) => this.ontvang('honk', 1, pid(ctx)));
 
     // Stuur eigen metadata naar iedereen die al in de kamer zit
     try { this.sendMetaFn?.(this.myMeta); } catch {}
     this.notifyRoomState();
+  }
+
+  /** elk bericht van een ander komt hier binnen: te vaak, te groot of de verkeerde vorm valt weg; de inhoud toetst remote.js */
+  ontvang(soort, data, id, nu = performance.now()) {
+    if (typeof id !== 'string' || !id || !Object.hasOwn(TEMPO, soort)) return false;
+    let t = this._tellers.get(id);
+    if (!t) { if (this._tellers.size >= 100) this._tellers.clear(); this._tellers.set(id, t = {}); }
+    const [per, max] = TEMPO[soort], q = t[soort] ||= { n: max, t: nu };
+    q.n = Math.min(max, q.n + (nu - q.t) / 1000 * per); q.t = nu;
+    if (q.n < 1) return false;
+    q.n--;
+    try {
+      if (soort === 'pose') {
+        if (!Array.isArray(data) || data.length < 4 || data.length > 7) return false;
+        this.callbacks.onPeerPose?.(id, data);
+      } else if (soort === 'meta') {
+        if (!data || typeof data !== 'object' || Array.isArray(data) || JSON.stringify(data).length > MAX_META) return false;
+        this.callbacks.onPeerJoin?.(id, data);
+      } else this.callbacks.onPeerHonk?.(id);
+    } catch (err) {
+      console.warn('[MP] bericht overgeslagen:', err?.message || err);
+      return false;
+    }
+    return true;
   }
 
   /**
@@ -289,8 +343,8 @@ export class NetworkManager {
   }
 
   updateMyMeta(patch = {}) {
+    if (patch.name !== undefined) patch = { ...patch, name: savePlayerName(patch.name) };
     this.myMeta = { ...this.myMeta, ...patch };
-    if (patch.name) savePlayerName(patch.name);
     if (this.sendMetaFn && this.connected) {
       try { this.sendMetaFn(this.myMeta); } catch {}
     }
@@ -317,6 +371,7 @@ export class NetworkManager {
   _leaveRoomOnly() {
     for (const u of this._unsubs) { try { u(); } catch {} }
     this._unsubs = [];
+    this._tellers.clear();
     this.sendPoseFn = null;
     this.sendMetaFn = null;
     this.sendHonkFn = null;
@@ -327,6 +382,7 @@ export class NetworkManager {
   }
 
   disconnect() {
+    zetSamen(false);
     this._epoch++;
     this._leaveRoomOnly();
     this.connected = false;

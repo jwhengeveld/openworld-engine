@@ -1,5 +1,5 @@
 // Alles op het scherm: straatnaambord, kaart, opdrachten, menu.
-import { uitlegToets } from '../engine/kern/toetsen.js'; import { toetsenMenu } from './toetsenmenu.js'; import { STAD, STAD_ID, wijkvak } from '../engine/kern/stad.js'; import { ENGINE_INFO, laadEngineInfo, checkEngineUpdate, checkCityUpdate, applyEngineUpdate, installCityPack, applyCityUpdate, removeCityPack, listAvailableCities } from '../engine/kern/updates.js'; import { installeerModusPakket, alleExtraModi, verwijderModus, zetModiVervers } from '../engine/kern/modi.js'; import { ui } from '../engine/kern/melding.js'; import { KLUS, EGGS } from './klus.js'; import { Vector3 } from 'three'; import { G, GEB, rand, KN, KM, kaart, tegelOp, muren, taak, ground, cls, clamp, lerp } from '../engine/kern/core.js'; import { pl, place, nearThing, toggleDrone, leave, HANDLING_PRESETS, handling, setHandling, applyHandlingPreset } from '../engine/speler/player.js'; import { net, nearSegs, streetAt } from '../engine/wereld/net.js'; import { S, reset, fmt } from '../engine/kern/voortgang.js'; import { PLACES, game, goTo, setWay, startJob, startRace, stopJob } from './game.js'; import { moving, bubbles } from '../engine/leven/actors.js'; import { trams, tramHud, NR } from '../engine/ov/tram.js'; import { input } from '../engine/kern/input.js'; import { setVol, sfx } from '../engine/geluid/audio.js'; import { W, setWeather, season } from '../engine/beeld/sky.js'; import { live, liveTekst, weerTekst } from '../engine/kern/live.js'; import { shops } from '../engine/wereld/shops.js'; import { WK } from '../engine/bouw/logo.js'; import { politieAutos, wegblokkades, politieHud, heli, heatUp, resetPolitie, zoek as gezocht, zoektNog } from './actie/politie.js'; import { streetRaces, activeRace, startStreetRace, stopStreetRace } from './race/race.js'; import { sloopStats } from '../engine/effect/sloop.js'; import { spuitPlek, activeTaxi, startTaxi, startVuurwerk, volgendeLook } from './stadextra.js'; import { MISSIES, triggerMissie, stopMissie, activeMissie } from './missies.js'; 
+import { zetSamen } from '../engine/samen/network.js'; import { uitlegToets } from '../engine/kern/toetsen.js'; import { toetsenMenu } from './toetsenmenu.js'; import { STAD, STAD_ID, wijkvak } from '../engine/kern/stad.js'; import { ENGINE_INFO, laadEngineInfo, checkEngineUpdate, checkCityUpdate, applyEngineUpdate, installCityPack, applyCityUpdate, removeCityPack, listAvailableCities } from '../engine/kern/updates.js'; import { installeerModusPakket, alleExtraModi, verwijderModus, zetModiVervers } from '../engine/kern/modi.js'; import { ui } from '../engine/kern/melding.js'; import { KLUS, EGGS } from './klus.js'; import { Vector3 } from 'three'; import { G, GEB, rand, KN, KM, kaart, tegelOp, muren, taak, ground, cls, clamp, lerp } from '../engine/kern/core.js'; import { pl, place, nearThing, toggleDrone, leave, HANDLING_PRESETS, handling, setHandling, applyHandlingPreset } from '../engine/speler/player.js'; import { net, nearSegs, streetAt } from '../engine/wereld/net.js'; import { S, reset, fmt } from '../engine/kern/voortgang.js'; import { PLACES, game, goTo, setWay, startJob, startRace, stopJob } from './game.js'; import { moving, bubbles } from '../engine/leven/actors.js'; import { trams, tramHud, NR } from '../engine/ov/tram.js'; import { input } from '../engine/kern/input.js'; import { setVol, sfx } from '../engine/geluid/audio.js'; import { W, setWeather, season } from '../engine/beeld/sky.js'; import { live, liveTekst, weerTekst } from '../engine/kern/live.js'; import { shops } from '../engine/wereld/shops.js'; import { WK } from '../engine/bouw/logo.js'; import { politieAutos, wegblokkades, politieHud, heli, heatUp, resetPolitie, zoek as gezocht, zoektNog } from './actie/politie.js'; import { streetRaces, activeRace, startStreetRace, stopStreetRace } from './race/race.js'; import { sloopStats } from '../engine/effect/sloop.js'; import { spuitPlek, activeTaxi, startTaxi, startVuurwerk, volgendeLook } from './stadextra.js'; import { MISSIES, triggerMissie, stopMissie, activeMissie } from './missies.js'; 
 import { tempo, ovBalk, vlucht, keuzeLijst } from '../engine/scherm/hud.js'; import { spelTegel } from '../engine/scherm/start.js'; const $ = i => document.getElementById(i), el = (t, p = {}, ...c) => { const e = Object.assign(document.createElement(t), p); e.append(...c); return e; }; let ct, map, open = false;
 const show = (e, v) => { if (e.hidden === v) e.hidden = !v; }, set = (e, t) => { if (e._t !== t) { e._t = t; e.textContent = t; } };
 Object.defineProperties(ui, Object.getOwnPropertyDescriptors({
@@ -161,9 +161,10 @@ export function initUI(onQ, W0) { tikGeluid(); halten = W0?.haltes || []; const 
     mpPill.classList.toggle('on', info.connected && !info.isPrivate);
     mpPill.classList.toggle('priv', info.connected && info.isPrivate);
     mpPill.classList.toggle('wait', !!info.connecting);
-    mpPill.lastElementChild.textContent = `${info.count} spelers`; mpPill.hidden = !info.connected || info.count < 2;
+    const genodigd = !info.connected && !info.connecting && new URLSearchParams(location.search).has('room'); /* uitnodigingslink terwijl samen spelen uit staat: laat zien waar het aan kan */
+    mpPill.lastElementChild.textContent = genodigd ? 'Uitnodiging' : `${info.count} spelers`; mpPill.hidden = !genodigd && (!info.connected || info.count < 2);
     if (mpStatus) mpStatus.textContent = info.connecting ? 'Zoeken naar kamer met plek…' : !info.connected ? 'Je speelt alleen' : info.isPrivate ? `Privékamer ${info.name}, ${info.count} van ${info.max} spelers` : `Open kamer, ${info.count} van ${info.max} spelers`;
-    if (mpTog) mpTog.textContent = info.connected || info.connecting ? 'Verbinding uit' : 'Opnieuw verbinden';
+    if (mpTog) mpTog.textContent = info.connected || info.connecting ? 'Verbinding uit' : 'Samen spelen aanzetten';
   };
   G.updateMpUI = syncMp;
   G.toggleMp = force => {
@@ -179,7 +180,7 @@ export function initUI(onQ, W0) { tikGeluid(); halten = W0?.haltes || []; const 
     mpPill.onclick = () => G.toggleMp();
     $('mp-close').onclick = () => G.toggleMp(false);
     mpName.onkeydown = e => e.stopPropagation();
-    mpName.onchange = () => { G.mpApi?.setName(mpName.value); ui.toast(`Naam opgeslagen: ${mpName.value.trim().slice(0, 16) || 'Geiner'}`); };
+    mpName.onchange = () => { if (!G.mpApi) return; G.mpApi.setName(mpName.value); mpName.value = G.mpApi.getName(); /* laat zien wat anderen te zien krijgen */ ui.toast(`Naam opgeslagen: ${mpName.value}`); };
     mpCode.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') $('mp-join').click(); };
     $('mp-invite').onclick = async () => {
       if (!G.mpApi) return;
@@ -194,7 +195,7 @@ export function initUI(onQ, W0) { tikGeluid(); halten = W0?.haltes || []; const 
       ui.toast(`Je bent in kamer ${joined}`);
     };
     $('mp-pub').onclick = async () => { if (!G.mpApi) return; const r = await G.mpApi.joinPublic(); ui.toast('Je bent in de open kamer'); };
-    mpTog.onclick = () => { G.mpApi?.toggleConnect(); };
+    mpTog.onclick = () => { const i = G.mpApi?.getInfo(); if (i && !i.connected && !i.connecting) zetSamen(true); /* de speler kiest er zelf voor, dat wordt onthouden */ G.mpApi?.toggleConnect(); };
     if (G.mpApi?.getInfo) syncMp(G.mpApi.getInfo());
   }
   // Desktop-app integratie (versie, auto-updates, afsluiten)
@@ -302,7 +303,7 @@ export function initUI(onQ, W0) { tikGeluid(); halten = W0?.haltes || []; const 
     G.verversModi = both;
     zetModiVervers(both);
   }
-  laadEngineInfo().then(info => { if (uVer) uVer.textContent = `${info.naam || 'Open City Engine'} v${info.versie} · Stad: ${STAD.naam} v${STAD.versie || '1.0.0'}`; });
+  laadEngineInfo().then(info => { if (uVer) uVer.textContent = `${info.naam || 'Openworld Engine'} v${info.versie} · Stad: ${STAD.naam} v${STAD.versie || '1.0.0'}`; });
   const toonApply = (label, fn) => {
     if (!uApply) return;
     uApply.textContent = label;
