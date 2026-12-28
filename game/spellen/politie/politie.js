@@ -136,11 +136,13 @@ function updateStars() {
 
 /** verhoog politie-heat (0..5) */
 export function heatUp(k, why = '') {
+  why = why && why[0].toUpperCase() + why.slice(1);
   if (!isPolitieEnabled() || inside.on) return;
   const o = Math.ceil(heat);
   heat = clamp(heat + k, 0, MAX_HEAT);
   coolT = Math.max(coolT, 10);
   escape = 0;
+  zoek.t = Math.min(zoek.t, -11); // er is gebeld: de meldkamer weet even precies waar je bent
   const n = Math.ceil(heat);
   if (n > (S.maxHeat || 0)) { S.maxHeat = n; save(); }
   updateStars();
@@ -148,7 +150,7 @@ export function heatUp(k, why = '') {
   if (n > o && G.time - lastHeatToast > 1.8) {
     lastHeatToast = G.time;
     const msg = MSG_START[n - 1] || '';
-    ui.toast(why ? `${why} — ${msg}` : msg, 'pol');
+    ui.toast(why ? `${why.replace(/[.!]?$/, '.')} ${msg}` : msg, 'pol');
     G.nieuws?.(n >= 5 ? `BREKEND: 5-sterren klopjacht in ${STAD.naam}! Alle eenheden uitgerukt.` : n === 3 ? `Politiehelikopter cirkelt nu boven ${STAD.naam}!` : n === 4 ? 'Politie plaatst wegblokkades na wilde achtervolging!' : why || msg);
     if (n >= 2 && lastStar < 2) sfx.checkpoint?.();
   } else if (why && n >= 1 && G.time - lastHeatToast > 6) {
@@ -168,7 +170,7 @@ const ziet = (x, y, z, ver) => Math.hypot(x - pl.x, z - pl.z) < ver && rayWalls(
 function kijkUit(dt) {
   const wie = politieAutos.filter(c => c.chase && !c.driven), n = wie.length + (heli.active ? 1 : 0), was = zoektNog(); zoek.t += dt;
   if (n && !inside.on) { const i = kijkBeurt++ % n, c = wie[i]; if (c ? ziet(c.x, c.y + 1.4, c.z, 100) : ziet(heli.x, heli.y, heli.z, 46)) zoek.t = 0; }
-  if (zoek.t < .5) { zoek.x = pl.x; zoek.z = pl.z; } zoek.r = clamp(22 + zoek.t * 9, 22, 170);
+  if (zoek.t < .5) { zoek.x = pl.x; zoek.z = pl.z; } zoek.r = clamp(22 + zoek.t * 7, 22, 150);
   if (zoektNog() !== was) { $('stars')?.classList.toggle('zoekt', !was); ui.toast(was ? 'Ze hebben je weer gezien' : 'Ze zijn je kwijt. Blijf uit de cirkel op de kaart', 'polzoek'); }
 }
 /** kies een voertuigtype voor een nieuwe politie-eenheid (80% opvallend OOV, 20% onopvallend VROS) */
