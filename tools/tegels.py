@@ -7,12 +7,18 @@ from rasters import *; import pickle,gzip,json,sys
 from multiprocessing import Pool
 def vlak16(a):
     """i16-kolommen -> verschil, laag en hoog bytevlak"""
-    a=np.asarray(a); a=a.reshape(len(a),-1).astype('<i2').view('<u2'); d=np.diff(a,axis=0,prepend=np.zeros((1,a.shape[1]),'<u2')).astype('<u2'); z=((d<<1)^np.where(d&0x8000,0xffff,0).astype('<u2')).astype('<u2'); return b''.join((z[:,i]&255).astype('u1').tobytes()+(z[:,i]>>8).astype('u1').tobytes() for i in range(a.shape[1]))
+    a=np.asarray(a)
+    if not a.size: return b''
+    a=a.reshape(len(a),-1).astype('<i2').view('<u2'); d=np.diff(a,axis=0,prepend=np.zeros((1,a.shape[1]),'<u2')).astype('<u2'); z=((d<<1)^np.where(d&0x8000,0xffff,0).astype('<u2')).astype('<u2'); return b''.join((z[:,i]&255).astype('u1').tobytes()+(z[:,i]>>8).astype('u1').tobytes() for i in range(a.shape[1]))
 def vlak24(a):
     """grotere getallen (cm over het hele gebied) -> verschil in drie bytevlakken"""
-    a=np.asarray(a,np.int64); a=a.reshape(len(a),-1); d=np.diff(a,axis=0,prepend=np.zeros((1,a.shape[1]),np.int64)); z=(d<<1)^(d>>63); return b''.join(((z[:,i]>>s)&255).astype('u1').tobytes() for i in range(a.shape[1]) for s in(0,8,16))
+    a=np.asarray(a,np.int64)
+    if not a.size: return b''
+    a=a.reshape(len(a),-1); d=np.diff(a,axis=0,prepend=np.zeros((1,a.shape[1]),np.int64)); z=(d<<1)^(d>>63); return b''.join(((z[:,i]>>s)&255).astype('u1').tobytes() for i in range(a.shape[1]) for s in(0,8,16))
 def vlak8(a):
-    a=np.asarray(a); a=a.reshape(len(a),-1).astype('u1'); d=np.diff(a,axis=0,prepend=np.zeros((1,a.shape[1]),'u1')).astype('u1'); return b''.join(d[:,i].tobytes() for i in range(a.shape[1]))
+    a=np.asarray(a)
+    if not a.size: return b''
+    a=a.reshape(len(a),-1).astype('u1'); d=np.diff(a,axis=0,prepend=np.zeros((1,a.shape[1]),'u1')).astype('u1'); return b''.join(d[:,i].tobytes() for i in range(a.shape[1]))
 def rij(ix):
     """indexen als afstand tot het hoogste tot dan toe gebruikte punt"""
     ix=ix.astype(np.int64); h=np.maximum.accumulate(np.r_[-1,ix[:-1]])+1; c=h-ix; assert c.min()>=0; return b''.join(((c>>s)&255).astype('u1').tobytes() for s in(0,8,16))
@@ -66,13 +72,18 @@ if __name__=='__main__':
     f=np.asarray(CL_); tp=np.asarray(TOP_); m=np.where(tp>0,tp,f); k=m.reshape(NY//4,4,NX//4,4); pri=np.zeros(32,'u1'); pri[[1,2,3,4,17,18,19]]=[9,8,7,7,6,5,9]; b=k[:,1,:,1].copy()
     for i in range(4):
         for j in range(4): c=k[:,i,:,j]; w=pri[c]>pri[b]; b[w]=c[w]
+    if not os.path.exists(GRENS_PAD):   # de stad loopt tot de rand van de kaart: daarbuiten herhaalt het spel de buitenste strook, dus die moet gras zijn (anders lopen wegen en water als strepen tot de horizon)
+        for s in(np.s_[0,:],np.s_[-1,:],np.s_[:,0],np.s_[:,-1]): b[s]=CLS['grass']
     te=np.asarray(terr).reshape(NY//20,20,NX//20,20); wa=(f==17).reshape(NY//20,20,NX//20,20); g=np.where(wa.mean((1,3))>.02,te.min((1,3))-1.6,te.mean((1,3)))
+    if not os.path.exists(GRENS_PAD):   # zelfde reden: buiten de kaart loopt het land vlak door, zonder geulen en dijken tot de horizon
+        r_=np.r_[g[0],g[-1],g[:,0],g[:,-1]]; w_=wa.mean((1,3)); d_=np.r_[w_[0],w_[-1],w_[:,0],w_[:,-1]]<=.02; m_=float(np.median(r_[d_] if d_.any() else r_))
+        for s in(np.s_[0,:],np.s_[-1,:],np.s_[:,0],np.s_[:,-1]): g[s]=m_
     lus=lambda g:[[round(x),round(-y)] for x,y in shapely.get_coordinates(max(shapely.get_parts(g),key=lambda q:q.area).exterior)[:-1]]
     p=Pak(venster=[X0,-Y1,X1-X0,Y1-Y0],tegel=CH,tegels=[list(k) for k in ks],grens=lus(GRENS),speel=lus(SPEEL)); p.add('kaart',b.tobytes(),NX//4); p.add('hoogte',vlak16(np.round(g*100).reshape(-1,1)),NX//20)
     x_,y_=np.meshgrid(np.arange(X0+12.5,X1,25),np.arange(Y1-12.5,Y0,-25)); q=shapely.points(x_,y_); d_=shapely.distance(SPEEL.boundary,q)*np.where(shapely.contains(SPEEL,q),1,-1); p.add('rand',vlak16(np.round(d_).reshape(-1,1)),d_.shape[1])   # meters tot de rand van het speelgebied, binnen is plus
     t=snoei(U_['bomen'],gevel); G_=groep(t,t['p'][:,0]/20.,t['p'][:,1]/20.); L=[]; n=0; o=[]
     for k in sorted(G_): L.append([*k,n,len(G_[k])]); n+=len(G_[k]); o.append(G_[k])
-    t=np.concatenate(o); assert np.abs(t['p'][:,:2]).max()*.4<32767; p.add('boom',vlak16(np.column_stack([np.round(t['p'][:,:2]*.4),t['p'][:,2]]))+vlak8(np.column_stack([t['h'],t['r'],t['k'],t['c']])),len(t)); p.h['bomen']=L   # 8 stappen per meter past net in 16 bits
+    t=np.concatenate(o or [t]); assert np.abs(t['p'][:,:2]).max(initial=0)*.4<32767; p.add('boom',vlak16(np.column_stack([np.round(t['p'][:,:2]*.4),t['p'][:,2]]))+vlak8(np.column_stack([t['h'],t['r'],t['k'],t['c']])),len(t)); p.h['bomen']=L   # 8 stappen per meter past net in 16 bits
     print('basis',gzw('basis.bin',p.bytes()))
     p=Pak(b=[]); vs=[]; xs=[]
     for k,m in sorted(GD['water'].items()): v=np.frombuffer(m[0],'<i2').reshape(-1,4)[:,:3]; ix=np.frombuffer(m[1],'<u4'); p.h['b'].append([*k,len(v),len(ix)]); vs.append(vlak16(v)); xs.append(rij(ix))
@@ -90,7 +101,7 @@ if __name__=='__main__':
     a=U_['geparkeerd'].astype(float); a=a[np.lexsort((np.floor(a[:,1]/60),np.floor(a[:,0]/60)))]; p=Pak(); p.add('auto',vlak24(np.round(a[:,:2]*100))+vlak16(np.column_stack([np.round(a[:,2]*100),np.round(((a[:,3]+math.pi)%(2*math.pi)-math.pi)/math.pi*32767)])),len(a)); gzw('parked.bin',p.bytes()); print('geparkeerd',len(U_['geparkeerd'])); 
     # --- wegennet en straatmeubilair
     E=W.pop('edges'); q=[np.array(e['p']).reshape(-1,3) for e in E]; P=np.concatenate(q); assert max(max(e['a'],e['b'],e['n']) for e in E)<65536; p=Pak(); p.add('weg',vlak16(np.array([[e['a'],e['b'],e['n'],len(x)] for e,x in zip(E,q)]).astype('<u2').view('<i2'))+vlak8(np.array([[e['k'],e['o']] for e in E])),len(E)); R_=np.concatenate([np.asarray(e.get('w',[2.5]*len(x)),float) for e,x in zip(E,q)]); p.add('punt',vlak24(np.round(P[:,:2]*100))+vlak16(np.round(P[:,2:]*100))+vlak8(np.clip(np.round(R_*50),0,255).astype('u1')[:,None]),len(P))
-    F=W.pop('items'); W['bordnamen']=nm=sorted({x[4] for x in F['naam']}); W['soorten']=list(F)
+    F={n:l for n,l in W.pop('items').items() if l}; W['bordnamen']=nm=sorted({x[4] for x in F.get('naam',[])}); W['soorten']=list(F)
     for n,l in F.items():
         a=np.array([x[:4] for x in l],float); o=np.lexsort((np.floor(a[:,1]/60),np.floor(a[:,0]/60))); a=a[o]; b=vlak24(np.round(a[:,:2]*100))+vlak16(np.column_stack([np.round(a[:,2]*100),np.round(((a[:,3]+math.pi)%(2*math.pi)-math.pi)/math.pi*32767)]))
         if n=='naam': b+=vlak16(np.array([nm.index(l[i][4]) for i in o]))

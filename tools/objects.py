@@ -48,7 +48,9 @@ put('bord','bord','plus_type',['verkeersbord']); put('fietsenrek','straatmeubila
 put('kast','kast','plus_type',None); put('mast','mast','plus_type',None); put('prullenbak','straatmeubilair','plus_type',['afvalbak'])
 I=pq.read_table(f'{D}/infrastructure.parquet').to_pylist()
 def osm(name,cl):
-    g=[to_local(shapely.from_wkb(x['geometry'])) for x in I if x['class'] in cl]; P=np.array([[q.centroid.x,q.centroid.y] for q in g]); P=P[binnen(P)]; F[name]=np.round(np.column_stack([P,zz(P),face(P,ind)]),2).tolist(); print(name,len(P),end=' ')
+    g=[to_local(shapely.from_wkb(x['geometry'])) for x in I if x['class'] in cl]; P=np.array([[q.centroid.x,q.centroid.y] for q in g]).reshape(-1,2); P=P[binnen(P)]
+    if not len(P): return
+    F[name]=np.round(np.column_stack([P,zz(P),face(P,ind)]),2).tolist(); print(name,len(P),end=' ')
 osm('prullenbak',['waste_basket']); osm('container',['recycling'])
 # straatnaamborden met echte namen
 p,g=bgt('openbareruimtelabel'); nm=[a.get('openbare_ruimte_naam') or a.get('tekst') or a.get('openbareruimtenaam') for a in p]; print('\nlabelvelden',sorted(p[0].keys())[:40] if p else ''); 
@@ -57,7 +59,7 @@ for s in S:
     l=to_local(shapely.from_wkb(s['geometry']))
     if binnen(l): seg.append((s,l))
 named=[(s['names']['primary'],l) for s,l in seg if s['subtype']=='road' and (s.get('names') or {}).get('primary')]; ntr=shapely.STRtree([l for _,l in named])
-p,g=bgt('bord'); k=[i for i,a in enumerate(p) if a.get('plus_type')=='straatnaambord']; P=coords(g[k]); a=face(P); zb=zz(P); F['naam']=[[round(float(q[0]),2),round(float(q[1]),2),round(float(z_),2),round(float(an),2),named[ntr.nearest(shapely.Point(*q))][0]] for q,z_,an in zip(P,zb,a)]
+p,g=bgt('bord'); k=[i for i,a in enumerate(p) if a.get('plus_type')=='straatnaambord']; P=coords(g[k]).reshape(-1,2); a=face(P); zb=zz(P); F['naam']=[] if not named else [[round(float(q[0]),2),round(float(q[1]),2),round(float(z_),2),round(float(an),2),named[ntr.nearest(shapely.Point(*q))][0]] for q,z_,an in zip(P,zb,a)]
 # --- hekken, muren, hagen
 W=[]
 def line(g,z,h,k):
@@ -103,7 +105,7 @@ for l,v,so in SR:
         if not VERH[r[0],o[0]] or len(H0.query(shapely.linestrings([a,b]),predicate='dwithin',distance=1.3)): continue
         z=[float(sample(land,[u[0]+k[0]*1.1],[u[1]+k[1]*1.1])[0])+.08 for u in(a,b)]; W.append((*(a+k*.02),z[0],*(b+k*.02),z[1],1.05,5))
 print('leuningen langs steile randen',len(W)-n0)
-W=np.array(W,'<f4'); print('hekwerk',np.bincount(W[:,7].astype(int))); UIT['hekken']=W; say('hekken')
+W=np.array(W,'<f4').reshape(-1,8); print('hekwerk',np.bincount(W[:,7].astype(int))); UIT['hekken']=W; say('hekken')
 # --- parkeervakken -> geparkeerde auto's
 p,g=bgt('wegdeel'); cars=[]
 for a,b in zip(p,g):
@@ -121,7 +123,7 @@ for a,b in zip(p,g):
             q=o+e1*t+e2*off
             if rng.random()<.62 and b.contains(shapely.Point(*q)):
                 h=np.arctan2(*(e1 if al else e2)[::-1])+(np.pi if rng.random()<.35 else 0)+rng.normal(0,.02); cars.append((*(q+rng.normal(0,.12,2)),float(sample(land,[q[0]],[q[1]])[0])-.08,h))
-cars=np.array(cars,'<f4'); print('geparkeerd',len(cars)); UIT['geparkeerd']=cars
+cars=np.array(cars,'<f4').reshape(-1,4); print('geparkeerd',len(cars)); UIT['geparkeerd']=cars
 # --- wegennet
 CLR={'primary':0,'secondary':1,'tertiary':2,'unclassified':3,'residential':4,'living_street':5,'service':6,'cycleway':7,'footway':8,'pedestrian':9,'path':10}
 nodes={}; edges=[]; names=[]
@@ -150,11 +152,15 @@ for s,l in seg:
         if (b-a)*L<.3: continue
         q=shapely.ops.substring(l,a*L,b*L); q=q.simplify(.15); c=shapely.get_coordinates(shapely.segmentize(q,6.0)); 
         if not binnen(c,-15).any(): continue
+        if not os.path.exists(GRENS_PAD):   # de stad loopt tot de rand van de kaart: wegen houden daar op, anders rijdt het verkeer het niets in
+            k=binnen(c,-4); w=max(np.split(np.arange(len(c)),np.nonzero(np.diff(k.astype(int)))[0]+1),key=lambda i:len(i)*k[i[0]]); c=c[w]
+            if not k[w[0]] or len(c)<2: continue
         r,cc=px(*c.T); d=deck[r,cc]; isb=[any(x[0]*L-1<=l.project(shapely.Point(*w_))<=x[1]*L+1 for x in br_rng) for w_ in c]; ist=[any(x[0]*L-1<=l.project(shapely.Point(*w_))<=x[1]*L+1 for x in tn_rng) for w_ in c]; z_=np.where((np.array(isb)|(tun[r,cc]>0))&~np.array(ist)&~np.isnan(d),d,land[r,cc])
         if one==-1: c=c[::-1]; z_=z_[::-1]
         edges.append(dict(a=nid(c[0]),b=nid(c[-1]),k=CLR[s['class']],o=1 if one else 0,n=names.index(n),p=np.round(np.column_stack([c,z_]),2).ravel().tolist()))
 print('wegen',len(edges),'knopen',len(nodes),'namen',len(names))
-RL=[l for l in (to_local(shapely.from_wkb(s['geometry'])) for s in S if s['subtype']=='rail' and s['class']=='light_rail')]
+from aanvullen import aanvullen; aanvullen(F,edges,names,px,land,bld,cls,deck,np.random.default_rng(11),face,ind)
+RL=[l for l in (to_local(shapely.from_wkb(s['geometry'])) for s in S if s['subtype']=='rail' and s['class'] in SPOOR)]
 def stuk(a,b,tol=12):
     """het spoor van a naar b (coordinaten van de uiteinden), zo nodig omgedraaid"""
     for l in RL:
@@ -165,6 +171,7 @@ def stuk(a,b,tol=12):
 SP=np.load(f'{D}/spoor.npy'); st_=cKDTree(SP[:,:2])
 def spoorz(c,vlak=False):
     """hoogte van het spoorbed; met vlak=True liggen de rails op overwegen gelijk met het wegdek"""
+    if not len(SP): return land[px(*c.T)]
     z=SP[st_.query(c)[1],2]
     if vlak:
         r,cc=px(*c.T); d=deck[r,cc]; b=(topc[r,cc]>0)&~np.isnan(d)&~((tun[r,cc]>0)&(cls[r,cc]==19)); k=np.where(b,topc[r,cc],cls[r,cc]); h=np.where(b,d,land[r,cc])+OFFS[k]; w=np.isin(k,[1,2,3,4,5,6,9,14,15])&(np.abs(h-z)<.45); z=np.where(w,h-.055,z)
@@ -179,11 +186,13 @@ def route(*st,start=None):
     """aaneengesloten rijlijn binnen het gebied, elke 5 m een punt met hoogte"""
     c=np.concatenate([x if isinstance(x,np.ndarray) else stuk(*x) for x in st]); c=c[np.r_[True,np.hypot(*np.diff(c,axis=0).T)>.05]]; c=shapely.get_coordinates(shapely.segmentize(shapely.LineString(c),5.0)); k=np.nonzero(binnen(c,-12))[0]; c=c[k[0]:k[-1]+1]
     return np.round(np.column_stack([c,spoorz(c)]),2)
-N0,NS,CZ,CN,MW,ZE,ZE2,IJ,IJ2=(1900,6721),(400,1988),(-324,-13),(-320,-11),(91,-234),(91,-2434),(99,-2436),(-3020,-1975),(-2530,-140)
-# de tram keert op het westelijke spoor van Nieuwegein-Zuid en wisselt daarna naar het oostelijke
-W1,W2,O1,JO=(151,-2200),(146,-2222),(169,-2140),(-320,-11)
-_e=stuk2(O1,JO); _k=int(np.argmin(np.hypot(_e[:,0]-MW[0],_e[:,1]-MW[1]))); KEER=[stuk2(ZE,W2),stuk2(W2,W1),stuk2(W1,O1),_e[:_k+1]]
-lijnen=[dict(n='20',r=[route((N0,CZ),(CZ,ZE)),route(*KEER,(MW,CN),(CN,NS),(NS,(1488,3226)))]),dict(n='21',r=[route((N0,CZ),(CZ,IJ)),route((IJ2,CN),(CN,NS),(NS,(1488,3226)))])]
+# de lijnen 20 en 21 zijn met de hand uit de losse stukken spoor gelegd (punten uit pijplijn.json); een stad zonder 'tram' krijgt wel de rails, maar er rijdt niets op
+lijnen=[]
+if TR:=PIJP.get('tram'):
+  N0,NS,CZ,CN,MW,ZE,IJ,IJ2,W1,W2,O1,UT=(tuple(TR[k]) for k in('NOORD','NS','CZ','CN','MW','ZE','IJ','IJ2','W1','W2','O1','UIT'))
+  # de tram keert op het westelijke spoor van Nieuwegein-Zuid en wisselt daarna naar het oostelijke
+  _e=stuk2(O1,CN); _k=int(np.argmin(np.hypot(_e[:,0]-MW[0],_e[:,1]-MW[1]))); KEER=[stuk2(ZE,W2),stuk2(W2,W1),stuk2(W1,O1),_e[:_k+1]]
+  lijnen=[dict(n='20',r=[route((N0,CZ),(CZ,ZE)),route(*KEER,(MW,CN),(CN,NS),(NS,UT))]),dict(n='21',r=[route((N0,CZ),(CZ,IJ)),route((IJ2,CN),(CN,NS),(NS,UT))])]
 for l in lijnen: print('lijn',l['n'],[(len(q),q[0,:2].round(),q[-1,:2].round()) for q in l['r']])
 HL=[tuple(h) for h in PIJP.get('tramHaltes',[])]
 # perrons langs elke rijrichting: [naam, begin, eind, kant (1 rechts, -1 links), binnenrand, buitenrand] in meters
@@ -196,7 +205,7 @@ def perrons(q):
             m=M[:,a[0]]; r_=[(ws[(i:=int(np.argmax(v)))],ws[i+(int(np.argmin(v[i:])) if not v[i:].all() else len(v)-i-1)]) for v in m.T if v[:14].any()]; w0,w1=map(float,np.median(np.array(r_),0)); mid=P[(a[0].start+a[0].stop)//2]; h=min(HL,key=lambda h:np.hypot(h[1]-mid[0],h[2]-mid[1])) if HL else ('Halte',mid[0],mid[1]); o.append([h[0],int(a[0].start),int(a[0].stop),kant,w0,w1,round(float(np.hypot(h[1]-mid[0],h[2]-mid[1])))])
     return sorted(o,key=lambda x:x[1])
 # het spoor langs elk perron precies op instapafstand leggen (de hartlijnen in de bron liggen er tot een meter naast)
-INSTAP=1.52; oud=[]; ver=[]
+INSTAP=1.52; oud=[np.zeros((0,2))]; ver=[np.zeros((0,2))]
 for l in lijnen:
     for q in l['r']:
         c0=q[:,:2].copy()
@@ -213,13 +222,13 @@ rails=[]; m=shapely.line_merge(shapely.union_all([l for l in RL]))
 for l in sorted(shapely.get_parts(m),key=lambda q:-q.length):
     c=shapely.get_coordinates(shapely.segmentize(l,5.0)); k=binnen(c); w=np.split(np.arange(len(c)),np.nonzero(np.diff(k.astype(int)))[0]+1)
     for i in w:
-        if k[i[0]] and len(i)>2: q=c[i]; dd,ii=ot.query(q); z_=spoorz(q,True); q=q+np.where(dd<1.5,1,0)[:,None]*ov[ii]; rails.append(np.round(np.column_stack([q,z_]),2).ravel().tolist())
+        if k[i[0]] and len(i)>2: q=c[i]; dd,ii=ot.query(q); z_=spoorz(q,True); q=q+np.where(dd<1.5,1,0)[:,None]*ov[ii] if len(ov) else q; rails.append(np.round(np.column_stack([q,z_]),2).ravel().tolist())
 print('spoor',len(rails),[len(x)//3 for x in rails][:20])
 # --- vaarroutes: middellijnen van de grote wateren
-WL=pq.read_table(f'{D}/water.parquet').to_pylist(); wr=collections.defaultdict(list); ed=ndi.distance_transform_edt(cls[::2,::2]==17); vaar=[]
+WL=pq.read_table(f'{D}/water.parquet').to_pylist(); wr=collections.defaultdict(list); ed=ndi.distance_transform_edt(cls[::2,::2]==17); vaar=[]; VW=PIJP.get('vaarwegen')   # zonder lijst telt elk benoemd kanaal en elke rivier
 for x in WL:
     n=(x.get('names') or {}).get('primary'); q=to_local(shapely.from_wkb(x['geometry']))
-    if q.geom_type=='LineString' and x['class'] in('canal','river') and binnen(q): wr[n if n in('Merwedekanaal benoorden de Lek','Lekkanaal','Doorslag','Gekanaliseerde Hollandsche IJssel','Amsterdam-Rijnkanaal') else None].append(q)
+    if q.geom_type=='LineString' and x['class'] in('canal','river') and binnen(q): wr[n if VW is None or n in VW else None].append(q)
 for n,q in wr.items():
     if n is None: continue
     for l in shapely.get_parts(shapely.line_merge(shapely.union_all(q))):
@@ -228,7 +237,7 @@ for n,q in wr.items():
             if k[i[0]] and len(i)>14: g_=c[i]; r_,c_=px(*g_.T); y_=ndi.gaussian_filter1d(ndi.median_filter(land[r_,c_],15,mode='nearest'),6,mode='nearest'); vaar.append(dict(n=n,p=np.round(np.column_stack([g_[:,0],-g_[:,1],y_]),2).ravel().tolist(),b=round(float(np.percentile(d[i],10)),1)))
 print('vaarroutes',[(v['n'],len(v['p'])//3*12,v['b']) for v in vaar])
 # --- adressen
-A=pq.read_table(f'{D}/address.parquet',columns=['street','number','geometry']).to_pylist(); ag=to_local(shapely.from_wkb([x['geometry'] for x in A])); P=np.stack([shapely.get_x(ag),shapely.get_y(ag)],1); k=np.nonzero(binnen(P,-60,SPEEL))[0]; k=rng.permutation(k); mot=shapely.STRtree([l for s,l in seg if s['subtype']=='road' and s['class'] in('residential','living_street','tertiary','unclassified')]); ml=mot.geometries; ad=[];seen=collections.Counter()
+A=pq.read_table(f'{D}/address.parquet',columns=['street','number','geometry']).to_pylist(); ag=to_local(shapely.from_wkb([x['geometry'] for x in A])); P=np.stack([shapely.get_x(ag),shapely.get_y(ag)],1); k=np.nonzero(binnen(P,-60,SPEEL))[0]; k=rng.permutation(k); mot=shapely.STRtree([l for s,l in seg if s['subtype']=='road' and s['class'] in('residential','living_street','tertiary','unclassified')]); ml=mot.geometries; ad=[]; k=k if len(ml) else [];seen=collections.Counter()
 for i in k:
     s=A[i]['street']
     if seen[s]>=3: continue

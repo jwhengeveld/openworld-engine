@@ -37,13 +37,15 @@ def zoek(B=None):
         st[m.get('status')]+=1
         if 'verleend' in (m.get('status') or '') and y>2025: continue
         K.append((k,y)); F.append(a)
-    F=np.array(F,object); T=shapely.STRtree(F); ad=to_local(shapely.from_wkb([x['geometry'] for x in pq.read_table(f'{D}/address.parquet',columns=['geometry']).to_pylist()]))
+    F=np.array(F,object) if F else np.empty(0,object); T=shapely.STRtree(F); ad=to_local(shapely.from_wkb([x['geometry'] for x in pq.read_table(f'{D}/address.parquet',columns=['geometry']).to_pylist()]))
     # overlappen er twee (toren op een onderbouw), dan houdt de grootste alleen wat er overblijft
     a,b=T.query(F,predicate='intersects'); A=shapely.area(F); O=F.copy()
     for i,j in zip(a,b):
         if i!=j and A[i]>A[j] and F[i].intersection(F[j]).area>15: O[i]=O[i].difference(F[j].buffer(.05))
     O=np.array([max(shapely.get_parts(o),key=lambda q:q.area) if A[i]<200 else shapely.make_valid(o) for i,o in enumerate(O)],object); i,j=shapely.STRtree(O).query(ad,predicate='within'); n=np.bincount(j,minlength=len(O))
-    p,g=bgt('pand'); lv=np.array([a.get('relatieve_hoogteligging') or 0 for a in p]); T=shapely.STRtree(g); KK=list(B); c=shapely.points([B[k].get(0,B[k].get(1))[:,:,:2].mean((0,1)) for k in KK]); i,j=T.query(c,predicate='within'); laag=collections.defaultdict(list)
+    p,g=bgt('pand'); lv=np.array([a.get('relatieve_hoogteligging') or 0 for a in p]); T=shapely.STRtree(g); KK=list(B)
+    if not KK: from bronnen.ophalen import stop; stop('In dit venster staat geen enkel gebouw. Kies met --plek een punt in de bebouwde kom.')
+    c=shapely.points([B[k].get(0,B[k].get(1))[:,:,:2].mean((0,1)) for k in KK]); i,j=T.query(c,predicate='within'); laag=collections.defaultdict(list)
     for a,b in zip(i,j): laag[KK[a]].append(lv[b])
     N=dict(nieuw={k:(o,int(q),y) for (k,y),o,q in zip(K,O,n)},onder=[k for k,v in laag.items() if max(v)<0]); print('nieuwbouw',len(K),dict(st),'onder de grond',N['onder'],flush=True); pickle.dump(N,open(f,'wb')); return N
 # ---------- vormen
@@ -84,7 +86,9 @@ def huis(a,gz,as_,goot,helling):
 KLEUR=[(58,59,62),(66,66,69),(74,73,74),(52,54,58),(98,62,50),(112,70,54),(84,76,70)]
 def vorm(land):
     """{pand: (driehoeken in NAP, dakkleur, grondhoogte)}; land(x,y) geeft de hoogte van het maaiveld"""
-    N=zoek()['nieuw']; K=list(N); F=np.array([N[k][0] for k in K],object); n=np.array([N[k][1] for k in K]); A=shapely.area(F); woon=((n>=1)&(n<4)&(A<270)&(A>=26)); uit={}
+    N=zoek()['nieuw']; K=list(N)
+    if not K: print('geen nieuwbouw zonder hoogtemeting'); return {}
+    F=np.array([N[k][0] for k in K],object); n=np.array([N[k][1] for k in K]); A=shapely.area(F); woon=((n>=1)&(n<4)&(A<270)&(A>=26)); uit={}
     b=shapely.buffer(F,.18); i,j=shapely.STRtree(b).query(b,predicate='intersects'); m=woon[i]&woon[j]; g=csgraph.connected_components(sparse.coo_matrix((np.ones(m.sum()),(i[m],j[m])),shape=(len(F),)*2))[1]; tel=np.bincount(g); st=collections.Counter()
     for q in range(len(tel)):
         I=np.nonzero(g==q)[0]; rg=np.random.default_rng(int(K[I[0]][-7:])); c=shapely.get_coordinates(shapely.centroid(F[I])); r=rg.random(4)
@@ -111,7 +115,9 @@ def vorm(land):
 # ---------- het bouwterrein is intussen een wijk
 def wijk(P):
     """zandvlakken met nieuwbouw krijgen straten (uit de wegenkaart), stoepen, tuinen en gras. Geeft de nieuwe vlakken en het gebied"""
-    N=zoek()['nieuw']; F=np.array([v[0] for v in N.values() if v[0].area>30],object); T=shapely.STRtree(F); O=[]; zone=[]; m2=0
+    N=zoek()['nieuw']; F=np.array([v[0] for v in N.values() if v[0].area>30],object)
+    if not len(F): return P,[]
+    T=shapely.STRtree(F); O=[]; zone=[]; m2=0
     s=pq.read_table(f'{D}/segment.parquet',columns=['subtype','class','geometry']).to_pylist(); g=to_local(shapely.from_wkb([x['geometry'] for x in s])); br={'residential':2.6,'living_street':2.6,'unclassified':2.8,'tertiary':3.1,'secondary':3.3,'unknown':2.5,'service':2.1}; W=[(q.buffer(br[x['class']],cap_style='flat'),q) for x,q in zip(s,g) if x['subtype']=='road' and x['class'] in br]; V=[q.buffer(1.0) for x,q in zip(s,g) if x['subtype']=='road' and x['class'] in('footway','path','pedestrian','cycleway','steps')]; TW,TV=shapely.STRtree([w[0] for w in W]),shapely.STRtree(V)
     for p in P:
         a,c,l,n=p; k=T.query(a,predicate='intersects') if c==CLS['sand'] and l==0 and a.area>60 else []
@@ -123,6 +129,7 @@ def wijk(P):
     print('bouwterrein werd wijk',len(zone),'vlakken',round(m2),'m2',flush=True); return O,zone
 def effen(land,zone,ras,vast):
     """zandhopen en bouwputten weg: het maaiveld in de nieuwe wijk loopt vloeiend, en sluit aan de rand aan"""
+    if not zone: return land
     m=ras((z,1) for z in zone)>0
     for s in ndi.find_objects(ndi.label(ndi.binary_dilation(m,iterations=24))[0]):
         a=land[s].astype('f4'); q=m[s]; ok=~vast[s]; ok&=~np.isnan(a); w=ndi.gaussian_filter(ok.astype('f4'),16)+1e-6; med=np.nanmedian(a[q&ok]) if (q&ok).any() else 0; b=np.where(ok,np.clip(a,med-.7,med+.6),0); g=ndi.gaussian_filter(b,16)/w; f=np.clip(ndi.distance_transform_edt(q)/8,0,1); land[s]=np.where(q,a*(1-f)+g*f,a)

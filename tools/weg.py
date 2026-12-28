@@ -1,8 +1,9 @@
-"""Matrixborden en meetpunten op de A2, A12 en A27 bij Nieuwegein, uit de open data van NDW (opendata.ndw.nu, CC0).
+"""Matrixborden en meetpunten langs de snelwegen, uit de open data van NDW (opendata.ndw.nu, CC0).
 Gebruik: python3 tools/weg.py <ndw_msi_shapefiles_latest.zip> <snelheden_en_intensiteiten_configuratie_meetlocaties.xml.gz>
 ->  game/steden/<id>/data/weg.json (plekken voor het spel) en api/_weg.mjs (waar de live-functie op filtert)"""
 import sys,re,gzip,json,struct,zipfile,collections,numpy as np
-from common import *
+from common import *; from stad import WSEN
+VAK=PIJP.get('wegvak') or (WSEN[0]-.01,WSEN[1]-.01,WSEN[2]+.01,WSEN[3]+.01)   # west, zuid, oost, noord in graden: waar de snelwegen liggen die bij de stad horen
 Z=zipfile.ZipFile(sys.argv[1]); shp,dbf=Z.read('MSI/shapes.shp'),Z.read('MSI/shapes.dbf'); n,kop,rl=struct.unpack('<IHH',dbf[4:12]); V=[]; o=32
 while dbf[o]!=13: V.append((dbf[o:o+11].split(b'\0')[0].decode(),dbf[o+16])); o+=32
 P=[]; o=100
@@ -20,7 +21,7 @@ for m in re.finditer(r'<roa:measurementSite id="([^"]+)"[\s\S]*?</roa:measuremen
     q=m[0]; la,lo=(re.search(r'<loc:%s>([\d.]+)'%k,q) for k in('latitude','longitude'))
     if not la: continue
     la,lo=float(la[1]),float(lo[1])
-    if not(51.97<la<52.09 and 5.0<lo<5.17): continue
+    if not(VAK[1]<la<VAK[3] and VAK[0]<lo<VAK[2]): continue
     x,y=WGS.transform(lo,la); x-=CX; y-=CY
     if not binnen(np.array([[x,y]]),400,SPEEL)[0]: continue
     f,s=[],[]
@@ -29,5 +30,6 @@ for m in re.finditer(r'<roa:measurementSite id="([^"]+)"[\s\S]*?</roa:measuremen
         (f if 'trafficFlow<' in c[2] else s if 'trafficSpeed<' in c[2] else []).append(int(c[1]))
     if f and s: M[m[1]]=[round(x,1),round(y,1),len(f),f,s]
 j=dict(bron='NDW, open data (CC0)',portalen=por,punten=[v[:3] for v in M.values()]); open(OUT+'/weg.json','w').write(json.dumps(j,separators=(',',':')))
-open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','api','_weg.mjs'),'w').write('// Gemaakt door tools/weg.py: matrixborden en meetpunten van NDW waar de live-functie op filtert.\nexport const BORDEN = '+json.dumps(uuid)+';\n/** [meetpunt, volgnummers van de drukte, volgnummers van de snelheid] */\nexport const PUNTEN = '+json.dumps([[k,v[3],v[4]] for k,v in M.items()],separators=(',',':'))+';\n')
+# zie ov.py: api/ hoort bij de standaardstad
+open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','api','_weg.mjs') if STAD=='nieuwegein' else f'{D}/_weg.mjs','w').write('// Gemaakt door tools/weg.py: matrixborden en meetpunten van NDW waar de live-functie op filtert.\nexport const BORDEN = '+json.dumps(uuid)+';\n/** [meetpunt, volgnummers van de drukte, volgnummers van de snelheid] */\nexport const PUNTEN = '+json.dumps([[k,v[3],v[4]] for k,v in M.items()],separators=(',',':'))+';\n')
 print('portalen',len(por),'borden',len(uuid),'meetpunten',len(M))

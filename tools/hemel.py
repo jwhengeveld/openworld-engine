@@ -21,6 +21,7 @@ def daken():
         sh+=[({'type':'Polygon','coordinates':[[*map(tuple,q),tuple(q[0])]]},float(h)) for q,h in zip(xy[ok],z[ok])]
     sh.sort(key=lambda q:q[1]); print('dakvlakken',len(sh),flush=True)
     return features.rasterize(sh,out_shape=(2*M,2*N),transform=from_origin(X0,Y1,1,1),fill=-99,dtype='float32',all_touched=True)
+def glas(s): return features.rasterize(s,out_shape=(M,N),transform=from_origin(X0,Y1,2,2),fill=0,dtype='uint8') if s else np.zeros((M,N),'u1')
 STAP=[2,4,6,8,10,13,17,22,29,38,50,66,88,115]
 def richting(a):
     k,h0=a; hoek=2*np.pi*(k+.5)/24; B=np.load(f'{D}/h_b.npy',mmap_mode='r'); B2=np.load(f'{D}/h_o.npy',mmap_mode='r'); T0=np.load(f'{D}/h_t.npy')+h0; tb=np.zeros((M,N),'f4'); to=np.zeros((M,N),'f4')
@@ -36,7 +37,7 @@ def zicht(h0):
 if __name__=='__main__':
     terr=np.load(f'{D}/r_terr.npy',mmap_mode='r'); deck=np.load(f'{D}/r_deck.npy',mmap_mode='r'); nd=np.load(f'{D}/r_ndsm.npy',mmap_mode='r'); bld=np.load(f'{D}/r_bld.npy',mmap_mode='r')
     t=blok(terr,np.mean); dk=blok(np.nan_to_num(np.asarray(deck),nan=-99.),np.max); heeft=dk>t+.5; grond=np.where(heeft&(dk<30),dk,t); dak=daken().reshape(M,2,N,2).max((1,3)); pb=blok(bld,np.mean)>.4; ndm=blok(nd,np.max)
-    from knip import plaza,noord; import shapely; GLAS=features.rasterize([(shapely.make_valid(shapely.Polygon(noord(p))),1) for p,h_,f in plaza()['gangen'].values() if h_>20]+[(shapely.Point(-184.6,103.5).buffer(26),1)],out_shape=(M,N),transform=from_origin(X0,Y1,2,2),fill=0,dtype='uint8')>0; dak[GLAS]=-99; pb&=~GLAS   # onder glas zie je de hemel gewoon
+    from knip import plaza,noord,KOEPEL; import shapely; GLAS=glas([(shapely.make_valid(shapely.Polygon(noord(p))),1) for p,h_,f in plaza()['gangen'].values() if h_>20]+([(shapely.Point(KOEPEL[:2]).buffer(KOEPEL[2]+1),1)] if KOEPEL else []))>0; dak[GLAS]=-99; pb&=~GLAS   # onder glas zie je de hemel gewoon
     huis=(dak>-90)|pb; top=np.where(dak>-90,dak,np.where(pb,t+np.clip(ndm,2.5,70),-99)); laag=huis&(top-t<1.8); top[laag]=-99; huis&=~laag
     rand=ndi.binary_dilation(huis,iterations=1); boom=np.where(~rand&~heeft,np.clip(blok(nd,np.mean),0,32),0); boom=np.where(boom>2.2,boom,0); boom=np.where(ndi.uniform_filter(boom,3)>1.2,boom,0)
     np.save(f'{D}/h_t.npy',grond.astype('f4')); np.save(f'{D}/h_b.npy',np.where(huis,top,-99).astype('f4')); np.save(f'{D}/h_o.npy',np.where(boom>0,t+boom*.92,-99).astype('f4')); print('huis',huis.mean().round(3),'boom',(boom>0).mean().round(3),flush=True)
@@ -48,6 +49,9 @@ if __name__=='__main__':
             w=ndi.gaussian_filter(g,s); m=~klaar&(w>.02); vul[m]=(ndi.gaussian_filter(q,s)/np.maximum(w,1e-6))[m]; klaar|=m
         a[:]=vul
     v1=np.maximum(v1,v0); im=np.stack([v0,bf,v1],-1); im=ndi.gaussian_filter(im,(.6,.6,0)); print('zicht',[np.percentile(im[...,k],[2,25,50,98]).round(2) for k in range(3)])
+    if not os.path.exists(GRENS_PAD):   # de stad loopt tot de rand van de kaart; het spel trekt de buitenste strook door tot de horizon, dus die krijgt vrij zicht (anders lopen er schaduwstrepen het weiland in)
+        r_,c_=np.ogrid[:M,:N]; f_=np.clip(np.minimum(np.minimum(r_,M-1-r_),np.minimum(c_,N-1-c_))/24.,0,1)
+        im=1-(1-im)*(f_*f_*(3-2*f_))[...,None]; k_=np.ones((M,N),bool); k_[4:-4,4:-4]=False; grond=np.where(k_,np.median(grond[k_]),grond); huis=huis&~k_; boom=np.where(k_,0,boom)
     Image.fromarray(np.round(np.clip(im,0,1)*255).astype('u1')).save(f'{OUT}/hemel.webp',quality=82,method=6)
     hoog=np.maximum(np.where(huis,top,-99),np.maximum(np.where(boom>0,t+boom*.6,-99),grond)); b8=lambda a,s:np.round(np.clip((a+4)/s,0,255)).astype('u1')
     Image.fromarray(np.stack([b8(hoog,.3),b8(grond,.1),b8(grond,.1)],-1)).save(f'{OUT}/hoog.webp',lossless=True,quality=100,method=6)

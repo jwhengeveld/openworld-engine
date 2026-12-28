@@ -59,7 +59,7 @@ class Afstand:
                 if q.geom_type!='Polygon': continue
                 q=shapely.geometry.polygon.orient(q,1)
                 for k in [q.exterior,*q.interiors]: c=shapely.get_coordinates(k); R.append(np.column_stack([c[:-1],c[1:]]))
-        a=np.concatenate(R); d=a[:,2:]-a[:,:2]; L=np.hypot(*d.T); a,d,L=a[L>.02],d[L>.02],L[L>.02]; s.a=a; s.n=np.column_stack([d[:,1],-d[:,0]])/L[:,None]; s.r=r; s.T=shapely.STRtree(shapely.linestrings(a.reshape(-1,2,2)))
+        a=np.concatenate(R) if R else np.zeros((0,4)); d=a[:,2:]-a[:,:2]; L=np.hypot(*d.T); a,d,L=a[L>.02],d[L>.02],L[L>.02]; s.a=a; s.n=np.column_stack([d[:,1],-d[:,0]])/L[:,None]; s.r=r; s.T=shapely.STRtree(shapely.linestrings(a.reshape(-1,2,2)))
     def __call__(s,xy):
         xy=np.asarray(xy,float); 
         if not len(xy): return xy
@@ -90,7 +90,7 @@ def bouwsels(pack,quad,tris,dens,medcol,LB,cls,deck):
     def tel_(k): tel[k]=tel.get(k,0)+1
     # --- muren
     MX=ndi.gaussian_filter(ndi.maximum_filter(LB,7),1.2); MN=ndi.minimum_filter(LB,7); WAT=ndi.binary_dilation(np.asarray(cls)==17,iterations=4); WEG=ndi.binary_dilation(np.isin(cls,[1,2]),iterations=7)
-    p_,g_=bgt('waterdeel'); groot=shapely.union_all([b for b in g_ if b.area>9000]).buffer(1.5); OUD=shapely.box(330,-2960,1000,-2380); shapely.prepare(groot); dek_=ndi.binary_dilation(~np.isnan(np.asarray(laad('deck')[0])),iterations=6)   # langs de kanalen staat damwand, in het oude Vreeswijk metselwerk
+    p_,g_=bgt('waterdeel'); groot=shapely.union_all([b for b in g_ if b.area>9000]).buffer(1.5); OUD=shapely.box(*PIJP.get('metselkade',(0,0,0,0))); shapely.prepare(groot); dek_=ndi.binary_dilation(~np.isnan(np.asarray(laad('deck')[0])),iterations=6)   # langs grote wateren staat damwand, in het vak 'metselkade' uit pijplijn.json metselwerk
     for g,t in muurvlakken():
         g=g.simplify(.02); s,m=raster(g)
         if s is None or not m.any(): continue

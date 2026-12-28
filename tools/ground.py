@@ -38,7 +38,9 @@ from bouwsels import muurvlakken,Afstand,bouwsels
 def _stap():
     q=[g for g,t in muurvlakken()]; o=[]
     for g in q:
-        c=shapely.get_coordinates(shapely.segmentize(g.boundary,1.5)); s=venster(g,4); a=LB[s]; e=ndi.maximum_filter(a,7)-ndi.minimum_filter(a,7); r=np.clip(((Y1-c[:,1])*2).astype(int)-s[0].start,0,a.shape[0]-1); k=np.clip(((c[:,0]-X0)*2).astype(int)-s[1].start,0,a.shape[1]-1)
+        c=shapely.get_coordinates(shapely.segmentize(g.boundary,1.5)); s=venster(g,4); a=LB[s]
+        if not a.size: continue   # muur net buiten het venster
+        e=ndi.maximum_filter(a,7)-ndi.minimum_filter(a,7); r=np.clip(((Y1-c[:,1])*2).astype(int)-s[0].start,0,a.shape[0]-1); k=np.clip(((c[:,0]-X0)*2).astype(int)-s[1].start,0,a.shape[1]-1)
         if np.percentile(e[r,k],70)>.55: o.append(g)
     print('keermuren',len(o),'van',len(q)); return Afstand(o)
 AF=_stap()
@@ -193,7 +195,7 @@ def decks():
 def gaten():
     """panden die (nog) geen 3D-model hebben, zoals recente nieuwbouw: daar komt bestrating"""
     a=np.load(f'{D}/r_dak.npy',mmap_mode='r'); m=ndi.binary_dilation(ndi.binary_opening((G['full']==18)&(a==0),iterations=2),iterations=2)
-    r=[shapely.geometry.shape(g).simplify(.5).buffer(.3) for g,v in features.shapes(m.astype('u1'),mask=m,transform=from_origin(X0,Y1,.5,.5))]; from knip import plaza,noord; GU=shapely.union_all([shapely.make_valid(shapely.Polygon(noord(p))) for p,h,f in plaza()['gangen'].values() if f is not None]+[shapely.Point(-184.6,103.5).buffer(29.4)]); r=[q for g in r for q in shapely.get_parts(g.difference(GU)) if q.geom_type=='Polygon' and binnen(q)]; print('gaten',len(r),round(sum(g.area for g in r)),'m2'); return [(g,5,0,'gat') for g in r if g.area>4]
+    r=[shapely.geometry.shape(g).simplify(.5).buffer(.3) for g,v in features.shapes(m.astype('u1'),mask=m,transform=from_origin(X0,Y1,.5,.5))]; from knip import plaza,noord,KOEPEL; GU=shapely.union_all([shapely.make_valid(shapely.Polygon(noord(p))) for p,h,f in plaza()['gangen'].values() if f is not None]+([shapely.Point(KOEPEL[:2]).buffer(KOEPEL[2]+4.4)] if KOEPEL else [])); r=[q for g in r for q in shapely.get_parts(g.difference(GU)) if q.geom_type=='Polygon' and binnen(q)]; print('gaten',len(r),round(sum(g.area for g in r)),'m2'); return [(g,5,0,'gat') for g in r if g.area>4]
 V['P']+=gaten()
 def rest():
     """kiertjes die geen enkel BGT-vlak hebben krijgen de grond van de buren"""
@@ -216,7 +218,7 @@ if __name__=='__main__':
     for q,l in V['W']:
         T=tris(shapely.make_valid(q).buffer(.35)); xy=T.reshape(-1,2)
         if len(xy): w.append(np.column_stack([xy,np.full(len(xy),l)]))
-    w=np.concatenate(w).reshape(-1,3,3); c=w[:,:,:2].mean(1); ix=np.floor(c/CH).astype(int); W_={}
+    w=(np.concatenate(w) if w else np.zeros((0,3))).reshape(-1,3,3); c=w[:,:,:2].mean(1); ix=np.floor(c/CH).astype(int); W_={}
     for i,j in np.unique(ix,axis=0):
         t=w[(ix[:,0]==i)&(ix[:,1]==j)].reshape(-1,3); q=np.zeros((len(t),4),'<i2'); q[:,0]=np.round((t[:,0]-(i+.5)*CH)*100); q[:,1]=np.round((t[:,1]-(j+.5)*CH)*100); q[:,2]=np.round(t[:,2]*100); W_[int(i),int(j)]=uniek(q,8)
     pickle.dump(dict(grond=g,water=W_),open(f'{D}/uit_grond.pkl','wb'),4); print('water',len(W_),'tegels',sum(x[3] for x in W_.values())//3,'driehoeken',round(time.time()-t0))

@@ -1,7 +1,7 @@
 // decode PDOK 3D tiles (meshopt) -> flat arrays + properties
 import fs from 'fs'; import {createRequire} from 'module'; import {pathToFileURL,fileURLToPath} from 'url';
-// NG_DATA = map met brongegevens (anders work/data), NG_NPM = map waarin `npm i meshoptimizer` is gedaan (anders de huidige map)
-const DD=process.env.NG_DATA||fileURLToPath(new URL('../work/data',import.meta.url)), D=DD+'/t3d/', {MeshoptDecoder:M}=await import(pathToFileURL(createRequire((process.env.NG_NPM||process.cwd())+'/').resolve('meshoptimizer')).href);
+// NG_DATA = map met brongegevens (anders work/data, of work/data-<stad>, zoals in stad.py), NG_NPM = map waarin `npm i meshoptimizer` is gedaan (anders de huidige map)
+const ST=process.env.STAD||'nieuwegein',DD=process.env.NG_DATA||fileURLToPath(new URL('../work/data'+(ST==='nieuwegein'?'':'-'+ST),import.meta.url)), D=DD+'/t3d/', {MeshoptDecoder:M}=await import(pathToFileURL(createRequire((process.env.NG_NPM||process.cwd())+'/').resolve('meshoptimizer')).href);
 await M.ready; const idx=JSON.parse(fs.readFileSync(D+'index.json'));
 const T={5120:Int8Array,5121:Uint8Array,5122:Int16Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array};
 const all=[];const seen=new Set();
@@ -19,4 +19,6 @@ for(let i=0;i<idx.length;i++){const b=fs.readFileSync(D+i+'.glb');const n=b.read
   for(const [f,v] of by){const o={prim:pi,pt:ptb.propertyTable,f};for(const k in props)o[k]=props[k][f];o.v=v;all.push(o)}}}
 const key={};for(const o of all){const k=o.identificatie+'|'+o.prim;key[k]=(key[k]||0)+1}
 console.log(all.length,Object.keys(key).length,sum(all.map(o=>o.v.length/9)),JSON.stringify({...all[5],v:0}),JSON.stringify({...all[all.length-5],v:0}));function sum(a){return a.reduce((x,y)=>x+y,0)}
-fs.writeFileSync(DD+'/bld.ndjson',all.map(o=>{o.v=o.v.map(x=>+x.toFixed(3));return JSON.stringify(o)}).join('\n'));
+// in stukken schrijven: een hele stad past niet in een enkele tekst. Pas als alles er staat krijgt het bestand zijn echte naam
+const uit=DD+'/bld.ndjson',fd=fs.openSync(uit+'.deel','w');let buf=[];const weg=()=>{fs.appendFileSync(fd,buf.join(''));buf=[]};
+all.forEach((o,i)=>{o.v=o.v.map(x=>+x.toFixed(3));buf.push((i?'\n':'')+JSON.stringify(o));if(buf.length>500)weg()});weg();fs.closeSync(fd);fs.renameSync(uit+'.deel',uit);

@@ -2,7 +2,8 @@
 Kleine plaatjes worden vergroot en per kleur opnieuw scherp getrokken. Zaken zonder logobestand krijgen letters uit een vrij lettertype.
 NG_LOGOS = map met logo_ruw/, logo_c/ en npm/fonts (de bronbestanden zelf staan niet in de repository)."""
 import os,sys,io,json,glob,gzip,math,re,zlib
-from stad import OUT as STADSMAP
+from stad import OUT as STADSMAP,STAD
+from huisstijl import STIJL,PAL,eigen
 import numpy as np, scipy.ndimage as ndi, shapely, contourpy
 from PIL import Image,ImageDraw,ImageFont
 from multiprocessing import Pool
@@ -130,12 +131,8 @@ def maak(a):
             A=snij(A,.3,1)
         r=A.shape[1]/A.shape[0]; w=math.sqrt(px*r); h=w/r; s=min(1,1000/w,440/h); w,h=max(8,int(w*s)),max(8,int(h*s)); q=scherp(A,w,h,vl); return naam,uitlopen(np.clip(q,0,1)),omtrek(q[...,3])
     except Exception as e: return naam,None,repr(e)
-STIJL=dict(kapper=['raleway|600','playfair-display|600','great-vibes|400'],schoonheid=['cormorant-garamond|600','great-vibes|400','raleway|500'],nagels=['dancing-script|700','great-vibes|400'],eten=['playfair-display|700','merriweather|700','abril-fatface|400','lobster|400'],snack=['fredoka|600','lobster|400','bebas-neue|400'],super=['montserrat|800','fredoka|600','archivo-black|400'],gym=['montserrat|900i','bebas-neue|400','oswald|700'],kroeg=['abril-fatface|400','lobster|400'],cafe=['pacifico|400','quicksand|700'],bakker=['lobster|400','merriweather|700'],bloemen=['kaushan-script|400','dancing-script|700'],slager=['merriweather|700','oswald|600'],kleding=['jost|500','cormorant-garamond|600'],leeg=['permanent-marker|400'],zorg=['open-sans|600','nunito|700'])
-PAL=[('16181b','f3efe6','8a7a62'),('f5f3ee','23272b','6b7a80'),('23404a','f2ede1','c98d3c'),('5a1f24','f4e9d6','b98a4a'),('1f4a34','f3ecd9','c9a24a'),('f1ead9','7a2a1c','b0522c'),('2b2f52','f1eee6','d9a441'),('d8c7a8','2a2420','7a5a3a'),('0f5e6b','f5f7f6','e0a33c'),('e9e4da','1f5a4c','4f8a74')]
-def eigen(naam,soort):
-    """huisstijl voor een zaak zonder merkgegevens: vast per naam"""
-    h=zlib.crc32(naam.encode()); f=STIJL.get(soort,['montserrat|700','jost|600','oswald|600']); l=f[h%len(f)].split('|'); p=PAL[(h>>5)%len(PAL)]; wand,vl,pl,mb={'eten':('cdb99c','hd','z','h'),'kroeg':('6a4a32','hd','z','h'),'snack':('ece6da','tg','w','h'),'gym':('3a3a3d','td','z','z'),'cafe':('dccbb4','hd','w','h'),'garage':('d8d8d6','bt','w','m'),'bouw':('d8d8d6','bt','z','m'),'leeg':('d9d5cc','bt','w','h')}.get(soort,('ece8e0',('hl','tl','tg')[(h>>9)%3],'w',('w','h')[(h>>11)%2])); return l,p,[naam,soort,'-',p[0],p[1],p[2],wand,vl,pl,mb]
 if __name__=='__main__':
+    if STAD!='nieuwegein': sys.exit('Het logovel (game/tex/logos.webp) is van alle steden samen en wordt met de winkels van Nieuwegein gemaakt; een andere stad zou het overschrijven.')
     J=json.load(open(f'{STADSMAP}/winkels.json')); nodig=sorted({r[1] for r in J['puien'] if r[1]!='-'}|{'ns','uov'}&set(MERK)); T=[]; eig={}
     for k in nodig:
         m=MERK[k]

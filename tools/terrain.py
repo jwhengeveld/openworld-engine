@@ -23,8 +23,11 @@ land=blokken(scherp,ruw,land,mw,dt='f4'); del ruw; land=effen(land,WZ,ras,wat|(b
 # overdekte gangen van Cityplaza en de ruimtes van winkels: een vlakke vloer op de hoogte van de deur
 from knip import plaza,noord,vak,vloer,buiten
 J=plaza(); GG=[(shapely.make_valid(shapely.Polygon(noord(p))),f) for p,h,f in J['gangen'].values() if f is not None]; WR=[(vak(r,-.1,-.05),vloer(r,J,land)) for r in J['puien']+buiten() if r[9] and r[2] not in('boven','onder')]
-gv=ras(WR,fill=-99,dt='float32'); land=np.where(gv>-90,gv,land); gv=ras(GG,fill=-99,dt='float32'); m=gv>-90; land=np.where(m,gv,land).astype('f4'); bld=np.where(m,0,bld); cls=np.where(m,14,cls).astype('u1'); dtm[m]=J['vloer']; dsm[m]=np.minimum(dsm[m],J['vloer']+7)
-TRAP=[(-182.8,194.6),(-176.1,191.4),(-174.6,194.4),(-180.5,197.7)]; m=ras([(shapely.Polygon(TRAP).buffer(.3),1)])>0; r_,c_=np.nonzero(m); q=np.array([-.431,.902]); d_=np.clip((np.column_stack([(c_+.5)/2+X0,Y1-(r_+.5)/2])-np.array(TRAP[0]))@q/3.3,0,1); land[r_,c_]=J['vloer']*(1-d_)+1.18*d_; say('gangen',round(sum(g.area for g,_ in GG)),'m2, zaken',len(WR)); del gv
+gv=ras(WR,fill=-99,dt='float32'); land=np.where(gv>-90,gv,land); gv=ras(GG,fill=-99,dt='float32'); m=gv>-90; land=np.where(m,gv,land).astype('f4'); bld=np.where(m,0,bld).astype('u1'); cls=np.where(m,14,cls).astype('u1')
+if GG: dtm[m]=J['vloer']; dsm[m]=np.minimum(dsm[m],J['vloer']+7)
+TRAP=PIJP.get('trap')
+if TRAP: m=ras([(shapely.Polygon(TRAP).buffer(.3),1)])>0; r_,c_=np.nonzero(m); q=np.array([-.431,.902]); d_=np.clip((np.column_stack([(c_+.5)/2+X0,Y1-(r_+.5)/2])-np.array(TRAP[0]))@q/3.3,0,1); land[r_,c_]=J['vloer']*(1-d_)+1.18*d_
+say('gangen',round(sum(g.area for g,_ in GG)),'m2, zaken',len(WR)); del gv
 for g in TU:
     x0,y0,x1,y1=g.bounds; s=slice(max(0,int((Y1-y1)*2)-20),min(NY,int((Y1-y0)*2)+20)),slice(max(0,int((x0-X0)*2)-20),min(NX,int((x1-X0)*2)+20)); m=features.rasterize([(g,1)],out_shape=tun[s].shape,transform=from_origin(X0+s[1].start*.5,Y1-s[0].start*.5,.5,.5)).astype(bool)
     q=tunnelvloer(land,dtm,dsm,cls,bld,m,s) if m.any() else None
@@ -40,7 +43,7 @@ for k,(g,c,l,n) in enumerate(base):
     W.append((g,(np.percentile(v,4) if len(v)>20 else np.percentile(v2,5)-.3)))
 # aangrenzend water gelijktrekken
 tr=shapely.STRtree([w[0] for w in W]); lv=np.array([w[1] for w in W]); ar=np.array([w[0].area for w in W])
-for it in range(12):
+for it in range(12 if W else 0):
     a,b=tr.query([w[0].buffer(.3) for w in W],predicate='intersects'); nl=lv.copy()
     for i in range(len(W)):
         q=b[a==i]; nl[i]=np.average(lv[q],weights=ar[q])
@@ -48,7 +51,8 @@ for it in range(12):
 # vaste waterpeilen uit pijplijn.json (bijv. sluiskolken waar het hoogtebestand schepen meet)
 for x,y,q in PIJP.get('waterHoogte',[]):
     i=[k for k in range(len(W)) if W[k][0].contains(shapely.Point(x,y))]; print('  kolk',x,y,[(round(float(lv[k]),2),q) for k in i]); lv[i]=q
-print('peilen',np.percentile(lv,[0,10,50,90,100]).round(2))
+if W: print('peilen',np.percentile(lv,[0,10,50,90,100]).round(2))
+else: print('geen open water in dit venster')
 wl=ras(((w[0],float(l)) for w,l in zip(W,lv)),fill=-99,dt='float32')
 # brugdekken: DSM zonder auto's
 def dek(ds,m):
@@ -77,8 +81,10 @@ for l in shapely.get_parts(shapely.line_merge(shapely.union_all(RL))):
     c=shapely.get_coordinates(shapely.segmentize(l,1.0)); c=c[(c[:,0]>X0+1)&(c[:,0]<X1-1)&(c[:,1]>Y0+1)&(c[:,1]<Y1-1)]
     if len(c)<3: continue
     r_,c_=((Y1-c[:,1])*2).astype(int),((c[:,0]-X0)*2).astype(int); o=(np.isin(topc[r_,c_],[19,20])|((tun[r_,c_]>0)&(cls[r_,c_]!=19)))&~np.isnan(deck[r_,c_]); z=np.where(o,deck[r_,c_],land[r_,c_]); w=min(41,len(z)); z=ndi.median_filter(z,9,mode='nearest'); z=ndi.grey_opening(ndi.grey_closing(z,w,mode='nearest'),w,mode='nearest'); Q.append(np.column_stack([c,ndi.gaussian_filter1d(z,14,mode='nearest')]))
-Q=np.concatenate(Q); t_=cKDTree(Q[:,:2]); Q[:,2]=[Q[i,2].mean() for i in t_.query_ball_point(Q[:,:2],1.6)]; np.save(f'{D}/spoor.npy',Q)
-for A,K in((land,cls),(deck,topc)):
+Q=np.concatenate(Q) if Q else np.zeros((0,3)); t_=cKDTree(Q[:,:2])
+if len(Q): Q[:,2]=[Q[i,2].mean() for i in t_.query_ball_point(Q[:,:2],1.6)]
+np.save(f'{D}/spoor.npy',Q)
+for A,K in((land,cls),(deck,topc)) if len(Q) else ():
     for k_,d_,h_ in((19,3.4,0),(20,9.,PERRON)):
         r_,c_=np.nonzero(K==k_); e,i=t_.query(np.column_stack([(c_+.5)/2+X0,Y1-(r_+.5)/2]),distance_upper_bound=d_); g=np.isfinite(e); A[r_[g],c_[g]]=Q[i[g],2]+h_; print('spoorbed',k_,int(g.sum())//4,'m2')
 terr=np.where(wat,wl,land).astype('f4'); del wl; dsmf=blokken(lambda a:fill(a).astype('f4'),dsm); del dsm; ndsm=np.nan_to_num(dsmf-land); full=np.where(bld>0,18,cls).astype('u1')

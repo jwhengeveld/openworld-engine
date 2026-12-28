@@ -1,12 +1,13 @@
 """Gedeelde helpers. Lokaal assenstelsel: x=oost, y=noord (m) t.o.v. het stadhuis, z=NAP."""
-import os,json,math,numpy as np,shapely
+import os,json,math,multiprocessing,numpy as np,shapely
+multiprocessing.set_start_method('fork',force=True)   # de stappen delen grote rasters met hun hulpprocessen; op macOS is dat niet de standaard
 from pyproj import Transformer
-D=os.environ.get('NG_DATA') or os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','work','data')
-from stad import CX,CY,X0,X1,Y0,Y1,CH,OUT,GEDEELD,MAP   # oorsprong, venster en tegelmaat staan in stad.json; elke tegel is een los bestand dat het spel onderweg bijlaadt
+from stad import DATA as D,STAD,CX,CY,X0,X1,Y0,Y1,CH,OUT,GEDEELD,MAP   # oorsprong, venster en tegelmaat staan in stad.json; elke tegel is een los bestand dat het spel onderweg bijlaadt
 NX,NY=(X1-X0)*2,(Y1-Y0)*2   # pixels van een halve meter
 GRENS_PAD=os.path.join(MAP,'grens.json')
 PIJP_PAD=os.path.join(MAP,'pijplijn.json')
 PIJP=json.load(open(PIJP_PAD)) if os.path.exists(PIJP_PAD) else {}
+SPOOR=PIJP.get('spoor',['light_rail','tram','standard_gauge'])   # soorten spoor die rails en een spoorbed krijgen
 GRENS=shapely.Polygon(json.load(open(GRENS_PAD))) if os.path.exists(GRENS_PAD) else shapely.box(X0,Y0,X1,Y1)   # de gemeente (Kadaster, bestuurlijke gebieden)
 _SC=PIJP.get('speelCirkel',0)
 SPEEL=(shapely.union_all([GRENS.buffer(100),shapely.Point(0,0).buffer(_SC)]).simplify(3) if _SC else GRENS.buffer(100).simplify(3))   # speelgebied: de hele gemeente met een rand

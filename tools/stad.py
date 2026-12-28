@@ -2,6 +2,7 @@
 import os,json,math
 HIER=os.path.dirname(os.path.abspath(__file__)); STAD=os.environ.get('STAD','nieuwegein'); MAP=os.path.join(HIER,'..','game','steden',STAD)
 J=json.load(open(os.path.join(MAP,'stad.json'))); OUT=os.path.join(MAP,'data')   # de kaartbestanden van deze stad
+DATA=os.environ.get('NG_DATA') or os.path.join(HIER,'..','work','data' if STAD=='nieuwegein' else 'data-'+STAD)   # brongegevens en tussenbestanden: elke stad een eigen map, buiten de repository
 GEDEELD=os.path.join(HIER,'..','game','data')   # modellen en mensen, voor alle steden
 CX,CY=map(float,J['rd']); V=J['venster']; CH=J['tegel']   # oorsprong in Rijksdriehoek, venster in spelmaten (z = zuid), tegelmaat
 X0,X1,Y0,Y1=V['x'],V['x']+V['w'],-(V['z']+V['h']),-V['z']   # venster: oost en noord in meters

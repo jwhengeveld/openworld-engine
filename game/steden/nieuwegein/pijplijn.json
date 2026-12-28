@@ -71,5 +71,19 @@
     [1733.4, -1419.3, -0.33],
     [1755.5, -1611, 0.84]
   ],
-  "winkelcentrumVak": [-395, -70, 90, 205]
+  "winkelcentrumVak": [-395, -70, 90, 205],
+  "aanvullen": false,
+  "winkelcentrum": "cityplaza.json",
+  "koepel": [-184.6, 103.5, 25.0],
+  "voorhal": [[-195.4, -102.2], [-190.2, -99], [-187.4, -92.3], [-179.8, -92.3], [-178.3, -99.4], [-173, -102.4]],
+  "trap": [[-182.8, 194.6], [-176.1, 191.4], [-174.6, 194.4], [-180.5, 197.7]],
+  "metselkade": [330, -2960, 1000, -2380],
+  "stadhuis": [0, 0],
+  "winkelstraal": 420,
+  "winkellijst": "overig.txt",
+  "merkenVan": -1700,
+  "spoor": ["light_rail"],
+  "vaarwegen": ["Merwedekanaal benoorden de Lek", "Lekkanaal", "Doorslag", "Gekanaliseerde Hollandsche IJssel", "Amsterdam-Rijnkanaal"],
+  "tram": {"NOORD": [1900, 6721], "NS": [400, 1988], "CZ": [-324, -13], "CN": [-320, -11], "MW": [91, -234], "ZE": [91, -2434], "IJ": [-3020, -1975], "IJ2": [-2530, -140], "W1": [151, -2200], "W2": [146, -2222], "O1": [169, -2140], "UIT": [1488, 3226]},
+  "wegvak": [5.0, 51.97, 5.17, 52.09]
 }

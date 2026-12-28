@@ -2,8 +2,10 @@
 from rasters import *; import pickle
 from ground_uniek import uniek
 WK=os.path.join(os.path.dirname(os.path.abspath(__file__)),'winkels'); DT=np.dtype([('p','<i2',4),('n','i1',4),('u','<u2',4),('s','u1',4)])
-KOEPEL=(-184.6,103.5,25.)          # middelpunt (x, noord) en straal van de glazen koepelhal
-def plaza(): return json.load(open(f'{WK}/cityplaza.json'))
+KOEPEL=PIJP.get('koepel')          # middelpunt (x, noord) en straal van een glazen koepelhal
+def plaza():
+    """een nagelopen winkelcentrum (tools/winkels/<winkelcentrum> uit pijplijn.json); de meeste steden hebben er geen"""
+    return json.load(open(f"{WK}/{PIJP['winkelcentrum']}")) if PIJP.get('winkelcentrum') else dict(vloer=None,puien=[],gangen={})
 def buiten():
     f=f'{D}/uit_winkels_buiten.json'; return json.load(open(f)) if os.path.exists(f) else []
 noord=lambda p:[(a,-b) for a,b in p]
@@ -25,8 +27,8 @@ def volumes(land):
         g=G[k]; f=f if f is not None else float(np.median(sample(land,*np.array([[q.x,q.y] for q in [g.centroid]]).T)))
         if k=='noord': V+=[(g.intersection(shapely.box(-400,0,100,158)),F-1.2,F+30,True),(g.intersection(shapely.box(-400,158,100,400)),F-1.2,F+4.3,False)]
         else: V.append((g,f-1.2,f+h,h>20))
-    kx,ky,kr=KOEPEL; V.append((shapely.Point(kx,ky).buffer(kr+4.4,quad_segs=48).intersection(shapely.box(-400,108.35,100,400)),F-1.2,F+30,True))
-    V.append((shapely.Polygon(noord([(-195.4,-102.2),(-190.2,-99),(-187.4,-92.3),(-179.8,-92.3),(-178.3,-99.4),(-173,-102.4)])).buffer(.5),F-1.2,F+8.4,False))
+    if KOEPEL: kx,ky,kr=KOEPEL; V.append((shapely.Point(kx,ky).buffer(kr+4.4,quad_segs=48).intersection(shapely.box(-400,108.35,100,400)),F-1.2,F+30,True))
+    if PIJP.get('voorhal'): V.append((shapely.Polygon(noord(PIJP['voorhal'])).buffer(.5),F-1.2,F+8.4,False))
     for r in J['puien']+buiten():
         y=vloer(r,J,land)
         if r[2]=='onder': continue
@@ -95,5 +97,7 @@ if __name__=='__main__':
             if n: S[soort][ky]=uniek(b,DT.itemsize); tot[soort=='far']+=n; print(soort,ky,'geknipt',n,'driehoeken',len(a)//3,'->',len(b)//3)
     for ky,L in S['segs'].items(): S['segs'][ky],n=knip_lijnen(L,V,T); tot[2]+=n
     J=plaza(); MK={l.split('|')[0]:l.rstrip('\n').split('|')[1:] for l in open(f'{WK}/merken.txt') if l[0]!='#'}; rij=lambda r:[*r,*([0] if len(r)<13 else []),*(['','',4.] if len(r)<16 else []),round(vloer(r,J,land),2)]
-    json.dump(dict(merken=MK,puien=[rij(r) for r in J['puien']+buiten()],gangen=J['gangen'],vloer=J['vloer']),open(f'{OUT}/winkels.json','w'),ensure_ascii=False,separators=(',',':')); print('winkels.json',os.path.getsize(f'{OUT}/winkels.json'))
+    from huisstijl import eigen   # zaken zonder merk: kleuren van pui en inrichting (logos.py doet dit over voor de standaardstad, met een letterplaat erbij)
+    EIG={'e:'+r[13]:eigen(r[13],r[14] or 'leeg')[2] for r in buiten() if r[1]=='-' and r[13]}; EIG['e:Te huur']=eigen('Te huur','leeg')[2]
+    json.dump(dict(merken=MK,puien=[rij(r) for r in J['puien']+buiten()],gangen=J['gangen'],vloer=J['vloer'] or 0,eigen=EIG,leeg={}),open(f'{OUT}/winkels.json','w'),ensure_ascii=False,separators=(',',':')); print('winkels.json',os.path.getsize(f'{OUT}/winkels.json'))
     pickle.dump(S,open(f'{D}/uit_panden_open.pkl','wb'),4); print('volumes',len(V),'geknipt dichtbij/ver/muurlijnen',tot)

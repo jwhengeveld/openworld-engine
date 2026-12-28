@@ -6,7 +6,6 @@ scipy
 shapely
 pyproj
 rasterio
-tifffile
 pyarrow
 requests
 Pillow

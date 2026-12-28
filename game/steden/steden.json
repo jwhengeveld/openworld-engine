@@ -6,7 +6,7 @@
       "naam": "Nieuwegein",
       "regio": "Utrecht, NL",
       "bron": "nl",
-      "versie": "2.0.3",
+      "versie": "2.0.4",
       "beschrijving": "Heel Nieuwegein op ware grootte met Cityplaza, Fort Jutphaas, Vreeswijk, tram 20/21 en live data.",
       "standaard": true
     },
@@ -15,10 +15,20 @@
       "naam": "Kale proefstad",
       "regio": "Proefstad",
       "bron": "nl",
-      "versie": "2.0.0",
+      "versie": "2.0.1",
       "beschrijving": "Minimale stad zonder eigen 3D-code als startpunt voor eigen steden.",
       "standaard": false,
       "proef": true
+    },
+    {
+      "id": "ijsselstein",
+      "beschrijving": "IJsselstein, twee bij twee kilometer, automatisch gebouwd uit open data met één commando.",
+      "naam": "IJsselstein",
+      "regio": "Utrecht, NL",
+      "bron": "nl",
+      "versie": "1.0.521134",
+      "proef": true,
+      "standaard": false
     }
   ]
 }

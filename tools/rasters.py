@@ -1,6 +1,6 @@
 """AHN + BGT -> terrein-, dek-, klasse- en hoogterasters (gedeeld door de andere stappen)."""
 from common import *
-from PIL import Image; import logging,tifffile; logging.getLogger('tifffile').setLevel(logging.CRITICAL)
+from PIL import Image; import rasterio
 from rasterio import features
 from rasterio.transform import from_origin
 from scipy import ndimage as ndi
@@ -9,7 +9,8 @@ def mosaic(l):
     i0,i1,j0,j1=X0//1000,-(-X1//1000),Y0//1000,-(-Y1//1000); A=np.full((NY,NX),np.nan,np.float32)
     for i in range(i0,i1):
         for j in range(j0,j1):
-            a=tifffile.imread(f'{D}/ras/{l}_{i}_{j}.tif').astype(np.float32); a[(a>1e4)|(a<-50)]=np.nan
+            with rasterio.open(f'{D}/ras/{l}_{i}_{j}.tif') as f: a=f.read(1).astype(np.float32)
+            a[(a>1e4)|(a<-50)]=np.nan
             r,c=(Y1-(j+1)*1000)*2,(i*1000-X0)*2; r0,r1,c0,c1=max(0,r),min(NY,r+2000),max(0,c),min(NX,c+2000); A[r0:r1,c0:c1]=a[r0-r:r1-r,c0-c:c1-c]
     return A   # rij 0 = noord
 _A={}
@@ -73,11 +74,12 @@ def classify():
             if not a.get('relatieve_hoogteligging') and a['type'] not in('perron','steiger','overkapping') and b.area>.02: P.append((b,CLS['water' if a['type']=='bassin' and b.area>60 else 'paved'],0,n))
     return P
 def rails():
-    """hartlijnen van alle tramsporen (Overture)"""
+    """hartlijnen van alle sporen (Overture)"""
     import pyarrow.parquet as pq
-    return [to_local(shapely.from_wkb(x['geometry'])) for x in pq.read_table(f'{D}/segment.parquet',columns=['subtype','class','geometry']).to_pylist() if x['subtype']=='rail' and x['class']=='light_rail']
+    return [to_local(shapely.from_wkb(x['geometry'])) for x in pq.read_table(f'{D}/segment.parquet',columns=['subtype','class','geometry']).to_pylist() if x['subtype']=='rail' and x['class'] in SPOOR]
 def trambaan(P,RL):
     """waar het spoor volgens de BGT door groen loopt komt toch een spoorbed"""
+    if not RL: return P
     B=shapely.union_all([l.buffer(1.75,cap_style='flat') for l in RL]); shapely.prepare(B); o=[]; n=0
     for p in P:
         if p[2]==0 and p[1] in(10,11,12,13,16) and p[3]!='tunnel' and B.intersects(p[0]) and p[0].intersection(B).area>3:

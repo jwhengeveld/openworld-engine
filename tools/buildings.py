@@ -7,6 +7,7 @@ from nieuw import load,plat,vorm,zoek
 def at(M,x,y): return M[np.clip(((Y1-np.asarray(y))*2).astype(int),0,NY-1),np.clip(((np.asarray(x)-X0)*2).astype(int),0,NX-1)]
 STY=['oud','rij70','rij90','modern','flat70','flatnieuw','kantoor','winkel','industrie','schuur','stadhuis','ziekenhuis','kerk','baksteenblind','theater']
 S={n:i for i,n in enumerate(STY)}
+STADH=PIJP.get('stadhuis'); WINKELSTRAAL=PIJP.get('winkelstraal',1e9)   # zonder straal telt elk pand met drie of meer zaken als winkelpand
 def facets(t):
     """groepeer driehoeken per vlak en via gedeelde hoekpunten"""
     n=np.cross(t[:,1]-t[:,0],t[:,2]-t[:,0]); a=np.linalg.norm(n,axis=1); k=a>1e-5; t,n=t[k],n[k]/a[k][:,None]
@@ -94,8 +95,8 @@ def pand(i):
     if h<1.6 or zmax[i]-float(at(LAND,*shapely.get_coordinates(g.representative_point())[0]))<1.1: return None   # geen dak op straathoogte
     if g.area<40 and h>20 or any(g.contains(shapely.Point(p)) for p in EIGENPAND): return None   # windmolens, masten, de Plofsluis en de molen in Park Oudegein bouwt het spel zelf
     sid,yr=style(m,g.area,h,ov.get(i,(None,))[0],c,nad[i],bed[i]); sid=0 if 0<yr<1925 and sid in(4,5,6,11) else sid; nm=((ov.get(i,({},))[0] or {}).get('names') or {}).get('primary')
-    if g.contains(shapely.Point(0,0)) or g.distance(shapely.Point(-4,4))<4 and g.area>800: sid=S['stadhuis']
-    if sid in(S['rij70'],S['rij90'],S['modern'],S['oud'],S['kantoor']) and shopn[i]>=3 and np.hypot(*c)<420: sid=S['winkel']
+    if STADH and (g.contains(shapely.Point(STADH)) or g.distance(shapely.Point(STADH[0]-4,STADH[1]+4))<4 and g.area>800): sid=S['stadhuis']
+    if sid in(S['rij70'],S['rij90'],S['modern'],S['oud'],S['kantoor']) and shopn[i]>=3 and np.hypot(*c)<WINKELSTRAAL: sid=S['winkel']
     seed=(int(k[-6:])*7919)%251; blk=(int(yr)*31+int(c[0]//90)*17+int(c[1]//90)*7)%251   # rijen delen kleur: hash op grove rijpositie via bouwjaar
     mr=np.array(g.minimum_rotated_rectangle.exterior.coords) if g.area>1 else np.array([[0,0],[1,0],[1,1.]]); as_=max((mr[1]-mr[0],mr[2]-mr[1]),key=lambda q:np.hypot(*q)); as_=as_/max(np.hypot(*as_),1e-6)
     for ft,n,ar in facets(t):
