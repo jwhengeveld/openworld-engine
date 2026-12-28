@@ -1,9 +1,10 @@
 // Karten: zes banen met voorwerpen, voor een tot vier spelers (kart.js, kartbaan.js, kartrijden.js, kartmodel.js, karthud.js).
 import { G } from '../../engine/kern/core.js'; import { applyHandlingPreset } from '../../engine/speler/player.js';
 import { buildKart, startKart, stopKart, kartMarkers, kartState, kartRonden, kartKeuzes } from './kart.js'; import { LAAG } from '../deel.js';
+import { STAD } from '../../engine/kern/stad.js'; import { telwoord } from '../deel.js';
 
 export default {
-  id: 'kart', heeft: 'kartbanen', geenBranden: true, naam: 'Karten', desc: 'Zes banen vol bochten om doorheen te driften, met voorwerpen om naar elkaar te gooien. Voor een tot vier spelers.',
+  id: 'kart', heeft: 'kartbanen', geenBranden: true, naam: 'Karten', desc: `${telwoord(STAD.kartbanen?.length).replace(/^./, c => c.toUpperCase())} ${STAD.kartbanen?.length === 1 ? 'baan' : 'banen'} vol bochten om doorheen te driften, met voorwerpen om naar elkaar te gooien. Voor een tot vier spelers.`,
   bouw: buildKart, css: true, keuzes: kartKeuzes,
   /** opt.spelers: zo veel spelers rijden mee (vanuit Samen op één scherm) */
   start(opt) { applyHandlingPreset('supercar'); startKart(kartState.baan, opt?.spelers || 1); },

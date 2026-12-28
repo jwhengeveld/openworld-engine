@@ -1,7 +1,7 @@
 // Vliegen boven de stad: drie toestellen, een baan van ringen op tijd, starten en landen.
 // Het gevoel van de assen komt uit tailfin (MIT, © 2026 Felix Yang), de meekantelende camera en het vliegen naar een
 // richtpunt uit slop-singapore (MIT, © 2026 Mr.doob) en OpenSkyFlight (MIT, © jeanjerome).
-import { STAD } from '../../engine/kern/stad.js'; import * as T from 'three';
+import { STAD, eigenSleutel } from '../../engine/kern/stad.js'; import * as T from 'three';
 import { G, rand, ground, cls, clamp, lerp, rayWalls } from '../../engine/kern/core.js';
 import { pl } from '../../engine/speler/player.js';
 import { input } from '../../engine/kern/input.js';
@@ -46,7 +46,7 @@ export const planeState = { active: false, type: 'sport', ringsHit: 0, ringsTota
 const GRAS = 10, WATER = 17;
 
 /** de baan: van ring naar ring, in deze volgorde een ronde over de stad */
-const RINGEN = STAD.ringen || [];
+const RINGEN = STAD.ringen || [], VK = eigenSleutel('ng-vlucht-', 'vlucht-'); // tijden horen bij de ringen van deze stad
 const START = STAD.vliegstart || [0, 90, 500];
 let scene = null, grp = null, tuig = null, rook = null, damp = null, snap = true, toeren = 0, hulp = 0, stof = 0;
 const rings = [], Q = new T.Quaternion(), Qs = new T.Quaternion(), E = new T.Euler(), V = new T.Vector3(), W = new T.Vector3(), UP = new T.Vector3();
@@ -54,7 +54,7 @@ const muis = { aan: false, h: 0, p: 0 };
 let merk = null, weg = null, vorigeKant = null, tussen = [], nuKijk = null;
 const lees = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, bewaar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const MET = { sport: 'met het sportvliegtuig', jet: 'met de straaljager', biplane: 'met de dubbeldekker', heli: 'met de helikopter' };
-const record = () => { try { return +localStorage.getItem('ng-vlucht-' + planeState.type) || 0; } catch { return 0; } };
+const record = () => { try { return +localStorage.getItem(VK + planeState.type) || 0; } catch { return 0; } };
 
 const haal = type => { const k = toestel(type, G.q?.tex === 'laag' || G.mobile ? 1024 : 2048); k.userData.meters ||= cockpit(type, k); return k; }; let warm = false;
 /** alle drie de toestellen één keer klaarzetten bij het instappen, anders hapert het wisselen in de lucht */
@@ -197,14 +197,14 @@ function ringen(dt) {
     vorigeKant = kant; return;
   }
   const mid = Math.sqrt(Math.max(0, d * d - kant * kant)) < 3.5, i = planeState.ringsHit; planeState.ringsHit++; vorigeKant = null; tussen[i] = +planeState.tijd.toFixed(1); addMoney(mid ? 40 : 25); sfx.ring?.(); if (mid) { planeState.midden++; speel('munt', .5); } sparks(r.x, r.y, r.z, mid ? 48 : 22);
-  if (planeState.ringsHit < rings.length) { toonRingen(); weg = { r, t: 0 }; r.mesh.visible = true; const best = lees('ng-vlucht-tussen-' + planeState.type, [])[i], v = best != null && i ? planeState.tijd - best : null;
+  if (planeState.ringsHit < rings.length) { toonRingen(); weg = { r, t: 0 }; r.mesh.visible = true; const best = lees(VK + 'tussen-' + planeState.type, [])[i], v = best != null && i ? planeState.tijd - best : null;
     ui.toast(`${mid ? 'Door het midden, € 15 extra' : `Ring ${i + 1} van ${rings.length}`}${v === null ? '' : ` · ${Math.abs(v).toFixed(1).replace('.', ',')} s ${v <= 0 ? 'voor op' : 'achter op'} je record`}`, 'ring' + i); return; }
   toonRingen(); weg = { r, t: 0 }; r.mesh.visible = true; finish();
 }
 function finish() {
-  addMoney(250); sfx.win?.(); const s = planeState.tijd, oud = planeState.best, nieuw = !oud || s < oud; if (nieuw) { planeState.best = s; try { localStorage.setItem('ng-vlucht-' + planeState.type, s.toFixed(1)); } catch {} bewaar('ng-vlucht-tussen-' + planeState.type, tussen); }
+  addMoney(250); sfx.win?.(); const s = planeState.tijd, oud = planeState.best, nieuw = !oud || s < oud; if (nieuw) { planeState.best = s; try { localStorage.setItem(VK + planeState.type, s.toFixed(1)); } catch {} bewaar(VK + 'tussen-' + planeState.type, tussen); }
   planeState.klaar = 1; if (merk) merk.hidden = true; if (weg) { weg.r.mesh.visible = false; weg.r.mesh.scale.setScalar(1); weg = null; }
-  const rijen = Object.values(PLANE_TYPES).map(p => { let b = 0; try { b = +localStorage.getItem('ng-vlucht-' + p.id) || 0; } catch {} return { naam: p.naam, tijd: b ? klok(b, 1) : 'nog niet', ik: p.id === planeState.type }; });
+  const rijen = Object.values(PLANE_TYPES).map(p => { let b = 0; try { b = +localStorage.getItem(VK + p.id) || 0; } catch {} return { naam: p.naam, tijd: b ? klok(b, 1) : 'nog niet', ik: p.id === planeState.type }; });
   toonUitslag({ kop: nieuw ? 'Nieuw record' : 'Rondje klaar', baan: `${rings.length} ringen ${MET[planeState.type]} in ${klok(s, 1)}`, rijen,
     tekst: `${oud ? nieuw ? `Je was ${(oud - s).toFixed(1).replace('.', ',')} seconden sneller dan je oude record.` : s - oud < .05 ? 'Precies je record.' : `${(s - oud).toFixed(1).replace('.', ',')} seconden boven je record.` : 'Je eerste tijd staat erop.'} ${planeState.midden} keer door het midden. € 250 erbij. Hierboven je records per toestel.`,
     knoppen: [['Nog een ronde', () => startPlane()], ['Verder vliegen', () => opnieuw()]] });

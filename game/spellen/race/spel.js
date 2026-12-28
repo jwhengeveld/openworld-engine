@@ -2,9 +2,10 @@
 import { G, ground } from '../../engine/kern/core.js'; import { pl, applyHandlingPreset, enterCar } from '../../engine/speler/player.js'; import { cars, makeCar } from '../../engine/leven/actors.js'; import { startWeg } from '../../engine/wereld/net.js';
 import { setWeather, setSeason } from '../../engine/beeld/sky.js'; import { zetLive } from '../../engine/kern/live.js'; import { ui } from '../../engine/kern/melding.js';
 import { startStreetRace, stopStreetRace, streetRaces, switchRaceCar, activeRace, raceHud, opAanraak } from './race.js'; import { autoHerstel } from '../stadextra.js'; import { klok, LAAG, politieKeus } from '../deel.js';
+import { STAD } from '../../engine/kern/stad.js'; import { telwoord } from '../deel.js';
 
 export default {
-  id: 'race', heeft: 'races', naam: 'Straatrace', desc: 'Race bij avondzon over vier circuits tegen drie tegenstanders. Je beste rit rijdt als schim met je mee.',
+  id: 'race', heeft: 'races', naam: 'Straatrace', desc: `Race bij avondzon over ${telwoord(STAD.races?.length)} ${STAD.races?.length === 1 ? 'circuit' : 'circuits'} tegen drie tegenstanders. Je beste rit rijdt als schim met je mee.`,
   start() {
     zetLive(false); G.hour = 19.6; setWeather('helder', true); setSeason('zomer', true); applyHandlingPreset('supercar');
     const q = startWeg(), c = makeCar({ type: 'mustang', col: [.78, .03, .03], x: q.x, z: q.z, y: ground(q.x, q.z, 99).h, h: q.h, state: 'park', gestolen: true });

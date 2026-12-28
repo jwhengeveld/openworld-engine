@@ -2,7 +2,7 @@
 import { STAD } from '../kern/stad.js'; import { stand } from '../kern/core.js';
 const $ = i => document.getElementById(i), mb = b => Math.round(b / 1e6);
 /** de haltes van het laden, met het deel van de balk dat erbij hoort */
-const HALTES = [['Stad ophalen', .52], ['Huizen en bomen', .12], ['Winkels', .12], ['Trams, auto’s en mensen', .12], ['Beeld klaarzetten', .12]];
+const HALTES = [['Stad ophalen', .52], ['Huizen en bomen', .12], ['Winkels', .12], [STAD.ov ? 'Trams, auto’s en mensen' : 'Auto’s en mensen', .12], ['Beeld klaarzetten', .12]];
 let nu = 0, binnen = 0, hoog = 0, klok = 0, t0 = 0, sleutel = '', totaal = 0;
 
 /** begin van het laden; soort = beeldkwaliteit, want die bepaalt mede hoeveel er opgehaald wordt */
@@ -19,7 +19,7 @@ function toon() {
   const s = (performance.now() - t0) / 1000, rest = totaal - got, vaart = net / Math.max(s, .1), sec = rest / Math.max(vaart, 1);
   const wat = $('l-wat'), hoe = $('l-hoe');
   if (nu === 0 && rest > 5e5) { wat.textContent = `Nog ${mb(rest)} MB ophalen`; hoe.textContent = net < 2e6 && got > 6e6 ? 'De stad staat al op je computer en wordt uitgepakt.' : `${mb(got)} van ${mb(totaal)} MB is binnen${s > 3 && sec > 4 ? `, nog ongeveer ${sec > 90 ? Math.round(sec / 60) + ' minuten' : Math.ceil(sec / 5) * 5 + ' seconden'}` : ''}. Dit hoeft alleen de eerste keer.`; }
-  else { wat.textContent = ['Bijna alles is binnen', 'Huizen en bomen neerzetten', 'Winkels inrichten', 'Trams, auto’s en mensen op weg sturen', 'Beeld klaarzetten'][nu]; hoe.textContent = nu < 4 ? 'Alles is opgehaald. Je computer bouwt nu de stad op.' : 'Je videokaart bereidt het beeld voor, zodat het straks soepel loopt.'; }
+  else { wat.textContent = ['Bijna alles is binnen', 'Huizen en bomen neerzetten', 'Winkels inrichten', (STAD.ov ? 'Trams, auto’s en mensen' : 'Auto’s en mensen') + ' op weg sturen', 'Beeld klaarzetten'][nu]; hoe.textContent = nu < 4 ? 'Alles is opgehaald. Je computer bouwt nu de stad op.' : 'Je videokaart bereidt het beeld voor, zodat het straks soepel loopt.'; }
 }
 /** alles staat klaar: het lijnbord maakt plaats voor de spelkeuze */
 export function toonKeuze() { clearInterval(klok); try { localStorage.setItem(sleutel, Math.round(stand.eind || stand.got)); } catch {} nu = HALTES.length; $('laden').style.setProperty('--p', 1); $('l-pct').textContent = '100%'; $('intro').classList.remove('laadt'); $('laden').inert = true; $('kies').inert = false; $('play').focus({ preventScroll: true }); }

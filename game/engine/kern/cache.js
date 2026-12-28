@@ -265,13 +265,15 @@ export async function cityPackDelete(id) {
 }
 
 // ---- Race ghosts
+/** circuits heten in elke stad ongeveer hetzelfde ('centrum'): alleen Nieuwegein houdt de kale naam, daar staan al schimmen onder */
+const ghostSleutel = id => { const s = globalThis.STAD?.id; return !s || s === 'nieuwegein' ? id : `${s}:${id}`; };
 export async function ghostGet(id) {
   const db = await openDb();
   if (!db) return null;
   return new Promise(res => {
     try {
       const tx = db.transaction('ghosts', 'readonly');
-      const req = tx.objectStore('ghosts').get(id);
+      const req = tx.objectStore('ghosts').get(ghostSleutel(id));
       req.onsuccess = () => res(req.result || null);
       req.onerror = () => res(null);
     } catch {
@@ -286,7 +288,7 @@ export function ghostPut(id, data) {
     return new Promise(res => {
       try {
         const tx = db.transaction('ghosts', 'readwrite');
-        tx.objectStore('ghosts').put({ id, time: data.time, samples: data.samples, t: data.t || Date.now() });
+        tx.objectStore('ghosts').put({ id: ghostSleutel(id), time: data.time, samples: data.samples, t: data.t || Date.now() });
         tx.oncomplete = () => res(true);
         tx.onerror = () => res(false);
       } catch {

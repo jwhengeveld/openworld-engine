@@ -8,7 +8,8 @@ const kaal = /^[a-z0-9-]+$/, vraag = P.get('stad'), vraagUrl = P.get('stadUrl');
 // een link mag het spel geen stad van elders laten laden
 const stadUrl = vraagUrl && eigenAdres(vraagUrl) ? vraagUrl : null;
 if (vraagUrl && !stadUrl) console.warn('?stadUrl= genegeerd: alleen het eigen adres of localhost mag');
-const id = vraag && kaal.test(vraag) ? vraag : 'nieuwegein';
+// zonder ?stad= de stad van de site (tools/site.mjs zet die in de pagina), anders Nieuwegein
+const vast = document.querySelector('meta[name=stad]')?.content, id = [vraag, vast].find(s => s && kaal.test(s)) || 'nieuwegein';
 
 async function haalStadJson(stadId) {
   if (stadUrl) {
@@ -33,6 +34,14 @@ async function haalStadJson(stadId) {
   throw new Error('deze stad is er niet: ' + stadId);
 }
 
+/** index.html is voor Nieuwegein geschreven: haal weg wat alleen daarover gaat, de bronnen en licenties blijven staan */
+function anderePagina(stad) {
+  document.querySelector('meta[name=description]')?.setAttribute('content', `${stad.naam} als openwereldspel in de browser.`);
+  if (!stad.ov) document.querySelector('.trammetje')?.style.setProperty('display', 'none');
+  const WEG = [[' van Cityplaza', ''], [/Plekinformatie:[\s\S]*$/, ''], ['De winkels en Cityplaza zijn', 'De winkels zijn'], [' Fort Jutphaas: beschrijving uit het Monumentenregister.', ''], ['gemeente Nieuwegein', 'gemeente']];
+  for (const p of document.querySelectorAll('#t-over p')) for (const [a, b] of WEG) if (typeof a === 'string' ? p.innerHTML.includes(a) : a.test(p.innerHTML)) p.innerHTML = p.innerHTML.replace(a, b);
+}
+
 try {
   const [stad] = await Promise.all([haalStadJson(id), laadEngineInfo()]); globalThis.STAD = stad;
   const vreemd = stad._uitPakket || stadUrl; // van buiten: alleen gegevens, nooit code
@@ -41,6 +50,7 @@ try {
     for (const e of document.querySelectorAll('h1, .plaats')) {
       if (e.textContent.trim() === 'Nieuwegein') e.textContent = stad.naam;
     }
+    anderePagina(stad);
   }
   stad.hal = typeof stad.hal === 'string' && !vreemd ? (await import(`./steden/${stad.id}/${stad.hal}`)).default : null;
   const { speel } = await import('./spel.js');
@@ -50,5 +60,8 @@ try {
 } catch (e) {
   console.error(e);
   window.ngErr = String(e?.stack || e);
-  (await import('./engine/scherm/start.js')).laadFout('Er ging iets mis bij het ophalen van de stad.');
+  const weg = String(e?.message).startsWith('deze stad is er niet');
+  (await import('./engine/scherm/start.js')).laadFout(weg ? `Er is geen stad "${id}". Kijk of het adres klopt.` : 'Er ging iets mis bij het ophalen van de stad.');
+  // opnieuw proberen helpt niet bij een stad die niet bestaat: de knop gaat naar de gewone stad
+  if (weg) { const k = document.getElementById('l-weer'); k.textContent = 'Naar de gewone stad'; k.onclick = () => { location.search = ''; }; }
 }

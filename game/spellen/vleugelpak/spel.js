@@ -1,6 +1,6 @@
 // Vleugelpak: je springt uit een helikopter boven de stad, zweeft rakelings over daken en bomen, trekt je parachute open en landt op een doel.
 import * as T from 'three';
-import { G, ground, cls, clamp, lerp, terrain } from '../../engine/kern/core.js'; import { sleutel } from '../../engine/kern/stad.js';
+import { G, ground, cls, clamp, lerp, terrain, CLS, GEB } from '../../engine/kern/core.js'; import { STAD, STAD_ID, sleutel } from '../../engine/kern/stad.js';
 import { pl } from '../../engine/speler/player.js'; import { input } from '../../engine/kern/input.js'; import { sfx } from '../../engine/geluid/audio.js'; import { speel } from '../../engine/geluid/klank.js';
 import { ui } from '../../engine/kern/melding.js'; import { setWeather, setSeason } from '../../engine/beeld/sky.js'; import { zetLive } from '../../engine/kern/live.js';
 import { stroomKlaar } from '../../engine/wereld/world.js'; import { warmOp } from '../../engine/beeld/opwarmen.js'; import { botM } from '../../engine/leven/mensen.js'; import { keuzes } from '../../engine/scherm/hud.js'; import { setView } from '../../engine/beeld/view.js';
@@ -8,7 +8,8 @@ import { toonUitslag, sluitUitslag } from '../uitslag.js'; import { LAAG } from 
 import { laadKaart, top, dichtbij } from './hoogte.js'; import { zweef, hang } from './vlucht.js'; import { helikopter, vleugeldoek, helm, parachute, doel, DEURPLEK } from './model.js';
 
 /** van: de helikopter hangt boven dit punt; naar: waar de plek zelf is; doelen: open plekken op de grond */
-const PLEKKEN = [
+/* de plekken met de hand zijn van Nieuwegein; een andere stad geeft "vleugelpak" in stad.json of krijgt er vijf rond haar beginpunt */
+const VAST = [
   { id: 'plein', naam: 'Stadsplein', hoog: 560, naar: [60, 20], uit: [-.35, 1], doelen: [[-30, 20], [114, -82], [210, -178]] },
   { id: 'park', naam: 'Park', hoog: 580, naar: [-1, 900], uit: [-.2, -1], doelen: [[-43, 942], [-67, 666], [-193, 996]] },
   { id: 'sluis', naam: 'Sluis', hoog: 600, naar: [-407, 523], uit: [1, -.5], doelen: [[-413, 541], [-611, 679], [-77, 493]] },
@@ -16,6 +17,15 @@ const PLEKKEN = [
   { id: 'rivier', naam: 'Rivier', hoog: 700, naar: [547, 2239], uit: [-.2, -1], doelen: [[673, 2305], [829, 2203], [733, 2113]] },
   { id: 'ziekenhuis', naam: 'Ziekenhuis', hoog: 620, naar: [-190, 235], uit: [-1, -.4], doelen: [[-28, 265], [-52, 499]] },
 ];
+const [BX, BZ] = STAD.start || STAD.startWeg || [0, 0];
+const PLEKKEN = STAD.vleugelpak?.length ? STAD.vleugelpak : STAD_ID === 'nieuwegein' ? VAST : [['midden', 'Midden', 0, 0], ['noord', 'Noordkant', 0, -700], ['oost', 'Oostkant', 700, 0], ['zuid', 'Zuidkant', 0, 700], ['west', 'Westkant', -700, 0]]
+  .map(([id, naam, dx, dz]) => ({ id, naam, hoog: 600, naar: [BX + dx, BZ + dz], uit: [-(dx || 1), -dz || 0] })).filter(p => { const [x, z] = p.naar; return x > GEB.x + 100 && x < GEB.x + GEB.w - 100 && z > GEB.z + 100 && z < GEB.z + GEB.h - 100; });
+/** drie open plekken om op te landen: vlak bij het doel, niets erboven en geen water, ruim uit elkaar */
+function openPlekken([nx, nz]) {
+  const uit = [], vrij = (x, z) => cls(x, z) !== CLS.water && [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6]].every(([a, b]) => top(x + a, z + b) - terrain(x + a, z + b) < 1);
+  for (let r = 0; r <= 600 && uit.length < 3; r += 20) for (let a = 0; a < 6.28 && uit.length < 3; a += 20 / Math.max(r, 20)) { const x = Math.round(nx + Math.cos(a) * r), z = Math.round(nz + Math.sin(a) * r); if (vrij(x, z) && uit.every(o => Math.hypot(o[0] - x, o[1] - z) > 110)) uit.push([x, z]); }
+  return uit.length ? uit : [[nx, nz]];
+}
 const st = { aan: false, fase: 'uit', t: 0, ft: 0, plek: PLEKKEN[0], x: 0, y: 0, z: 0, psi: 0, gam: 0, V: 0, rol: 0, stuw: 0, af: 99, stuws: 3, punten: 0, reeks: 0, weg: 0, reeksPunten: 0, trap: 0, vh: 0, vy: 0, opent: 0, beeld: 0, fp: false, landing: 0, reden: '', soort: '', stuwVast: false, nr: 0, ster: 0, grond: 0 };
 let grp = null, heli = null, doek = null, muts = null, scherm = null, ringen = [], warm = false, oud = null, snap = true;
 const M = new T.Matrix4(), Q = new T.Quaternion(), Q0 = new T.Quaternion(), E = new T.Euler(), P = new T.Vector3(), X = new T.Vector3(), Y = new T.Vector3(), Z = new T.Vector3(), V1 = new T.Vector3(), V2 = new T.Vector3(), off = new T.Vector3(), kijk = new T.Vector3(), H = new T.Vector3();
@@ -50,7 +60,7 @@ function sprong(plek) {
   Object.assign(pl, { mode: 'plane', x: st.x, y: st.y, z: st.z, h: st.psi, v: 0, show: false, fp: false, nitro: 1, nitroOn: false, air: 1 }); zichtbaar(); ringen.forEach(r => { r.visible = false; });
   document.getElementById('fade')?.classList.add('on'); G.eye.set(x, plek.hoog, z);
   Promise.race([Promise.all([laadKaart(), stroomKlaar(x, z)]), new Promise(r => setTimeout(r, 15000))]).then(() => {
-    if (!st.aan || nr !== st.nr) return; st.fase = 'deur'; st.ft = 0; snap = true; document.getElementById('fade')?.classList.remove('on'); plek.doelen.forEach(([x, z], i) => { const r = ringen[i]; if (r) { r.position.set(x, terrain(x, z) + .14, z); r.visible = true; } });
+    if (!st.aan || nr !== st.nr) return; plek.doelen ||= openPlekken(plek.naar); st.fase = 'deur'; st.ft = 0; snap = true; document.getElementById('fade')?.classList.remove('on'); plek.doelen.forEach(([x, z], i) => { const r = ringen[i]; if (r) { r.position.set(x, terrain(x, z) + .14, z); r.visible = true; } });
     ui.toast(`${plek.naam}: ${knop() === 'E' ? 'druk op E' : 'tik op Actie'} om te springen`, 'vleugel');
   });
 }
@@ -82,7 +92,7 @@ function land(boven) {
   if (st.opent < .6) return einde('geland', 'Te laat opengetrokken');
   if (dak) return einde('geland', 'Niet op de grond geland');
   if (water) return einde('geland', 'In het water geland');
-  let d = 1e9; for (const [x, z] of st.plek.doelen) d = Math.min(d, Math.hypot(st.x - x, st.z - z));
+  let d = 1e9; for (const [x, z] of st.plek.doelen || []) d = Math.min(d, Math.hypot(st.x - x, st.z - z));
   st.landing = d <= 2 ? 1000 : d <= 40 ? Math.round(950 - (d - 2) / 38 * 850) : 50; sfx.landing?.(.35); if (st.landing > 300) sfx.win?.();
   einde('geland', d <= 2 ? 'Precies in het midden' : d <= 9 ? 'Op het doel' : d <= 40 ? `${Math.round(d)} m naast het doel` : 'Veilig geland, ver van het doel');
 }
@@ -191,7 +201,7 @@ const W_ = new T.Vector3();
 
 /** het dichtstbijzijnde doel gezien vanuit je vliegrichting */
 function wijs() {
-  let b = null, bd = 1e9; for (const [x, z] of st.plek.doelen) { const d = Math.hypot(x - st.x, z - st.z); if (d < bd) { bd = d; b = [x, z]; } } if (!b) return '';
+  let b = null, bd = 1e9; for (const [x, z] of st.plek.doelen || []) { const d = Math.hypot(x - st.x, z - st.z); if (d < bd) { bd = d; b = [x, z]; } } if (!b) return '';
   const a = Math.atan2(-(b[1] - st.z), b[0] - st.x), h = Math.atan2(Math.sin(a - st.psi), Math.cos(a - st.psi));
   return bd < 8 ? 'Het doel is onder je' : `Doel ${Math.round(bd / 5) * 5} m, ${Math.abs(h) < .3 ? 'rechtdoor' : Math.abs(h) > 2.4 ? 'achter je' : h > 0 ? 'links' : 'rechts'}`;
 }
@@ -205,7 +215,7 @@ function stand() {
 export default {
   id: 'vleugelpak', css: true, naam: 'Vleugelpak', desc: 'Spring uit een helikopter, scheer in een vleugelpak over daken en bomen, open je parachute en land op een doel.',
   bouw, start: () => start(), stop, actieE: () => st.aan && (actie(), true),
-  stand, markers: () => st.aan ? st.plek.doelen.map(([x, z]) => ({ x, z, r: 7, c: '#ff7a1a', s: '#7a3a00', tx: '' })) : [],
+  stand, markers: () => st.aan ? (st.plek.doelen || []).map(([x, z]) => ({ x, z, r: 7, c: '#ff7a1a', s: '#7a3a00', tx: '' })) : [],
   keuzes: () => [{ kop: 'Sprongplek', opties: PLEKKEN.map(p => ({ t: p.naam, aan: p === st.plek, f: () => sprong(p) })) }],
   hulp: m => m !== 'plane' ? null : [['Sturen', '← →'], ['Duiken of optrekken', '↓ ↑'], ['Springen, parachute', 'E'], ['Stuw', 'Shift'], ['Beeld', 'V']],
   muziek: () => ({ naam: 'vlucht', lagen: st.fase === 'vlucht' ? LAAG(1, st.reeks > 1 ? 1 : .35, st.reeks > 5 ? 1 : 0) : LAAG(.7, st.fase === 'scherm' ? .25 : 0) }),

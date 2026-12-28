@@ -2,6 +2,8 @@
 // van de kaart wordt in de shaders gebakken. De hulpdraad (tegelwerk.js) krijgt wat hij nodig heeft mee in zijn naam.
 export const STAD = globalThis.STAD || JSON.parse(globalThis.name || '{}');
 export const STAD_ID = STAD.id || 'nieuwegein';
+// zonder "plek" (zon, weer, rijrichting) volgt ze uit de oorsprong in Rijksdriehoek; zonder die ook: midden van Nederland
+if (!Array.isArray(STAD.plek)) { const [x, y] = STAD.rd || [137000, 455000], a = (x - 155000) * 1e-5, b = (y - 463000) * 1e-5; STAD.plek = [52.1551744 + (3235.65389 * b - 32.58297 * a * a - .2475 * b * b) / 3600, 5.38720621 + (5260.52916 * a + 105.94684 * a * b + 2.45656 * a * b * b - .81885 * a ** 3) / 3600]; }
 
 /** Linksrijdende landen (bewerkt naar perezjoan/opengeoworld, MIT, © 2026 Urban Geo Analytics). */
 export function leftHand(lat, lon) {
@@ -27,6 +29,9 @@ export const ZIJ = STAD.rijdt === 'links' ? -1 : STAD.rijdt === 'rechts' ? 1 : (
 
 /** Opslagsleutel per stad zodat meerdere steden elkaar nooit overschrijven. */
 export const sleutel = naam => `${STAD_ID}-${naam}`;
+
+/** voor wat vroeger één sleutel voor alle steden had: Nieuwegein houdt de oude naam (en dus de voortgang), een andere stad krijgt een eigen */
+export const eigenSleutel = (oud, naam) => STAD_ID === 'nieuwegein' ? oud : sleutel(naam);
 
 /** Lees een opslagsleutel met automatische fallback naar de oude 'nieuwegein-*' sleutel. */
 export function leesOud(naam, oudNaam) {

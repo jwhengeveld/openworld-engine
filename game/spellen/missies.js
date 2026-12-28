@@ -1,7 +1,7 @@
 // Vertakkende GTA-stijl telefoonmissies met een expliciete finite state machine
 // (geïnspireerd op statelyai/xstate & inkle/inkjs, zonder zware runtime-dependencies).
 import { STAD } from '../engine/kern/stad.js'; import { ground, G } from '../engine/kern/core.js';
-import { shops } from '../engine/wereld/shops.js'; import { nearest, CARS } from '../engine/wereld/net.js';
+import { shops } from '../engine/wereld/shops.js'; import { nearest, streetAt, CARS } from '../engine/wereld/net.js';
 import { pl } from '../engine/speler/player.js';
 import { S, save, addMoney } from '../engine/kern/voortgang.js'; import { goTo, setWay, game } from './game.js';
 import { ui } from '../engine/kern/melding.js';
@@ -32,7 +32,7 @@ function genereerDynamischeMissies() {
   };
   if (pts.length < 2) {
     const s = STAD.start || [0, 0];
-    pts.push([s[0], s[1], STAD.naam || 'Startpunt'], [s[0] + 180, s[1] - 140, 'Oostplein'], [s[0] - 160, s[1] + 120, 'Weststraat'], [s[0] + 40, s[1] + 220, 'Zuidkade']);
+    pts.push([s[0], s[1], STAD.naam || 'Startpunt'], ...[[180, -140], [-160, 120], [40, 220]].map(([dx, dz]) => [s[0] + dx, s[1] + dz, streetAt(s[0] + dx, s[1] + dz) || 'de overkant']));
   }
   const pak = i => veilig(...pts[i % pts.length]);
   return [

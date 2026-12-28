@@ -3,9 +3,9 @@
 import { input } from '../kern/input.js';
 import { sleutel } from '../kern/stad.js';
 
-const SLOT = sleutel('poort'), WACHT = 10 * 60e3, JAAR = 18;
+const SLOT = 'opencity-poort', OUD = sleutel('poort') /* het slot hoort bij de speler: van stad wisselen omzeilt het niet */, WACHT = 10 * 60e3, JAAR = 18;
 let open = false, som = null, fout = 0, dlg = null, klaar = null, wachtTot = 0; /* ook in het geheugen: met geblokkeerde opslag geldt de wachttijd dan toch */
-const $ = i => document.getElementById(i), tot = () => { let s = 0; try { s = +localStorage.getItem(SLOT) || 0; } catch {} return Math.max(s, wachtTot); };
+const $ = i => document.getElementById(i), tot = () => { let s = 0; try { s = Math.max(+localStorage.getItem(SLOT) || 0, +localStorage.getItem(OUD) || 0); } catch {} return Math.max(s, wachtTot); };
 const opSlot = () => { wachtTot = Date.now() + WACHT; try { localStorage.setItem(SLOT, String(wachtTot)); } catch {} };
 export const poortOpen = () => open;
 

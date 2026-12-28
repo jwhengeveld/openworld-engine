@@ -1,7 +1,7 @@
 // Extra wereldstad-details & gein geïnspireerd op donmutti/gta, OpenCity, nfsu2-gizmo en osm_3d_model (alleen ideeën):
 // spuitende brandkranen, wensfontein, vuurwerkshow, Park Oudegein dino's, Nieuwegein Nieuws ticker,
 // taxi-dienst, drift/near-miss combo + backfire, spuiterij/Pay 'n' Spray + lakkleuren, en gecureerde sfeer-looks.
-import { uitlegToets } from '../engine/kern/toetsen.js'; import { STAD } from '../engine/kern/stad.js'; import { puntLamp } from '../engine/beeld/licht.js';
+import { uitlegToets } from '../engine/kern/toetsen.js'; import { STAD, wijkvak } from '../engine/kern/stad.js'; import { puntLamp } from '../engine/beeld/licht.js';
 import * as T from 'three';
 import { G, ground, cls, collide, clamp, lerp, angDiff } from '../engine/kern/core.js';
 import { GB, propMat, Scatter } from '../engine/bouw/geo.js';
@@ -166,8 +166,9 @@ const FW_COLS = [0xff4060, 0x40ff90, 0x4da3ff, 0xffd24a, 0xd070ff, 0xff8c2a];
 
 export function startVuurwerk(x, z) {
   if (showLeft > 0) return false;
-  const bx = x ?? vuurwerkPos?.[0] ?? 18;
-  const bz = z ?? vuurwerkPos?.[1] ?? 55;
+  const bx = x ?? STAD.vuurwerk?.[0] ?? pl.x;
+  const bz = z ?? STAD.vuurwerk?.[1] ?? pl.z;
+  vuurwerkPos = [bx, bz];
   showLeft = 10;
   showT = .1;
   G.egg?.('vuurwerk');
@@ -239,8 +240,8 @@ export function buildStadExtra(sc) {
   };
 
   // -- 6b. Wensfontein op het Stadsplein
-  const fp = STAD.fontein || [0, 0];
-  if (!collide({ x: fp[0], z: fp[1] }, 3.2, ground(fp[0], fp[1]).h)) {
+  const fp = STAD.fontein; // alleen waar de stad er een wil: op een willekeurige plek staat hij zomaar in een huis
+  if (fp && !collide({ x: fp[0], z: fp[1] }, 3.2, ground(fp[0], fp[1]).h)) {
     const fy = ground(fp[0], fp[1]).h;
     const fg = new GB().mat(.85)
       .col([.68, .66, .62]).at(0, .32, 0).cyl(2.2, 2.4, .64, 20)
@@ -269,30 +270,32 @@ export function buildStadExtra(sc) {
           postNieuws('Geluksvogel wint € 50 uit de wensfontein op het Stadsplein.');
         } else {
           sfx.ok();
-          ui.toast(pick([`De fontein pruttelt. ${STAD.naam} waardeert uw bijdrage.`, 'Een duif pikt je wens op en vliegt naar Vreeswijk.', 'Wens ontvangen! Verwachte levertijd: 4 tot 6 werkweken.', 'Je muntje ligt nu gezellig bij de andere twee.']));
+          ui.toast(pick([`De fontein pruttelt. ${STAD.naam} waardeert uw bijdrage.`, `Een duif pikt je wens op en vliegt naar ${wijkvak(STAD.wijken, 0, 1500) || 'de overkant'}.`, 'Wens ontvangen! Verwachte levertijd: 4 tot 6 werkweken.', 'Je muntje ligt nu gezellig bij de andere twee.']));
         }
       }
     });
   }
 
   // -- 6c. Vuurwerk-lanceerzuil nabij Stadshuis / Doorslag
-  vuurwerkPos = STAD.vuurwerk || [0, 0];
-  const vy = ground(vuurwerkPos[0], vuurwerkPos[1]).h;
-  const fwg = new GB().mat(.45, .3)
-    .col([.18, .20, .24]).at(0, .5, 0).box(.9, 1.0, .65)
-    .col([.85, .08, .06]).at(0, 1.15, 0).cyl(.08, .08, .35, 10)
-    .at(0, 1.35, 0).sph(.10, 10, 8);
-  const fwm = new T.Mesh(fwg.build(), propMat());
-  fwm.position.set(vuurwerkPos[0], vy, vuurwerkPos[1]);
-  fwm.castShadow = true;
-  sc.add(fwm);
   fwLight = puntLamp(0xffd24a, 120, 1.2);
   sc.add(fwLight);
-  things.push({
-    x: vuurwerkPos[0], z: vuurwerkPos[1], r: 3.2,
-    txt: () => 'Vuurwerkshow starten!',
-    go() { startVuurwerk(vuurwerkPos[0], vuurwerkPos[1]); }
-  });
+  if (STAD.vuurwerk) {
+    vuurwerkPos = STAD.vuurwerk || [0, 0];
+    const vy = ground(vuurwerkPos[0], vuurwerkPos[1]).h;
+    const fwg = new GB().mat(.45, .3)
+      .col([.18, .20, .24]).at(0, .5, 0).box(.9, 1.0, .65)
+      .col([.85, .08, .06]).at(0, 1.15, 0).cyl(.08, .08, .35, 10)
+      .at(0, 1.35, 0).sph(.10, 10, 8);
+    const fwm = new T.Mesh(fwg.build(), propMat());
+    fwm.position.set(vuurwerkPos[0], vy, vuurwerkPos[1]);
+    fwm.castShadow = true;
+    sc.add(fwm);
+    things.push({
+      x: vuurwerkPos[0], z: vuurwerkPos[1], r: 3.2,
+      txt: () => 'Vuurwerkshow starten!',
+      go() { startVuurwerk(vuurwerkPos[0], vuurwerkPos[1]); }
+    });
+  }
 
   // -- 6d. dino's in het park
   for (const [dx, dz, rot] of STAD.dinos || []) {
@@ -588,7 +591,7 @@ export function updateStadExtra(dt) {
           stopTaxi();
         }
       }
-      if (taxi && taxi.t <= 0) { sfx.bad(); stopTaxi('Te laat! De klant neemt de sneltram wel.'); }
+      if (taxi && taxi.t <= 0) { sfx.bad(); stopTaxi(`Te laat! De klant ${STAD.tram ? 'neemt de sneltram wel' : 'gaat wel lopen'}.`); }
     }
   }
 

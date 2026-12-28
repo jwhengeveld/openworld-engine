@@ -1,12 +1,13 @@
 // Tram en bus: een dienst rijden op een echte lijn, met haltes en rijtijden (ovsim.js; de voertuigen zelf staan in engine/ov).
 import { G } from '../../engine/kern/core.js'; import { pl } from '../../engine/speler/player.js'; import { tramAct } from '../../engine/ov/tram.js'; import { ui } from '../../engine/kern/melding.js'; import { setWeather, setSeason } from '../../engine/beeld/sky.js'; import { zetLive } from '../../engine/kern/live.js';
 import { buildOvSim, startOvSim, stopOvSim, updateOvSim, ovDoorAction, ovNearPrompt, ovMarkers, OV_SHIFTS, ovState, skipOvStop, stopDienst, richtingen, beginHaltes } from './ovsim.js';
+import { STAD_ID } from '../../engine/kern/stad.js';
 
 /** uit de cabine kan alleen als de tram stilstaat met de deuren dicht */
 const verlaatCabine = () => { const t = pl.tram; if (!t?.drv) return; if (t.v > .4 || t.at) return ui.toast('Eerst stilstaan met de deuren dicht', 'cabuit'); pl.show = false; tramAct({ t: 'cabuit' }); };
 
 export default {
-  id: 'ov', heeft: 'ov', eigenBord: true, css: true, naam: 'Tram en bus', desc: 'Rijd tramlijn 20 of 21 of een van de vijf buslijnen, met echte haltes en rijtijden. Kom op tijd en rem zacht, want je reizigers staan.',
+  id: 'ov', heeft: 'ov', eigenBord: true, css: true, naam: 'Tram en bus', desc: `Rijd ${STAD_ID === 'nieuwegein' ? 'tramlijn 20 of 21 of een van de vijf buslijnen' : 'een tram of bus'}, met echte haltes en rijtijden. Kom op tijd en rem zacht, want je reizigers staan.`,
   bouw: buildOvSim,
   start() { zetLive(false); G.hour = 9.5; setWeather('wolken', true); setSeason('zomer', true); /* binnen dezelfde sessie blijven lijn, richting en starthalte staan */ startOvSim(ovState.gekozen || 'bus74'); },
   stop: stopOvSim,

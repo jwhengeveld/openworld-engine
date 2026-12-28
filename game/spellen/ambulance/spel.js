@@ -3,7 +3,7 @@ import { G } from '../../engine/kern/core.js'; import { setWeather } from '../..
 import { buildAmbulance, startAmbulance, stopAmbulance, updateAmbulance, ambulanceActionE, ambulancePrompt, ambulanceMarkers, ambuState, andereMelding, nieuweDienst, DIENST } from './ambulance.js'; import { klok, plek, LAAG } from '../deel.js';
 
 export default {
-  id: 'ambulance', naam: 'Ambulance', desc: 'Vijf meldingen per dienst: haal de patiënt op en breng hem snel en voorzichtig naar het ziekenhuis.',
+  id: 'ambulance', heeft: 'ziekenhuis', naam: 'Ambulance', desc: 'Vijf meldingen per dienst: haal de patiënt op en breng hem snel en voorzichtig naar het ziekenhuis.',
   bouw: buildAmbulance,
   start() { zetLive(false); G.hour = 11.5; setWeather('wolken', true); startAmbulance(); },
   stop: stopAmbulance,

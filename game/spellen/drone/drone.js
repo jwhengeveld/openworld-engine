@@ -1,7 +1,7 @@
 // De fotodrone: rustig zweven, in- en uitzoomen en mooie plekken van bovenaf vastleggen. Als eigen spel met een
 // lijst plekken en sterren, en overal anders als losse camera (toets P).
 // Het uitzweven komt uit de helikopter van slop-singapore (MIT, © 2026 Mr.doob).
-import { uitlegToets } from '../../engine/kern/toetsen.js'; import { STAD } from '../../engine/kern/stad.js'; import * as T from 'three';
+import { uitlegToets } from '../../engine/kern/toetsen.js'; import { STAD, eigenSleutel } from '../../engine/kern/stad.js'; import * as T from 'three';
 import { G, clamp, lerp, ground, muren, rayWalls, rand, terug } from '../../engine/kern/core.js';
 import { pl } from '../../engine/speler/player.js';
 import { treeHash, boomHoogte } from '../../engine/wereld/nature.js';
@@ -12,7 +12,7 @@ import { addMoney } from '../../engine/kern/voortgang.js'; import { PLACES } fro
 import { toggleDrone } from '../../engine/speler/player.js'; import { speel } from '../../engine/geluid/klank.js';
 import { bewaarFoto, leesFotos, wisBewaard } from './bewaar.js'; import { toonUitslag, sluitUitslag } from '../uitslag.js';
 
-const LIJST = STAD.fotoplekken || [], KEY = 'ng-fotos', TOP = 120, V = new T.Vector3(), P = new T.Vector3();
+const LIJST = STAD.fotoplekken || [], KEY = eigenSleutel('ng-fotos', 'fotos'), TOP = 120, V = new T.Vector3(), P = new T.Vector3();
 export const droneState = { spel: false, plekken: [], sterren: 0, album: [] };
 const d = { vx: 0, vy: 0, vz: 0, zoom: 1, wil: 1, rol: 0, neus: 0, flits: 0, let: 0, auto: null, keus: null, op: 0, neer: 0, zin: 0, bots: 0, rand: 0, foto: 0, eind: 0 }; let el = null, kaartT = 0;
 const bewaard = {}; // per plek de beste foto: { blob, u, st, licht }

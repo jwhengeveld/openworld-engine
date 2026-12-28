@@ -1,14 +1,14 @@
 // Rondlopen: het vrije spel. Loop, fiets of rijd door de stad, zoek de gouden sterren (sterren.js) en neem opdrachten aan (../missies.js).
-import { STAD } from '../../engine/kern/stad.js'; import { pl, leave, applyHandlingPreset } from '../../engine/speler/player.js'; import { ui } from '../../engine/kern/melding.js';
+import { STAD } from '../../engine/kern/stad.js'; import { telwoord } from '../deel.js'; import { pl, leave, applyHandlingPreset } from '../../engine/speler/player.js'; import { ui } from '../../engine/kern/melding.js';
 import { buildSterren, startVrijStars, stopVrijStars, updateVrijStars, vrijMarkers, vrijState, richting, wijsWeg, wijst, wijsAf, volgendeRonde, opnieuwZoeken } from './sterren.js';
 import { activeMissie, triggerMissie, stopMissie } from '../missies.js';
 
 export default {
-  id: 'vrij', naam: 'Rondlopen', desc: `Loop, fiets of rijd door heel ${STAD.naam}. Zoek de tien gouden sterren, ontdek bekende plekken of neem onderweg een opdracht aan.`,
+  id: 'vrij', naam: 'Rondlopen', desc: `Loop, fiets of rijd door heel ${STAD.naam}. ${STAD.sterren?.length ? `Zoek de ${telwoord(STAD.sterren.length)} gouden sterren, ontdek` : 'Ontdek'}${STAD.plekken?.length ? ' bekende plekken' : ' de stad'} of neem onderweg een opdracht aan.`,
   css: true, bouw: buildSterren,
   start() {
     if (pl.mode === 'tram' || pl.mode === 'plane') leave(true); applyHandlingPreset('standaard'); startVrijStars();
-    ui.toast(vrijState.found && !vrijState.klaar ? `Je hebt ${vrijState.found} van ${vrijState.total} sterren. Zoek verder` : 'Zoek de gouden sterren. Linksboven zie je waar de volgende ligt', 'mode');
+    if (vrijState.total) ui.toast(vrijState.found && !vrijState.klaar ? `Je hebt ${vrijState.found} van ${vrijState.total} sterren. Zoek verder` : 'Zoek de gouden sterren. Linksboven zie je waar de volgende ligt', 'mode');
   },
   stop() { stopVrijStars(); if (activeMissie()) stopMissie(); },
   stap: dt => updateVrijStars(dt),
