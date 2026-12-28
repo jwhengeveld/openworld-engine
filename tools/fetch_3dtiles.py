@@ -1,7 +1,8 @@
 import requests,math,json,os,concurrent.futures as cf
 from urllib.parse import urljoin
 D=(os.environ.get('NG_DATA') or os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','work','data'))+'/t3d/'
-W,S,E,N=[math.radians(v) for v in(5.0473,51.9935,5.1370,52.0644)]   # venster van common.py
+from stad import WSEN
+W,S,E,N=[math.radians(v) for v in WSEN]
 s=requests.Session(); out=[]
 def walk(t,base,m):
     r=t['boundingVolume']['region']

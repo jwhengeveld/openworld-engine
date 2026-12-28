@@ -63,8 +63,8 @@ def vlak24(buf, o, n, kol, scale=1.0):
 
 
 # Load Street View color maps (600x775 RGBA)
-sv_road = np.array(Image.open(os.path.join(ROOT, 'game/data/straatkleur.png')).convert('RGBA'))
-sv_fac = np.array(Image.open(os.path.join(ROOT, 'game/data/gevelkleur.png')).convert('RGBA'))
+sv_road = np.array(Image.open(os.path.join(ROOT, 'game/steden/nieuwegein/data/straatkleur.png')).convert('RGBA'))
+sv_fac = np.array(Image.open(os.path.join(ROOT, 'game/steden/nieuwegein/data/gevelkleur.png')).convert('RGBA'))
 
 
 def sample_sv(img, wx, wz, fallback):
@@ -79,7 +79,7 @@ def sample_sv(img, wx, wz, fallback):
 
 
 # 1. Decode REAL Nieuwegein road network (net.bin)
-nh, nb, no = load_pak(os.path.join(ROOT, 'game/data/net.bin'))
+nh, nb, no = load_pak(os.path.join(ROOT, 'game/steden/nieuwegein/data/net.bin'))
 wo, _, n_edges = nh['s']['weg']
 a_e, o = vlak16(nb, no + wo, n_edges, 4)
 k_e, _ = vlak8(nb, o, n_edges, 2)
@@ -121,7 +121,7 @@ roads.sort(key=lambda s: (s[8], abs(s[0]) + abs(s[1])))
 roads = roads[:2800]
 
 # 2. Decode REAL Nieuwegein kaart grid (3000 x 3875, 2m/px) from basis.bin!
-bh, bb, bo = load_pak(os.path.join(ROOT, 'game/data/basis.bin'))
+bh, bb, bo = load_pak(os.path.join(ROOT, 'game/steden/nieuwegein/data/basis.bin'))
 k_off, k_len, k_w = bh['s']['kaart']
 k_h = k_len // k_w
 kaart = np.frombuffer(bb, dtype=np.uint8, count=k_len, offset=bo + k_off).reshape((k_h, k_w))

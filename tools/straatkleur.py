@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Leidt uit de lokale Street View-referentiebeelden een compacte wegdek-kleurkaart af.
 
-Uitvoer: game/data/straatkleur.png (240 x 310 px = 25 m/px over GEB [-2500..3500, -4000..3750]).
+Uitvoer: game/steden/<stad>/data/straatkleur.png (240 x 310 px = 25 m/px over GEB [-2500..3500, -4000..3750]).
 - RGB: dominante wegdek-/steenkleur (sRGB) uit echte Nieuwegeinse straatfoto's
 - A:   betrouwbaarheid / mengsterkte (0 = geen meting, 255 = sterke meting)
 
@@ -14,16 +14,16 @@ import math
 import time
 from collections import defaultdict
 from pathlib import Path
+from stad import V, OUT as STADSMAP  # venster uit stad.json
 
 import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_SV = ROOT.parent / "Nieuwegein-streetview" / "streetview"
-OUT_PNG = ROOT / "game" / "data" / "straatkleur.png"
+OUT_PNG = Path(STADSMAP) / "straatkleur.png"
 
-# Moet exact overeenkomen met GEB in game/engine/kern/staat.js: { x: -2500, z: -4000, w: 6000, h: 7750 }
-X0, Z0, W_M, H_M = -2500.0, -4000.0, 6000.0, 7750.0
+X0, Z0, W_M, H_M = (float(V[k]) for k in 'xzwh')
 STEP = 25.0
 GW, GH = int(W_M / STEP), int(H_M / STEP)  # 240 x 310
 

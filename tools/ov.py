@@ -61,7 +61,7 @@ for q,v in R.items():
     pa=nr(pat,(li,hd,tuple(st),tuple(np.diff(g,axis=0,prepend=np.zeros((1,3),int)).ravel().tolist()))); t0=w[0][3]; pr=nr(prof,tuple(z for r in w for z in(r[2]-t0,r[3]-t0))); rit.setdefault((pa,pr,t0,int(rt.split(':')[-1])),set()).update(di[d] for d in DG[sv])
 mask={}; RT=[[*k,nr(mask,sum(1<<d for d in v))] for k,v in sorted(rit.items(),key=lambda q:(q[0][0],q[0][2]))]
 o=dict(bron='OVapi / Stichting OpenGeo',dagen=dagen,lijnen=[list(k) for k in lijn],haltes=[list(k) for k in hal],patronen=[[li,hd,[z for s in st for z in s],list(g)] for li,hd,st,g in pat],tijden=[list(k) for k in prof],diensten=['%x'%k for k in mask],ritten=[z for r in RT for z in r])
-open(os.path.join(OUT,'..','..','api','_lijnen.mjs'),'w').write('// Gemaakt door tools/ov.py: de lijnen en haltes (GTFS) waar de live-functie op filtert.\nexport const LIJNEN = '+json.dumps(sorted({k[0] for k in lijn}))+';\nexport const HALTES = '+json.dumps([k[4] for k in hal])+';\n')
+open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','api','_lijnen.mjs'),'w').write('// Gemaakt door tools/ov.py: de lijnen en haltes (GTFS) waar de live-functie op filtert.\nexport const LIJNEN = '+json.dumps(sorted({k[0] for k in lijn}))+';\nexport const HALTES = '+json.dumps([k[4] for k in hal])+';\n')
 s=json.dumps(o,separators=(',',':'),ensure_ascii=False); open(OUT+'/ov.json','w').write(s)
 import gzip; print('lijnen',len(lijn),'haltes',len(hal),'patronen',len(pat),'profielen',len(prof),'ritten',len(RT),'diensten',len(mask),'KB',len(s)//1024,'gz',len(gzip.compress(s.encode()))//1024)
 for k in lijn: print(k,end=' ')

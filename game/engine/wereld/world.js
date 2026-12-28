@@ -1,5 +1,5 @@
 // De wereld: grond, water en panden uit de BGT en de 3D Basisvoorziening. Dichtbij in tegels van 250 m die onderweg worden geladen, verderop een lichte stad die altijd staat.
-import { STAD } from '../kern/stad.js'; import * as T from 'three'; import { G, U, GEB, TX0, TY0, TNX, TNY, inVak, TEGEL, pak, texture, textureArray, patch, zetBasis, TG, tk, addSeg, wegSeg, grofT, uitpakUrl, taak } from '../kern/core.js'; import { gLay, gSc, tegelUit, verUit, uitpak, vlak16, rij } from './tegel.js'; import { cel, verdeel } from './gevel.js';
+import { STAD, stadsbestand } from '../kern/stad.js'; import * as T from 'three'; import { G, U, GEB, TX0, TY0, TNX, TNY, inVak, TEGEL, pak, texture, textureArray, patch, zetBasis, TG, tk, addSeg, wegSeg, grofT, uitpakUrl, taak } from '../kern/core.js'; import { gLay, gSc, tegelUit, verUit, uitpak, vlak16, rij } from './tegel.js'; import { cel, verdeel } from './gevel.js';
 const LAY = ['asphalt', 'klinker', 'tegel', 'plein', 'bodem', 'grind', 'ballast', 'gras', 'beton', 'baksteen', 'damwand', 'hout', 'dakpan', 'bitumen'];
 /** seintje bij het laden en opruimen van een tegel */ export const opTegel = [], afTegel = [];
 import { GRONDGAT, PANDGAT } from '../kern/stad.js';
@@ -11,7 +11,7 @@ let scene, groundMat, bldMat, verMat, masker, basis; const bestaat = new Set();
 const woorden = (v, ix, delen) => { const g = new T.BufferGeometry(), b = new T.InterleavedBuffer(v instanceof Uint32Array ? v : new Uint32Array(v), delen.reduce((a, d) => a + d[1], 0)); let o = 0; for (const [n, k] of delen) { const a = new T.InterleavedBufferAttribute(b, k, o); g.setAttribute(n, a); if (n === 'position') g.setAttribute('aP', a); if (n === 'normal') g.setAttribute('aN', a); o += k; } g.setIndex(new T.BufferAttribute(ix, 1)); return g; };
 
 export async function buildWorld(sc) {
-  scene = sc; const sz = G.mobile ? 512 : 1024, [tA, tN, ortho, gevel, gevelMat, straat, straatMat, B] = await Promise.all([textureArray(LAY, sz), textureArray(LAY.map(l => l + '_n'), sz, true), texture('data/ortho.jpg', { clamp: true, max: G.mobile ? 2048 : 4096 }), texture('data/gevelkleur.png', { clamp: true }), texture('data/gevelmat.png', { clamp: true, linear: true }), texture('data/straatkleur.png', { clamp: true }), texture('data/straatmat.png', { clamp: true, linear: true }), pak('basis')]);
+  scene = sc; const sz = G.mobile ? 512 : 1024, [tA, tN, ortho, gevel, gevelMat, straat, straatMat, B] = await Promise.all([textureArray(LAY, sz), textureArray(LAY.map(l => l + '_n'), sz, true), texture(stadsbestand('ortho.jpg'), { clamp: true, max: G.mobile ? 2048 : 4096 }), texture(stadsbestand('gevelkleur.png'), { clamp: true }), texture(stadsbestand('gevelmat.png'), { clamp: true, linear: true }), texture(stadsbestand('straatkleur.png'), { clamp: true }), texture(stadsbestand('straatmat.png'), { clamp: true, linear: true }), pak('basis')]);
   basis = B; zetBasis(B.ruw('kaart'), B.getallen('hoogte', GEB.w * GEB.h / 100), B.h.venster ? B.getallen('rand', GEB.w * GEB.h / 625) : null); if (B.h.venster && B.h.venster.some((v, i) => v !== [GEB.x, GEB.z, GEB.w, GEB.h][i])) throw Error('venster van de gegevens past niet bij staat.js'); for (const [x, y] of B.h.tegels) bestaat.add(tk(x, y)); masker = new T.DataTexture(new Uint8Array(TNX * TNY), TNX, TNY, T.RedFormat); masker.unpackAlignment = 1; masker.needsUpdate = true;
   U.uOrtho.value = ortho; const uni = { tA: { value: tA }, tN: { value: tN }, uOrtho: U.uOrtho, uGevel: { value: gevel }, uGevelMat: { value: gevelMat }, uStraat: { value: straat }, uStraatMat: { value: straatMat }, uMask: { value: masker } }; materialen(uni); verreGrond(uni); await water(); return { uni, basis: B };
 }
@@ -172,7 +172,7 @@ const vraagOp = (wi, m) => new Promise((ja, nee) => { const id = wId++; wBusy[wi
 async function haal(naam, soort) {
   const wi = kiesWerker();
   if (wi >= 0 && !window.PAK) try {
-    const v = await vraagOp(wi, { soort, url: new URL('data/' + naam + '.bin', document.baseURI).href });
+    const v = await vraagOp(wi, { soort, url: new URL(stadsbestand(naam + '.bin'), document.baseURI).href });
     if (v?.cached) G.cacheHits = (G.cacheHits || 0) + 1;
     if (soort !== 'ver') v.wIdx = wi;
     return v;

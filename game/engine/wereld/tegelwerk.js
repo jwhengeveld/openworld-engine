@@ -6,7 +6,7 @@ onmessage = async e => {
   try {
     if (soort === 'weg') { BEW.delete(k); return; }
     if (soort === 'cel') { const v = cel(BEW.get(k), c, s); postMessage({ id, v }, v ? [v.p.buffer, v.n.buffer, v.c.buffer, v.r.buffer, v.ix.buffer] : []); return; }
-    const ck = new URL(url).pathname.replace(/^.*\/data\//, 'data/');
+    const ck = new URL(url).pathname.replace(/^.*?\/steden\//, 'steden/');
     let raw = await cacheGet(ck), cached = 1;
     if (!raw) { cached = 0; const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); raw = new Uint8Array(await r.arrayBuffer()); cachePut(ck, raw); }
     const b = await uitpak(raw);

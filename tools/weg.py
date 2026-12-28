@@ -29,5 +29,5 @@ for m in re.finditer(r'<roa:measurementSite id="([^"]+)"[\s\S]*?</roa:measuremen
         (f if 'trafficFlow<' in c[2] else s if 'trafficSpeed<' in c[2] else []).append(int(c[1]))
     if f and s: M[m[1]]=[round(x,1),round(y,1),len(f),f,s]
 j=dict(bron='NDW, open data (CC0)',portalen=por,punten=[v[:3] for v in M.values()]); open(OUT+'/weg.json','w').write(json.dumps(j,separators=(',',':')))
-open(os.path.join(OUT,'..','..','api','_weg.mjs'),'w').write('// Gemaakt door tools/weg.py: matrixborden en meetpunten van NDW waar de live-functie op filtert.\nexport const BORDEN = '+json.dumps(uuid)+';\n/** [meetpunt, volgnummers van de drukte, volgnummers van de snelheid] */\nexport const PUNTEN = '+json.dumps([[k,v[3],v[4]] for k,v in M.items()],separators=(',',':'))+';\n')
+open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','api','_weg.mjs'),'w').write('// Gemaakt door tools/weg.py: matrixborden en meetpunten van NDW waar de live-functie op filtert.\nexport const BORDEN = '+json.dumps(uuid)+';\n/** [meetpunt, volgnummers van de drukte, volgnummers van de snelheid] */\nexport const PUNTEN = '+json.dumps([[k,v[3],v[4]] for k,v in M.items()],separators=(',',':'))+';\n')
 print('portalen',len(por),'borden',len(uuid),'meetpunten',len(M))

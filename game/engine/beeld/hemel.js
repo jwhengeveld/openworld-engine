@@ -1,10 +1,10 @@
 // Hemellicht en verre schaduw. Per 2 m is vooraf berekend hoeveel hemel er te zien is; uit de hoogtekaart volgt hoe hoog de schaduw reikt, ook ver voorbij de schaduwcascades.
-import * as T from 'three'; import * as S from 'three/tsl'; import { G, U, GEB } from '../kern/staat.js'; import { glsl } from './mat.js'; import { bytes, eenmalig } from '../kern/core.js';
+import { stadsbestand } from '../kern/stad.js'; import * as T from 'three'; import * as S from 'three/tsl'; import { G, U, GEB } from '../kern/staat.js'; import { glsl } from './mat.js'; import { bytes, eenmalig } from '../kern/core.js';
 let hoog, rt, quad, vers = 0, L = new T.Vector3(0, 0, 0); const D = new T.Vector3(), Z = { value: new T.Vector4(1, 0, .5, 1) };
 const pixels = async (url, n, k) => { const im = await createImageBitmap(new Blob([await bytes(url)]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none', ...(n < GEB.w / 2 ? { resizeWidth: n, resizeHeight: k, resizeQuality: 'medium' } : {}) }), c = document.createElement('canvas'); c.width = n; c.height = k; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); im.close(); return g.getImageData(0, 0, n, k).data; };
 const plaat = (d, n, k, f, mip) => { const t = new T.DataTexture(d, n, k, f); t.unpackAlignment = 1; t.minFilter = mip ? T.LinearMipmapLinearFilter : T.LinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = mip; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.needsUpdate = true; return t; };
 export async function laadHemel() {
-  const st = G.mobile ? 4 : 2, n = GEB.w / st | 0, k = GEB.h / st | 0, [a, b] = await Promise.all([pixels('data/hemel.webp', n, k), pixels('data/hoog.webp', n, k)]), q = new Uint8Array(n * k * 4), h = new Uint8Array(n * k);
+  const st = G.mobile ? 4 : 2, n = GEB.w / st | 0, k = GEB.h / st | 0, [a, b] = await Promise.all([pixels(stadsbestand('hemel.webp'), n, k), pixels(stadsbestand('hoog.webp'), n, k)]), q = new Uint8Array(n * k * 4), h = new Uint8Array(n * k);
   for (let i = 0; i < n * k; i++) { const o = i * 4; q[o] = a[o]; q[o + 1] = a[o + 1]; q[o + 2] = a[o + 2]; q[o + 3] = b[o + 1]; h[i] = b[o]; }
   U.uHemel.value = plaat(q, n, k, T.RGBAFormat, true); hoog = eenmalig(plaat(h, n, k, T.RedFormat, false));
   // schaduwhoogte: vanaf elk punt richting de zon lopen en kijken wat er het hoogst boven de zonnestraal uitsteekt

@@ -6,7 +6,7 @@ const eerst = new Set(/const EERST = \[([^\]]*)\]/.exec(fs.readFileSync(path.joi
 fs.mkdirSync(UIT + '/pak', { recursive: true }); for (const d of ['css', 'engine', 'spellen', 'steden', 'snd', 'vendor']) fs.cpSync(path.join(SPEL, d), path.join(UIT, d), { recursive: true });
 for (const f of fs.readdirSync(UIT + '/vendor')) if (/^LICENSE[^.]*$/.test(f)) fs.renameSync(`${UIT}/vendor/${f}`, `${UIT}/vendor/${f}.txt`); // herkenbaar als tekst
 for (const f of ['main.js', 'spel.js']) fs.copyFileSync(path.join(SPEL, f), path.join(UIT, f));
-const beeld = f => /\.(jpe?g|png|webp)$/.test(f), los = [...lijst('data'), ...lijst('tex')]; for (const f of los.filter(beeld)) { fs.mkdirSync(path.dirname(path.join(UIT, f)), { recursive: true }); fs.copyFileSync(path.join(SPEL, f), path.join(UIT, f)); }
+const beeld = f => /\.(jpe?g|png|webp)$/.test(f), los = [...lijst('data'), ...lijst('tex'), ...lijst('steden').filter(f => f.includes('/data/'))]; for (const f of los.filter(beeld)) { fs.mkdirSync(path.dirname(path.join(UIT, f)), { recursive: true }); fs.copyFileSync(path.join(SPEL, f), path.join(UIT, f)); }
 const alle = los.filter(f => !beeld(f)), index = {}, pakken = []; const nieuw = n => (pakken.push({ n, d: [], l: 0 }), pakken.at(-1)); let p = nieuw('a');
 for (const f of alle.filter(f => !later(f))) { const b = fs.readFileSync(path.join(SPEL, f)); if (p.l + b.length > MAX) p = nieuw(String.fromCharCode(p.n.charCodeAt(0) + 1)); index[f] = [p.n, p.l, b.length]; p.d.push(b); p.l += b.length; }
 p = nieuw('later'); for (const f of alle.filter(later)) { const b = fs.readFileSync(path.join(SPEL, f)); index[f] = [p.n, p.l, b.length]; p.d.push(b); p.l += b.length; }

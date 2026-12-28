@@ -4,9 +4,10 @@ De automatische plaatsing kiest soms de verkeerde muur of een oud adres. Hier st
 Een nieuwe gevel is niet uit de stad geknipt: de pui staat er een handbreed voor (d = 0) en binnen kom je in de losse winkelkamer.
 Op de oude plek is de gevel al open; daar komt de zaak die er wel zit, of een dichte muur (stijl 'dicht', met de steenkleur in srt). Mag vaker draaien."""
 import json,gzip,io,math,os
+from stad import OUT as STADSMAP
 from PIL import Image,ImageDraw,ImageFont
 HIER=os.path.dirname(os.path.abspath(__file__)); OUT=os.path.join(HIER,'..','game')
-W=json.load(open(f'{OUT}/data/winkels.json')); P={r[0]:r for r in W['puien']}
+W=json.load(open(f'{STADSMAP}/winkels.json')); P={r[0]:r for r in W['puien']}
 # nr: merk, naam, soort voor wat er op de oude, open plek komt
 RUIL={1040:('-','Grapes And Bottles','super'),1109:('-','Bloemenshop Nederland','bloemen'),1219:('jumbo','',''),1001:('-','Twenty-5','kleding'),1059:('plus','',''),1061:('aldi','','')}
 DICHT={1020:'8d8f90',1029:'b39a6c',1148:'8c8f92'}   # nr: kleur van de muur
@@ -29,7 +30,7 @@ for nr,m,n,s,a,b,op,w,top,y in NIEUW:
     P[nr]=[nr,m,'wijk',f(c[0]+t[0]*w/2),f(c[1]+t[1]*w/2),f(c[0]-t[0]*w/2),f(c[1]-t[1]*w/2),round(N[0],4),round(N[1],4),0,0,0,0,n,s,top,y]
 for n,e in EIGEN.items(): W['eigen']['e:'+n]=[n,*e]
 W['puien']=[P[r[0]] for r in W['puien'] if r[0]<1300]+[P[q[0]] for q in NIEUW]
-json.dump(W,open(f'{OUT}/data/winkels.json','w'),ensure_ascii=False,separators=(',',':'))
+json.dump(W,open(f'{STADSMAP}/winkels.json','w'),ensure_ascii=False,separators=(',',':'))
 # --- naamborden die nog niet op het vel staan, in de strook onderaan
 q=json.loads(gzip.decompress(open(f'{OUT}/data/logos.bin','rb').read())); LG=q['logos']; mis=[n for n in EIGEN if 'e:'+n not in LG]
 if mis:

@@ -2,6 +2,7 @@
 Kleine plaatjes worden vergroot en per kleur opnieuw scherp getrokken. Zaken zonder logobestand krijgen letters uit een vrij lettertype.
 NG_LOGOS = map met logo_ruw/, logo_c/ en npm/fonts (de bronbestanden zelf staan niet in de repository)."""
 import os,sys,io,json,glob,gzip,math,re,zlib
+from stad import OUT as STADSMAP
 import numpy as np, scipy.ndimage as ndi, shapely, contourpy
 from PIL import Image,ImageDraw,ImageFont
 from multiprocessing import Pool
@@ -135,7 +136,7 @@ def eigen(naam,soort):
     """huisstijl voor een zaak zonder merkgegevens: vast per naam"""
     h=zlib.crc32(naam.encode()); f=STIJL.get(soort,['montserrat|700','jost|600','oswald|600']); l=f[h%len(f)].split('|'); p=PAL[(h>>5)%len(PAL)]; wand,vl,pl,mb={'eten':('cdb99c','hd','z','h'),'kroeg':('6a4a32','hd','z','h'),'snack':('ece6da','tg','w','h'),'gym':('3a3a3d','td','z','z'),'cafe':('dccbb4','hd','w','h'),'garage':('d8d8d6','bt','w','m'),'bouw':('d8d8d6','bt','z','m'),'leeg':('d9d5cc','bt','w','h')}.get(soort,('ece8e0',('hl','tl','tg')[(h>>9)%3],'w',('w','h')[(h>>11)%2])); return l,p,[naam,soort,'-',p[0],p[1],p[2],wand,vl,pl,mb]
 if __name__=='__main__':
-    J=json.load(open(f'{OUT}/data/winkels.json')); nodig=sorted({r[1] for r in J['puien'] if r[1]!='-'}|{'ns','uov'}&set(MERK)); T=[]; eig={}
+    J=json.load(open(f'{STADSMAP}/winkels.json')); nodig=sorted({r[1] for r in J['puien'] if r[1]!='-'}|{'ns','uov'}&set(MERK)); T=[]; eig={}
     for k in nodig:
         m=MERK[k]
         if bron(m) and '!'+k not in LET: T.append((k,'b',m,58000))
@@ -158,7 +159,7 @@ if __name__=='__main__':
         if y+h+4>ZIJDE: print('ATLAS VOL bij',n); break
         AT[y:y+h,x:x+w]=np.round(q*255).astype('u1'); g=q[...,3]>.5; k=np.median(q[g][:,:3],0) if g.any() else np.ones(3); o[n]=dict(r=[x,y,w,h],k=''.join('%02x'%int(v*255) for v in k),p=c); x+=w+6; rij=max(rij,h)
     Image.fromarray(AT[:min(ZIJDE,(y+rij+8+255)//256*256)]).save(f'{OUT}/tex/logos.webp',quality=88,method=6,alpha_quality=95); im=Image.open(f'{OUT}/tex/logos.webp')
-    J['eigen']=eig; J['leeg']=leeg; json.dump(J,open(f'{OUT}/data/winkels.json','w'),ensure_ascii=False,separators=(',',':'))
+    J['eigen']=eig; J['leeg']=leeg; json.dump(J,open(f'{STADSMAP}/winkels.json','w'),ensure_ascii=False,separators=(',',':'))
     b=gzip.compress(json.dumps(dict(maat=list(im.size),logos=o),separators=(',',':'),ensure_ascii=False).encode(),9,mtime=0); open(f'{OUT}/data/logos.bin','wb').write(b); print('logos',len(o),'atlas',im.size,'gevuld tot',y+rij,os.path.getsize(f'{OUT}/tex/logos.webp'),'omtrekken',len(b),'punten',sum(len(r)//2 for v in o.values() for q in v['p'] for r in q))
     if len(sys.argv)>1:   # overzicht: elk logo op zijn eigen lichtbak
         V=Image.fromarray(AT); names=[k for k in [*nodig,*eig] if k in o]; kol=9; W,H_=218,96; nr=math.ceil(len(names)/kol); C=Image.new('RGB',(kol*W,nr*H_),(90,90,92)); d=ImageDraw.Draw(C)

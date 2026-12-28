@@ -1,7 +1,7 @@
 import sys,time,os,concurrent.futures as cf
 import pyarrow as pa, pyarrow.parquet as pq, pyarrow.fs as fs, pyarrow.compute as pc
 D=os.environ.get('NG_DATA') or os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','work','data')
-W,S,E,N=5.0473,51.9935,5.1370,52.0644   # venster van common.py, in graden
+from stad import WSEN; W,S,E,N=WSEN
 f=fs.S3FileSystem(anonymous=True,region='us-west-2',proxy_options=os.environ.get('HTTPS_PROXY'),tls_ca_file_path=os.environ.get('SSL_CERT_FILE') or os.environ.get('REQUESTS_CA_BUNDLE'))
 R='overturemaps-us-west-2/release/2026-12-16.0'
 def one(path):

@@ -1,6 +1,6 @@
 // Laden, hoogte en ondergrond, botsingen. De gedeelde staat staat in staat.js, de materialen in mat.js.
 import * as T from 'three';
-import { HOLTE, inGat } from './stad.js'; import { G, GEB, TEGEL, clamp, lerp } from './staat.js'; import { Pak, uitpak, vlak8, vlak16, vlak24 } from '../wereld/tegel.js'; import { cacheGet, cachePut } from './cache.js';
+import { HOLTE, inGat, stadsbestand } from './stad.js'; import { G, GEB, TEGEL, clamp, lerp } from './staat.js'; import { Pak, uitpak, vlak8, vlak16, vlak24 } from '../wereld/tegel.js'; import { cacheGet, cachePut } from './cache.js';
 export * from './staat.js'; import { eenmalig } from './geheugen.js'; export { eenmalig }; export { patch, COMMON, glsl, Veel, Vrij, eigenTex, eigenWaarde, perDing, variant, verweef } from '../beeld/mat.js';
 
 // ---- laden met echte voortgang
@@ -18,9 +18,9 @@ async function haal(url, priority = 'auto') {
 }
 const pakken = {}; /** pakketten loslaten zodra het spel draait, dat scheelt geheugen */ export const losPak = () => { for (const k in pakken) delete pakken[k]; };
 export async function bytes(url) { const p = window.PAK?.[url]; if (!p) { const v = VOOR.get(url); VOOR.delete(url); return v ? v.catch(() => haal(url)) : haal(url); } const u = await (pakken[p[0]] ||= haal('pak/' + p[0] + '.bin')); return u.slice(p[1], p[1] + p[2]); }
-export async function bin(name) { return uitpak(await bytes('data/' + name + '.bin')); }
-/** los databestand ophalen en uitpakken */ export const uitpakUrl = name => bin(name);
-export const pak = async name => new Pak(await bin(name));
+/** gedeeld bestand uit game/data: modellen, mensen, bewegingen */ export async function bin(name) { return uitpak(await bytes('data/' + name + '.bin')); }
+/** kaartbestand ophalen en uitpakken zonder hulpdraad */ export const uitpakUrl = async name => uitpak(await bytes(stadsbestand(name + '.bin')));
+/** kaartbestand van de stad: vlakken en punten */ export const pak = async name => new Pak(await uitpak(await bytes(stadsbestand(name + '.bin'))));
 // losse voorwerpen en het wegennet
 let NP = null; const plk = new Map(); export const laadNet = async () => NP = await pak('net');
 /** plekken van een soort straatmeubilair: [x, y, z, richting, 1] per stuk */
@@ -29,7 +29,7 @@ export const elk = (n, f) => { const a = plekken(n); for (let i = 0; i < a.lengt
 /** welk naambord hoort bij welke plek */
 export function bordNr() { NP.punten('i_naam'); const n = NP.h.s.i_naam[2], a = new Int16Array(n); vlak16(NP.b, NP.na, n, 1, a); return a; }
 export const wegen = () => { const [o0, , n] = NP.deel('weg'), a = new Uint16Array(n * 4), k = new Uint8Array(n * 2); vlak8(NP.b, vlak16(NP.b, o0, n, 4, a), n, 2, k); const [p0, , m] = NP.deel('punt'), P = new Float32Array(m * 3), z = new Int16Array(m), r = new Uint8Array(m); vlak8(NP.b, vlak16(NP.b, vlak24(NP.b, p0, m, 2, P, 0, 3, .01), m, 1, z), m, 1, r); for (let i = 0; i < m; i++) { P[i * 3 + 1] = -P[i * 3 + 1]; P[i * 3 + 2] = z[i] / 100; } return { a, k, P, r }; };
-export async function json(name) { return JSON.parse(new TextDecoder().decode(await bytes('data/' + name + '.json'))); }
+/** gegevens van de stad */ export async function json(name) { return JSON.parse(new TextDecoder().decode(await bytes(stadsbestand(name + '.json')))); }
 export async function image(url) { return createImageBitmap(new Blob([await bytes(url)]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); }
 export async function texture(url, o = {}) {
   const im = await image(url); let src = im;

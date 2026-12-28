@@ -2,7 +2,7 @@
 """Volledige per-straat Street View-analyse over alle 1.207 straten / 3.613 foto's.
 
 Produceert 4 scherpe 10 m/px RGBA-kaarten (600 x 775 over GEB [-2500..3500, -4000..3750])
-in game/data/ (zonder ruwe foto's in game/ of main op te slaan):
+in game/steden/<stad>/data/ (zonder ruwe foto's in game/ of main op te slaan):
   - straatkleur.png  : witgebalanceerde wegdek-sRGB (RGB) + betrouwbaarheid (A)
   - straatmat.png    : R=wegmateriaal (0 asfalt .. 0.5 grijs/beige klinker .. 1 rood/bruin klinker),
                        G=slijtage/ruwheid (0 strak donker .. 1 verweerd licht),
@@ -24,16 +24,16 @@ import math
 import time
 from collections import defaultdict
 from pathlib import Path
+from stad import V, OUT as STADSMAP  # venster uit stad.json
 
 import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_SV = ROOT.parent / "Nieuwegein-streetview" / "streetview"
-DATA_DIR = ROOT / "game" / "data"
+DATA_DIR = Path(STADSMAP)
 
-# Moet exact overeenkomen met GEB in game/engine/kern/staat.js: { x: -2500, z: -4000, w: 6000, h: 7750 }
-X0, Z0, W_M, H_M = -2500.0, -4000.0, 6000.0, 7750.0
+X0, Z0, W_M, H_M = (float(V[k]) for k in 'xzwh')
 STEP = 10.0
 GW, GH = int(W_M / STEP), int(H_M / STEP)  # 600 x 775
 
