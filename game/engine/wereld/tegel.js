@@ -1,5 +1,5 @@
 // Uitpakken van de spelbestanden (zie tools/tegels.py). Getallen staan per kolom als verschil met het vorige punt, in losse bytevlakken.
-import { h11 } from './gevel.js'; import { HEKWEG, EIGENPAND, inGat } from '../kern/stad.js';
+import { h11 } from './gevel.js'; import { HEKWEG, EIGENPAND, PERRONS, inGat } from '../kern/stad.js';
 /** i16-kolommen: levert Int16Array met `kol` waarden per punt, geschreven in out vanaf `op` met stap `stap` */
 export function vlak16(b, o, n, kol, out, op = 0, stap = kol) { for (let c = 0; c < kol; c++) { let v = 0; const lo = o, hi = o + n; for (let i = 0, q = op + c; i < n; i++, q += stap) { const z = b[lo + i] | b[hi + i] << 8; v = v + (z >>> 1 ^ -(z & 1)) | 0; out[q] = v; } o += 2 * n; } return o; }
 export function vlak24(b, o, n, kol, out, op = 0, stap = kol, k = 1) { for (let c = 0; c < kol; c++) { let v = 0; for (let i = 0, q = op + c; i < n; i++, q += stap) { const z = b[o + i] | b[o + n + i] << 8 | b[o + 2 * n + i] << 16; v += z >>> 1 ^ -(z & 1); out[q] = v * k; } o += 3 * n; } return o; }
@@ -55,13 +55,29 @@ export function trapgevels(g) {
 }
 const eigen = (x, z) => inGat(EIGENPAND, x, z);
 /** driehoeken van panden waar een nagebouwd gebouw voor in de plaats komt, vallen weg */
+/** steekt een muurtje met zijn bovenkant op hoogte `top` boven een perronvloer uit, of staat het in de ruimte van de tram? */
+const opPerron = (L, x, z, top) => { for (const [ax, az, bx, bz, y, w0, w1] of L) { const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz), u = ((x - ax) * dx + (z - az) * dz) / l; if (u < 0 || u > l) continue; const w = ((z - az) * dx - (x - ax) * dz) / l; if (w > .2 && w < w1 && top < y + 1.7 && top > y + (w < w0 - .2 ? -.6 : .3)) return true; } return false; };
+const bijPerron = (ox, oz) => PERRONS.filter(q => Math.abs(q[0] - ox) < 145 && Math.abs(q[1] - oz) < 145);
+/** de muurtjes zitten bij de grond in; st = getallen per punt */
+function zonderPerronmuur(g, ox, oz, st) {
+  const L = bijPerron(ox, oz); if (!L.length) return g; const S = new Int16Array(g.v), ix = g.ix, J = new ix.constructor(ix.length); let o = 0;
+  for (let i = 0; i < ix.length; i += 3) { let x = 0, y = 0, h = -1e9; for (let k = 0; k < 3; k++) { const q = ix[i + k] * st; x += S[q] / 300; y += S[q + 1] / 300; h = Math.max(h, S[q + 2] / 100); } if (!opPerron(L, ox + x, oz - y, h)) { J[o++] = ix[i]; J[o++] = ix[i + 1]; J[o++] = ix[i + 2]; } }
+  g.ix = J.slice(0, o); return g;
+}
 function zonderEigen(g, ox, oz) {
   if (!EIGENPAND.some(q => q[1] > ox - 126 && q[0] < ox + 126 && q[3] > oz - 126 && q[2] < oz + 126)) return g;
   const S = new Int16Array(g.v), ix = g.ix, J = new ix.constructor(ix.length); let o = 0;
   for (let i = 0; i < ix.length; i += 3) { let x = 0, y = 0; for (let k = 0; k < 3; k++) { x += S[ix[i + k] * 12] / 300; y += S[ix[i + k] * 12 + 1] / 300; } if (!eigen(ox + x, oz - y)) { J[o++] = ix[i]; J[o++] = ix[i + 1]; J[o++] = ix[i + 2]; } }
   g.ix = J.slice(0, o); return g;
 }
-function zonderMuur(f) { const uit = []; for (let i = 0; i < f.length; i += 6) { const x = (f[i] + f[i + 2]) / 2, z = (f[i + 1] + f[i + 3]) / 2; if (!eigen(x, z) && !inGat(HEKWEG, x, z)) for (let k = 0; k < 6; k++) uit.push(f[i + k]); } return new Float32Array(uit); }
+/** Het ballastbed (klasse 19) is in de bron hier en daar hoger getekend dan het spoor ligt: laten zakken tot onder de bovenkant van de rails. */
+function spoorbed(t) {
+  if (!t.grond) return; const S = new Int16Array(t.grond.v), B = new Uint8Array(t.grond.v), H = t.hoogte, kl = (x, z) => x < 0 || z < 0 || x >= 250 || z >= 250 ? 0 : t.klas[(z * 2 | 0) * 500 + (x * 2 | 0)];
+  const hg = (x, z) => { const a = Math.min(125.99, x / 2 + .5), b = Math.min(125.99, z / 2 + .5), k = (b | 0) * 127 + (a | 0), u = a % 1, v = b % 1; return (H[k] * (1 - u) + H[k + 1] * u) * (1 - v) + (H[k + 127] * (1 - u) + H[k + 128] * u) * v; };
+  for (let i = 0; i < S.length; i += 8) { if (B[i * 2 + 15] !== 19) continue; const x = S[i] / 100 + 125, z = 125 - S[i + 1] / 100; let h = 1e9; // de hoekpunten liggen op de perronrand: kijk iets verder het bed in
+    for (let a = 0; a < 25 && !(a % 8 === 1 && a > 1 && h < 1e8); a++) { const r = a ? a < 9 ? 1.6 : a < 17 ? 3.5 : 6 : 0, X = x + Math.cos(a * .7854) * r, Z = z + Math.sin(a * .7854) * r; if (t.dek) { const d = t.dek[Math.min(251, Math.max(0, Math.round(Z + .5))) * 252 + Math.min(251, Math.max(0, Math.round(X + .5)))]; if (d > -32000 && Math.abs(d - S[i + 2]) < 60) { h = Math.min(h, d); continue; } } if (kl(X, Z) === 19) h = Math.min(h, hg(X, Z)); } if (h < 1e8 && S[i + 2] > h - 9 && S[i + 2] < h + 600) S[i + 2] = h - 9; }
+}
+function zonderMuur(f, ox, oz) { const uit = [], L = bijPerron(ox, oz); for (let i = 0; i < f.length; i += 6) { const x = (f[i] + f[i + 2]) / 2, z = (f[i + 1] + f[i + 3]) / 2; if (!eigen(x, z) && !inGat(HEKWEG, x, z) && !(L.length && opPerron(L, x, z, f[i + 5]))) for (let k = 0; k < 6; k++) uit.push(f[i + k]); } return new Float32Array(uit); }
 /** Voortuinen: voor elke woning aan de straat een haag op de erfgrens met een opening bij de voordeur, soms een haag tussen de buren, en struiken onder het raam.
     Zelfde stramien en voordeur als in world.js en gevel.js. Vult t.hek (soort 3) en t.struik aan voordat die getekend worden. */
 function voortuinen(t) {
@@ -86,12 +102,12 @@ function voortuinen(t) {
 }
 /** een tegelbestand helemaal uitpakken: tekenklare buffers, muren, hekken, struiken en rasters. ox/oy = midden van de tegel */
 export function tegelUit(buf) {
-  const p = new Pak(buf), { ix, iy } = p.h, ox = (ix + .5) * 250, oy = (iy + .5) * 250, t = { ix, iy, ox, oz: -oy }, hoogte = (g, st) => { const s = new Int16Array(g.v), n = s.length, q = st / 2; let a = 32767, b = -32768, m = 0; for (let i = 0; i < n; i += q) { const z = s[i + 2]; if (z < a) a = z; if (z > b) b = z; const x = Math.abs(s[i]), y = Math.abs(s[i + 1]); if (x > m) m = x; if (y > m) m = y; } g.y0 = a / 100; g.y1 = b / 100; g.r = m / 100; return g; };
-  if (p.heeft('grond')) t.grond = hoogte(p.grond('grond'), 16); if (p.heeft('pand')) t.pand = hoogte(zonderEigen(trapgevels(p.pand('pand')), ox, -oy), 24);
-  if (p.heeft('muur')) { const [o, , n] = p.deel('muur'), a = new Int16Array(n * 6), f = t.muur = new Float32Array(n * 6); vlak16(p.b, o, n, 6, a); for (let i = 0; i < n; i++) { const k = i * 6; f[k] = ox + a[k] / 100; f[k + 1] = -oy - a[k + 1] / 100; f[k + 2] = ox + a[k + 2] / 100; f[k + 3] = -oy - a[k + 3] / 100; f[k + 4] = a[k + 4] / 100; f[k + 5] = a[k + 5] / 100; } t.muur = zonderMuur(f); }
+  const p = new Pak(buf), { ix, iy } = p.h, ox = (ix + .5) * 250, oy = (iy + .5) * 250, t = { ix, iy, ox, oz: -oy, perron: bijPerron(ox, -oy) }, hoogte = (g, st) => { const s = new Int16Array(g.v), n = s.length, q = st / 2; let a = 32767, b = -32768, m = 0; for (let i = 0; i < n; i += q) { const z = s[i + 2]; if (z < a) a = z; if (z > b) b = z; const x = Math.abs(s[i]), y = Math.abs(s[i + 1]); if (x > m) m = x; if (y > m) m = y; } g.y0 = a / 100; g.y1 = b / 100; g.r = m / 100; return g; };
+  if (p.heeft('grond')) t.grond = hoogte(zonderPerronmuur(p.grond('grond'), ox, -oy, 8), 16); if (p.heeft('pand')) t.pand = hoogte(zonderEigen(trapgevels(p.pand('pand')), ox, -oy), 24);
+  if (p.heeft('muur')) { const [o, , n] = p.deel('muur'), a = new Int16Array(n * 6), f = t.muur = new Float32Array(n * 6); vlak16(p.b, o, n, 6, a); for (let i = 0; i < n; i++) { const k = i * 6; f[k] = ox + a[k] / 100; f[k + 1] = -oy - a[k + 1] / 100; f[k + 2] = ox + a[k + 2] / 100; f[k + 3] = -oy - a[k + 3] / 100; f[k + 4] = a[k + 4] / 100; f[k + 5] = a[k + 5] / 100; } t.muur = zonderMuur(f, ox, -oy); }
   if (p.heeft('hek')) { const [o, , n] = p.deel('hek'), a = new Int16Array(n * 8), f = t.hek = new Float32Array(n * 8); vlak16(p.b, o, n, 8, a); for (let i = 0; i < n; i++) { const k = i * 8; f[k] = ox + a[k] / 100; f[k + 1] = -oy - a[k + 1] / 100; f[k + 2] = a[k + 2] / 100; f[k + 3] = ox + a[k + 3] / 100; f[k + 4] = -oy - a[k + 4] / 100; f[k + 5] = a[k + 5] / 100; f[k + 6] = a[k + 6] / 100; f[k + 7] = a[k + 7]; } }
   if (p.heeft('struik')) { const [o, , n] = p.deel('struik'), a = new Int16Array(n * 3), b = new Uint8Array(n * 2), f = t.struik = new Float32Array(n * 5); vlak8(p.b, vlak16(p.b, o, n, 3, a), n, 2, b); for (let i = 0; i < n; i++) f.set([ox + a[i * 3] / 50, a[i * 3 + 2] / 100, -oy - a[i * 3 + 1] / 50, b[i * 2] / 80, b[i * 2 + 1] / 255], i * 5); }
-  if (t.pand) { zijgevel(t); gevels(t); } t.klas = p.ruw('klas'); if (t.hek) t.hek = achtertuin(t); if (p.heeft('top')) t.top = p.ruw('top'); t.hoogte = p.getallen('hoogte', 127 * 127); if (p.heeft('dek')) t.dek = p.getallen('dek', 252 * 252); if (t.gevel) voortuinen(t); if (t.hek) t.hekG = hekGeo(t.hek); return t;
+  if (t.pand) { zijgevel(t); gevels(t); } t.klas = p.ruw('klas'); if (t.hek) t.hek = achtertuin(t); if (p.heeft('top')) t.top = p.ruw('top'); t.hoogte = p.getallen('hoogte', 127 * 127); if (p.heeft('dek')) t.dek = p.getallen('dek', 252 * 252); spoorbed(t); if (t.gevel) voortuinen(t); if (t.hek) t.hekG = hekGeo(t.hek); return t;
 }
 // hekken, muren en hagen: 0 hek, 1 muur, 2 geluidsscherm, 3 haag, 4 schutting, 5 leuning -> punten, normalen, aF = (langs, omhoog, hoogte, soort)
 const DIK = [0, .11, .08, .32, .03, 0];
@@ -109,7 +125,7 @@ function achtertuin(t) {
   const F = t.hek, X0 = t.ix * 250, Z0 = -(t.iy + 1) * 250, uit = []; const kl = (x, z) => { const c = Math.floor((x - X0) * 2), r = Math.floor((z - Z0) * 2); return c < 0 || r < 0 || c > 499 || r > 499 ? -1 : t.klas[r * 500 + c]; };
   // meters tot de rijbaan of de parkeerplaats; huizen onderweg (meer dan n) nemen het zicht weg
   const straat = (x, z, dx, dz, n) => { let best = 34; for (const s of [0, -.35, .35]) { let muur = 0, m = 0; for (let d = 1; d < best; d += .5) { const k = kl(x + (dx - dz * s) * d, z + (dz + dx * s) * d); if (k === 18) { if (++muur === 6 && ++m > n) break; } else { muur = 0; if (k === 1 || k === 2 || k === 14) best = d; } } } return best; };
-  for (let i = 0; i < F.length; i += 8) { if (inGat(HEKWEG, F[i], F[i + 1]) && inGat(HEKWEG, F[i + 3], F[i + 4])) continue; if (F[i + 7] === 4) { const L = Math.hypot(F[i + 3] - F[i], F[i + 4] - F[i + 1]) || 1, dx = (F[i + 3] - F[i]) / L, dz = (F[i + 4] - F[i + 1]) / L, v = straat(F[i], F[i + 1], dx, dz, 0); if (v < 22 && v + 2 < straat(F[i], F[i + 1], -dx, -dz, 1)) continue; } for (let j = 0; j < 8; j++) uit.push(F[i + j]); }
+  for (let i = 0; i < F.length; i += 8) { if (F[i + 7] === 1 && t.perron.length && opPerron(t.perron, (F[i] + F[i + 3]) / 2, (F[i + 1] + F[i + 4]) / 2, Math.max(F[i + 2], F[i + 5]) + F[i + 6])) continue; if (inGat(HEKWEG, F[i], F[i + 1]) && inGat(HEKWEG, F[i + 3], F[i + 4])) continue; if (F[i + 7] === 4) { const L = Math.hypot(F[i + 3] - F[i], F[i + 4] - F[i + 1]) || 1, dx = (F[i + 3] - F[i]) / L, dz = (F[i + 4] - F[i + 1]) / L, v = straat(F[i], F[i + 1], dx, dz, 0); if (v < 22 && v + 2 < straat(F[i], F[i + 1], -dx, -dz, 1)) continue; } for (let j = 0; j < 8; j++) uit.push(F[i + j]); }
   return new Float32Array(uit);
 }
 /** De zijgevel naast Global Phone (Raadstede) heeft in de bron een open vak van 10 bij 5 meter boven de plint: dichtmaken met de hoekpunten die er al staan. */

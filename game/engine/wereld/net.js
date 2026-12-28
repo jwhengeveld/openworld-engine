@@ -12,6 +12,8 @@ export function buildNet(W) {
     net.out[e.a].push([e, 1]); net.out[e.b].push([e, -1]); net.pos[e.a] = p[0]; net.pos[e.b] = p[n - 1]; for (let k = 0; k < n - 1; k++) { const c = ck((p[k][0] + p[k + 1][0]) / 2, (p[k][2] + p[k + 1][2]) / 2); let l = net.cells.get(c); if (!l) net.cells.set(c, l = []); l.push([e, k]); } }
   // korte stukjes rijweg die daardoor nergens meer op uitkomen, zijn ook voor voetgangers
   for (const n0 of new Set(dak)) { const S = new Set([n0]), st = [n0], D = new Set(); let L = 0; while (st.length && L < 200) for (const [e] of net.out[st.pop()]) if (CARS(e.k) && !D.has(e)) { D.add(e); L += e.L; for (const q of [e.a, e.b]) if (!S.has(q)) { S.add(q); st.push(q); } } if (L < 200) for (const e of D) e.k = 9; }
+  // een rijweg die onder een dak doodloopt en daar al omhoogkruipt, houdt een stukje eerder op: anders rijdt het verkeer het dak op. Keren mag er
+  for (const n0 of new Set(dak)) { const C = net.out[n0].filter(q => CARS(q[0].k)); if (C.length !== 1) continue; const [e, d] = C[0], P = e.p, i = d > 0 ? 0 : P.length - 1, j = i + d, u = Math.hypot(P[i][0] - P[j][0], P[i][2] - P[j][2]) || 1; if (P.length < 3) continue; e.o = 0; if (Math.abs(P[i][1] - P[j][1]) > .5) { const f = Math.min(1, .6 / u); P[i] = [P[j][0] + (P[i][0] - P[j][0]) * f, P[j][1], P[j][2] + (P[i][2] - P[j][2]) * f, P[j][3]]; e.L -= u - u * f; } }
 }
 export function nearSegs(x, z, r, f) { const n = Math.ceil(r / CC), i0 = Math.floor(x / CC), j0 = Math.floor(z / CC); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const l = net.cells.get((i0 + i + CO) * 1000 + j0 + j + CO); if (l) for (const s of l) f(s[0], s[1]); } }
 /** dichtstbijzijnde punt op het net */

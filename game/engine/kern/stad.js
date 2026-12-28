@@ -7,6 +7,7 @@ export const inGat = (L, x, z) => { for (const g of L) if (x > g[0] && x < g[1] 
 const g = STAD.gaten || {};
 /** gaten in de grond (inritten, onderdoorgangen) en in gevels en daken */ export const GRONDGAT = g.grond || [], PANDGAT = g.pand || [];
 /** hekken en muurtjes uit de bron die vervallen, en panden waar een nagebouwd gebouw voor in de plaats komt */ export const HEKWEG = g.hek || [], EIGENPAND = g.eigen || [];
+/** stroken langs het spoor waar een perron ligt: [x0, z0, x1, z1, vloerhoogte, begin, eind], breedte gemeten vanaf het spoor. Bronmuurtjes die daar boven de vloer uitsteken vervallen */ export const PERRONS = g.perron || [];
 /** plekken die met de hand zijn ingericht: geen losse spullen uit detail.js */ export const INGERICHT = g.ingericht || [];
 /** gevels die onder een dak liggen, dus geen buitengevel krijgen: { vak: [[x0, x1, z0, z1]], rond: [[x, z, straal, z-max]], kelder } */ export const BINNENGEVEL = g.binnengevel || {};
 /** ruimten onder de grond of onder een plein: [x0, x1, z0, z1, vloer, plafond] */ export const HOLTE = g.holte || [];

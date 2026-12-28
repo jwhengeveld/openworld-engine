@@ -1,5 +1,5 @@
 // De wereld: grond, water en panden uit de BGT en de 3D Basisvoorziening. Dichtbij in tegels van 250 m die onderweg worden geladen, verderop een lichte stad die altijd staat.
-import { STAD, stadsbestand } from '../kern/stad.js'; import * as T from 'three'; import { G, U, GEB, TX0, TY0, TNX, TNY, inVak, TEGEL, pak, texture, textureArray, patch, zetBasis, TG, tk, addSeg, wegSeg, grofT, uitpakUrl, taak } from '../kern/core.js'; import { gLay, gSc, tegelUit, verUit, uitpak, vlak16, rij } from './tegel.js'; import { cel, verdeel } from './gevel.js';
+import { STAD, stadsbestand } from '../kern/stad.js'; import * as T from 'three'; import { G, U, GEB, TX0, TY0, TNX, TNY, inVak, TEGEL, pak, texture, textureArray, patch, zetBasis, TG, tk, dichtBrug, addSeg, wegSeg, grofT, uitpakUrl, taak } from '../kern/core.js'; import { gLay, gSc, tegelUit, verUit, uitpak, vlak16, rij } from './tegel.js'; import { cel, verdeel } from './gevel.js';
 const LAY = ['asphalt', 'klinker', 'tegel', 'plein', 'bodem', 'grind', 'ballast', 'gras', 'beton', 'baksteen', 'damwand', 'hout', 'dakpan', 'bitumen'];
 /** seintje bij het laden en opruimen van een tegel */ export const opTegel = [], afTegel = [];
 import { GRONDGAT, PANDGAT } from '../kern/stad.js';
@@ -184,7 +184,7 @@ async function haal(naam, soort) {
 export const celDetail = async (t, c, s) => t.via && t.wIdx >= 0 && POOL[t.wIdx] ? vraagOp(t.wIdx, { soort: 'cel', k: t.k, c, s }) : cel(t, c, s);
 const afst = (ix, iy, x, z) => { const dx = Math.max(ix * TEGEL - x, 0, x - (ix + 1) * TEGEL), dz = Math.max(-(iy + 1) * TEGEL - z, 0, z + iy * TEGEL); return Math.hypot(dx, dz); };
 function plaats(t) {
-  const k = tk(t.ix, t.iy); if (TG.has(k)) return; t.k = k; t.m = []; TG.set(k, t); const y = g => new T.Sphere(new T.Vector3(0, (g.y0 + g.y1) / 2, 0), Math.hypot(g.r * 1.42, (g.y1 - g.y0) / 2)), mesh = (g, delen, mat) => { const q = woorden(g.v, g.ix, delen); q.boundingSphere = y(g); const m = new T.Mesh(q, mat); m.position.set(t.ox, 0, t.oz); m.updateMatrix(); m.matrixAutoUpdate = false; m.receiveShadow = true; m.layers.enable(1); m.layers.enable(4); scene.add(m); t.m.push(m); return m; };
+  const k = tk(t.ix, t.iy); if (TG.has(k)) return; t.k = k; t.m = []; TG.set(k, t); dichtBrug(t); const y = g => new T.Sphere(new T.Vector3(0, (g.y0 + g.y1) / 2, 0), Math.hypot(g.r * 1.42, (g.y1 - g.y0) / 2)), mesh = (g, delen, mat) => { const q = woorden(g.v, g.ix, delen); q.boundingSphere = y(g); const m = new T.Mesh(q, mat); m.position.set(t.ox, 0, t.oz); m.updateMatrix(); m.matrixAutoUpdate = false; m.receiveShadow = true; m.layers.enable(1); m.layers.enable(4); scene.add(m); t.m.push(m); return m; };
   if (t.grond) mesh(t.grond, [['position', 2], ['normal', 2]], groundMat); if (t.pand) mesh(t.pand, [['position', 3], ['normal', 3]], bldMat).castShadow = true;
   if (t.muur) for (let i = 0; i < t.muur.length; i += 6) addSeg(t.muur.subarray(i, i + 6), k);
   masker.image.data[(t.iy - TY0) * TNX + t.ix - TX0] = 255; masker.needsUpdate = true; for (const f of opTegel) f(t); if (later.length) kijkLater(); G.schaduwNu = 1; t.grond && (t.grond.v = t.grond.ix = null);

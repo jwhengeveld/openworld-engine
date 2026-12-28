@@ -435,4 +435,4 @@ function stapHouding(dt, cam, vuur) {
   stapWapens(dt, rockets);
 }
 /** na het tekenen van de figuren: het wapen vast aan de hand of voor de lens */
-export function tekenGevecht(cam) { if (!combat.enabled) return; if (!gewapend() || G.view3d && !G.view3d() && !pl.show) { wapenWeg(); return; } hou.uit = false; tekenWapen(pl, cam, pl.fp || G.mikKijker(), combat.mag[combat.weaponIdx] > 0); }
+export function tekenGevecht(cam) { if (!combat.enabled) return; if (!gewapend() || !pl.show && !pl.fp && !G.mikKijker()) { wapenWeg(); return; } hou.uit = false; tekenWapen(pl, cam, pl.fp || G.mikKijker(), combat.mag[combat.weaponIdx] > 0); }
