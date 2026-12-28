@@ -7,6 +7,11 @@
 /* in de cockpit staan snelheid, hoogte en gas op het instrumentenbord zelf */
 body.vl-cockpit :is(#speed,#vlucht .hoog,#vlucht .gas){display:none}
 /* aanraakscherm: hoogte en gas naast de meter in plaats van over het toestel en onder de knoppen; actie en toeter doen in de lucht niets */
-body.touch[data-mode=vliegen] #vlucht .hoog{right:calc(50% + 104px);bottom:30px}
+body.touch[data-mode=vliegen] #vlucht .hoog{right:calc(50% + 104px);bottom:30px;transform:none}
 body.touch[data-mode=vliegen] #vlucht .gas{right:auto;left:calc(50% + 104px)}
 body.touch[data-mode=vliegen] :is(#t-act,#t-horn){display:none}
+/* het wijkbord onder het kompas in plaats van eroverheen */
+body[data-mode=vliegen] #wijk{top:84px}body[data-mode=vliegen] #wijk:not(.on){transform:translate(-50%,-260%)}
+/* het wijkbord staat onder het kompas, de melding dus daar weer onder */
+body[data-mode=vliegen] #toast{top:166px}
+@media(max-height:520px){body.touch[data-mode=vliegen] #toast{top:122px}}

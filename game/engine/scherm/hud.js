@@ -50,7 +50,7 @@ export function ovBalk(h) { if (!h) set($('ov-tijd'), '');
   const e = $('ov'); show(e, !!h); show($('ov-rest'), !!h); if (!h) { lijnStand = ''; return; }
   if (!e.firstChild) e.innerHTML = '<b class="nr"></b><svg></svg>';
   const [nr, svg] = e.children, L = h.L || [], n = L.length; set(nr, h.lijn || '');
-  const w = Math.min(1060, innerWidth - (innerWidth < 1100 ? 390 : 420)), max = clamp(Math.floor(w / 92), 4, 12), a = clamp(h.i - 3, 0, Math.max(0, n - max)), b = Math.min(n, a + max), st = w / Math.max(1, b - a - 1), key = [h.lijn, a, b, h.i, w, L[0]].join();
+  const w = Math.min(1060, innerWidth - 500), max = clamp(Math.floor(w / 92), 4, 12), a = clamp(h.i - 3, 0, Math.max(0, n - max)), b = Math.min(n, a + max), st = w / Math.max(1, b - a - 1), key = [h.lijn, a, b, h.i, w, L[0]].join();
   if (n && key !== lijnStand) { lijnStand = key; svg.setAttribute('viewBox', `-90 0 ${w + 180} 82`); svg.style.width = w + 180 + 'px'; let o = `<path class="na" d="M${a ? -34 : 0} 24H${b < n ? w + 60 : w}"/><path class="al" d="M0 24H0"/>`, vol = -1e9;
     const naam = (i, x, g) => `<text x="${x.toFixed(0)}" y="${g ? 64 : 58}"${g ? ' class="nu"' : ''}>${esc(L[i])}</text>`, breed = (i, g) => L[i].length * (g ? 11.5 : 8) / 2, vast = [[h.i, 1], [h.i + 1], [b - 1], [a]], op = [];
     for (let i = a; i < b; i++) { const x = (i - a) * st; o += `<circle cx="${x.toFixed(0)}" cy="24" r="${i === h.i ? 10 : 6.5}"${i < h.i ? ' class="w"' : ''}/>`; }

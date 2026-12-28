@@ -5,3 +5,5 @@ body.touch[data-mode=ov] #speed .m{width:128px}
 body.touch.binnen[data-mode=ov] #prompt{top:34%}
 /* de stuurknuppel ligt anders over de haltes in de la */
 body.touch[data-mode=ov]:has(#keuze:not([hidden])) #t-pad{display:none}
+/* de knop onder de melding, niet erdoorheen */
+@media(min-height:521px){body.rijdt.binnen #prompt{top:31%}body.touch.binnen[data-mode=ov] #prompt{top:38%}}

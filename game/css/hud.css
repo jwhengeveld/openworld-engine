@@ -199,3 +199,42 @@ body.kijker :is(#help,#crosshair,#speed){opacity:0}
 .upd-btns button,.upd-url button{margin:0;min-height:38px;padding:.38em .8em .26em;font-size:14px}
 .upd-url input{flex:1 1 210px;min-height:38px;padding:.35em .65em;border:0;border-radius:6px;background:#fff;color:#10213c;font-size:14px}
 #upd-msg{margin:4px 0 0;font-size:14px;color:#ffd24a;min-height:1.2em}
+
+/* ---- aanraken, tablet en telefoon: knoppen minstens 44 px, meldingen onder de stand, niets buiten beeld */
+#touch #t-horn,#touch #t-cam,#touch #t-map,#touch #t-menu,#touch #t-keus{height:44px}
+body.touch.uitslag-open :is(#touch,#t-pad){display:none}body.touch.uitslag-open #rechts{visibility:hidden}
+#keuze button{min-height:44px;min-width:44px}body.touch:has(#keuze:not([hidden])) #t-pad{display:none}
+.touch #weapon-hud button{height:44px}.touch:where(:has(#weapon-hud:not([hidden]))) #hp-bar{bottom:146px}
+.touch #toast,.touch[data-hud=race] #toast,.touch.rijdt #toast{top:205px}
+.touch.rijdt #toast{top:230px}
+.touch[data-hud=race] #sign{margin:0}.touch[data-hud=race] #speed{bottom:18px}
+body.touch.split #toast{top:25%}
+@media(max-height:520px){
+.touch #links{top:10px;gap:10px}.touch #rechts{top:10px}.touch #eur{font-size:26px}.touch #tijd{font-size:13px}
+.touch #sign{white-space:normal;max-width:126px;font-size:12px;line-height:1.15;padding:.45em .6em .25em;margin:-14px 0 0}
+.touch[data-hud=bord] #mode-hud .gr b{font-size:30px}.touch[data-hud=bord] #mode-hud .gr span{font-size:15px}.touch[data-hud=bord] #mode-hud .gr svg{width:24px;height:24px;margin-top:-4px}
+.touch[data-hud=bord] #mode-hud h3{font-size:16px}.touch[data-hud=bord] #mode-hud p{font-size:13px;margin-top:1px}.touch #mode-hud .bk{margin-top:4px;font-size:12px}.touch #mode-hud .bk u{width:130px;height:7px}
+.touch #mode-hud dl{gap:2px 12px;margin-top:4px}.touch #mode-hud dt{font-size:12px}.touch #mode-hud dd{font-size:14px}.touch #mode-hud .tk{margin-top:5px;font-size:13px}
+.touch[data-hud=race] #mode-hud .gr b{font-size:56px;-webkit-text-stroke-width:8px}.touch[data-hud=race] #mode-hud .gr span{font-size:24px}.touch[data-hud=race] #mode-hud h3{font-size:24px;margin-top:6px}.touch[data-hud=race] #mode-hud p{font-size:13px}
+.touch[data-hud=race] :is(#mode-hud h3,#mode-hud .gr span,#eur){-webkit-text-stroke-width:5px}.touch[data-hud=race] #mode-rechts:not([hidden]){font-size:32px!important;-webkit-text-stroke-width:6px}.touch[data-hud=race] #mode-rechts small{font-size:18px!important;-webkit-text-stroke-width:4px}.touch[data-hud=race] #eur{font-size:24px}
+.touch[data-hud=race] #sign{font-size:15px;max-width:150px;margin:0;padding:0 0 3px 16px;-webkit-text-stroke-width:5px}.touch[data-hud=race] #speed .r b{font-size:64px;-webkit-text-stroke-width:8px}.touch[data-hud=race] #speed .r em{font-size:36px;-webkit-text-stroke-width:6px}.touch[data-hud=race] #speed .r span{font-size:20px;-webkit-text-stroke-width:5px}
+.touch[data-hud=race] #toast,.touch.rijdt[data-hud=race] #toast{font-size:19px;-webkit-text-stroke-width:4px}
+.touch #toast,.touch[data-hud=race] #toast{top:47%}body.touch.split #toast{top:25%}
+/* karten: alle banen en de startknop zonder scrollen */
+#kart-kies{padding-top:10px;padding-bottom:12px}#kart-kies h2{font-size:30px;margin-bottom:6px;-webkit-text-stroke-width:6px}#kart-kies .banen{grid-template-columns:1fr 1fr}#kart-kies .banen button{min-height:44px;gap:10px;padding:2px 8px 2px 44px}#kart-kies .banen button:nth-child(even){padding-left:12px}#kart-kies .banen svg{width:28px;height:28px}#kart-kies .banen span{display:block}#kart-kies .banen b{display:block;font-size:19px;line-height:1.05}#kart-kies .banen small{display:block;font-size:13px}
+#kart-kies .over{margin:6px 0 2px;font-size:13px;line-height:1.3}#kart-kies .rij{margin:0}#kart-kies .rij button{min-height:44px;font-size:21px}#kart-kies .rij>span{font-size:19px}#kart-kies .knop{margin-top:4px}#kart-kies .knop .start{min-height:48px;font-size:28px}#kart-kies .uitleg{font-size:13px;margin-top:8px}
+.touch .een .plek{top:calc(150px*var(--u))}
+/* de uitslag van een race past in een keer; de la met keuzes wat breder zodat je minder hoeft te schuiven */
+#race-uit{padding-top:10px;padding-bottom:12px}#race-uit h2{font-size:30px;margin-bottom:4px;-webkit-text-stroke-width:6px}#race-uit li{font-size:19px;padding-top:2px;padding-bottom:1px}#race-uit li em{font-size:16px}#race-uit .knop{margin-top:6px}#race-uit button{min-height:44px;font-size:22px}#race-uit .knop .start{min-height:48px;font-size:26px}
+#keuze{width:min(440px,56vw);padding:8px 18px 16px}#keuze h3{margin:10px 0 5px;font-size:16px}
+/* de knop rechts naast de stand, niet eroverheen */
+.touch #prompt,.touch.binnen #prompt{left:auto;right:16px;top:27%;bottom:auto;transform:none}
+.touch.rijdt #prompt,body.touch.binnen[data-mode=ov] #prompt{right:auto;left:38%;top:34%;transform:translateX(-50%)}
+.touch.rijdt #toast{top:52%}
+/* wapens tussen de stuurknuppel en de knoppen, de gezondheid onder het kaartje */
+.touch #weapon-hud{right:auto;left:150px;width:calc(100vw - 440px);min-width:220px;transform:none;align-items:center;bottom:8px;gap:2px}
+.touch #weapon-hud .wh-rij{flex-wrap:wrap;justify-content:center;gap:4px}.touch #weapon-hud button{width:48px}.touch .wh-nu{text-align:center}.touch .wh-naam{font-size:14px}.touch .wh-mun{justify-content:center}.touch .wh-mun b{font-size:30px}.touch .wh-mun span{font-size:16px}
+.touch[data-hud] #hp-bar,body.touch[data-mode] #hp-bar{left:14px;margin:0;width:118px;top:168px;bottom:auto}.touch #hp-bar em{font-size:13px}.touch #hp-bar u{height:9px}
+/* vliegen: het kompas tussen de stand en het geld */
+.touch #vlucht .koers{width:200px;margin-left:-80px}.touch #vlucht svg{margin-left:100px}.touch #vlucht>i{margin-left:13px}
+}
