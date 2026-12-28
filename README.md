@@ -19,7 +19,7 @@ Bouw erop door: zet je eigen stad erin, maak een spel dat in elke stad werkt, of
 - Een browser met WebGPU of WebGL 2.
 - Om te spelen of aan een spel te bouwen heb je geen Python nodig. Python 3 gebruik je voor de controles vóór een pull request (zonder extra pakketten) en voor de pijplijn die een stad maakt.
 - Voor de controle `namen.sh`: TypeScript (`npm install -g typescript`).
-- Voor de pijplijn: `python3 -m pip install -r tools/requirements.txt`, en `npm i meshoptimizer` in de hoofdmap voor de 3D-gebouwen. Modellen en geluiden opnieuw maken vraagt daarnaast Blender als Python-module (`bpy`) en `ffmpeg`.
+- Voor de pijplijn: `python3 -m pip install -r tools/requirements.txt`. Het script haalt zelf `meshoptimizer` op voor de 3D-gebouwen. Modellen en geluiden opnieuw maken vraagt daarnaast Blender als Python-module (`bpy`) en `ffmpeg`.
 
 ## Proberen
 
@@ -43,26 +43,29 @@ Daarnaast: `game/data` en `game/tex` (gedeelde voertuigen, mensen, bewegingen en
 
 | Wil je | Lees |
 | --- | --- |
-| de engine begrijpen, een stad toevoegen | [docs/ENGINE.md](docs/ENGINE.md) |
+| de engine begrijpen | [docs/ENGINE.md](docs/ENGINE.md) |
+| een stad toevoegen | [docs/NIEUWE-STAD.md](docs/NIEUWE-STAD.md) |
 | een spel maken of verbeteren | [docs/SPELLEN.md](docs/SPELLEN.md) |
 | geluid en muziek | [docs/AUDIO.md](docs/AUDIO.md) |
 | weten wat we van andere projecten leerden | [docs/studie](docs/studie) |
 
 ## Een eigen stad
 
-Een stad is een map `game/steden/<id>/` met een `stad.json` (naam, plek, venster, speelplekken) en de kaartbestanden uit de pijplijn. `game/steden/kaal/` is het kleinste voorbeeld dat werkt.
+Een stad is een map `game/steden/<id>/` met een `stad.json` (naam, plek, venster, speelplekken) en de kaartbestanden uit de pijplijn. Er zijn twee routes; beide staan stap voor stap in [docs/NIEUWE-STAD.md](docs/NIEUWE-STAD.md).
+
+**Direct.** Eén commando maakt uit open data een stad waarin je meteen kunt spelen:
 
 ```
-python3 tools/maak_stad.py init <id> --naam "Mijn stad" --plek <breedte>,<lengte>
-python3 tools/maak_stad.py build <id>           # toont alleen de stappen
-python3 tools/maak_stad.py build <id> --draai   # voert ze uit; haalt vele gigabytes op
+python3 -m pip install -r tools/requirements.txt
+python3 tools/maak_stad.py direct ijsselstein --naam "IJsselstein" --plek 52.0200,5.0428 --km 2
+node tools/serve.mjs          # daarna http://localhost:8080/?stad=ijsselstein
 ```
 
-De laatste stap, `tools/spelplekken.py`, kiest circuits, kartbanen, sterren en een ziekenhuis op het wegennet. Wil je die los opnieuw draaien, zet er dan de stad bij (`STAD=<id> python3 tools/spelplekken.py`); zonder `STAD` werkt elk script op Nieuwegein.
+Voor twee bij twee kilometer duurde dat hier krap vier minuten. `game/steden/ijsselstein/` is zo gemaakt, zonder handwerk. Je krijgt straten, water, gebouwen, bomen, winkels aan de gevels, de echte verkeersborden en tien spellen. Rijdend openbaar vervoer en binnenruimtes krijg je niet.
 
-De pijplijn gebruikt Nederlandse open data (BGT, BAG, AHN, 3D Basisvoorziening, luchtfoto's) en OpenStreetMap via Overture. Eerlijk over de stand: de stappen zijn voor Nieuwegein gedraaid en nog niet in één keer voor een tweede stad; de proefstad leent de kaart van Nieuwegein. Buiten Nederland ontbreken BGT en BAG: in `tools/bronnen/` staan losse hulpstukken voor OpenStreetMap en hoogte, maar die zijn nog niet aangesloten. Wie een tweede stad werkend krijgt, lost daarmee het grootste open punt van het project op. De stappen staan in [docs/ENGINE.md](docs/ENGINE.md#een-nieuwe-stad-maken).
+**Volledig.** Daarna vul je laag voor laag aan wat de kaart niet weet: wijken, winkels die kloppen, tram en bus, een winkelcentrum vanbinnen, herkenbare gebouwen in `stad.js`. Zo is Nieuwegein gemaakt: zie `game/steden/nieuwegein/`.
 
-Wat de kaart niet weet (een onderdoorgang, een winkelcentrum vanbinnen, een herkenbaar gebouw) voeg je toe in `stad.js` van je stad. Zo is Nieuwegein gemaakt: zie `game/steden/nieuwegein/`.
+De pijplijn gebruikt Nederlandse open data (BGT, BAG, AHN, 3D Basisvoorziening, luchtfoto's, NDW, CBS) en OpenStreetMap via Overture. Buiten Nederland ontbreken de BGT en de 3D Basisvoorziening; in `tools/bronnen/` staan losse hulpstukken voor andere bronnen, maar een stad buiten Nederland bouwen kan nog niet. `game/steden/kaal/` is de kleinste stad die werkt; ze leent de kaart van Nieuwegein.
 
 ## Een eigen spel
 
@@ -117,7 +120,9 @@ Dezelfde uitzonderingen staan in het Engels in [NOTICE](NOTICE). Wat waar vandaa
 ## Bronnen en licenties
 
 - Kadaster en PDOK: BGT, BAG, 3D Basisvoorziening, gemeentegrens (Bestuurlijke gebieden). Het Waterschapshuis: AHN.
+- Verkeersborden: Nationaal Dataportaal Wegverkeer (NDW), CC0. Inwoners per hectare: © CBS, vierkantstatistieken via PDOK, CC BY 4.0. Soorten en kleuren auto's: RDW Open Data, CC0. Kunstwerken: Wikidata, CC0. Zaken in automatisch gemaakte steden: Overture Maps Places, CDLA Permissive 2.0.
 - Luchtfoto: Beeldmateriaal Nederland via PDOK, CC BY 4.0.
+- Kleur en materiaal per buurt in Nieuwegein: vier kleine kaarten met gemiddelden per straat, afgeleid uit straatbeelden van Google Street View. De beelden zelf zitten niet in de repository. Neem deze kaarten niet over voor een andere stad en maak ze niet zo na; gebruik eigen foto's of een vrije bron.
 - © OpenStreetMap-bijdragers, ODbL, via Overture Maps Foundation.
 - Live: dienstregeling en actuele reisinformatie via OVapi en Stichting OpenGeo (open data; dit spel spreekt niet namens de vervoerders), matrixborden en metingen van het Nationaal Dataportaal Wegverkeer (NDW, CC0) en weergegevens van [Buienradar.nl](https://www.buienradar.nl).
 - Voertuigen en bomen: bewerkt naar modellen van CARLA, CC BY 4.0, CARLA-team.

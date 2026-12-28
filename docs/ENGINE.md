@@ -58,7 +58,11 @@ Alleen de eerste regel is verplicht. Wat ontbreekt krijgt een gewone waarde of b
 | `stallingen` | parkeergarages en fietsenstallingen op de kaart: `[x, z, 'P1' of 'F']` |
 | `regenboog` | regenboogzebrapaden `[x, z, looprichting, halve breedte, halve lengte]` |
 | `wijzers`, `bussen`, `tram`, `firmas`, `wijnen`, `drift` | namen op borden, bussen, vrachtwagens en etiketten |
-| `races`, `kartbanen`, `ringen`, `fotoplekken`, `boeven`, `ov` | gegevens van een spel. Ontbreekt de lijst, dan staat het spel niet in het menu |
+| `races`, `kartbanen`, `ringen`, `fotoplekken`, `boeven`, `ov`, `ziekenhuis` | gegevens van een spel. Ontbreekt de lijst, dan staat het spel niet in het menu; wordt het toch gestart, dan valt het terug op vrij rondlopen |
+| `lagen` | extra bestanden die de stad heeft: `borden`, `drukte`, `kleurkaarten`. Het spel haalt alleen op wat hier staat |
+| `gevelstukken` | losse gevels die de kaart niet kent: `['flat' \| 'poort' \| 'gat', x0, z0, x1, z1, …]` |
+| `automix` | eigen cijfers voor het verkeer: `{soorten: {hatch, estate, suv, van}, kleuren: [[r, g, b, aandeel]]}`; zonder gelden landelijke cijfers |
+| `vleugelpak` | sprongen voor het vleugelpak: `[{id, naam, hoog, naar: [x, z], uit: [dx, dz], doelen?}]`. Zonder deze lijst kiest het spel zelf sprongen rond het beginpunt |
 | `sterren`, `depots`, `missies`, `ziekenhuis`, `brandkranen`, `plekken`, `titelbeelden` | plekken om te vinden, opdrachten, beelden achter het menu |
 
 ### Haken
@@ -78,29 +82,25 @@ De engine vraagt de stad nooit iets bij naam. De stad (of een spel) meldt zich a
 
 ### Een nieuwe stad maken
 
-1. Maak `steden/<id>/stad.json` met `naam`, `rd` en `venster`, op hele tegels van 250 m, of laat `tools/maak_stad.py init <id> --naam "…" --plek <breedte>,<lengte>` dat doen. Die zet de stad ook in `steden/steden.json`; met `"proef": true` blijft ze uit de keuzelijst van spelers. `steden/kaal/` is het kleinste voorbeeld dat werkt; het leent de kaart van Nieuwegein met `"data"`.
-2. Haal de brondata op en maak de tegels. Alle scripts lezen dezelfde `stad.json`:
-   ```
-   export STAD=<id>
-   python3 tools/fetch_raster.py; python3 tools/fetch_bgt.py; python3 tools/fetch_overture.py; python3 tools/fetch_3dtiles.py; node tools/decode_3dtiles.mjs
-   python3 tools/terrain.py; python3 tools/ground.py; python3 tools/buildings.py; python3 tools/objects.py; python3 tools/tegels.py; python3 tools/dichtmuren.py; python3 tools/hemel.py
-   ```
-   De brondata komt in `work/data` (of in `NG_DATA`). `decode_3dtiles.mjs` heeft `npm i meshoptimizer` nodig, de Python-pakketten staan in `tools/requirements.txt`.
-   `tools/maak_stad.py build <id>` toont deze stappen en voert ze met `--draai` na elkaar uit.
-   `tools/dichtmuren.py` werkt de gebouwtegels na en is herhaalbaar: het zet een muur onder dakranden die anders open zijn, geeft blinde wanden aan de straat ramen, en geeft hoge gevels boven een winkelplint ramen (zie de vlaggen hieronder).
-   De browser bewaart de tegels per stadsversie: hoog na elke wijziging aan tegels of `stad.json` het veld `"versie"` op en draai `node tools/compileer.mjs pack <id>`, anders blijft de oude stad in beeld.
+De hele werkwijze staat in [NIEUWE-STAD.md](NIEUWE-STAD.md): de directe route (één commando, alles uit open data) en de volledige route (laag voor laag met de hand, zoals Nieuwegein). Kort:
 
-   Elke muur in een tegel draagt vlaggen (vierde byte van `s`): de laagste twee bits zeggen aan welke kant hij staat (0 blind of gedeeld met de buren, 1 straatkant, 2 privékant), 8 = bovenbouw (de muur begint niet op de grond), 16 = kopgevel, 32 = de muur loopt boven de goot door, 64 = hoge bovenbouw die ramen krijgt vanaf de tweede verdieping. De shader in `engine/wereld/world.js` tekent de ramen; `engine/wereld/gevel.js` zet de driedimensionale details erop.
+```
+python3 tools/maak_stad.py direct <id> --naam "…" --plek <breedte>,<lengte> [--km 2]
+node tools/serve.mjs          # http://localhost:8080/?stad=<id>; op de gebouwde site /spel/?stad=<id>
+```
 
-   Hekken, muurtjes en hagen komen uit `t.hek` en worden botslijnen (`addSeg` in `engine/kern/core.js`). Een haag is `zacht`: `collide(..., door = true)` laat een voertuig erdoorheen en zet `haag.t`, lopend houdt hij je tegen.
-3. `python3 tools/spelplekken.py` kiest circuits, kartbanen, vliegringen, sterren en een ziekenhuis op het wegennet. Wat je zelf al hebt ingevuld blijft staan.
-4. Optioneel: `tools/ov.py` (dienstregeling), `tools/weg.py` (matrixborden), `tools/shops.py` (winkels).
-5. Start `node tools/serve.mjs` en open `http://localhost:8080/?stad=<id>` (op de gebouwde site is het `/spel/?stad=<id>`). De stad is meteen speelbaar.
-6. Voeg daarna `stad.js` toe voor wat de kaart niet weet: onderdoorgangen, binnenruimtes, herkenbare gebouwen.
+Dat haalt de brongegevens op, maakt de tegels, kiest speelplekken, zet de stad in `steden/steden.json` en maakt `pack.json`. `steden/ijsselstein/` is zo gemaakt. `steden/kaal/` is de kleinste stad die werkt; ze leent de kaart van Nieuwegein met `"data"`. Met `"proef": true` in `steden.json` blijft een stad uit de keuzelijst van spelers.
 
-De stappen 2 en 4 zijn voor Nieuwegein gedraaid met de oude vaste maten; met `stad.json` zijn ze nog niet voor een tweede stad uitgevoerd. Stap 3 en 5 zijn getest met `kaal`.
+Goed om te weten over de tegels:
 
-Buiten Nederland ontbreken BGT, BAG en de 3D Basisvoorziening. Daar is een andere bron voor de tegels nodig; het tegelformaat blijft hetzelfde. In `tools/bronnen/` staan daar losse hulpstukken voor (OpenStreetMap, bouwjaren, bomen, snelheden, verkeersborden, hoogte). Ze zijn nog niet aan de stappen hierboven gekoppeld, dus een stad buiten Nederland bouwen kan nog niet.
+- De browser bewaart de tegels per stadsversie. `direct` hoogt de versie zelf op. Wijzig je met de hand iets aan tegels of `stad.json`, hoog dan `"versie"` op en draai `node tools/compileer.mjs pack <id>`; anders blijft de oude stad in beeld.
+- `tools/dichtmuren.py` werkt de gebouwtegels na en is herhaalbaar: het zet een muur onder dakranden die anders open zijn, geeft blinde wanden aan de straat ramen, en geeft hoge gevels boven een winkelplint ramen.
+- Elke muur in een tegel draagt vlaggen (vierde byte van `s`): de laagste twee bits zeggen aan welke kant hij staat (0 blind of gedeeld met de buren, 1 straatkant, 2 privékant), 8 = bovenbouw (de muur begint niet op de grond), 16 = kopgevel, 32 = de muur loopt boven de goot door, 64 = hoge bovenbouw die ramen krijgt vanaf de tweede verdieping. De shader in `engine/wereld/world.js` tekent de ramen; `engine/wereld/gevel.js` zet de driedimensionale details erop.
+- Hekken, muurtjes en hagen komen uit `t.hek` en worden botslijnen (`addSeg` in `engine/kern/core.js`). Een haag is `zacht`: `collide(..., door = true)` laat een voertuig erdoorheen en zet `haag.t`, lopend houdt hij je tegen.
+- Komt een tegel niet binnen, dan ligt daar een effen vloer op de hoogte van de buren tot hij er alsnog is; je valt er niet doorheen.
+- Extra bestanden van een stad haalt het spel alleen op als ze in `stad.json` onder `lagen` staan: `borden` (`data/borden.json`, de echte verkeersborden), `drukte` (`data/drukte.png`, inwoners per hectare) en `kleurkaarten` (vier kaarten met kleur en materiaal per buurt).
+
+Buiten Nederland ontbreken BGT, AHN en de 3D Basisvoorziening. Daar is een andere bron voor de tegels nodig; het tegelformaat blijft hetzelfde. In `tools/bronnen/` staan daar losse hulpstukken voor (OpenStreetMap, bouwjaren, bomen, snelheden, hoogte). Ze zijn nog niet aan de stappen gekoppeld, dus een stad buiten Nederland bouwen kan nog niet.
 
 ## Een spel
 
@@ -148,6 +148,10 @@ Handige parameters in de URL:
 | `?api=http://localhost:8400/api/` | andere plek voor de live-functies |
 | `?debug` | geen eigen beeldlus: een test stuurt zelf de stappen via `window.NG` |
 
+`node tools/compileer.mjs test [stad]` draait de statische controles en daarna de rooktest. De rooktest (`node tools/test/rook.mjs [stad]`) start het spel echt in een browser zonder venster, probeert elk spel uit het menu van de stad, geeft een paar seconden gas en meldt per spel of het startte, de beelden per seconde en de fouten. De exitcode is 0 als alles zonder fouten startte. Nodig: Node 22 of nieuwer en Chrome of Chromium (staat hij niet op een gewone plek, zet dan `CHROME` op het programma). Er zijn geen pakketten nodig.
+
+Opties: `--gl` (WebGL), `--tablet` (aanraakscherm), `--alle` (ook spellen die niet in het menu van de stad staan), `--beeld <map>` (schermbeeld per spel), `--json`. Het zombiespel en de geheime modus worden overgeslagen, tenzij je `--geboren d-m-jjjj` (de leeftijdspoort beslist gewoon) of `--code <woord>` meegeeft. Zonder videokaart zegt het aantal beelden per seconde niets. Getest op macOS; op Linux en Windows is het script nog niet gedraaid.
+
 `node tools/test/meet.mjs` speelt vaste scènes op de videokaart en meet beeldtijden en tekenopdrachten. Het vraagt `puppeteer-core` en Chrome for Testing (zet `CHROME` op het programma als het niet op de standaardplek staat).
 
 ## Goed om te weten
@@ -158,7 +162,7 @@ Handige parameters in de URL:
 
 ## Platforms
 
-`node tools/compileer.mjs <browser|mac|win|android|switch>` maakt een versie; `status` laat zien wat er op deze computer kan en `doctor` controleert versies, lagen, steden, modellen en spellen. Mac en Windows gebruiken Electron (`desktop/`), Android is een schil om de site (`android/`). De Switch-versie (`switch/`) is een eigen, veel eenvoudiger programma voor zelfgemaakte software, met alleen `world.bin`.
+`node tools/compileer.mjs <browser|mac|win|android|switch>` maakt een versie (de site bouw je met `node tools/site.mjs`; `SITE_STAD=<id>` kiest de stad die vooraf geladen wordt, standaard `nieuwegein`); `status` laat zien wat er op deze computer kan en `doctor` controleert versies, lagen, steden, modellen en spellen. Mac en Windows gebruiken Electron (`desktop/`), Android is een schil om de site (`android/`). De Switch-versie (`switch/`) is een eigen, veel eenvoudiger programma voor zelfgemaakte software, met alleen `world.bin`.
 
 ## Waar het vandaan komt
 
