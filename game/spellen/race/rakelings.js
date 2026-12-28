@@ -1,4 +1,4 @@
-// Rakelings langs een andere auto: een reeks levert steeds meer nitro op, een botsing breekt hem af.
+// Rakelings langs een andere auto: een reeks levert steeds meer nitro op, een botsing breekt hem af. Idee en maten naar Palermo Drive (MIT, © 2026 Emanuele Bonura).
 import { G } from '../../engine/kern/core.js'; import { cars } from '../../engine/leven/actors.js'; import { TYPES } from '../../engine/bouw/geo.js'; import { pl } from '../../engine/speler/player.js';
 import { ui } from '../../engine/kern/melding.js'; import { sfx } from '../../engine/geluid/audio.js';
 const gehad = new WeakMap(); let reeks = 0, over = 0;
