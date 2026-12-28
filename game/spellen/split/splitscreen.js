@@ -1,7 +1,8 @@
 // Lokale splitscreen voor 1 t/m 4 spelers op één scherm (toetsenbord + tot 4 controllers).
 import * as T from 'three'; import * as S from 'three/tsl';
 import { G, ground, clamp, angDiff } from '../../engine/kern/core.js';
-import { cars, makeCar } from '../../engine/leven/actors.js';
+import { cars, makeCar, bump } from '../../engine/leven/actors.js';
+import { massa, stoot, draai, deuk } from '../../engine/speler/botsen.js'; import { TYPES } from '../../engine/bouw/geo.js'; import { trams } from '../../engine/ov/tram.js';
 import { pl, enterCar, raakVast, place } from '../../engine/speler/player.js';
 import { nearest, nearSegs, CARS } from '../../engine/wereld/net.js'; import { stroomKlaar } from '../../engine/wereld/world.js'; import { CLS } from '../../engine/kern/core.js';
 import { input, readSplitInput } from '../../engine/kern/input.js';
@@ -48,6 +49,7 @@ function makeBadgeSprite(label, hex) {
 }
 
 function clearExtra() {
+  if (zuinigVoor !== null) { G.zuinig = zuinigVoor; zuinigVoor = null; }
   for (const p of splitState.players) {
     if (p.idx > 0 && p.car) cars.del(p.car);
   }
@@ -163,6 +165,41 @@ export function stopSplitScreen() {
 
 export const getSplitPlayers = () => splitState.players;
 
+/** speler 2 tot 4 vooruit: muren, bomen en palen, en net als speler 1 het gewone verkeer en de trams. Geeft de snelheid vooruit terug */
+function rij(p, vf, inp, dt) {
+  const c = p.car, t = TYPES[c.type], n = Math.ceil(Math.hypot(p.vx, p.vz) * dt / .5) || 1, L = t.L * .34; let muur = false, klap = 0, tegen = null;
+  p.tol = (p.tol || 0) * Math.exp(-dt * 3); p.h += p.tol * dt;
+  for (let i = 0; i < n; i++) {
+    p.x += p.vx * dt / n; p.z += p.vz * dt / n;
+    const tmp = { x: p.x, z: p.z }; if (raakVast(tmp, 1.25, p.y, 1.6)) muur = true; p.x = tmp.x; p.z = tmp.z;
+    if (stil(p.idx)) continue;
+    const co = Math.cos(p.h), si = -Math.sin(p.h);
+    for (const k of [L, -L, 0]) {
+      // de auto's van de spelers zelf (driven) botsen verderop onderling
+      cars.near(p.x + co * k, p.z + si * k, 8, o => { if (o.driven || o.hide || o.los > G.time || Math.abs(o.y - p.y) > 1.8) return; const T_ = TYPES[o.type], oc = Math.cos(o.h), os = -Math.sin(o.h);
+        for (const f of T_.L > 8 ? [-.44, -.33, -.22, -.11, 0, .11, .22, .33, .44] : [-.33, 0, .33]) {
+          const a = o.x + oc * T_.L * f, b = o.z + os * T_.L * f, dx = p.x + co * k - a, dz = p.z + si * k - b, d = Math.hypot(dx, dz); if (d >= 1.78 || d <= .01) continue;
+          if (d < 1.6 || t.big || T_.big) tegen = o;
+          const nx = dx / d, nz = dz / d; p.x += nx * (1.78 - d) * .7; p.z += nz * (1.78 - d) * .7;
+          const ai = o.state === 'ai', rn = (p.vx - (ai ? oc * o.v : o.vx || 0)) * nx + (p.vz - (ai ? os * o.v : o.vz || 0)) * nz; if (rn >= -.4) continue;
+          const j = stoot(c.type, o.type, rn), px = a + nx * d * .5, pz = b + nz * d * .5, ma = massa(c.type), mo = massa(o.type); p.vx += nx * j / ma; p.vz += nz * j / ma;
+          if (rn < -2) p.tol += draai(c.type, p.x, p.z, px, pz, nx, nz, j) * .45;
+          bump(o, -nx * j / mo, -nz * j / mo, draai(o.type, o.x, o.z, px, pz, -nx, -nz, j));
+          if (rn < -3 && !(o.klapT > G.time)) { o.klapT = G.time + .35; deuk(o, px, pz, -rn); deuk(c, px, pz, -rn * Math.min(1, mo / ma)); if (rn < -5) { G.raakAuto?.(o, (-rn - 4) * 13); G.raakAuto?.(c, (-rn - 5) * 6); } }
+          klap = Math.max(klap, -rn);
+        } });
+      for (const tr of trams) for (const m of tr.m) { const x = p.x + co * k, z = p.z + si * k; if (Math.hypot(m.x - x, m.z - z) >= 7 || Math.abs((m.y ?? p.y) - p.y) > 2.5) continue; const lx = (x - m.x) * Math.cos(m.h) - (z - m.z) * Math.sin(m.h), lz = (x - m.x) * Math.sin(m.h) + (z - m.z) * Math.cos(m.h); if (Math.abs(lx) < 3.6 && Math.abs(lz) < 2.2) { const d = (2.2 - Math.abs(lz)) * Math.sign(lz || 1); p.x += Math.sin(m.h) * d; p.z += Math.cos(m.h) * d; p.vx = p.vx * .6 + Math.sin(m.h) * Math.sign(lz); p.vz = p.vz * .6 + Math.cos(m.h) * Math.sign(lz); klap = Math.max(klap, 5); } }
+    }
+  }
+  if (muur) { p.vx *= .62; p.vz *= .62; }
+  // klem in een ander voertuig en toch gas: na twee tellen mag je erdoorheen loskomen
+  if (tegen && inp.y && Math.abs(vf) < 1.3) { if ((p.klem = (p.klem || 0) + dt) > 2) { tegen.los = G.time + 5; p.klem = 1.7; } } else p.klem = Math.max(0, (p.klem || 0) - dt);
+  if (klap > 1.2 && !(p.klapT > G.time)) { p.klapT = G.time + .25; sfx.hit(clamp(klap / 14, .1, 1)); }
+  if (klap > .4) vf = p.vx * Math.cos(p.h) - p.vz * Math.sin(p.h); // de stoot telt ook voor de teller
+  p.y = ground(p.x, p.z, p.y + 2.5).h;
+  return vf;
+}
+
 /** vast tegen een gevel of in het water: na een paar tellen sta je weer op de weg */
 function redden(p, gas, dt) {
   if (stil(p.idx)) gas = 0;
@@ -244,11 +281,7 @@ export function updateSplitScreen(dt) {
     p.vx = nco * vf - nsi * vs;
     p.vz = nsi * vf + nco * vs;
 
-    const tmp = { x: p.x + p.vx * dt, z: p.z + p.vz * dt };
-    const hit = raakVast(tmp, 1.25, p.y, 1.6);
-    if (hit) { p.vx *= 0.62; p.vz *= 0.62; }
-    p.x = tmp.x; p.z = tmp.z;
-    p.y = ground(p.x, p.z, p.y + 2.5).h;
+    vf = rij(p, vf, inp, dt);
     p.v = vf;
 
     if (p.car) {
@@ -354,6 +387,16 @@ function updateFollowCam(p, cam, dt) {
   cam.lookAt(p.x + co * 6, p.y + 1.15, p.z + si * 6);
 }
 
+/** per aantal spelers: kijkafstand, tot hoe ver kleine dingen getekend worden (m), scherpte van het beeld, zuinigheid (minder bomen, struiken en schaduwverversing) en of het gras mee mag */
+export const STAND = { 2: { zicht: 650, klein: 260, scherpte: 1, zuinig: 2, gras: true }, 3: { zicht: 450, klein: 170, scherpte: .9, zuinig: 3, gras: false }, 4: { zicht: 420, klein: 140, scherpte: .85, zuinig: 3, gras: false } };
+let zuinigVoor = null;
+/** losse dingen van een paar meter tot zo'n vijftig meter: in een klein vak zie je die van ver toch niet. Het gras staat alleen rond speler 1 */
+const lijst = [], bol = new T.Vector3();
+function kleineDingen(scene, gras) {
+  lijst.length = 0;
+  scene.traverseVisible(o => { if (!o.isMesh || o.isInstancedMesh) return; const g = o.geometry; if (g.attributes.aG) { if (!gras) lijst.push({ o, x: 1e9, z: 0, r: 0 }); return; } if (!o.frustumCulled || g.isInstancedBufferGeometry) return; if (!g.boundingSphere) g.computeBoundingSphere(); const b = g.boundingSphere; if (!b || !(b.radius < 60)) return; bol.copy(b.center).applyMatrix4(o.matrixWorld); lijst.push({ o, x: bol.x, z: bol.z, r: b.radius }); });
+  return lijst;
+}
 /** Multi-viewport WebGPU/WebGL renderfunctie aangeroepen vanuit render.js teken(R). */
 function renderSplit(R) {
   const n = splitState.count;
@@ -377,13 +420,17 @@ function renderSplit(R) {
 
   // Teken in hetzelfde doel als het gewone beeld: dan zijn alle materialen al klaar en begint gedeeld scherm zonder stilstand
   const ps = R.pass, rt = ps.renderTarget, mrt = ps.getMRT(), rt0 = r.getRenderTarget(), m0 = r.getMRT();
-  const s = splitState.scherpte || 1, zicht = splitState.zicht || (n === 2 ? 900 : 600); // per vak niet verder kijken: dat scheelt de helft van het tekenwerk r.getDrawingBufferSize(maat); ps.setSize(Math.round(maat.x * s), Math.round(maat.y * s));
+  // meer vakken, kleiner beeld per vak: dan minder ver kijken, kleine dingen eerder weglaten en iets lagere scherpte
+  zuinigVoor ??= G.zuinig | 0; G.zuinig = Math.max(zuinigVoor, STAND[n].zuinig);
+  const stand = STAND[n], s = splitState.scherpte || stand.scherpte, zicht = splitState.zicht || stand.zicht, klein = stand.klein;
+  r.getDrawingBufferSize(maat); ps.setSize(Math.round(maat.x * s), Math.round(maat.y * s)); // het gewone beeld zet dit zelf weer terug
   splitBeeld ||= Object.assign(new T.RenderPipeline(r, S.Fn(() => { // zelfde kleur en contrast als het gewone beeld
     const c = S.renderOutput(S.texture(ps.getTexture('output')), T.AgXToneMapping, T.SRGBColorSpace).rgb.toVar(), l = S.luminance(c), g = S.max(S.vec3(0), S.mix(S.vec3(l), c, S.smoothstep(.05, .45, l).mul(.22).add(1.12))).toVar();
     return S.vec4(S.mix(g, g.mul(g).mul(S.vec3(3).sub(g.mul(2))), .62).mul(S.vec3(1.02, 1, .975)), 1); })()), { outputColorTransform: false });
   const kx = rt.width / W, ky = rt.height / H; // naar de echte maat van het doel: die volgt het scherm niet altijd (lagere scherpte op een trage tablet), en dan vielen de vakken deels zwart
   r.setRenderTarget(rt); r.setMRT(mrt); r.autoClear = false; rt.scissorTest = false; rt.viewport.set(0, 0, rt.width, rt.height); r.clear(); rt.scissorTest = true; // de vakken overlappen niet: één keer wissen is genoeg
 
+  const bij = kleineDingen(R.scene, stand.gras), weg = [], wm = R.scene.matrixWorldAutoUpdate;
   // Hide own badge while rendering own viewport so it never blocks camera
   for (const [vx, vy, vw, vh, cam] of rects) {
     if (!cam || vw <= 0 || vh <= 0) continue;
@@ -393,9 +440,12 @@ function renderSplit(R) {
     cam.aspect = vw / vh; cam.far = zicht;
     cam.updateProjectionMatrix();
     rt.viewport.set(Math.round(vx * kx), Math.round(vy * ky), Math.round(vw * kx), Math.round(vh * ky)); rt.scissor.copy(rt.viewport);
-    r.render(R.scene, cam);
+    for (const q of bij) if (Math.hypot(q.x - cam.position.x, q.z - cam.position.z) - q.r > klein) { q.o.visible = false; weg.push(q.o); }
+    r.render(R.scene, cam); R.scene.matrixWorldAutoUpdate = false; // de stand van alles is na het eerste vak bekend
+    for (const o of weg) o.visible = true; weg.length = 0;
     if (zag) owner.badge.visible = true;
   }
+  R.scene.matrixWorldAutoUpdate = wm;
 
   rt.scissorTest = false; rt.viewport.set(0, 0, rt.width, rt.height); rt.scissor.copy(rt.viewport); r.setMRT(m0); r.setRenderTarget(rt0); r.autoClear = prevAC;
   r.toneMappingExposure = .88; splitBeeld.render();
