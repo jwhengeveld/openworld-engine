@@ -18,6 +18,7 @@ import { resetPolitie } from './actie/politie.js';
 import { fractureBurst } from '../engine/effect/sloop.js'; import { repareer } from '../engine/speler/botsen.js';
 import { setWeather, setSeason } from '../engine/beeld/sky.js';
 import { zetLive } from '../engine/kern/live.js';
+import { bouwPraat, stapPraat } from './praat/praat.js'; // bewoners met wie je kunt praten
 
 const $ = i => document.getElementById(i);
 const pick = a => a[Math.random() * a.length | 0];
@@ -197,6 +198,7 @@ function lanceerPijl(x, z) {
 export function buildStadExtra(sc) {
   scene = sc;
   G.nieuws = postNieuws;
+  bouwPraat();
 
   // -- 6a. Rode brandkranen op straathoeken
   const hGeo = new GB().mat(.42, .35)
@@ -462,7 +464,7 @@ const nearMissCd = new WeakMap();
 let fT = 0;
 export function updateStadExtra(dt) {
   if (!scene) return;
-  fT += dt; vastTik();
+  fT += dt; vastTik(); stapPraat(dt);
 
   // Exploderende olievaten + kettingreactie + respawn
   for (const v of vaten) {
