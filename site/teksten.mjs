@@ -48,7 +48,7 @@ export const nl = {
       tekst: 'Het spel in een eigen venster, met mooier beeld op een snelle computer. Nieuwe versies komen vanzelf binnen.',
       mac: 'Download voor Mac (.dmg)',
       win: 'Download voor Windows (.exe)',
-      url: 'https://github.com/jwhengeveld/Nieuwegein/releases/latest',
+      url: 'https://github.com/jwhengeveld/openworld-engine/releases/latest',
     },
   },
 
@@ -108,7 +108,7 @@ export const en = {
       tekst: 'The game in its own window, with better graphics on a fast computer. New versions arrive by themselves.',
       mac: 'Download for Mac (.dmg)',
       win: 'Download for Windows (.exe)',
-      url: 'https://github.com/jwhengeveld/Nieuwegein/releases/latest',
+      url: 'https://github.com/jwhengeveld/openworld-engine/releases/latest',
     },
   },
 

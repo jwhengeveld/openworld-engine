@@ -103,7 +103,7 @@ Buiten Nederland ontbreken BGT, BAG en de 3D Basisvoorziening. Daar is een ander
 
 ## Een spel
 
-Elk spel staat in een eigen map onder `spellen/` en heeft een regel in `ALLE` in `modes.js`. Met `heeft: '<sleutel>'` zeg je welke lijst een stad moet hebben; zonder die lijst blijft het spel weg. `applyMode` stopt eerst alle andere spellen en start daarna het nieuwe.
+Elk spel staat in een eigen map onder `spellen/` en heeft een regel in `SPELLEN` in `modes.js`. Met `heeft: '<sleutel>'` zeg je welke lijst een stad moet hebben; zonder die lijst blijft het spel weg. `applyMode` stopt eerst alle andere spellen en start daarna het nieuwe.
 
 ### Een los spel zonder code
 

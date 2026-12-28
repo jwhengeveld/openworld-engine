@@ -1,43 +1,87 @@
-# Nieuwegein, open wereld
+# Openworld Engine
 
-Een open-worldspel in de browser over heel Nieuwegein op ware grootte, van de Galecopperbrug tot de Lek en van de A2 tot de A27. Alle wijken, de bedrijventerreinen, de kanalen en het buitengebied binnen de gemeentegrens zitten erin. Je kunt er lopen, fietsen, autorijden, met de tram mee en de tram zelf besturen.
+Een engine voor open-wereldspellen in de browser die zich afspelen in een echte stad op ware grootte. De engine kent geen stad en geen spel: een stad is een map met gegevens, een spel is een map met code. Nieuwegein is de eerste stad en het voorbeeld; je speelt het op [nieuwegein.jwh.app](https://nieuwegein.jwh.app).
 
-## Spelen
+Bouw erop door: zet je eigen stad erin, maak een spel dat in elke stad werkt, of verbeter de engine zelf.
+
+## Wat je krijgt
+
+- Een hele stad uit open data: wegen, stoepen, water, groen, gebouwen met hun echte vorm, hoogte en bouwjaar, bomen, lantaarns, borden en straatnamen. De stad wordt onderweg geladen in vakken van 250 meter; in de verte staat een vereenvoudigde versie.
+- Lopen, fietsen, autorijden, varen, zwemmen en vliegen, met verkeer, bussen, trams, voetgangers, dieren en boten.
+- Seizoenen, weer, dag en nacht, en een stand waarin klok, weer en openbaar vervoer de werkelijkheid volgen.
+- Ruim tien spellen die in elke stad werken: straatrace, karten, samen op één scherm, tram en bus besturen, politie, brandweer, ambulance, vliegen, drone, slopen en meer.
+- three.js met WebGPU, en WebGL 2 als de browser dat niet kan. Geen bouwstap: gewone modules.
+- Versies voor de browser, Mac, Windows en Android uit dezelfde bestanden, en een eenvoudiger versie voor de Switch.
+
+## Proberen
 
 ```
 node tools/serve.mjs 8080
 ```
 
-Open daarna `http://localhost:8080`. Er is geen bouwstap nodig. Het spel tekent met WebGPU. Kan de browser dat niet, dan schakelt het vanzelf over op WebGL 2; met `?gl` in het adres dwing je dat af. Bij Instellingen kies je de beeldkwaliteit: laag, middel of hoog.
-
-Het spel bestaat uit gewone bestanden. Je zet het online door de map `game` op een webserver te plaatsen (https is nodig voor WebGPU).
-
-## Wat erin zit
-
-- Drie beeldstijlen met vloeiende overgang (toets 1, 2, 3): op straat, schuin van bovenaf en als miniatuur.
-- Seizoenen, weer, dag en nacht.
-- Verkeer, bussen, vrachtwagens, hulpdiensten, fietsers, voorbijgangers, dieren en boten.
-- Tramlijn 20 en 21 met alle haltes, als passagier of als bestuurder. Op het eindpunt Nieuwegein-Zuid maakt de tram kop.
-- De stad wordt onderweg geladen in vakken van 250 meter; in de verte staat een vereenvoudigde versie. Voorbij de gemeentegrens keert het spel je om.
-- Bakens op hun echte plek: de Galecopperbrug, de boogbruggen over het Amsterdam-Rijnkanaal, de windmolens van Het Klooster, de hoogspanningslijn, de Oudegeinse molen en de Gerbrandytoren in IJsselstein.
-- Het spel past zich aan de computer aan: gaat het te traag, dan worden verre schaduwen, spiegelingen en de beeldschaal stap voor stap zuiniger.
-- Winkels om in te lopen, een markt, opdrachten en veel grappen om zelf te vinden.
-- Spiegelende ruiten, autolak, plassen en water: de omgeving wordt tijdens het spelen in een kubus getekend.
+Open daarna `http://localhost:8080`. Met `?stad=<id>` kies je een stad, met `?gl` dwing je WebGL af. Online zetten is de map `game` op een webserver plaatsen (https is nodig voor WebGPU).
 
 ## Hoe het in elkaar zit
 
-| Map | Inhoud |
+Drie lagen. Een laag kijkt alleen naar beneden.
+
+| Laag | Map | Inhoud |
+| --- | --- | --- |
+| Stad | `game/steden/<id>/` | alles wat alleen die stad is: kaart, plekken, nagebouwde gebouwen |
+| Spellen | `game/spellen/<id>/` | elk spel in een eigen map, met eigen geluid en beeld |
+| Engine | `game/engine/` | tekenen, rijden, lopen, verkeer, geluid. Kent geen spel en geen stad |
+
+Daarnaast: `game/data` en `game/tex` (gedeelde voertuigen, mensen, bewegingen en texturen), `game/vendor` (three.js en andere bibliotheken) en `tools` (de scripts die open data omzetten naar een stad, en een kleine server).
+
+| Wil je | Lees |
 | --- | --- |
-| `game/engine` | de engine: tekenen, rijden, lopen, verkeer, geluid. Kent geen spel en geen stad |
-| `game/spellen` | de spellen: race, kart, tram en bus, politie, vliegen en meer |
-| `game/steden/nieuwegein` | alles wat alleen Nieuwegein is: kaart, plekken, nagebouwde gebouwen |
-| `game/data`, `game/tex` | gedeelde voertuigen, mensen, bewegingen en texturen |
-| `game/vendor` | three.js en andere bibliotheken |
-| `tools` | scripts waarmee de data is omgezet, en een kleine server |
+| de engine begrijpen, een stad toevoegen | [docs/ENGINE.md](docs/ENGINE.md) |
+| een spel maken of verbeteren | [docs/SPELLEN.md](docs/SPELLEN.md) |
+| geluid en muziek | [docs/AUDIO.md](docs/AUDIO.md) |
+| weten wat we van andere projecten leerden | [docs/studie](docs/studie) |
 
-Gewone modules, geen bundelaar. Hoe je er een andere stad of een nieuw spel mee maakt staat in [docs/ENGINE.md](docs/ENGINE.md).
+## Een eigen stad
 
-## Wat echt is en wat niet
+Een stad is een map `game/steden/<id>/` met een `stad.json` (naam, plek, venster, speelplekken) en de kaartbestanden uit de pijplijn. `game/steden/kaal/` is het kleinste voorbeeld dat werkt.
+
+```
+python3 tools/maak_stad.py init <id> --naam "Mijn stad" --plek <breedte>,<lengte>
+python3 tools/maak_stad.py build <id>
+python3 tools/spelplekken.py
+```
+
+De pijplijn gebruikt Nederlandse open data (BGT, BAG, AHN, 3D Basisvoorziening, luchtfoto's) en OpenStreetMap via Overture. Eerlijk over de stand: de stappen zijn voor Nieuwegein gedraaid en nog niet in één keer voor een tweede stad; de proefstad leent de kaart van Nieuwegein. Buiten Nederland ontbreken BGT en BAG: in `tools/bronnen/` staan losse hulpstukken voor OpenStreetMap en hoogte, maar die zijn nog niet aangesloten. Wie een tweede stad werkend krijgt, lost daarmee het grootste open punt van het project op. De stappen staan in [docs/ENGINE.md](docs/ENGINE.md#een-nieuwe-stad-maken).
+
+Wat de kaart niet weet (een onderdoorgang, een winkelcentrum vanbinnen, een herkenbaar gebouw) voeg je toe in `stad.js` van je stad. Zo is Nieuwegein gemaakt: zie `game/steden/nieuwegein/`.
+
+## Een eigen spel
+
+Een spel is een map `game/spellen/<id>/` met een `spel.js` die `start`, `stop`, `stap`, `stand` en `keuzes` uitvoert, plus één regel in `game/spellen/modes.js`. Een spel vraagt de stad om wat het nodig heeft (een circuit, haltes, een ziekenhuis) en werkt daardoor in elke stad die dat heeft. Een klein spel kan ook één json-bestand zijn, zonder code. Uitleg en voorbeelden: [docs/SPELLEN.md](docs/SPELLEN.md).
+
+## Meebouwen
+
+Ideeën waar hulp welkom is:
+
+- een tweede stad, in Nederland of daarbuiten;
+- de pijplijn aansluiten op OpenStreetMap, zodat elke stad ter wereld kan;
+- nieuwe spellen, of bestaande spellen beter maken;
+- snelheid op tablets en telefoons;
+- gevels, daken en groen die meer op de echte stad lijken.
+
+Afspraken: Nederlandse namen en commentaar, compacte code, geen bouwstap. Een stad of spel mag de engine gebruiken, de engine nooit een stad of spel. Draai vóór elke commit:
+
+```
+python3 tools/test/imports.py && python3 tools/test/lagen.py && bash tools/test/namen.sh
+node tools/compileer.mjs doctor
+```
+
+Code of modellen van anderen neem je alleen over met een vrije licentie (MIT, Apache, CC0 of CC BY) en met bronvermelding in `game/licenties.txt`.
+
+## Versies bouwen
+
+`node tools/compileer.mjs <browser|mac|win|android|switch>` maakt een versie; `status` laat zien wat er op deze computer kan.
+
+## Nieuwegein: wat echt is en wat niet
 
 Uit echte data: wegen, stoepen, water, groen, vorm, hoogte en bouwjaar van gebouwen, hoogteverschillen, straatnamen, spoor, welke winkel waar zit (stand december 2026) en de plek van bomen, lantaarns, paaltjes, borden, bankjes en fietsenrekken.
 
