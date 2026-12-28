@@ -6,15 +6,28 @@ function stijl(jaar, m2, h, soort, nr) {
   const y = jaar > 1200 && jaar < 2100 ? jaar : 1980, s = KL[soort]; if (h < 3.6 && m2 < 60 || s === 'schuur') return 9; if (s === 'flat') return h > 8 ? y < 1925 ? 0 : y < 1998 ? 4 : 5 : 3; if (s) return STIJL[s];
   if (h > 11.5) return y < 1925 ? 0 : y < 1998 ? 4 : 5; if (m2 > 700 && h < 9) return nr % 3 ? 8 : 7; if (m2 > 420) return y < 1925 ? 0 : 6; return y < 1946 ? 0 : y < 1990 ? 1 : y < 2008 ? 2 : 3;
 }
+/** zo veel van de omhullende rechthoek moet de plattegrond vullen voor een schuin dak */ export const VULLING = .55;
 export const rgb565 = c => (c[0] >> 3) << 11 | (c[1] >> 2) << 5 | c[2] >> 3;
-/** plattegrond optrekken tot driehoeken. dak: 'plat', 'zadel', 'schild', 'tent', 'half' (lessenaar) ; g = goothoogte, h = nokhoogte, allebei vanaf z */
+/** Dakvormen als hellende vlakken over de kleinste omhullende rechthoek (L lang, B breed): [per meter langs, per meter dwars, begin], 0 = goot en 1 = nok. Het laagste vlak geldt.
+    Het gedachtegoed, een doorsnede over de rechthoek waar elke plattegrond in past, komt van StrandedKitty/streets-gl (MIT). */
+const HELLING = {
+  zadel: (L, B) => [[0, 2 / B, 0], [0, -2 / B, 2]], half: (L, B) => [[0, 1 / B, 0]],
+  schild: (L, B) => [[0, 2 / B, 0], [0, -2 / B, 2], [2 / B, 0, 0], [-2 / B, 0, 2 * L / B]], tent: (L, B) => [[0, 2 / B, 0], [0, -2 / B, 2], [2 / L, 0, 0], [-2 / L, 0, 2]],
+  knik: (L, B) => HELLING.schild(L, B).flatMap(([a, b, c]) => [[a * 2.4, b * 2.4, c * 2.4], [a * .4, b * .4, c * .4 + .6]])
+};
+/** het deel van een veelhoek [[x, y], …] waar f(punt) >= 0 */
+function kant(V, f) { const u = []; V.forEach((p, i) => { const q = V[(i + 1) % V.length], a = f(p), b = f(q); if (a >= 0) u.push(p); if (a > 0 && b < 0 || a < 0 && b > 0) { const s = a / (a - b); u.push([p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s]); } }); return u; }
+/** plattegrond optrekken tot driehoeken. dak: 'plat' of een vorm uit HELLING; g = goothoogte, h = nokhoogte, allebei vanaf z. Een grillige plattegrond of een met een binnenplaats krijgt een plat dak. */
 export function blok(R, z, g, h, dak = 'plat') {
-  R = R.map((r, i) => { r = dun([...r, r[0], r[1]], .12, true).slice(0, -2); return opp(r) > 0 === (i === 0) ? r : om(r); }); const t = [], muur = (a, b, za, zb) => t.push(a[0], a[1], z, b[0], b[1], z, b[0], b[1], zb, a[0], a[1], z, b[0], b[1], zb, a[0], a[1], za); let q = null;
-  if (dak !== 'plat' && R.length === 1) { q = rechthoek(R[0]); const m = Math.abs(opp(R[0])); if (!q || q.B < 2 || m / (q.L * q.B) < .86 || h - g < .6) q = null; }
-  if (!q) { h = dak === 'plat' ? h : g + (h - g) * .5; const { p, d } = driehoeken(R); for (const i of d) t.push(p[i * 2], p[i * 2 + 1], z + h); for (const r of R) for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; muur([r[i], r[i + 1]], [r[j], r[j + 1]], z + h, z + h); } return new Float32Array(t); }
-  const P = (a, b) => [q.c[0] + q.u[0] * a + q.v[0] * b, q.c[1] + q.u[1] * a + q.v[1] * b], { L, B } = q, A = P(0, 0), Bb = P(L, 0), C = P(L, B), D = P(0, B), zg = z + g, zh = z + h, d3 = (...V) => { for (const v of V) t.push(...v); };
-  if (dak === 'tent' || dak === 'schild' && L - B < 1) { const m = [...P(L / 2, B / 2), zh]; for (const [a, b] of [[A, Bb], [Bb, C], [C, D], [D, A]]) { muur(a, b, zg, zg); d3([...a, zg], [...b, zg], m); } }
-  else { const i = dak === 'schild' ? B / 2 : 0, n0 = [...P(i, B / 2), zh], n1 = [...P(L - i, B / 2), zh]; for (const [a, b] of [[A, Bb], [Bb, C], [C, D], [D, A]]) muur(a, b, zg, zg); d3([...A, zg], [...Bb, zg], n1, [...A, zg], n1, n0); d3([...C, zg], [...D, zg], n0, [...C, zg], n0, n1); d3([...Bb, zg], [...C, zg], n1); d3([...D, zg], [...A, zg], n0); } return new Float32Array(t);
+  R = R.map((r, i) => { r = dun([...r, r[0], r[1]], .12, true).slice(0, -2); return opp(r) > 0 === (i === 0) ? r : om(r); }); const t = [], muur = (a, b, za, zb) => t.push(a[0], a[1], z, b[0], b[1], z, b[0], b[1], zb, a[0], a[1], z, b[0], b[1], zb, a[0], a[1], za);
+  const q = HELLING[dak] && R.length === 1 && h - g > .6 ? rechthoek(R[0]) : null, schuin = q && q.B > 2 && Math.abs(opp(R[0])) / (q.L * q.B) > VULLING, { p, d } = driehoeken(R), rand = f => { for (const r of R) for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; f([r[i], r[i + 1]], [r[j], r[j + 1]]); } };
+  if (!schuin) { h = dak === 'plat' ? h : g + (h - g) * .5; for (const i of d) t.push(p[i * 2], p[i * 2 + 1], z + h); rand((a, b) => muur(a, b, z + h, z + h)); return new Float32Array(t); }
+  const F = HELLING[dak](q.L, q.B).map(([a, b, c]) => { const x = q.u[0] * a + q.v[0] * b, y = q.u[1] * a + q.v[1] * b; return v => (v[0] - q.c[0]) * x + (v[1] - q.c[1]) * y + c; }), hoog = (f, v) => z + g + (h - g) * Math.max(0, f(v));
+  /* per hellend vlak het stuk plattegrond waar dat vlak het laagste is */
+  F.forEach((f, k) => { const G = F.flatMap((o, i) => i === k ? [] : [v => { const m = o(v) - f(v); return Math.abs(m) < 1e-9 ? 0 : m; }]);
+    for (let i = 0; i < d.length; i += 3) { let V = [0, 1, 2].map(n => [p[d[i + n] * 2], p[d[i + n] * 2 + 1]]); for (const o of G) if ((V = kant(V, o)).length < 3) break; for (let n = 2; n < V.length; n++) for (const v of [V[0], V[n - 1], V[n]]) t.push(v[0], v[1], hoog(f, v)); }
+    rand((a, b) => { let s = 0, e = 1; for (const [n, o] of G.entries()) { const x = o(a), y = o(b); if (x <= 0 && y <= 0 && (x || y || n < k)) return; if (x < 0) s = Math.max(s, x / (x - y)); else if (y < 0) e = Math.min(e, x / (x - y)); } if (e - s < 1e-6) return; const m = r => r === 0 ? a : r === 1 ? b : [a[0] + (b[0] - a[0]) * r, a[1] + (b[1] - a[1]) * r], A = m(s), E = m(e); muur(A, E, hoog(f, A), hoog(f, E)); }); });
+  return new Float32Array(t);
 }
 const om = r => { const u = []; for (let i = r.length - 2; i >= 0; i -= 2) u.push(r[i], r[i + 1]); return u; };
 /** driehoeken per plat vlak bij elkaar: [{ T: [begin van driehoek], n: normaal, a: m2 }] */

@@ -1,7 +1,7 @@
 // Een stad die nog niet bestaat ter plekke maken: ?plek=<breedte>,<lengte> (met &km=1 en &naam=... als je wilt, &opnieuw=1 om hem opnieuw te bouwen), of kiezen met "Een andere plek".
 // Dit draait op de hoofddraad voordat het spel geladen is; het werk zelf gebeurt in werker.js.
 import { cityPackGet } from '../kern/cache.js'; import { zoek } from './zoeken.js';
-/** hoger maken als de bouw verandert: dan worden bewaarde plekken bij ?plek= opnieuw gemaakt */ const VERSIE = 1;
+/** hoger maken als de bouw verandert: dan worden bewaarde plekken bij ?plek= opnieuw gemaakt */ const VERSIE = 2;
 const $ = i => document.getElementById(i), kap = (v, a, b) => Math.max(a, Math.min(b, v));
 /** ?plek= uit het adres, of null */
 export function leesPlek(P) {
