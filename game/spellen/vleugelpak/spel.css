@@ -3,3 +3,13 @@ body[data-mode=vleugelpak] :is(#vlucht,#speed){display:none}
 /* aanraakscherm: alleen Actie, Nitro (stuw), Beeld, Kaart, Keuzes en Menu */
 body.touch[data-mode=vleugelpak] #touch :is(#t-gas,#t-brake,#t-hb,#t-horn,#t-fire){display:none}
 body[data-mode=vleugelpak] #wijk{top:84px}body[data-mode=vleugelpak] #wijk:not(.on){transform:translate(-50%,-260%)}
+/* het bordje bij het volgende poortje of het landingsdoel, en de pijl aan de rand als je het niet ziet */
+#vp-doel{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}
+#vp-doel[hidden]{display:none}
+#vp-doel b{position:absolute;left:0;bottom:0;transform:translateX(-50%);white-space:nowrap;padding:.3em .6em .15em;border-radius:4px;background:#0b3f9e;color:#fff;font:700 17px/1.2 Overpass,Arial,sans-serif;font-variant-numeric:tabular-nums}
+#vp-doel i{display:none;position:absolute;left:-15px;top:6px;width:30px;height:30px;background:#ff7a1a;clip-path:polygon(100% 50%,10% 0,32% 50%,10% 100%)}
+#vp-doel.rand i{display:block}
+body.uitslag-open #vp-doel{display:none}
+/* de melding onder het wijkbord in plaats van eroverheen */
+body[data-mode=vleugelpak] #toast{top:166px}
+@media(max-height:520px){body.touch[data-mode=vleugelpak] #toast{top:122px}}

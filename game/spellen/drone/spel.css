@@ -8,9 +8,12 @@
 .touch #drone .stand{bottom:auto;top:84px;font-size:15px}.touch #drone .stand b{font-size:24px}
 .touch #drone figure{bottom:auto;top:96px;width:min(540px,52vw)}
 body.touch.dronelucht #touch :is(#t-hb,#t-nit,#t-act,#t-horn,#t-cam){display:none}
+/* het wijkbord onder de stand, de melding daar weer onder */
+body[data-mode=drone] #wijk{top:84px}body[data-mode=drone] #wijk:not(.on){transform:translate(-50%,-260%)}body[data-mode=drone] #toast{top:166px}
+@media(max-height:520px){body.touch[data-mode=drone] #toast{top:122px}}
 /* de uitslag: vijftien plekken in twee rijen, zonder knoppen eroverheen */
 body.uitslag-open.dronelucht :is(#drone,#touch,#t-pad){display:none}
-body.dronelucht #race-uit h2{font-size:48px}body.dronelucht #race-uit ol{columns:2;column-gap:8px}body.dronelucht #race-uit li{break-inside:avoid;font-size:17px;padding-top:4px;padding-bottom:2px;gap:8px}body.dronelucht #race-uit li strong{min-width:54px}
+body.dronelucht #race-uit h2{font-size:48px}body.dronelucht #race-uit ol:has(li:nth-child(5)){columns:2;column-gap:8px}body.dronelucht #race-uit li{break-inside:avoid;font-size:17px;padding-top:4px;padding-bottom:2px;gap:8px}body.dronelucht #race-uit li strong{min-width:54px}
 #album h3{grid-column:1/-1;margin:8px 0 0}#album>div>div{display:flex;flex-direction:column;gap:6px}
 #album>div button:not(.erheen){display:block;padding:0;background:none;color:inherit;font:inherit;text-align:left}#album>div button span{display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;margin-bottom:6px;background:#e6e9f0;color:#55607a;font-size:15px}
 #album button.erheen{align-self:flex-start;font-size:15px}
