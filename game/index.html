@@ -20,7 +20,7 @@
     <h1>Nieuwegein</h1>
     <div class="bord">
       <div class="lijn"><ol id="l-haltes"></ol><svg class="trammetje" viewBox="0 0 120 34" aria-hidden="true"><path d="M8 4h104c5 0 8 4 8 10v10c0 3-2 5-5 5H5c-3 0-5-2-5-5V12C0 7 3 4 8 4z"/><path class="ruit" d="M6 9h9v9H4v-5c0-2 1-4 2-4zM20 9h16v9H20zM41 9h16v9H41zM63 9h16v9H63zM84 9h16v9H84zM105 9h8c2 0 3 2 3 4v5h-11z"/><path d="M48 4l8-4 8 4" class="beugel"/><circle cx="24" cy="29" r="4"/><circle cx="38" cy="29" r="4"/><circle cx="82" cy="29" r="4"/><circle cx="96" cy="29" r="4"/></svg></div>
-      <div class="stand"><div role="status"><p id="l-wat">Even geduld</p><p id="l-hoe"></p></div><b id="l-pct">0%</b><button type="button" id="l-weer" hidden>Opnieuw proberen</button></div>
+      <div class="stand"><div role="status"><p id="l-wat">Even geduld</p><p id="l-hoe"></p></div><b id="l-pct">0%</b><button type="button" id="l-weer" hidden>Opnieuw proberen</button><button type="button" id="l-kopie" hidden>Foutmelding kopiëren</button></div>
     </div>
   </section>
   <section id="kies" aria-label="Kies een spel" inert>
@@ -109,24 +109,30 @@
   <div class="tab" id="t-doen"></div>
   <div class="tab" id="t-stel">
     <h2>Instellingen</h2>
+    <h3>Stad</h3>
     <p id="s-live" hidden></p>
     <label>Tijd van de dag <output id="o-hour"></output><input type="range" id="s-hour" min="0" max="24" step=".1"></label>
-    <div class="beeld"><span>Beeld</span><div id="styles" role="group" aria-label="Beeld"><button type="button" data-v="3d" aria-pressed="true">Op straat</button><button type="button" data-v="top" aria-pressed="false">Bovenaf</button><button type="button" data-v="iso" aria-pressed="false">Miniatuur</button></div></div>
-    <div class="beeld"><span>Je speelt als</span><div class="knoprij" id="s-wie" role="group" aria-label="Je speelt als"><button type="button" data-w="man" aria-pressed="true">Man</button><button type="button" data-w="vrouw" aria-pressed="false">Vrouw</button><button type="button" id="s-kleed">Andere kleding</button></div></div>
     <label class="chk"><input type="checkbox" id="s-clock"> De klok loopt door</label>
     <label>Seizoen <select id="s-sz"><option value="nu">Nu, het echte moment</option><option value="lente">Lente</option><option value="zomer">Zomer</option><option value="herfst">Herfst</option><option value="winter">Winter</option></select></label>
     <label>Weer <select id="s-wx"><option value="">Wisselt vanzelf</option><option value="helder">Helder</option><option value="wolken">Wolkenvelden</option><option value="bewolkt">Bewolkt</option><option value="regen">Regen</option><option value="mist">Mist</option></select></label>
+    <label>Drukte op straat <input type="range" id="s-crowd" min="0" max="1.5" step=".1"></label>
+    <h3>Beeld</h3>
+    <div class="beeld"><span>Beeld</span><div id="styles" role="group" aria-label="Beeld"><button type="button" data-v="3d" aria-pressed="true">Op straat</button><button type="button" data-v="top" aria-pressed="false">Bovenaf</button><button type="button" data-v="iso" aria-pressed="false">Miniatuur</button></div></div>
     <label>Beeldkwaliteit <select id="s-q"><option value="laag">Laag</option><option value="middel">Middel</option><option value="hoog">Hoog</option><option value="ultra">Ultra (Desktop)</option></select></label>
     <label class="chk"><input type="checkbox" id="s-dyn"> Resolutie automatisch aanpassen</label>
-    <label class="chk"><input type="checkbox" id="s-toetsen"> Sneltoetsen in beeld (F1)</label>
     <label class="chk"><input type="checkbox" id="s-perf"> Prestatie-info tonen (F3)</label>
-    <label>Drukte op straat <input type="range" id="s-crowd" min="0" max="1.5" step=".1"></label>
-    <label>Geluid <input type="range" id="s-vol" min="0" max="1" step=".05"></label>
+    <label class="chk"><input type="checkbox" id="s-rust"> Minder beweging: het beeld schudt en helt niet mee</label>
+    <h3>Geluid</h3>
+    <label>Volume <input type="range" id="s-vol" min="0" max="1" step=".05"></label>
     <label>Muziek <input type="range" id="s-muz" min="0" max="1" step=".05"></label>
+    <h3>Spelen</h3>
+    <div class="beeld"><span>Je speelt als</span><div class="knoprij" id="s-wie" role="group" aria-label="Je speelt als"><button type="button" data-w="man" aria-pressed="true">Man</button><button type="button" data-w="vrouw" aria-pressed="false">Vrouw</button><button type="button" id="s-kleed">Andere kleding</button></div></div>
     <label>Gevoeligheid van de muis <input type="range" id="s-sens" min=".3" max="2.5" step=".1"></label>
     <label class="chk"><input type="checkbox" id="s-inv"> Omhoog en omlaag kijken omdraaien</label>
+    <label class="chk"><input type="checkbox" id="s-toetsen"> Sneltoetsen in beeld (F1)</label>
     <label class="chk"><input type="checkbox" id="s-touch"> Tablet- / aanraakbesturing tonen</label>
     <label class="chk"><input type="checkbox" id="s-politie"> Politie en achtervolgingen aan (bij straatraces)</label>
+    <h3>Overig</h3>
     <form id="s-code"><label>Code <input id="s-code-in" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button>Invoeren</button></form>
     <button id="s-full">Volledig scherm</button> <button id="s-tuner" type="button">Voertuig-tuner (F4)</button> <button id="s-reset">Voortgang wissen</button>
     <div id="desk-box" hidden><p id="desk-ver"></p><button type="button" id="desk-check">Op updates controleren</button> <button type="button" id="desk-quit">Spel afsluiten</button></div>

@@ -1,5 +1,5 @@
 // Centrale spelmodus-registry & lifecycle-manager voor alle spellen.
-import { STAD } from '../engine/kern/stad.js'; import { G, ground } from '../engine/kern/core.js';
+import { dienstKleding } from './game.js'; import { STAD } from '../engine/kern/stad.js'; import { G, ground } from '../engine/kern/core.js';
 import { START, pl, applyHandlingPreset, enterCar, leave } from '../engine/speler/player.js';
 import { cars, makeCar, ruimVerkeer } from '../engine/leven/actors.js';
 import { nearest, CARS, streetAt, startWeg } from '../engine/wereld/net.js';
@@ -134,7 +134,7 @@ export function applyMode(id = chosen) {
   G.crowd = G.set.crowd ?? 1; G.geenBurgers = false;
   G.ovDoorsLocked = false;
   pl.fp = false;
-  pl.pose = 0; pl.vis = 0; pl.lean = 0; pl.show = true;
+  pl.pose = 0; pl.vis = 0; pl.lean = 0; pl.show = true; dienstKleding(id);
 
   if (id === 'vrij') {
     if (pl.mode === 'tram' || pl.mode === 'plane') leave(true);
@@ -157,7 +157,7 @@ export function applyMode(id = chosen) {
     cars.add(c);
     enterCar(c);
     pl.nitro = 1;
-    startStreetRace('stad');
+    startStreetRace();
     ui.toast('Shift geeft nitro, met spatie drift je. Een andere baan of auto kies je met I', 'mode');
   } else if (id === 'ov') {
     zetLive(false);
@@ -336,8 +336,8 @@ function standNu() {
   if (active === 'zombie') { const z = zombieState; return { groot: z.wave, eenheid: 'e golf', t: z.gameOver ? 'Je bent gegrepen' : z.pauze > 0 ? `Volgende golf over ${Math.ceil(z.pauze)} s` : `Nog ${z.remaining} zombies`, rij: [['Verslagen', z.kills], ['Hoofdschoten', z.koppen], ['Beste golf', z.bestWave]], toets: z.gameOver ? ['R', 'Opnieuw proberen'] : null }; }
   if (active === 'vliegen') return { icoon: 'vliegen', groot: planeState.ringsHit, eenheid: `van ${planeState.ringsTotal} ringen`, rechts: { groot: klok(planeState.tijd), s: planeState.best ? `Record ${klok(planeState.best)}` : planeState.ringsHit ? '' : 'De tijd loopt vanaf de eerste ring' } };
   if (active === 'drone') return droneStand();
-  if (active === 'politie') { const d = dienstState; return { soort: 'politie', t: d.caseTitle || 'Wachten op een melding', s: plek(d.streetName, d.dist), balk: d.arrestP > 0 ? { naam: 'Aanhouden', p: d.arrestP, kl: '#4d8dff' } : d.phase === 'voet' ? null : { naam: 'Auto van de verdachte', p: d.suspectHp / 100 }, rij: [['Aangehouden', d.arrests]], toets: d.phase === 'voet' ? ['F', 'Stroomstootwapen'] : ['X', spikeState.cd > 0 ? `Spijkermat over ${Math.ceil(spikeState.cd)} s` : 'Spijkermat', spikeState.cd <= 0] }; }
-  if (active === 'brandweer') { const b = brandState; return { soort: 'brandweer', t: b.title || 'Wachten op een melding', s: plek(b.street, b.dist), balk: { naam: 'Brand', p: b.firePct / 100, kl: '#ff6a2b' }, rij: [['Geblust', b.extinguished]], toets: b.dist < 60 ? ['F', b.spraying ? 'Het water staat aan' : 'Ingedrukt houden om te blussen', !b.spraying] : null }; }
+  if (active === 'politie') { const d = dienstState; return { soort: 'politie', t: d.caseTitle || 'Wachten op een melding', s: plek(d.streetName, d.dist), balk: d.arrestP > 0 ? { naam: 'Aanhouden', p: d.arrestP, kl: '#4d8dff' } : d.phase === 'voet' ? null : { naam: 'Auto van de verdachte', p: d.suspectHp / 100 }, rij: [['Aangehouden', d.arrests]], toets: d.phase === 'voet' ? ['F', 'Stroomstootwapen'] : d.phase === 'auto' && pl.mode === 'walk' ? ['E', 'Stap weer in je auto'] : ['X', spikeState.cd > 0 ? `Spijkermat over ${Math.ceil(spikeState.cd)} s` : 'Spijkermat', spikeState.cd <= 0] }; }
+  if (active === 'brandweer') { const b = brandState; return { soort: 'brandweer', t: b.title || 'Wachten op een melding', s: plek(b.street, b.dist), balk: { naam: 'Brand', p: b.firePct / 100, kl: '#ff6a2b' }, rij: [['Geblust', b.extinguished]], toets: b.dist < 60 && b.firePct > 0 ? ['F', b.spraying ? 'Het water staat aan' : 'Ingedrukt houden om te blussen', !b.spraying] : null }; }
   if (active === 'ambulance') { const a = ambuState; return { soort: 'ambulance', groot: klok(a.timeLeft), eenheid: a.phase === 'ziekenhuis' ? 'naar het ziekenhuis' : 'naar de patiënt', t: a.title || 'Wachten op een melding', s: plek(a.street, a.dist), balk: { naam: 'Toestand van de patiënt', p: a.stability / 100, kl: a.stability < 35 ? '#ff5a3c' : '#3ddc84' }, rij: [['Gered', a.saved]] }; }
   if (active === 'sloop') { const d = sloopDerby, uit = d.timeLeft <= 0; return { groot: d.score, eenheid: 'punten', t: uit ? 'Tijd is om' : d.combo > 1 ? `${d.combo} keer zoveel` : sloopRank(d.score), toets: uit ? ['I', 'Nog een keer'] : null, rechts: { groot: klok(d.timeLeft), s: d.best ? `Record ${d.best}` : '' } }; }
   if (active === 'race') { const a = activeRace(); if (!a) return { t: 'Kies een baan', toets: ['I', 'Banen en auto’s'] }; const h = raceHud(); return { groot: h.plek, eenheid: 'e van 4', rechts: { groot: klok(a.t, true), s: a.cd > 0 ? 'Klaar voor de start' : a.r.rondes > 1 ? `Ronde ${a.lap + 1} van ${a.r.rondes}` : `Punt ${a.cp + 1} van ${a.r.C.length}` } }; }

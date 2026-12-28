@@ -7,5 +7,5 @@ function tussen(o) { const a = TYPES[pl.car.type], b = TYPES[o.type], co = Math.
 export function stapRakelings(dt) {
   if (pl.mode !== 'car') { reeks = 0; return; } if ((over -= dt) < 0) reeks = 0; if (pl.dash > 0) { reeks = 0; return; } if (pl.v < 14) return;
   cars.near(pl.x, pl.z, 12, o => { if (o === pl.car || o.hide || Math.abs(o.y - pl.y) > 1.6 || G.time - (gehad.get(o) ?? -99) < 6) return; if (Math.hypot(pl.vx - (o.vx || 0), pl.vz - (o.vz || 0)) < 7) return; const d = tussen(o); if (d === null || d > .95 || d < .02) return;
-    gehad.set(o, G.time); reeks++; over = 4.5; pl.nitro = Math.min(1, (pl.nitro || 0) + .05 * Math.min(5, reeks)); sfx.swoosh?.(); G.rumble?.(.2, .5, 90); ui.toast(reeks > 1 ? `Net langs! ${reeks} op rij` : 'Net langs!', 'rakelings'); });
+    gehad.set(o, G.time); reeks++; over = 4.5; pl.nitro = Math.min(1, (pl.nitro || 0) + .05 * Math.min(5, reeks)); sfx.swoosh?.(); G.rumble?.(.2, .5, 90); if (reeks > 1) ui.toast(`Net langs! ${reeks} op rij`, 'rakelings'); });
 }

@@ -81,7 +81,7 @@ export function startBrandweer() {
   brandState.extinguished = 0;
   const q = startWeg();
   fireCar = makeCar({
-    type: 'brand', col: [.62, .012, .012], nood: 1,
+    type: 'brand', id: .01 /* effen lak, geen metallic: anders spiegelt het rood roze */, col: [.62, .012, .012], nood: 1,
     x: q.x, z: q.z, y: ground(q.x, q.z, 2.5).h, h: q.h, state: 'park', gestolen: true,
   });
   cars.add(fireCar);

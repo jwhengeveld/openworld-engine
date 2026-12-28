@@ -176,7 +176,7 @@ function spawnSuspect() {
   dienstState.streetName = streetAt(c.x, c.z) || STAD.naam;
   try { goTo(c.x, c.z, 1); } catch {}
   sfx.alarm?.();
-  ui.toast(`${sc.title}: ${sc.suspect.replace(/\.$/, '')}. Rijd de auto klem tot de verdachte uitstapt`, '112');
+  ui.toast(`${sc.title}: ${sc.suspect.replace(/\.$/, '')}. ${pl.mode === 'walk' ? 'Stap in en rijd' : 'Rijd'} de auto klem tot de verdachte uitstapt`, '112');
 }
 
 function bailOutCrook() {
@@ -306,7 +306,8 @@ export function updatePolitieDienst(dt) {
     if (dist < 14 && plSpd < 4.5) s.v = Math.max(0, s.v - 8 * dt);
     else { // vlak achter hem geeft hij vol gas, is hij je kwijt dan rijdt hij gewoon mee; schade maakt hem trager
       const wil = (dist > 220 ? 4.5 : dist > 130 ? 8 : dist > 70 ? 12 : 17.5) * (.55 + .45 * dienstState.suspectHp / 100); s.v += (wil - s.v) * Math.min(1, dt * 1.15); }
-    if (dist > 25 && game.way?.n === 1) { game.way.x = s.x; game.way.z = s.z; } else if (dist > 45 && !game.way) goTo(s.x, s.z, 1);
+    const teVoet = pl.mode === 'walk' && copCar && !copCar.driven; if (teVoet) { if (game.way?.n === 1) { game.way.x = copCar.x; game.way.z = copCar.z; } else if (!game.way) goTo(copCar.x, copCar.z, 1); } // eerst terug naar je eigen wagen
+    else if (dist > 25 && game.way?.n === 1) { game.way.x = s.x; game.way.z = s.z; } else if (dist > 45 && !game.way) goTo(s.x, s.z, 1);
     s.R.s += s.v * dt;
     const f = s.R.at(s.R.s + 1.3), r = s.R.at(s.R.s - 1.3);
     const h = Math.atan2(-(f.z - r.z), f.x - r.x);

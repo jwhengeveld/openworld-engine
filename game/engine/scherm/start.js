@@ -24,7 +24,7 @@ function toon() {
 /** alles staat klaar: het lijnbord maakt plaats voor de spelkeuze */
 export function toonKeuze() { clearInterval(klok); try { localStorage.setItem(sleutel, Math.round(stand.eind || stand.got)); } catch {} nu = HALTES.length; $('laden').style.setProperty('--p', 1); $('l-pct').textContent = '100%'; $('intro').classList.remove('laadt'); $('laden').inert = true; $('kies').inert = false; $('play').focus({ preventScroll: true }); }
 /** laden mislukt: zeg wat er aan de hand is en laat het opnieuw proberen */
-export function laadFout(tekst) { clearInterval(klok); $('l-wat').textContent = 'Het laden is gestopt'; $('l-hoe').textContent = tekst; $('l-weer').hidden = false; $('l-weer').onclick = () => location.reload(); }
+export function laadFout(tekst) { clearInterval(klok); $('l-wat').textContent = 'Het laden is gestopt'; $('l-hoe').textContent = tekst; $('l-weer').hidden = false; $('l-weer').onclick = () => location.reload(); const k = $('l-kopie'); k.hidden = !window.ngErr; k.onclick = () => navigator.clipboard?.writeText(`${tekst}\n${window.ngErr}\n${navigator.userAgent}`).then(() => { k.textContent = 'Gekopieerd'; }, () => { k.textContent = 'Kopiëren lukt niet'; }); }
 
 // ---- een spel kiezen
 /** een spel als filmbeeld met zijn naam eronder */

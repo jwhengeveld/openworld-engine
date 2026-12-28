@@ -1,4 +1,5 @@
 // Straatraces in Nieuwegein (Need for Speed stijl): 4 routes op het echte wegennet, 3 AI-racers, 3D checkpoint-poorten en records.
+import { toonUitslag, sluitUitslag } from './uitslag.js';
 import { STAD } from '../../engine/kern/stad.js'; import * as T from 'three';
 import { G, ground, cls, collide, clamp, lerp, angDiff, Veel } from '../../engine/kern/core.js';
 import { propMat } from '../../engine/bouw/geo.js';
@@ -40,6 +41,7 @@ function maakGhost() {
 
 const DEFS = STAD.races || [];
 
+const NAAM = { mustang: 'Mustang', tt: 'Audi TT', merc: 'Mercedes', tesla: 'Tesla', mini21: 'Mini', etron: 'Audi e-tron' };
 const RIVALS = [
   { type: 'mustang', col: [.68, .03, .03] },
   { type: 'tt', col: [.88, .58, .03] },
@@ -157,6 +159,7 @@ function ruimRacers(a) {
 }
 
 export function stopStreetRace(msg) {
+  sluitUitslag();
   if (!active) return;
   ruimRacers(active); toonBorden(null);
   active = null; game.route = null;
@@ -426,10 +429,13 @@ export function updateRaces(dt) {
         save();
         addMoney(prijs);
         sfx.win();
-        const posLbl = `${pos}e plaats`;
-        G.big?.(posLbl, `${fmt(a.t)}, € ${prijs} erbij${rec ? '. Nieuw record, je schim rijdt de volgende keer mee' : ''}`, 'win');
         if (pos === 1) G.egg?.('straatkoning');
-        stopStreetRace();
+        // wie nog rijdt, krijgt de tijd die hij met zijn eigen tempo zou halen
+        const rijen = a.rivals.map(c => ({ naam: NAAM[c.type] || 'Tegenstander', kleur: c.col, t: c.klaar ?? a.t + Math.max(.1, (a.r.len - meters(a, c)) / 24) })).sort((p, q) => p.t - q.t);
+        rijen.splice(pos - 1, 0, { naam: 'Jij', kleur: pl.car?.col || [1, 1, 1], t: a.t, ik: 1 }); for (const q of rijen) q.tijd = fmt(q.t);
+        const nr = streetRaces.indexOf(a.r), volgende = streetRaces[(nr + 1) % streetRaces.length]; stopStreetRace();
+        setTimeout(() => { if (!active && G.gameMode === 'race') toonUitslag({ baan: a.r.naam, rijen, tekst: `€ ${prijs} verdiend. ${rec ? 'Dit is je beste tijd, je schim rijdt de volgende keer mee.' : `Je beste tijd is ${fmt(S.sr[a.r.id])}.`}`, knoppen: [['Nog een keer', () => startStreetRace(a.r.id)], [`Door naar ${volgende.naam}`, () => startStreetRace(volgende.id)], ['Vrij rondrijden']] }); }, 900);
+        if (G.gameMode !== 'race') G.big?.(`${pos}e plaats`, `${fmt(a.t)}, € ${prijs} erbij`, 'win');
         return;
       }
     }
