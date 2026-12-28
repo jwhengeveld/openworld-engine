@@ -1,0 +1,17 @@
+/* Samen op één scherm: eigen stand per vak, grote melding bij aftellen en een tik, en de kaart voor drie spelers. */
+#split-hud .sp-pane.hem{border:5px solid #ffd21f}
+#split-hud .sp-mij{color:#fff;font:900 italic 22px/1 Overpass,Arial,sans-serif;text-shadow:0 2px 0 #101a26,0 0 6px rgba(0,0,0,.6);font-variant-numeric:tabular-nums}
+#split-hud .sp-tik{white-space:nowrap}
+#split-hud .sp-tijd.laat{color:#ffd21f}
+#split-hud .sp-meld{position:absolute;left:0;right:0;top:24%;text-align:center;color:#fff;font:900 italic 26px/1.15 Overpass,Arial,sans-serif;text-shadow:0 3px 0 #101a26,0 0 10px rgba(0,0,0,.55)}
+#split-hud .sp-meld b{display:block;font-size:64px;line-height:1.05}
+#split-hud .sp-meld.hem b{color:#ffd21f}
+#split-hud .sp-let{position:absolute;left:0;right:0;bottom:44px;text-align:center;color:#ffd21f;font:900 italic 20px/1 Overpass,Arial,sans-serif;text-shadow:0 2px 0 #101a26}
+#split-hud .sp-kaart{background:#26333d;padding:0;align-items:center;justify-content:center}
+#split-hud .sp-kaart canvas{height:100%;width:100%;object-fit:contain}
+/* aanraakscherm: de knoppen staan onderin, dus de snelheid onder de klok en geen toetsen in beeld */
+.touch #split-hud .sp-keys{display:none}
+.touch #split-hud .sp-spd{position:absolute;right:16px;top:44px}
+.touch #split-hud .sp-spd b{font-size:36px}
+.touch #split-hud .sp-pane:not(:first-child) .sp-keys{display:block;position:absolute;left:50%;top:62%;transform:translateX(-50%);white-space:nowrap}
+.touch #split-hud .sp-pane:not(:first-child) .sp-keys kbd{margin:0 1px}

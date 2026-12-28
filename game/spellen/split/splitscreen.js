@@ -2,11 +2,12 @@
 import * as T from 'three'; import * as S from 'three/tsl';
 import { G, ground, clamp, angDiff } from '../../engine/kern/core.js';
 import { cars, makeCar } from '../../engine/leven/actors.js';
-import { pl, enterCar, raakVast } from '../../engine/speler/player.js';
-import { nearest, CARS } from '../../engine/wereld/net.js'; import { CLS } from '../../engine/kern/core.js';
+import { pl, enterCar, raakVast, place } from '../../engine/speler/player.js';
+import { nearest, nearSegs, CARS } from '../../engine/wereld/net.js'; import { stroomKlaar } from '../../engine/wereld/world.js'; import { CLS } from '../../engine/kern/core.js';
 import { input, readSplitInput } from '../../engine/kern/input.js';
 import { sparks, puff } from '../../engine/effect/fx.js';
-import { sfx } from '../../engine/geluid/audio.js';
+import { sfx } from '../../engine/geluid/audio.js'; import { speel } from '../../engine/geluid/klank.js';
+import { toonUitslag, sluitUitslag } from '../uitslag.js'; import { PLACES } from '../game.js';
 
 const P_META = [
   { label: 'P1', color: '#ef4444', col: [.82, .05, .05], type: 'mustang', keys: [['Rijden', 'W A S D'], ['Driften', 'Spatie'], ['Voorwerp', 'F']] },
@@ -19,13 +20,12 @@ export const splitState = {
   count: 1,
   players: [],
   cams: [],
-  overviewCam: null,
+  zicht: 0, scherpte: 0, // 0 = vanzelf; anders om te meten
 };
 
 let scene = null, splitBeeld = null; const maat = new T.Vector2();
-let badges = [];
-let overviewCam = null;
-let hudEl = null;
+let badges = [], hemBadge = null;
+let hudEl = null, vakken = [], kaart = null;
 
 function makeBadgeSprite(label, hex) {
   const c = document.createElement('canvas');
@@ -56,22 +56,20 @@ function clearExtra() {
     b.material?.map?.dispose?.();
     b.material?.dispose?.();
   }
-  badges = [];
+  badges = []; hemBadge = null; vakken = []; kaart = null; if (hudEl) hudEl.innerHTML = '';
   splitState.players = [];
 }
 
 export function buildSplitScreen(sc) {
   scene = sc;
   hudEl = document.getElementById('split-hud');
-  overviewCam = new T.PerspectiveCamera(58, 16 / 9, 1, 2200);
-  splitState.overviewCam = overviewCam;
   G.splitCount = 1;
   G.splitRender = renderSplit;
 }
 
 export function setSplitPlayers(count = 1, opts = {}) {
   const n = clamp(count | 0, 1, 4);
-  clearExtra();
+  if (tik.uit) sluitUitslag(); clearExtra(); tik.tijd = []; tik.uit = null; tik.laadt = false;
   splitState.count = n;
   G.splitCount = n;
   document.body.classList.toggle('split', n >= 2);
@@ -116,7 +114,7 @@ export function setSplitPlayers(count = 1, opts = {}) {
 
     let car;
     if (i === 0) {
-      car = pl.car;
+      car = pl.car; car.driven = true;
       car.x = sx; car.z = sz; car.y = sy; car.h = sh;
       pl.x = sx; pl.z = sz; pl.y = sy; pl.h = sh; pl.v = 0; pl.vx = 0; pl.vz = 0;
       cars.move(car);
@@ -149,6 +147,8 @@ export function setSplitPlayers(count = 1, opts = {}) {
     });
   }
 
+  hemBadge = makeBadgeSprite('HEM', '#e0a100'); hemBadge.scale.set(1.3, .65, 1); hemBadge.visible = false; scene?.add(hemBadge); badges.push(hemBadge);
+  tik.veld = { x: bx, z: bz }; tekenKaart();
   splitState.players = players;
   splitState.cams = cams; G.kijkers = cams.slice(1).map(c => c.position);
   return players;
@@ -165,6 +165,7 @@ export const getSplitPlayers = () => splitState.players;
 
 /** vast tegen een gevel of in het water: na een paar tellen sta je weer op de weg */
 function redden(p, gas, dt) {
+  if (stil(p.idx)) gas = 0;
   const g = ground(p.x, p.z, p.y + 1), nat = p.idx > 0 && !g.deck && g.c === CLS.water; p.vast = nat || Math.abs(gas) > .3 && Math.abs(p.v) < 1.6 ? (p.vast || 0) + dt : 0; 
   // ook wie heen en weer steekt zonder weg te komen (6 s gas binnen 5 m) krijgt hulp
   if (!p.anker || Math.hypot(p.x - p.anker.x, p.z - p.anker.z) > 5) p.anker = { x: p.x, z: p.z, t: 0 }; else if (Math.abs(gas) > .3) p.anker.t += dt;
@@ -174,11 +175,12 @@ function redden(p, gas, dt) {
 }
 export function updateSplitScreen(dt) {
   const n = splitState.count;
-  if (n < 2) return;
+  if (n < 2 || tik.laadt) return;
 
   // Synchroniseer P1 met globale speler pl
   const p0 = splitState.players[0];
   if (p0) {
+    if (stil(0)) { p0.vast0 ||= { x: pl.x, z: pl.z, h: pl.h }; Object.assign(pl, p0.vast0, { v: 0, vx: 0, vz: 0 }); if (pl.car) Object.assign(pl.car, p0.vast0, { v: 0 }); } else p0.vast0 = null;
     p0.x = pl.x; p0.y = pl.y; p0.z = pl.z; p0.h = pl.h;
     p0.vx = pl.vx; p0.vz = pl.vz; p0.v = pl.v; p0.steer = pl.steer;
     p0.car = pl.car; redden(p0, input.y, dt);
@@ -190,7 +192,7 @@ export function updateSplitScreen(dt) {
   for (let i = 1; i < n; i++) {
     const p = splitState.players[i];
     if (!p) continue;
-    const inp = readSplitInput(i); redden(p, inp.y, dt);
+    const inp = readSplitInput(i); if (stil(i)) { inp.x = inp.y = 0; inp.drift = false; p.vx = p.vz = 0; p.boostT = p.driftT = 0; p.wasDrift = false; } redden(p, inp.y, dt);
     if (p.spinT > 0) p.spinT = Math.max(0, p.spinT - dt);
     if (p.boostT > 0) p.boostT = Math.max(0, p.boostT - dt);
     if (p.starT > 0) p.starT = Math.max(0, p.starT - dt);
@@ -202,7 +204,8 @@ export function updateSplitScreen(dt) {
 
     const topMul = (p.boostT > 0 ? 1.48 : 1.0) * (p.starT > 0 ? 1.32 : 1.0) * (p.shrinkT > 0 ? 0.62 : 1.0) * (p.spinT > 0 ? 0.35 : 1.0);
     const maxV = 42 * topMul;
-    const acc = (p.boostT > 0 ? 34 : 21) * (p.starT > 0 ? 1.25 : 1.0) * (p.shrinkT > 0 ? 0.68 : 1.0);
+    // optrekken als de auto van speler 1 (zo'n 100 km/u in 3,5 tel), anders is tikken niet eerlijk
+    const acc = (p.boostT > 0 ? 22 : 10 * (1 - Math.min(.6, Math.abs(vf) / 70))) * (p.starT > 0 ? 1.25 : 1.0) * (p.shrinkT > 0 ? 0.68 : 1.0);
 
     if (inp.y > 0.05) vf += acc * inp.y * dt;
     else if (inp.y < -0.05) vf += (vf > 1 ? 30 : 14) * inp.y * dt;
@@ -273,32 +276,66 @@ export function updateSplitScreen(dt) {
   }
 
   if (G.gameMode === 'split') tikStap(dt);
-  // Live overview camera voor 3P kwadrant 4
-  if (n === 3 && overviewCam && p0) {
-    overviewCam.position.set(p0.x, p0.y + 115, p0.z + 55);
-    overviewCam.lookAt(p0.x, p0.y, p0.z);
-  }
 }
 
-// ---- tikkertje: raak een ander en hij is hem. Wie na drie minuten het kortst hem was, wint
-const RONDE = 180; export const tik = { t: 0, hem: 0, vrij: 0, tijd: [], uit: null };
+// ---- tikkertje: wie 'm is tikt een ander door ertegenaan te rijden. Wie aan het eind het kortst hem was, wint
+export const tik = { t: 0, hem: 0, vrij: 0, tijd: [], uit: null, duur: 120, veld: { x: 0, z: 0 }, laadt: false, meld: -9 };
+/** straal van het speelveld: verder weg is de stad niet voor iedereen geladen en raak je elkaar kwijt */ const VELD = 170, WACHT = 3, TIK = 3.4;
+/** stilstaan: tijdens het aftellen en na afloop iedereen, en wie net getikt is telt even mee */
+const stil = i => G.gameMode === 'split' && tik.tijd.length > 0 && (tik.t < 0 || !!tik.uit || tik.laadt || tik.vrij > 0 && i === tik.hem);
+const klok = t => `${t / 60 | 0}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 function tikStap(dt) {
   const L = splitState.players, n = L.length; if (n < 2) return;
-  if (tik.tijd.length !== n) Object.assign(tik, { t: -4, hem: Math.random() * n | 0, vrij: 0, tijd: Array(n).fill(0), uit: null });
-  tik.t += dt; if (tik.uit) { if (tik.t > 9) tik.tijd = []; return; }
-  if (tik.t < 0) return; if (tik.t - dt < 0) sfx.countdown?.(true);
-  tik.vrij = Math.max(0, tik.vrij - dt); if (!tik.vrij) tik.tijd[tik.hem] += dt;
-  const h = L[tik.hem]; if (!tik.vrij) for (const p of L) if (p !== h && Math.hypot(p.x - h.x, p.z - h.z) < 3.4) { tik.hem = p.idx; tik.vrij = 3; sparks((p.x + h.x) / 2, p.y + 1, (p.z + h.z) / 2, 30); sfx.hit?.(.8); break; }
-  if (tik.t >= RONDE) { const o = tik.tijd.map((t, i) => [t, i]).sort((a, b) => a[0] - b[0]); tik.uit = o.map(q => q[1]); tik.t = 0; sfx.win?.(); }
+  if (tik.tijd.length !== n) Object.assign(tik, { t: -3, hem: Math.random() * n | 0, vrij: 0, tijd: Array(n).fill(0), uit: null, meld: -9, getikt: false });
+  if (tik.uit) { hemBadge.visible = false; return; }
+  const was = tik.t; tik.t += dt;
+  if (tik.t < 0) { if (Math.ceil(-tik.t) !== Math.ceil(-was)) speel('tel', .8); }
+  else {
+    if (was < 0) { speel('start'); tik.vrij = WACHT; }
+    tik.vrij = Math.max(0, tik.vrij - dt); if (!tik.vrij) tik.tijd[tik.hem] += dt;
+    const h = L[tik.hem]; if (!tik.vrij) for (const p of L) if (p !== h && Math.hypot(p.x - h.x, p.z - h.z) < TIK) { tik.hem = p.idx; tik.vrij = WACHT; tik.meld = tik.t; tik.getikt = true; p.boostT = 0; sparks((p.x + h.x) / 2, p.y + 1, (p.z + h.z) / 2, 40); speel('botshard', .7); speel('ronde', .9); if (!p.idx || !h.idx) G.shake?.(.5); break; }
+    const rest = tik.duur - tik.t; if (rest < 10 && rest > 0 && Math.ceil(rest) !== Math.ceil(tik.duur - was)) speel('tel', .6);
+    binnenVeld();
+    if (tik.t >= tik.duur) einde();
+  }
+  const h = L[tik.hem]; hemBadge.visible = !tik.uit; hemBadge.position.set(h.x, h.y + 2.9, h.z); for (const p of L) p.badge.visible = p !== h || !!tik.uit;
 }
-/** wat er per speler in beeld staat: rol, resttijd en een pijl naar wie ertoe doet */
+/** wie het speelveld uit rijdt, staat weer op de weg aan de rand, met de neus naar binnen */
+function binnenVeld() {
+  for (const p of splitState.players) {
+    const dx = p.x - tik.veld.x, dz = p.z - tik.veld.z, d = Math.hypot(dx, dz); if (d < VELD) continue;
+    const q = nearest(tik.veld.x + dx / d * VELD * .8, tik.veld.z + dz / d * VELD * .8, CARS, 120); if (!q || Math.hypot(q.x - tik.veld.x, q.z - tik.veld.z) >= VELD - 5) continue;
+    const h = Math.cos(q.h) * -dx - Math.sin(q.h) * -dz < 0 ? q.h + Math.PI : q.h; zet(p, q.x, q.z, h); p.terug = tik.t; speel('fout', .6);
+  }
+}
+function zet(p, x, z, h) { const y = ground(x, z, 1e9).h; Object.assign(p.idx ? p : pl, { x, z, h, y, v: 0, vx: 0, vz: 0 }); Object.assign(p, { x, z, h, y, anker: null }); if (!p.idx) pl.yaw = h - Math.PI / 2; p.cam.userData.init = false; }
+function einde() {
+  const orde = tik.tijd.map((t, i) => [t, i]).sort((a, b) => a[0] - b[0]); tik.uit = orde.map(q => q[1]); speel('gewonnen');
+  const gelijk = orde.length > 1 && orde[1][0] - orde[0][0] < 1, n = splitState.count;
+  toonUitslag({ kop: gelijk ? 'Gelijkspel' : `${P_META[orde[0][1]].label} wint`, baan: `Tikkertje, ${tik.duur / 60} ${tik.duur > 60 ? 'minuten' : 'minuut'}`, tekst: 'Wie het kortst hem was, wint.',
+    rijen: orde.map(([t, i], k) => ({ naam: `Speler ${i + 1}`, kleur: P_META[i].col, tijd: `${klok(t)} hem`, ik: !k })),
+    knoppen: [['Nog een ronde', () => setSplitPlayers(n, { ...tik.veld, h: pl.h })], ['Ergens anders', ergensAnders], ['Naar de kartbaan', () => G.naarSpel('kart', { spelers: n })], ['Rondlopen', () => G.switchMode('vrij')]] });
+}
+/** een nieuw speelveld rond een bekende plek van de stad, niet vlak bij het vorige */
+export function ergensAnders() {
+  const L = PLACES.map(p => nearest(p[2], p[3], CARS, 80)).filter(q => q && Math.hypot(q.x - tik.veld.x, q.z - tik.veld.z) > 300); const q = L[Math.random() * L.length | 0];
+  const n = splitState.count; sluitUitslag(); if (!q) return setSplitPlayers(n, { ...tik.veld, h: pl.h });
+  const oud = pl.car; tik.laadt = true; place(q.x, q.z, q.h); if (oud) cars.del(oud);
+  stroomKlaar(q.x, q.z).then(() => { if (tik.laadt && G.gameMode === 'split' && splitState.count === n) setSplitPlayers(n, { x: q.x, z: q.z, h: q.h }); });
+}
+
+// ---- wat er in de vakken staat: wie je bent, hoe lang je hem al was, een pijl en de klok
+const zetTekst = (v, naam, html) => { if (v[naam + 'T'] !== html) { v[naam + 'T'] = html; v[naam].innerHTML = html; } };
+/** pijl en tekst bovenin, met een grote melding bij aftellen en bij een tik */
 function tikHud(p) {
-  const n = splitState.players.length, klok = t => `${t / 60 | 0}:${String(Math.floor(t % 60)).padStart(2, '0')}`; if (tik.tijd.length !== n) return '';
-  if (tik.uit) { const i = tik.uit.indexOf(p.idx); return `<div class="sp-tik"><b>${i ? `${i + 1}e` : 'Gewonnen!'}</b><span>${Math.round(tik.tijd[p.idx])} tellen hem geweest</span></div>`; }
-  if (tik.t < 0) return `<div class="sp-tik"><b>${Math.ceil(-tik.t)}</b><span>${tik.hem === p.idx ? 'Jij bent hem' : 'Rijd weg!'}</span></div>`;
-  const ik = tik.hem === p.idx; let o = splitState.players[tik.hem]; if (ik) { let bd = 1e9; for (const q of splitState.players) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (q !== p && d < bd) { bd = d; o = q; } } }
-  const a = Math.atan2(-(o.z - p.z), o.x - p.x) - p.h;
-  return `<div class="sp-tik${ik ? ' hem' : ''}"><i style="transform:rotate(${(-a * 57.3).toFixed(0)}deg)"></i><b>${ik ? (tik.vrij ? `Wacht ${Math.ceil(tik.vrij)}` : 'Tik iemand') : 'Rijd weg!'}</b><span>${Math.round(Math.hypot(o.x - p.x, o.z - p.z))} m</span></div><div class="sp-tijd">${klok(RONDE - tik.t)}</div>`;
+  const L = splitState.players, ik = tik.hem === p.idx, hem = `P${tik.hem + 1}`;
+  if (tik.tijd.length !== L.length || tik.uit) return '';
+  if (tik.t < 0) return `<div class="sp-meld${ik ? ' hem' : ''}"><b>${Math.ceil(-tik.t)}</b><span>${ik ? 'Jij bent hem' : `${hem} is hem, rijd weg`}</span></div>`;
+  let o = L[tik.hem]; if (ik) { let bd = 1e9; for (const q of L) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (q !== p && d < bd) { bd = d; o = q; } } }
+  const a = Math.atan2(-(o.z - p.z), o.x - p.x) - p.h, rest = tik.duur - tik.t;
+  const meld = tik.t - tik.meld < 2.2 && tik.getikt ? `<div class="sp-meld${ik ? ' hem' : ''}"><b>${ik ? 'Getikt!' : `${hem} is hem`}</b><span>${ik ? 'Jij bent hem' : 'Rijd weg'}</span></div>` : '';
+  const rand = Math.hypot(p.x - tik.veld.x, p.z - tik.veld.z) > VELD - 30, let_ = tik.t - (p.terug ?? -9) < 2.5 ? 'Terug in het veld' : rand ? 'Rand van het speelveld' : '';
+  return `<div class="sp-tik${ik ? ' hem' : ''}"><i style="transform:rotate(${(-a * 57.3).toFixed(0)}deg)"></i><b>${ik ? (tik.vrij ? `Wacht ${Math.ceil(tik.vrij)}` : `Tik P${o.idx + 1}`) : 'Rijd weg'}</b><span style="color:${o.color}">P${o.idx + 1}</span><span>${Math.round(Math.hypot(o.x - p.x, o.z - p.z))} m</span></div><div class="sp-tijd${rest < 10 ? ' laat' : ''}">${klok(Math.ceil(rest))}</div>${meld}${let_ ? `<div class="sp-let">${let_}</div>` : ''}`;
 }
 
 function updateFollowCam(p, cam, dt) {
@@ -320,7 +357,7 @@ function updateFollowCam(p, cam, dt) {
 /** Multi-viewport WebGPU/WebGL renderfunctie aangeroepen vanuit render.js teken(R). */
 function renderSplit(R) {
   const n = splitState.count;
-  if (n < 2) return false;
+  if (n < 2 || tik.uit && G.gameMode === 'split') return false; // bij de uitslag één gewoon beeld achter de lijst
   const r = R.r, W = innerWidth, H = innerHeight;
   const prevTM = r.toneMapping, prevExp = r.toneMappingExposure, prevAC = r.autoClear;
 
@@ -335,27 +372,29 @@ function renderSplit(R) {
         [0, topY, Math.floor(W / 2), Math.ceil(H / 2), splitState.cams[0]],                 // linksboven = P1
         [Math.floor(W / 2), topY, Math.ceil(W / 2), Math.ceil(H / 2), splitState.cams[1]], // rechtsboven = P2
         [0, botY, Math.floor(W / 2), Math.floor(H / 2), splitState.cams[2]],                 // linksonder = P3
-        [Math.floor(W / 2), botY, Math.ceil(W / 2), Math.floor(H / 2), n === 4 ? splitState.cams[3] : overviewCam], // rechtsonder = P4 of Overzicht
+        [Math.floor(W / 2), botY, Math.ceil(W / 2), Math.floor(H / 2), n === 4 ? splitState.cams[3] : null], // rechtsonder = P4; met drie spelers staat daar de kaart, die kost niets
       ];
 
   // Teken in hetzelfde doel als het gewone beeld: dan zijn alle materialen al klaar en begint gedeeld scherm zonder stilstand
-  const ps = R.pass, dpr = r.getPixelRatio(), rt = ps.renderTarget, mrt = ps.getMRT(), rt0 = r.getRenderTarget(), m0 = r.getMRT();
-  r.getDrawingBufferSize(maat); ps.setSize(maat.x, maat.y);
+  const ps = R.pass, rt = ps.renderTarget, mrt = ps.getMRT(), rt0 = r.getRenderTarget(), m0 = r.getMRT();
+  const s = splitState.scherpte || 1, zicht = splitState.zicht || (n === 2 ? 900 : 600); // per vak niet verder kijken: dat scheelt de helft van het tekenwerk r.getDrawingBufferSize(maat); ps.setSize(Math.round(maat.x * s), Math.round(maat.y * s));
   splitBeeld ||= Object.assign(new T.RenderPipeline(r, S.Fn(() => { // zelfde kleur en contrast als het gewone beeld
     const c = S.renderOutput(S.texture(ps.getTexture('output')), T.AgXToneMapping, T.SRGBColorSpace).rgb.toVar(), l = S.luminance(c), g = S.max(S.vec3(0), S.mix(S.vec3(l), c, S.smoothstep(.05, .45, l).mul(.22).add(1.12))).toVar();
     return S.vec4(S.mix(g, g.mul(g).mul(S.vec3(3).sub(g.mul(2))), .62).mul(S.vec3(1.02, 1, .975)), 1); })()), { outputColorTransform: false });
+  const kx = rt.width / W, ky = rt.height / H; // naar de echte maat van het doel: die volgt het scherm niet altijd (lagere scherpte op een trage tablet), en dan vielen de vakken deels zwart
   r.setRenderTarget(rt); r.setMRT(mrt); r.autoClear = false; rt.scissorTest = false; rt.viewport.set(0, 0, rt.width, rt.height); r.clear(); rt.scissorTest = true; // de vakken overlappen niet: één keer wissen is genoeg
 
   // Hide own badge while rendering own viewport so it never blocks camera
   for (const [vx, vy, vw, vh, cam] of rects) {
     if (!cam || vw <= 0 || vh <= 0) continue;
     const owner = splitState.players.find(p => p.cam === cam);
-    if (owner?.badge) owner.badge.visible = false;
-    cam.aspect = vw / vh;
+    const zag = owner?.badge?.visible; if (zag) owner.badge.visible = false;
+    if (hemBadge && G.gameMode === 'split') hemBadge.visible = cam.position.distanceTo(hemBadge.position) > 10; // vlak voor de lens zit het bordje in de weg
+    cam.aspect = vw / vh; cam.far = zicht;
     cam.updateProjectionMatrix();
-    rt.viewport.set(vx * dpr, vy * dpr, vw * dpr, vh * dpr); rt.scissor.copy(rt.viewport);
+    rt.viewport.set(Math.round(vx * kx), Math.round(vy * ky), Math.round(vw * kx), Math.round(vh * ky)); rt.scissor.copy(rt.viewport);
     r.render(R.scene, cam);
-    if (owner?.badge) owner.badge.visible = true;
+    if (zag) owner.badge.visible = true;
   }
 
   rt.scissorTest = false; rt.viewport.set(0, 0, rt.width, rt.height); rt.scissor.copy(rt.viewport); r.setMRT(m0); r.setRenderTarget(rt0); r.autoClear = prevAC;
@@ -365,40 +404,41 @@ function renderSplit(R) {
   return true;
 }
 
-export function splitHudUpdate(kartInfoFn = null) {
+export function splitHudUpdate() {
   if (!hudEl) hudEl = document.getElementById('split-hud');
   if (!hudEl) return;
   const n = splitState.count;
-  if (n < 2) { hudEl.hidden = true; return; }
-  hudEl.hidden = false;
-  hudEl.className = n === 2 ? 'split-2' : 'split-4';
-
-  const slots = [];
-  for (let i = 0; i < (n === 2 ? 2 : 4); i++) {
-    const p = splitState.players[i];
-    if (!p) {
-      slots.push(`<div class="sp-pane sp-ov"><span class="sp-badge" style="background:#0ea5e9">LIVE OVERZICHT</span></div>`);
-      continue;
-    }
-    const kmh = Math.round(Math.abs(p.v || 0) * 3.6);
-    const ki = kartInfoFn ? kartInfoFn(i) : null;
-    const itemBox = ki?.item ? `<div class="sp-item">${ki.item.icon}<small>${ki.item.naam}</small></div>` : `<div class="sp-item empty">?</div>`;
-    const driftPct = clamp((ki?.driftT ?? p.driftT) / 2.1, 0, 1);
-    const driftCol = (ki?.driftT ?? p.driftT) > 2.0 ? '#c084fc' : (ki?.driftT ?? p.driftT) > 1.2 ? '#fb923c' : '#38bdf8';
-    slots.push(
-      `<div class="sp-pane">` +
-        `<div class="sp-top">` +
-          `<span class="sp-badge" style="background:${p.color}">${p.label}</span>` +
-          (ki ? `<span class="sp-rank">${ki.rank}e/${ki.total}</span><span class="sp-lap">R ${ki.lap}/${ki.laps}</span><span class="sp-coin">${ki.coins} munten</span>` : '') +
-        `</div>` +
-        (ki ? itemBox : G.gameMode === 'split' ? tikHud(p) : '') +
-        `<div class="sp-bot">` +
-          `<span class="sp-keys">${p.keys.slice(0, ki ? 3 : 2).map(([t, k]) => `${t} ${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')}`).join(' ')}</span>` +
-          `<div class="sp-spd"><b>${kmh}</b><small>km/u</small></div>` +
-        `</div>` +
-        (driftPct > 0.05 ? `<div class="sp-drift"><s style="background:${driftCol};transform:scaleX(${driftPct.toFixed(2)})"></s></div>` : '') +
-      `</div>`
-    );
+  if (n < 2 || tik.uit) { hudEl.hidden = true; return; }
+  hudEl.hidden = false; if (!vakken.length) bouwHud(n);
+  const geenInvoer = i => document.body.classList.contains('touch') && !navigator.getGamepads?.()[i];
+  for (const v of vakken) {
+    const p = splitState.players[v.i]; if (!p) continue;
+    v.el.classList.toggle('hem', tik.tijd.length === n && tik.hem === p.idx);
+    zetTekst(v, 'mij', tik.tijd.length === n ? `${klok(tik.tijd[p.idx])} hem` : '');
+    zetTekst(v, 'mid', tikHud(p));
+    zetTekst(v, 'vaart', `${Math.round(Math.abs(p.v || 0) * 3.6)}`);
+    zetTekst(v, 'toets', p.idx && geenInvoer(p.idx) ? 'Sluit een controller of toetsenbord aan' : p.keys.slice(0, 2).map(([t, k]) => `${t} ${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')}`).join(' '));
   }
-  hudEl.innerHTML = slots.join('');
+  if (kaart) stipKaart();
+}
+function bouwHud(n) {
+  hudEl.className = n === 2 ? 'split-2' : 'split-4';
+  hudEl.innerHTML = splitState.players.map(p => `<div class="sp-pane"><div class="sp-top"><span class="sp-badge" style="background:${p.color}">${p.label}</span><span class="sp-mij"></span></div><div></div><div class="sp-bot"><span class="sp-keys"></span><div class="sp-spd"><b></b><small>km/u</small></div></div></div>`).join('') + (n === 3 ? '<div class="sp-pane sp-kaart"><canvas></canvas></div>' : '');
+  vakken = splitState.players.map((p, i) => { const el = hudEl.children[i]; return { i, el, mij: el.querySelector('.sp-mij'), mid: el.children[1], vaart: el.querySelector('.sp-spd b'), toets: el.querySelector('.sp-keys') }; });
+  kaart = n === 3 ? { c: hudEl.querySelector('canvas'), weg: null } : null; tekenKaart();
+}
+/** met drie spelers: in het vierde vak een kaart van het speelveld; de wegen tekenen we één keer */
+const KAART = 600;
+function tekenKaart() {
+  if (!kaart) return; const c = document.createElement('canvas'); c.width = c.height = KAART; const g = c.getContext('2d'), k = KAART / 2 / (VELD + 12), v = tik.veld;
+  g.translate(KAART / 2, KAART / 2); g.scale(k, k); g.translate(-v.x, -v.z); g.lineCap = 'round'; g.strokeStyle = '#8d99a3'; g.lineWidth = 7;
+  g.beginPath(); nearSegs(v.x, v.z, VELD + 60, (e, i) => { if (!CARS(e.k, e)) return; g.moveTo(e.p[i][0], e.p[i][2]); g.lineTo(e.p[i + 1][0], e.p[i + 1][2]); }); g.stroke();
+  g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.setLineDash([9, 7]); g.beginPath(); g.arc(v.x, v.z, VELD, 0, 7); g.stroke();
+  kaart.weg = c; kaart.c.width = kaart.c.height = KAART;
+}
+function stipKaart() {
+  if (!kaart.weg) return; const g = kaart.c.getContext('2d'), k = KAART / 2 / (VELD + 12), v = tik.veld; g.clearRect(0, 0, KAART, KAART); g.drawImage(kaart.weg, 0, 0);
+  for (const p of splitState.players) { const x = KAART / 2 + (p.x - v.x) * k, y = KAART / 2 + (p.z - v.z) * k, hem = tik.hem === p.idx;
+    g.save(); g.translate(x, y); if (hem) { g.strokeStyle = '#ffd21f'; g.lineWidth = 7; g.beginPath(); g.arc(0, 0, 25, 0, 7); g.stroke(); }
+    g.rotate(-p.h); g.fillStyle = p.color; g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.moveTo(19, 0); g.lineTo(-12, -13); g.lineTo(-12, 13); g.closePath(); g.stroke(); g.fill(); g.restore(); }
 }

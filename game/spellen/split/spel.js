@@ -1,14 +1,14 @@
 // Samen op één scherm: tikkertje met auto's voor twee tot vier spelers (splitscreen.js).
 import { G } from '../../engine/kern/core.js'; import { pl, applyHandlingPreset } from '../../engine/speler/player.js'; import { startWeg } from '../../engine/wereld/net.js';
 import { setWeather } from '../../engine/beeld/sky.js'; import { zetLive } from '../../engine/kern/live.js'; import { ui } from '../../engine/kern/melding.js';
-import { buildSplitScreen, setSplitPlayers, stopSplitScreen, updateSplitScreen, splitHudUpdate, splitState } from './splitscreen.js'; import { LAAG } from '../deel.js';
+import { buildSplitScreen, setSplitPlayers, stopSplitScreen, updateSplitScreen, splitHudUpdate, splitState, tik, ergensAnders } from './splitscreen.js'; import { LAAG } from '../deel.js';
 
 export default {
-  id: 'split', naam: 'Samen op één scherm', desc: 'Tikkertje met auto’s voor twee, drie of vier spelers, op één toetsenbord of met controllers. Wie het kortst hem is, wint.',
+  id: 'split', css: true, naam: 'Samen op één scherm', desc: 'Tikkertje met auto’s voor twee, drie of vier spelers, op één toetsenbord of met controllers. Tik een ander en die is hem. Wie het kortst hem was, wint.',
   bouw: buildSplitScreen,
-  start() { zetLive(false); G.hour = 14.5; setWeather('helder', true); applyHandlingPreset('supercar'); const q = startWeg(); setSplitPlayers(2, { x: q.x, z: q.z, h: q.h }); ui.toast('Speler 1 rijdt met WASD, 2 met de pijltjes, 3 met IJKL en 4 met de cijfers. Controllers werken ook', 'mode'); },
+  start() { zetLive(false); G.hour = 14.5; setWeather('helder', true); applyHandlingPreset('supercar'); tik.duur ||= 120; const q = startWeg(); setSplitPlayers(2, { x: q.x, z: q.z, h: q.h }); ui.toast('Tikkertje: rijd tegen een ander aan en die is hem. Wie het kortst hem was, wint', 'mode'); },
   stop: stopSplitScreen,
-  stap(dt) { updateSplitScreen(dt); splitHudUpdate(null); },
-  keuzes: () => [{ kop: 'Spelers', opties: [2, 3, 4].map(n => ({ t: String(n), aan: splitState.count === n, f: () => setSplitPlayers(n, { x: pl.x, z: pl.z, h: pl.h }) })) }, { kop: 'Samen karten', opties: [{ t: 'Naar de kartbaan', f: () => G.naarSpel('kart', { spelers: splitState.count }) }] }],
+  stap(dt) { updateSplitScreen(dt); splitHudUpdate(); },
+  keuzes: () => [{ kop: 'Spelers', opties: [2, 3, 4].map(n => ({ t: String(n), aan: splitState.count === n, f: () => setSplitPlayers(n, { x: pl.x, z: pl.z, h: pl.h }) })) }, { kop: 'Speeltijd', opties: [1, 2, 3].map(m => ({ t: `${m} min`, aan: tik.duur === m * 60, f: () => { tik.duur = m * 60; setSplitPlayers(splitState.count, { ...tik.veld, h: pl.h }); } })) }, { kop: 'Speelveld', opties: [{ t: 'Opnieuw beginnen', f: () => setSplitPlayers(splitState.count, { ...tik.veld, h: pl.h }) }, { t: 'Ergens anders', f: ergensAnders }] }, { kop: 'Samen karten', opties: [{ t: 'Naar de kartbaan', f: () => G.naarSpel('kart', { spelers: splitState.count }) }] }],
   muziek: () => ({ naam: 'race', lagen: LAAG(.9, .7) }),
 };
