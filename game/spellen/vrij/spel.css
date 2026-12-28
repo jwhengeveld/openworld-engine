@@ -1,0 +1,2 @@
+/* op een aanraakscherm iets hoger, zodat de knoppen van de telefoon niet onder de stuurknop vallen */
+.touch #phone { top: 140px; }
