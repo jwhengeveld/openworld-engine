@@ -1,0 +1,13 @@
+/* wat een klap oplevert, kort in beeld boven de auto */
+#sloop-plus{position:fixed;left:50%;top:61%;transform:translateX(-50%);text-align:center;pointer-events:none;color:#fff;font-style:italic;font-weight:800;line-height:1.05;-webkit-text-stroke:5px #14202b;paint-order:stroke fill;white-space:nowrap}
+#sloop-plus[hidden]{display:none}
+#sloop-plus b{display:block;font-size:42px;color:#ffd21f;font-variant-numeric:tabular-nums}
+#sloop-plus span{font-size:21px}
+#sloop-plus.nu{animation:sloop-plus .18s ease-out}
+@keyframes sloop-plus{from{transform:translateX(-50%) scale(1.35)}}
+body.uitslag-open #sloop-plus{display:none}
+/* schieten hoort niet bij dit spel: geen vuurknop op het aanraakscherm */
+body[data-mode=sloop] #t-fire{display:none}
+/* de laatste tien seconden valt de klok op */
+body[data-mode=sloop].sloop-slot #hud #mode-rechts>:first-child{color:#ff4d22;display:inline-block;transform-origin:100% 50%;animation:sloop-klok 1s ease-out infinite}
+@keyframes sloop-klok{0%{transform:scale(1.35)}35%,100%{transform:scale(1.12)}}
