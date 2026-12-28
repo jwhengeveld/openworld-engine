@@ -1,7 +1,7 @@
 // Lucht, zonnestand (52,03° NB), belichting, omgevingsreflecties en weer.
 import { STAD, stadsbestand } from '../kern/stad.js'; import * as T from 'three'; import * as Q from 'three/tsl'; import { SkyMesh } from 'three/addons/objects/SkyMesh.js'; import { G, U, GEB, clamp, lerp, smooth } from '../kern/staat.js'; import { cls, terrain, deck, plafond, bytes, taak } from '../kern/core.js';
 let uurOud = 0, mist, glow, glowE, nacht, sky, pm, envScene, envSky, lastEnv = -9, stars, envRT; const S = new T.Vector3(), ZD = new T.Vector3(), HZ = new T.Color(), C = new T.Color(); export const W = { clouds: .38, dens: .42, wind: .5, rain: 0, wet: 0, fog: 1, name: 'helder' };
-const TARGET = { helder: { clouds: .30, dens: .38, wind: .35, rain: 0, fog: .42 }, wolken: { clouds: .56, dens: .5, wind: .55, rain: 0, fog: .6 }, bewolkt: { clouds: .93, dens: .75, wind: .7, rain: 0, fog: 1.1 }, regen: { clouds: 1, dens: .95, wind: 1, rain: 1, fog: 2.6 }, mist: { clouds: .75, dens: .5, wind: .08, rain: 0, fog: 13 } }; export const WEATHERS = Object.keys(TARGET); let tgt = TARGET.helder;
+const TARGET = { helder: { clouds: .30, dens: .38, wind: .35, rain: 0, fog: .12 }, wolken: { clouds: .56, dens: .5, wind: .55, rain: 0, fog: .16 }, bewolkt: { clouds: .93, dens: .75, wind: .7, rain: 0, fog: .3 }, regen: { clouds: 1, dens: .95, wind: 1, rain: 1, fog: .55 }, mist: { clouds: .75, dens: .5, wind: .08, rain: 0, fog: 13 } }; export const WEATHERS = Object.keys(TARGET); let tgt = TARGET.helder;
 export const SEASONS = { lente: { t: 'Lente', dec: .17, noon: 13.7, leaf: .82, aut: 0, snow: 0, spr: 1 }, zomer: { t: 'Zomer', dec: .38, noon: 13.68, leaf: 1, aut: 0, snow: 0, spr: 0 }, herfst: { t: 'Herfst', dec: -.12, noon: 13.45, leaf: .66, aut: 1, snow: 0, spr: 0 }, winter: { t: 'Winter', dec: -.40, noon: 12.66, leaf: 0, aut: .4, snow: 1, spr: 0 } }; let sea = SEASONS.zomer; export const season = { name: 'zomer', wit: false, kerst: false }; // wit: neerslag valt als sneeuw
 export const setSeason = (n, now) => { sea = SEASONS[n] || SEASONS.zomer; season.name = sea.n || (SEASONS[n] ? n : 'zomer'); season.wit = sea.snow > .5; season.kerst = sea.kerst ?? n === 'winter'; lastEnv = -9; if (now) { U.uLeaf.value = sea.leaf; U.uAut.value = sea.aut; U.uSnow.value = sea.snow; U.uSpr.value = sea.spr; } if (G.kerst) G.kerst.visible = season.kerst; };
 /** n = naam van een weersoort, of een gemeten stand met dezelfde velden */
@@ -27,7 +27,8 @@ export function buildSky(scene, renderer) {
     const overlap = Q.max(0.0, Q.min(yb, topL).sub(Q.min(ya, topL)));
     const fracL = overlap.div(dy);
     const dLaag = d.mul(fracL).mul(mist.laag).mul(0.0085);
-    const totOpt = opt.add(dLaag).toVar();
+    // een dun randje bij de horizon, waar de kaart ophoudt
+    const totOpt = opt.add(dLaag).add(Q.smoothstep(3600, 6400, d).mul(1.5)).toVar();
     const f = Q.exp(totOpt.negate().sub(totOpt.mul(totOpt).mul(.35))).oneMinus().toVar();
     const [k0, k1, k2, k3] = mist.k, c = Q.dot(Q.normalize(p.xz.sub(cp.xz).add(1e-4)), mist.s).toVar(), k = Q.mix(Q.mix(Q.mix(k0, k1, Q.smoothstep(-1, 0, c)), k2, Q.smoothstep(0, .72, c)), k3, Q.smoothstep(.72, 1, c));
     return Q.vec4(Q.mix(Q.output.rgb, k.mul(Q.mix(.42, 1, Q.smoothstep(.1, .85, f))), f), Q.output.a);
