@@ -11,9 +11,12 @@ if (vraagUrl && !stadUrl) console.warn('?stadUrl= genegeerd: alleen het eigen ad
 // zonder ?stad= eerst de stad van het adres (ijsselstein.voorbeeld.nl opent IJsselstein, als die stad bij de site zit), dan de stad van de site
 // (tools/site.mjs zet beide in de pagina), anders Nieuwegein
 const meta = n => document.querySelector(`meta[name=${n}]`)?.content, vast = meta('stad'), opAdres = (meta('steden') || '').split(',').find(s => s && s === location.hostname.split('.')[0]);
-const id = [vraag, opAdres, vast].find(s => s && kaal.test(s)) || 'nieuwegein';
+// ?plek=<breedte>,<lengte>: een stad die er nog niet is, gemaakt in de browser zelf (engine/maak)
+const maak = P.has('plek') || /^live-/.test(vraag) ? await import('./engine/maak/live.js') : null, plek = maak?.leesPlek(P);
+const id = plek?.id || [vraag, opAdres, vast].find(s => s && kaal.test(s)) || 'nieuwegein';
 
 async function haalStadJson(stadId) {
+  if (plek) return maak.maakPlek(plek);
   if (stadUrl) {
     const r = await fetch(stadUrl, { cache: 'no-store', signal: AbortSignal.timeout?.(30000) });
     if (!r.ok) throw new Error('Kan stadspakket niet ophalen: ' + stadUrl);
@@ -52,7 +55,7 @@ try {
     for (const e of document.querySelectorAll('h1, .plaats')) {
       if (e.textContent.trim() === 'Nieuwegein') e.textContent = stad.naam;
     }
-    anderePagina(stad);
+    anderePagina(stad); if (stad.live) maak?.bronnen(stad);
   }
   stad.hal = typeof stad.hal === 'string' && !vreemd ? (await import(`./steden/${stad.id}/${stad.hal}`)).default : null;
   const { speel } = await import('./spel.js');
@@ -63,7 +66,7 @@ try {
   console.error(e);
   window.ngErr = String(e?.stack || e);
   const weg = String(e?.message).startsWith('deze stad is er niet');
-  (await import('./engine/scherm/start.js')).laadFout(weg ? `Er is geen stad "${id}". Kijk of het adres klopt.` : 'Er ging iets mis bij het ophalen van de stad.');
+  (await import('./engine/scherm/start.js')).laadFout(plek && !globalThis.STAD ? maak.maakFout(e) : weg ? `Er is geen stad "${id}". Kijk of het adres klopt.` : 'Er ging iets mis bij het ophalen van de stad.');
   // opnieuw proberen helpt niet bij een stad die niet bestaat: de knop gaat naar de gewone stad
-  if (weg) { const k = document.getElementById('l-weer'); k.textContent = 'Naar de gewone stad'; k.onclick = () => { location.search = ''; }; }
+  if (weg || plek && /geen straten/.test(e?.message)) { const k = document.getElementById('l-weer'); k.textContent = 'Naar de gewone stad'; k.onclick = () => { location.search = ''; }; }
 }
