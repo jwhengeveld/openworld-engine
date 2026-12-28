@@ -5,7 +5,7 @@ import { Env, kop, voer, reken, uniform } from './glsl.js';
 import { G, U, inVak } from '../kern/staat.js';
 
 export const COMMON = /* glsl */`
-uniform float uTime,uWet,uNight,uWind,uNear,uLeaf,uAut,uSnow,uSpr,uIso,uTop,uCut,uCutY,uShade; uniform vec3 uSun,uSunCol,uAmb,uPlayer,uCam; uniform sampler2D uLampMap; uniform vec4 uLampR,uRefP,uZonV; uniform samplerCube uRef; uniform sampler2D uHemel,uZonH; uniform vec4 uHal; uniform vec2 uPx;
+uniform float uTime,uWet,uNight,uWind,uNear,uLeaf,uAut,uSnow,uSpr,uIso,uTop,uCut,uCutY,uKap,uShade; uniform vec3 uSun,uSunCol,uAmb,uPlayer,uCam; uniform sampler2D uLampMap; uniform vec4 uLampR,uRefP,uZonV; uniform samplerCube uRef; uniform sampler2D uHemel,uZonH; uniform vec4 uHal; uniform vec2 uPx;
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);} float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);} vec2 h22(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+vec2(1.,1.)),f.x),f.y);} float fbm(vec2 p){return vn(p)*.5+vn(p*2.03+7.1)*.27+vn(p*4.1+3.7)*.15+vn(p*8.3)*.08;}
 float lum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
@@ -20,8 +20,9 @@ float vak(vec2 p,vec3 n,vec2 a,vec2 b){ vec2 u=normalize(a-p),v=normalize(b-p),d
 ${STAD.hal?.glsl || 'float hal(vec3 w){ return 0.; }\nvec3 halLicht(vec3 w,vec3 n){ return vec3(0.); }'}
 float wolk(vec3 w){ return 1.-uShade*smoothstep(.50,.64,fbm(w.xz*.0045-vec2(uTime*.011,uTime*.006))); }
 `;
-// doorkijkgat: wat tussen de camera en de speler staat, lost op
-const CUT = 'if(uCut>.01&&vW.y>uCutY){ vec3 ca=uPlayer+vec3(0.,1.,0.),cd=normalize(cameraPosition-ca),cw=vW-ca; float ct=dot(cw,cd),cr=length(cw-cd*ct); if(ct>0.&&cr<uCut&&rooster(gl_FragCoord.xy)>smoothstep(uCut*.91,uCut,cr))discard; }';
+// doorkijkgat: wat tussen de camera en de speler staat, lost op. Vlak voor de camera (voorbij uKap) wordt het gat snel wijder,
+// anders vult een dak op vijf meter van de lens het halve beeld
+const CUT = 'if(uKap>.01&&vW.y>uCutY){ vec3 ca=uPlayer+vec3(0.,1.,0.),cd=normalize(cameraPosition-ca),cw=vW-ca; float ct=dot(cw,cd),cr=length(cw-cd*ct),cg=max(uCut,(ct-uKap)*1.5); if(ct>0.&&cr<cg&&rooster(gl_FragCoord.xy)>smoothstep(cg*.91,cg,cr))discard; }';
 const SNOW = k => `if(uSnow>.01){ vec3 nw=normalize((vec4(normal,0.)*viewMatrix).xyz); float sk=(${k})*uSnow*smoothstep(.45,.80,nw.y+(vn(vW.xz*3.1)-.5)*.3); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.78,.84)*(.92+.12*vn(vW.xz*1.3)),sk); roughnessFactor=mix(roughnessFactor,.82,sk); }`;
 
 // ---- gedeelde omgeving: de algemene functies bestaan een keer
