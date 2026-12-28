@@ -104,7 +104,8 @@ const near = [], drvCars = []; export function drawActors(pl) { Sh.setScalar(1 +
 }
 const LICHT = [[6, .15, .08], [5, 2.2, .1], [.15, 4.5, .9]];
 export const bubbles = []; /** tekstballon boven iemand (h heeft x, y, z) */ export function say(h, t, s) { if (G.geenBurgers && h !== G.pl) return; const b = bubbles.find(q => q.h === h); if (b) { b.t = t; b.s = s || 2.2 + t.length * .06; return; } if (bubbles.length > 5) bubbles.shift(); bubbles.push({ h, t, s: s || 2.2 + t.length * .06 }); }
-export function drawHuman(h, x, y, z, a, ph, pose, v) { human(h, x, y, z, a, ph, pose, v); }
+/** wie met zijn hoofd in de camera zit (volle tram, drukke winkel) wordt even niet getekend */
+export function drawHuman(h, x, y, z, a, ph, pose, v) { const o = G.eye; if (o && Math.abs(o.x - x) < .68 && Math.abs(o.z - z) < .68 && o.y > y && o.y < y + 2.1 && Math.hypot(o.x - x, o.z - z) < .68) return; human(h, x, y, z, a, ph, pose, v); }
 /** wie dan ook op straat: komt er iets hards op je af, dan spring je opzij (of, klem tegen een muur, eroverheen). Niemand wordt geraakt. */
 const dreig = [], SPR = { x: 0, y: 0, z: 0 };
 function meetDreiging(pl) { dreig.length = 0; const zet = (x, z, vx, vz, h, L, w, ook) => { const v = Math.hypot(vx, vz), stil = v < 1.6; if ((!stil || ook) && dreig.length < 16) dreig.push({ x, z, dx: stil ? Math.cos(h) : vx / v, dz: stil ? -Math.sin(h) : vz / v, v: stil ? 0 : v, c: Math.cos(h), s: -Math.sin(h), L, w }); }; if (pl && pl.mode === 'car' && pl.car) { const t = TYPES[pl.car.type]; zet(pl.x, pl.z, pl.vx, pl.vz, pl.h, t.L / 2 + .3, t.w + .55, true); } for (const c of loose) zet(c.x, c.z, c.vx || 0, c.vz || 0, c.h, TYPES[c.type].L / 2 + .3, TYPES[c.type].w + .55); cars.near(cx, cz, 90, c => { if (c.state === 'cop' || c.state === 'racer') { const vx = c.vx ?? Math.cos(c.h) * c.v, vz = c.vz ?? -Math.sin(c.h) * c.v; zet(c.x, c.z, vx, vz, c.h, TYPES[c.type].L / 2 + .3, TYPES[c.type].w + .55); } }); }

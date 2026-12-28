@@ -99,7 +99,8 @@ export function lakKleur(gratis = false) {
 
 /** wie met gas erop niet meer vooruitkomt, wordt in een race na drie tellen teruggezet; daarbuiten krijg je een tip */
 let vastT = -99;
-function vastTik() { if (pl.mode !== 'car' || !(pl.muur > 3)) return; if (G.terugOpLijn?.()) { pl.muur = 0; autoHerstel(); } else if (pl.muur > 4) { pl.muur = 0; if (G.time - vastT < 25) return; vastT = G.time; ui.toast(`Zit je vast? Druk op ${uitlegToets('K')} om terug op de weg te komen`, 'vast'); } }
+function vastTik() { if (pl.mode !== 'car' || !(pl.muur > 3)) return; if (document.getElementById('race-uit')) { pl.muur = 0; return; } // uitslag in beeld: laat de auto staan
+  if (G.terugOpLijn?.()) { pl.muur = 0; autoHerstel(); } else if (pl.muur > 4) { pl.muur = 0; if (G.time - vastT < 25) return; vastT = G.time; ui.toast(`Zit je vast? Druk op ${uitlegToets('K')} om terug op de weg te komen`, 'vast'); } }
 export function autoHerstel() {
   if (pl.mode !== 'car' || !pl.car) return false;
   const q = G.terugOpLijn?.() || nearest(pl.x, pl.z, CARS, 80);
