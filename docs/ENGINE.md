@@ -25,35 +25,69 @@ Het spel bestaat uit drie lagen. Een laag mag alleen naar beneden kijken.
 
 ## Een stad
 
-Een stad is een map met twee bestanden:
+Een stad is een map met twee tot vier onderdelen:
 
-- `stad.json`: gegevens. Naam, oorsprong, venster, startplek, gaten in de kaart, plekken, kartbanen.
-- `stad.js`: code, mag ontbreken. Gebouwen die met de hand zijn gemaakt, grappen, eigen opdrachten.
+| Bestand | Wat | Nodig |
+|---|---|---|
+| `stad.json` | gegevens: naam, oorsprong, venster, speelplekken, wijken, gaten in de kaart | ja |
+| `data/` | kaartbestanden uit de pijplijn: tegels, water, wegennet, panden, winkels, dienstregeling | ja |
+| `stad.js` | code: nagebouwde gebouwen, grappen, eigen opdrachten (`"code"` in stad.json) | nee |
+| `dak.js` | een overdekte straat, met plafond en licht (`"hal"` in stad.json) | nee |
 
-`main.js` leest `?stad=<id>` (standaard `nieuwegein`), haalt `stad.json` op en start daarna pas het spel. Dat moet in die volgorde, want het venster van de kaart wordt in de shaders gebakken.
+Modellen, mensen, bewegingen en texturen zijn van alle steden en staan in `game/data` en `game/tex`.
 
-De engine vraagt de stad nooit iets bij naam. De stad meldt zich aan met haken:
+`main.js` leest `?stad=<id>` (standaard `nieuwegein`), haalt `stad.json` op en start daarna pas het spel. Dat moet in die volgorde, want het venster van de kaart en het licht onder een dak worden in de shaders gebakken.
 
-```js
-export default {
-  bouw: { wereld, winkels, eind },  // op drie momenten tijdens het laden
-  stap(dt, pl) {},                  // elk beeld
-  trek(x, z) {},                    // als de speler verder komt: laden en opruimen
-}
-```
+### Wat er in stad.json kan
+
+Alleen de eerste regel is verplicht. Wat ontbreekt krijgt een gewone waarde of blijft weg.
+
+| Sleutel | Betekenis |
+|---|---|
+| `naam`, `rd`, `venster`, `tegel` | naam, oorsprong in Rijksdriehoek, kaartvenster `{x, z, w, h}` in meters, tegelmaat 250 |
+| `plek`, `startWeg` | breedte en lengte voor zon en weer; waar je begint |
+| `gaten` | `grond`, `pand`, `hek`, `eigen`, `ingericht`, `holte`, `binnengevel`, `hekopening`: waar de kaart plaatsmaakt voor een nagebouwd stuk |
+| `wijken`, `rand`, `lampen`, `bakken` | vakken `[x0, z0, x1, z1, waarde]`; het eerste vak dat past telt |
+| `wijzers`, `bussen`, `tram`, `firmas`, `wijnen`, `drift` | namen op borden, bussen, vrachtwagens en etiketten |
+| `races`, `kartbanen`, `ringen`, `fotoplekken`, `boeven`, `ov` | gegevens van een spel. Ontbreekt de lijst, dan staat het spel niet in het menu |
+| `sterren`, `depots`, `missies`, `ziekenhuis`, `brandkranen`, `plekken`, `titelbeelden` | plekken om te vinden, opdrachten, beelden achter het menu |
+
+### Haken
+
+De engine vraagt de stad nooit iets bij naam. De stad (of een spel) meldt zich aan met `haak(naam, f)` uit `engine/kern/haken.js`.
+
+| Haak | Wanneer | Krijgt |
+|---|---|---|
+| `bouwWinkels`, `bouw`, `bouwLaat` | tijdens het laden, na elkaar; mag wachten | scène, gegevens |
+| `trek` | de speler is een eind verder: laden en opruimen | x, z |
+| `stap`, `leven`, `pret` | elk beeld | dt, speler |
+| `omgeving` | elk beeld, voor licht en geluid van de plek | dt |
+| `mensen`, `teken` | bij het tekenen van de menigte | tekenhulpjes |
+| `ding` | welk voorwerp ligt binnen handbereik (toets E)? eerste antwoord telt | speler |
+| `binnenin`, `meerijden` | staat de speler in een ruimte of op iets dat beweegt? | speler |
+| `code` | een ingetikte code; antwoord `true` als hij klopt | tekst |
 
 ### Een nieuwe stad maken
 
-1. Kopieer `steden/nieuwegein/stad.json` naar `steden/<id>/` en vul oorsprong (Rijksdriehoek) en venster in, op hele tegels van 250 m.
-2. Draai de pijplijn in `tools/` (volgorde staat in de README). Die leest dezelfde `stad.json`.
-3. Open `/spel/?stad=<id>`. Zonder `stad.js` is de stad meteen speelbaar: rijden, lopen, vliegen, verkeer en de meeste spellen.
-4. Voeg daarna `stad.js` toe voor wat de kaart niet weet: onderdoorgangen, binnenruimtes, herkenbare gebouwen.
+1. Maak `steden/<id>/stad.json` met `naam`, `rd` en `venster`, op hele tegels van 250 m. `steden/kaal/` is het kleinste voorbeeld dat werkt; het leent de kaart van Nieuwegein met `"data"`.
+2. Haal de brondata op en maak de tegels. Alle scripts lezen dezelfde `stad.json`:
+   ```
+   export STAD=<id>
+   python3 tools/fetch_raster.py; python3 tools/fetch_bgt.py; python3 tools/fetch_overture.py; python3 tools/fetch_3dtiles.py
+   python3 tools/terrain.py; python3 tools/ground.py; python3 tools/buildings.py; python3 tools/objects.py; python3 tools/tegels.py; python3 tools/hemel.py
+   ```
+3. `python3 tools/spelplekken.py` kiest circuits, kartbanen, vliegringen, sterren en een ziekenhuis op het wegennet. Wat je zelf al hebt ingevuld blijft staan.
+4. Optioneel: `tools/ov.py` (dienstregeling), `tools/weg.py` (matrixborden), `tools/shops.py` (winkels).
+5. Open `/spel/?stad=<id>`. De stad is meteen speelbaar.
+6. Voeg daarna `stad.js` toe voor wat de kaart niet weet: onderdoorgangen, binnenruimtes, herkenbare gebouwen.
+
+De stappen 2 en 4 zijn voor Nieuwegein gedraaid met de oude vaste maten; met `stad.json` zijn ze nog niet voor een tweede stad uitgevoerd. Stap 3 en 5 zijn getest met `kaal`.
 
 Buiten Nederland ontbreken BGT, BAG en de 3D Basisvoorziening. Daar is een andere bron voor de tegels nodig; het tegelformaat blijft hetzelfde.
 
 ## Een spel
 
-Elk spel staat in een eigen map onder `spellen/` en staat in de lijst in `modes.js`.
+Elk spel staat in een eigen map onder `spellen/` en heeft een regel in `ALLE` in `modes.js`. Met `heeft: '<sleutel>'` zeg je welke lijst een stad moet hebben; zonder die lijst blijft het spel weg. `applyMode` stopt eerst alle andere spellen en start daarna het nieuwe.
 
 ## Waar het vandaan komt
 

@@ -28,11 +28,14 @@ Het spel bestaat uit gewone bestanden. Je zet het online door de map `game` op e
 
 | Map | Inhoud |
 | --- | --- |
-| `game/js` | het spel, als gewone modules zonder bundelaar |
-| `game/data` | kaartdata, gebouwen, voertuigen, mensen en bewegingen |
-| `game/tex` | texturen |
+| `game/engine` | de engine: tekenen, rijden, lopen, verkeer, geluid. Kent geen spel en geen stad |
+| `game/spellen` | de spellen: race, kart, tram en bus, politie, vliegen en meer |
+| `game/steden/nieuwegein` | alles wat alleen Nieuwegein is: kaart, plekken, nagebouwde gebouwen |
+| `game/data`, `game/tex` | gedeelde voertuigen, mensen, bewegingen en texturen |
 | `game/vendor` | three.js en andere bibliotheken |
 | `tools` | scripts waarmee de data is omgezet, en een kleine server |
+
+Gewone modules, geen bundelaar. Hoe je er een andere stad of een nieuw spel mee maakt staat in [docs/ENGINE.md](docs/ENGINE.md).
 
 ## Wat echt is en wat niet
 
