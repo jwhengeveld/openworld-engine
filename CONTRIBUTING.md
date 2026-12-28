@@ -1,6 +1,8 @@
 # Meebouwen
 
-Je mag deze engine gebruiken, kopiëren en aanpassen, ook voor een eigen stad of een eigen spel. Een fork is prima. Voor de eigen code geldt de voorwaarde uit `LICENSE`: laat de copyrightregel en de licentietekst staan. Daarnaast vragen we je te noemen waar het vandaan komt. Niet alles in de repository valt onder MIT; zie "Licentie" in de README.
+Je mag deze engine gebruiken, kopiëren en aanpassen, ook voor een eigen stad of een eigen spel. Een fork is prima. Voor de eigen code gelden de voorwaarden uit `LICENSE`: laat de copyrightregel en de licentietekst staan, en gebruik het niet commercieel zonder toestemming van de maker. Daarnaast vragen we je te noemen waar het vandaan komt. Niet alles in de repository valt onder die licentie; zie "Licentie" in de README.
+
+Stuur je een wijziging in, dan valt die onder dezelfde licentie, en mag de maker jouw bijdrage ook meegeven als hij iemand toestemming geeft voor commercieel gebruik.
 
 ## Een suggestie of een fout
 

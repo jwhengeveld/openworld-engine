@@ -8,8 +8,10 @@ const kaal = /^[a-z0-9-]+$/, vraag = P.get('stad'), vraagUrl = P.get('stadUrl');
 // een link mag het spel geen stad van elders laten laden
 const stadUrl = vraagUrl && eigenAdres(vraagUrl) ? vraagUrl : null;
 if (vraagUrl && !stadUrl) console.warn('?stadUrl= genegeerd: alleen het eigen adres of localhost mag');
-// zonder ?stad= de stad van de site (tools/site.mjs zet die in de pagina), anders Nieuwegein
-const vast = document.querySelector('meta[name=stad]')?.content, id = [vraag, vast].find(s => s && kaal.test(s)) || 'nieuwegein';
+// zonder ?stad= eerst de stad van het adres (ijsselstein.voorbeeld.nl opent IJsselstein, als die stad bij de site zit), dan de stad van de site
+// (tools/site.mjs zet beide in de pagina), anders Nieuwegein
+const meta = n => document.querySelector(`meta[name=${n}]`)?.content, vast = meta('stad'), opAdres = (meta('steden') || '').split(',').find(s => s && s === location.hostname.split('.')[0]);
+const id = [vraag, opAdres, vast].find(s => s && kaal.test(s)) || 'nieuwegein';
 
 async function haalStadJson(stadId) {
   if (stadUrl) {

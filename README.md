@@ -106,9 +106,9 @@ Naar beste inzicht ingevuld: gevels en ramen, wat er op borden staat, auto's, me
 
 ## Licentie
 
-De eigen code van de engine, de spellen en de hulpmiddelen valt onder de [MIT-licentie](LICENSE): je mag die gebruiken, aanpassen en verspreiden, zolang je de copyrightregel en de licentietekst erbij laat staan. Daarnaast een verzoek: maak je er iets mee, noem dan de Openworld Engine en zet er een link naar deze repository bij.
+De eigen code van de engine, de spellen en de hulpmiddelen is open onder de [licentie](LICENSE) van dit project: de voorwaarden van MIT, maar **niet voor commercieel gebruik**. Je mag de code gratis gebruiken, aanpassen en verspreiden, voor jezelf, voor school, onderzoek of een hobbyproject, zolang je de copyrightregel en de licentietekst erbij laat staan. Er geld mee verdienen (verkopen, toegang tegen betaling, advertenties) mag alleen met schriftelijke toestemming van de maker. Eerdere versies die onder MIT zijn uitgebracht, blijven onder MIT beschikbaar. Daarnaast een verzoek: maak je er iets mee, noem dan de Openworld Engine en zet er een link naar deze repository bij.
 
-**Niet onder MIT** vallen:
+**Niet onder deze licentie** vallen:
 
 - kaartgegevens, modellen, geluiden en lettertypen van anderen: die houden de licentie van hun bron;
 - namen en logo's van winkels: merken van hun eigenaars, alleen gebruikt om de stad herkenbaar te maken. Op verzoek worden ze verwijderd;

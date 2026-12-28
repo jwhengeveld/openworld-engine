@@ -258,7 +258,7 @@ Wat je daarvan overneemt:
 - **Nagelopen:** een eigen lijst in `tools/winkels/`, genoemd in `pijplijn.json` → `winkellijst`. Vorm per regel: `merk|naam|soort|straat nummer|breedte`, straat in kleine letters.
 - **Een winkelcentrum:** een bestand zoals `tools/winkels/cityplaza.json` met vloer, puien en gangen, genoemd in `winkelcentrum`. `winkelcentrumVak` houdt de automatische zaken daar weg.
 - **Huisstijl per merk:** `tools/winkels/merken.txt` en `letters.txt`. Etalagebeelden (`tools/etalage/`) en waren (`tools/waren/`) zijn van alle steden.
-- **Logo's.** `tools/logos.py` maakt één vel voor alle steden en draait alleen voor Nieuwegein. Namen en logo's van winkels zijn van hun eigenaars en vallen niet onder MIT (`NOTICE`). Gebruik voor een eigen stad letters uit een vrij lettertype en haal een naam weg als de eigenaar dat vraagt.
+- **Logo's.** `tools/logos.py` maakt één vel voor alle steden en draait alleen voor Nieuwegein. Namen en logo's van winkels zijn van hun eigenaars en vallen niet onder de licentie van dit project (`NOTICE`). Gebruik voor een eigen stad letters uit een vrij lettertype en haal een naam weg als de eigenaar dat vraagt.
 - **Gegevens:** liever Overture en OpenStreetMap en wat je zelf ter plekke noteert dan websites zonder licentie.
 - **Tijd:** automatisch een minuut. Nalopen een dag per winkelstraat. Een winkelcentrum met plattegrond: weken.
 
@@ -268,7 +268,7 @@ Wat je daarvan overneemt:
 - **Namen:** `tram.eindpunt`, `tram.kort`, `tram.einde`, `bussen`, `drukkeHaltes`, en `"ov": true` om het spel in het menu te zetten.
 - **Tram op eigen spoor.** Rails komen vanzelf. Rijdende trams niet: `tools/objects.py` legt de routes uit de punten in `pijplijn.json` → `tram`, en dat stuk is gemaakt voor de vorm van Nieuwegein (twee lijnen met een gedeeld deel en een keerlus). Voor een andere stad met tram pas je dat stuk van het script aan. De engine rijdt met één of twee lijnen; met één lijn is dat alleen kort uitgeprobeerd.
 - Haltenamen: `pijplijn.json` → `tramHaltes`. Perronranden: `stad.json` → `gaten.perron`.
-- De trambediening is bewerkt naar ratikka; die bestanden vallen niet onder MIT (`NOTICE`).
+- De trambediening is bewerkt naar ratikka; die bestanden vallen niet onder de licentie van dit project (`NOTICE`).
 - **Tijd:** alleen bussen uit GTFS een dag. Trams op eigen spoor meerdere dagen.
 
 ### Laag 11. Verkeer en matrixborden

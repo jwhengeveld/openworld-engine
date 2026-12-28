@@ -11,6 +11,19 @@
   "git": {
     "deploymentEnabled": false
   },
+  "redirects": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "ijsselstein.jwh.app"
+        }
+      ],
+      "destination": "/spel/",
+      "permanent": false
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

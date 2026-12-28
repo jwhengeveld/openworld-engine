@@ -1,7 +1,7 @@
 Licenties van materiaal van anderen in dit spel
 ===============================================
 
-De eigen code van de Openworld Engine valt onder MIT (LICENSE in de repository).
+De eigen code van de Openworld Engine is open onder de voorwaarden van MIT, maar niet voor commercieel gebruik (LICENSE in de repository).
 Wat hieronder staat houdt zijn eigen licentie.
 
 Kaartgegevens (steden/<id>/data)
@@ -42,7 +42,7 @@ Bibliotheken (vendor/)
 
 ratikka
 - engine/ov/cabine.js, engine/ov/railklank.js en engine/ov/rijmodel.js zijn bewerkt naar ratikka van Emilia (https://github.com/emiliarepo/ratikka).
-  Gebruikt met instemming van de maker; de rechten blijven bij haar. Deze bestanden vallen niet onder de MIT-licentie van dit project.
+  Gebruikt met instemming van de maker; de rechten blijven bij haar. Deze bestanden vallen niet onder de licentie van dit project.
 
 
 Licenties van code van anderen

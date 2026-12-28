@@ -1,7 +1,7 @@
 Openworld Engine
 Copyright (c) 2026 Jan Willem Hengeveld (https://jwh.app)
 
-The MIT licence in the file LICENSE covers our own code of the engine, the games and the tools in
+The licence in the file LICENSE (MIT terms, non-commercial use only) covers our own code of the engine, the games and the tools in
 this repository. It does NOT cover:
 
 - map data, models, sounds and fonts from others: they keep the licence of
@@ -16,5 +16,5 @@ this repository. It does NOT cover:
 
 See "Licentie" and "Bronnen en licenties" in README.md, and game/licenties.txt.
 
-A request, in addition to the MIT condition above: if you build something with
+A request, in addition to the conditions above: if you build something with
 this, please mention the Openworld Engine and link to its repository.

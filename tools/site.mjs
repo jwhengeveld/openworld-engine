@@ -17,6 +17,8 @@ const WORTEL = join(dirname(fileURLToPath(import.meta.url)), '..'), SPEL = join(
 const BASIS = process.env.SITE_ADRES || 'https://nieuwegein.jwh.app', t0 = performance.now();
 /** de stad waarmee het spel op de site begint; de teksten van de startpagina en de naam van de zip blijven die uit site/ */
 const STAD = process.env.SITE_STAD || 'nieuwegein';
+/** alle steden van de site: op <id>.<domein> begint het spel in die stad */
+const STEDEN = JSON.parse(await readFile(join(SPEL, 'steden', 'steden.json'), 'utf8')).steden.map(s => s.id).filter(s => /^[a-z0-9-]+$/.test(s));
 const deflate = promisify(zlib.deflateRaw), hash = b => createHash('sha256').update(b).digest('hex').slice(0, 16);
 const zet = async (p, inhoud) => { const q = join(UIT, p); await mkdir(dirname(q), { recursive: true }); await writeFile(q, inhoud); };
 /** alle bestanden onder een map, als paden met schuine strepen */
@@ -57,7 +59,7 @@ async function bouw() {
   const JS = new Map(spel.filter(s => s.pad.endsWith('.js')).map(s => [s.pad, s.data.toString()])), kaart = JSON.parse(/<script type="importmap">([\s\S]*?)<\/script>/.exec(spel.find(s => s.pad === 'index.html').data.toString())[1]).imports, delen = new Set();
   const volg = p => { if (delen.has(p) || !JS.has(p)) return; delen.add(p); for (const [, n] of JS.get(p).matchAll(/(?:^|[\n;}\s])(?:import|export)\s*(?:[\w$*{][^'"()]*?from\s*)?['"]([^'"]+)['"]/g)) { if (n.startsWith('.')) volg(posix.join(posix.dirname(p), n)); else { const k = Object.keys(kaart).filter(k => n === k || k.endsWith('/') && n.startsWith(k)).sort((a, b) => b.length - a.length)[0]; if (k) volg(posix.normalize(kaart[k] + n.slice(k.length))); } } };
   const stad = JSON.parse(await readFile(join(SPEL, 'steden', STAD, 'stad.json'), 'utf8'));
-  for (const p of ['main.js', 'spel.js', `steden/${STAD}/${stad.code || 'stad.js'}`]) volg(p); const vooraf = (STAD === 'nieuwegein' ? '' : `<meta name="stad" content="${STAD}">\n`) + [...delen].map(p => `<link rel="modulepreload" href="${p}">\n`).join('') + `<link rel="preload" as="fetch" crossorigin href="steden/${STAD}/stad.json">\n<link rel="preload" as="fetch" crossorigin href="${stad.data || `steden/${STAD}/data/`}world.json">\n`;
+  for (const p of ['main.js', 'spel.js', `steden/${STAD}/${stad.code || 'stad.js'}`]) volg(p); const vooraf = (STAD === 'nieuwegein' ? '' : `<meta name="stad" content="${STAD}">\n`) + `<meta name="steden" content="${STEDEN.join(',')}">\n` + [...delen].map(p => `<link rel="modulepreload" href="${p}">\n`).join('') + `<link rel="preload" as="fetch" crossorigin href="steden/${STAD}/stad.json">\n<link rel="preload" as="fetch" crossorigin href="${stad.data || `steden/${STAD}/data/`}world.json">\n`;
   const metSite = h => h.replace(/<\/head>/i, () => kopregels + vooraf + '</head>').replace(/(<body[^>]*>)/i, (_, b) => b + '\n' + terug);
   await samen([...new Set(spel.map(s => posix.dirname(s.pad)))], d => mkdir(join(UIT, 'spel', d), { recursive: true }));
   await samen(spel, s => writeFile(join(UIT, 'spel', s.pad), s.pad === 'index.html' ? metSite(s.data.toString()) : s.data), 16);
