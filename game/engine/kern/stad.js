@@ -52,6 +52,9 @@ export const stadsbestand = n => {
   return (STAD.data || `steden/${STAD_ID}/data/`) + n;
 };
 
+/** heeft de stad dit extra bestand (stad.json, lagen: 'borden', 'drukte', 'kleurkaarten')? Het spel haalt alleen op wat daar staat */
+export const heeftLaag = n => !!STAD.lagen?.includes(n);
+
 /** in welk vak [x0, x1, z0, z1, …] van lijst L ligt deze plek? */
 export const inGat = (L, x, z) => { for (const g of L) if (x > g[0] && x < g[1] && z > g[2] && z < g[3]) return g; return null; };
 const g = STAD.gaten || {};

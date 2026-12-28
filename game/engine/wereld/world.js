@@ -1,5 +1,5 @@
 // De wereld: grond, water en panden uit de BGT en de 3D Basisvoorziening. Dichtbij in tegels van 250 m die onderweg worden geladen, verderop een lichte stad die altijd staat.
-import { STAD, stadsbestand } from '../kern/stad.js'; import * as T from 'three'; import { G, U, GEB, TX0, TY0, TNX, TNY, inVak, TEGEL, pak, texture, textureArray, patch, zetBasis, TG, tk, dichtBrug, addSeg, wegSeg, grofT, uitpakUrl, taak } from '../kern/core.js'; import { gLay, gSc, tegelUit, verUit, uitpak, vlak16, rij } from './tegel.js'; import { cel, verdeel } from './gevel.js';
+import { STAD, stadsbestand, heeftLaag } from '../kern/stad.js'; import * as T from 'three'; import { G, U, GEB, TX0, TY0, TNX, TNY, inVak, TEGEL, pak, texture, textureArray, patch, zetBasis, TG, tk, GAT, tegelOp, terrain, dichtBrug, addSeg, wegSeg, grofT, uitpakUrl, taak } from '../kern/core.js'; import { gLay, gSc, tegelUit, verUit, uitpak, vlak16, rij } from './tegel.js'; import { cel, verdeel } from './gevel.js';
 const LAY = ['asphalt', 'klinker', 'tegel', 'plein', 'bodem', 'grind', 'ballast', 'gras', 'beton', 'baksteen', 'damwand', 'hout', 'dakpan', 'bitumen'];
 /** seintje bij het laden en opruimen van een tegel */ export const opTegel = [], afTegel = [];
 import { GRONDGAT, PANDGAT } from '../kern/stad.js';
@@ -11,17 +11,17 @@ let scene, groundMat, bldMat, verMat, masker, basis; const bestaat = new Set();
 const woorden = (v, ix, delen) => { const g = new T.BufferGeometry(), b = new T.InterleavedBuffer(v instanceof Uint32Array ? v : new Uint32Array(v), delen.reduce((a, d) => a + d[1], 0)); let o = 0; for (const [n, k] of delen) { const a = new T.InterleavedBufferAttribute(b, k, o); g.setAttribute(n, a); if (n === 'position') g.setAttribute('aP', a); if (n === 'normal') g.setAttribute('aN', a); o += k; } g.setIndex(new T.BufferAttribute(ix, 1)); return g; };
 
 const nevelTex = (r, g, b, a = 255, linear = false) => { const t = new T.DataTexture(new Uint8Array([r, g, b, a]), 1, 1); t.colorSpace = linear ? T.NoColorSpace : T.SRGBColorSpace; t.needsUpdate = true; return t; };
-const optTex = (url, opts, fb) => texture(url, opts).catch(() => fb());
+const optTex = (url, opts, fb) => texture(url, opts).catch(() => fb()); /** de vier kleurkaarten per buurt: alleen als de stad ze heeft (stad.json, lagen: 'kleurkaarten') */ const kleurTex = (n, opts, fb) => heeftLaag('kleurkaarten') ? optTex(stadsbestand(n), opts, fb) : fb();
 export async function buildWorld(sc) {
   scene = sc; const sz = G.mobile ? 512 : 1024;
   const [tA, tN, ortho, gevel, gevelMat, straat, straatMat, B] = await Promise.all([
     textureArray(LAY, sz),
     textureArray(LAY.map(l => l + '_n'), sz, true),
     optTex(stadsbestand('ortho.jpg'), { clamp: true, max: G.mobile ? 2048 : 4096 }, () => nevelTex(98, 114, 82, 255, false)),
-    optTex(stadsbestand('gevelkleur.png'), { clamp: true }, () => nevelTex(0, 0, 0, 0, false)),
-    optTex(stadsbestand('gevelmat.png'), { clamp: true, linear: true }, () => nevelTex(0, 0, 0, 0, true)),
-    optTex(stadsbestand('straatkleur.png'), { clamp: true }, () => nevelTex(0, 0, 0, 0, false)),
-    optTex(stadsbestand('straatmat.png'), { clamp: true, linear: true }, () => nevelTex(0, 0, 0, 0, true)),
+    kleurTex('gevelkleur.png', { clamp: true }, () => nevelTex(0, 0, 0, 0, false)),
+    kleurTex('gevelmat.png', { clamp: true, linear: true }, () => nevelTex(0, 0, 0, 0, true)),
+    kleurTex('straatkleur.png', { clamp: true }, () => nevelTex(0, 0, 0, 0, false)),
+    kleurTex('straatmat.png', { clamp: true, linear: true }, () => nevelTex(0, 0, 0, 0, true)),
     pak('basis'),
   ]);
   basis = B; zetBasis(B.ruw('kaart'), B.getallen('hoogte', GEB.w * GEB.h / 100), B.h.venster ? B.getallen('rand', GEB.w * GEB.h / 625) : null); if (B.h.venster && B.h.venster.some((v, i) => v !== [GEB.x, GEB.z, GEB.w, GEB.h][i])) throw Error('venster van de gegevens past niet bij staat.js'); for (const [x, y] of B.h.tegels) bestaat.add(tk(x, y)); masker = new T.DataTexture(new Uint8Array(TNX * TNY), TNX, TNY, T.RedFormat); masker.unpackAlignment = 1; masker.needsUpdate = true;
@@ -155,14 +155,15 @@ function verreGrond(uni) {
 }
 // ================= WATER
 async function water() {
-  const p = await pak('water'), [o0] = p.deel('water'); const oever = { value: null }; const m = patch(new T.MeshPhysicalMaterial({ color: 0x16242a, roughness: .045, metalness: 0, ior: 1.33, envMapIntensity: 1.15 }), { key: 'water', snow: '0.', envK: '.95', refl: '1.', uniforms: { uOever: oever },
+  const p = await pak('water'), [o0] = p.deel('water'); const oever = { value: null }; const m = patch(new T.MeshPhysicalMaterial({ color: 0x16242a, roughness: .045, metalness: 0, ior: 1.33, envMapIntensity: 1.15 }), { key: 'water', snow: '0.', envK: '.95', refl: '1.', uniforms: { uOever: oever, uMask: { value: masker } },
     // uOever: r = water binnen 8 m (0,5 op de waterlijn, 1 midden op breed water), g = water binnen 24 m (laag = sloot)
-    fHead: /* glsl */`uniform sampler2D uOever; float gRuw,gKroos;
+    fHead: /* glsl */`uniform sampler2D uOever; uniform sampler2D uMask; float gRuw,gKroos;
  vec3 vnd(vec2 p){ vec2 i=floor(p),f=fract(p); vec2 u=f*f*(3.-2.*f),du=6.*f*(1.-f); float a=h21(i),b=h21(i+vec2(1.,0.)),c=h21(i+vec2(0.,1.)),d=h21(i+vec2(1.,1.)); float k=a-b-c+d; return vec3(a+(b-a)*u.x+(c-a)*u.y+k*u.x*u.y, du*(vec2(b-a,c-a)+k*u.yx)); }
  vec2 golf(vec2 p,vec2 r,float L,float snel,float h,float fw){ vec2 s=vec2(-r.y,r.x); vec3 n=vnd(vec2((dot(p,r)-uTime*snel)/L,dot(p,s)/(L*2.1))); return (r*n.y+s*(n.z*.48))*h*smoothstep(L*.8,L*.2,fw); }
  float vlg(vec2 p){ return smoothstep(.32,.72,vn(p*.028-vec2(uTime*.055,uTime*.032))*.65+vn(p*.093-vec2(uTime*.12,uTime*.07))*.35); }
  vec2 kring(vec2 p,float z){ vec2 ic=floor(p),fc=fract(p)-.5; float ph=fract(uTime*1.15+h21(ic+z)); fc-=(h22(ic+z)-.5)*.3; float a=length(fc)-ph*.42; return normalize(fc+vec2(.0001,.0001))*sin(a*55.)*smoothstep(.09,.0,abs(a))*(1.-ph); }`,
-    fColor: /* glsl */`{ vec2 ou=vec2((vW.x-(${gf(GEB.x)}))/${gf(GEB.w)},(vW.z-(${gf(GEB.z)}))/${gf(GEB.h)}); vec4 ov=textureLod(uOever,ou,0.); float diep=clamp((ov.r-.5)*2.,0.,1.); vec3 V=normalize(cameraPosition-vW);
+    fColor: /* glsl */`{ /* boven een tegel die niet binnenkwam (254 in het masker) steekt geen sloot door het effen vlak */ ivec2 tg=ivec2(int(floor((vW.x-(${gf(GEB.x)}))/250.)),int(floor((${gf(GEB.z + GEB.h)}-vW.z)/250.))); if(tg.x>=0&&tg.y>=0&&tg.x<${TNX}&&tg.y<${TNY}){ float mk=texelFetch(uMask,tg,0).r; if(mk>.99&&mk<.998)discard; }
+ vec2 ou=vec2((vW.x-(${gf(GEB.x)}))/${gf(GEB.w)},(vW.z-(${gf(GEB.z)}))/${gf(GEB.h)}); vec4 ov=textureLod(uOever,ou,0.); float diep=clamp((ov.r-.5)*2.,0.,1.); vec3 V=normalize(cameraPosition-vW);
  float mud=fbm(vW.xz*.03); vec3 midden=mix(vec3(.007,.022,.022),vec3(.016,.030,.018),mud); vec3 ondiep=mix(vec3(.052,.056,.026),vec3(.036,.050,.030),mud)*(.8+.4*fbm(vW.xz*.9));
  diffuseColor.rgb=mix(ondiep*(.55+.7*clamp(V.y*1.6,0.,1.)),midden,smoothstep(0.,.62,diep))*(.82+.42*vlg(vW.xz))*(.88+.24*fbm(vW.xz*.11));
  // kroos: vlekken in sloten, tegen de kant aan
@@ -249,9 +250,32 @@ const hoogVliegen = () => G.pl?.mode === 'plane' && G.eye.y > 55;
 export const celDetail = async (t, c, s) => { while (hoogVliegen() && TG.has(t.k)) await new Promise(r => setTimeout(r, 250)); return !TG.has(t.k) ? null : t.via && t.wIdx >= 0 && POOL[t.wIdx] ? (POOL[t.wIdx].dood ? null /* de gevelgegevens zijn met de werker weg */ : vraagOp(t.wIdx, { soort: 'cel', k: t.k, c, s })) : cel(t, c, s); };
 const afst = (ix, iy, x, z) => { const dx = Math.max(ix * TEGEL - x, 0, x - (ix + 1) * TEGEL), dz = Math.max(-(iy + 1) * TEGEL - z, 0, z + iy * TEGEL); return Math.hypot(dx, dz); };
 const mislukt = new Map(); let geladen = false; // tegels die niet binnenkomen: hoe vaak geprobeerd en tot wanneer overslaan
+// ---- een tegel die niet binnenkomt laat geen donker gat met zwevende bomen achter, maar een effen vlak op de hoogte van de buren; alles wat daar van de hele stad al stond gaat zolang weg
+/** iets weghalen boven zo'n vlak: f(x0, x1, z0, z1) haalt het weg en geeft een functie terug die het weer neerzet */ export const opGat = [];
+opGat.push((x0, x1, z0, z1) => { const L = []; for (const s of G.scatters || []) for (const l of s.c.values()) for (const q of l) if (!q.uit && q[0] >= x0 && q[0] < x1 && q[2] >= z0 && q[2] < z1) { q.uit = 1; L.push(q); s.x = 1e9; } return () => { for (const q of L) q.uit = 0; for (const s of G.scatters || []) s.x = 1e9; }; });
+let gatMat;
+/** de grove hoogtekaart zonder uitschieters van sloten en taluds */ const vlakH = (x, z) => { const a = []; for (let i = -40; i <= 40; i += 40) for (let j = -40; j <= 40; j += 40) a.push(grofT(x + i, z + j)); return a.sort((p, q) => p - q)[4]; };
+/** het vlak spannen tussen zijn vier randen: waar een buurtegel ligt diens hoogte (maar geen sloot mee naar binnen), anders de grove kaart */
+function vormGat(g) {
+  const x0 = g.ix * TEGEL, z0 = -(g.iy + 1) * TEGEL, N = 125, E = TEGEL, h = (x, z, bx, bz) => { const m = vlakH(x, z); return tegelOp(bx, bz) ? Math.max(terrain(bx, bz), m - .3) : m; }, n = [], s = [], w = [], o = [];
+  for (let k = 0; k <= N; k++) { const d = k * E / N; n.push(h(x0 + d, z0, x0 + d, z0 - 1)); s.push(h(x0 + d, z0 + E, x0 + d, z0 + E + 1)); w.push(h(x0, z0 + d, x0 - 1, z0 + d)); o.push(h(x0 + E, z0 + d, x0 + E + 1, z0 + d)); }
+  const c00 = n[0] = w[0] = (n[0] + w[0]) / 2, c10 = n[N] = o[0] = (n[N] + o[0]) / 2, c01 = s[0] = w[N] = (s[0] + w[N]) / 2, c11 = s[N] = o[N] = (s[N] + o[N]) / 2;
+  const op = (a, u) => { const i = Math.min(N - 1, u * N | 0), f = u * N - i; return a[i] * (1 - f) + a[i + 1] * f; }, H = (u, v) => op(n, u) * (1 - v) + op(s, u) * v + op(w, v) * (1 - u) + op(o, v) * u - (c00 * (1 - u) * (1 - v) + c10 * u * (1 - v) + c01 * (1 - u) * v + c11 * u * v);
+  const kl = v => Math.min(1, Math.max(0, v)); for (let j = 0; j < 127; j++) for (let i = 0; i < 127; i++) g.hoogte[j * 127 + i] = Math.round(H(kl((i - .5) * 2 / E), kl((j - .5) * 2 / E)) * 100);
+  const P = g.m.geometry.attributes.position; for (let j = 0, q = 0; j <= N; j++) for (let i = 0; i <= N; i++, q++) P.setXYZ(q, x0 + i * E / N, H(i / N, j / N), z0 + j * E / N); P.needsUpdate = true; g.m.geometry.computeVertexNormals(); g.m.geometry.computeBoundingSphere();
+}
+const zetMasker = (ix, iy, v) => { masker.image.data[(iy - TY0) * TNX + ix - TX0] = v; masker.needsUpdate = true; };
+function maakGat(ix, iy) {
+  const k = tk(ix, iy); if (GAT.has(k) || TG.has(k)) return; const N = 125, I = new Uint16Array(N * N * 6); for (let j = 0, q = 0; j < N; j++) for (let i = 0; i < N; i++, q += 6) { const a = j * (N + 1) + i; I.set([a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2], q); }
+  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(new Float32Array((N + 1) ** 2 * 3), 3)); geo.setIndex(new T.BufferAttribute(I, 1));
+  const m = new T.Mesh(geo, gatMat ||= new T.MeshStandardMaterial({ color: 0x77756f, roughness: 1, metalness: 0 })); m.matrixAutoUpdate = false; m.receiveShadow = true; m.layers.enable(1); m.layers.enable(4);
+  const g = { ix, iy, m, hoogte: new Int16Array(127 * 127) }; vormGat(g); scene.add(m); GAT.set(k, g); zetMasker(ix, iy, 254) /* de verre grond en verre stad wijken */; const x0 = ix * TEGEL, z0 = -(iy + 1) * TEGEL; g.terug = opGat.map(f => f(x0, x0 + TEGEL, z0, z0 + TEGEL)); G.schaduwNu = 1;
+}
+function wisGat(k) { const g = GAT.get(k); if (!g) return; GAT.delete(k); scene.remove(g.m); g.m.geometry.dispose(); for (const f of g.terug) f?.(); zetMasker(g.ix, g.iy, 0); }
+/** een buur kwam of ging: de randen van de vlakken ernaast opnieuw */ const buurGat = (ix, iy) => { if (GAT.size) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const g = GAT.get(tk(ix + a, iy + b)); if (g) vormGat(g); } };
 const straks = []; let spreid = false, rust = 0; // spreiden tijdens het spelen: elk beeld hooguit een deel van een tegel naar de videokaart
 function plaats(t) {
-  const k = tk(t.ix, t.iy); if (TG.has(k)) return; geladen = true; t.k = k; t.m = []; TG.set(k, t); dichtBrug(t); const y = g => new T.Sphere(new T.Vector3(0, (g.y0 + g.y1) / 2, 0), Math.hypot(g.r * 1.42, (g.y1 - g.y0) / 2)), mesh = (g, delen, mat) => { const q = woorden(g.v, g.ix, delen); q.boundingSphere = y(g); const m = new T.Mesh(q, mat); m.position.set(t.ox, 0, t.oz); m.updateMatrix(); m.matrixAutoUpdate = false; m.receiveShadow = true; m.layers.enable(1); m.layers.enable(4); scene.add(m); t.m.push(m); return m; };
+  const k = tk(t.ix, t.iy); if (TG.has(k)) return; wisGat(k); geladen = true; t.k = k; t.m = []; TG.set(k, t); dichtBrug(t); buurGat(t.ix, t.iy); const y = g => new T.Sphere(new T.Vector3(0, (g.y0 + g.y1) / 2, 0), Math.hypot(g.r * 1.42, (g.y1 - g.y0) / 2)), mesh = (g, delen, mat) => { const q = woorden(g.v, g.ix, delen); q.boundingSphere = y(g); const m = new T.Mesh(q, mat); m.position.set(t.ox, 0, t.oz); m.updateMatrix(); m.matrixAutoUpdate = false; m.receiveShadow = true; m.layers.enable(1); m.layers.enable(4); scene.add(m); t.m.push(m); return m; };
   if (t.grond) mesh(t.grond, [['position', 2], ['normal', 2]], groundMat); if (t.pand) { const m = mesh(t.pand, [['position', 3], ['normal', 3]], bldMat); m.castShadow = true; if (spreid) { m.visible = false; straks.push(m); } }
   if (t.muur) for (let i = 0; i < t.muur.length; i += 6) addSeg(t.muur.subarray(i, i + 6), k);
   masker.image.data[(t.iy - TY0) * TNX + t.ix - TX0] = 255; masker.needsUpdate = true; for (const f of opTegel) f(t); if (later.length) kijkLater(); if (!spreid || afst(t.ix, t.iy, G.eye.x, G.eye.z) < 200) G.schaduwNu = 1; /* verre tegels wachten op de gewone schaduwbeurt */ t.grond && (t.grond.v = t.grond.ix = null);
@@ -264,7 +288,7 @@ export function straatvlak(t, L) {
   L.forEach((q, i) => { [[q.x0, q.z0], [q.x1, q.z0], [q.x1, q.z1], [q.x0, q.z1]].forEach(([x, z], k) => { const n = i * 4 + k, b = n * 16; S[n * 8] = Math.round((x - t.ox) * 100); S[n * 8 + 1] = Math.round((t.oz - z) * 100); S[n * 8 + 2] = Math.round(q.h * 100); U[b + 6] = gLay[q.c]; U[b + 7] = gSc[q.c] * 20; B[b + 10] = 127; U[b + 11] = q.hoek || 0; U.set(q.kl, b + 12); U[b + 15] = q.c + 64; /* +64: eigen vlak, de gaten in de grond gelden hier niet */ }); const o = i * 4; ix.set([o, o + 2, o + 1, o, o + 3, o + 2], i * 6); y0 = Math.min(y0, q.h); y1 = Math.max(y1, q.h); });
   const g = woorden(v, ix, [['position', 2], ['normal', 2]]); g.boundingSphere = new T.Sphere(new T.Vector3(), 400); const m = new T.Mesh(g, groundMat); m.position.set(t.ox, 0, t.oz); m.updateMatrix(); m.matrixAutoUpdate = false; m.receiveShadow = true; m.layers.enable(1); m.layers.enable(4); scene.add(m); t.m.push(m); return m;
 }
-function ruimOp(t) { for (const m of t.m) { scene.remove(m); m.geometry.dispose(); } wegSeg(t.k); for (const f of afTegel) f(t); TG.delete(t.k); if (t.via && t.wIdx >= 0 && POOL[t.wIdx]) POOL[t.wIdx].w.postMessage({ soort: 'weg', k: t.k }); masker.image.data[(t.iy - TY0) * TNX + t.ix - TX0] = 0; masker.needsUpdate = true; }
+function ruimOp(t) { for (const m of t.m) { scene.remove(m); m.geometry.dispose(); } wegSeg(t.k); for (const f of afTegel) f(t); TG.delete(t.k); if (t.via && t.wIdx >= 0 && POOL[t.wIdx]) POOL[t.wIdx].w.postMessage({ soort: 'weg', k: t.k }); zetMasker(t.ix, t.iy, 0); buurGat(t.ix, t.iy); }
 /** iets neerzetten zodra de grond op die plek en rondom precies bekend is (tegels komen onderweg pas binnen); f mag een generator zijn */
 const later = []; export function bij(x, z, f, r = 40) { const n = new Set(); for (const a of [-r, r]) for (const b of [-r, r]) n.add(tk(Math.floor((x + a) / TEGEL), Math.floor(-(z + b) / TEGEL))); later.push({ n: [...n], f }); kijkLater(); }
 function kijkLater() { for (let i = later.length - 1; i >= 0; i--) { const l = later[i]; if (!l.n.every(k => TG.has(k) || !bestaat.has(k))) continue; later.splice(i, 1); taak((function* () { const g = l.f(); if (g?.next) yield* g; })()); } }
@@ -279,7 +303,7 @@ export function stroom(x, z, nu) {
   const altBonus = lucht ? Math.max(0, Math.min(60, (G.pl.y - 20) * 1.5)) : 0;
   const R = (G.nabij || G.q?.nabij || 330) + altBonus, r = Math.ceil(R / TEGEL), cx = Math.floor(px / TEGEL), cy = Math.floor(-pz / TEGEL), L = [], rx = r + Math.ceil(Math.max(0, lk + 120 - R) / TEGEL); for (let i = -rx; i <= rx; i++) for (let j = -rx; j <= rx; j++) { const ix = cx + i, iy = cy + j, k = tk(ix, iy); if (!bestaat.has(k) || TG.has(k) || bezig.has(k) || mislukt.get(k)?.tot > performance.now()) continue; const d = afst(ix, iy, px, pz); if (d < R) L.push([d, ix, iy, k]); else if (lk && afst(ix, iy, x, z) < 120) L.push([0, ix, iy, k]); } L.sort((a, b) => a[0] - b[0]);
   const maxB = nu ? 14 : lucht ? 4 : (G.desktop || G.qn === 'ultra' ? 8 : 4);
-  for (const [, ix, iy, k] of L) { if (bezig.size >= maxB) break; bezig.add(k); haal(`t/${ix}_${iy}`).then(t => { mislukt.delete(k); klaar.push(t); } /* blijft in bezig tot hij staat, anders wordt hij nog eens gevraagd */, e => { console.warn('tegel', ix, iy, e); const m = mislukt.get(k) || { n: 0, tot: 0 }; mislukt.set(k, m); if (++m.n < 3) setTimeout(() => bezig.delete(k), 1500 * m.n); else { /* opgeven: een gat in de kaart, later nog eens kijken */ m.tot = performance.now() + Math.min(120, 30 * (m.n - 2)) * 1000; bezig.delete(k); } }); }
+  for (const [, ix, iy, k] of L) { if (bezig.size >= maxB) break; bezig.add(k); haal(`t/${ix}_${iy}`).then(t => { mislukt.delete(k); klaar.push(t); } /* blijft in bezig tot hij staat, anders wordt hij nog eens gevraagd */, e => { console.warn('tegel', ix, iy, e); maakGat(ix, iy); const m = mislukt.get(k) || { n: 0, tot: 0 }; mislukt.set(k, m); if (++m.n < 3) setTimeout(() => bezig.delete(k), 1500 * m.n); else { /* opgeven: een gat in de kaart, later nog eens kijken */ m.tot = performance.now() + Math.min(120, 30 * (m.n - 2)) * 1000; bezig.delete(k); } }); }
   if (klaar.length > 1) klaar.sort((a, b) => afst(a.ix, a.iy, x, z) - afst(b.ix, b.iy, x, z));
   // Upload-bytebudget per beeld (altijd minstens 1 tegel)
   const budget = nu ? 1e9 : (G.desktop ? 3.5e6 : 1.5e6); let used = 0, placed = 0;
@@ -293,7 +317,9 @@ export function stroom(x, z, nu) {
   }
   spreid = false;
   // weg mag alleen wat ver van jou én van het punt vooruit ligt, anders wordt een net geladen tegel meteen weer opgeruimd
-  for (const t of TG.values()) if (afst(t.ix, t.iy, x, z) > R + 150 && afst(t.ix, t.iy, px, pz) > R + 150) { ruimOp(t); break; } return L.length + bezig.size;
+  for (const t of TG.values()) if (afst(t.ix, t.iy, x, z) > R + 150 && afst(t.ix, t.iy, px, pz) > R + 150) { ruimOp(t); break; }
+  for (const [k, g] of GAT) if (afst(g.ix, g.iy, x, z) > R + 150 && afst(g.ix, g.iy, px, pz) > R + 150) { wisGat(k); break; }
+  return L.length + bezig.size;
 }
 /** wachten tot alles rond een punt geladen is, maar nooit eindeloos: wat dan ontbreekt komt later. Alleen als er nog nooit een tegel kwam is het een fout */
 export async function stroomKlaar(x, z) { const tot = performance.now() + (geladen ? 20000 : 60000); while (stroom(x, z, true) && performance.now() < tot) await new Promise(r => setTimeout(r, 15)); if (!geladen && mislukt.size) throw new Error('geen enkele tegel kwam binnen'); }

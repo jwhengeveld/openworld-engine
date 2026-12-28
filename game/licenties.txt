@@ -5,9 +5,15 @@ De eigen code van de Openworld Engine valt onder MIT (LICENSE in de repository).
 Wat hieronder staat houdt zijn eigen licentie.
 
 Kaartgegevens (steden/<id>/data)
-- Kadaster en PDOK: BGT, BAG, 3D Basisvoorziening, gemeentegrens. Het Waterschapshuis: AHN.
+- Kadaster en PDOK: BGT (CC0), BAG (CC0), 3D Basisvoorziening (CC BY 4.0), gemeentegrens. AHN: Het Waterschapshuis en Rijkswaterstaat, via PDOK (CC0).
 - Luchtfoto: Beeldmateriaal Nederland via PDOK, CC BY 4.0.
+- Kleur en materiaal per buurt (alleen Nieuwegein: gevelkleur.png, gevelmat.png, straatkleur.png, straatmat.png): gemiddelden per straat, afgeleid uit straatbeelden van Google Street View. De beelden zelf zitten niet in het spel. Voor een eigen stad gebruik je eigen foto's of een vrije bron; zie docs/NIEUWE-STAD.md.
 - (c) OpenStreetMap-bijdragers, ODbL (https://opendatacommons.org/licenses/odbl/), via Overture Maps Foundation.
+- Zaken in een stad die automatisch is gemaakt: Overture Maps Places (Meta, Microsoft en anderen, CDLA Permissive 2.0). Adressen: BAG via Overture Maps (CC0).
+- Verkeersborden (borden.json): Nationaal Dataportaal Wegverkeer (NDW), CC0.
+- Drukte per buurt (drukte.png): (c) CBS, vierkantstatistieken 100 m via PDOK, CC BY 4.0, bewerkt tot een raster van inwoners per hectare.
+- Soorten en kleuren auto's: RDW Open Data, Gekentekende voertuigen, CC0 (landelijke cijfers, in de engine verwerkt).
+- Kunstwerken en monumenten (kunst.json): Wikidata, CC0.
 - Dienstregeling: OVapi en Stichting OpenGeo (open data). Matrixborden en metingen: Nationaal Dataportaal Wegverkeer (NDW, CC0). Weer: Buienradar.nl.
 - Winkels en hun plek: Cityplaza, openingstijden.nl en Overture Maps.
 

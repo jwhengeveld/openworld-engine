@@ -5,7 +5,7 @@ import { setEngineCacheVersion, cacheClearCity, cacheClearEngine, cityPackPut, c
 export const ENGINE_INFO = {
   engine: 'open-city-engine',
   naam: 'Openworld Engine',
-  versie: '2.1.0',
+  versie: '2.2.0',
   apiVersie: 2,
   minStadVersie: 1,
   tegelVersie: 1,

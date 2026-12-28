@@ -1,7 +1,8 @@
 // Straatmeubilair op de echte plekken uit de BGT; hekken, hagen, naamborden en de lantaarn-lichtkaart.
-import { STAD, wijkvak } from '../kern/stad.js'; import * as T from 'three'; import { G, U, patch, Hash, hash2, cls, terrain, ground, plekken, elk, bordNr, addSeg, Veel } from '../kern/core.js'; import { GB, Scatter, propMat, bikeGeo } from '../bouw/geo.js'; import { opTegel, afTegel } from './world.js';
+import { STAD, wijkvak } from '../kern/stad.js'; import * as T from 'three'; import { G, U, patch, Hash, hash2, cls, terrain, ground, plekken, elk, bordNr, addSeg, Veel } from '../kern/core.js'; import { GB, Scatter, propMat, bikeGeo } from '../bouw/geo.js'; import { opTegel, afTegel, opGat } from './world.js';
 export const poles = new Hash(10);
 export async function buildProps(scene, W) {
+  opGat.push((x0, x1, z0, z1) => { const L = []; poles.near((x0 + x1) / 2, (z0 + z1) / 2, 180, o => { if (o.x >= x0 && o.x < x1 && o.z >= z0 && o.z < z1) L.push(o); }); for (const o of L) poles.del(o); return () => { for (const o of L) poles.add(o); }; }); // wie een paal niet ziet, botst er ook niet tegen
   const put = (n, g, o) => new Scatter(scene, g, plekken(n), o), pole = (n, r) => elk(n, (x, y, z) => poles.add({ x, z, y, r }));
   // lantaarns op de echte BGT-plekken, per buurt en wegtype: Nieuwegeins bordeauxrood, woonerf-paddenstoel, antraciet en historische sierlantaarn (Vreeswijk/Jutphaas)
   const mast = (kleur, h = 5.9, u = .75) => { const g = new GB().col(kleur).mat(.46, .35); g.at(0, .55, 0).cyl(.075, .086, 1.1, 10); g.at(0, 1.1 + (h - 1.3) / 2, 0).cyl(.04, .062, h - 1.3, 8); g.bar(0, h - .32, 0, u * .38, h - .05, 0, .028, 6).bar(u * .38, h - .05, 0, u, h, 0, .026, 6); g.col([.14, .15, .16]).mat(.42, .5); g.at(u + .23, h, 0, 0, 0, .04).box(.60, .072, .22); g.col([1, .82, .54]).mat(.3, 0, 1); g.at(u + .25, h - .042, 0, 0, 0, .04).box(.44, .012, .16); return g.build(); };

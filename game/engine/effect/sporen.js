@@ -29,10 +29,11 @@ export function buildSporen(scene) {
     ix[o] = v; ix[o + 1] = v + 2; ix[o + 2] = v + 1;
     ix[o + 3] = v + 1; ix[o + 4] = v + 2; ix[o + 5] = v + 3;
   }
-  posAttr = new T.BufferAttribute(pos, 3).setUsage(T.DynamicDrawUsage);
-  uvAttr = new T.BufferAttribute(uv, 2).setUsage(T.DynamicDrawUsage);
-  colAttr = new T.BufferAttribute(col, 4).setUsage(T.DynamicDrawUsage);
-  timeAttr = new T.BufferAttribute(tijd, 1).setUsage(T.DynamicDrawUsage);
+  /* bewust geen DynamicDrawUsage: daarmee gaan alle vier de rijen elk beeld in hun geheel naar de videokaart, ook zonder sporen. Nu alleen de stukken die veranderen (addUpdateRange) */
+  posAttr = new T.BufferAttribute(pos, 3);
+  uvAttr = new T.BufferAttribute(uv, 2);
+  colAttr = new T.BufferAttribute(col, 4);
+  timeAttr = new T.BufferAttribute(tijd, 1);
   geo.setAttribute('position', posAttr);
   geo.setAttribute('aUv', uvAttr);
   geo.setAttribute('aCol', colAttr);

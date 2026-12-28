@@ -3,7 +3,7 @@
 // volledig los van elkaar geüpdatet en geleegd kunnen worden (geïnspireerd op Dexie.js).
 const DB_NAME = 'nieuwegein-cache'; // de naam blijft zoals hij was: hier staan de race-ghosts van spelers in
 const DB_VER = 3;
-let engineVer = '2.1.0';
+let engineVer = '2.2.0';
 let dbP = null;
 
 export const setEngineCacheVersion = v => { if (v) engineVer = String(v); };
