@@ -21,7 +21,15 @@ Lees voor de opbouw van de engine `docs/ENGINE.md` en voor de spellen `docs/SPEL
 
 ## Live: in de browser
 
-<!-- plaatshouder: de tekst over de live route volgt -->
+Een stad die nog niet bestaat, maakt het spel zelf in de browser. Kies bij de stadskiezer "Een andere plek…" en typ een plaats of adres, of open `?plek=<breedte>,<lengte>`. Extra: `&km=1`, `1.5` of `2` voor de zijde van het gebied (standaard 1,5; op een tablet 1), `&naam=…` voor de naam en `&opnieuw=1` om opnieuw te bouwen.
+
+In Nederland komen de gegevens uit de BGT, de 3D Basisvoorziening, het AHN, de luchtfoto en OpenStreetMap. Daarbuiten uit OpenStreetMap en Terrain Tiles; hoogtes en daken zijn daar vaak geschat. Antwoordt een bron niet, dan gaat de bouw door met wat er wel is.
+
+Het werk gebeurt in een hulpdraad (`game/engine/maak/`), die dezelfde bestanden schrijft als `tools/maak_stad.py`. De stad blijft in de browser bewaard: de tweede keer start hij meteen. De laatste acht plekken blijven staan. Verander je de bouw, verhoog dan `VERSIE` in `game/engine/maak/live.js`; bewaarde plekken worden dan opnieuw gemaakt.
+
+Een live stad heeft geen openbaar vervoer, winkels of eigen plekken. Wil je die wel, gebruik dan het script.
+
+De kaartgegevens van OpenStreetMap komen van gedeelde, gratis servers (Overpass en Nominatim). Voor een site met veel spelers is een eigen server of tussenopslag nodig; de adressen staan bovenin `game/engine/maak/bronnen.js`.
 Een stad die nog niet gemaakt is, wordt bij de speler in de browser opgebouwd uit open data. Er hoeft niets geïnstalleerd of klaargezet te worden. Het resultaat is eenvoudiger dan een stad uit het script. Wat er precies in zit, wordt hier nog beschreven.
 
 ---
