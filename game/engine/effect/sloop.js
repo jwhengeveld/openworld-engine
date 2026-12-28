@@ -22,6 +22,9 @@ export function buildSloop(sc) {
   scene.add(flashLight);
 }
 
+/** een stofwolkje laag over de grond */
+function stofje(x, y, z, n, vx = 0, vz = 0) { for (let i = 0; i < n; i++) puff(1, x + (Math.random() - .5) * .8, y + .15, z + (Math.random() - .5) * .8, vx * .25 + (Math.random() - .5) * 2.6, .25 + Math.random() * .7, vz * .25 + (Math.random() - .5) * 2.6, .3 + Math.random() * .3, 1.2 + Math.random(), [.44, .39, .31], .3, 0, 1.6); }
+
 /** brokstukken van een kapot voorwerp; kind = soort uit knal.js */
 export function fractureBurst(x, y, z, vx = 0, vz = 0, kind = 'metal', count = 9) { const [kleur, maat, plat] = SOORT[kind] || SOORT.metal, vat = kind === 'vat'; scherven(x, y, z, count, { kleur, maat, plat, v: vat ? 8.5 : 5, op: vat ? 7 : 4.6, vx: vx * .35, vz: vz * .35, duur: 9 }); }
 
@@ -197,6 +200,7 @@ export function slaOm(o, vx, vz, carX = o.x, carZ = o.z, doorSpeler = true) {
   } else {
     fractureBurst(o.x, o.y + 1.4, o.z, vx, vz, 'metal', 6);
   }
+  stofje(o.x, o.y, o.z, b.soort === 'lamp' || b.soort === 'verkeerslicht' || b.soort === 'paaltje' ? 8 : 4, vx, vz);
   const vol = clamp(sp / 16, .35, 1);
   if (Math.hypot(o.x - G.pl.x, o.z - G.pl.z) < 90) {
     sfx.sloop?.(b.soort, vol);
@@ -244,6 +248,7 @@ export function updateSloop(dt) {
         it.angV *= .58;
         it.spinY *= .55;
         if (Math.hypot(it.vx, it.vz) > 4) sparks(it.x, minY + .05, it.z, 4);
+        stofje(it.x, gh, it.z, it.zwaar ? 6 : 3, it.vx, it.vz); // de klap op de grond jaagt stof op
       } else {
         it.vy = 0;
         const fr = Math.exp(-dt * 4.5);

@@ -2,16 +2,16 @@
 // Gebruikt tijdvervaging in de shader (60s), zachte randen, ondergrondkleur, sprongonderbreking (>2.4 m)
 // en gerichte addUpdateRange()-uploads zodat ook bij veel auto's het frame-budget laag blijft.
 import * as T from 'three';
-import { G } from '../kern/core.js';
+import { G, U } from '../kern/core.js';
 
-let NS = 1600, mesh = null, posAttr, uvAttr, colAttr, timeAttr, uT;
+let NS = 1600, mesh = null, posAttr, uvAttr, colAttr, timeAttr, uT, uL;
 let head = 0, dirtyStart = -1, dirtyEnd = -1, dirtyWrap = false;
 const last = new Map();
 const MAX_STAP = 2.4;
 const VERVAL = 60; // seconden tot een spoor helemaal vervaagt
 
 export function buildSporen(scene) {
-  NS = G.mobile ? 400 : G.qn === 'laag' ? 800 : 1600;
+  NS = G.mobile ? 500 : G.qn === 'laag' ? 1000 : 2400;
   head = 0;
   dirtyStart = -1;
   dirtyEnd = -1;
@@ -40,6 +40,7 @@ export function buildSporen(scene) {
   geo.setIndex(new T.BufferAttribute(ix, 1));
 
   uT = { value: 0 };
+  uL = { value: 1 }; // hoeveel licht er op de grond valt, anders gloeit een modderspoor in het donker
   const mat = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -47,16 +48,18 @@ export function buildSporen(scene) {
     polygonOffsetFactor: -6,
     polygonOffsetUnits: -6,
     side: T.DoubleSide,
-    uniforms: { uT },
+    uniforms: { uT, uL },
     vertexShader: `
       attribute vec2 aUv;
       attribute vec4 aCol;
       attribute float aT;
       varying float vU;
+      varying float vL;
       varying vec4 vC;
       varying float vT;
       void main() {
         vU = aUv.x;
+        vL = aUv.y;
         vC = aCol;
         vT = aT;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
@@ -64,16 +67,23 @@ export function buildSporen(scene) {
     `,
     fragmentShader: `
       uniform float uT;
+      uniform float uL;
       varying float vU;
+      varying float vL;
       varying vec4 vC;
       varying float vT;
       void main() {
         float age = max(0.0, uT - vT);
         float fade = clamp(1.0 - age / ${VERVAL.toFixed(1)}, 0.0, 1.0);
-        float edge = 1.0 - smoothstep(0.55, 1.0, abs(vU));
-        float a = vC.a * fade * fade * edge;
+        float edge = 1.0 - smoothstep(0.66, 1.0, abs(vU) + (vn(vec2(vL * 9.0, vU * 2.0)) - 0.5) * 0.22);
+        float dik = fwidth(vU);
+        float groef = smoothstep(0.07 + dik, 0.07, abs(abs(vU) - 0.36)) * clamp(1.4 - dik * 3.0, 0.0, 1.0);
+        float korrel = vn(vec2(vU * 13.0, vL * 5.0));
+        float streep = vn(vec2(vU * 7.0, vL * 0.55));
+        float vlek = vn(vec2(vU * 1.3, vL * 1.7));
+        float a = vC.a * fade * fade * edge * (1.0 - groef * 0.3) * (0.62 + 0.3 * vlek + 0.3 * korrel) * (0.78 + 0.44 * streep);
         if (a < 0.01) discard;
-        gl_FragColor = vec4(vC.rgb, a);
+        gl_FragColor = vec4(vC.rgb * uL * (0.8 + 0.4 * korrel), min(a, 0.85));
       }
     `,
   });
@@ -103,30 +113,33 @@ export function spoorWiel(key, x, y, z, sterkte = .6, soort = 'asfalt') {
   const breed = soort === 'zacht' ? .14 : .11;
 
   if (!prev) {
-    last.set(key, { x, y, z, a, r, g, b, t: nu });
+    last.set(key, { x, y, z, a: 0, r, g, b, t: nu, l: 0 }); // het begin loopt zacht in
     return;
   }
   const d = Math.hypot(x - prev.x, z - prev.z);
   if (d < .16) return;
   if (d > MAX_STAP || Math.abs(y - prev.y) > .75) {
     // Sprong of teleportatie: breek het spoor netjes af
-    last.set(key, { x, y, z, a, r, g, b, t: nu });
+    last.set(key, { x, y, z, a: 0, r, g, b, t: nu, l: 0 });
     return;
   }
 
   const nx = -(z - prev.z) / d * breed;
   const nz = (x - prev.x) / d * breed;
+  // het begin van dit stukje neemt de dwarsrichting van het vorige over, zodat er in de bocht geen kieren vallen
+  const sluit = prev.nx !== undefined && prev.nx * nx + prev.nz * nz > 0, px = sluit ? prev.nx : nx, pz = sluit ? prev.nz : nz, l = (prev.l + d) % 1000;
+
   const o = head;
   head = (head + 1) % NS;
 
   posAttr.array.set([
-    prev.x - nx, prev.y, prev.z - nz,
-    prev.x + nx, prev.y, prev.z + nz,
+    prev.x - px, prev.y, prev.z - pz,
+    prev.x + px, prev.y, prev.z + pz,
     x - nx, y, z - nz,
     x + nx, y, z + nz,
   ], o * 12);
 
-  uvAttr.array.set([-1, 0, 1, 0, -1, 1, 1, 1], o * 8);
+  uvAttr.array.set([-1, prev.l, 1, prev.l, -1, prev.l + d, 1, prev.l + d], o * 8);
 
   colAttr.array.set([
     prev.r, prev.g, prev.b, prev.a,
@@ -149,7 +162,7 @@ export function spoorWiel(key, x, y, z, sterkte = .6, soort = 'asfalt') {
     dirtyStart = Math.min(dirtyStart, o);
   }
 
-  last.set(key, { x, y, z, a, r, g, b, t: nu });
+  last.set(key, { x, y, z, a, r, g, b, t: nu, l, nx, nz });
 }
 
 export function wisWiel(key) {
@@ -158,6 +171,7 @@ export function wisWiel(key) {
 
 export function updateSporen(t = G.time) {
   if (uT) uT.value = t;
+  if (uL) uL.value = Math.min(1.1, .12 + (U.uAmb.value.r + U.uAmb.value.g + U.uAmb.value.b) * .3 + (U.uSunCol.value.r + U.uSunCol.value.g) * .12);
   if (!mesh || dirtyStart < 0) return;
   const attrs = [
     [posAttr, 12],

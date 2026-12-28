@@ -138,7 +138,7 @@ function gevels(t) {
   const { ix, v } = t.pand, S = new Int16Array(v), B = new Int8Array(v), U = new Uint8Array(v), g = [], d = [];
   for (let i = 0; i < ix.length; i += 3) { const a = ix[i], b = ix[i + 1], c = ix[i + 2];
     if (B[a * 24 + 11] === 0) { const w = [a, b, c].filter(k => S[k * 12 + 7] < 260); if (w.length !== 2) continue; let [p, q] = w; if (S[p * 12 + 6] > S[q * 12 + 6]) [p, q] = [q, p]; const du = (S[q * 12 + 6] - S[p * 12 + 6]) / 100; if (du < 1) continue; const x0 = S[p * 12] / 100 + t.ox, z0 = t.oz - S[p * 12 + 1] / 100, tx = (S[q * 12] / 100 + t.ox - x0) / du, tz = (t.oz - S[q * 12 + 1] / 100 - z0) / du, u = S[p * 12 + 6] / 100, l = Math.hypot(tx, tz); if (l < .7 || l > 1.3) continue; g.push(x0 - tx * u, S[p * 12 + 2] / 100 - (S[p * 12 + 7] / 100 - 1), z0 - tz * u, tx, tz, B[p * 24 + 8] / 127, -B[p * 24 + 9] / 127, S[p * 12 + 8] / 100, S[p * 12 + 9] / 100, U[p * 24 + 20], U[p * 24 + 21], U[p * 24 + 22], U[p * 24 + 23]); }
-    else { for (const k of [a, b, c]) d.push(S[k * 12] / 100 + t.ox, S[k * 12 + 2] / 100, t.oz - S[k * 12 + 1] / 100); d.push(B[a * 24 + 8] / 127, B[a * 24 + 10] / 127, -B[a * 24 + 9] / 127, B[a * 24 + 11], U[a * 24 + 20], U[a * 24 + 23]); } }
+    else { for (const k of [a, b, c]) d.push(S[k * 12] / 100 + t.ox, S[k * 12 + 2] / 100, t.oz - S[k * 12 + 1] / 100); d.push(B[a * 24 + 8] / 127, B[a * 24 + 10] / 127, -B[a * 24 + 9] / 127, B[a * 24 + 11] > 1 && U[a * 24 + 21] > 27 ? S[a * 12 + 3] & 65535 : -1, U[a * 24 + 20], U[a * 24 + 23]); } }
   t.gevel = new Float32Array(g); t.dak = new Float32Array(d);
 }
 /** alle buffers van een uitgepakte tegel, om zonder kopie door te geven */

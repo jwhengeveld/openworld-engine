@@ -150,7 +150,7 @@
     [-160,-480],
     [280,-320]
   ],
-  "ziekenhuis": {"x":-402.9,"z":248.4,"naam":"het St. Antonius aan de Koekoekslaan","adres":"Koekoekslaan (St. Antonius SEH)"},
+  "ziekenhuis": {"x":-266,"z":190,"dx":-257.5,"dz":196,"naam":"het St. Antonius","adres":"Spoedingang St. Antonius"},
   "brandkranen": [
     [52,18],
     [10,20],

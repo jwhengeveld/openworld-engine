@@ -37,7 +37,13 @@ function materialen(uni) {
  float ca=cos(vAng.x),sa=sin(vAng.x); vec2 q=mat2(ca,sa,-sa,ca)*vec2(p.x,-p.y); vec3 a,n; float r; float veg=0.; gSn=1.;
  if(c==13){ // erf: tuinen, groen of tegels volgens de luchtfoto
    float pc=h21(floor(vW.xz/7.)); float gr=og.g-max(og.r,og.b)*.98+(.5-fbm(vW.xz*.55))*.05; veg=smoothstep(.0,.008,gr); vec3 a2,n2; float r2; lay(pc<.5?2.:5.,q/1.8,a,n,r); vec2 stp=abs(fract(q/vec2(1.,.8))-.5); lay(7.,p/2.6,a2,n2,r2); tint=pc<.35?vec3(.24,.23,.21):pc<.6?vec3(.17,.085,.06):pc<.8?vec3(.30,.27,.21):vec3(.11,.11,.115); if(veg>.5&&pc>.7&&stp.x<.3&&stp.y<.34&&abs(fract(q.y/9.)-.5)<.06)veg=0.; a2*=mix(1.,.80+.2*step(.5,fract(vW.x*.9)),.6); a=mix(a/.23*tint,a2*vec3(.62,.72,.42),veg); n=normalize(mix(n,n2,veg)); r=mix(r,r2,veg); }
- else if(c==10||c==23||c==8||c==0){ lay(c==8?1.:7.,p/2.6,a,n,r); vec3 a2,n2; float r2; lay(7.,p.yx/11.3,a2,n2,r2); float big=fbm(vW.xz*.045); vec3 g=a*(.55+a2.g*2.1); g*=mix(vec3(.62,.70,.40),vec3(.80,.80,.45),smoothstep(.35,.75,big)); vec3 on=tint/max(lum(tint),.02); g*=mix(vec3(1.),clamp(on,vec3(.75),vec3(1.25)),.45); a=c==8?mix(a/.23*tint,g,.5):g; veg=1.; float mud=smoothstep(.70,.80,fbm(vW.xz*.21+9.)); vec3 s,sn; float sr; lay(4.,p/2.,s,sn,sr); a=mix(a,s*.55,mud*.55); }
+ else if(c==10||c==23||c==8||c==0){ lay(c==8?1.:7.,p/2.6,a,n,r); vec3 a2,n2; float r2; lay(7.,p.yx/11.3,a2,n2,r2); float big=fbm(vW.xz*.045); vec3 g=a*(.55+a2.g*2.1); g*=mix(vec3(.62,.70,.40),vec3(.80,.80,.45),smoothstep(.35,.75,big)); vec3 on=tint/max(lum(tint),.02); g*=mix(vec3(1.),clamp(on,vec3(.75),vec3(1.25)),.45); a=c==8?mix(a/.23*tint,g,.5):g; veg=1.; float mud=smoothstep(.70,.80,fbm(vW.xz*.21+9.)); vec3 s,sn; float sr; lay(4.,p/2.,s,sn,sr); a=mix(a,s*.55,mud*.55);
+   // pollen, klaver, dorre plekken en madeliefjes: van dichtbij geen egaal tapijt
+   float nabij=smoothstep(75.,14.,dist), pol=vn(vW.xz*1.7)*.62+vn(vW.xz*4.9)*.38; a*=mix(1.,.56+.9*pol,nabij*.85);
+   float klaver=smoothstep(.62,.72,fbm(vW.xz*.34+17.)); a=mix(a,a*vec3(.62,.90,.72),klaver*.8);
+   float dor=smoothstep(.62,.80,fbm(vW.xz*.13+41.))*(1.-uSpr*.7); a=mix(a,vec3(lum(a))*vec3(1.55,1.30,.62),dor*.55);
+   n.xy+=(vec2(vn(vW.xz*3.3),vn(vW.xz*3.3+19.))-.5)*.9*nabij;
+   float bl=smoothstep(22.,7.,dist)*(1.-uAut)*(1.-uSnow); if(bl>.01){ vec2 bc=floor(vW.xz*6.), bf=fract(vW.xz*6.)-.5-(h22(bc)-.5)*.6; float bh=h21(bc+3.), veld=smoothstep(.55,.72,vn(vW.xz*.23+5.)); float stip=smoothstep(.17,.11,length(bf))*step(1.-.16*veld,bh); a=mix(a,h21(bc+8.)>.78?vec3(.55,.40,.012):vec3(.52,.53,.47),stip*bl*(1.-mud)); } }
  else if(c==11||c==12){ lay(4.,p/2.,a,n,r); vec3 a2,n2; float r2; lay(7.,p/2.6,a2,n2,r2); float m=smoothstep(.42,.62,fbm(vW.xz*.35)); a=mix(a*.62,a2*vec3(.45,.55,.30),m); n=normalize(mix(n,n2,m)); veg=1.; }
  else if(c==26){ lay(0.,p/3.,a,n,r); float wear=smoothstep(.30,.62,vn(vW.xz*7.)*.6+vn(vW.xz*23.)*.4); a=mix(tint*.22,tint*.86,wear*.75+.25); r=.6; n.xy*=.4; }
  else if(c==24){ lay(8.,vec2(p.x+p.y,vW.y)/2.,a,n,r); a=a/.23*tint*.82; float j=dot(vW.xz,vec2(.7071)); a*=1.-.35*smoothstep(.03,.0,abs(fract(j)-.5)*1.); }
@@ -106,14 +112,20 @@ ${(STAD.regenboog || []).map(([x, z, h, b, l]) => { const f = v => v.toFixed(4),
    if(c==1){ // rijbaan: teernaden, reparaties, olie, putdeksels en slijtsporen
     float ps=dist*uPx.y*.62; float cr=abs(vn(p*.55+vec2(fbm(p*.7)*3.))-.5); float cm=smoothstep(.62,.82,fbm(p*.035+3.))*smoothstep(.045,.010,ps); cr=smoothstep(.013+ps*.4,.003,cr); a=mix(a,vec3(.028),cr*cm*.65); r=mix(r,.38,cr*cm);
     vec2 pi=floor(q/vec2(9.,5.)),pf=fract(q/vec2(9.,5.)); if(h21(pi)>.82){ vec2 d=abs(pf-.5)*vec2(9.,5.)-vec2(1.+2.2*h21(pi+3.),.5+1.2*h21(pi+5.)); float e=max(d.x,d.y); a*=mix(1.,mix(.86,.95,h21(pi+8.)),smoothstep(ps,-ps,e)); a=mix(a,vec3(.024),smoothstep(.035+ps,.012,abs(e))*smoothstep(.10,.02,ps)*.32); }
-    float oil=smoothstep(.82,.94,vn(p*.8+40.))*smoothstep(.4,.7,vn(p*4.)); a*=1.-.38*oil; r=mix(r,.44,oil*.6); }
+    float oil=smoothstep(.82,.94,vn(p*.8+40.))*smoothstep(.4,.7,vn(p*4.)); a*=1.-.38*oil; r=mix(r,.44,oil*.6);
+    // korrel van dichtbij (lichte en donkere steentjes), vlekken en ingereden banen
+    float korrel=smoothstep(10.,3.,dist); vec2 kc=floor(vW.xz*48.); float kh=h21(kc); a*=1.+korrel*(step(.92,kh)*.55-step(kh,.09)*.34); r=mix(r,.36,step(.965,kh)*korrel);
+    float vlek=fbm(vW.xz*.42+71.); a*=1.-.17*smoothstep(.54,.72,vlek)+.12*smoothstep(.46,.28,vlek); float baan=vn(vec2(q.x*.035,q.y*1.05)); a*=.90+.20*baan; r=mix(r,r*.86,smoothstep(.55,.85,baan)); }
    if(c==1||c==2||c==5||c==6){ float gs=c==1?17.:11.; vec2 mi=floor(p/gs),mp=(fract(p/gs)-.5)*gs+(h22(mi)-.5)*gs*.5; float md=c==1?length(mp):max(abs(mp.x),abs(mp.y))*1.12,mr=c==1?.33:.26; if(h21(mi+9.)>.45&&md<mr){ float ring=smoothstep(.02,.0,abs(md-mr*.84)); vec2 g=abs(fract(mp*9.)-.5); float dm=step(.28,g.x+g.y*.6); a=mix(vec3(.055,.052,.05),vec3(.11,.105,.10),dm)*(1.-.7*ring); r=.42; n=normalize(vec3((fract(mp*9.)-.5)*(1.-dm)*.7,1.)); if(md>mr*.95)a*=.3; } }
-   if(c==5||c==2||c==7||c==14){ float moss=smoothstep(.65,.84,fbm(vW.xz*.7+5.))*(c==14?.20:.55); a=mix(a,a*vec3(.68,.84,.44),moss*(1.-clamp(lum(a)*2.0,0.,1.))); float gum=smoothstep(.988,.996,vn(vW.xz*5.3)); a*=1.-.25*gum; }
+   if(c==5||c==2||c==7||c==14){ float moss=smoothstep(.65,.84,fbm(vW.xz*.7+5.))*(c==14?.20:.55); a=mix(a,a*vec3(.68,.84,.44),moss*(1.-clamp(lum(a)*2.0,0.,1.))); float gum=smoothstep(.988,.996,vn(vW.xz*5.3)); a*=1.-.25*gum;
+    // ingelopen vuil en ingewaaid zand, en steen voor steen een eigen kleur
+    a*=1.-.24*smoothstep(.54,.76,fbm(vW.xz*.45+13.)); a=mix(a,vec3(lum(a)*1.2)*vec3(1.16,1.0,.74),.5*smoothstep(.60,.80,fbm(vW.xz*.8+29.))); if(c!=14)a*=.88+.24*h21(floor(q/vec2(.21,.105))+31.)*smoothstep(40.,12.,dist)+.12*(1.-smoothstep(40.,12.,dist)); }
    if((c==1||c==2)&&abs(vGN.y)>.9){ // witte drempelmarkering (pianostrepen) op woon- en wijkstraten
     vec2 dc=floor(q/vec2(26.,12.)); float dh=h21(dc+19.3);
     if(dh>.86){ vec2 dp=fract(q/vec2(26.,12.))*vec2(26.,12.)-vec2(13.,6.); float strip=smoothstep(.03,.0,abs(dp.x)-.38)*smoothstep(.02,.0,abs(fract(dp.y/.52)-.5)*.52-.12)*smoothstep(2.4,1.9,abs(dp.y))*smoothstep(75.,18.,dist); float sl=smoothstep(.25,.65,vn(vW.xz*11.)*.6+vn(vW.xz*31.)*.4); a=mix(a,vec3(.56,.55,.52),strip*(.58+.32*sl)); r=mix(r,.55,strip*.6); } }
    // half waterpas: plassen in de laagtes
-   gPud=smoothstep(.56,.72,fbm(vW.xz*.23+4.))*smoothstep(.25,.9,uWet)*step(.9,vGN.y);
+   // voegen en kuiltjes lopen het eerst vol, met een rafelige rand
+   gPud=smoothstep(.56,.70,fbm(vW.xz*.23+4.)+min(length(n.xy),.6)*.11+(vn(vW.xz*6.)-.5)*.035)*smoothstep(.25,.9,uWet)*step(.9,vGN.y);
  }
  if(uAut>.01){ vec2 lp=vW.xz*10.,ic=floor(lp),fc=fract(lp)-.5; float h=h21(ic),dn=uAut*smoothstep(.34,.74,fbm(vW.xz*.16+3.))*(veg>.5?.62:c==1||c==3?.16:.36)*step(.9,vGN.y); float an=h*50.; fc-=(h22(ic)-.5)*.4; fc=mat2(cos(an),sin(an),-sin(an),cos(an))*fc; vec3 lc=mix(vec3(.42,.20,.035),vec3(.24,.10,.035),h22(ic+7.).x); float nr=smoothstep(26.,9.,dist); float lf=step(h,dn)*smoothstep(1.,.75,length(fc*vec2(2.6,4.6))); a=mix(a,lc*(.7+.6*h22(ic).y),mix(dn*.55,lf,nr)); if(veg>.5)a*=vec3(1.06,.98,.85); }
  if(c==1||c==26||c==3||c==22||c==15)gSn=.10+.55*smoothstep(.52,.72,fbm(vW.xz*vec2(.45,.45)+20.)); else if(c==2||c==4||c==6||c==7||c==5||c==14||c==20)gSn=.18+.72*smoothstep(.42,.60,fbm(vW.xz*.5+11.)); if(uSnow>.01&&veg<.5)a*=1.-.3*uSnow;
@@ -121,7 +133,10 @@ ${(STAD.regenboog || []).map(([x, z, h, b, l]) => { const f = v => v.toFixed(4),
  if(gPud>.01&&uWet>.5){ vec2 rp=vW.xz*3.; vec2 ic=floor(rp),fc=fract(rp)-.5; float ph=fract(uTime*1.3+h21(ic)); float d=length(fc-(h22(ic)-.5)*.4); n.xy+=normalize(fc+1e-4)*sin(d*50.-ph*22.)*.10*smoothstep(ph*.5+.05,ph*.5,d)*(1.-ph)*gPud; }
  diffuseColor.rgb=a; gN=normalize(n); gR=clamp(r,.03,1.);
  if(abs(vGN.y)>.5&&(c!=1&&c!=3&&c!=6&&c!=15&&c!=10&&c!=13&&c!=23&&c!=0&&c!=8&&c!=11&&c!=12&&c!=26&&c<27)){ gN.xy=vec2(ca*gN.x-sa*gN.y,sa*gN.x+ca*gN.y); } }`,
-    fRough: 'roughnessFactor=gR;', fNormal: /* glsl */`{ vec3 N=normalize(vGN),Tg,B; if(abs(N.y)<.5){Tg=normalize(vec3(-N.z,0.,N.x));B=vec3(0,1,0);}else{Tg=normalize(vec3(1,0,0)-N*N.x);B=normalize(cross(N,Tg));B=-B;B=-B;} vec3 nw=normalize(Tg*gN.x+(abs(N.y)<.5?B:vec3(0,0,-1))*gN.y+N*gN.z); normal=normalize((viewMatrix*vec4(nw,0.)).xyz); }`, fEmis: 'totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,1.)+uAmb*(gPud*uDek*.22);' });
+    fRough: 'roughnessFactor=gR;', fNormal: /* glsl */`{ vec3 N=normalize(vGN),Tg,B; if(abs(N.y)<.5){Tg=normalize(vec3(-N.z,0.,N.x));B=vec3(0,1,0);}else{Tg=normalize(vec3(1,0,0)-N*N.x);B=normalize(cross(N,Tg));B=-B;B=-B;} vec3 nw=normalize(Tg*gN.x+(abs(N.y)<.5?B:vec3(0,0,-1))*gN.y+N*gN.z); normal=normalize((viewMatrix*vec4(nw,0.)).xyz); }`, // nat wegdek: de lampen staan als uitgerekte strepen in het water (drie hoogten langs de spiegelstraal in de lampkaart)
+    fEmis: /* glsl */`{ totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,1.)+uAmb*(gPud*uDek*.22);
+ if(uNight>.02&&uWet>.2&&vGN.y>.9){ vec3 V=normalize(cameraPosition-vW); vec3 nw=normalize((vec4(normal,0.)*viewMatrix).xyz); vec3 R=reflect(-V,nw); if(R.y>.02){ vec2 h=R.xz/max(R.y,.07); float l=0.; for(int i=0;i<4;i++){ vec2 u=(vW.xz+h*(3.6+float(i)*.9)-uLampR.xy)/uLampR.z+.5; float s=textureLod(uLampMap,clamp(u,.002,.998),0.).r*1.65; l+=s*s*s*s*s*s; }
+   float fr=.03+.97*pow(1.-clamp(V.y,0.,1.),4.); totalEmissiveRadiance+=vec3(1.,.72,.40)*min(l,2.5)*fr*uNight*(gPud*3.+uWet*.55*(1.-gPud))*smoothstep(.2,.8,uWet); } } }` });
   const vh = BITS + 'attribute uvec3 aP; attribute uvec3 aN; varying vec4 vU; flat out vec4 vS; flat out float vK; flat out float vY; varying vec3 vGN; ', vb = 'vec2 q0=s16(aP.x),q1=s16(aP.y); vec4 q2=s8(aP.z); transformed=vec3(q0.x,q1.x,-q0.y)*.01; objectNormal=normalize(vec3(q2.x,q2.z,-q2.y)); vU=vec4(u16(aN.x),u16(aN.y)); vS=u8(aN.z); vK=q2.w; vY=u16(aP.y).y; vGN=objectNormal; ';
   bldMat = G.bldMat = patch(new T.MeshStandardMaterial({ roughness: 1, metalness: 0, side: T.DoubleSide }), { key: 'bld', envK: '(gR<.12?1.:.45)', refl: 'max(gGl,smoothstep(.5,.2,gR)*.8)', uniforms: uni, vHead: vh, vBegin: vb,
     fHead: `varying vec4 vU; flat in vec4 vS; flat in float vK; flat in float vY; varying vec3 vGN; uniform sampler2D uGevel; uniform sampler2D uGevelMat; ${TB} vec3 gEm; vec3 gNw; float gMet,gGl,gSh; ${STIJL}${GEVEL}${DAK}`,
@@ -140,13 +155,48 @@ function verreGrond(uni) {
 }
 // ================= WATER
 async function water() {
-  const p = await pak('water'), [o0] = p.deel('water'); const m = patch(new T.MeshPhysicalMaterial({ color: 0x16242a, roughness: .045, metalness: 0, ior: 1.33, envMapIntensity: 1.15 }), { key: 'water', snow: '0.', envK: '.95', refl: '1.', fHead: /* glsl */`vec2 wg(vec2 p,float s){float e=.06;float a=fbm(p),b=fbm(p+vec2(e,0)),c=fbm(p+vec2(0,e));return vec2(a-b,a-c)/e*s;}`,
-    fColor: 'float mud=fbm(vW.xz*.03); diffuseColor.rgb=mix(vec3(.012,.026,.034),vec3(.024,.038,.032),mud);',
-    fNormal: /* glsl */`{ float d=length(vW-cameraPosition); float t=uTime; vec2 p=vW.xz; vec2 q=wg(p*.55+vec2(t*.16,t*.07),.040)*mix(1.,.25,smoothstep(40.,260.,d))+wg(p*1.7+vec2(-t*.24,t*.29),.028)*smoothstep(90.,15.,d)+wg(p*5.+vec2(t*.5,-t*.4),.014)*smoothstep(35.,6.,d); q*=mix(.35,1.3,uWind); 
- if(uWet>.6){vec2 rp=p*2.2,ic=floor(rp),fc=fract(rp)-.5;float ph=fract(uTime*1.1+h21(ic));float dd=length(fc);q+=normalize(fc+1e-4)*sin(dd*46.-ph*20.)*.13*smoothstep(ph*.5+.04,ph*.5,dd)*(1.-ph);} normal=normalize((viewMatrix*vec4(normalize(vec3(q.x,1.,q.y)),0.)).xyz); }`,
-    fEmis: 'totalEmissiveRadiance+=lampLight(vW,.05)+uAmb*vec3(.075,.10,.095)*uDek;' });
+  const p = await pak('water'), [o0] = p.deel('water'); const oever = { value: null }; const m = patch(new T.MeshPhysicalMaterial({ color: 0x16242a, roughness: .045, metalness: 0, ior: 1.33, envMapIntensity: 1.15 }), { key: 'water', snow: '0.', envK: '.95', refl: '1.', uniforms: { uOever: oever },
+    // uOever: r = water binnen 8 m (0,5 op de waterlijn, 1 midden op breed water), g = water binnen 24 m (laag = sloot)
+    fHead: /* glsl */`uniform sampler2D uOever; float gRuw,gKroos;
+ vec3 vnd(vec2 p){ vec2 i=floor(p),f=fract(p); vec2 u=f*f*(3.-2.*f),du=6.*f*(1.-f); float a=h21(i),b=h21(i+vec2(1.,0.)),c=h21(i+vec2(0.,1.)),d=h21(i+vec2(1.,1.)); float k=a-b-c+d; return vec3(a+(b-a)*u.x+(c-a)*u.y+k*u.x*u.y, du*(vec2(b-a,c-a)+k*u.yx)); }
+ vec2 golf(vec2 p,vec2 r,float L,float snel,float h,float fw){ vec2 s=vec2(-r.y,r.x); vec3 n=vnd(vec2((dot(p,r)-uTime*snel)/L,dot(p,s)/(L*2.1))); return (r*n.y+s*(n.z*.48))*h*smoothstep(L*.8,L*.2,fw); }
+ float vlg(vec2 p){ return smoothstep(.32,.72,vn(p*.028-vec2(uTime*.055,uTime*.032))*.65+vn(p*.093-vec2(uTime*.12,uTime*.07))*.35); }
+ vec2 kring(vec2 p,float z){ vec2 ic=floor(p),fc=fract(p)-.5; float ph=fract(uTime*1.15+h21(ic+z)); fc-=(h22(ic+z)-.5)*.3; float a=length(fc)-ph*.42; return normalize(fc+vec2(.0001,.0001))*sin(a*55.)*smoothstep(.09,.0,abs(a))*(1.-ph); }`,
+    fColor: /* glsl */`{ vec2 ou=vec2((vW.x-(${gf(GEB.x)}))/${gf(GEB.w)},(vW.z-(${gf(GEB.z)}))/${gf(GEB.h)}); vec4 ov=textureLod(uOever,ou,0.); float diep=clamp((ov.r-.5)*2.,0.,1.); vec3 V=normalize(cameraPosition-vW);
+ float mud=fbm(vW.xz*.03); vec3 midden=mix(vec3(.007,.022,.022),vec3(.016,.030,.018),mud); vec3 ondiep=mix(vec3(.052,.056,.026),vec3(.036,.050,.030),mud)*(.8+.4*fbm(vW.xz*.9));
+ diffuseColor.rgb=mix(ondiep*(.55+.7*clamp(V.y*1.6,0.,1.)),midden,smoothstep(0.,.62,diep))*(.82+.42*vlg(vW.xz))*(.88+.24*fbm(vW.xz*.11));
+ // kroos: vlekken in sloten, tegen de kant aan
+ float sloot=smoothstep(.34,.14,ov.g)*(1.-uSnow)*(1.-uAut*.6); gKroos=0.; float fwk=length(fwidth(vW.xz)); if(sloot>.01){ float veld=smoothstep(.54,.72,fbm(vW.xz*.11+31.)+(fbm(vW.xz*1.3)-.5)*.22)*sloot; float blad=mix(smoothstep(.30,.52,vn(vW.xz*17.+vec2(uTime*.03,0.))),.62,smoothstep(.015,.07,fwk)); gKroos=veld*blad; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.125,.018)*(.72+.56*vn(vW.xz*2.7)),gKroos); } }`,
+    fNormal: /* glsl */`{ vec2 p=vW.xz; float fw=1.5*sqrt(length(dFdx(p))*length(dFdy(p))); vec4 ov=textureLod(uOever,vec2((p.x-(${gf(GEB.x)}))/${gf(GEB.w)},(p.y-(${gf(GEB.z)}))/${gf(GEB.h)}),0.); float open=smoothstep(.12,.55,ov.g), luw=mix(.55,1.,smoothstep(.45,.85,ov.r));
+ // windvlagen: velden met meer of minder rimpel die met de wind meeschuiven
+ float vlaag=vlg(p);
+ float kracht=(.45+1.1*uWind)*(.35+1.15*vlaag)*luw;
+ vec2 q=golf(p,vec2(.85,.527),6.5,1.5,.050*open,fw)+golf(p,vec2(.64,.768),2.3,.95,.048,fw)+golf(p,vec2(.985,.17),.95,.62,.038,fw)+golf(p,vec2(.45,.893),.41,.40,.028,fw)+golf(p,vec2(.93,-.37),.17,.24,.018,fw);
+ q*=kracht*(1.-gKroos);
+ if(uWet>.6){ vec2 k=kring(p*2.1,0.)+kring(p*3.3+vec2(.37,.61),7.); q+=k*.17*smoothstep(.6,.8,uWet)*smoothstep(.16,.04,fw)*(1.-gKroos); }
+ gRuw=mix(clamp(.028+smoothstep(.2,2.6,fw)*(.045+.11*vlaag),.028,.2),.55,gKroos);
+ normal=normalize((viewMatrix*vec4(normalize(vec3(-q.x,1.,-q.y)),0.)).xyz); }`, fRough: 'roughnessFactor=gRuw;',
+    // glinstering: losse vonken in de baan van de zon, van ver een zachte streep
+    fEmis: /* glsl */`{ totalEmissiveRadiance+=lampLight(vW,.05)+uAmb*vec3(.075,.10,.095)*uDek;
+ if(uSun.y>0.&&uDek<.6){ vec3 nw=normalize((vec4(normal,0.)*viewMatrix).xyz); vec3 H=normalize(normalize(cameraPosition-vW)+uSun); float fw=length(fwidth(vW.xz)); float sp=pow(max(dot(nw,H),0.),mix(700.,110.,smoothstep(.04,1.6,fw))); if(sp>.002){ float vonk=step(.83,vn(vW.xz*11.+vec2(uTime*2.3,-uTime*1.7)))*7.; totalEmissiveRadiance+=uSunCol*sp*mix(vonk,.55,smoothstep(.02,.12,fw))*(1.-uDek*1.6)*(1.-uNight)*(1.-gKroos)*zonvrij(vW)*.55; } } }` });
   const bl = new Map(); let o = o0; for (const [ix, iy, nv, ni] of p.h.b) { const s = new Int16Array(nv * 3); o = vlak16(p.b, o, nv, 3, s); const I = rij(p.b, o, ni, true); o += ni * 3; const k = Math.floor(ix / 5) * 100 + Math.floor(iy / 5); let b = bl.get(k); if (!b) bl.set(k, b = { P: [], I: [], n: 0 }); const F = new Float32Array(nv * 3), ox = (ix + .5) * TEGEL, oz = -(iy + .5) * TEGEL; for (let i = 0; i < nv; i++) { F[i * 3] = ox + s[i * 3] / 100; F[i * 3 + 1] = s[i * 3 + 2] / 100; F[i * 3 + 2] = oz - s[i * 3 + 1] / 100; } for (let i = 0; i < ni; i++) I[i] += b.n; b.n += nv; b.P.push(F); b.I.push(I); }
   G.waters = []; for (const b of bl.values()) { const P = new Float32Array(b.n * 3), N = new Float32Array(b.n * 3); let q = 0; for (const f of b.P) { P.set(f, q); q += f.length; } for (let i = 1; i < N.length; i += 3) N[i] = 1; const I = new Uint32Array(b.I.reduce((a, x) => a + x.length, 0)); q = 0; for (const f of b.I) { I.set(f, q); q += f.length; } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setIndex(new T.BufferAttribute(I, 1)); g.computeBoundingSphere(); const w = new T.Mesh(g, m); w.receiveShadow = true; w.matrixAutoUpdate = false; w.layers.enable(1); scene.add(w); G.waters.push(w); }
+  oever.value = oeverKaart(G.waters);
+}
+/** kaart van de oevers: het water van boven getekend (zo'n 6 m per beeldpunt) en twee keer vervaagd, zodat de shader weet hoe ver de kant is en hoe breed het water */
+function oeverKaart(wateren) {
+  const t0 = performance.now(), s = Math.max(4, GEB.w / 1024), W = Math.ceil(GEB.w / s), H = Math.ceil(GEB.h / s), fijn = new Uint8Array(4 * W * H), F = 2 * W, fx = F / GEB.w, fz = 2 * H / GEB.h, X = [0, 0, 0], Y = [0, 0, 0];
+  // zelf inkleuren, vier monsters per beeldpunt: een tekendoek doet over zoveel driehoeken vele malen langer
+  for (const w of wateren) { const P = w.geometry.attributes.position.array, I = w.geometry.index.array; for (let i = 0; i < I.length; i += 3) { for (let k = 0; k < 3; k++) { const a = I[i + k] * 3; X[k] = (P[a] - GEB.x) * fx - .5; Y[k] = (P[a + 2] - GEB.z) * fz - .5; }
+    for (let y = Math.max(0, Math.ceil(Math.min(Y[0], Y[1], Y[2]))), y1 = Math.min(2 * H - 1, Math.floor(Math.max(Y[0], Y[1], Y[2]))); y <= y1; y++) { let l = 1e9, r = -1e9; for (let k = 0; k < 3; k++) { const j = k === 2 ? 0 : k + 1, a = Y[k], b = Y[j]; if (a !== b && (y - a) * (y - b) <= 0) { const x = X[k] + (X[j] - X[k]) * (y - a) / (b - a); if (x < l) l = x; if (x > r) r = x; } } for (let x = Math.max(0, Math.ceil(l)), x1 = Math.min(F - 1, Math.floor(r)); x <= x1; x++) fijn[y * F + x] = 1; } } }
+  const bron = new Uint8Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const o = 2 * y * F + 2 * x; bron[y * W + x] = (fijn[o] + fijn[o + 1] + fijn[o + F] + fijn[o + F + 1]) * 63.75; }
+  // vierkant gemiddelde met straal r: eerst langs de rijen, dan omlaag met een lopende som per kolom
+  const vaag = r => { const t = new Float32Array(W * H), u = new Uint8Array(W * H), som = new Float32Array(W), n = 2 * r + 1;
+    for (let y = 0; y < H; y++) { const o = y * W; let q = 0; for (let x = -r; x <= r; x++) q += bron[o + Math.max(0, x)]; for (let x = 0; x < W; x++) { t[o + x] = q / n; q += bron[o + Math.min(W - 1, x + r + 1)] - bron[o + Math.max(0, x - r)]; } }
+    for (let y = -r; y <= r; y++) { const o = Math.max(0, y) * W; for (let x = 0; x < W; x++) som[x] += t[o + x]; }
+    for (let y = 0; y < H; y++) { const o = y * W, erbij = Math.min(H - 1, y + r + 1) * W, eraf = Math.max(0, y - r) * W; for (let x = 0; x < W; x++) { u[o + x] = som[x] / n; som[x] += t[erbij + x] - t[eraf + x]; } } return u; };
+  const a = vaag(Math.max(1, Math.round(8 / s))), b = vaag(Math.round(24 / s)), uit = new Uint8Array(W * H * 2); for (let i = 0; i < W * H; i++) { uit[i * 2] = a[i]; uit[i * 2 + 1] = b[i]; }
+  const tex = new T.DataTexture(uit, W, H, T.RGFormat); tex.unpackAlignment = 1; tex.minFilter = tex.magFilter = T.LinearFilter; tex.needsUpdate = true; G.oeverMs = Math.round(performance.now() - t0); return tex;
 }
 // ================= tegels laden en opruimen (multi-worker pool voor soepele desktop-prestaties)
 const POOL = [], wBusy = []; let poolInit = false, wId = 1; const wacht = new Map(), bezig = new Set(), klaar = [];
@@ -250,10 +300,29 @@ vec4 gevelK(vec4 g){ float li=smoothstep(.19,.30,dot(g.rgb,vec3(.21,.72,.07)))*s
 vec3 brickCol(float h,float y,int s){ // Nieuwegeinse baksteen: jaren 70/80 bruin en rood, daarna geler
  vec3 a=vec3(.205,.105,.070),b=vec3(.265,.125,.080),c=vec3(.150,.090,.068),d=vec3(.330,.245,.155),e=vec3(.115,.085,.075),f=vec3(.40,.34,.26);
  if(s==0)return h<.6?mix(b,vec3(.24,.095,.06),h):c; if(y>2005.)return h<.35?e:h<.55?f:h<.8?vec3(.22,.13,.095):d; if(y>1988.)return h<.4?d:h<.7?b:a; return h<.30?a:h<.52?b:h<.74?c:h<.9?d:e;}`;
-const GEVEL = /* glsl */`vec3 room(vec3 rd,vec2 p,vec2 sz,float id,out float lit){ // kijk een kamer in
+const GEVEL = /* glsl */`float blk(vec2 p,vec2 m,vec2 h){return step(abs(p.x-m.x),h.x)*step(abs(p.y-m.y),h.y);} // vlakje
+vec3 room(vec3 rd,vec2 p,vec2 sz,float id,float det,out float lit,out float lamp){ // kijk een kamer in: vloer, plafond, wanden, en meubels op halve diepte die meeschuiven
  float dp=3.2+2.*h11(id*3.1); vec3 ro=vec3(p,0.); vec3 bx=vec3(sz,dp); vec3 inv=1./(rd+vec3(1e-5)); vec3 t2=max((bx-ro)*inv,(vec3(0.)-ro)*inv); float t=min(min(t2.x,t2.y),t2.z); vec3 h=ro+rd*t;
- vec3 wc=mix(vec3(.62,.58,.52),mix(vec3(.5,.42,.34),vec3(.55,.6,.6),h11(id*7.7)),h11(id*5.3)); vec3 c; if(t==t2.y)c=rd.y<0.?vec3(.28,.20,.13)*(.8+.4*step(.5,fract(h.x*4.))):vec3(.75); else if(t==t2.z){c=wc; vec2 q=h.xy/sz; float pic=step(abs(q.x-.35-.3*h11(id)),.13)*step(abs(q.y-.62),.11); c=mix(c,vec3(.15,.2,.25)*h11(id*9.)*2.,pic); float sofa=step(q.y,.30)*step(abs(q.x-.5),.34); c=mix(c,vec3(h11(id*2.1),h11(id*2.7),h11(id*3.3))*.3+.05,sofa);} else {c=wc*.8;}
- float fall=1.-.55*h.z/dp; lit=step(.58,h11(id*11.3)); return c*fall;}
+ vec3 wc=mix(vec3(.66,.63,.57),mix(vec3(.50,.40,.31),vec3(.46,.55,.55),h11(id*7.7)),h11(id*5.3)); vec3 meub=mix(vec3(.07,.075,.085),vec3(h11(id*2.1),h11(id*2.7),h11(id*3.3))*.30+.04,step(.45,h11(id*8.9)));
+ vec3 c; float ao=1.;
+ if(t==t2.y){ if(rd.y<0.){ c=mix(vec3(.30,.20,.11),vec3(.20,.17,.15),step(.6,h11(id*4.7)))*(.86+.20*h11(floor(h.x*5.)+id)*det); c=mix(c,meub*1.5,blk(vec2(h.x,h.z),vec2(sz.x*.5,dp*.5),vec2(sz.x*.27,dp*.20))*.7); } else c=vec3(.78,.76,.72); ao=mix(.55,1.,smoothstep(0.,.55,min(min(h.x,sz.x-h.x),dp-h.z))); }
+ else if(t==t2.z){ c=wc; float kast=.45+h11(id*6.1)*(sz.x-.9); float soort=h11(id*9.7);
+  if(soort<.38){ float pl=blk(h.xy,vec2(kast,.95),vec2(.48,.95)); vec3 boek=mix(vec3(.10,.07,.05),vec3(h11(floor(h.x*16.)+id),h11(floor(h.x*16.)*3.1+floor(h.y*2.8)),h11(floor(h.x*16.)*5.7+floor(h.y*2.8)))*.34+.05,step(.30,fract(h.y*2.8))*det); c=mix(c,boek,pl); }
+  else if(soort<.66){ c=mix(c,wc*.30,blk(h.xy,vec2(kast,1.02),vec2(.46,1.02))); c=mix(c,vec3(.34,.30,.24),blk(h.xy,vec2(kast,1.0),vec2(.38,.96))); } // binnendeur
+  else { c=mix(c,vec3(.10,.07,.05),blk(h.xy,vec2(kast,1.55),vec2(.44,.33))); c=mix(c,vec3(h11(id*9.),h11(id*2.9),h11(id*4.2))*.45+.08,blk(h.xy,vec2(kast,1.55),vec2(.39,.28))); c=mix(c,meub,blk(h.xy,vec2(kast,.40),vec2(.70,.28))); } // schilderij boven een dressoir
+  ao=mix(.55,1.,smoothstep(0.,.5,min(min(h.x,sz.x-h.x),min(h.y,sz.y-h.y)))); }
+ else { c=wc*.88; float z=h.z/dp; c=mix(c,meub*1.2,blk(vec2(z,h.y),vec2(.62,.55),vec2(.22,.55))*step(.45,h11(id*12.3))); ao=mix(.55,1.,smoothstep(0.,.5,min(min(h.y,sz.y-h.y),dp-h.z))); }
+ c*=ao*(1.-.45*h.z/dp);
+ // meubels op een vlak halverwege de kamer
+ float tm=dp*.42/max(rd.z,.02); if(tm<t){ vec2 m=p+rd.xy*tm; float cx=sz.x*(.34+.32*h11(id*13.1)); float soort=h11(id*15.7);
+  if(soort<.36){ float zit=max(blk(m,vec2(cx,.30),vec2(.88,.19)),blk(m,vec2(cx,.60),vec2(.74,.20))); float arm=blk(m,vec2(abs(m.x-cx),.40),vec2(0.,.0))+blk(vec2(abs(m.x-cx),m.y),vec2(.90,.38),vec2(.11,.27)); c=mix(c,meub*(.75+.25*step(.02,abs(m.x-cx))),min(zit+arm,1.)); c=mix(c,meub*2.2+.03,blk(vec2(abs(m.x-cx),m.y),vec2(.45,.60),vec2(.20,.14))); } // bank met kussens
+  else if(soort<.60){ float tafel=max(blk(m,vec2(cx,.73),vec2(.70,.035)),blk(vec2(abs(m.x-cx),m.y),vec2(.60,.36),vec2(.03,.36))); float stoel=max(blk(vec2(abs(m.x-cx),m.y),vec2(.92,.72),vec2(.035,.34)),blk(vec2(abs(m.x-cx),m.y),vec2(.78,.45),vec2(.17,.03))); c=mix(c,vec3(.13,.075,.040),max(tafel,stoel)); c=mix(c,meub*1.6+.05,step(length((m-vec2(cx,.86))*vec2(1.,1.3)),.12)); } // eettafel
+  else if(soort<.80){ c=mix(c,vec3(.035,.035,.04),max(blk(m,vec2(cx,.75),vec2(.014,.75)),blk(m,vec2(cx,.02),vec2(.17,.02)))); float kap=blk(vec2(abs(m.x-cx)+(m.y-1.62)*.5,m.y),vec2(0.,1.62),vec2(.23,.17)); c=mix(c,vec3(.80,.66,.44),kap); } // staande lamp
+  else if(soort<.90){ float blad=step(length((m-vec2(cx,.90))/vec2(.34,.52))+(vn(m*17.)-.5)*.7*det,1.); c=mix(c,vec3(.045,.11,.035)*(.6+.8*vn(m*23.)),blad); c=mix(c,vec3(.32,.14,.08),blk(m,vec2(cx,.22),vec2(.17,.22))); } // kamerplant
+ }
+ vec3 L=vec3(sz.x*.5,sz.y-.55,dp*.45); vec3 d=(h-L)*vec3(1.,1.15,1.); lamp=.30+1.9/(1.+1.1*dot(d,d));
+ float kap=smoothstep(1.,.55,length((p+rd.xy*(L.z/max(rd.z,.02))-L.xy)/vec2(.17,.10)))*step(L.z/max(rd.z,.02),t); c=mix(c,vec3(.85,.72,.50),kap); lamp=mix(lamp,2.3,kap);
+ lit=step(.58,h11(id*11.3)+.25*(step(.85,h11(id*4.1+floor(uTime/90.+h11(id)*7.)))-.5)*step(.8,h11(id*2.3))); return c;}
 void facade(inout vec3 col){
  vec3 N=normalize(vGN); vec3 V=normalize(cameraPosition-vW); if(dot(N,V)<0.)N=-N; vec3 Up=vec3(0,1,0),Tg=normalize(cross(Up,N)); 
  float u=vU.x/100.,v=vU.y/100.-1.,W=vU.z/100.,H=vU.w/100.; int s=int(vS.x+.5); float fl=vS.y,sd=vS.z,bk=vS.w; float side=mod(fl,4.); bool top=mod(floor(fl/8.),2.)>.5,gable=mod(floor(fl/16.),2.)>.5;
@@ -280,10 +349,11 @@ void facade(inout vec3 col){
  if(gv.a>.05&&(s<=8||s==12)&&!(s==4&&wl<8.5)&&!(top&&H<3.4)){ float gmW=smoothstep(.12,.52,gv.a)*(s==12?.90:wl>8.5&&wl<9.5?.92:.90); wc=mix(wc,clamp(gv.rgb*(.95+.10*hb),vec3(.028),vec3(.88)),gmW); }
  float sc=wl>8.5&&wl<9.5?1.:0.; wuv=sc>.5?vec2(u,v)/bs:wl>10.5?vec2(u,v)/1.2:wl>9.5?vec2(u,v)/1.:vec2(u,v)/2.4; vec3 a,n; float r; lay(wl,vec2(wuv.x,-wuv.y),a,n,r); n.xy*=smoothstep(65.,8.,dist)*.80;
  col=a/.23*wc*(sc>.5?.92:.88); gR=r;
- if(sc>.5){ vec2 bq=vec2(u/.22,v/.0625); bq.x+=.5*mod(floor(bq.y),2.); float near=smoothstep(48.,10.,dist)*smoothstep(.085,.015,px); vec2 bi=floor(bq),bf=fract(bq); float bh=h21(bi+hb*37.); float isLightBrick=smoothstep(.24,.44,lum(wc)); col*=mix(1.,mix(.82+.34*bh,.92+.14*bh,isLightBrick),.68*near+.22); col=mix(col,col*vec3(1.13,.93,.82),step(.82,h21(bi+3.))*.56*near*(1.-isLightBrick*.85)); if(bh>.955)col*=mix(1.,mix(.60,.86,isLightBrick),near); vec2 e=min(bf,1.-bf)*vec2(.22,.0625); float mo=smoothstep(.0040,.0085,min(e.x,e.y)); vec3 mortBase=mix(vec3(.30,.28,.25),vec3(.48,.46,.42),clamp(lum(wc)*2.4,0.,1.)); vec3 mortCol=mix(mortBase,wc*.90,isLightBrick)*(.82+.30*bh*(1.-isLightBrick*.6))*(s==0?.74:1.); col=mix(col,mortCol,(1.-mo)*(.82*near+.18)); vec2 bn=vec2(bf.x<.5?-1.:1.,bf.y<.5?-1.:1.)*(1.-smoothstep(.0055,.0135,min(e.x,e.y)))*vec2(step(e.x,e.y),step(e.y,e.x)); n.xy=n.xy*.76+bn*.30*near; gR=mix(gR,.94,(1.-mo)*near);
+ if(sc>.5){ vec2 bq=vec2(u/.22,v/.0625); bq.x+=.5*mod(floor(bq.y),2.); float near=smoothstep(48.,10.,dist)*smoothstep(.085,.015,px); vec2 bi=floor(bq),bf=fract(bq); float bh=h21(bi+hb*37.); float isLightBrick=smoothstep(.24,.44,lum(wc)); col*=mix(1.,mix(.82+.34*bh,.92+.14*bh,isLightBrick),.68*near+.22); col=mix(col,col*vec3(1.13,.93,.82),step(.82,h21(bi+3.))*.56*near*(1.-isLightBrick*.85)); if(bh>.955)col*=mix(1.,mix(.60,.86,isLightBrick),near); vec2 e=min(bf,1.-bf)*vec2(.22,.0625); float mo=smoothstep(.0040,.0085,min(e.x,e.y)); vec3 mortBase=mix(vec3(.30,.28,.25),vec3(.48,.46,.42),clamp(lum(wc)*2.4,0.,1.)); vec3 mortCol=mix(mortBase,wc*.90,isLightBrick)*(.82+.30*bh*(1.-isLightBrick*.6))*(s==0?.74:1.); col=mix(col,mortCol,(1.-mo)*(.70*near+.13)); col*=1.-.30*(1.-mo)*step(.5,bf.y)*near; /* de steen erboven werpt een randje schaduw in de voeg */ col*=.89+.22*vn(vec2(u*.55,v*.8)+hb*31.); /* partijen steen */ vec2 bn=vec2(bf.x<.5?-1.:1.,bf.y<.5?-1.:1.)*(1.-smoothstep(.0055,.0135,min(e.x,e.y)))*vec2(step(e.x,e.y),step(e.y,e.x)); n.xy=n.xy*.76+bn*.30*near; gR=mix(gR,.94,(1.-mo)*near);
   if(s<=3&&v<.34&&v>=0.){ float tras=smoothstep(.36,.28,v); col=mix(col,col*vec3(.62,.58,.56),tras*.82); gR=mix(gR,.84,tras*.4); } } gMet=wl>9.5&&wl<10.5?.35:0.;
  if(wl<8.5&&s!=10){ vec2 pn=vec2(fract(u/3.6),fract(v/Sfh)); float j=min(min(pn.x,1.-pn.x)*3.6,min(pn.y,1.-pn.y)*Sfh); col*=mix(.55,1.,smoothstep(.008,.02+px,j)); }
  // vervuiling: druip en opspattend vuil
+ if(!top&&W>1.){ float dr=smoothstep(1.3,.05,H-v)*smoothstep(.42,.85,vn(vec2(u*4.5+sd*7.,v*.6))); col*=1.-.24*dr; float alg=smoothstep(.75,.0,v)*smoothstep(.55,.85,fbm(vec2(u*.8+sd*3.,v*2.5))); col=mix(col,col*vec3(.72,.86,.58),alg*.7); }
  col*=.84+.26*fbm(vec2(u*.7+sd,v*.22)); col*=mix(.72,1.,smoothstep(-.1,.9,v+.25*vn(vec2(u*2.,1.)))); if(sc>.5&&vY<1995.){float gr=smoothstep(1.4,0.,v)*fbm(vec2(u*1.3,v*2.)+sd); col=mix(col,vec3(.05,.06,.035),gr*.35);}
  vec3 nt=n;
  // --- raam- en deurindeling (gespiegelde Nederlandse rijtjeshuis-stramienen, kopgevels met ramen & bovenlichten)
@@ -388,7 +458,7 @@ void facade(inout vec3 col){
    if(dl.y>2.52&&dl.y<2.70&&dl.x>-.10&&dl.x<dw+.10&&s<=3){ float rk=fract(dl.x/.062); col=wc*(.76+.28*step(.14,rk)); }
  }
  else if(win){ float ax=px*.8; float inx=smoothstep(-ax,ax,min(q.x,ww-q.x)),iny=smoothstep(-ax,ax,min(q.y,wh-q.y)); float m=inx*iny;
-  if(m>.01){ float rv=(s==10||s==6||s==7)?.05:.11; vec2 g=q+rd.xy/rd.z*rv; vec3 wcCol; float wr=.4; vec3 wn=vec3(0,0,1);
+  if(m>.01){ float rv=(s==10||s==6||s==7)?.05:(s<=3?.135:.11); vec2 g=q+rd.xy/rd.z*rv; vec3 wcCol; float wr=.4; vec3 wn=vec3(0,0,1);
    vec3 zl=vec3(dot(uSun,Tg),dot(uSun,Up),dot(uSun,N)); if(zl.z>.02){ vec2 so=zl.xy/zl.z*rv; float sw=.012+px; float sx=so.x>0.?smoothstep(-sw,sw,ww-g.x-so.x):smoothstep(-sw,sw,g.x+so.x),sy=smoothstep(-sw,sw,wh-g.y-so.y); gSh=mix(1.,sx*sy,m); }
    bool rev=g.x<0.||g.y<0.||g.x>ww||g.y>wh;
    if(rev){ gSh=1.; wcCol=(g.y<0.)?vec3(.33,.32,.30):col*.62; wr=.8; if(g.y>wh)wcCol*=.40; wn=g.y<0.?vec3(0.,.9,.45):g.x<0.?vec3(.9,0.,.45):g.x>ww?vec3(-.9,0.,.45):vec3(0.,-.9,.45); }
@@ -400,18 +470,24 @@ void facade(inout vec3 col){
     else if(ww>1.7){ float mx=hc<.5?ww*.33:ww*.67; mu=abs(g.x-mx); }
     else if(ww>1.05&&hc>.5){ mu=abs(g.x-mm); }
     float ed=min(min(g.x,ww-g.x),min(g.y,wh-g.y)); float fr=1.-smoothstep(fw-ax,fw+ax,min(ed,mu+.028)); float dg=min(ed,mu+.028)-fw; float rub=smoothstep(.011+ax,.004,dg)*step(0.,dg)*(1.-smoothstep(.004,.02,px)); vec2 bv=vec2(0.); if(fr>.5&&ed<fw&&ed>fw-.020&&px<.02){ bv=ed==g.x?vec2(1.,0.):ed==ww-g.x?vec2(-1.,0.):ed==g.y?vec2(0.,1.):vec2(0.,-1.); }
-    float lit; vec2 rs=vec2(max(cw,2.6),2.6); vec3 rm=room(rd,vec2(g.x+(rs.x-ww)*.5,min(g.y+sl,2.5)),rs,cid+.5,lit);
+    float det=smoothstep(.055,.018,px); float lit,lamp; vec2 rs=vec2(max(cw,2.6),2.6); vec3 rm=room(rd,vec2(g.x+(rs.x-ww)*.5,min(g.y+sl,2.5)),rs,cid+.5,det,lit,lamp);
     float cur=h11(cid*1.9); vec3 day=(uAmb*.60+uSunCol*.06)*.36; float drap=0.,vitr=0.;
     if(s<=5){
-      float cwid=cur<.35?.15:cur<.55?.28:.0; drap=min(step(g.x/ww,cwid)+step(1.-cwid,g.x/ww),1.);
+      float cwid=cur<.35?.15:cur<.55?.28:.0; float neem=.72+.55*smoothstep(.0,.7,abs(g.y/wh-.38)); /* opgebonden: in het midden ingesnoerd */ cwid*=neem*(.75+.5*h11(cid*7.3)); drap=min(step(g.x/ww,cwid)+step(1.-cwid,g.x/ww),1.);
       if(cur>.86)drap=step(.48,g.y/wh);
       if(s<=3&&cur>.22&&cur<.72)vitr=1.;
     }
-    vec3 cc=mix(vec3(.62,.60,.55),mix(vec3(.10+.42*h11(cid*3.)),vec3(h11(cid*3.),h11(cid*5.)*.85,h11(cid*6.)*.75)*.45+.08,.38),step(.6,h11(cid*8.)))*(.72+.28*sin(g.x*62.));
-    if(vitr>.5){ vec3 vCol=vec3(.56,.55,.51)*(.86+.14*sin(g.x*48.)); rm=mix(rm,vCol,.68); }
+    vec3 cc=mix(vec3(.62,.60,.55),mix(vec3(.10+.42*h11(cid*3.)),vec3(h11(cid*3.),h11(cid*5.)*.85,h11(cid*6.)*.75)*.45+.08,.38),step(.6,h11(cid*8.)))*(.80+.20*sin(g.x*36.+2.2*sin(g.x*13.+cid))*det); // plooien van ongelijke breedte
+    if(vitr>.5){ vec3 vCol=vec3(.60,.59,.55)*(.90+.10*sin(g.x*31.+2.*sin(g.x*9.+cid*3.))*det); float dicht=.52+.20*h11(cid*5.7); dicht*=1.-.8*step(.7,h11(cid*9.9))*step(abs(g.x/ww-.5),.10+.12*(1.-g.y/wh)); /* soms een kier */ dicht+=.20*step(g.y,.09)*det; rm=mix(rm,vCol,dicht); }
     rm=mix(rm,cc,drap);
     float on=lit*smoothstep(.25,.7,uNight+h11(cid*4.4)*.35-.12); if(s==7&&fi<.5){on=max(on,max(.10,smoothstep(.01,.30,uNight))*.9);rm=mix(rm,rm*1.6,.6);} if(s==11||s==6)on*=.8; vec3 lc=mix(vec3(1.,.70,.40),vec3(1.,.90,.74),h11(cid*6.1));
-    vec3 ins=rm*day+rm*lc*on*(drap>.5?.55:1.15); wcCol=vec3(.012,.020,.028); wr=.032+.015*hc; float pane=floor(cid)+step(ww*.5,g.x)*.37; wn=normalize(vec3((h11(pane*3.7)-.5)*.022+(vn(g*1.3+cid)-.5)*.020+(g.x/ww-.5)*.012,(h11(pane*5.1)-.5)*.018+(vn(g*1.3+cid+31.)-.5)*.020+(g.y/wh-.5)*.012,1.));
+    vec3 ins=rm*day+rm*lc*on*(drap>.5?.55:mix(lamp,1.,vitr*.6));
+    ins+=vec3(.10,.17,.30)*(.55+.45*vn(vec2(uTime*3.1,cid)))*step(.91,h11(cid*12.7))*(1.-on)*(1.-drap*.8)*smoothstep(.45,.9,uNight); // blauw licht van een televisie
+    if(s<=3&&det>.0){ vec2 vp=g+rd.xy/rd.z*.12-vec2(0.,fw); float vk=floor(vp.x/.55); float vr=h11(vk*7.3+cid*13.1); if(vr>(fi<.5?.50:.74)&&vp.y>-.02&&vp.y<.55){ // planten en vazen in de vensterbank
+        float vx=(vk+.30+.40*h11(vr*31.))*.55, hg=.07+.12*h11(vr*17.); float pot=blk(vp,vec2(vx,.06),vec2(.055+.03*h11(vr*3.),.06)); float blad=step(length((vp-vec2(vx,.12+hg))/vec2(.12,hg+.025))+(vn(vp*34.+cid)-.5)*1.5,1.)*step(vr,.88); float vaas=step(.88,vr)*step(length((vp-vec2(vx,.20))/vec2(.085,.13)),1.);
+        float doe=min(pot+blad+vaas,1.)*det; vec3 pk=vr<.66?vec3(.36,.345,.32):vr<.82?vec3(.24,.085,.042):vec3(.045,.05,.055); pk*=.75+.35*smoothstep(-.06,.05,vp.x-vx); pk=mix(pk,vec3(.022,.066,.018)*(.35+1.5*vn(vp*47.)),blad*(1.-pot)); ins=mix(ins,pk*(day*2.1+lc*on*.10),doe); } }
+    ins*=1.-.42*smoothstep(.085,.0,wh-g.y-fw)*det; ins*=1.-.22*smoothstep(.05,.0,dg)*det; // het glas ligt terug in het kozijn: schaduwrand
+    wcCol=vec3(.012,.020,.028); wr=.032+.015*hc; float pane=floor(cid)+step(ww*.5,g.x)*.37; wn=normalize(vec3((h11(pane*3.7)-.5)*.022+(vn(g*1.3+cid)-.5)*.020+(g.x/ww-.5)*.012,(h11(pane*5.1)-.5)*.018+(vn(g*1.3+cid+31.)-.5)*.020+(g.y/wh-.5)*.012,1.));
     float lam=(s==6||s==11||s==5||(s<=3&&cur>=.72&&cur<=.86))&&h11(cid*2.3)<.65?step(wh*(s<=3?.22:1.-h11(cid*9.1)*.85),g.y):0.;
     if(lam>.5){ float lf=fract(g.y/.048); vec3 lCol=s<=3?vec3(.54,.53,.50):vec3(.60,.59,.56); ins=mix(ins,lCol*(.50+.55*lf)*day*2.2*(1.-.45*smoothstep(.02,.0,abs(g.x-ww*.5))),.88); vitr=1.; }
     if(s==10){ // Stadshuis: gezeefdrukt driehoekspatroon in blauw en grijs op het buitenglas
@@ -443,14 +519,15 @@ vec3 dk(float c){ return pow(vec3(floor(c/2048.)/31.,floor(mod(c,2048.)/32.)/63.
 void roof(inout vec3 col){ vec3 p=dk(vY); float u=vU.x/100.,v=vU.y/100.,W=vU.z/100.,H=vU.w/100.,hel=vS.y/3.,hb=h11(vS.w*1.37+.3),hs=h11(vS.z*2.31+.7); vec3 N=normalize(vGN); if(N.y<0.)N=-N; float dist=length(vW-uCam)+uIso*22.; vec3 a,n; float r; int s=int(vS.x+.5); float gl=lum(p);
  if(vK>1.5&&!(s>5&&hel<24.)&&hel>9.){ // dakpannen, rijen evenwijdig aan de goot
   vec2 h=normalize(vec2(N.x,N.z)+1e-5); vec3 Tg=vec3(-h.y,0.,h.x),D=normalize(cross(N,Tg)); if(D.y>0.)D=-D; vec2 q=vec2(u,-v); lay(12.,q/vec2(1.2,1.36),a,n,r); float pan=smoothstep(140.,20.,dist); float wm=p.r/max(p.b,.01); vec4 gmr=texture2D(uGevelMat,${inVak('vW.xz')}); vec3 tc=panKleur(wm); tc=mix(tc,p*.62,.18); float ti=h21(floor(q/vec2(.30,.34))); col=tc*(lum(a)/.21)*(.80+.40*ti*pan);
-  col*=mix(1.,.55,smoothstep(.80,.92,h21(floor(q/vec2(.30,.34))+7.))*.7*pan); col*=.86+.24*fbm(vec2(u*1.3+hs*40.,v*.35)); float moss=smoothstep(.55,.80,fbm(vW.xz*.6+vS.w))*smoothstep(.3,-.9,N.z); col=mix(col,vec3(.075,.095,.035)*(.6+lum(a)*2.),moss*.55); gR=r; float rd=H-v; // nokvorst en onderste rij
-  if(rd<.17&&hel>14.){ float k=(rd-.08)/.09; n=vec3(0.,k*.8,.7); col=tc*(.85+.3*h11(floor(u/.33)))*mix(.45,1.,smoothstep(.0,.02,abs(fract(u/.33)-.5)*.33)); gR=.7; } if(v<.06){col*=.55;} n.xy*=pan; gNw=normalize(Tg*n.x-D*n.y+N*n.z); }
+  col*=mix(1.,.55,smoothstep(.80,.92,h21(floor(q/vec2(.30,.34))+7.))*.7*pan); float fijn=smoothstep(.075,.022,max(fwidth(u),fwidth(v))); float rij=fract(q.y/.34),kol=fract(q.x/.30); col*=1.-.42*fijn*smoothstep(.22,.0,rij); col*=1.+.16*fijn*smoothstep(.72,.98,rij); col*=1.+.13*fijn*sin(kol*6.283); /* golfpannen: schaduw onder elke rij, licht op de bol */ col*=.86+.24*fbm(vec2(u*1.3+hs*40.,v*.35)); float moss=smoothstep(.55,.80,fbm(vW.xz*.6+vS.w))*smoothstep(.3,-.9,N.z); col=mix(col,vec3(.075,.095,.035)*(.6+lum(a)*2.),moss*.55); gR=r; float rd=H-v; // nokvorst en onderste rij
+  if(rd<.17&&hel>14.){ float k=(rd-.08)/.09; n=vec3(0.,k*.8,.7); col=tc*(.85+.3*h11(floor(u/.33)))*mix(.45,1.,smoothstep(.0,.02,abs(fract(u/.33)-.5)*.33)); gR=.7; } if(v<.06){col*=.55;} n.xy*=pan; n.x+=.34*fijn*cos(kol*6.283); gNw=normalize(Tg*n.x-D*n.y+N*n.z); }
  else if(vK>1.5||(s==8&&hb<.45)){ // stalen dak met felsnaden
   float z=fract(u/.50)-.5; col=mix(vec3(.30,.31,.32),p*.9,.55)*(.85+.25*fbm(vec2(u*.4,v*.15)+hs*30.)); float nd=smoothstep(.055,.02,abs(z))*smoothstep(90.,15.,dist); col*=1.-.35*nd; n=vec3(sign(z)*nd*.7,0.,1.); gR=.42; gMet=.55; vec2 h=normalize(vec2(N.x,N.z)+vec2(1e-4,0.)); vec3 Tg=vec3(-h.y,0.,h.x); gNw=normalize(N+Tg*n.x); }
  else { float e=min(min(u,W-u),min(v,H-v)); bool veg=hb>.93||(p.g>max(p.r,p.b)*1.06&&gl<.3); vec2 uw=vec2(u,v);
   if(veg&&e>.45){ lay(7.,vW.xz/2.2,a,n,r); col=mix(a*vec3(.9,.95,.45),vec3(.24,.075,.045)*(a.g*5.),smoothstep(.45,.62,fbm(vW.xz*.4+hb*9.))); }
   else if((hb<.30&&gl>.08)||veg){ lay(5.,uw/1.6,a,n,r); col=a*mix(vec3(1.),p/max(gl,.02),.35)*mix(.45,.85,smoothstep(.06,.35,gl))*(.8+.4*fbm(uw*.3+hs*20.)); }
   else { lay(13.,uw/2.,a,n,r); col=mix(vec3(.045),vec3(.22,.215,.205),smoothstep(.10,.50,gl))*mix(vec3(1.),p/max(gl,.02),.25)*(lum(a)/.2); float bn=fract(u)-.5; col*=1.-.35*smoothstep(.03,.0,abs(bn))*smoothstep(120.,30.,dist); col*=.90+.20*h21(vec2(floor(u+.5),floor(v/6.+hs*3.))); }
+  vec2 lap=floor(uw/vec2(2.7,1.6)+hb*9.); col*=1.-.16*step(.90,h21(lap))+.10*step(h21(lap+5.),.06); col*=mix(.76,1.,smoothstep(.12,1.1,e+.5*vn(uw*1.7))); /* reparatielappen en vuil langs de rand */
   float pud=smoothstep(.62,.74,fbm(vW.xz*.16+hb*20.)); col*=1.-.32*pud; col*=.86+.24*fbm(uw*.12+hs*9.); r=mix(r,.22,pud*max(uWet,.25)); n.xy*=.8*(1.-pud*uWet); if(e<.14&&W>3.&&H>3.){ col=hs<.5?vec3(.42,.42,.41):vec3(.07,.07,.075); r=.45; n=vec3(0.,0.,1.); } else if(e<.42&&W>3.&&H>3.){ col*=.72; } gNw=normalize(vec3(n.x,1.,-n.y)); gR=r; }
  col*=mix(1.,.68,uWet); gR=mix(gR,gR*.5,uWet); }
 `;
