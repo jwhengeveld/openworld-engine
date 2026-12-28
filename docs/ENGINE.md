@@ -83,7 +83,7 @@ De engine vraagt de stad nooit iets bij naam. De stad (of een spel) meldt zich a
    ```
    export STAD=<id>
    python3 tools/fetch_raster.py; python3 tools/fetch_bgt.py; python3 tools/fetch_overture.py; python3 tools/fetch_3dtiles.py
-   python3 tools/terrain.py; python3 tools/ground.py; python3 tools/buildings.py; python3 tools/objects.py; python3 tools/tegels.py; python3 tools/hemel.py
+   python3 tools/terrain.py; python3 tools/ground.py; python3 tools/buildings.py; python3 tools/objects.py; python3 tools/tegels.py; python3 tools/dichtmuren.py; python3 tools/hemel.py
    ```
    `tools/maak_stad.py build <id>` toont deze stappen en voert ze met `--draai` na elkaar uit.
 3. `python3 tools/spelplekken.py` kiest circuits, kartbanen, vliegringen, sterren en een ziekenhuis op het wegennet. Wat je zelf al hebt ingevuld blijft staan.

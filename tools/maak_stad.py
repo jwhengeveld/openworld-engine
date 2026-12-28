@@ -108,7 +108,7 @@ def cmd_init(args):
     print(f'Stad "{sid}" aangemaakt in {sdir}')
 
 
-STAPPEN = ('fetch_raster.py', 'fetch_bgt.py', 'fetch_overture.py', 'fetch_3dtiles.py', 'terrain.py', 'ground.py', 'buildings.py', 'objects.py', 'tegels.py', 'hemel.py', 'spelplekken.py')
+STAPPEN = ('fetch_raster.py', 'fetch_bgt.py', 'fetch_overture.py', 'fetch_3dtiles.py', 'terrain.py', 'ground.py', 'buildings.py', 'objects.py', 'tegels.py', 'dichtmuren.py', 'hemel.py', 'spelplekken.py')
 
 
 def cmd_build(args):
