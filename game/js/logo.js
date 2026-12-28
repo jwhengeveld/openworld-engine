@@ -1,7 +1,7 @@
 // Echte logo's: een scherp vel (tex/logos.webp) en per logo de omtrek, voor losse letters met dikte, lichtbakken, uithangborden en raamstickers.
-import * as T from 'three'; import { G, U, bin, json, texture, patch } from './core.js';
+import * as T from 'three'; import { G, U, bin, json, texture, patch } from './core.js'; import { EIGENPAND, inGat } from './gaten.js';
 let L = null, vel = null, mat = null; const vormen = new Map(), M = [1, 1]; export let WK = null; export const logoVel = () => vel;
-export async function laadLogos() { const [w, b, t] = await Promise.all([json('winkels'), bin('logos'), texture('tex/logos.webp', { clamp: true, max: G.mobile || G.qn === 'laag' ? 2048 : 4096, aniso: 8 })]); WK = w; const q = JSON.parse(new TextDecoder().decode(b)); L = q.logos; [M[0], M[1]] = q.maat; vel = t; }
+export async function laadLogos() { const [w, b, t] = await Promise.all([json('winkels'), bin('logos'), texture('tex/logos.webp', { clamp: true, max: G.mobile || G.qn === 'laag' ? 2048 : 4096, aniso: 8 })]); WK = w; w.puien = w.puien.filter(p => !inGat(EIGENPAND, (p[3] + p[5]) / 2, (p[4] + p[6]) / 2)); /* nagebouwde panden hebben hun eigen pui */ const q = JSON.parse(new TextDecoder().decode(b)); L = q.logos; [M[0], M[1]] = q.maat; vel = t; }
 export const heeftLogo = id => !!L?.[id]; /** breedte gedeeld door hoogte */ export const ratio = id => { const r = L[id].r; return r[2] / r[3]; };
 /** plek op het vel: [u0, v0, u1, v1] */ export const plek = id => { const r = L[id].r; return [r[0] / M[0], r[1] / M[1], (r[0] + r[2]) / M[0], (r[1] + r[3]) / M[1]]; };
 /** de overheersende kleur van een logo (lineair) */ export const inkt = id => new T.Color('#' + L[id].k).toArray();
