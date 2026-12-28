@@ -1,0 +1,16 @@
+/* de la met keuzes en de toetsenhulp bij het karten (de gewone regels van het spel verbergen alles onder #hud) */
+body.kartrit #hud>#keuze:not([hidden]),body.kartkies #hud>#keuze:not([hidden]){display:block!important}
+/* de meters links horen niet door de open la heen te staan */
+body:has(#keuze:not([hidden])) #kart-hud .kh:nth-child(odd) :is(.vak,.ding,.plek,.munt){visibility:hidden}
+.touch #hud>#help#help{display:none!important}
+/* naam van het voorwerp naast het vak, en de waarschuwing als er iets aankomt */
+.kh .ding{left:calc(142px*var(--u));top:calc(46px*var(--u));opacity:0;transition:opacity .25s;max-width:46%}
+.kh .ding.aan{opacity:1}
+.kh .ding b{display:block;font-size:calc(28px*var(--u));font-weight:900}
+.kh .ding span{display:block;margin-top:5px;font-size:calc(19px*var(--u));font-weight:700}
+.kh .gevaar{display:none;left:50%;bottom:calc(62px*var(--u));transform:translateX(-50%);align-items:center;gap:9px;padding:6px 16px 4px 10px;background:#c9191e;border-radius:6px;font-size:calc(22px*var(--u));font-weight:900;text-shadow:none;white-space:nowrap}
+.kh .gevaar.aan{display:flex}
+.kh .gevaar i{width:calc(42px*var(--u));height:calc(42px*var(--u));display:block}
+.kh .gevaar svg{width:100%;height:100%;display:block}
+.twee .kh .ding span,.vier .kh .ding span{display:none}
+#kart-kies .kop{display:flex;justify-content:flex-end;gap:34px;margin:0 0 2px;font-size:14px;opacity:.75}
