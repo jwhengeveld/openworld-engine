@@ -15,7 +15,7 @@ import { ui } from './ui.js';
 import { sfx } from './audio.js';
 import { puff, sparks, splash } from './fx.js';
 import { resetPolitie } from './politie.js';
-import { fractureBurst } from './sloop.js';
+import { fractureBurst } from './sloop.js'; import { repareer } from './botsen.js';
 import { setWeather, setSeason } from './sky.js';
 import { zetLive } from './live.js';
 
@@ -105,9 +105,9 @@ export function autoHerstel() {
   pl.y = ground(q.x, q.z, q.y + 1).h + .15;
   pl.vx = pl.vz = pl.v = 0;
   pl.car.x = pl.x; pl.car.y = pl.y; pl.car.z = pl.z; pl.car.h = pl.h;
-  pl.car.pitch = pl.car.roll = 0;
+  pl.car.pitch = pl.car.roll = 0; repareer(pl.car);
   cars.move(pl.car);
-  ui.toast('Auto rechtgezet op de rijbaan');
+  ui.toast('Auto gemaakt en rechtgezet op de rijbaan');
   return true;
 }
 

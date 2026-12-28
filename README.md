@@ -54,6 +54,7 @@ Naar beste inzicht ingevuld: gevels en ramen, wat er op borden staat, auto's, me
 - Winkels en hun plek: winkellijst en plattegrond van [Cityplaza](https://www.cityplaza.nl/nl/winkels), [openingstijden.nl](https://www.openingstijden.nl/Nieuwegein/) en Overture Maps.
 - Logo's: Wikimedia Commons (publiek domein, behalve Jumbo, Sports Direct en Xenos: CC BY-SA 4.0, Bruna en Pearle: CC BY-SA 3.0, Bram Ladage: CC BY 4.0), Simple Icons (CC0) en de websites van de winkels.
 - Trambediening, rijgedrag en railgeluid: bewerkt naar [ratikka](https://github.com/emiliarepo/ratikka) van Emilia (emiliarepo).
+- Vliegen, botsingen en ontploffingen: naar tailfin, OpenSkyFlight, slop-singapore, Leonida, Midnight Grid en slop-newyork (MIT), zie `game/licenties.txt`.
 - three.js, meshoptimizer (MIT), lettertypen Overpass, Caveat Brush en Sofia Sans Extra Condensed (SIL OFL); letters op puien uit lettertypen van Google Fonts (SIL OFL en Apache 2.0).
 - Methode: de skill [Pocket City](https://april-zhu.com/pocketcity) van April Zhu (PolyForm Noncommercial). Er zit geen code uit de skill in het spel.
 
