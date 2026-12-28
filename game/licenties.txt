@@ -380,3 +380,75 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+------------------------------------------
+
+palermo-drive (arcade voertuigfysica, drift-begrenzer en drift-volgcamera)
+https://github.com/EBonura/palermo-drive
+
+MIT License — code aangepast in game/engine/speler/rijden.js en player.js.
+
+------------------------------------------
+
+ocean-drive (multi-voertuig bandensporen in ringbuffer met tijdvervaging)
+https://github.com/StarKnightt/ocean-drive
+
+MIT License — code aangepast in game/engine/effect/sporen.js.
+
+------------------------------------------
+
+OpenStreetDrive (Fiala-bandenmodel, gewichtsverplaatsing en wrijvingscirkel)
+https://github.com/BrendanH18/OpenStreetDrive
+
+MIT License — code aangepast in game/engine/speler/rijden.js.
+
+------------------------------------------
+
+drive-thru-mnl / Kenney / IceMaan / Rgsdev (CC0 3D-automodellen & vormdefinities)
+https://github.com/ajs0905/drive-thru-mnl
+
+CC0 1.0 Universal (Public Domain Dedication)
+Modellen: game/data/bibliotheek/auto/{hot-hatch,compact-coupe,supercar}.glb
+Vormdefinities: game/data/bibliotheek/kenney-shapes.json
+
+------------------------------------------
+
+slop-toronto / Kenney (CC0 roeibootmodel)
+https://github.com/johnfewell/slop-toronto
+
+CC0 1.0 Universal (Public Domain Dedication)
+Model: game/data/bibliotheek/boot-roei.glb
+
+------------------------------------------
+
+opengeoworld (CC0/MIT gevels, normals, props en offline detect-gpu tabellen)
+https://github.com/perezjoan/opengeoworld
+
+CC0 1.0 (gevels, gegenereerd met Qwen-Image-Edit-2511) & MIT License (code, normals, props, detect-gpu).
+Bestanden: game/tex/bibliotheek/{gevels,normals}/, game/data/bibliotheek/{props,detect-gpu}/
+
+------------------------------------------
+
+web-engine (MIT kleur-LUT's warm & bleach)
+https://github.com/BrandeisPatrick/web-engine
+
+MIT License — bestanden: game/tex/bibliotheek/luts/{warm,bleach}.cube
+
+------------------------------------------
+
+three-sails (MIT waternormals)
+https://github.com/QusaiAlbonni/three-sails
+
+MIT License — bestand: game/tex/bibliotheek/waternormals.jpg
+
+------------------------------------------
+
+slop-sanfrancisco, leonida, tailfin & OpenSkyFlight (MIT vlieg-, weer- en audio-inspiratie)
+https://github.com/unable12/slop-sanfrancisco
+https://github.com/bridge-mind/leonida
+https://github.com/felixpy/tailfin
+https://github.com/jeanjerome/OpenSkyFlight
+
+MIT License — ideeën en wiskunde toegepast in sky.js (hoogtenevel), audio.js en vliegtuig.js.
+(Geen vliegtuigmodellen of audio-opnames overgenomen.)

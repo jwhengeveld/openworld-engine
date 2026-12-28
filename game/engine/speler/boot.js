@@ -6,6 +6,7 @@ import { input } from '../kern/input.js';
 import { sfx } from '../geluid/audio.js';
 import { ui } from '../kern/melding.js';
 import { splash } from '../effect/fx.js';
+import { laadModel } from '../bouw/bibliotheek.js';
 
 const isWater = g => !g.deck && g.c === CLS.water;
 const golf = (x, z, t, w) => {
@@ -124,6 +125,15 @@ function buildMesh(scene) {
   grp.add(rood, groen);
 
   scene.add(grp);
+  // optionele CC0 roeiboot-variant uit de asset-bibliotheek (vervangt niets tot hij geladen is)
+  laadModel('boot-roei').then(m => {
+    m.name = 'roei-glb';
+    m.scale.setScalar(1.65);
+    m.rotation.y = Math.PI / 2;
+    m.visible = false;
+    grp.add(m);
+    bootState.roeiModel = m;
+  }).catch(() => {});
 }
 
 export function initBoot(scene) {

@@ -30,3 +30,51 @@ def parse_vmax(maxspeed, wegklasse=2):
         return round(val / 3.6, 2)
     except ValueError:
         return STANDAARD_VMAX.get(wegklasse, 13.9)
+
+
+def laad_wkd_snelheden(pad):
+    """Laad een Rijkswaterstaat WKD-snelheden JSON/GeoJSON naar {wegvak_id: vmax_ms}."""
+    import json
+    from pathlib import Path
+    p = Path(pad)
+    if not p.exists():
+        return {}
+    try:
+        data = json.loads(p.read_text(encoding='utf-8'))
+    except Exception:
+        return {}
+    out = {}
+    for feat in data.get('features', []):
+        props = feat.get('properties') or {}
+        wid = props.get('wvk_id') or props.get('id')
+        kmh = props.get('max_snelheid') or props.get('vmax')
+        if wid is not None and kmh:
+            try:
+                out[str(wid)] = round(float(kmh) / 3.6, 2)
+            except (TypeError, ValueError):
+                pass
+    return out
+
+
+def parse_afslagverboden(osm_json):
+    """Haal OSM turn-restriction relaties (from, via, to, type) uit een Overpass JSON-object."""
+    if not osm_json or 'elements' not in osm_json:
+        return []
+    out = []
+    for el in osm_json['elements']:
+        if el.get('type') != 'relation':
+            continue
+        tags = el.get('tags') or {}
+        if tags.get('type') != 'restriction':
+            continue
+        restr = tags.get('restriction') or tags.get('restriction:motorcar')
+        if not restr:
+            continue
+        rec = {'id': el.get('id'), 'type': restr, 'from': None, 'via': None, 'to': None}
+        for m in el.get('members', []):
+            role = m.get('role')
+            if role in ('from', 'via', 'to'):
+                rec[role] = (m.get('type'), m.get('ref'))
+        if rec['from'] and rec['via'] and rec['to']:
+            out.append(rec)
+    return out

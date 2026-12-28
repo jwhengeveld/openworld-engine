@@ -29,6 +29,11 @@ Het spel bestaat uit drie strikte lagen. Een laag mag alleen naar beneden kijken
 - **Verrekijker (`B` te voet)**: 4×–12× zoom met muiswiel, kompas, raycast-afstand en herkenning van `STAD.plekken`.
 - **Helikopter (`heli` in Vliegen)**: VTOL-fysica met echt stilhangen (hover), klimmen/dalen en overal landen.
 - **Sloep & Zeilboot (`E` bij water)**: golf-drijfvermogen, rompsleep, roer, motorstand én zeilstand (`Spatie`) met schijnbare wind en helling.
+- **Rijden Pro (`speler/rijden.js`)**: arcade `stapRijden` (begrensde grip, drift-modus, spin-begrenzer, `pivot` voor grote voertuigen), realistisch `stapRealistisch` (Fiala-bandenmodel, gewichtsverplaatsing, wrijvingscirkel), veer-demper ophanging (`veerCarrosserie`, `landKlop`) en slipstream.
+- **Bandensporen & windstrepen (`effect/sporen.js`, `fx.js`)**: multi-voertuig ringbuffer met tijdvervaging (60 s), zachte randen, ondergrondkleur, sprongonderbreking en 72 instanced windstrepen bij hoge snelheid/nitro/slipstream.
+- **Ruimtelijke audio & hoogtenevel (`geluid/akoestiek.js`, `audio.js`, `beeld/sky.js`)**: afstand/pan/delay/gebouw-occlusie (`rayWalls`), `VoicePool(12)`, 2-traps master compressor + limiter, helikopterrotor- en 4-laags jetsynthese, `sfx.knetter`, `sfx.optrekken`, hoogte-integraalnevel (`H = 340 m`) en lage grondmist.
+- **Politie, lucht & opslag (`politie.js`, `vliegtuig.js`, `drone.js`, `kern/bewaar.js`)**: `hetePlek` (90 s / 55 m na ontsnapping), spijkermatten met 3,2 m ontsnappingsgat bij 5 sterren, `OPTREKKEN!`-waarschuwing, 4-foto collage export en versiebeheerde per-stad opslag.
+- **Universele MIT/CC0 asset-bibliotheek (`bouw/glb.js`, `bouw/bibliotheek.js`)**: pure-JS GLB 2.0-lader zonder externe decoders, 14 CC0-gevels, 3 normals, 5 props, 3 auto's, roeiboot, 2 LUT's, `waternormals.jpg` en offline `detect-gpu` tabellen.
 - **Stadskiezer & wijk-chips**: wissel op het startscherm of in Instellingen tussen steden (`?stad=<id>` of `?stadUrl=<pack.json>`), en spring via de kaart direct naar een wijk of landmark.
 
 ## Een stad (`game/steden/<id>/`)
@@ -60,8 +65,10 @@ Modulaire bronadapters staan in `tools/bronnen/`:
 - `bag_jaar.py` — bouwjaar- en gevelkleurpaletten
 - `spitsen.py` — toren- en spitsdetectie
 - `bomen.py` — gemeentelijke bomenkaarten (GeoJSON)
-- `snelheid.py` — snelheidslimiet-normalisatie
-- `osm.py` — wereldwijde Overpass OSM-adapter buiten Nederland
+- `snelheid.py` — snelheidslimiet-normalisatie, WKD-snelheden & OSM-afslagverboden
+- `osm.py` — wereldwijde Overpass OSM-adapter + `osm_wegvlakken` polygoonbuffers
+- `borden_ndw.py` — NDW Verkeersborden API v5 client + RVV-mapping
+- `omgeving.py` — AWS Terrarium hoogtetegel-URL's & RGB-decoder
 
 ## 5 platformen & losse stadsupdates (`tools/compileer.mjs`)
 

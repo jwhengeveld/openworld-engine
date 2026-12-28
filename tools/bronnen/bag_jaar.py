@@ -13,11 +13,24 @@ PERIODES = [
 ]
 
 
-def bouwjaar_stijl(jaar):
-    """Geef (stijlnaam, gevel_rgb, dak_rgb) op basis van het BAG-bouwjaar."""
+PLACEHOLDER_JAREN = {1005, 1905}
+
+
+def schoon_bouwjaar(jaar):
+    """Filter bekende BAG-plaatsaanduidingen (1005, 1905) en ongeldige bouwjaren (<1200 of >2035)."""
     try:
         j = int(jaar)
     except (TypeError, ValueError):
+        return None
+    if j in PLACEHOLDER_JAREN or j < 1200 or j > 2035:
+        return None
+    return j
+
+
+def bouwjaar_stijl(jaar):
+    """Geef (stijlnaam, gevel_rgb, dak_rgb) op basis van het BAG-bouwjaar."""
+    j = schoon_bouwjaar(jaar)
+    if j is None:
         return 'modern', (.62, .52, .44), (.26, .27, .29)
     for grens, naam, gevel, dak in PERIODES:
         if j <= grens:

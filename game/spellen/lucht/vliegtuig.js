@@ -116,7 +116,7 @@ export function planeStep(dt) {
     planeState.alt = Math.max(0, Math.round(plane.y - u.onder - Math.max(0, gh)));
     planeState.speedKmh = Math.round(Math.abs(plane.speed) * 3.6);
     planeState.headingDeg = Math.round(((90 - plane.h / GR) % 360 + 360) % 360);
-    G.vlucht = { v: planeState.speedKmh, hoogte: planeState.alt, koers: planeState.headingDeg, rol: plane.roll, neus: plane.pitch, gas: plane.gas, soort: planeState.type, boost, overtrek: false, top: t.turbo * 3.6, richt: null };
+    G.vlucht = { v: planeState.speedKmh, hoogte: planeState.alt, koers: planeState.headingDeg, rol: plane.roll, neus: plane.pitch, gas: plane.gas, soort: planeState.type, boost, overtrek: false, optrekken: false, vy: plane.vy, top: t.turbo * 3.6, richt: null };
     Object.assign(pl, { x: plane.x, y: plane.y, z: plane.z, h: plane.h, v: plane.speed, vx: co * plane.speed, vz: si * plane.speed });
     grp.visible = true; grp.position.set(plane.x, plane.y, plane.z); grp.rotation.set(plane.roll, plane.h, plane.pitch, 'YZX'); grp.updateMatrixWorld(true);
     toeren += dt * (plane.grond ? 18 : 42 + Math.abs(plane.speed) * .3 + Math.abs(I.gas) * 14);
@@ -145,7 +145,9 @@ export function planeStep(dt) {
   const u = tuig.userData, gh = ground(plane.x, plane.z, plane.y + 3).h, laagste = gh + u.onder;
   if (plane.y <= laagste) { if (!G_) { if (plane.vy < -7.5 || Math.abs(plane.roll) > .5 || plane.pitch < -.32) return crash('Te hard neergekomen. Trek de neus op tijd op'); plane.grond = true; sfx.landing?.(clamp(-plane.vy / 7, .3, 1)); G.shake?.(.35); sparks(plane.x, gh + .1, plane.z, 6); if (plane.speed > 12) ui.toast('Geland. Gas dicht om te stoppen, gas open en neus omhoog om weer op te stijgen', 'land'); } plane.y = laagste; neus.hoek = Math.max(0, neus.hoek); } else if (G_ && plane.y > laagste + .5) plane.grond = false; else if (G_ && plane.pitch < .03) plane.y = lerp(plane.y, laagste, 1 - Math.exp(-dt * 12));
   if (rayWalls(ox, oy, oz, plane.x + co * 2.4, plane.y, plane.z + si * 2.4) < 1) return crash('Dat was een gebouw. Je krijgt een nieuw toestel');
-  planeState.alt = Math.max(0, Math.round(plane.y - u.onder - Math.max(0, gh))); planeState.speedKmh = Math.round(plane.speed * 3.6); planeState.headingDeg = Math.round(((90 - plane.h / GR) % 360 + 360) % 360); G.vlucht = { v: plane.speed * 3.6, hoogte: planeState.alt, koers: planeState.headingDeg, rol: plane.roll, neus: plane.pitch, gas: plane.gas, soort: planeState.type, boost, overtrek: planeState.overtrek, top: t.turbo * 3.6 * 1.1, richt: muis.aan ? [muis.h, muis.p] : null };
+  const optrekken = !G_ && planeState.alt < 38 && plane.vy < -6;
+  if (optrekken) sfx.optrekken?.();
+  planeState.alt = Math.max(0, Math.round(plane.y - u.onder - Math.max(0, gh))); planeState.speedKmh = Math.round(plane.speed * 3.6); planeState.headingDeg = Math.round(((90 - plane.h / GR) % 360 + 360) % 360); G.vlucht = { v: plane.speed * 3.6, hoogte: planeState.alt, koers: planeState.headingDeg, rol: plane.roll, neus: plane.pitch, gas: plane.gas, soort: planeState.type, boost, overtrek: planeState.overtrek, optrekken, vy: plane.vy, top: t.turbo * 3.6 * 1.1, richt: muis.aan ? [muis.h, muis.p] : null };
   Object.assign(pl, { x: plane.x, y: plane.y, z: plane.z, h: plane.h, v: plane.speed, vx: co * plane.speed, vz: si * plane.speed });
   grp.visible = true; grp.position.set(plane.x, plane.y, plane.z); grp.rotation.set(plane.roll, plane.h, plane.pitch, 'YZX'); grp.updateMatrixWorld(true);
   toeren += dt * (G_ && plane.gas < .05 ? 14 : 31 + plane.speed * .2); if (u.ruit) u.ruit.visible = !pl.fp; u.meters?.(!!pl.fp, G.vlucht); beweeg(tuig, { rol: clamp(I.x + (dr === null ? 0 : (dr - plane.roll) * 1.5), -1, 1), neus: clamp(I.neus * inv + (dn === null ? 0 : (dn - plane.pitch) * 2), -1, 1), gas: plane.gas, boost, toeren, t: G.time });
