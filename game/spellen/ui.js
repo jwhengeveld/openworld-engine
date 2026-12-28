@@ -81,14 +81,14 @@ const LP = new Vector3(); let LB; function labels(cam) { // plaatsnamen als vlag
 const roofAt = (x, z) => { if (!tegelOp(x, z)) return null; let y = ground(x, z, 1e9).h + 6; muren(x, z, 14, s => { y = Math.max(y, s[5]); }); return y + 1; };
 /** alleen de kern: wat je in dit spel met deze auto of te voet echt nodig hebt. De volledige lijst staat in het menu bij Besturing */ const helpRegels = () => { const M = G.gameMode, m = pl.mode, voet = M === 'politie' && G.dienstFase?.() === 'voet', keus = t => G.keuzes?.().length ? [[t, 'I']] : [];
   if (G.kartActive) return [['Driften', 'Spatie'], ['Voorwerp gebruiken', 'F'], ['Achteromkijken', 'C']];
-  if (m === 'walk') return voet ? [['Rennen', 'Shift'], ['Aanhouden', 'E'], ['Stroomstootwapen', 'F']] : G.combatAan?.() ? [['Schieten en richten', 'Muisknoppen'], ['Herladen', 'R'], ['Ander wapen', '4 – 0'], ['Rennen', 'Shift']] : [['Lopen', '← ↑ ↓ →'], ['Rennen', 'Shift'], ['Instappen, winkel in', 'E'], ['Man of vrouw', 'Y']];
+  if (m === 'walk') return voet ? [['Rennen', 'Shift'], ['Stroomstootwapen', 'F']] : G.combatAan?.() ? [['Schieten en richten', 'Muisknoppen'], ['Herladen', 'R'], ['Ander wapen', '4 – 0'], ['Rennen', 'Shift']] : [['Lopen', '← ↑ ↓ →'], ['Rennen', 'Shift'], ['Instappen, winkel in', 'E'], ['Man of vrouw', 'Y']];
   if (m === 'plane') return [['Sturen', '← ↑ ↓ → of Muis'], ['Meer of minder gas', 'W S'], ['Extra snel', 'Shift'], ['Rook', 'Spatie'], ['Cockpit', 'V'], ['Ander toestel', 'I']];
   if (m === 'drone') return [['Foto maken', 'F'], ['Vliegen', '← ↑ ↓ →'], ['Omhoog en omlaag', 'Spatie C'], ['Sneller', 'Shift'], ['Zoomen', 'Muiswiel'], M === 'drone' ? ['Album en licht', 'I'] : ['Drone weg', 'P']];
   if (m === 'tram') return pl.tram?.drv ? [['Rijden en remmen', '↑ ↓'], ['Deuren', 'E'], ['Bel', 'H'], ['Noodrem', 'Spatie'], ['Andere lijn', 'I']] : [['Zitten, uitstappen', 'E'], ['Van buiten kijken', 'V']];
   if (m === 'bike') return [['Harder trappen', 'Shift'], ['Bel', 'H'], ['Afstappen', 'E']];
   if (m !== 'car') return null;
   if (G.busDienst) return [['Deuren', 'E'], ['Halterem', 'Z'], ['Omroepen', 'R'], ['Claxon', 'H'], ['Andere lijn', 'I']];
-  if (M === 'politie') return G.dienstFase?.() === 'voet' ? [['Uitstappen, erachteraan', 'E'], ['Sirene', 'H']] : [['Sirene', 'H'], ['Spijkermat', 'X'], ['Aanhouden', 'E'], ['Nitro', 'Shift']];
+  if (M === 'politie') return G.dienstFase?.() === 'voet' ? [['Uitstappen, erachteraan', 'E'], ['Sirene', 'H']] : [['Sirene', 'H'], ['Spijkermat', 'X'], ['Nitro', 'Shift']];
   if (M === 'brandweer') return [['Sirene', 'H'], ['Blussen, vasthouden', 'F'], ['Nitro', 'Shift']];
   if (M === 'ambulance') return [['Sirene', 'H'], ['Nitro', 'Shift']];
   if (M === 'race' || M === 'sloop') return [['Nitro', 'Shift'], ['Driften', 'Spatie'], [M === 'race' ? 'Terug op de baan' : 'Auto rechtzetten', 'K'], ...keus(M === 'race' ? 'Andere baan' : 'Opnieuw')];

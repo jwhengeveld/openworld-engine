@@ -94,7 +94,7 @@ export function fireTaser() {
   sparks(cr.x, cr.y + 1.0, cr.z, 18);
   sfx.piep?.();
   say(cr, 'AU! MIJN BEEN!', 2.2);
-  ui.toast('Raak. Loop ernaartoe en druk op E om aan te houden', 'taser');
+  ui.toast('Raak. Ren ernaartoe, dichtbij houd je hem aan', 'taser');
   return true;
 }
 
@@ -189,7 +189,7 @@ function bailOutCrook() {
   s.R = null; s.v = 0; s.vx = 0; s.vz = 0;
   puff(0, s.x, s.y + 1.1, s.z, 0, 1.2, 0, 0.9, 1.4, [0.32, 0.32, 0.34], 0.72);
   say(dienstState.crook, 'NOOIT! IK GEEF ME NIET OVER!', 4.2);
-  ui.toast(`${dienstState.suspectName} vlucht te voet. Kom dichtbij en druk op E om aan te houden`, 'bail');
+  ui.toast(`${dienstState.suspectName} vlucht te voet. Stap uit en ren erachteraan`, 'bail');
   sfx.alarm?.();
 }
 
