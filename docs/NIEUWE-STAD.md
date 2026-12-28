@@ -1,15 +1,28 @@
 # Een nieuwe stad inladen
 
-Er zijn twee routes. Ze sluiten op elkaar aan: je begint altijd met de eerste.
+Er zijn drie manieren om aan een stad te komen.
 
-| Route | Wat je doet | Wat je krijgt | Voorbeeld |
+| | **Live** | **Script** | **Volledig** |
 |---|---|---|---|
-| **1. Direct** | één commando, geen handwerk | een speelbare stad, helemaal uit open data | `game/steden/ijsselstein/` |
-| **2. Volledig** | daarna laag voor laag met de hand aanvullen | een stad die klopt tot en met de winkels, de tram en het winkelcentrum vanbinnen | `game/steden/nieuwegein/` |
+| Wanneer | de stad bestaat nog niet en de speler wil er nu heen | de maker zet een stad in het spel | een stad die moet kloppen tot in detail |
+| Wie doet wat | de browser van de speler bouwt de stad op | de maker draait één commando | een mens die de stad kent, samen met een taalmodel-agent |
+| Wat je krijgt | een eenvoudige stad om meteen in rond te gaan | een speelbare stad uit open data, met de meeste spellen | herkenbare plekken, nagelopen winkels, openbaar vervoer, eigen spelplekken, namen en sfeer |
+| Hoe lang | bedoeld om binnen een minuut te spelen | enkele minuten voor 2 × 2 km (gemeten, zie Route 1) | dagen tot weken (schatting, niet gemeten) |
+| Nodig | alleen de browser en internet | Python 3, Node, internet, een paar GB schijfruimte | wat bij Script staat, Chrome of Chromium, tijd van de maker, liefst eigen foto's |
+| Voorbeeld | | `game/steden/ijsselstein/` | `game/steden/nieuwegein/` |
 
-De directe route werkt nu alleen voor Nederland, omdat ze bouwt op de BGT, het AHN en de 3D Basisvoorziening.
+- **Live:** zie "Live: in de browser".
+- **Script:** zie "Route 1. Direct: één commando".
+- **Volledig:** begin met Script en volg daarna `docs/STAD-UITWERKEN.md`, met de opdracht uit `docs/STAD-AGENT.md`. "Naslag" hieronder zegt wat er allemaal in een stad kan.
+
+Script en Volledig werken nu alleen voor Nederland, omdat ze bouwen op de BGT, het AHN en de 3D Basisvoorziening.
 
 Lees voor de opbouw van de engine `docs/ENGINE.md` en voor de spellen `docs/SPELLEN.md`.
+
+## Live: in de browser
+
+<!-- plaatshouder: de tekst over de live route volgt -->
+Een stad die nog niet gemaakt is, wordt bij de speler in de browser opgebouwd uit open data. Er hoeft niets geïnstalleerd of klaargezet te worden. Het resultaat is eenvoudiger dan een stad uit het script. Wat er precies in zit, wordt hier nog beschreven.
 
 ---
 
@@ -24,12 +37,13 @@ node tools/serve.mjs
 Open daarna `http://localhost:8080/?stad=ijsselstein`.
 
 - `--plek` is het midden: breedte en lengte, of een plaatsnaam of adres (`--plek "Neude Utrecht"`). Bij een naam zoekt het script een plein of kerkstraat in die plaats. Kijk naar de regel `Gevonden: …` en geef coördinaten als dat niet de plek is die je bedoelt.
+- `--venster x,z,breedte,hoogte` kiest een eigen rechthoek in plaats van een vierkant (meters vanaf de oorsprong, z = zuid, stappen van 250).
 - `--km` is de zijde van het vierkant. Het script maakt er hele tegels van 250 m van. Standaard 2; getest tot 2.
 - Het id is de naam van de map en van het adres: kleine letters, cijfers en streepjes.
 
 ### Wat het commando doet
 
-Negentien stappen, in deze volgorde. Wat klaar is wordt de volgende keer overgeslagen.
+Tweeëntwintig stappen, in deze volgorde. Wat klaar is wordt de volgende keer overgeslagen.
 
 | Stap | Doet | Bron |
 |---|---|---|
@@ -39,6 +53,7 @@ Negentien stappen, in deze volgorde. Wat klaar is wordt de volgende keer overges
 | drukte * | inwoners per hectare | CBS |
 | automix * | soorten en kleuren auto's (landelijk) | RDW |
 | kunst * | beelden en monumenten | Wikidata |
+| ov * | spoorlijnen, perrons, overwegen, haltes en de dienstregeling | OpenStreetMap, OVapi |
 | overture | wegen, adressen, zaken | Overture Maps (OpenStreetMap, BAG) |
 | gebouwen, uitpakken | gebouwmodellen | 3D Basisvoorziening |
 | terrein | maaiveld, waterpeil, bruggen, tunnels | |
@@ -47,6 +62,8 @@ Negentien stappen, in deze volgorde. Wat klaar is wordt de volgende keer overges
 | grond | straten, stoepen, groen, belijning | |
 | openen | winkels openknippen | |
 | dingen | bomen, meubilair, hekken, wegennet, vaarroutes | |
+| spoor * | trams en treinen op hun spoor, perrons en overwegen | |
+| regeling * | dienstregeling, en de buslijnen over de weg | OVapi |
 | tegels | alles in tegels van 250 m | |
 | muren | open gevels dichtzetten | |
 | hemel | licht en schaduw | |
@@ -95,7 +112,7 @@ Gezien in IJsselstein:
 
 ### Wat je niet krijgt
 
-- Rijdend openbaar vervoer. De rails liggen er, maar het spel Tram en bus staat niet in het menu.
+- Zeker openbaar vervoer. Of Tram en bus in het menu staat, hangt af van de stappen `ov`, `spoor` en `regeling`; die mogen mislukken. De dienstregeling is een bestand van ongeveer 230 MB voor heel Nederland.
 - De fotodrone, telefoonmissies, markt, schepen, stallingen, wijknamen en titelbeelden.
 - Een nagelopen winkellijst. Namen en plekken komen uit Overture en kunnen verouderd zijn. Een filter op naam laat weg wat niet in een spel voor kinderen hoort; dat filter is niet waterdicht. **Loop `data/winkels.json` na voordat je de stad openbaar maakt.**
 - Winkelcentra vanbinnen, kleur en materiaal per buurt, een gemeentegrens.
@@ -123,9 +140,9 @@ Loop daarna de controlelijst onderaan dit document langs.
 
 ---
 
-## Route 2. Volledig: laag voor laag
+## Naslag: wat er in een volledige stad kan
 
-Zo is Nieuwegein gemaakt. Elke laag voegt iets toe; na elke laag is de stad speelbaar. Doe ze van boven naar beneden.
+De volgorde en de controles staan in het draaiboek, `docs/STAD-UITWERKEN.md`; `python3 tools/stadstatus.py <id>` zegt waar een stad staat. Hieronder staat per onderdeel (laag) wat het doet, welke bestanden en sleutels erbij horen en wat het ongeveer kost. Zo is Nieuwegein gemaakt.
 
 De tijden zijn **schattingen** voor iemand die kan programmeren maar de engine nog niet kent. Ze zijn niet gemeten.
 
@@ -264,9 +281,9 @@ Wat je daarvan overneemt:
 
 ### Laag 10. Openbaar vervoer
 
-- **Dienstregeling:** `STAD=<id> python3 tools/ov.py <gtfs-nl.zip>` (gtfs.ovapi.nl) maakt `data/ov.json`. Voor een andere stad dan Nieuwegein komt het filter voor live gegevens bij de brongegevens te staan; de live-functies in `api/` horen bij de standaardstad.
-- **Namen:** `tram.eindpunt`, `tram.kort`, `tram.einde`, `bussen`, `drukkeHaltes`, en `"ov": true` om het spel in het menu te zetten.
-- **Tram op eigen spoor.** Rails komen vanzelf. Rijdende trams niet: `tools/objects.py` legt de routes uit de punten in `pijplijn.json` → `tram`, en dat stuk is gemaakt voor de vorm van Nieuwegein (twee lijnen met een gedeeld deel en een keerlus). Voor een andere stad met tram pas je dat stuk van het script aan. De engine rijdt met één of twee lijnen; met één lijn is dat alleen kort uitgeprobeerd.
+- **Vanzelf:** de stappen `ov`, `spoor` en `regeling` halen op wat er in het venster rijdt, leggen trams en treinen op hun spoor, maken `data/ov.json` en zetten `"ov": true`. Los: `STAD=<id> python3 tools/ov.py [gtfs-nl.zip]`. De live-functies in `api/` horen bij de standaardstad.
+- **Namen:** `tram.eindpunt`, `tram.kort`, `tram.einde`, `bussen`, `drukkeHaltes`.
+- **Eigen tramroutes:** een stad met `tram` in `pijplijn.json` (Nieuwegein) houdt die; `tools/bronnen/ov_spoor.py` legt ze anders zelf.
 - Haltenamen: `pijplijn.json` → `tramHaltes`. Perronranden: `stad.json` → `gaten.perron`.
 - De trambediening is bewerkt naar ratikka; die bestanden vallen niet onder de licentie van dit project (`NOTICE`).
 - **Tijd:** alleen bussen uit GTFS een dag. Trams op eigen spoor meerdere dagen.
@@ -345,6 +362,7 @@ Coördinaten: x = oost, y = noord.
 | `stadhuis` | `[x, y]` | het pand op dit punt krijgt de stijl van een stadhuis |
 | `winkelstraal` | meters | alleen binnen deze afstand van de oorsprong wordt een pand met drie of meer zaken een winkelpand |
 | `winkellijst` | bestandsnaam in `tools/winkels/` | nagelopen zaken |
+| `winkelWeg` | reguliere expressie op de naam | zaken uit Overture die je in deze stad niet wilt zien; het filter voor wat niet in een spel voor kinderen hoort geldt altijd |
 | `merkenVan` | x | ten oosten hiervan komen bekende merken alleen uit de nagelopen lijst |
 | `winkelcentrum` | bestandsnaam in `tools/winkels/` | vloer, puien en gangen van een winkelcentrum |
 | `winkelcentrumVak` | `[x0, y0, x1, y1]` | daarbinnen geen automatische zaken |
@@ -368,6 +386,8 @@ node tools/compileer.mjs test <id>
 node tools/compileer.mjs pack <id>
 node tools/serve.mjs 8080                 # daarna http://localhost:8080/?stad=<id>
 ```
+
+Beelden om na te kijken, naast de luchtfoto: `node tools/nakijken.mjs <id>`.
 
 Handig in het adres: `?gl` (WebGL), `?q=laag|middel|hoog`, `?sz=nu`, `?offline`. F3 toont de prestaties.
 

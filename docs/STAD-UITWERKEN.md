@@ -1,0 +1,268 @@
+# Een stad volledig uitwerken: het draaiboek
+
+Van een **scriptstad** (`python3 tools/maak_stad.py direct …`) naar een stad die klopt tot in de winkels, de tram en de plekken die iedereen kent. Een taalmodel-agent doet het werk, een mens die de stad kent kiest en keurt. De opdracht voor de agent staat in `docs/STAD-AGENT.md`; de sleutels en vormen staan in `docs/NIEUWE-STAD.md` (naslag).
+
+Dertien fasen, in deze volgorde. Na elke fase is de stad speelbaar.
+
+| Nr | Fase | Naam voor `stadstatus` | Wie tekent af |
+|---|---|---|---|
+| 0 | Nulmeting | `nulmeting` | agent |
+| 1 | Grond, hoogte en rand van de kaart | `grond` | agent |
+| 2 | Gebouwen en daken | `gebouwen` | agent |
+| 3 | Herkenbare plekken | `plekken` | **mens** |
+| 4 | Winkels en gevels | `winkels` | agent |
+| 5 | Openbaar vervoer | `ov` | agent |
+| 6 | Water, bruggen en tunnels | `water` | agent |
+| 7 | Groen, straatmeubilair en verkeer | `groen` | agent |
+| 8 | Wijken, namen en grenzen | `namen` | agent |
+| 9 | Spelplekken per spel | `spelplekken` | agent |
+| 10 | Geluid en sfeer | `sfeer` | agent |
+| 11 | Nalopen in het spel | `nalopen` | **mens** |
+| 12 | Openbaar maken | `openbaar` | **mens** |
+
+---
+
+## Voor je begint
+
+### Drie hulpmiddelen
+
+```
+python3 tools/stadstatus.py <id>        # waar ben ik, wat ontbreekt, wat is de volgende stap (--json, --fase <naam>)
+node tools/nakijken.mjs <id>            # beelden: het hele venster van boven en elke plek, naast de luchtfoto
+node tools/test/rook.mjs <id>           # start elk spel echt in een browser
+```
+
+- `nakijken` schrijft naar `work/nakijken/<id>/`: `index.html` (voor de mens), de losse beelden en `verslag.json`. Met `--boven`, `--plekken`, `--vak x0,z0,x1,z1` of `--punt x,z,naam` kijk je naar een deel; dat komt in `work/nakijken/<id>-deel/`.
+- Een agent opent de losse jpg-bestanden: `boven-B2.jpg` naast `lucht-B2.jpg`, en per plek `oog-3.jpg`, `schuin-3.jpg`, `lucht-p3.jpg`. De vakken heten A1 (noordwest), B1 is er oost van, A2 er zuid van.
+- Zonder `plekken` in `stad.json` neemt `nakijken` het begin, het ziekenhuis, de depots en de beelden en monumenten uit `data/kunst.json`.
+- Alle vakken duren op één Mac: 2 × 2 km (16 vakken en 6 plekken) ongeveer 3 minuten. Een grote stad heeft er honderden; doe die per wijk met `--vak`.
+- Het standpunt op ooghoogte wordt gezocht en staat soms achter een muur of boom. Kijk dan naar het schuine beeld, of kies zelf een punt met `--punt`.
+- De luchtfoto in het spel is verkleind tot 4096 punten breed. Bij een grote stad is dat ongeveer 1,5 m per punt. Voor details kijk je op PDOK (zie Bronnen).
+
+### De vaste ronde per fase
+
+1. `python3 tools/stadstatus.py <id> --fase <naam>`.
+2. Lees wat bij de fase onder **Lees** staat.
+3. Doe één soort wijziging tegelijk.
+4. Bouw opnieuw als dat nodig is (tabel hieronder).
+5. Controleer zoals onder **Controleer** staat en bekijk de beelden zelf.
+6. `node tools/test/rook.mjs <id>`.
+7. Teken af: `python3 tools/stadstatus.py <id> --af <naam> --door agent --notitie "wat je zag, wat je veranderde, wat je niet kon zien"`.
+
+Aftekenen lukt niet als er iets ontbreekt. Hoort het ontbreken bij deze stad (geen water, geen tram), geef dan `--toch` met de reden. Wat afgetekend is staat in `tools/uitwerking/<id>.json`, buiten het spel. Verandert de stad daarna, dan zegt `stadstatus` "oudere versie": kijk of je wijziging die fase raakt, en zo ja: `--open <naam>` en opnieuw.
+
+Een vraag aan de maker leg je vast met `--vraag <fase> "…"`, het antwoord met `--antwoord <nummer> "…"`.
+
+### Na een wijziging
+
+| Je veranderde | Doe dit |
+|---|---|
+| `stad.json`, alleen namen, plekken of spelplekken | hoog `versie` op in `stad.json` **en** `game/steden/steden.json`, dan `node tools/compileer.mjs pack <id>` |
+| `pijplijn.json` of `grens.json` | `python3 tools/maak_stad.py direct <id>` (rekent zelf alles opnieuw vanaf `terrein`) |
+| een lijst in `tools/winkels/` | `python3 tools/maak_stad.py direct <id> --opnieuw winkels` |
+| `stad.js` of een eigen module | niets bouwen; wel `node --check <bestand>`, versie en `pack` |
+
+- Een stad met een eigen bouwwijze (Nieuwegein) bouw je met `python3 tools/maak_stad.py build <id> --draai`; `direct` weigert die.
+- Gebruik bij elke bouw dezelfde `NG_DATA` als de eerste keer. Zijn de brongegevens weg, dan haalt het script ze opnieuw op; Overture kan intussen andere zaken geven.
+- Bewaar vóór een grote wijziging een kopie van `stad.json` en `pijplijn.json` (of laat de maker vastleggen in git).
+
+### Coördinaten
+
+In het spel en in `stad.json`: x = oost, z = **zuid**, in meters vanaf `rd`. In `pijplijn.json` en `grens.json`: y = **noord** (y = −z). `index.html` van `nakijken` noemt x en z bij elk beeld. Van een adres naar x en z:
+
+```
+python3 - <id> "Kerkstraat 1 Plaatsnaam" <<'PY'
+import sys, json, requests
+J = json.load(open(f'game/steden/{sys.argv[1]}/stad.json'))
+r = requests.get('https://api.pdok.nl/bzk/locatieserver/search/v3_1/free', params={'q': sys.argv[2], 'rows': 3, 'fl': 'weergavenaam,centroide_rd'}, headers={'User-Agent': 'openworld-engine'}, timeout=30).json()
+for d in r['response']['docs']:
+    x, y = map(float, d['centroide_rd'][6:-1].split())
+    print(d['weergavenaam'], '-> x', round(x - J['rd'][0]), ' z', round(J['rd'][1] - y))
+PY
+```
+
+### Bronnen: wat mag en wat niet
+
+**Mag**
+
+- Open data met bronvermelding: BGT, BAG, 3D Basisvoorziening, AHN, Overture en OpenStreetMap (ODbL), Wikidata (CC0), CBS, NDW, RDW, GTFS van OVapi.
+- Luchtfoto's van PDOK (Beeldmateriaal Nederland, CC BY 4.0): `data/ortho.jpg`, of scherper via de kaartviewer van PDOK.
+- Eigen foto's van de maker, met zijn toestemming. Vraag er gericht om: voorkant van elk van de tien plekken, de winkelstraten, een tram of bus. Geen herkenbare mensen of kentekens in wat in het spel komt.
+- Feiten van openbare websites (een bouwjaar, een hoogte), in eigen woorden. Geen overgenomen teksten.
+
+**Mag niet**
+
+- Street View, Google Maps, Google Earth of andere beelden van Google. Ook niet om alleen naar te kijken of kleuren uit te meten.
+- Foto's van anderen in het spel, ook niet van nieuwssites of sociale media.
+- Logo's en huisstijlen zonder toestemming. Gebruik letters uit een vrij lettertype; haal een naam weg als de eigenaar dat vraagt.
+- Modellen of code zonder vrije licentie.
+- Echte personen in grappen of teksten.
+
+Elke nieuwe bron krijgt een regel in `game/licenties.txt`.
+
+### Wat alleen een mens kan beoordelen
+
+Een agent ziet beelden, maar kent de stad niet. Dit beslist of bevestigt de maker:
+
+- welke tien plekken iedereen kent, en hoe men ze noemt;
+- of een gebouw **herkenbaar** is;
+- of een winkel er nog zit;
+- wijknamen, bijnamen, wat een inwoner heet, plaatselijke gewoonten;
+- welke teksten en grappen kunnen, zeker bij gevoelige plekken (begraafplaats, herdenkingsmonument, gebedshuis, school);
+- of rijden en lopen prettig voelt, ook op een tablet;
+- of de stad openbaar mag.
+
+---
+
+## Fase 0. Nulmeting (`nulmeting`)
+
+- **Doel:** weten wat er is voordat je iets verandert.
+- **Lees:** `game/steden/<id>/stad.json`, `pijplijn.json` als die er is, `docs/NIEUWE-STAD.md`, `docs/ENGINE.md`.
+- **Doe:**
+  ```
+  python3 tools/stadstatus.py <id>
+  node tools/test/rook.mjs <id>
+  node tools/nakijken.mjs <id>
+  ```
+- **Maak:** een kort verslag met de maat van de stad, het aantal tegels en zaken, wat de rooktest zegt, en een **lijst van wat je vreemd vindt** met vak en x, z. Zet bij elk punt in welke fase het hoort. Die lijst werk je daar af.
+- **Controleer:** open alle `boven-*.jpg` naast `lucht-*.jpg`. Zoek op: een dak of terrein in een bonte of geruite kleur, een gebouw dat op de luchtfoto staat en in het spel niet (of anders), een zwarte vlek op een spoor of weg, een opvallende vorm die je niet thuis kunt brengen.
+- **Af als:** de rooktest slaagt en elk vak een keer bekeken is.
+- **Voorleggen:** is dit het goede gebied (midden en grootte)? Een ander gebied nu kiezen kost niets, later al het handwerk dat aan coördinaten hangt.
+
+## Fase 1. Grond, hoogte en rand van de kaart (`grond`)
+
+- **Doel:** het maaiveld, de straten en het water kloppen, en de stad houdt op een logische plek op.
+- **Lees:** de punten uit fase 0; `speelCirkel` en `grens.json` in de naslag.
+- **Doe:** `node tools/nakijken.mjs <id> --boven`. Kies of het speelgebied het hele vierkant is of de gemeente (`grens.json`). De grens haal je met `maak_stad.py init <naam-voor-een-proef> --naam "…" --plek <breedte>,<lengte> --grens`; kopieer alleen `grens.json` en gooi de proefmap en haar regel in `steden.json` weg. `grens.json` telt vanaf `rd`: gebruik dus dezelfde plek. (`init` op de stad zelf overschrijft `stad.json`.)
+- **Vul in:** `grens.json`, `pijplijn.json` → `speelCirkel`, `stad.json` → `rand`, `gaten.grond`.
+- **Controleer:** geen gaten of zwarte vlakken, straten lopen door, water ligt waar de luchtfoto water laat zien.
+- **Af als:** elk vak van boven klopt, of het verschil staat in de notitie.
+- **Voorleggen:** waar de rand moet liggen; of er een wijk bij moet.
+
+## Fase 2. Gebouwen en daken (`gebouwen`)
+
+- **Doel:** geen ontbrekende, zwevende of dubbele gebouwen; daken en hoogtes geloofwaardig.
+- **Lees:** `tools/buildings.py` (bovenaan), `eigenpand`, `stadhuis` en `winkelstraal` in de naslag.
+- **Doe:** vergelijk per vak de vormen en kleuren van de daken met de luchtfoto. Let op grote gebouwen (school, sporthal, winkelcentrum, kerk) en nieuwbouw die in de bron ontbreekt.
+- **Vul in:** `raadgevels`, `eigenpand`, `gaten.pand`, `gaten.hek`. Kleurkaarten (`data/gevelkleur.png` en verder) alleen uit eigen of vrij beeldmateriaal; neem die van een andere stad niet over.
+- **Controleer:** `schuin-*.jpg` en `oog-*.jpg`.
+- **Af als:** alles wat vanaf de straat opvalt klopt of genoteerd is.
+- **Voorleggen:** gebouwen die ontbreken of verkeerd zijn en die niet uit open data te herstellen zijn. Niet elk verschil is met de gegevens van de stad op te lossen; zit het in een script of in de engine, meld het dan.
+
+## Fase 3. Herkenbare plekken (`plekken`)
+
+Dit is de fase die een stad haar gezicht geeft.
+
+- **Doel:** minstens tien plekken die iedereen uit de stad kent, met naam, plek en een tekst; de belangrijkste zijn zichtbaar herkenbaar.
+- **Lees:** `data/kunst.json`, de beelden van fase 0, `plekken` en `fotoplekken` in `game/steden/nieuwegein/stad.json` als voorbeeld, voor nabouwen `game/steden/nieuwegein/molen.js` en de haken in `docs/ENGINE.md`.
+- **Doe eerst niets in de bestanden.** Stel de maker een lijst van vijftien tot twintig kandidaten voor, elk met x, z, een beeld uit het spel en één regel waarom. Zoek in: raadhuis, kerken, station of haltes, markt en plein, molen, sluis, brug, sporthal, zwembad, theater, winkelcentrum, park, standbeeld, opvallende toren of flat.
+- **Vul in:** `stad.json` → `plekken`: `[id, naam, x, z, straal, tekst]`; `fotoplekken` (id's uit `plekken`); voor nagebouwde dingen `stad.json` → `"code": "stad.js"`, `gaten.eigen`, `pijplijn.json` → `eigenpand`.
+- **Controleer:** `node tools/nakijken.mjs <id> --plekken`. Op ooghoogte moet je zien waar je bent. Staat er in een tekst iets wat je niet zeker weet, haal het eruit.
+- **Af als:** de maker de lijst, de namen en de teksten heeft goedgekeurd.
+- **Voorleggen:** de lijst zelf; per plek of de gewone kaart genoeg is of dat hij nagebouwd moet worden (een klein object een halve tot een hele dag, een gebouw vanbinnen weken); foto's.
+
+## Fase 4. Winkels en gevels (`winkels`)
+
+- **Doel:** in de winkelstraten zitten de goede zaken op de goede gevel, en niets wat niet in een spel voor kinderen hoort.
+- **Lees:** `data/winkels.json` (lijst `puien`: nummer, naam, soort, x0, z0, x1, z1, …), `tools/shops.py` (bovenaan), `tools/winkels/overig.txt` als voorbeeld.
+- **Doe:** maak van `puien` een leesbare lijst en loop **elke naam** na. Maak voor de winkelstraten `tools/winkels/<id>.txt` met per regel `merk|naam|soort|straat nummer|breedte` (straat in kleine letters, merk `-` als het geen merk uit `tools/winkels/merken.txt` is).
+- **Vul in:** `pijplijn.json` → `winkellijst`; eventueel `winkelcentrum`, `winkelcentrumVak` (zie de naslag).
+- **Let op:** met een `winkellijst` staat in `tools/shops.py` het filter voor kinderen uit. Loop dan de hele uitkomst opnieuw na, ook de automatische zaken. Eén automatische zaak weghalen kan nog niet; meld zo'n naam aan de maker.
+- **Controleer:** de regels `adres onbekend` in `<brongegevens>/logboek/winkels.txt`; ooghoogte in de winkelstraat met `--punt`.
+- **Af als:** elke naam is nagelopen.
+- **Voorleggen:** zaken waarvan je niet weet of ze nog bestaan; namen die gevoelig kunnen liggen.
+
+## Fase 5. Openbaar vervoer (`ov`)
+
+- **Doel:** de trams, bussen en treinen die er echt rijden, met echte haltes.
+- **Lees:** `tools/ov.py`, `tools/bronnen/ov_ophalen.py` en `tools/bronnen/ov_spoor.py` (bovenaan), in de naslag laag 10, `docs/SPELLEN.md`.
+- **Doe:** `maak_stad.py direct` doet dit zelf in de stappen `ov`, `spoor` en `regeling`. Ontbreekt `data/ov.json`, draai dan `python3 tools/maak_stad.py direct <id> --opnieuw ov --praat` en lees wat de drie stappen melden (ook in `<brongegevens>/logboek/`).
+- **Vul in:** `bussen`, `tram` (namen), `drukkeHaltes`, `gaten.perron`, `pijplijn.json` → `tramHaltes`. `"ov": true` zet de pijplijn zelf.
+- **Controleer:** het verslag van de stap `regeling` zegt per lijn hoeveel op de rijbaan of het spoor ligt en hoe ver de haltes van de route zijn. `data/ov.json` noemt de lijnen die de maker kent. Daarna in het spel Tram en bus elke lijn van begin tot eind.
+- **Af als:** elke lijn die je aanzet rijdt en stopt op haar haltes, of de notitie zegt waarom er geen openbaar vervoer is.
+- **Voorleggen:** ontbrekende of opgeheven lijnen; welke lijn het spel moet tonen.
+
+## Fase 6. Water, bruggen en tunnels (`water`)
+
+- **Doel:** overal kun je overheen en onderdoor zoals in het echt.
+- **Lees:** in de naslag `hefdeur`, `waterHoogte`, `hefdeurBalken`, `metselkade`, `plof`, `vrijeDeur`, `vaarwegen`.
+- **Doe:** zoek op de bovenaanzichten elke brug, tunnel, sluis, kade en onderdoorgang (ook waar een spoor onder een gebouw door gaat); bekijk ze met `--punt`.
+- **Vul in:** `pijplijn.json` (let op: y = −z), `gaten.holte`, `gaten.grond`, `schepen`.
+- **Controleer:** in het spel te voet, met de auto en met de boot. Een beeld van boven laat niet zien of je erdoorheen kunt.
+- **Af als:** elke overgang geprobeerd is.
+- **Voorleggen:** een brug of sluis die bij de stad hoort en er anders uit moet zien.
+
+## Fase 7. Groen, straatmeubilair en verkeer (`groen`)
+
+- **Doel:** parken, bomen en meubilair ongeveer waar ze horen; het is druk waar het druk is.
+- **Lees:** `tools/aanvullen.py` (bovenaan), in de naslag laag 11.
+- **Doe:** vergelijk bomen en parken op de bovenaanzichten met de luchtfoto.
+- **Vul in:** `pijplijn.json` → `aanvullen`, `windmolen`, `hoogmast`; `stad.json` → `dichtheid`, `rijdt`, `automix`.
+- **Controleer:** geen bomen op de rijbaan, geen hekken dwars over een pad. Geschat meubilair (lantaarns, banken, fietsenrekken) is geen echte plek; zeg dat in de notitie.
+- **Af als:** niets meer in de weg staat.
+- **Voorleggen:** een laan, park of boom die iedereen kent en ontbreekt.
+
+## Fase 8. Wijken, namen en grenzen (`namen`)
+
+- **Doel:** het scherm noemt de stad zoals een inwoner het doet.
+- **Lees:** `wijken`, `rand`, `lampen`, `bakken`, `firmas`, `schepenNamen` in `game/steden/nieuwegein/stad.json`.
+- **Vul in:** `wijken` (kleine vakken vóór grote), `rand`, `inwoner`, `wijzers`, `firmas` en `schepenNamen` (verzonnen namen, geen echte bedrijven), `lampen`, `bakken`, `drift`.
+- **Controleer:** op een paar plekken in elke wijk staat de goede naam.
+- **Af als:** elk deel van het venster een wijknaam of bewust geen heeft.
+- **Voorleggen:** de wijknamen met hun vakken, het woord voor een inwoner, de zinnen aan de rand.
+
+## Fase 9. Spelplekken per spel (`spelplekken`)
+
+- **Doel:** elk spel speelt op plekken die logisch zijn voor deze stad.
+- **Lees:** `tools/spelplekken.py` (bovenaan), in de naslag laag 12.
+- **Doe:** `STAD=<id> python3 tools/spelplekken.py --toon`, daarna zonder `--toon`. Wat je zelf invulde blijft staan.
+- **Vul in, per spel:**
+
+  | Spel | Sleutels | Denk aan |
+  |---|---|---|
+  | Straatrace, samen op één scherm | `races` | ronde over echte hoofdwegen, niet door een woonerf of voetgangersgebied |
+  | Karten | `kartbanen` | een plein of parkeerterrein dat men kent |
+  | Politie | `boeven` | verzonnen namen |
+  | Brandweer | `brandkranen` | op de stoep, verspreid |
+  | Ambulance | `ziekenhuis` `{x, z, dx, dz, naam, adres}` | het echte ziekenhuis of de huisartsenpost; `dx, dz` is waar de wagen stopt |
+  | Vliegen | `ringen`, `vliegstart` | langs de herkenbare plekken |
+  | Vleugelpak | `vleugelpak` | vanaf hoge gebouwen |
+  | Fotodrone | `fotoplekken` | de plekken uit fase 3 |
+  | Slopen | `derbyvaten` | een open plein |
+  | Rondlopen | `sterren`, `depots`, `missies`, `fietsrondes`, `vaten` | bereikbaar, niet in water of achter een hek |
+
+- **Controleer:** de rooktest (elk spel start), dan `--punt` op de startplekken. Of een ronde goed rijdt zie je alleen door te rijden.
+- **Af als:** elk spel in het menu start en zijn plekken bereikbaar zijn.
+- **Voorleggen:** het ziekenhuis, de start van elke race, plekken die beter niet in een achtervolging horen (school, begraafplaats).
+
+## Fase 10. Geluid en sfeer (`sfeer`)
+
+- **Doel:** de stad voelt als thuis.
+- **Lees:** `docs/AUDIO.md`, `game/steden/nieuwegein/omroep.js`, in de naslag de lagen 14 tot en met 17.
+- **Vul in:** `titelbeelden` `{d, u, f, a, b, k, l}` (duur, uur, beeldhoek, camera van a naar b, kijkpunt van k naar l, punten `[x, y, z]`), `markt`, `stallingen`, `fontein`, `vuurwerk`, `regenboog`, `dinos`, eigen omroep.
+- **Controleer:** titelbeelden kijken niet in een muur (start het spel en wacht op het beginscherm). Bekijk ook nacht, regen en winter.
+- **Af als:** er titelbeelden zijn en de maker de sfeer goedvindt. Alleen eigen of vrije klanken.
+- **Voorleggen:** grappen en teksten, vóór je ze inbouwt.
+
+## Fase 11. Nalopen in het spel (`nalopen`)
+
+- **Doel:** een mens heeft gespeeld.
+- **Doe:**
+  ```
+  node tools/compileer.mjs test <id>
+  node tools/test/rook.mjs <id> --gl
+  node tools/test/rook.mjs <id> --tablet
+  node tools/nakijken.mjs <id>
+  node tools/serve.mjs 8080        # http://localhost:8080/?stad=<id>
+  ```
+- **Controleer:** de controlelijst onderaan `docs/NIEUWE-STAD.md`. De agent doet wat hij kan en geeft de maker een korte lijst van wat alleen spelen laat zien, met plek en spel.
+- **Af als:** de maker elk spel gespeeld heeft en zijn opmerkingen verwerkt of bewust laten staan zijn.
+- **Voorleggen:** `work/nakijken/<id>/index.html`, de lijst en alle open vragen.
+
+## Fase 12. Openbaar maken (`openbaar`)
+
+- **Doel:** anderen kunnen de stad kiezen.
+- **Doe:** vul in `game/steden/steden.json` een eigen `beschrijving` in, haal `"proef"` weg als de stad in de keuzelijst mag, controleer `game/licenties.txt`, en draai `node tools/compileer.mjs pack <id>`.
+- **Controleer:** `python3 tools/maak_stad.py check <id>`; `stadstatus` zonder `MIST`.
+- **Af als:** de maker ja zegt. Live zetten doet de maker, niet de agent.
+- **Voorleggen:** de beschrijving, de bronnen, namen van zaken die bij bezwaar weg moeten.

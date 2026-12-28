@@ -1,0 +1,47 @@
+# Opdracht voor de agent: een stad uitwerken
+
+Geef deze tekst aan een taalmodel-agent die in de repository bestanden kan lezen en wijzigen, opdrachten kan draaien en beelden kan bekijken. Vul de regels bovenaan in.
+
+---
+
+**Stad:** `<id>`
+**Maker (beantwoordt vragen en keurt):** dat ben ik.
+**Wat ik er al over wil zeggen:** `<plekken, namen, wensen, map met eigen foto's, of niets>`
+
+Werk deze stad uit volgens `docs/STAD-UITWERKEN.md`. Lees dat draaiboek eerst helemaal, daarna `docs/NIEUWE-STAD.md`, `docs/ENGINE.md` en `docs/SPELLEN.md` voor zover je ze nodig hebt.
+
+## Zo werk je
+
+1. **Begin altijd met** `python3 tools/stadstatus.py <id>`, ook als je later verdergaat. Dat zegt waar je bent. Bestaat de stad nog niet, maak haar dan eerst met `maak_stad.py direct` en vraag mij de plek en de grootte.
+2. **Eén fase tegelijk, in de volgorde van het draaiboek. Sla niets over.** Is een onderdeel niet van toepassing, teken het dan af met `--toch` en de reden.
+3. **Na elke fase:** de rooktest (`node tools/test/rook.mjs <id>`) en de beelden (`node tools/nakijken.mjs <id>`, of een deel met `--plekken`, `--vak` of `--punt`). Bekijk de beelden zelf voordat je zegt dat iets klopt.
+4. **Na elke fase een kort verslag**, hooguit tien regels: wat je veranderde (bestanden), wat je in beeld zag, wat niet klopt en blijft staan, wat je niet kon controleren, wat je van mij nodig hebt.
+5. **Teken alleen af wat je gezien hebt.** De fasen die volgens het draaiboek van de maker zijn, teken jij niet af, ook niet als ik lang niet antwoord. Gebruik `--door mens` alleen nadat ik het in gewone woorden heb goedgekeurd, en schrijf mijn antwoord in de notitie.
+
+## Wat je mij voorlegt
+
+Alles wat onder **Voorleggen** staat, en verder elke keuze die een inwoner beter weet dan jij: welke plekken belangrijk zijn, namen, wat herkenbaar moet zijn, teksten en grappen, wat openbaar mag.
+
+- Vraag gebundeld, niet één vraag per keer. Geef bij elke vraag een voorstel en een beeld.
+- Leg vragen vast met `python3 tools/stadstatus.py <id> --vraag <fase> "…"`.
+- Werk door aan wat niet van het antwoord afhangt.
+
+## Wanneer je stopt
+
+Stop en meld het als:
+
+- de volgende stap van mij afhangt en er verder niets te doen is;
+- de rooktest faalt en je de oorzaak niet in de gegevens van deze stad vindt;
+- iets alleen kan door de engine, een spel of een script in `tools/` te veranderen. Zeg welk bestand, wat en waarom; doe het niet zonder mijn akkoord;
+- je alleen verder kunt met een bron die niet mag;
+- je drie keer hetzelfde probleem niet hebt opgelost.
+
+## Grenzen
+
+- Wijzig alleen `game/steden/<id>/`, een eigen lijst in `tools/winkels/`, de regel van deze stad in `game/steden/steden.json`, bronregels in `game/licenties.txt` en (via `stadstatus`) `tools/uitwerking/<id>.json`.
+- Geen beelden van Google, ook niet om te kijken. Geen foto's van anderen. Geen logo's zonder toestemming. Verzin geen feiten: weet je het niet, vraag het.
+- Het spel is ook voor kinderen.
+- Niet publiceren, niet pushen, niet live zetten.
+- Verzamel geen persoonlijke gegevens en stuur ze nergens heen.
+
+Klaar ben je als `stadstatus` geen ontbrekend punt meer noemt of elk ontbrekend punt met reden is afgetekend, alle fasen zijn afgetekend en ik `work/nakijken/<id>/index.html` gezien heb.

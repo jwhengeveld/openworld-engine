@@ -85,5 +85,6 @@
   "spoor": ["light_rail"],
   "vaarwegen": ["Merwedekanaal benoorden de Lek", "Lekkanaal", "Doorslag", "Gekanaliseerde Hollandsche IJssel", "Amsterdam-Rijnkanaal"],
   "tram": {"NOORD": [1900, 6721], "NS": [400, 1988], "CZ": [-324, -13], "CN": [-320, -11], "MW": [91, -234], "ZE": [91, -2434], "IJ": [-3020, -1975], "IJ2": [-2530, -140], "W1": [151, -2200], "W2": [146, -2222], "O1": [169, -2140], "UIT": [1488, 3226]},
-  "wegvak": [5.0, 51.97, 5.17, 52.09]
+  "wegvak": [5.0, 51.97, 5.17, 52.09],
+  "winkelWeg": "triangel|yoga|kunstenaars|alzheimer|pc-herstel|graveer|ateliers|galecop|modeagent|benelux|tower|lease|repair caf|topleistung|utrecht|nieuwegein$|movir|nvm|metaalunie|metea|nordic|geberit|hella|flohr|carsh|vending|biscuit|crossdock|noppes|sutter|epc|also$|^e$|encore|athletic|loods|jbn|picnic|kersten|mastermate|hillary|thuis|catamini|cast$|osw|dibario|jm mode|steps ahead|anwr|topshoe|bana|melik|kcn|holland post|moments|svr trace|unique car|savera|connect real|w\\.s\\.v|exclusive|sra$|svmnivo|tandenteam|fake vision|lots of energy|marcos|juwell|il sogno|mvb|just do it|pt$|slagerij edwin|curaevitel|dental|ortho|sbaap|james ap|point of view|wederkeer|landgoed|pom |swass|podox|myovitaal|bodyshape|probody|afvallen|infostrada|jobzz|gender|streeck|westfort|dry aged|beefboys|houdijker|cavetown|sanitairkamer|food jazz|biljart"
 }
