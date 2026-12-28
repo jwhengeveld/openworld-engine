@@ -1,0 +1,12 @@
+/* het bordje boven de volgende ring, en de pijl aan de rand als je hem niet ziet */
+#vl-doel{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}
+#vl-doel[hidden]{display:none}
+#vl-doel b{position:absolute;left:0;bottom:0;transform:translateX(-50%);white-space:nowrap;padding:.3em .6em .15em;border-radius:4px;background:#0b3f9e;color:#fff;font:700 17px/1.2 Overpass,Arial,sans-serif;font-variant-numeric:tabular-nums}
+#vl-doel i{display:none;position:absolute;left:-15px;top:6px;width:30px;height:30px;background:#ff7a1a;clip-path:polygon(100% 50%,10% 0,32% 50%,10% 100%)}
+#vl-doel.rand i{display:block}
+/* in de cockpit staan snelheid, hoogte en gas op het instrumentenbord zelf */
+body.vl-cockpit :is(#speed,#vlucht .hoog,#vlucht .gas){display:none}
+/* aanraakscherm: hoogte en gas naast de meter in plaats van over het toestel en onder de knoppen; actie en toeter doen in de lucht niets */
+body.touch[data-mode=vliegen] #vlucht .hoog{right:calc(50% + 104px);bottom:30px}
+body.touch[data-mode=vliegen] #vlucht .gas{right:auto;left:calc(50% + 104px)}
+body.touch[data-mode=vliegen] :is(#t-act,#t-horn){display:none}

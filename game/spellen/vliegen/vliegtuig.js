@@ -2,7 +2,7 @@
 // Het gevoel van de assen komt uit tailfin (MIT, © 2026 Felix Yang), de meekantelende camera en het vliegen naar een
 // richtpunt uit slop-singapore (MIT, © 2026 Mr.doob) en OpenSkyFlight (MIT, © jeanjerome).
 import { STAD } from '../../engine/kern/stad.js'; import * as T from 'three';
-import { G, rand, ground, clamp, lerp, rayWalls } from '../../engine/kern/core.js';
+import { G, rand, ground, cls, clamp, lerp, rayWalls } from '../../engine/kern/core.js';
 import { pl } from '../../engine/speler/player.js';
 import { input } from '../../engine/kern/input.js';
 import { sfx } from '../../engine/geluid/audio.js';
@@ -12,6 +12,9 @@ import { ui } from '../../engine/kern/melding.js';
 import { toestel, beweeg } from './toestel.js'; import { cockpit } from './cockpit.js'; import { warmOp } from '../../engine/beeld/opwarmen.js';
 import { Linten } from '../../engine/bouw/lint.js';
 import { triggerExplosion } from '../actie/combat.js';
+import { speel } from '../../engine/geluid/klank.js';
+import { toonUitslag, sluitUitslag } from '../uitslag.js';
+import { klok } from '../deel.js';
 
 /** min/kruis/max/turbo in m/s; rol en neus: [grootste hoek, draaisnelheid, versnelling] in graden; bocht: hoeveel scherper dan echt */
 export const PLANE_TYPES = {
@@ -38,53 +41,63 @@ class As {
 }
 const rol = new As(), neus = new As();
 export const plane = { x: 20, y: 64, z: 120, h: Math.PI / 2, pitch: 0, roll: 0, speed: 38, gas: .55, vy: 0, grond: false, neer: 0 };
-export const planeState = { active: false, type: 'sport', ringsHit: 0, ringsTotal: 12, smoke: true, alt: 64, speedKmh: 137, headingDeg: 0, tijd: 0, best: 0, klaar: 0, overtrek: false, laag: 0 };
+export const planeState = { active: false, type: 'sport', ringsHit: 0, ringsTotal: 12, smoke: true, alt: 64, speedKmh: 137, headingDeg: 0, tijd: 0, best: 0, klaar: 0, overtrek: false, midden: 0, gevlogen: false, netjes: 0 };
+/** grasland en water in de klassen van de kaart */
+const GRAS = 10, WATER = 17;
 
 /** de baan: van ring naar ring, in deze volgorde een ronde over de stad */
 const RINGEN = STAD.ringen || [];
 const START = STAD.vliegstart || [0, 90, 500];
-let scene = null, grp = null, tuig = null, pijl = null, rook = null, damp = null, snap = true, toeren = 0, hulp = 0, stof = 0;
+let scene = null, grp = null, tuig = null, rook = null, damp = null, snap = true, toeren = 0, hulp = 0, stof = 0;
 const rings = [], Q = new T.Quaternion(), Qs = new T.Quaternion(), E = new T.Euler(), V = new T.Vector3(), W = new T.Vector3(), UP = new T.Vector3();
 const muis = { aan: false, h: 0, p: 0 };
+let merk = null, weg = null, vorigeKant = null, tussen = [], nuKijk = null;
+const lees = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, bewaar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const MET = { sport: 'met het sportvliegtuig', jet: 'met de straaljager', biplane: 'met de dubbeldekker', heli: 'met de helikopter' };
 const record = () => { try { return +localStorage.getItem('ng-vlucht-' + planeState.type) || 0; } catch { return 0; } };
 
 const haal = type => { const k = toestel(type, G.q?.tex === 'laag' || G.mobile ? 1024 : 2048); k.userData.meters ||= cockpit(type, k); return k; }; let warm = false;
 /** alle drie de toestellen één keer klaarzetten bij het instappen, anders hapert het wisselen in de lucht */
-function voorbereiden() { if (warm || !G.tekenNu) return; warm = true; const L = Object.keys(PLANE_TYPES).map(haal).filter(k => k !== tuig); grp.add(...L); try { warmOp(grp, G.tekenNu); } finally { grp.remove(...L); } }
+function voorbereiden() { if (warm || !G.tekenNu) return; warm = true; const L = Object.keys(PLANE_TYPES).map(haal).filter(k => k !== tuig); grp.add(...L); const alle = [...L, tuig].filter(Boolean); alle.forEach(k => k.userData.meters?.(true)); try { warmOp(grp, G.tekenNu); } finally { alle.forEach(k => k.userData.meters?.(false)); grp.remove(...L); } }
 export function buildPlane(sc) { scene = sc; G.planeStep = planeStep; G.planeCam = planeCam; }
 function opbouwen() {
   if (grp) return; grp = new T.Group(); grp.visible = false; scene.add(grp);
-  pijl = new T.Mesh(new T.ConeGeometry(.34, 1.25, 4).rotateZ(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffc917, fog: false })); pijl.visible = false; scene.add(pijl);
   const vorm = new T.TorusGeometry(10, .42, 10, 48), rand_ = new T.TorusGeometry(10.55, .16, 6, 48), wit = new T.MeshStandardMaterial({ color: 0xffffff, roughness: .4 });
   RINGEN.forEach(([x, y, z], i) => { const a = i ? RINGEN[i - 1] : [START[0], START[1], START[2]], b = RINGEN[(i + 1) % RINGEN.length], m = new T.Group(), kl = new T.MeshStandardMaterial({ color: 0xff7a1a, emissive: 0xff5a00, emissiveIntensity: 1, roughness: .35 }); m.add(new T.Mesh(vorm, kl), new T.Mesh(rand_, wit)); m.position.set(x, y, z); const p = Math.hypot(x - a[0], z - a[2]) || 1, q = Math.hypot(b[0] - x, b[2] - z) || 1; m.rotation.y = Math.atan2((x - a[0]) / p + (b[0] - x) / q, (z - a[2]) / p + (b[2] - z) / q); m.visible = false; scene.add(m); rings.push({ x, y, z, mesh: m, kl }); });
-  rook = new Linten(scene, [[.75, .02, .03], [.95, .95, .95], [.02, .09, .5]], { n: 110, stap: .09, breedte: t => .32 + Math.sqrt(t) * 1.05, dekking: .8 }); damp = new Linten(scene, [[1, 1, 1], [1, 1, 1]], { n: 40, stap: .045, breedte: t => .06 + t * .3, dekking: .5, wind: [0, 0, 0] });
+  rook = new Linten(scene, [[.75, .02, .03], [.95, .95, .95], [.02, .09, .5]], { n: 110, stap: .09, breedte: t => .12 + Math.sqrt(t) * .7, dekking: .45 }); damp = new Linten(scene, [[1, 1, 1], [1, 1, 1]], { n: 40, stap: .045, breedte: t => .06 + t * .3, dekking: .5, wind: [0, 0, 0] });
 }
 export function setPlaneType(type = 'sport') {
-  if (!PLANE_TYPES[type]) type = 'sport'; opbouwen(); planeState.type = type; if (tuig) grp.remove(tuig); tuig = haal(type); grp.add(tuig); planeState.best = record(); snap = true;
-  if (planeState.active) { const t = PLANE_TYPES[type]; plane.speed = clamp(plane.speed, t.min, t.max); if (planeState.ringsHit) opnieuw(); }
+  if (!PLANE_TYPES[type]) type = 'sport'; opbouwen(); planeState.type = type; if (tuig) grp.remove(tuig); rook?.wis(); damp?.wis(); tuig = haal(type); grp.add(tuig); planeState.best = record(); snap = true;
+  if (planeState.active) { const t = PLANE_TYPES[type]; if (!plane.grond) plane.speed = clamp(plane.speed, t.min, t.max); if (planeState.ringsHit) { opnieuw(); ui.toast('Ander toestel: de ronde begint opnieuw bij ring 1', 'wissel'); } }
 }
-function opnieuw() { planeState.ringsHit = 0; planeState.tijd = 0; planeState.klaar = 0; toonRingen(); }
+function opnieuw() { planeState.ringsHit = 0; planeState.tijd = 0; planeState.klaar = 0; planeState.midden = 0; tussen = []; weg = null; vorigeKant = null; toonRingen(); }
 function toonRingen() { rings.forEach((r, i) => { const d = i - planeState.ringsHit; r.mesh.visible = planeState.active && d >= 0 && d < 4; r.kl.emissiveIntensity = d === 0 ? 1.5 : .25; r.kl.color.setHex(d === 0 ? 0xff7a1a : 0xc9ced6); r.kl.emissive.setHex(d === 0 ? 0xff5a00 : 0x30363f); }); }
-function zet(x, y, z, h, v) { Object.assign(plane, { x, y, z, h, speed: v, vy: 0, grond: false, neer: 0 }); rol.nul(); neus.nul(); muis.aan = false; pl.yaw = pl.pitch = 0; snap = true; rook?.wis(); damp?.wis(); }
+function zet(x, y, z, h, v) { Object.assign(plane, { x, y, z, h, speed: v, vy: 0, grond: false, neer: 0 }); rol.nul(); neus.nul(); muis.aan = false; pl.yaw = pl.pitch = 0; snap = true; vorigeKant = null; planeState.gevlogen = false; planeState.netjes = 0; rook?.wis(); damp?.wis(); }
 export function startPlane(type = planeState.type) {
-  opbouwen(); planeState.active = true; planeState.smoke = true; plane.gas = .55; setPlaneType(type); const [x, y, z] = START; zet(x, y, z, Math.atan2(-(RINGEN[0][2] - z), RINGEN[0][0] - x), PLANE_TYPES[type].kruis); opnieuw();
-  Object.assign(pl, { mode: 'plane', x, y, z, h: plane.h, v: plane.speed, show: false, fp: false, nitro: 1, nitroOn: false }); grp.visible = true; voorbereiden(); ui.toast('Vlieg door de oranje ringen, zo snel als je kunt', 'plane');
+  opbouwen(); planeState.active = true; planeState.smoke = true; plane.gas = .55; setPlaneType(type); const [x, y, z] = START; zet(x, y, z, Math.atan2(-(RINGEN[0][2] - z), RINGEN[0][0] - x), PLANE_TYPES[type].kruis); sluitUitslag(); opnieuw();
+  Object.assign(pl, { mode: 'plane', x, y, z, h: plane.h, v: plane.speed, show: false, fp: false, nitro: 1, nitroOn: false }); grp.visible = true; voorbereiden(); ui.toast('Vlieg door de oranje ringen, zo snel als je kunt', 'plane'); if (merk) merk.hidden = true;
 }
 export function stopPlane() {
-  if (!planeState.active && pl.mode !== 'plane') return; planeState.active = false; if (grp) grp.visible = pijl.visible = false; rook?.wis(); damp?.wis(); for (const r of rings) r.mesh.visible = false;
+  if (!planeState.active && pl.mode !== 'plane') return; planeState.active = false; if (grp) grp.visible = false; if (merk) merk.hidden = true; document.body.classList.remove('vl-cockpit'); sluitUitslag(); weg = null; rook?.wis(); damp?.wis(); for (const r of rings) r.mesh.visible = false;
   if (pl.mode === 'plane') { pl.mode = 'walk'; pl.show = true; pl.fp = false; pl.y = ground(pl.x, pl.z, 2.5).h; pl.vy = pl.v = pl.vx = pl.vz = 0; }
 }
 export function togglePlaneSmoke() { if (!planeState.active) return; planeState.smoke = !planeState.smoke; ui.toast(planeState.smoke ? 'Rook aan' : 'Rook uit', 'psmoke'); }
 
 function crash(reden) {
-  if (plane.neer > 0) return; plane.neer = 2.6; grp.visible = false; pijl.visible = false; triggerExplosion(plane.x, plane.y, plane.z, 12, 1); rook.wis(); ui.toast(reden, 'crash');
+  if (plane.neer > 0) return; plane.neer = 2.6; grp.visible = false; if (G.vlucht) G.vlucht = { ...G.vlucht, optrekken: false, overtrek: false }; if (merk) merk.hidden = true; triggerExplosion(plane.x, plane.y, plane.z, 12, 1); rook.wis();
+  if (planeState.ringsHit) planeState.tijd += 5; ui.toast(planeState.ringsHit ? `${reden}. 5 seconden erbij` : reden, 'crash');
+  // een plek schuin achter de klap vanwaar je hem ook echt ziet: niet achter een muur
+  const x = plane.x, y = plane.y, z = plane.z, co = Math.cos(plane.h), si = -Math.sin(plane.h); nuKijk = null;
+  for (let op = 24; op <= 100 && !nuKijk; op += 14) for (const d of [0, .8, -.8, 1.6, -1.6, Math.PI]) { const c = Math.cos(d), q = Math.sin(d), cx = x - (co * c - si * q) * 34, cz = z - (co * q + si * c) * 34; if (rayWalls(x, y + 2, z, cx, y + op, cz) >= 1) { nuKijk = new T.Vector3(cx, Math.max(y + op, ground(cx, cz, y + op).h + 3), cz); break; } }
+  nuKijk ||= new T.Vector3(x, y + 90, z + 20);
 }
 function terug() { // na een klap: iets terug, hoog genoeg, neus naar de volgende ring
-  const r = RINGEN[planeState.ringsHit % RINGEN.length], h = Math.atan2(-(r[2] - plane.z), r[0] - plane.x); let x = plane.x, z = plane.z; if (Math.hypot(r[0] - x, r[2] - z) < 160) { x -= Math.cos(h) * 160; z += Math.sin(h) * 160; } zet(x, Math.max(95, ground(x, z, 5).h + 80), z, h, PLANE_TYPES[planeState.type].kruis); grp.visible = true;
+  const r = RINGEN[planeState.ringsHit % RINGEN.length], h = Math.atan2(-(r[2] - plane.z), r[0] - plane.x); let x = plane.x, z = plane.z; if (Math.hypot(r[0] - x, r[2] - z) < 160) { x -= Math.cos(h) * 160; z += Math.sin(h) * 160; } zet(x, Math.max(r[1] + 12, ground(x, z, 5).h + 60), z, h, PLANE_TYPES[planeState.type].kruis); grp.visible = true;
 }
 
 export function planeStep(dt) {
   if (!planeState.active) return; const t = PLANE_TYPES[planeState.type], I = input.vlieg;
+  if (planeState.klaar) { if (document.getElementById('race-uit')) { pl.v = 0; return; } opnieuw(); } // de uitslag staat in beeld: het toestel wacht
   if (plane.neer > 0) { plane.neer -= dt; if (plane.neer <= 0) terug(); pl.v = 0; return; }
   if (t.heli) {
     // VTOL-helikopter: echt stilhangen (hover), klimmen/dalen met gas (W/S), vooruit/achteruit kantelen (omhoog/omlaag)
@@ -107,16 +120,17 @@ export function planeStep(dt) {
     plane.x += co * plane.speed * dt; plane.z += si * plane.speed * dt; plane.y = Math.min(420, plane.y + plane.vy * dt);
     if (plane.y <= laagste) {
       if (!plane.grond && plane.vy < -9.5) return crash('Te hard geland met de helikopter');
-      if (!plane.grond) { plane.grond = true; sfx.landing?.(clamp(-plane.vy / 8, .2, .9)); ui.toast('Geland! Houd W in om weer op te stijgen', 'land'); }
+      if (!plane.grond) { if (cls(plane.x, plane.z) === WATER) return crash('Je kwam in het water terecht'); plane.grond = true; sfx.landing?.(clamp(-plane.vy / 8, .2, .9)); geland(plane.vy > -5); }
       plane.y = laagste; plane.vy = Math.max(0, plane.vy);
     } else if (plane.grond && I.gas > .15) plane.grond = false;
     else plane.grond = false;
-    if (rayWalls(ox, oy, oz, plane.x + co * 2.0, plane.y, plane.z + si * 2.0) < 1) return crash('Dat was een gebouw. Je krijgt een nieuwe helikopter');
+    if (rayWalls(ox, oy, oz, plane.x + co * 2.0, plane.y, plane.z + si * 2.0) < 1) { plane.x = ox; plane.y = oy; plane.z = oz; return crash('Dat was een gebouw'); }
     planeState.overtrek = false;
     planeState.alt = Math.max(0, Math.round(plane.y - u.onder - Math.max(0, gh)));
     planeState.speedKmh = Math.round(Math.abs(plane.speed) * 3.6);
     planeState.headingDeg = Math.round(((90 - plane.h / GR) % 360 + 360) % 360);
-    G.vlucht = { v: planeState.speedKmh, hoogte: planeState.alt, koers: planeState.headingDeg, rol: plane.roll, neus: plane.pitch, gas: plane.gas, soort: planeState.type, boost, overtrek: false, optrekken: false, vy: plane.vy, top: t.turbo * 3.6, richt: null };
+    G.vlucht = { v: planeState.speedKmh, hoogte: planeState.alt, koers: planeState.headingDeg, rol: plane.roll, neus: plane.pitch, gas: plane.gas, soort: planeState.type, boost, overtrek: false, optrekken: false, vy: plane.vy, top: t.turbo * 3.6, richt: null, doel: doel() };
+    if (planeState.alt > 12) planeState.gevlogen = true;
     Object.assign(pl, { x: plane.x, y: plane.y, z: plane.z, h: plane.h, v: plane.speed, vx: co * plane.speed, vz: si * plane.speed });
     grp.visible = true; grp.position.set(plane.x, plane.y, plane.z); grp.rotation.set(plane.roll, plane.h, plane.pitch, 'YZX'); grp.updateMatrixWorld(true);
     toeren += dt * (plane.grond ? 18 : 42 + Math.abs(plane.speed) * .3 + Math.abs(I.gas) * 14);
@@ -141,13 +155,14 @@ export function planeStep(dt) {
   // bocht: hoe schuiner, hoe scherper
   plane.h -= G_ ? I.x * clamp(plane.speed / 8, 0, 1) * .9 / (1 + plane.speed / 18) * dt : 9.81 * Math.tan(clamp(plane.roll, -1.25, 1.25)) * t.bocht / Math.max(22, plane.speed) * dt;
   if (rand(plane.x, plane.z) < -360 && !G_) { const a = Math.atan2(plane.z, -plane.x); plane.h += clamp(hoekV(plane.h, a), -1, 1) * dt * 1.8; if (hulp <= 0) { hulp = 8; ui.toast('Hier houdt de kaart op. Je draait vanzelf terug', 'rand'); } } hulp -= dt;
-  const cpi = Math.cos(plane.pitch), co = Math.cos(plane.h), si = -Math.sin(plane.h), zak = G_ ? 0 : (1 - vlucht) * 7, ox = plane.x, oy = plane.y, oz = plane.z; plane.vy = Math.sin(plane.pitch) * plane.speed - zak; plane.x += co * cpi * plane.speed * dt; plane.z += si * cpi * plane.speed * dt; plane.y = Math.min(420, plane.y + plane.vy * dt);
+  const cpi = Math.cos(plane.pitch), co = Math.cos(plane.h), si = -Math.sin(plane.h), zak = G_ ? 0 : (1 - vlucht) * 7, ox = plane.x, oy = plane.y, oz = plane.z; plane.vy = G_ && plane.speed < t.min * .9 ? 0 : Math.sin(plane.pitch) * plane.speed - zak; plane.x += co * cpi * plane.speed * dt; plane.z += si * cpi * plane.speed * dt; plane.y = Math.min(420, plane.y + plane.vy * dt);
   const u = tuig.userData, gh = ground(plane.x, plane.z, plane.y + 3).h, laagste = gh + u.onder;
-  if (plane.y <= laagste) { if (!G_) { if (plane.vy < -7.5 || Math.abs(plane.roll) > .5 || plane.pitch < -.32) return crash('Te hard neergekomen. Trek de neus op tijd op'); plane.grond = true; sfx.landing?.(clamp(-plane.vy / 7, .3, 1)); G.shake?.(.35); sparks(plane.x, gh + .1, plane.z, 6); if (plane.speed > 12) ui.toast('Geland. Gas dicht om te stoppen, gas open en neus omhoog om weer op te stijgen', 'land'); } plane.y = laagste; neus.hoek = Math.max(0, neus.hoek); } else if (G_ && plane.y > laagste + .5) plane.grond = false; else if (G_ && plane.pitch < .03) plane.y = lerp(plane.y, laagste, 1 - Math.exp(-dt * 12));
-  if (rayWalls(ox, oy, oz, plane.x + co * 2.4, plane.y, plane.z + si * 2.4) < 1) return crash('Dat was een gebouw. Je krijgt een nieuw toestel');
+  if (plane.y <= laagste) { if (!G_) { if (plane.vy < -7.5 || Math.abs(plane.roll) > .5 || plane.pitch < -.32) return crash('Te hard neergekomen'); if (cls(plane.x, plane.z) === WATER) return crash('Je kwam in het water terecht'); plane.grond = true; planeState.netjes = planeState.gevlogen ? (plane.vy > -5.5 && Math.abs(plane.roll) < .2 ? 2 : 1) : 0; sfx.landing?.(clamp(-plane.vy / 7, .3, 1)); G.shake?.(.35); sparks(plane.x, gh + .1, plane.z, 6); if (plane.speed > 12) ui.toast('Aan de grond. Gas dicht om te remmen', 'land'); } plane.y = laagste; neus.hoek = Math.max(0, neus.hoek); } else if (G_ && plane.y > laagste + .5) plane.grond = false; else if (G_ && plane.pitch < .03) plane.y = lerp(plane.y, laagste, 1 - Math.exp(-dt * 12));
+  if (rayWalls(ox, oy, oz, plane.x + co * 2.4, plane.y, plane.z + si * 2.4) < 1) { plane.x = ox; plane.y = oy; plane.z = oz; return crash('Dat was een gebouw'); }
+  if (plane.grond) { if (cls(plane.x, plane.z) === WATER && gh < ground(ox, oz, oy + 3).h + .5) return crash('Je reed het water in'); if (plane.speed < 1.5 && planeState.netjes) { geland(planeState.netjes === 2); planeState.netjes = 0; } } else if (planeState.alt > 12) planeState.gevlogen = true;
   const optrekken = !G_ && planeState.alt < 38 && plane.vy < -6;
   if (optrekken) sfx.optrekken?.();
-  planeState.alt = Math.max(0, Math.round(plane.y - u.onder - Math.max(0, gh))); planeState.speedKmh = Math.round(plane.speed * 3.6); planeState.headingDeg = Math.round(((90 - plane.h / GR) % 360 + 360) % 360); G.vlucht = { v: plane.speed * 3.6, hoogte: planeState.alt, koers: planeState.headingDeg, rol: plane.roll, neus: plane.pitch, gas: plane.gas, soort: planeState.type, boost, overtrek: planeState.overtrek, optrekken, vy: plane.vy, top: t.turbo * 3.6 * 1.1, richt: muis.aan ? [muis.h, muis.p] : null };
+  planeState.alt = Math.max(0, Math.round(plane.y - u.onder - Math.max(0, gh))); planeState.speedKmh = Math.round(plane.speed * 3.6); planeState.headingDeg = Math.round(((90 - plane.h / GR) % 360 + 360) % 360); G.vlucht = { v: plane.speed * 3.6, hoogte: planeState.alt, koers: planeState.headingDeg, rol: plane.roll, neus: plane.pitch, gas: plane.gas, soort: planeState.type, boost, overtrek: planeState.overtrek, optrekken, vy: plane.vy, top: t.turbo * 3.6 * 1.1, richt: muis.aan ? [muis.h, muis.p] : null, doel: doel() };
   Object.assign(pl, { x: plane.x, y: plane.y, z: plane.z, h: plane.h, v: plane.speed, vx: co * plane.speed, vz: si * plane.speed });
   grp.visible = true; grp.position.set(plane.x, plane.y, plane.z); grp.rotation.set(plane.roll, plane.h, plane.pitch, 'YZX'); grp.updateMatrixWorld(true);
   toeren += dt * (G_ && plane.gas < .05 ? 14 : 31 + plane.speed * .2); if (u.ruit) u.ruit.visible = !pl.fp; u.meters?.(!!pl.fp, G.vlucht); beweeg(tuig, { rol: clamp(I.x + (dr === null ? 0 : (dr - plane.roll) * 1.5), -1, 1), neus: clamp(I.neus * inv + (dn === null ? 0 : (dn - plane.pitch) * 2), -1, 1), gas: plane.gas, boost, toeren, t: G.time });
@@ -157,19 +172,61 @@ export function planeStep(dt) {
   stof -= dt; if (!G_ && planeState.alt < 9 && stof <= 0 && plane.speed > 20) { stof = .06; puff(0, plane.x - co * 4 + Math.random() * 3, gh + .3, plane.z - si * 4 + Math.random() * 3, co * 4, 1.4, si * 4, .8, 1.1, [.62, .56, .46], .3); }
   ringen(dt);
 }
+/** de volgende ring gezien vanuit het toestel: kompaskoers, afstand en hoogteverschil */
+function doel() { const r = rings[planeState.ringsHit]; if (!r) return null; const dx = r.x - plane.x, dz = r.z - plane.z; return { koers: (Math.atan2(dx, -dz) / GR + 360) % 360, d: Math.hypot(dx, r.y - plane.y, dz), dh: r.y - plane.y }; }
+/** stilstaan of neergezet na een vlucht: zacht op het gras levert het meeste op */
+function geland(zacht) {
+  if (!planeState.gevlogen) return; planeState.gevlogen = false; const gras = cls(plane.x, plane.z) === GRAS, geld = zacht ? (gras ? 100 : 50) : 0;
+  if (geld) { addMoney(geld); sfx.win?.(); G.big?.(gras ? 'Nette landing' : 'Zachte landing', `${gras ? 'Keurig in het gras' : 'In het gras was het nog mooier geweest'}. € ${geld} erbij`, 'race'); }
+  ui.toast(planeState.type === 'heli' ? 'Geland. Gas om weer op te stijgen' : 'Geland. Geef gas en trek de neus omhoog om weer op te stijgen', 'opstijg');
+}
+/** wat er onder in de stand hoort te staan: wat kun je nu doen */
+export function planeHint() {
+  if (planeState.klaar) return ''; if (plane.neer > 0) return 'Even wachten op een nieuw toestel';
+  const aanraak = document.body.classList.contains('touch');
+  if (plane.grond && plane.speed < PLANE_TYPES[planeState.type].min * .9 + 2) return planeState.type === 'heli' ? `Houd ${aanraak ? 'Gas' : 'W'} vast om op te stijgen` : `Opstijgen: ${aanraak ? 'houd Gas vast en duw de stick omhoog' : 'houd W vast en druk op pijl omhoog'}`;
+  if (planeState.gevlogen && !plane.grond && planeState.alt < 40) { const v = planeState.type === 'heli' ? 0 : 50; if (cls(plane.x + Math.cos(plane.h) * v, plane.z - Math.sin(plane.h) * v) === GRAS) return 'Gras voor je: hier kun je netjes landen'; }
+  const r = doel(); if (!r) return ''; const h = Math.round(r.dh); return `Ring ${planeState.ringsHit + 1}: ${Math.round(r.d / 10) * 10} m${h > 8 ? `, ${h} m hoger` : h < -8 ? `, ${-h} m lager` : ''}`;
+}
 function ringen(dt) {
-  const r = rings[planeState.ringsHit]; if (planeState.klaar > 0) { planeState.klaar -= dt; pijl.visible = false; if (planeState.klaar <= 0) opnieuw(); return; } if (!r) return; if (planeState.ringsHit) planeState.tijd += dt; r.mesh.scale.setScalar(1 + Math.sin(G.time * 5) * .025);
-  const dx = r.x - plane.x, dy = r.y - plane.y, dz = r.z - plane.z, d = Math.hypot(dx, dy, dz); pijl.visible = !pl.fp && d > 45; if (pijl.visible) { pijl.position.set(plane.x, plane.y + 2.9, plane.z); pijl.rotation.set(0, Math.atan2(-dz, dx), Math.atan2(dy, Math.hypot(dx, dz)), 'YZX'); }
-  if (d > 11.5) return; planeState.ringsHit++; addMoney(25); sfx.ring?.(); sparks(r.x, r.y, r.z, 26); if (planeState.ringsHit < rings.length) return toonRingen();
-  toonRingen(); addMoney(250); sfx.win?.(); const s = planeState.tijd, oud = planeState.best, f = v => `${v / 60 | 0}:${String(Math.floor(v % 60)).padStart(2, '0')}`; if (!oud || s < oud) { planeState.best = s; try { localStorage.setItem('ng-vlucht-' + planeState.type, s.toFixed(1)); } catch {} } planeState.klaar = 7; G.big?.(!oud || s < oud ? 'Nieuw record' : 'Rondje klaar', `${f(s)} met het ${PLANE_TYPES[planeState.type].naam.toLowerCase()}${oud ? `, je record was ${f(oud)}` : ''}. € 250 erbij`, 'race');
+  if (weg) { weg.t += dt; const m = weg.r.mesh; m.scale.setScalar(1 + weg.t * 2.2); if (weg.t > .35) { m.visible = false; m.scale.setScalar(1); weg = null; } }
+  const r = rings[planeState.ringsHit]; if (!r) return; if (planeState.ringsHit) planeState.tijd += dt; r.mesh.scale.setScalar(1 + Math.sin(G.time * 5) * .025);
+  const dx = plane.x - r.x, dy = plane.y - r.y, dz = plane.z - r.z, d = Math.hypot(dx, dy, dz), ry = r.mesh.rotation.y, kant = dx * Math.sin(ry) + dz * Math.cos(ry);
+  if (d > 11.5) { // door het vlak van de ring gegaan maar ernaast: dat hoor en lees je
+    if (vorigeKant !== null && kant * vorigeKant < 0 && d < 45) { speel('fout', .5); ui.toast(dy > 9 ? 'Net mis, je ging eroverheen' : dy < -9 ? 'Net mis, je ging eronderdoor' : 'Net naast de ring, draai om', 'mis'); }
+    vorigeKant = kant; return;
+  }
+  const mid = Math.sqrt(Math.max(0, d * d - kant * kant)) < 3.5, i = planeState.ringsHit; planeState.ringsHit++; vorigeKant = null; tussen[i] = +planeState.tijd.toFixed(1); addMoney(mid ? 40 : 25); sfx.ring?.(); if (mid) { planeState.midden++; speel('munt', .5); } sparks(r.x, r.y, r.z, mid ? 48 : 22);
+  if (planeState.ringsHit < rings.length) { toonRingen(); weg = { r, t: 0 }; r.mesh.visible = true; const best = lees('ng-vlucht-tussen-' + planeState.type, [])[i], v = best != null && i ? planeState.tijd - best : null;
+    ui.toast(`${mid ? 'Door het midden, € 15 extra' : `Ring ${i + 1} van ${rings.length}`}${v === null ? '' : ` · ${Math.abs(v).toFixed(1).replace('.', ',')} s ${v <= 0 ? 'voor op' : 'achter op'} je record`}`, 'ring' + i); return; }
+  toonRingen(); weg = { r, t: 0 }; r.mesh.visible = true; finish();
+}
+function finish() {
+  addMoney(250); sfx.win?.(); const s = planeState.tijd, oud = planeState.best, nieuw = !oud || s < oud; if (nieuw) { planeState.best = s; try { localStorage.setItem('ng-vlucht-' + planeState.type, s.toFixed(1)); } catch {} bewaar('ng-vlucht-tussen-' + planeState.type, tussen); }
+  planeState.klaar = 1; if (merk) merk.hidden = true; if (weg) { weg.r.mesh.visible = false; weg.r.mesh.scale.setScalar(1); weg = null; }
+  const rijen = Object.values(PLANE_TYPES).map(p => { let b = 0; try { b = +localStorage.getItem('ng-vlucht-' + p.id) || 0; } catch {} return { naam: p.naam, tijd: b ? klok(b, 1) : 'nog niet', ik: p.id === planeState.type }; });
+  toonUitslag({ kop: nieuw ? 'Nieuw record' : 'Rondje klaar', baan: `${rings.length} ringen ${MET[planeState.type]} in ${klok(s, 1)}`, rijen,
+    tekst: `${oud ? nieuw ? `Je was ${(oud - s).toFixed(1).replace('.', ',')} seconden sneller dan je oude record.` : s - oud < .05 ? 'Precies je record.' : `${(s - oud).toFixed(1).replace('.', ',')} seconden boven je record.` : 'Je eerste tijd staat erop.'} ${planeState.midden} keer door het midden. € 250 erbij. Hierboven je records per toestel.`,
+    knoppen: [['Nog een ronde', () => startPlane()], ['Verder vliegen', () => opnieuw()]] });
+}
+/** wijst de volgende ring aan in beeld: een bordje erboven, of een pijl aan de rand als je hem niet ziet */
+function wijs(cam) {
+  if (!merk) { merk = document.createElement('div'); merk.id = 'vl-doel'; merk.innerHTML = '<i></i><b></b>'; document.getElementById('hud')?.append(merk); }
+  const r = rings[planeState.ringsHit], d = doel(); if (!r || !d || planeState.klaar || plane.neer > 0 || d.d < 30) { merk.hidden = true; return; }
+  cam.updateMatrixWorld(); V.set(r.x, r.y + 12, r.z).applyMatrix4(cam.matrixWorldInverse); const voor = V.z < 0; let sx = V.x, sy = V.y;
+  // zelf projecteren met de beeldhoek en de vorm van het scherm: de projectie van de camera wordt pas later in het beeld bijgewerkt
+  const w = innerWidth, h = innerHeight, f = h / 2 / Math.tan(cam.fov * GR / 2) / Math.max(.1, -V.z); let x = w / 2 + sx * f, y = h / 2 - sy * f; const buiten = !voor || x < w * .12 || x > w * .76 || y < h * .14 || y > h * .7;
+  if (buiten) { const n = Math.hypot(sx, sy) || 1; sx /= n; sy /= n; if (!voor && Math.abs(sx) < .35) { sx = sx < 0 ? -1 : 1; sy = 0; } const k = Math.min(Math.abs(w * .3 / (sx || 1e-6)), Math.abs(h * .25 / (sy || 1e-6))); x = w / 2 + sx * k; y = h * .42 - sy * k; }
+  merk.hidden = false; merk.classList.toggle('rand', buiten); merk.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px)`; if (buiten) merk.firstChild.style.transform = `rotate(${Math.atan2(-sy, sx).toFixed(2)}rad)`;
+  const q = Math.round(d.dh), t = `${Math.round(d.d / 10) * 10} m${q > 8 ? ` ↑ ${q}` : q < -8 ? ` ↓ ${-q}` : ''}`; if (merk.lastChild.textContent !== t) merk.lastChild.textContent = t;
 }
 
 export function planeCam(dt, cam, setFov) { pl.show = false; // je zit erin
-  const t = PLANE_TYPES[planeState.type], u = tuig?.userData; if (!u) return; Q.setFromEuler(E.set(plane.roll, plane.h, plane.pitch, 'YZX')); if (snap) Qs.copy(Q); else Qs.slerp(Q, 1 - Math.exp(-dt * 3.4)); snap = false;
-  if (plane.neer > 0) { W.set(plane.x, plane.y, plane.z); cam.up.set(0, 1, 0); cam.position.y = Math.max(cam.position.y + dt * 3, W.y + 4); cam.lookAt(W); setFov(cam, 60, dt); return; }
-  if (pl.fp) { cam.up.copy(UP.set(0, 1, 0).applyQuaternion(Q)); cam.position.copy(V.set(...u.oog).applyQuaternion(Q)).add(grp.position); cam.lookAt(V.set(60, u.oog[1] - 2.2, 0).applyQuaternion(Q).add(grp.position)); cam.up.set(0, 1, 0); setFov(cam, 74 + (pl.nitroOn ? 8 : 0), dt); return; }
+  const t = PLANE_TYPES[planeState.type], u = tuig?.userData; if (!u) return; document.body.classList.toggle('vl-cockpit', !!pl.fp && planeState.type !== 'heli' && plane.neer <= 0); Q.setFromEuler(E.set(plane.roll, plane.h, plane.pitch, 'YZX')); if (snap) Qs.copy(Q); else Qs.slerp(Q, 1 - Math.exp(-dt * 3.4)); snap = false;
+  if (plane.neer > 0) { W.set(plane.x, plane.y, plane.z); cam.up.set(0, 1, 0); if (nuKijk) cam.position.copy(nuKijk); cam.lookAt(W); setFov(cam, 60, dt); return; }
+  if (pl.fp) { cam.up.copy(UP.set(0, 1, 0).applyQuaternion(Q)); cam.position.copy(V.set(...u.oog).applyQuaternion(Q)).add(grp.position); cam.lookAt(V.set(60, u.oog[1] - 2.2, 0).applyQuaternion(Q).add(grp.position)); cam.up.set(0, 1, 0); setFov(cam, 74 + (pl.nitroOn ? 8 : 0), dt); wijs(cam); return; }
   // van achteren: de camera komt iets later mee en de horizon kantelt voor de helft
   const extra = clamp(plane.speed / t.kruis - 1, 0, 2) * 2.2, k = pl.nitroOn ? Math.sin(G.time * 47) * .018 : 0; V.set(-(t.ver + extra), t.hoog, 0).applyQuaternion(Qs).add(grp.position); V.y = Math.max(V.y, ground(V.x, V.z, V.y + 2).h + .9); cam.position.copy(V); W.set(16, 1.4 + k, 0).applyQuaternion(Qs).add(grp.position); cam.up.copy(UP.set(0, 1, 0).applyQuaternion(Qs).lerp(V.set(0, 1, 0), .58).normalize()); cam.lookAt(W); cam.up.set(0, 1, 0);
-  setFov(cam, 58 + clamp((plane.speed / t.kruis - .8) * 15, 0, 15) + (pl.nitroOn ? 6 : 0), dt);
+  setFov(cam, 58 + clamp((plane.speed / t.kruis - .8) * 15, 0, 15) + (pl.nitroOn ? 6 : 0), dt); wijs(cam);
 }
 export function planeMarkers() { if (!planeState.active) return []; return rings.slice(planeState.ringsHit).map((r, i) => ({ x: r.x, z: r.z, r: i ? 5 : 8, c: i ? '#fff' : '#ff7a1a', s: '#7a3a00', tx: String(planeState.ringsHit + i + 1) })); }
