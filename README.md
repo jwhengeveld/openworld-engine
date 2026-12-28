@@ -60,6 +60,8 @@ Een spel is een map `game/spellen/<id>/` met een `spel.js` die `start`, `stop`, 
 
 ## Meebouwen
 
+Forks, suggesties en wijzigingen zijn welkom. Een idee of een fout meld je als issue, een wijziging stuur je als pull request. Hoe dat gaat staat in [CONTRIBUTING.md](CONTRIBUTING.md).
+
 Ideeën waar hulp welkom is:
 
 - een tweede stad, in Nederland of daarbuiten;
@@ -88,6 +90,12 @@ Uit echte data: wegen, stoepen, water, groen, vorm, hoogte en bouwjaar van gebou
 Nagebouwd aan de hand van foto's: Cityplaza vanbinnen, en de puien en inrichting van winkels, met hun eigen naam, logo en kleuren. Details wijken af; prijzen, posters en personeel zijn verzonnen.
 
 Naar beste inzicht ingevuld: gevels en ramen, wat er op borden staat, auto's, mensen, verkeer, de afstelling van verkeerslichten, tuinen, dakinstallaties, de markt, boten, dieren en de kleuren van tram en bus. In de stand Nu zijn klok, zon, weer, trams, bussen, vertrekborden, snelwegdrukte en matrixborden echt; de stand van verkeerslichten is dat niet, want die is niet openbaar. Winkelgegevens kunnen verouderd zijn. Enkele panden zonder 3D-model ontbreken.
+
+## Licentie
+
+De code van de engine, de spellen en de hulpmiddelen valt onder de [MIT-licentie](LICENSE): je mag alles gebruiken, aanpassen en verspreiden, zolang je de bronvermelding laat staan. Maak je er iets mee, noem dan de Openworld Engine en zet er een link naar deze repository bij.
+
+Materiaal van anderen houdt zijn eigen licentie: kaartgegevens, modellen, geluiden, lettertypen en logo's. Wat waar vandaan komt staat hieronder en in `game/licenties.txt`. Neem je de stad Nieuwegein over, dan neem je ook die bronvermeldingen over.
 
 ## Bronnen en licenties
 
