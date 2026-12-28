@@ -1,0 +1,5 @@
+/* van welke kant je geraakt wordt: een boog om het midden van het scherm */
+#zo-richting{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
+#zo-richting i{position:absolute;left:-150px;top:-150px;width:300px;height:300px;box-sizing:border-box;border:11px solid transparent;border-top-color:#d9372c;border-radius:50%;opacity:0}
+#zo-richting i.achter{border-width:5px;border-top-color:#e8a23a}
+body.uitslag-open #zo-richting{display:none}
