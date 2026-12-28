@@ -1,22 +1,44 @@
-// Brandweer: een melding, met sirene naar de brand en blussen met het waterkanon. Elke haard brandt op een eigen plek aan de gevel.
+// Brandweer: een dienst van vijf meldingen. Met sirene naar de brand en blussen met het waterkanon; elke melding is een ander soort brand en wordt lastiger.
+// Alles wat beeld geeft (vuurlicht, container, richtring) wordt één keer in buildBrandweer gemaakt en daarna alleen verplaatst en aan of uit gezet.
 import { STAD } from '../../engine/kern/stad.js'; import { puntLamp } from '../../engine/beeld/licht.js';
 import * as T from 'three';
-import { G, ground, clamp, muren, tegelOp } from '../../engine/kern/core.js';
+import { G, ground, cls, clamp, muren, tegelOp } from '../../engine/kern/core.js'; import { CLS } from '../../engine/kern/staat.js';
+import { GB, propMat } from '../../engine/bouw/geo.js'; import { toonUitslag, sluitUitslag } from '../uitslag.js';
 import { cars, makeCar, outfit, say } from '../../engine/leven/actors.js';
 import { nearest, navigate, CARS, streetAt, startWeg } from '../../engine/wereld/net.js';
 import { pl, enterCar, applyHandlingPreset } from '../../engine/speler/player.js';
-import { addMoney } from '../../engine/kern/voortgang.js'; import { goTo } from '../game.js';
+import { addMoney, fmt } from '../../engine/kern/voortgang.js'; import { goTo, setWay } from '../game.js';
 import { ui } from '../../engine/kern/melding.js';
-import { sfx } from '../../engine/geluid/audio.js';
+import { sfx } from '../../engine/geluid/audio.js'; import { speel } from '../../engine/geluid/klank.js';
 import { puff } from '../../engine/effect/fx.js';
 
-const BRANDEN = ['Woningbrand', 'Containerbrand', 'Schuurbrand', 'Brand in een flat', 'Autobrand', 'Dakbrand'];
-/** meters over de weg, niet hemelsbreed */ const rijAfstand = (x, z) => navigate(pl.x, pl.z, x, z, CARS)?.len ?? Math.hypot(x - pl.x, z - pl.z) * 1.5;
-/** een plek aan een straat op rijafstand: de eerste melding dichtbij, daarna steeds iets verder weg */
-function meldPlek(nr) {
-  const r0 = 260 + Math.min(4, nr) * 90; let b = null;
-  for (let i = 0; i < 40; i++) { const a = Math.random() * 6.283, r = r0 * (.8 + Math.random() * .5), q = nearest(pl.x + Math.cos(a) * r, pl.z + Math.sin(a) * r, k => CARS(k) && k > 1, 70); if (!q) continue; const d = Math.hypot(q.x - pl.x, q.z - pl.z), st = streetAt(q.x, q.z); if (d < 170 || !st) continue; const R = navigate(pl.x, pl.z, q.x, q.z, CARS); let l = 0; if (R) for (let j = 1; j < R.length; j++) l += Math.hypot(R[j][0] - R[j - 1][0], R[j][1] - R[j - 1][1]); if (R && l < d * 1.9 && l < r0 * 2.2) return q; b ||= q; }
-  return b || nearest(pl.x, pl.z, CARS, 400) || { x: pl.x + 60, z: pl.z };
+/** per melding van de dienst: wat er kan branden, hoeveel haarden en of het waait */
+const DIENST = [{ kan: ['Containerbrand', 'Woningbrand'], n: 2, wind: 0 }, { kan: ['Autobrand', 'Woningbrand'], n: 3, wind: 0 }, { kan: ['Bermbrand'], n: 5, wind: 1 }, { kan: ['Dakbrand', 'Autobrand', 'Containerbrand'], n: 4, wind: 1 }, { kan: ['Grote brand'], n: 6, wind: 1.4 }];
+const AANGEKOMEN = { Woningbrand: 'Daar, het huis brandt!', Dakbrand: 'Kijk, het dak staat in brand!', 'Grote brand': 'Snel, de hele gevel brandt!', Autobrand: 'Mijn auto staat in de fik!', Containerbrand: 'Die container brandt als een fakkel', Bermbrand: 'De hele berm vliegt in brand!' };
+const BEREIK = 32;
+
+/** kruist het stuk a-b een muur? (lage muurtjes tellen niet, daar gaat het water overheen) */
+const snijdt = (ax, az, bx, bz, w) => { const d = (bx - ax) * (w[3] - w[1]) - (bz - az) * (w[2] - w[0]); if (!d) return false; const t = ((w[0] - ax) * (w[3] - w[1]) - (w[1] - az) * (w[2] - w[0])) / d, u = ((w[0] - ax) * (bz - az) - (w[1] - az) * (bx - ax)) / d; return t > .001 && t < .999 && u > 0 && u < 1; };
+function vrijZicht(ax, az, bx, bz) { let ok = true; muren((ax + bx) / 2, (az + bz) / 2, Math.hypot(bx - ax, bz - az) / 2 + 2, w => { if (ok && w[5] - w[4] > 2.2 && snijdt(ax, az, bx, bz, w)) ok = false; }); return ok; }
+/** droge grond op ongeveer straathoogte, niet in of tegen een gebouw en vanaf de weg te zien */
+function goedePlek(x, z, q, qh) { const g = ground(x, z, qh + 2); if ((g.c === CLS.water && !g.deck) || g.c === CLS.track || g.c === CLS.building || Math.abs(g.h - qh) > 1.3) return false; let vrij = true; muren(x, z, 3, w => { if (!vrij || w[5] - w[4] < 1.2) return; const dx = w[2] - w[0], dz = w[3] - w[1], t = clamp(((x - w[0]) * dx + (z - w[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); if (Math.hypot(w[0] + dx * t - x, w[1] + dz * t - z) < 1.7) vrij = false; }); return vrij && vrijZicht(q.x, q.z, x, z); }
+
+const GRAS = [CLS.grass, CLS.shrub, CLS.forest];
+/** de richting van de weg en de halve breedte bij een punt op de weg */
+function langs(q) { const a = q.e?.p[q.k], b = q.e?.p[q.k + 1], L = a ? Math.hypot(b[0] - a[0], b[2] - a[2]) || 1 : 1; return { q, h: 0, tx: a ? (b[0] - a[0]) / L : 1, tz: a ? (b[2] - a[2]) / L : 0, w: a ? a[3] : 3.5 }; }
+/** ligt er langs dit stuk weg echt een groene berm? (op de kaart, ook als de omgeving nog niet geladen is) */
+function heeftBerm(q) { const { tx, tz, w } = langs(q); return [1, -1].some(s => [1.4, 2.6].some(off => [-4.6, -2.3, 0, 2.3, 4.6].filter(l => GRAS.includes(cls(q.x + tx * l - tz * s * (w + off), q.z + tz * l + tx * s * (w + off)))).length >= 4)); }
+
+/** een plek aan een straat zoeken. Een route berekenen is duur, dus elk beeld proberen we er hooguit één */
+let zoek = null;
+/** meters over de weg (op één en hetzelfde wegvak geeft navigate geen .len mee, dus tellen we zelf) */ const lengte = R => { let l = 0; for (let j = 1; j < R.length; j++) l += Math.hypot(R[j][0] - R[j - 1][0], R[j][1] - R[j - 1][1]); return l; };
+function zoekStap() {
+  const { r0 } = zoek; let q = null;
+  for (let i = 0; i < 6 && !q; i++) { const a = Math.random() * 6.283, r = r0 * (.8 + Math.random() * .5); q = nearest(pl.x + Math.cos(a) * r, pl.z + Math.sin(a) * r, k => CARS(k) && k > 1, 70); if (q && (Math.hypot(q.x - pl.x, q.z - pl.z) < 170 || !streetAt(q.x, q.z) || zoek.soort === 'Bermbrand' && zoek.n < 40 && !heeftBerm(q))) q = null; }
+  zoek.n++;
+  if (q) { const d = Math.hypot(q.x - pl.x, q.z - pl.z), R = navigate(pl.x, pl.z, q.x, q.z, CARS), l = R ? lengte(R) : 0; if (R && l < d * 1.9 && l < r0 * 2.2) return { q, len: l }; if (R && !zoek.b) zoek.b = { q, len: l }; }
+  if (zoek.n < (zoek.soort === 'Bermbrand' ? 60 : 12)) return null;
+  if (zoek.b) return zoek.b; const n = nearest(pl.x + 200, pl.z, CARS, 400) || nearest(pl.x, pl.z, CARS, 400) || { x: pl.x + 60, z: pl.z }; return { q: n, len: Math.hypot(n.x - pl.x, n.z - pl.z) * 1.4 };
 }
 
 export const brandState = {
@@ -28,56 +50,125 @@ export const brandState = {
   dist: 0,
   spraying: false,
   waitT: 0,
+  nr: 0, schade: 0, wind: 0, aan: 0, sirene: false, hint: '', gered: 0, verdiend: 0, tijd: 0, klaar: false,
   x: 0, y: 0, z: 0,
 };
 
-let scene = null, fireCar = null, fireGrp = null, fireLight = null, fireIdx = 0;
-/** elke haard brandt op een eigen plek aan de gevel: { x, y, z, nx, nz, hp } */ let haarden = [], kijkers = [], gevel = null;
+let scene = null, fireCar = null, fireGrp = null, fireLight = null, bak = null, richt = null, richtBalk = null, brandAuto = null;
+/** elke haard brandt op een eigen plek: { x, y, z, nx, nz, hp } */ let haarden = [], kijkers = [];
+let weg = null, regel = null, pluim = null, lijst = [], vorige = '', wind = { x: 0, z: 0 }, duurT = 80, hintT = 0, windT = 0, uitT = 0;
 const mens = (fig, x, z, h, act, o) => ({ ...outfit(), fig, x, z, y: ground(x, z, 2.5).h, h, ph: 0, v: 0, s: 1, sc: 1, act, ...o });
 
-function ensureFireMesh() {
-  if (fireGrp) return fireGrp;
-  fireGrp = new T.Group(); fireLight = puntLamp(0xff6a00, 32, 1.4); fireGrp.add(fireLight); fireGrp.visible = false; scene?.add(fireGrp);
-  return fireGrp;
+/** richtring en balkje boven de haard waar het water op komt, en de afvalcontainer */
+function maakDingen() {
+  fireGrp = new T.Group(); fireLight = puntLamp(0xff6a00, 32, 1.4); fireGrp.add(fireLight); fireGrp.visible = false; scene.add(fireGrp);
+  const vlak = (g, kleur, dek) => { const m = new T.Mesh(g, new T.MeshBasicMaterial({ color: kleur, transparent: true, opacity: dek, depthTest: false, depthWrite: false })); m.renderOrder = 8; m.frustumCulled = false; return m; };
+  richt = new T.Group(); richt.add(vlak(new T.RingGeometry(.78, .92, 32), 0xffffff, .85)); const onder = vlak(new T.PlaneGeometry(1.7, .2), 0x10141c, .75); onder.position.y = 1.25; richtBalk = vlak(new T.PlaneGeometry(1.6, .12), 0x7fd0ff, 1); richtBalk.position.y = 1.25; richtBalk.renderOrder = 9; richt.add(onder, richtBalk); richt.visible = false; scene.add(richt);
+  const b = new GB().mat(.55, .2).col([.028, .09, .055]); b.at(0, .72, 0).box(2.3, 1.05, 1.35); b.col([.016, .05, .03]).at(0, 1.29, 0).box(2.42, .12, 1.47); for (const x of [-.75, 0, .75]) b.at(x, .72, 0).box(.09, 1.07, 1.4);
+  b.col([.015, .015, .017]).mat(.8); for (const x of [-.95, .95]) for (const z of [-.52, .52]) b.at(x, .13, z, Math.PI / 2).cyl(.13, .13, .12, 10);
+  bak = new T.Mesh(b.build(), propMat()); bak.castShadow = bak.receiveShadow = true; bak.visible = false; scene.add(bak);
 }
 
-/** kiest de gevel die brandt: een flinke muur vlak bij de weg, met de haarden op raamhoogte. Zonder muur (auto, container) brandt het op straat */
-function zoekGevel() {
-  const X = brandState.x, Z = brandState.z; let b = null, bs = -1e9;
-  if (!/Autobrand|Containerbrand/.test(brandState.title)) muren(X, Z, 30, w => {
-    const L = Math.hypot(w[2] - w[0], w[3] - w[1]), H = w[5] - w[4], mx = (w[0] + w[2]) / 2, mz = (w[1] + w[3]) / 2, d = Math.hypot(mx - X, mz - Z); if (L < 4.5 || H < 4.5 || d > 28 || d < 5) return;
-    let nx = -(w[3] - w[1]) / L, nz = (w[2] - w[0]) / L; if ((X - mx) * nx + (Z - mz) * nz < 0) { nx = -nx; nz = -nz; } const recht = ((X - mx) * nx + (Z - mz) * nz) / d, sc = Math.min(L, 12) + Math.min(H, 9) * .8 + recht * 9 - d * .55; if (sc > bs) { bs = sc; b = { mx, mz, nx, nz, tx: (w[2] - w[0]) / L, tz: (w[3] - w[1]) / L, L: Math.min(L, 11), H, y: w[4] }; } });
-  gevel = b; haarden = [];
-  if (b) { const y0 = ground(b.mx + b.nx * 1.5, b.mz + b.nz * 1.5, 2.5).h; brandState.x = b.mx + b.nx * .4; brandState.z = b.mz + b.nz * .4; brandState.y = y0; for (const [t, y] of [[-.3, 1.5], [.28, 1.7], [.02, Math.min(4.3, b.H - .8)]]) haarden.push({ x: b.mx + b.tx * b.L * t + b.nx * .35, z: b.mz + b.tz * b.L * t + b.nz * .35, y: y0 + y, nx: b.nx, nz: b.nz, hp: 100 }); }
-  else { brandState.y = ground(X, Z, 2.5).h; for (let i = 0; i < 3; i++) haarden.push({ x: X + Math.cos(i * 2.1) * 1.1, z: Z + Math.sin(i * 2.1) * 1.1, y: brandState.y + .5, nx: 0, nz: 0, hp: 100 }); }
-  // omstanders op veilige afstand
-  kijkers = []; const nx = b?.nx ?? 1, nz = b?.nz ?? 0; ['fa09', 'ma02', 'fa04', 'ma12'].forEach((fig, i) => { const o = (i - 1.5) * 2.1 + (i > 1 ? 5 : -5), v = 9 + (i % 2) * 1.3, x = brandState.x + nx * v - nz * o, z = brandState.z + nz * v + nx * o; kijkers.push(mens(fig, x, z, Math.atan2(z - brandState.z, brandState.x - x), ['foto', 'schouders', 'praat', 'bel'][i])); });
-  fireGrp.position.set(brandState.x + nx * 1.6, brandState.y + 2.4, brandState.z + nz * 1.6);
+/** een flinke muur vlak bij de weg die je vanaf de straat kunt raken */
+function zoekMuur(soort, minL = soort === 'Grote brand' ? 8 : 4.5) {
+  const X = brandState.x, Z = brandState.z; let L0 = [];
+  muren(X, Z, 30, w => {
+    const L = Math.hypot(w[2] - w[0], w[3] - w[1]), H = w[5] - w[4], mx = (w[0] + w[2]) / 2, mz = (w[1] + w[3]) / 2, d = Math.hypot(mx - X, mz - Z); if (L < minL || H < 2.8 || d > 28 || d < 5) return;
+    let nx = -(w[3] - w[1]) / L, nz = (w[2] - w[0]) / L; if ((X - mx) * nx + (Z - mz) * nz < 0) { nx = -nx; nz = -nz; } const recht = ((X - mx) * nx + (Z - mz) * nz) / d, sc = Math.min(L, soort === 'Grote brand' ? 22 : 12) + Math.min(H, 9) * .8 + recht * 9 - d * .55; if (recht > .25) L0.push({ sc, mx, mz, nx, nz, tx: (w[2] - w[0]) / L, tz: (w[3] - w[1]) / L, L: Math.min(L, soort === 'Grote brand' ? 20 : 11), H, y: w[4] }); });
+  L0.sort((a, b) => b.sc - a.sc);
+  return L0.slice(0, 8).find(b => vrijZicht(X, Z, b.mx + b.nx * .8, b.mz + b.nz * .8) && !(ground(b.mx + b.nx * 1.5, b.mz + b.nz * 1.5, weg.h + 2).c === CLS.water));
+}
+
+/** een vrije plek naast de weg; anders op de rand van de rijbaan */
+function naastWeg(lang = 0, gras = false) {
+  const { q, h, tx, tz, w } = weg;
+  for (const off of gras ? [w + 1.4, w + 2.6, w + 3.8, w + .7] : [w + 1.7, w + .9, w + 2.8, w - 1]) for (const s of [1, -1]) { const x = q.x + tx * lang - tz * s * off, z = q.z + tz * lang + tx * s * off; if (goedePlek(x, z, { x: q.x + tx * lang, z: q.z + tz * lang }, h) && (!gras || GRAS.includes(ground(x, z, h + 2).c))) return { x, z, s }; }
+  return null;
+}
+
+/** zet de brand echt neer, zodra de omgeving geladen is: op een muur, of een auto, container of berm naast de weg */
+function zetBrand() {
+  const n = regel.n, q = weg.q; weg.h = ground(q.x, q.z, 2.5).h; let soort = brandState.title, muur = null;
+  haarden = []; kijkers = [];
+  const haard = (x, y, z, nx = 0, nz = 0) => haarden.push({ x, y, z, nx, nz, hp: 100 });
+  if (/Woning|Dak|Grote/.test(soort)) { muur = zoekMuur(soort) || zoekMuur(soort, 3.5); /* rijtjeshuizen bestaan uit korte stukken muur */ if (!muur) brandState.title = soort = 'Containerbrand'; }
+  let mx, mz, nx, nz;
+  if (muur) {
+    const b = muur, y0 = ground(b.mx + b.nx * 1.5, b.mz + b.nz * 1.5, weg.h + 2).h, top = Math.min(b.y + b.H - y0, 7);
+    mx = b.mx + b.nx * .4; mz = b.mz + b.nz * .4; nx = b.nx; nz = b.nz; brandState.y = y0; pluim = { x: b.mx - b.nx * 1.2, y: b.y + b.H + .5, z: b.mz - b.nz * 1.2 };
+    for (let i = 0; i < n; i++) { const t = (n > 1 ? i / (n - 1) - .5 : 0) * .72, hoog = soort === 'Dakbrand' ? top - .4 - (i % 2) * .7 : i % 2 ? Math.min(3.9, top - .5) : 1.4 + (i % 3) * .15; haard(b.mx + b.tx * b.L * t + b.nx * .35, y0 + Math.max(1, hoog), b.mz + b.tz * b.L * t + b.nz * .35, b.nx, b.nz); }
+  } else if (soort === 'Bermbrand') {
+    for (const gras of [true, false]) { let s = 0; for (let i = 0; i < 13 && haarden.length < n; i++) { const p = naastWeg((i % 2 ? 1 : -1) * Math.ceil(i / 2) * 2.3, gras); if (!p || s && p.s !== s) continue; s = p.s; haard(p.x, ground(p.x, p.z, weg.h + 2).h + .25, p.z); } if (haarden.length >= 3) break; haarden = []; }
+    if (!haarden.length) haard(q.x, weg.h + .25, q.z);
+    haarden.sort((a, b) => (a.x - b.x) * weg.tx + (a.z - b.z) * weg.tz);
+    mx = haarden.reduce((a, h) => a + h.x, 0) / haarden.length; mz = haarden.reduce((a, h) => a + h.z, 0) / haarden.length; brandState.y = ground(mx, mz, weg.h + 2).h;
+  } else {
+    const p = naastWeg() || { x: q.x - weg.tz * (weg.w - 1), z: q.z + weg.tx * (weg.w - 1) }; mx = p.x; mz = p.z; const y = brandState.y = ground(mx, mz, weg.h + 2).h, h = Math.atan2(-weg.tz, weg.tx), c = weg.tx, s = weg.tz, lengte = soort === 'Autobrand' ? 1.5 : .65, hoog = soort === 'Autobrand' ? .9 : 1.45;
+    if (soort === 'Autobrand') { brandAuto = makeCar({ col: [.035, .022, .018], id: .01, x: mx, z: mz, y, h, state: 'park' }); cars.add(brandAuto); }
+    else { bak.position.set(mx, y, mz); bak.rotation.y = h; bak.visible = true; }
+    for (let i = 0; i < n; i++) { const t = (n > 1 ? i / (n - 1) * 2 - 1 : 0) * lengte; haard(mx + c * t, y + hoog - (i % 2) * .25, mz + s * t + (i % 2 ? .3 : -.3)); }
+  }
+  if (nx === undefined) { const d = Math.hypot(q.x - mx, q.z - mz) || 1; nx = (q.x - mx) / d; nz = (q.z - mz) / d; if (d < 1) { nx = -weg.tz; nz = weg.tx; } }
+  brandState.x = mx; brandState.z = mz;
+  // omstanders op veilige afstand, aan de kant van de weg en nooit in het water of in een gebouw
+  const FIG = ['fa09', 'ma02', 'fa04', 'ma12'], ACT = ['foto', 'schouders', 'praat', 'bel'];
+  for (let i = 0; i < 16 && kijkers.length < 4; i++) { const o = (i % 2 ? 1 : -1) * (4 + Math.floor(i / 2) * 1.6), v = 8 + (i % 3) * 1.4, x = mx + nx * v - nz * o, z = mz + nz * v + nx * o; if (goedePlek(x, z, { x: mx + nx * 1.5, z: mz + nz * 1.5 }, brandState.y)) kijkers.push(mens(FIG[kijkers.length], x, z, Math.atan2(z - mz, mx - x), ACT[kijkers.length])); }
+  fireGrp.position.set(mx + nx * 1.6, brandState.y + 2.4, mz + nz * 1.6); fireGrp.visible = true;
 }
 /* de omstanders bij de brand tekenen mee met de rest van de mensen; een ander spel kan dezelfde haak ook gebruiken */ { const voor = G.tekenHulp; G.tekenHulp = (human, zetMens) => { voor?.(human, zetMens); if (brandState.active) for (const h of kijkers) human(h, h.x, h.y, h.z, h.h, h.ph += .02, 0, 0); }; }
 
-function dispatchFire() {
-  const q = meldPlek(fireIdx), fc = { title: BRANDEN[fireIdx++ % BRANDEN.length] };
-  brandState.title = fc.title;
-  brandState.x = q.x;
-  brandState.z = q.z;
-  brandState.y = ground(q.x, q.z, 2.5).h;
-  brandState.street = streetAt(q.x, q.z) || STAD.naam;
-  brandState.firePct = 100;
-  brandState.waitT = 0;
+function ruimBrand() { haarden = []; kijkers = []; if (fireGrp) fireGrp.visible = false; if (fireLight) fireLight.intensity = 0; if (bak) bak.visible = false; if (richt) richt.visible = false; if (brandAuto) { if (pl.car !== brandAuto) cars.del(brandAuto); brandAuto = null; } }
 
-  const fg = ensureFireMesh();
-  fg.visible = true; haarden = []; kijkers = []; gevel = null;
-  fg.position.set(brandState.x, brandState.y + 2.4, brandState.z);
-  try { goTo(brandState.x, brandState.z, 1); } catch {}
-  sfx.alarm?.();
-  ui.toast(`${fc.title}, ${brandState.street}. Houd bij de brand F ingedrukt om te blussen`, 'brand');
+/** de volgende melding: eerst een plek zoeken (een paar beelden), daarna pas omroepen */
+function dispatchFire() {
+  ruimBrand(); regel = DIENST[brandState.nr % DIENST.length]; weg = null;
+  brandState.title = ''; brandState.firePct = 100; brandState.schade = 0; brandState.waitT = 0; brandState.tijd = 0; brandState.aan = regel.n; brandState.hint = '';
+  const kan = regel.kan.filter(t => t !== vorige);
+  zoek = { r0: 260 + brandState.nr * 90, n: 0, b: null, soort: kan[Math.random() * kan.length | 0] };
 }
+
+function meld({ q, len }) {
+  const soort = vorige = zoek.soort; zoek = null; weg = langs(q); pluim = null;
+  brandState.title = soort; brandState.x = q.x; brandState.z = q.z; brandState.y = ground(q.x, q.z, 2.5).h; brandState.street = streetAt(q.x, q.z) || STAD.naam; brandState.nr++; brandState.dist = Math.round(Math.hypot(q.x - pl.x, q.z - pl.z));
+  const hoek = Math.random() * 6.283; brandState.wind = regel.wind; wind = { x: Math.cos(hoek) * regel.wind, z: Math.sin(hoek) * regel.wind };
+  duurT = len / 11 + 40 + regel.n * 11; brandState.sirene = true;
+  try { goTo(q.x, q.z, 1); } catch {}
+  speel('gong', .7) || sfx.alarm?.();
+  ui.toast(`Melding ${brandState.nr} van ${DIENST.length}: ${soort.toLowerCase()}, ${brandState.street}${regel.wind > 1 ? '. Harde wind' : regel.wind ? '. Het waait' : ''}`, 'brand');
+}
+
+/** na een melding: in het lijstje zetten en verder, of na de laatste de uitslag */
+function sluitMelding(gered) {
+  const pay = gered ? Math.round((75 + (100 - brandState.schade) * 1.75) / 5) * 5 : 0;
+  lijst.push({ naam: `${brandState.title}, ${brandState.street}`, tijd: gered ? `${fmt(brandState.tijd)}  € ${pay}` : 'uitgebrand', ik: false });
+  if (gered) { brandState.gered++; brandState.extinguished++; brandState.verdiend += pay; addMoney(pay); }
+  brandState.spraying = false; brandState.sirene = false; if (richt) richt.visible = false; if (fireLight) fireLight.intensity = 0; setWay(null); brandState.waitT = 7;
+  return pay;
+}
+
+function uitslag() {
+  brandState.klaar = true; ruimBrand(); const g = brandState.gered, n = DIENST.length;
+  speel(g === n ? 'gewonnen' : 'klaar', .8);
+  toonUitslag({ kop: g === n ? 'Alles geblust' : 'Dienst voorbij', baan: `${g} van de ${n} branden geblust`, rijen: lijst, tekst: `Verdiend: € ${brandState.verdiend}. Hoe sneller je er bent en blust, hoe minder schade en hoe meer je krijgt.`, knoppen: [['Nog een dienst', nieuweDienst], ['Stoppen', () => G.switchMode?.('vrij')]] });
+}
+
+export function nieuweDienst() {
+  sluitUitslag(); Object.assign(brandState, { nr: 0, gered: 0, extinguished: 0, verdiend: 0, klaar: false }); lijst = []; dispatchFire();
+}
+
+/** de wagen bij de dichtstbijzijnde weg zetten, met de speler erin (vast in de tuin of in het water) */
+export function wagenTerug() {
+  if (!brandState.active || !fireCar) return; const q = nearest(pl.x, pl.z, CARS, 400); if (!q) return;
+  const a = q.e.p[q.k], b = q.e.p[q.k + 1], h = Math.atan2(-(b[2] - a[2]), b[0] - a[0]);
+  Object.assign(fireCar, { x: q.x, z: q.z, y: ground(q.x, q.z, pl.y + 3).h, h, v: 0, vx: 0, vz: 0, state: 'park' }); cars.move(fireCar); pl.x = q.x; pl.z = q.z; pl.y = fireCar.y; enterCar(fireCar); pl.h = h; pl.v = 0; pl.vx = pl.vz = 0;
+}
+
+export function wisselSirene() { if (!brandState.active) return; brandState.sirene = !brandState.sirene; ui.toast(brandState.sirene ? 'Sirene aan' : 'Sirene uit', 'sirene'); }
+/** de claxontoets in de brandweerwagen schakelt de sirene */ export const sireneToets = () => brandState.active && pl.car === fireCar && pl.mode === 'car' ? (wisselSirene(), true) : false; export const inWagen = () => brandState.active && pl.car === fireCar;
 
 export function startBrandweer() {
   stopBrandweer();
   brandState.active = true;
-  brandState.extinguished = 0;
   const q = startWeg();
   fireCar = makeCar({
     type: 'brand', id: .01 /* effen lak, geen metallic: anders spiegelt het rood roze */, col: [.62, .012, .012], nood: 1,
@@ -87,70 +178,96 @@ export function startBrandweer() {
   enterCar(fireCar);
   pl.fp = false;
   applyHandlingPreset('standaard');
-  dispatchFire();
+  nieuweDienst();
 }
 
 export function stopBrandweer() {
-  brandState.active = false; haarden = []; kijkers = [];
-  brandState.spraying = false;
-  if (fireGrp) fireGrp.visible = false;
-  if (fireLight) fireLight.intensity = 0;
+  if (brandState.active) { sluitUitslag(); setWay(null); }
+  brandState.active = false; zoek = null; ruimBrand();
+  brandState.spraying = false; brandState.sirene = false;
   if (fireCar) {
     if (pl.car === fireCar) { fireCar.driven = false; pl.car = null; pl.mode = 'walk'; pl.show = true; }
     cars.del(fireCar); fireCar = null;
   }
 }
 
-let smokeT = 0, spraySndT = 0;
+let smokeT = 0, spraySndT = 0, knetterT = 0;
+const aanraak = () => document.body.classList.contains('touch');
 export function updateBrandweer(dt, wantSpray = false) {
-  if (!brandState.active) return;
+  if (!brandState.active || brandState.klaar) return;
+  if (zoek) { const p = zoekStap(); if (p) meld(p); return; }
   if (brandState.waitT > 0) {
     brandState.waitT -= dt;
-    if (brandState.waitT <= 0) dispatchFire();
+    if (brandState.waitT <= 0) { if (brandState.nr >= DIENST.length) uitslag(); else dispatchFire(); }
+    rook(dt, []);
     return;
   }
   const d = Math.hypot(brandState.x - pl.x, brandState.z - pl.z);
-  brandState.dist = Math.round(d);
-  if (!haarden.length && d < 170 && tegelOp(brandState.x, brandState.z)) zoekGevel();
+  brandState.dist = Math.round(d); brandState.tijd += dt;
+  if (!haarden.length && d < 170 && tegelOp(brandState.x, brandState.z)) zetBrand();
   const aan = haarden.filter(h => h.hp > 0), k = clamp(brandState.firePct / 100, .12, 1);
+  brandState.aan = haarden.length ? aan.length : regel.n;
   if (fireLight) fireLight.intensity = haarden.length ? (34 + Math.sin(G.time * 17) * 9 + Math.sin(G.time * 41) * 5) * k : 0;
+  if (haarden.length && d < 45 && uitT !== brandState.nr) { uitT = brandState.nr; setWay(null); brandState.sirene = false; if (kijkers[0]) say(kijkers[0], AANGEKOMEN[brandState.title], 3.5); ui.toast(aanraak() ? 'Houd de knop Water ingedrukt om te blussen' : 'Houd F ingedrukt om te blussen', 'brandhier'); }
+  if (brandState.sirene && pl.mode === 'car' && pl.car === fireCar) G.sireneVol = .75;
+  rook(dt, aan);
 
-  // vlammen likken langs de gevel omhoog, daarboven trekt de rook weg
-  smokeT -= dt;
-  if (smokeT <= 0 && d < 260) {
-    smokeT = d < 90 ? .035 : .1;
-    for (const h of aan) { const q = .35 + h.hp / 150, R = () => Math.random() - .5;
-      for (let i = 0; i < 2; i++) puff(1, h.x + R() * 1.5 * q - h.nz * R(), h.y + R() * .5, h.z + R() * 1.5 * q + h.nx * R(), h.nx * .5 + R() * .5, 2.6 + Math.random() * 2.2, h.nz * .5 + R() * .5, (.32 + Math.random() * .3) * q, .42 + Math.random() * .3, Math.random() < .4 ? [15, 8, 1.6] : [13, 3.4, .35], .85);
-      if (Math.random() < .3) puff(2, h.x, h.y + .4, h.z, h.nx * 1.5 + R() * 2.4, 3 + Math.random() * 3, h.nz * 1.5 + R() * 2.4, .035, .7, [9, 3.6, .7], 1); }
-    const h = aan[Math.random() * aan.length | 0]; if (h || !haarden.length) puff(0, (h?.x ?? brandState.x) + Math.random() - .5, (h?.y ?? brandState.y) + 1.6, (h?.z ?? brandState.z) + Math.random() - .5, .5 + (h?.nx || 0) * .4, 3.6 + Math.random() * 1.6, (h?.nz || 0) * .4, .7 + k * .7, 2.6, [.07, .07, .075], .5);
-  }
+  // de schade loopt op zolang het brandt
+  brandState.schade = Math.min(100, brandState.schade + dt * 100 / duurT * (.35 + .65 * brandState.firePct / 100));
 
-  const canSpray = wantSpray && d < 32 && aan.length > 0;
+  // de straal komt van het dak (of uit de slang) en valt in een boog op de haard die het dichtst in je kijkrichting ligt
+  const opDak = pl.mode === 'car', ox = pl.x + (opDak ? Math.cos(pl.h) * .6 : 0), oy = pl.y + (opDak ? 3.3 : 1.25), oz = pl.z - (opDak ? Math.sin(pl.h) * .6 : 0);
+  const slang = pl.mode === 'car' ? pl.car === fireCar : !!fireCar && Math.hypot(fireCar.x - pl.x, fireCar.z - pl.z) < 40;
+  let doel = null, bs = 1e9, dichtbij = 0, achter = 0;
+  if (slang) for (const h of aan) { const afst = Math.hypot(h.x - ox, h.z - oz); if (afst > BEREIK) continue; dichtbij++; if ((h.nx || h.nz) && (ox - h.x) * h.nx + (oz - h.z) * h.nz < .3) { achter++; continue; } const a = Math.atan2(-(h.z - oz), h.x - ox) - pl.h, sc = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) * 9 + afst * .25 + (h.y - brandState.y) * .4; if (sc < bs) { bs = sc; doel = h; } }
+  if (doel && (doel.zt === undefined || (doel.zt -= dt) <= 0)) { doel.zt = .4; doel.zicht = vrijZicht(ox, oz, doel.x + doel.nx * .4, doel.z + doel.nz * .4); }
+  if (doel && !doel.zicht) { doel = null; achter++; }
+  brandState.hint = !aan.length ? '' : !slang && d < 60 ? 'Haal de brandweerwagen erbij' : doel ? 'raak' : achter && dichtbij ? 'Er staat een gebouw voor: rijd naar de voorkant' : d < 60 ? 'Nog iets dichterbij' : '';
+
+  const canSpray = wantSpray && !!doel;
   brandState.spraying = canSpray;
+  if (wantSpray && !doel && aan.length && d < 90 && (hintT -= dt) <= 0) { hintT = 3; speel('fout', .5); ui.toast(brandState.hint && brandState.hint !== 'raak' ? brandState.hint : 'Te ver weg voor het waterkanon', 'brandmis'); }
+  richt.visible = !!doel;
+  if (doel) { richt.position.set(doel.x + doel.nx * .25, doel.y, doel.z + doel.nz * .25); richt.quaternion.copy(G.R.cam.quaternion); const s = clamp(Math.hypot(doel.x - G.eye.x, doel.y - G.eye.y, doel.z - G.eye.z) / 26, .8, 2.2) * (canSpray ? 1 + Math.sin(G.time * 14) * .08 : 1); richt.scale.setScalar(s); richtBalk.scale.x = Math.max(.02, doel.hp / 100); richtBalk.position.x = -.8 * (1 - doel.hp / 100); }
   if (canSpray) {
-    // de straal komt van het dak, valt in een boog op de haard die het dichtst in je rijrichting ligt
-    const opDak = pl.mode === 'car', ox = pl.x + (opDak ? Math.cos(pl.h) * .6 : 0), oy = pl.y + (opDak ? 3.3 : 1.25), oz = pl.z - (opDak ? Math.sin(pl.h) * .6 : 0);
-    let doel = aan[0], bs = 1e9; for (const h of aan) { const a = Math.atan2(-(h.z - oz), h.x - ox) - pl.h, sc = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) * 9 + Math.hypot(h.x - ox, h.z - oz) * .25 + h.y * .4; if (sc < bs) { bs = sc; doel = h; } }
-    const tv = .55 + d * .014, vx = (doel.x - ox) / tv, vz = (doel.z - oz) / tv, vy = (doel.y - oy) / tv + 5.5 * tv;
+    const dd = Math.hypot(doel.x - ox, doel.z - oz), tv = .55 + dd * .014, vx = (doel.x - ox) / tv, vz = (doel.z - oz) / tv, vy = (doel.y - oy) / tv + 5.5 * tv;
     for (let i = 0; i < 7; i++) { const t0 = Math.random() * .03, w = () => (Math.random() - .5) * .55; puff(3, ox + vx * t0, oy + vy * t0, oz + vz * t0, vx + w(), vy + w(), vz + w(), .10 + Math.random() * .10, tv * (.92 + Math.random() * .1), [.72, .84, .92], .62); }
     for (let i = 0; i < 2; i++) { const a = Math.random() * 6.28; puff(3, doel.x, doel.y, doel.z, doel.nx * 2.5 + Math.cos(a) * 1.8, 1.4 + Math.random() * 2, doel.nz * 2.5 + Math.sin(a) * 1.8, .12, .6, [.75, .85, .92], .5); }
     if (Math.random() < .5) puff(0, doel.x, doel.y + .3, doel.z, doel.nx * 1.4, 2.4, doel.nz * 1.4, .6, 1.5, [.85, .87, .9], .42);
     if ((spraySndT -= dt) <= 0) { spraySndT = .3; sfx.geiser?.(.55); }
-    doel.hp = Math.max(0, doel.hp - dt * 40); if (doel.hp <= 0) { sfx.ok?.(); for (let i = 0; i < 8; i++) puff(0, doel.x, doel.y, doel.z, doel.nx + Math.random() - .5, 1.5 + Math.random() * 2, doel.nz + Math.random() - .5, .7, 1.8, [.86, .88, .9], .5); }
+    doel.hp = Math.max(0, doel.hp - dt * 38); if (doel.hp <= 0) { speel('goed', .7) || sfx.ok?.(); for (let i = 0; i < 8; i++) puff(0, doel.x, doel.y, doel.z, doel.nx + Math.random() - .5, 1.5 + Math.random() * 2, doel.nz + Math.random() - .5, .7, 1.8, [.86, .88, .9], .5); }
   }
-  // wat je laat branden, wakkert weer aan
-  for (const h of haarden) if (h.hp > 0 && h.hp < 100 && !canSpray) h.hp = Math.min(100, h.hp + dt * 5);
+  // wat je half geblust laat liggen wakkert weer aan, en met wind slaat het over naar een gebluste plek ernaast
+  for (const h of haarden) if (h.hp > 0 && h.hp < 100 && !(canSpray && h === doel)) h.hp = Math.min(100, h.hp + dt * (3 + brandState.wind * 3));
+  if (brandState.wind && (windT -= dt) <= 0) {
+    windT = 9 - brandState.wind * 2;
+    for (let i = 0; i < haarden.length; i++) { const h = haarden[i]; if (h.hp > 0) continue; if ([haarden[i - 1], haarden[i + 1]].some(b => b && b.hp > 60 && (h.x - b.x) * wind.x + (h.z - b.z) * wind.z > 0)) { h.hp = 40; speel('suis', .6); ui.toast('De wind wakkert het vuur weer aan', 'brandwind'); break; } }
+  }
   if (haarden.length) brandState.firePct = haarden.reduce((a, h) => a + h.hp, 0) / haarden.length;
   if (haarden.length && brandState.firePct <= 0) {
-    brandState.extinguished++; addMoney(225); sfx.win?.(); fireLight.intensity = 0; brandState.spraying = false; brandState.waitT = 7;
-    kijkers.forEach((h, i) => { h.act = i & 1 ? 'juich' : 'klap'; if (h.mn) h.mn.anr = undefined; }); if (kijkers[0]) say(kijkers[0], ['Goed gedaan, zeg!', 'Mijn kat zat al buiten hoor', 'Helden zijn jullie!'][brandState.extinguished % 3], 4);
-    ui.toast('De brand is geblust. € 225 erbij', 'firewin');
+    const pay = sluitMelding(true); speel('gewonnen', .6) || sfx.win?.();
+    kijkers.forEach((h, i) => { h.act = i & 1 ? 'juich' : 'klap'; if (h.mn) h.mn.anr = undefined; }); if (kijkers[0]) say(kijkers[0], ['Goed gedaan, zeg!', 'Mijn kat zat al buiten hoor', 'Wat een snelle hulp!'][brandState.nr % 3], 4);
+    ui.toast(`De brand is geblust, ${Math.round(brandState.schade)}% schade. € ${pay} erbij`, 'firewin');
+  } else if (brandState.schade >= 100) {
+    sluitMelding(false); speel('verloren', .7); ui.toast('Te laat, alles is uitgebrand', 'brandweg'); for (const h of haarden) h.hp = 0; brandState.firePct = 0; brandState.aan = 0;
   }
+}
+
+/** vlammen likken omhoog, daarboven trekt de rook met de wind mee */
+function rook(dt, aan) {
+  if ((smokeT -= dt) > 0 || !haarden.length || Math.hypot(brandState.x - pl.x, brandState.z - pl.z) > 260) return;
+  const k = brandState.firePct / 100, nabij = Math.hypot(brandState.x - pl.x, brandState.z - pl.z) < 90; smokeT = nabij ? .045 : .11; const wx = wind.x * 1.3, wz = wind.z * 1.3, R = () => Math.random() - .5;
+  for (const h of aan) { const q = .3 + h.hp / 130;
+    for (let i = 0; i < 2; i++) puff(5, h.x + R() * 1.3 * q - h.nz * R(), h.y - .2 + R() * .4, h.z + R() * 1.3 * q + h.nx * R(), h.nx * .4 + R() * .4 + wx, .9 + Math.random() * 1.3 * q, h.nz * .4 + R() * .4 + wz, (.36 + Math.random() * .34) * q, .5 + Math.random() * .4, [1, 1, 1], .95);
+    if (Math.random() < .25) puff(2, h.x, h.y + .4, h.z, h.nx * 1.5 + R() * 2.4 + wx, 3 + Math.random() * 3, h.nz * 1.5 + R() * 2.4 + wz, .035, .7, [9, 3.6, .7], 1); }
+  const h = aan[Math.random() * aan.length | 0], rest = !h && haarden[Math.random() * haarden.length | 0]; if (h) puff(0, h.x + R(), h.y + 1.4, h.z + R(), .4 + h.nx * .4 + wx * 2, 3.6 + Math.random() * 1.6, h.nz * .4 + wz * 2, .7 + h.hp / 120, 2.8, [.07, .07, .075], .55); else if (rest && Math.random() < .3) puff(0, rest.x + R(), rest.y + .3, rest.z + R(), wx, 1.6, wz, .5, 2.2, [.5, .5, .52], .28);
+  if (pluim && aan.length && Math.random() < .5) puff(0, pluim.x + R() * 2, pluim.y, pluim.z + R() * 2, .5 + wx * 2, 3 + Math.random() * 1.5, wz * 2, 1.1 + k, 4, [.09, .09, .095], .6);
+  if (h && nabij && (knetterT -= smokeT) <= 0) { knetterT = .25 + Math.random() * .5; sfx.knetter?.(); }
 }
 
 export function brandweerMarkers() {
-  if (!brandState.active || brandState.waitT > 0) return [];
+  if (!brandState.active || brandState.waitT > 0 || brandState.klaar || !brandState.title) return [];
   return [{ x: brandState.x, z: brandState.z, r: 9.5, c: '#ff5500', s: '#fff', tx: 'B' }];
 }
 
-export function buildBrandweer(sc) { scene = sc; }
+export function buildBrandweer(sc) { scene = sc; maakDingen(); }
