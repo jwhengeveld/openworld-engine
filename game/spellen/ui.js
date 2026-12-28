@@ -1,5 +1,5 @@
 // Alles op het scherm: straatnaambord, kaart, opdrachten, menu.
-import { uitlegToets } from '../engine/kern/toetsen.js'; import { toetsenMenu } from './toetsenmenu.js'; import { STAD, STAD_ID, wijkvak } from '../engine/kern/stad.js'; import { ENGINE_INFO, laadEngineInfo, checkEngineUpdate, checkCityUpdate, applyEngineUpdate, installCityPack, listAvailableCities } from '../engine/kern/updates.js'; import { installeerModusPakket } from '../engine/kern/modi.js'; import { ui } from '../engine/kern/melding.js'; import { KLUS, EGGS } from './klus.js'; import { Vector3 } from 'three'; import { G, GEB, rand, KN, KM, kaart, tegelOp, muren, taak, ground, cls, clamp, lerp } from '../engine/kern/core.js'; import { pl, place, nearThing, toggleDrone, leave, HANDLING_PRESETS, handling, setHandling, applyHandlingPreset } from '../engine/speler/player.js'; import { net, nearSegs, streetAt } from '../engine/wereld/net.js'; import { S, reset, fmt } from '../engine/kern/voortgang.js'; import { PLACES, game, goTo, setWay, startJob, startRace, stopJob } from './game.js'; import { moving, bubbles } from '../engine/leven/actors.js'; import { trams, tramHud, NR } from '../engine/ov/tram.js'; import { input } from '../engine/kern/input.js'; import { setVol, sfx } from '../engine/geluid/audio.js'; import { W, setWeather, season } from '../engine/beeld/sky.js'; import { live, liveTekst, weerTekst } from '../engine/kern/live.js'; import { shops } from '../engine/wereld/shops.js'; import { WK } from '../engine/bouw/logo.js'; import { politieAutos, wegblokkades, politieHud, heli, heatUp, resetPolitie, zoek as gezocht, zoektNog } from './politie/politie.js'; import { streetRaces, activeRace, startStreetRace, stopStreetRace } from './race/race.js'; import { sloopStats } from '../engine/effect/sloop.js'; import { spuitPlek, activeTaxi, startTaxi, startVuurwerk, volgendeLook } from './stadextra.js'; import { MISSIES, triggerMissie, stopMissie, activeMissie } from './missies.js'; 
+import { uitlegToets } from '../engine/kern/toetsen.js'; import { toetsenMenu } from './toetsenmenu.js'; import { STAD, STAD_ID, wijkvak } from '../engine/kern/stad.js'; import { ENGINE_INFO, laadEngineInfo, checkEngineUpdate, checkCityUpdate, applyEngineUpdate, installCityPack, removeCityPack, listAvailableCities } from '../engine/kern/updates.js'; import { installeerModusPakket, alleExtraModi, verwijderModus, zetModiVervers } from '../engine/kern/modi.js'; import { ui } from '../engine/kern/melding.js'; import { KLUS, EGGS } from './klus.js'; import { Vector3 } from 'three'; import { G, GEB, rand, KN, KM, kaart, tegelOp, muren, taak, ground, cls, clamp, lerp } from '../engine/kern/core.js'; import { pl, place, nearThing, toggleDrone, leave, HANDLING_PRESETS, handling, setHandling, applyHandlingPreset } from '../engine/speler/player.js'; import { net, nearSegs, streetAt } from '../engine/wereld/net.js'; import { S, reset, fmt } from '../engine/kern/voortgang.js'; import { PLACES, game, goTo, setWay, startJob, startRace, stopJob } from './game.js'; import { moving, bubbles } from '../engine/leven/actors.js'; import { trams, tramHud, NR } from '../engine/ov/tram.js'; import { input } from '../engine/kern/input.js'; import { setVol, sfx } from '../engine/geluid/audio.js'; import { W, setWeather, season } from '../engine/beeld/sky.js'; import { live, liveTekst, weerTekst } from '../engine/kern/live.js'; import { shops } from '../engine/wereld/shops.js'; import { WK } from '../engine/bouw/logo.js'; import { politieAutos, wegblokkades, politieHud, heli, heatUp, resetPolitie, zoek as gezocht, zoektNog } from './politie/politie.js'; import { streetRaces, activeRace, startStreetRace, stopStreetRace } from './race/race.js'; import { sloopStats } from '../engine/effect/sloop.js'; import { spuitPlek, activeTaxi, startTaxi, startVuurwerk, volgendeLook } from './stadextra.js'; import { MISSIES, triggerMissie, stopMissie, activeMissie } from './missies.js'; 
 import { tempo, ovBalk, vlucht, keuzeLijst } from '../engine/scherm/hud.js'; import { spelTegel } from '../engine/scherm/start.js'; const $ = i => document.getElementById(i), el = (t, p = {}, ...c) => { const e = Object.assign(document.createElement(t), p); e.append(...c); return e; }; let ct, map, open = false;
 const show = (e, v) => { if (e.hidden === v) e.hidden = !v; }, set = (e, t) => { if (e._t !== t) { e._t = t; e.textContent = t; } };
 Object.defineProperties(ui, Object.getOwnPropertyDescriptors({
@@ -265,7 +265,46 @@ export function initUI(onQ, W0) { tikGeluid(); halten = W0?.haltes || []; const 
     if (sk) sk.hidden = cities.length < 2;
   };
   populateCities();
-  const uVer = $('upd-ver'), uMsg = $('upd-msg'), uEng = $('upd-engine'), uStad = $('upd-stad'), uApply = $('upd-apply'), uUrl = $('upd-pack-url'), uBtn = $('upd-pack-btn'), uMUrl = $('upd-mode-url'), uMBtn = $('upd-mode-btn');
+  const uVer = $('upd-ver'), uMsg = $('upd-msg'), uEng = $('upd-engine'), uStad = $('upd-stad'), uApply = $('upd-apply'), uUrl = $('upd-pack-url'), uBtn = $('upd-pack-btn'), uMUrl = $('upd-mode-url'), uMBtn = $('upd-mode-btn'), uLijst = $('upd-lijst');
+  const renderInstalledLists = async () => {
+    if (!uLijst) return;
+    const rows = [];
+    try {
+      const cities = (await listAvailableCities()).filter(c => c.bronPakket === 'pakket' || c.bronPakket === 'desktop');
+      for (const c of cities) {
+        const del = el('button', { type: 'button', textContent: 'Verwijder' });
+        del.onclick = async () => {
+          del.disabled = true;
+          await removeCityPack(c.id);
+          await populateCities();
+          await renderInstalledLists();
+          ui.toast(`Stadspakket ${c.naam || c.id} verwijderd`);
+        };
+        rows.push(el('div', { className: 'upd-item' }, el('span', { textContent: `Stad: ${c.naam || c.id} (v${c.versie || '1.0.0'})` }), del));
+      }
+    } catch {}
+    for (const m of alleExtraModi()) {
+      const play = el('button', { type: 'button', textContent: 'Spelen' });
+      play.onclick = () => { G.switchMode?.(m.id); ui.menu?.(false); };
+      const del = el('button', { type: 'button', textContent: 'Verwijder' });
+      del.onclick = async () => {
+        del.disabled = true;
+        await verwijderModus(m.id);
+        G.verversModi?.();
+        await renderInstalledLists();
+        ui.toast(`Spelmodus ${m.naam} verwijderd`);
+      };
+      rows.push(el('div', { className: 'upd-item' }, el('span', { textContent: `Modus: ${m.naam} (v${m.versie || '1.0.0'})` }), play, del));
+    }
+    uLijst.replaceChildren(...rows);
+  };
+  renderInstalledLists();
+  const prevVervers = G.verversModi;
+  if (typeof prevVervers === 'function') {
+    const both = () => { prevVervers(); renderInstalledLists(); };
+    G.verversModi = both;
+    zetModiVervers(both);
+  }
   laadEngineInfo().then(info => { if (uVer) uVer.textContent = `${info.naam || 'Open City Engine'} v${info.versie} · Stad: ${STAD.naam} v${STAD.versie || '1.0.0'}`; });
   const toonApply = (label, fn) => {
     if (!uApply) return;
@@ -315,6 +354,7 @@ export function initUI(onQ, W0) { tikGeluid(); halten = W0?.haltes || []; const 
         const res = await installCityPack(url, (a, b, f) => { if (uMsg) uMsg.textContent = `Pakket laden (${a}/${b}): ${f}`; });
         if (uMsg) uMsg.textContent = `Stad ${res.id} geïnstalleerd!`;
         await populateCities();
+        await renderInstalledLists();
         ui.toast(`Stadspakket ${res.id} staat klaar`);
       } catch (err) {
         if (uMsg) uMsg.textContent = `Mislukt: ${err?.message || err}`;
@@ -329,6 +369,7 @@ export function initUI(onQ, W0) { tikGeluid(); halten = W0?.haltes || []; const 
       try {
         const res = await installeerModusPakket(url);
         G.verversModi?.();
+        await renderInstalledLists();
         if (uMsg) uMsg.textContent = `Spelmodus "${res.def.naam}" toegevoegd!`;
         ui.toast(`Nieuwe spelmodus: ${res.def.naam}`);
       } catch (err) {

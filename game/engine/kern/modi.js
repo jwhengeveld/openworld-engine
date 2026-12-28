@@ -71,6 +71,32 @@ export async function verwijderModus(id) {
 export const alleExtraModi = () => [...extraModi.values()];
 export const vindExtraModus = id => extraModi.get(String(id || '').toLowerCase()) || null;
 
+const HOOK_NAMEN = ['start', 'stop', 'update', 'hud', 'markers', 'actionE', 'actionF', 'keuzes'];
+
+/**
+ * Laad optionele same-origin JS-module hooks (`def.entry`) veilig in en koppel ze op `def`.
+ * Alleen dezelfde origin als de pagina is toegestaan.
+ */
+async function laadModusHooks(def) {
+  if (!def || typeof def.entry !== 'string' || !def.entry.trim()) return def;
+  if (typeof location === 'undefined') return def;
+  try {
+    const base = def.bronUrl ? new URL(def.bronUrl, location.href).href : location.href;
+    const resolved = new URL(def.entry.trim(), base);
+    if (resolved.origin !== location.origin) {
+      throw new Error(`Alleen same-origin spelmodus-scripts zijn toegestaan (${resolved.origin})`);
+    }
+    const mod = await import(resolved.href);
+    for (const k of HOOK_NAMEN) {
+      if (typeof mod[k] === 'function') def[k] = mod[k];
+    }
+    def._hooksGeladen = true;
+  } catch (err) {
+    console.warn(`[modi] Kan hooks niet laden voor "${def.id}":`, err);
+  }
+  return def;
+}
+
 /**
  * Haal een extern modus-JSON op, valideer, bewaar (Desktop userData/modes/ of IndexedDB) en registreer direct.
  */
@@ -86,6 +112,7 @@ export async function installeerModusPakket(manifestUrl) {
   } else {
     await modePackPut(def);
   }
+  await laadModusHooks(def);
   registreerModus(def);
   return { ok: true, id: def.id, def };
 }
@@ -98,21 +125,33 @@ export async function laadGeinstalleerdeModi() {
   const inline = globalThis.STAD?.modi;
   if (Array.isArray(inline)) {
     for (const m of inline) {
-      try { geladen.push(registreerModus({ ...m, bronPakket: 'stad' })); } catch {}
+      try {
+        const def = valideerModusDef({ ...m, bronPakket: 'stad' });
+        await laadModusHooks(def);
+        geladen.push(registreerModus(def));
+      } catch {}
     }
   }
   if (typeof window !== 'undefined' && window.NG_DESKTOP?.listModes) {
     try {
       const desk = await window.NG_DESKTOP.listModes();
       for (const m of desk || []) {
-        try { geladen.push(registreerModus({ ...m, bronPakket: 'desktop' })); } catch {}
+        try {
+          const def = valideerModusDef({ ...m, bronPakket: 'desktop' });
+          await laadModusHooks(def);
+          geladen.push(registreerModus(def));
+        } catch {}
       }
     } catch {}
   }
   try {
     const idb = await modePackList();
     for (const m of idb || []) {
-      try { geladen.push(registreerModus({ ...m, bronPakket: 'pakket' })); } catch {}
+      try {
+        const def = valideerModusDef({ ...m, bronPakket: 'pakket' });
+        await laadModusHooks(def);
+        geladen.push(registreerModus(def));
+      } catch {}
     }
   } catch {}
   return geladen;
