@@ -14,7 +14,7 @@ import { S, save, addMoney, fmt } from '../engine/kern/voortgang.js'; import { P
 import { ui } from '../engine/kern/melding.js';
 import { sfx } from '../engine/geluid/audio.js';
 import { puff, sparks, splash } from '../engine/effect/fx.js';
-import { resetPolitie } from './politie/politie.js';
+import { resetPolitie } from './actie/politie.js';
 import { fractureBurst } from '../engine/effect/sloop.js'; import { repareer } from '../engine/speler/botsen.js';
 import { setWeather, setSeason } from '../engine/beeld/sky.js';
 import { zetLive } from '../engine/kern/live.js';

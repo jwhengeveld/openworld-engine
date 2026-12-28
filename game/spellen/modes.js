@@ -1,43 +1,25 @@
-// Centrale spelmodus-registry & lifecycle-manager voor alle spellen (inclusief losse JSON/JS modus-pakketten).
+// De verdeler. Elk spel staat in een eigen map met een spel.js (zie docs/SPELLEN.md); dit bestand kent ze allemaal, start en stopt ze,
+// en geeft toetsen, kaartpunten, de stand linksboven en de muziek door aan het spel dat loopt. Ook losse spelpakketten (JSON of JS) lopen hierlangs.
 import * as T from 'three';
 import { dienstKleding } from './game.js'; import { STAD, sleutel, leesOud } from '../engine/kern/stad.js'; import { G, ground } from '../engine/kern/core.js';
 import { alleExtraModi, vindExtraModus, laadGeinstalleerdeModi, zetModiVervers } from '../engine/kern/modi.js';
 import { addMoney } from '../engine/kern/voortgang.js';
-import { START, pl, applyHandlingPreset, enterCar, leave } from '../engine/speler/player.js';
-import { cars, makeCar, ruimVerkeer } from '../engine/leven/actors.js';
+import { START, pl, applyHandlingPreset, enterCar, leave } from '../engine/speler/player.js'; import { cars, makeCar } from '../engine/leven/actors.js'; import { setWeather } from '../engine/beeld/sky.js'; import { zetLive } from '../engine/kern/live.js';
 import { nearest, CARS, streetAt, startWeg } from '../engine/wereld/net.js';
-import { resetPolitie, setPolitieEnabled } from './politie/politie.js';
-import { startStreetRace, stopStreetRace, streetRaces, switchRaceCar, activeRace, raceHud } from './race/race.js';
-import { setWeather, setSeason } from '../engine/beeld/sky.js';
-import { zetLive } from '../engine/kern/live.js';
+import { resetPolitie, setPolitieEnabled } from './actie/politie.js';
 import { poortOpen, vraagPoort } from '../engine/scherm/poort.js';
 import { WAPENICOON } from './actie/wapens.js';
 import { buildCombat, resetCombat, combat, WEAPONS, selectWeapon, updateCombat, stapBranden, gewapend } from './actie/combat.js';
-import { sfx } from '../engine/geluid/audio.js'; import { buildZombies, startZombies, stopZombies, updateZombies, zombieState, zombieMarkers, spawnZombieCar, zombieDruk } from './actie/zombies.js';
-import { buildPlane, startPlane, stopPlane, planeState, planeMarkers, togglePlaneSmoke, setPlaneType, PLANE_TYPES } from './lucht/vliegtuig.js';
-import { buildPolitieDienst, startPolitieDienst, stopPolitieDienst, updatePolitieDienst, dienstState, politieDienstMarkers, tryArrestCrook, politiePrompt, dropSpikeStrip, spikeState, switchPoliceVehicle, fireTaser, startSloopDerby, stopSloopDerby, updateSloopDerby, sloopDerby, switchSloopVehicle, sloopRank } from './politie/politiedienst.js';
-import { buildOvSim, startOvSim, stopOvSim, updateOvSim, ovDoorAction, ovNearPrompt, ovMarkers, OV_SHIFTS, ovState, skipOvStop, stopDienst } from './ov/ovsim.js';
-import { buildHulpdiensten, startBrandweer, stopBrandweer, updateBrandweer, brandweerMarkers, brandState, startAmbulance, stopAmbulance, updateAmbulance, ambulanceActionE, ambulancePrompt, ambulanceMarkers, ambuState, startVrijStars, stopVrijStars, updateVrijStars, vrijMarkers, vrijState } from './hulp/hulpdiensten.js';
-import { buildSplitScreen, setSplitPlayers, stopSplitScreen, updateSplitScreen, splitHudUpdate, splitState } from './samen/splitscreen.js';
-import { buildKart, startKart, stopKart, kartUseItem, grantKartItem, kartMarkers, kartState, kartRonden } from './kart/kart.js';
+import { sfx } from '../engine/geluid/audio.js';
 import { ui } from '../engine/kern/melding.js'; import { help } from './ui.js'; import { toonStand, zetStijl, keuzes } from '../engine/scherm/hud.js'; import { spelTegel, toonSpel, bedienKeuze } from '../engine/scherm/start.js';
-import { view } from '../engine/beeld/view.js'; import { startDrone, stopDrone, droneState, maakFoto, toonAlbum, wisFotos, droneMarkers, droneStand } from './lucht/drone.js';
+import { view } from '../engine/beeld/view.js'; import { maakFoto } from './drone/drone.js'; import { klok, LAAG } from './deel.js';
+import vrij from './vrij/spel.js'; import race from './race/spel.js'; import kart from './kart/spel.js'; import split from './split/spel.js'; import ov from './ov/spel.js'; import politie from './politie/spel.js'; import brandweer from './brandweer/spel.js';
+import ambulance from './ambulance/spel.js'; import vliegen from './vliegen/spel.js'; import drone from './drone/spel.js'; import sloop from './sloop/spel.js'; import zombie from './zombie/spel.js'; import gta from './gta/spel.js';
 
-/** heeft: zonder dit lijstje in stad.json kan een stad het spel niet aan en blijft het uit het menu */
-const ALLE = [
-  { id: 'vrij', naam: 'Rondlopen', desc: `Loop, fiets of rijd door heel ${STAD.naam}. Zoek de tien gouden sterren, ontdek bekende plekken of pak onderweg een opdracht op.` },
-  { id: 'race', heeft: 'races', naam: 'Straatrace', desc: 'Race bij avondzon over vier circuits tegen drie tegenstanders. Je beste rit rijdt als schim met je mee.' },
-  { id: 'kart', heeft: 'kartbanen', naam: 'Karten', desc: 'Zes banen vol bochten om doorheen te driften, met voorwerpen om naar elkaar te gooien. Voor een tot vier spelers.' },
-  { id: 'split', naam: 'Samen op één scherm', desc: 'Tikkertje met auto’s voor twee, drie of vier spelers, op één toetsenbord of met controllers. Wie het kortst hem is, wint.' },
-  { id: 'ov', heeft: 'ov', naam: 'Tram en bus', desc: 'Rijd tramlijn 20 of 21 of een van de vijf buslijnen, met echte haltes en rijtijden. Kom op tijd en rem zacht, want je reizigers staan.' },
-  { id: 'politie', heeft: 'boeven', naam: 'Politie', desc: 'Achtervolg verdachten door de stad, leg een spijkermat neer en houd ze aan.' },
-  { id: 'brandweer', naam: 'Brandweer', desc: 'Rijd met sirene naar de brand en blus hem met het waterkanon op de wagen.' },
-  { id: 'ambulance', naam: 'Ambulance', desc: 'Haal patiënten op en breng ze snel en voorzichtig naar het ziekenhuis.' },
-  { id: 'vliegen', heeft: 'ringen', naam: 'Vliegen', desc: 'Vlieg met een sportvliegtuig, een straaljager of een dubbeldekker een ronde langs twaalf ringen. Landen op een weiland kan ook.' },
-  { id: 'drone', heeft: 'fotoplekken', naam: 'Fotodrone', desc: 'Zweef boven de stad en leg vijftien bekende plekken vast. Hoe mooier de foto, hoe meer sterren.' },
-  { id: 'sloop', naam: 'Slopen', desc: 'Rijd in twee minuten zo veel mogelijk omver. Hoe sneller achter elkaar, hoe meer punten.' },
-  { id: 'zombie', naam: 'Zombies', merk: '18+', desc: 'Overleef golf na golf in een donkere, verlaten stad. Alleen voor volwassenen.' },
-];
+/** alle spellen, in de volgorde van het menu. Een nieuw spel: een map met spel.js erbij en hier één regel */
+const SPELLEN = [vrij, race, kart, split, ov, politie, brandweer, ambulance, vliegen, drone, sloop, zombie, gta], SPEL = Object.fromEntries(SPELLEN.map(s => [s.id, s]));
+/** heeft: zonder dit lijstje in stad.json kan een stad het spel niet aan en blijft het uit het menu; geheim: staat niet in het menu */
+const ALLE = SPELLEN.filter(s => !s.geheim);
 export const GAME_MODES = [];
 let modeScene = null;
 
@@ -219,7 +201,7 @@ export function verversModi() {
 const $ = id => document.getElementById(id);
 let chosen = 'vrij', active = 'vrij', lastHudT = 0;
 // staat bewust niet in GAME_MODES: gaat alleen open met de code, en na opnieuw laden weer dicht
-const GEHEIM = { id: 'gta', naam: `GTA ${STAD.naam}`, desc: 'De hele stad, zonder regels.' }, HASH = 2900048465;
+const GEHEIM = SPELLEN.find(s => s.geheim), HASH = 2900048465;
 let open = false;
 const bestaat = id => GAME_MODES.some(m => m.id === id) || (open && id === GEHEIM.id);
 const VOLWASSEN = 'zombie', onthoud = id => { if (id === GEHEIM.id || id === VOLWASSEN) return; try { localStorage.setItem(sleutel('mode'), id); } catch {} };
@@ -247,37 +229,21 @@ export function selectMode(id) {
   return chosen;
 }
 
+/** het spel dat nu loopt (niets bij een los spelpakket) */ const nu = () => SPEL[active];
+
 export function buildModes(scene) {
   buildCombat(scene);
-  buildZombies(scene);
-  buildPlane(scene);
-  buildPolitieDienst(scene);
-  buildOvSim(scene);
-  buildHulpdiensten(scene);
-  buildSplitScreen(scene);
-  buildKart(scene);
+  for (const s of SPELLEN) { s.bouw?.(scene); if (s.css) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL(`./${s.id}/spel.css`, import.meta.url).href; document.head.append(l); } }
 
-  G.onPlayerDown = reason => {
-    if (active === 'zombie') {
-      zombieState.gameOver = true; sfx.verloren();
-      G.big?.('Gegrepen', `Golf ${zombieState.wave}, ${zombieState.kills} zombies verslagen. Druk op R voor een nieuwe poging`, 'zombie');
-    } else if (active === 'gta') {
-      ui.toast(`Je bent gewond${reason ? ': ' + reason : ''}. Je begint weer in het centrum`, 'gtadown');
-      setTimeout(() => {
-        if (active === 'gta') {
-          resetCombat(true);
-          if (pl.mode !== 'walk') leave(true);
-          Object.assign(pl, { x: START[0], z: START[1], y: ground(...START).h, vx: 0, vz: 0, vy: 0 });
-        }
-      }, 2200);
-    }
-  };
-
+  G.onPlayerDown = reden => nu()?.neer?.(reden);
   G.geheimeCode = geheimeCode;
-  G.ovPrompt = () => ovNearPrompt() || politiePrompt() || ambulancePrompt();
+  G.ovPrompt = () => { for (const s of SPELLEN) { const t = s.prompt?.(); if (t) return t; } return null; };
   G.modeMarkers = modeMarkers;
   G.switchMode = id => applyMode(id);
-  G.togglePlaneSmoke = togglePlaneSmoke;
+  G.spelHulp = m => nu()?.hulp?.(m) || null;
+  G.dienstFase = () => nu()?.fase?.() || '';
+  /** van het ene spel door naar het andere zonder de wereld opnieuw klaar te zetten (samen rijden wordt samen karten) */
+  G.naarSpel = (id, opt) => { const s = SPEL[id]; if (!s) return; active = id; G.gameMode = id; document.body.dataset.mode = id; setPolitieEnabled(false, false); s.start(opt); renderModeHud(); };
   G.verversModi = verversModi;
   zetModiVervers(verversModi);
   modeScene = scene;
@@ -285,6 +251,10 @@ export function buildModes(scene) {
   tekenModiKnoppen();
   laadGeinstalleerdeModi().then(() => verversModi()).catch(() => {});
 }
+
+/** opruimen gaat in een vaste volgorde: eerst wat de speler zelf uit zijn toestel haalt, dan uitstappen, dan de rest. Elk spel ruimt zijn eigen spullen op, ook als het niet liep */
+const EERST = ['zombie', 'vliegen', 'drone'], DAN = ['politie', 'sloop', 'ov', 'race', 'brandweer', 'ambulance', 'vrij', 'kart', 'split'];
+function stopAlles() { for (const k of EERST) SPEL[k]?.stop?.(); if (pl.mode !== 'walk') leave(true); for (const k of DAN) SPEL[k]?.stop?.(); for (const s of SPELLEN) if (!EERST.includes(s.id) && !DAN.includes(s.id)) s.stop?.(); }
 
 export function applyMode(id = chosen) {
   if (!bestaat(id)) id = 'vrij';
@@ -295,116 +265,22 @@ export function applyMode(id = chosen) {
   document.body.dataset.mode = id; zetStijl(id); keuzes(false); G.kijkBij?.(id);
   if (id !== 'vrij') view.intro = 0;
 
-  stopZombies();
-  stopPlane(); stopDrone();
-  if (pl.mode !== 'walk') leave(true);
-  stopPolitieDienst();
-  stopSloopDerby();
-  stopOvSim();
-  stopStreetRace();
-  stopBrandweer();
-  stopAmbulance();
-  stopVrijStars();
-  stopKart(false);
-  stopSplitScreen();
+  stopAlles();
   jsonRunner.stop();
   const prevExt = G._actieveExtModus;
   if (prevExt?.stop) { try { prevExt.stop(); } catch {} }
   G._actieveExtModus = null;
   resetCombat(false);
   resetPolitie();
-  const modeWantsPol = id === 'gta';
-  setPolitieEnabled(modeWantsPol && G.set?.politie !== false, false);
+  const s = SPEL[id];
+  setPolitieEnabled(!!s?.politie && G.set?.politie !== false, false);
   G.crowd = G.set.crowd ?? 1; G.geenBurgers = false;
   G.ovDoorsLocked = false;
   pl.fp = false;
   pl.pose = 0; pl.vis = 0; pl.lean = 0; pl.show = true; dienstKleding(id);
 
-  if (id === 'vrij') {
-    if (pl.mode === 'tram' || pl.mode === 'plane') leave(true);
-    applyHandlingPreset('standaard');
-    startVrijStars();
-    ui.toast('Zoek de tien gouden sterren. Ze staan op de kaart', 'mode');
-  } else if (id === 'gta') {
-    if (pl.mode === 'tram' || pl.mode === 'plane') leave(true);
-    resetCombat(true);
-    selectWeapon(0);
-    ui.toast('Rechts klikken is richten, links schieten. R herlaadt, 4 tot en met 0 kiest een wapen', 'mode');
-  } else if (id === 'race') {
-    zetLive(false);
-    G.hour = 19.6;
-    setWeather('helder', true);
-    setSeason('zomer', true);
-    applyHandlingPreset('supercar');
-    const q = startWeg();
-    const c = makeCar({ type: 'mustang', col: [.78, .03, .03], x: q.x, z: q.z, y: ground(q.x, q.z, 2.5).h, h: q.h, state: 'park', gestolen: true });
-    cars.add(c);
-    enterCar(c);
-    pl.nitro = 1;
-    startStreetRace();
-    ui.toast('Shift geeft nitro, met spatie drift je. Een andere baan of auto kies je met I', 'mode');
-  } else if (id === 'ov') {
-    zetLive(false);
-    G.hour = 9.5;
-    setWeather('wolken', true);
-    setSeason('zomer', true);
-    startOvSim('bus74');
-  } else if (id === 'politie') {
-    zetLive(false);
-    G.hour = 14.5;
-    setWeather('helder', true);
-    applyHandlingPreset('supercar');
-    startPolitieDienst();
-  } else if (id === 'brandweer') {
-    zetLive(false);
-    G.hour = 15.0;
-    setWeather('helder', true);
-    startBrandweer();
-  } else if (id === 'ambulance') {
-    zetLive(false);
-    G.hour = 11.5;
-    setWeather('wolken', true);
-    startAmbulance();
-  } else if (id === 'zombie') {
-    if (pl.mode === 'tram' || pl.mode === 'plane') leave(true);
-    zetLive(false);
-    G.hour = 23.6;
-    setWeather('mist', true);
-    G.crowd = 0; G.geenBurgers = true; ruimVerkeer(); G.leegOV?.();
-    resetCombat(true);
-    selectWeapon(1);
-    startZombies();
-  } else if (id === 'vliegen') {
-    zetLive(false);
-    G.hour = 13.0;
-    setWeather('helder', true);
-    setSeason('zomer', true);
-    startPlane(planeState.type);
-  } else if (id === 'drone') {
-    zetLive(false);
-    G.hour = 18.4;
-    setWeather('helder', true);
-    startDrone();
-  } else if (id === 'kart') {
-    applyHandlingPreset('supercar');
-    startKart(kartState.baan, 1);
-  } else if (id === 'split') {
-    zetLive(false);
-    G.hour = 14.5;
-    setWeather('helder', true);
-    applyHandlingPreset('supercar');
-    const q = startWeg();
-    setSplitPlayers(2, { x: q.x, z: q.z, h: q.h });
-    ui.toast('Speler 1 rijdt met WASD, 2 met de pijltjes, 3 met IJKL en 4 met de cijfers. Controllers werken ook', 'mode');
-  } else if (id === 'sloop') {
-    zetLive(false);
-    G.hour = 16.5;
-    setWeather('helder', true);
-    applyHandlingPreset('supercar');
-    resetCombat(true);
-    selectWeapon(3);
-    startSloopDerby();
-  } else {
+  if (s) s.start();
+  else {
     const ext = vindExtraModus(id);
     if (ext) {
       G._actieveExtModus = ext;
@@ -414,67 +290,30 @@ export function applyMode(id = chosen) {
   }
 
   const sg = $('sign');
-  if (sg && id !== 'ov') sg.textContent = streetAt(pl.x, pl.z);
+  if (sg && !s?.eigenBord) sg.textContent = streetAt(pl.x, pl.z);
 
   syncHudStatic();
   renderModeHud(); if (G.speelt?.()) help();
   return id;
 }
 
-const LAAG = (a, b = 0, c = 0) => [a, b, c], dicht = (v, a, b) => Math.max(0, Math.min(1, (v - a) / (b - a)));
-/** welke muziek er nu hoort, en hoe spannend: elke modus vertaalt zijn eigen stand naar drie lagen */
-G.muziekStand = () => { const ster = G.wantedLevel || 0;
-  if (active === 'kart') { const f = kartState.fase, k = kartState.karts.filter(q => q.mens), ik = k[0], R = k.some(q => q.ronde >= kartRonden() && !q.klaar); if (f === 'laden' || f === 'kies') return { naam: 'kart', lagen: LAAG(.75) }; if (f === 'aftellen') return { naam: 'kart', lagen: LAAG(kartState.tel > 3 ? .55 : .16) }; if (f === 'race') return { naam: 'kart', lagen: LAAG(1, 1, R ? 1 : 0), tempo: R ? 1.07 : 1, over: ik?.ster > .4 && k.length === 1 ? 'ster' : null }; return { naam: 'kart', lagen: LAAG(.8, f === 'klaar' ? .5 : .2) }; }
-  if (active === 'race') { const a = activeRace(); if (a) { const laatste = a.lap + 1 >= a.r.rondes && a.cp > a.r.C.length * .55; return { naam: 'race', lagen: a.cd > 0 ? LAAG(.45) : LAAG(1, .95, ster || laatste || pl.nitroOn ? .95 : 0), tempo: laatste ? 1.03 : 1 }; } return ster ? { naam: 'jacht', lagen: LAAG(1, ster > 1 ? 1 : 0, ster > 3 ? 1 : 0) } : { naam: 'race', lagen: LAAG(.5) }; }
-  if (active === 'zombie') { const z = zombieState; if (z.gameOver) return { naam: 'zombie', lagen: LAAG(1) }; const d = zombieDruk(); return { naam: 'zombie', lagen: LAAG(1, z.pauze > 0 ? .25 : .45 + .55 * d, z.pauze > 0 ? 0 : dicht(d + (z.wave - 1) * .08, .35, .75)), tempo: 1 + Math.min(.10, (z.wave - 1) * .015) }; }
-  if (active === 'politie') { const d = dienstState; return { naam: 'jacht', lagen: d.phase === 'wacht' || !d.suspect ? LAAG(.6) : LAAG(1, d.dist < 140 ? 1 : .25, d.dist < 45 || d.phase === 'voet' ? .9 : 0) }; }
-  if (active === 'brandweer') { const b = brandState; return { naam: 'hulp', lagen: b.waitT > 0 ? LAAG(.55) : LAAG(1, b.dist < 160 ? 1 : .35, b.spraying && b.firePct < 45 ? .9 : 0) }; }
-  if (active === 'ambulance') { const a = ambuState; return { naam: 'hulp', lagen: a.phase === 'wacht' ? LAAG(.55) : LAAG(1, a.phase === 'ziekenhuis' ? 1 : .4, a.timeLeft < 25 || a.stability < 35 ? 1 : 0), tempo: a.phase !== 'wacht' && a.timeLeft < 15 ? 1.06 : 1 }; }
-  if (active === 'sloop') { const s = sloopDerby; return s.active && s.timeLeft > 0 ? { naam: 'race', lagen: LAAG(1, .9, s.timeLeft < 25 || s.combo > 3 ? .95 : 0), tempo: s.timeLeft < 15 ? 1.06 : 1 } : { naam: 'race', lagen: LAAG(.5) }; }
-  if (active === 'drone') return { naam: 'vlucht', lagen: LAAG(.8, droneState.sterren % 3 ? .3 : .15) };
-  if (active === 'vliegen') return { naam: 'vlucht', lagen: LAAG(1, planeState.alt > 25 ? .9 : .2, pl.nitroOn || planeState.speedKmh > 330 ? .8 : 0) };
-  if (active === 'split') return { naam: 'race', lagen: LAAG(.9, .7) };
+/** welke muziek er nu hoort, en hoe spannend: elk spel vertaalt zijn eigen stand naar drie lagen */
+G.muziekStand = () => { const ster = G.wantedLevel || 0, m = nu()?.muziek?.(ster); if (m) return m;
   if (G._actieveExtModus) return { naam: G._actieveExtModus.type === 'verken' ? 'vlucht' : 'race', lagen: LAAG(.85, .6) };
   if (ster) return { naam: 'jacht', lagen: LAAG(1, ster > 1 ? 1 : .2, ster > 3 ? 1 : 0) };
   return null; };
-export function modeActionE() {
-  if (G._actieveExtModus?.actionE?.()) return true;
-  if (active === 'kart') return true;
-  if (active === 'ov' && ovDoorAction()) return true;
-  if (active === 'politie' && tryArrestCrook()) return true;
-  if (active === 'ambulance' && ambulanceActionE()) return true;
-  return false;
-}
-
-G.dienstFase = () => active === 'politie' ? dienstState.phase : ''; export function modeActionF() {
-  if (G._actieveExtModus?.actionF?.()) return true;
-  if (pl.mode === 'drone') return maakFoto();
-  if (active === 'politie' && dienstState.phase === 'voet') return fireTaser();
-  if (active === 'kart') return true;
-  return false;
-}
-
-export function modeMarkers() {
-  if (G._actieveExtModus) return G._actieveExtModus.markers?.() || jsonRunner.markers();
-  if (active === 'vrij') return vrijMarkers();
-  if (active === 'kart') return kartMarkers();
-  if (active === 'zombie') return zombieMarkers();
-  if (active === 'vliegen') return planeMarkers();
-  if (active === 'drone') return droneMarkers();
-  if (active === 'politie') return politieDienstMarkers();
-  if (active === 'brandweer') return brandweerMarkers();
-  if (active === 'ambulance') return ambulanceMarkers();
-  if (active === 'ov') return ovMarkers();
-  return [];
-}
+export function modeActionE() { if (G._actieveExtModus?.actionE?.()) return true; return !!nu()?.actieE?.(); }
+/** de drone kan in elk spel opstijgen, dus de fotoknop werkt overal */
+export function modeActionF() { if (G._actieveExtModus?.actionF?.()) return true; if (pl.mode === 'drone') return maakFoto(); return !!nu()?.actieF?.(); }
+export function modeMarkers() { if (G._actieveExtModus) return G._actieveExtModus.markers?.() || jsonRunner.markers(); return nu()?.markers?.() || []; }
 
 function syncHudStatic() {
   const showCombat = combat.enabled;
   const ch = $('crosshair'), wh = $('weapon-hud'), hb = $('hp-bar'), tf = $('t-fire');
   if (ch) ch.hidden = !showCombat;
   if (wh) wh.hidden = !showCombat;
-  if (hb) hb.hidden = !(active === 'gta' || active === 'zombie');
-  if (tf) tf.hidden = !(showCombat || active === 'brandweer');
+  if (hb) hb.hidden = !nu()?.hp;
+  if (tf) tf.hidden = !(showCombat || nu()?.vuurknop);
   const ta = $('t-aim'); if (ta) ta.hidden = !showCombat;
 
   if (wh && showCombat) {
@@ -496,16 +335,10 @@ function wapenStand() {
 }
 let lastWIdx = -1;
 export function updateModes(dt, cam, wantFire = false) {
-  if (active !== 'kart') stapBranden(dt);
+  const s = nu();
+  if (!s?.geenBranden) stapBranden(dt);
   if (combat.enabled) { updateCombat(dt, cam, wantFire); wapenStand(); } else if (document.body.classList.contains('vizier')) document.body.classList.remove('vizier');
-  if (active === 'vrij') updateVrijStars(dt);
-  else if (active === 'zombie') updateZombies(dt, cam);
-  else if (active === 'politie') updatePolitieDienst(dt);
-  else if (active === 'brandweer') updateBrandweer(dt, wantFire || G.wantSpray);
-  else if (active === 'ambulance') updateAmbulance(dt);
-  else if (active === 'sloop') updateSloopDerby(dt);
-  else if (active === 'ov') updateOvSim(dt);
-  else if (active === 'split') { updateSplitScreen(dt); splitHudUpdate(null); }
+  if (s) s.stap?.(dt, cam, wantFire);
   else if (G._actieveExtModus) {
     if (typeof G._actieveExtModus.update === 'function') G._actieveExtModus.update(dt, cam, wantFire);
     else jsonRunner.update(dt);
@@ -527,41 +360,14 @@ export function updateModes(dt, cam, wantFire = false) {
   }
 }
 
-const klok = (t, d) => { const v = Math.max(0, t); return `${v / 60 | 0}:${String(Math.floor(v % 60)).padStart(2, '0')}${d ? ',' + Math.floor(v * 10 % 10) : ''}`; }, ver = d => d == null ? '' : d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`, plek = (st, d) => [st, d > 0 ? ver(d) : ''].filter(Boolean).join(', ');
 /** wat er linksboven (en bij races rechtsboven) staat */
-function standNu() {
-  if (active === 'vrij') return { icoon: 'ster', groot: vrijState.found, eenheid: `van ${vrijState.total} sterren` };
-  if (active === 'gta') return { rij: [['Schoten', combat.shots], ['Explosies', combat.explosions]] };
-  if (active === 'zombie') { const z = zombieState; return { groot: z.wave, eenheid: 'e golf', t: z.gameOver ? 'Je bent gegrepen' : z.pauze > 0 ? `Volgende golf over ${Math.ceil(z.pauze)} s` : `Nog ${z.remaining} zombies`, rij: [['Verslagen', z.kills], ['Hoofdschoten', z.koppen], ['Beste golf', z.bestWave]], toets: z.gameOver ? ['R', 'Opnieuw proberen'] : null }; }
-  if (active === 'vliegen') return { icoon: 'vliegen', groot: planeState.ringsHit, eenheid: `van ${planeState.ringsTotal} ringen`, rechts: { groot: klok(planeState.tijd), s: planeState.best ? `Record ${klok(planeState.best)}` : planeState.ringsHit ? '' : 'De tijd loopt vanaf de eerste ring' } };
-  if (active === 'drone') return droneStand();
-  if (active === 'politie') { const d = dienstState; return { soort: 'politie', t: d.caseTitle || 'Wachten op een melding', s: plek(d.streetName, d.dist), balk: d.arrestP > 0 ? { naam: 'Aanhouden', p: d.arrestP, kl: '#4d8dff' } : d.phase === 'voet' ? null : { naam: 'Auto van de verdachte', p: d.suspectHp / 100 }, rij: [['Aangehouden', d.arrests]], toets: d.phase === 'voet' ? ['F', 'Stroomstootwapen'] : d.phase === 'auto' && pl.mode === 'walk' ? ['E', 'Stap weer in je auto'] : ['X', spikeState.cd > 0 ? `Spijkermat over ${Math.ceil(spikeState.cd)} s` : 'Spijkermat', spikeState.cd <= 0] }; }
-  if (active === 'brandweer') { const b = brandState; return { soort: 'brandweer', t: b.title || 'Wachten op een melding', s: plek(b.street, b.dist), balk: { naam: 'Brand', p: b.firePct / 100, kl: '#ff6a2b' }, rij: [['Geblust', b.extinguished]], toets: b.dist < 60 && b.firePct > 0 ? ['F', b.spraying ? 'Het water staat aan' : 'Ingedrukt houden om te blussen', !b.spraying] : null }; }
-  if (active === 'ambulance') { const a = ambuState; return { soort: 'ambulance', groot: klok(a.timeLeft), eenheid: a.phase === 'ziekenhuis' ? 'naar het ziekenhuis' : 'naar de patiënt', t: a.title || 'Wachten op een melding', s: plek(a.street, a.dist), balk: { naam: 'Toestand van de patiënt', p: a.stability / 100, kl: a.stability < 35 ? '#ff5a3c' : '#3ddc84' }, rij: [['Gered', a.saved]] }; }
-  if (active === 'sloop') { const d = sloopDerby, uit = d.timeLeft <= 0; return { groot: d.score, eenheid: 'punten', t: uit ? 'Tijd is om' : d.combo > 1 ? `${d.combo} keer zoveel` : sloopRank(d.score), toets: uit ? ['I', 'Nog een keer'] : null, rechts: { groot: klok(d.timeLeft), s: d.best ? `Record ${d.best}` : '' } }; }
-  if (active === 'race') { const a = activeRace(); if (!a) return { t: 'Kies een baan', toets: ['I', 'Banen en auto’s'] }; const h = raceHud(); return { groot: h.plek, eenheid: 'e van 4', rechts: { groot: klok(a.t, true), s: a.cd > 0 ? 'Klaar voor de start' : a.r.rondes > 1 ? `Ronde ${a.lap + 1} van ${a.r.rondes}` : `Punt ${a.cp + 1} van ${a.r.C.length}` } }; }
-  if (active === 'ov' && !pl.tram?.drv && !G.busDienst) return ovState.laadt ? { t: 'De dienstregeling wordt geladen' } : { t: 'Kies je lijn', toets: ['I', 'Lijnen'] };
-  if (G._actieveExtModus) return G._actieveExtModus.hud?.() || jsonRunner.hud();
-  return null;
-}
+function standNu() { const s = nu(); if (s) return s.stand?.() ?? null; if (G._actieveExtModus) return G._actieveExtModus.hud?.() || jsonRunner.hud(); return null; }
 function renderModeHud() { toonStand(standNu()); }
-const politieKeus = () => ({ kop: 'Politie op straat', opties: [{ t: 'Aan', aan: !!G.politieEnabled, blijf: 1, f: () => setPolitieEnabled(true, true) }, { t: 'Uit', aan: !G.politieEnabled, blijf: 1, f: () => setPolitieEnabled(false, true) }] });
-/** de keuzes bij deze modus: voor de la (toets I) en het menu */
-G.keuzes = () => {
-  if (active === 'vrij') return [{ kop: 'Sterren', opties: [{ t: 'Opnieuw zoeken', f: () => startVrijStars() }] }];
-  if (active === 'race') return [{ kop: 'Baan', opties: streetRaces.map(r => ({ t: r.naam, aan: activeRace()?.r.id === r.id, f: () => startStreetRace(r.id) })) }, { kop: 'Auto', opties: [['mustang', 'Mustang'], ['tt', 'Audi TT'], ['merc', 'Mercedes'], ['tesla', 'Tesla'], ['mini21', 'Mini']].map(([id, t]) => ({ t, f: () => switchRaceCar(id) })) }, politieKeus()];
-  if (active === 'sloop') return [{ kop: 'Ronde', opties: [{ t: 'Opnieuw beginnen', f: () => applyMode('sloop') }] }, { kop: 'Wagen', opties: [['mustang', 'Mustang'], ['hgv', 'Vrachtwagen'], ['brand', 'Brandweerwagen']].map(([id, t]) => ({ t, f: () => switchSloopVehicle(id) })) }, politieKeus()];
-  if (active === 'split') return [{ kop: 'Spelers', opties: [2, 3, 4].map(n => ({ t: String(n), aan: splitState.count === n, f: () => setSplitPlayers(n, { x: pl.x, z: pl.z, h: pl.h }) })) }, { kop: 'Samen karten', opties: [{ t: 'Naar de kartbaan', f: () => { const n = splitState.count; active = 'kart'; G.gameMode = 'kart'; document.body.dataset.mode = 'kart'; setPolitieEnabled(false, false); startKart(kartState.baan, n); renderModeHud(); } }] }];
-  if (active === 'politie') return [{ kop: 'Wagen', opties: [['gran', 'BMW'], ['sprinter', 'Bus']].map(([id, t]) => ({ t, f: () => switchPoliceVehicle(id) })) }];
-  if (active === 'vliegen') return [{ kop: 'Vliegtuig', opties: Object.values(PLANE_TYPES).map(p => ({ t: p.naam, aan: planeState.type === p.id, f: () => setPlaneType(p.id) })) }, { kop: 'Rook', opties: [{ t: 'Aan', aan: !!planeState.smoke, blijf: 1, f: () => { if (!planeState.smoke) togglePlaneSmoke(); } }, { t: 'Uit', aan: !planeState.smoke, blijf: 1, f: () => { if (planeState.smoke) togglePlaneSmoke(); } }] }];
-  if (active === 'drone') return [{ kop: 'Foto’s', opties: [{ t: 'Fotoalbum', f: () => toonAlbum() }, { t: 'Opnieuw beginnen', f: () => { wisFotos(); applyMode('drone'); } }] }, { kop: 'Licht', opties: [['Ochtend', 7.4], ['Middag', 13], ['Avondzon', 18.4], ['Nacht', 22.5]].map(([t, h]) => ({ t, blijf: 1, aan: Math.abs(G.hour - h) < .6, f: () => { G.hour = h; } })) }];
-  if (active === 'zombie') return [{ kop: 'Hulp', opties: [zombieState.gameOver ? { t: 'Opnieuw proberen', f: () => applyMode('zombie') } : { t: 'Pantserwagen laten komen', f: () => spawnZombieCar() }] }];
-  if (active === 'gta') return [{ kop: 'Snel regelen', opties: [{ t: 'Sportauto', f: () => { const c = makeCar({ type: 'mustang', col: [.78, .03, .03], x: pl.x + 2, z: pl.z + 2, y: ground(pl.x, pl.z, 2.5).h, h: pl.h, state: 'park', gestolen: true }); cars.add(c); enterCar(c); pl.fp = false; } }, { t: 'Genezen', f: () => { combat.hp = combat.maxHp; } }] }, politieKeus()];
-  if (active === 'ov') { const bus = ovState.shift.kind === 'bus', rijdt = !!G.busDienst && bus && !ovState.klaar, lijn = k => ({ kop: k === 'tram' ? 'Tramlijn' : 'Buslijn', opties: OV_SHIFTS.filter(q => q.kind === k).map(q => ({ t: q.lijn, aan: q.id === ovState.shift.id, f: () => { ovState.terug = false; startOvSim(q.id); } })) }); return [lijn('tram'), lijn('bus'), { kop: 'Deze rit', opties: [{ t: 'Andere richting', f: () => { ovState.terug = !ovState.terug; startOvSim(); } }, { t: 'Ander standpunt', blijf: 1, f: () => G.toetsVoor('KeyV') }, ...(rijdt ? [{ t: 'Halte overslaan', f: () => skipOvStop() }, { t: 'Dienst afronden', f: () => stopDienst() }] : [])] }]; }
-  if (G._actieveExtModus) return [{ kop: G._actieveExtModus.naam, opties: [{ t: 'Opnieuw beginnen', f: () => applyMode(active) }] }];
-  return [];
-};
-/** toets X: bij de politie een spijkermat, anders niets */
-export function modeToetsX() { if (active !== 'politie' || dienstState.phase === 'voet' || pl.mode !== 'car') return false; dropSpikeStrip(); return true; }
+/** de keuzes bij dit spel: voor de la (toets I) en het menu */
+G.keuzes = () => { const s = nu(); if (s) return s.keuzes?.() || []; if (G._actieveExtModus) return [{ kop: G._actieveExtModus.naam, opties: [{ t: 'Opnieuw beginnen', f: () => applyMode(active) }] }]; return []; };
+/** toets X: alleen als het spel er iets mee doet (bij de politie een spijkermat) */
+export function modeToetsX() { return !!nu()?.toetsX?.(); }
 
-export { combat, zombieState, planeState, ovState, dienstState, sloopDerby, brandState, ambuState, vrijState, kartState, splitState, setSplitPlayers, startKart, kartUseItem, grantKartItem };
+export { combat };
+export { zombieState } from './zombie/zombies.js'; export { planeState } from './vliegen/vliegtuig.js'; export { ovState } from './ov/ovsim.js'; export { dienstState } from './politie/politiedienst.js'; export { sloopDerby } from './sloop/derby.js';
+export { brandState } from './brandweer/brandweer.js'; export { ambuState } from './ambulance/ambulance.js'; export { vrijState } from './vrij/sterren.js'; export { kartState, startKart, kartUseItem, grantKartItem } from './kart/kart.js'; export { splitState, setSplitPlayers } from './split/splitscreen.js';

@@ -3,7 +3,7 @@ import { spotLamp } from '../../engine/beeld/licht.js';
 import * as T from 'three';
 import { G, ground, rayWalls, collide, clamp, lerp, angDiff } from '../../engine/kern/core.js';
 import { pl } from '../../engine/speler/player.js';
-import { damagePlayer, healPlayer, setZombieHitHandlers, combat, vulMunitie } from './combat.js';
+import { damagePlayer, healPlayer, setZombieHitHandlers, combat, vulMunitie } from '../actie/combat.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { sparks, puff } from '../../engine/effect/fx.js';
 import { addMoney } from '../../engine/kern/voortgang.js';

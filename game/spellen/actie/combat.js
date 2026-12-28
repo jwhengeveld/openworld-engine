@@ -8,7 +8,7 @@ import { TYPES } from '../../engine/bouw/geo.js';
 import { slaOm } from '../../engine/effect/sloop.js';
 import { velBomen } from '../../engine/wereld/nature.js';
 import { vaten } from '../stadextra.js';
-import { heatUp } from '../politie/politie.js';
+import { heatUp } from './politie.js';
 import { pl } from '../../engine/speler/player.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { puff, sparks, splash } from '../../engine/effect/fx.js';

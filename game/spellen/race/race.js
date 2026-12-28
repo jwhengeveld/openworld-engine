@@ -13,7 +13,7 @@ import { S, save, addMoney, fmt } from '../../engine/kern/voortgang.js'; import 
 import { ui } from '../../engine/kern/melding.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { sparks } from '../../engine/effect/fx.js';
-import { heatUp } from '../politie/politie.js';
+import { heatUp } from '../actie/politie.js';
 import { stapRakelings } from './rakelings.js'; import { maakLijn, volgPunt, denk } from './racelijn.js';
 import { saveRaceGhost, loadRaceGhost } from '../../engine/samen/records.js';
 

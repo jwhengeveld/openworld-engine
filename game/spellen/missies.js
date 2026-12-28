@@ -6,7 +6,7 @@ import { pl } from '../engine/speler/player.js';
 import { S, save, addMoney, fmt } from '../engine/kern/voortgang.js'; import { goTo, setWay } from './game.js';
 import { ui } from '../engine/kern/melding.js';
 import { sfx } from '../engine/geluid/audio.js';
-import { heatUp, wanted } from './politie/politie.js';
+import { heatUp, wanted } from './actie/politie.js';
 import { sloopStats } from '../engine/effect/sloop.js';
 
 const $ = i => document.getElementById(i);
