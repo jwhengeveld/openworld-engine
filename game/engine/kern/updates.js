@@ -1,10 +1,10 @@
 // Onafhankelijke update- en stadspakketbeheerder:
 // Engine (game/engine/versie.json) en steden (steden/<id>/pack.json of stad.json) worden los van elkaar gecontroleerd en bijgewerkt.
-import { setEngineCacheVersion, cacheClearCity, cacheClearEngine, cityPackPut, cityPackMetaPut, cityPackList, cityPackDelete } from './cache.js';
+import { setEngineCacheVersion, cacheClearCity, cacheClearEngine, cityPackPut, cityPackMetaPut, cityPackList, cityPackDelete, cityPackWissel, haalNet } from './cache.js';
 
 export const ENGINE_INFO = {
   engine: 'open-city-engine',
-  naam: 'Open City Engine',
+  naam: 'Openworld Engine',
   versie: '2.0.0',
   apiVersie: 2,
   minStadVersie: 1,
@@ -135,7 +135,7 @@ export async function installCityPack(manifestUrl, onProgress) {
   if (typeof window !== 'undefined' && window.NG_DESKTOP?.installCityPack) {
     return window.NG_DESKTOP.installCityPack(url);
   }
-  const r = await fetch(url, { cache: 'no-store' });
+  const r = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout?.(30000) });
   if (!r.ok) throw new Error(`Kan manifest niet ophalen (${r.status})`);
   const manifest = await r.json();
   const id = String(manifest.id || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
@@ -145,21 +145,22 @@ export async function installCityPack(manifestUrl, onProgress) {
   const basis = url.replace(/[^/]*$/, '');
   const bestanden = Array.isArray(manifest.bestanden) ? manifest.bestanden : [{ pad: 'stad.json' }];
 
-  let gedaan = 0;
-  await cityPackDelete(id); // geen mengsel van oud en nieuw
+  // eerst alles apart binnenhalen, dan pas in één keer wisselen: valt het net halverwege uit, dan blijft de oude stad werken
+  let gedaan = 0; const klaarzet = `${id}~nieuw`;
+  await cityPackDelete(klaarzet);
   try {
     for (const item of bestanden) {
       const pad = typeof item === 'string' ? item : item?.pad;
       if (!pad || pad.includes('..') || /\.m?js$/i.test(pad)) continue; // code van buiten draaien we niet
-      const fRes = await fetch(basis + pad, { cache: 'no-store' });
-      if (!fRes.ok) throw new Error(`${pad} ontbreekt in het pakket`);
-      const buf = new Uint8Array(await fRes.arrayBuffer());
+      const buf = await haalNet(basis + pad, { cache: 'no-store' }, null, 30000).catch(() => { throw new Error(`${pad} ontbreekt in het pakket`); });
       await verifySha256(buf, item.sha256 || item.hash);
-      if (!await cityPackPut(id, pad, buf)) throw new Error('er is te weinig opslagruimte in de browser');
+      if (!await cityPackPut(klaarzet, pad, buf)) throw new Error('er is te weinig opslagruimte in de browser');
       gedaan++;
       onProgress?.(gedaan, bestanden.length, pad);
     }
-  } catch (e) { await cityPackDelete(id); throw e; }
+    if (!await cityPackWissel(klaarzet, id)) throw new Error('er is te weinig opslagruimte in de browser');
+  } catch (e) { await cityPackDelete(klaarzet); throw e; }
+  await cacheClearCity(id); // tegels van de vorige versie
   const meta = {
     id,
     naam: manifest.naam || id,

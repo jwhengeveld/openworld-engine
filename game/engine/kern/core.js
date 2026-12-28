@@ -1,6 +1,6 @@
 // Laden, hoogte en ondergrond, botsingen. De gedeelde staat staat in staat.js, de materialen in mat.js.
 import * as T from 'three';
-import { STAD, STAD_ID, HOLTE, inGat, stadsbestand } from './stad.js'; import { G, GEB, TEGEL, clamp, lerp } from './staat.js'; import { Pak, uitpak, vlak8, vlak16, vlak24 } from '../wereld/tegel.js'; import { cacheGet, cachePut, cityPackGet } from './cache.js';
+import { STAD, STAD_ID, HOLTE, inGat, stadsbestand } from './stad.js'; import { G, GEB, TEGEL, clamp, lerp } from './staat.js'; import { Pak, uitpak, vlak8, vlak16, vlak24 } from '../wereld/tegel.js'; import { cacheGet, cachePut, cacheDel, cityPackGet, haalNet, geenPagina } from './cache.js';
 export * from './staat.js'; import { eenmalig } from './geheugen.js'; export { eenmalig }; export { patch, COMMON, glsl, Veel, Vrij, eigenTex, eigenWaarde, perDing, variant, verweef } from '../beeld/mat.js';
 
 // ---- laden met echte voortgang
@@ -16,16 +16,23 @@ async function haal(url, priority = 'auto') {
     if (pHit) { G.cacheHits = (G.cacheHits || 0) + 1; if (!prog.eind) prog.got += pHit.byteLength; return pHit; }
   }
   if (isBin) { const hit = await cacheGet(url); if (hit) { G.cacheHits = (G.cacheHits || 0) + 1; if (!prog.eind) prog.got += hit.byteLength; return hit; } }
-  const r = await fetch(url, { priority }); if (!r.ok) throw new Error(url + ' ' + r.status);
-  const rd = r.body.getReader(), parts = []; let n = 0;
-  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; if (!prog.eind) { prog.got += value.length; prog.net += value.length; } }
-  const o = new Uint8Array(n); let q = 0; for (const p of parts) { o.set(p, q); q += p.length; } if (isBin) cachePut(url, o); return o;
+  const o = await haalNet(url, { priority }, n => { if (!prog.eind) { prog.got += n; prog.net += n; } }, 30000);
+  if (isBin) { if (url.startsWith('pak/')) cachePut(url, o); else NIEUW.add(url); } return o;
+}
+const NIEUW = new Set(); // van het net: pas bewaren als het uit te pakken blijkt
+/** ophalen en uitpakken. Is het bestand kapot (ook een eerder bewaard), dan uit de opslag gooien en nog een keer van het net */
+async function uit(url) {
+  for (let weer = 0; ; weer++) {
+    const raw = await bytes(url);
+    try { if (!geenPagina(raw)) throw new Error(url + ' is een webpagina'); const b = await uitpak(raw); if (NIEUW.delete(url)) cachePut(url, raw); return b; }
+    catch (e) { NIEUW.delete(url); if (weer || window.PAK?.[url]) throw e; await cacheDel(url); }
+  }
 }
 const pakken = {}; /** pakketten loslaten zodra het spel draait, dat scheelt geheugen */ export const losPak = () => { for (const k in pakken) delete pakken[k]; };
 export async function bytes(url) { const p = window.PAK?.[url]; if (!p) { const v = VOOR.get(url); VOOR.delete(url); return v ? v.catch(() => haal(url)) : haal(url); } const u = await (pakken[p[0]] ||= haal('pak/' + p[0] + '.bin')); return u.slice(p[1], p[1] + p[2]); }
-/** gedeeld bestand uit game/data: modellen, mensen, bewegingen */ export async function bin(name) { return uitpak(await bytes('data/' + name + '.bin')); }
-/** kaartbestand ophalen en uitpakken zonder hulpdraad */ export const uitpakUrl = async name => uitpak(await bytes(stadsbestand(name + '.bin')));
-/** kaartbestand van de stad: vlakken en punten */ export const pak = async name => new Pak(await uitpak(await bytes(stadsbestand(name + '.bin'))));
+/** gedeeld bestand uit game/data: modellen, mensen, bewegingen */ export async function bin(name) { return uit('data/' + name + '.bin'); }
+/** kaartbestand ophalen en uitpakken zonder hulpdraad */ export const uitpakUrl = async name => uit(stadsbestand(name + '.bin'));
+/** kaartbestand van de stad: vlakken en punten */ export const pak = async name => new Pak(await uit(stadsbestand(name + '.bin')));
 // losse voorwerpen en het wegennet
 let NP = null; const plk = new Map(); export const laadNet = async () => NP = await pak('net');
 /** plekken van een soort straatmeubilair: [x, y, z, richting, 1] per stuk */

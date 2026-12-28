@@ -1,4 +1,4 @@
-// Offline IndexedDB-cache voor Open City Engine:
+// Offline IndexedDB-cache voor Openworld Engine:
 // Gescheiden namespaces voor 'engine:*' en 'city:<id>@<versie>:*', zodat de engine en stadspakketten
 // volledig los van elkaar geüpdatet en geleegd kunnen worden (geïnspireerd op Dexie.js).
 const DB_NAME = 'nieuwegein-cache'; // de naam blijft zoals hij was: hier staan de race-ghosts van spelers in
@@ -45,7 +45,33 @@ function cacheKey(key) {
   return `engine@${engineVer}:${key}`;
 }
 
+/** een pack van ?stadUrl mag de opslag van een ingebouwde stad niet lezen of overschrijven; alleen de gedeelde bestanden van het spel gaan erin */
+const overslaan = key => globalThis.STAD?._viaUrl && !key.startsWith('data/');
+
+/** een adres van elders mag alleen via een link als het dat van de pagina zelf is, of je eigen computer (ontwikkelen) */
+export const eigenAdres = u => { try { const a = new URL(u, location.href); return a.origin === location.origin || ['localhost', '127.0.0.1'].includes(a.hostname); } catch { return false; } };
+
+/** een schoolfilter of inlogpagina van wifi geeft 'gelukt' met een webpagina in plaats van het bestand */
+export const geenPagina = b => { let i = b[0] === 239 ? 3 : 0; while (i < 64 && (b[i] === 32 || b[i] === 9 || b[i] === 10 || b[i] === 13)) i++; return !(b[i] === 60 && /[!?a-z]/i.test(String.fromCharCode(b[i + 1]))); };
+
+/** ophalen van het net. Blijft het `stil` ms stil (geen antwoord of geen volgende brok), dan opgeven: een kaal fetch kan eeuwig blijven hangen */
+export async function haalNet(url, opties = {}, tel, stil = 20000) {
+  const af = new AbortController(); let klok;
+  const wek = () => { clearTimeout(klok); klok = setTimeout(() => af.abort(new Error(url + ' duurt te lang')), stil); };
+  try {
+    wek();
+    const r = await fetch(url, { ...opties, signal: af.signal });
+    if (!r.ok) throw new Error(url + ' ' + r.status);
+    if (/text\/html/i.test(r.headers.get('content-type') || '')) throw new Error(url + ' is een webpagina');
+    const rd = r.body.getReader(), delen = []; let n = 0;
+    for (;;) { wek(); const { done, value } = await rd.read(); if (done) break; delen.push(value); n += value.length; tel?.(value.length); }
+    const uit = new Uint8Array(n); let q = 0; for (const d of delen) { uit.set(d, q); q += d.length; }
+    return uit;
+  } finally { clearTimeout(klok); }
+}
+
 export async function cacheGet(key) {
+  if (overslaan(key)) return null;
   const db = await openDb();
   if (!db) return null;
   const k = cacheKey(key);
@@ -65,18 +91,32 @@ export async function cacheGet(key) {
   });
 }
 
+/** een bewaard bestand dat niet meer uit te pakken is weggooien, zodat het opnieuw wordt opgehaald */
+export async function cacheDel(key) {
+  if (overslaan(key)) return;
+  const db = await openDb();
+  if (!db) return;
+  await new Promise(res => {
+    try {
+      const tx = db.transaction('bin', 'readwrite');
+      tx.objectStore('bin').delete(cacheKey(key));
+      tx.oncomplete = tx.onerror = tx.onabort = () => res();
+    } catch {
+      res();
+    }
+  });
+}
+
 export function cachePut(key, data) {
+  if (overslaan(key)) return;
+  // meteen kopiëren: daarna mag wie het ophaalde er zelf in werken
+  const buf = data instanceof Uint8Array ? data.slice().buffer : data instanceof ArrayBuffer ? data.slice(0) : null;
+  if (!buf) return;
   const k = cacheKey(key);
   const ns = k.startsWith('city:') ? k.split(':').slice(0, 2).join(':') : `engine@${engineVer}`;
   openDb().then(db => {
     if (!db) return;
     try {
-      const buf = data instanceof Uint8Array
-        ? data.slice().buffer
-        : data instanceof ArrayBuffer
-          ? data.slice(0)
-          : null;
-      if (!buf) return;
       const tx = db.transaction('bin', 'readwrite');
       tx.objectStore('bin').put({ k, ns, v: buf, t: Date.now() });
       tx.onerror = () => {};
@@ -113,7 +153,7 @@ async function clearByPrefix(storeName, prefix, behalve = null) {
 export const cacheClearCity = id => clearByPrefix('bin', `city:${id}@`);
 
 /** Bestanden van een vorige versie opruimen, anders groeit de opslag bij elke update. */
-export const cacheOpruimen = async () => { const ns = activeCityNs(); if (ns !== 'engine') await clearByPrefix('bin', ns.split('@')[0] + '@', ns + ':'); await clearByPrefix('bin', 'engine@', `engine@${engineVer}:`); };
+export const cacheOpruimen = async () => { const ns = activeCityNs(); if (ns !== 'engine' && !globalThis.STAD?._viaUrl) await clearByPrefix('bin', ns.split('@')[0] + '@', ns + ':'); await clearByPrefix('bin', 'engine@', `engine@${engineVer}:`); };
 
 /** Verwijder alleen gecachete engine-bestanden (stadstegels blijven intact). */
 export const cacheClearEngine = () => clearByPrefix('bin', 'engine');
@@ -131,7 +171,31 @@ export async function cityPackPut(id, path, data) {
       const tx = db.transaction('citypacks', 'readwrite');
       tx.objectStore('citypacks').put({ k: packKey(id, path), id, path: path.replace(/^\/+/, ''), v: buf, t: Date.now() });
       tx.oncomplete = () => res(true);
-      tx.onerror = () => res(false);
+      tx.onerror = tx.onabort = () => res(false); // volle opslag geeft alleen abort
+    } catch {
+      res(false);
+    }
+  });
+}
+
+/** het klaargezette pakket `van` in één keer op de plaats van `id` zetten: lukt dat niet, dan blijft het oude staan */
+export async function cityPackWissel(van, id) {
+  const db = await openDb();
+  if (!db) return false;
+  return new Promise(res => {
+    try {
+      const tx = db.transaction('citypacks', 'readwrite'), st = tx.objectStore('citypacks');
+      tx.oncomplete = () => res(true);
+      tx.onerror = tx.onabort = () => res(false);
+      st.delete(IDBKeyRange.bound(`${id}:`, `${id}:\uffff`));
+      const cur = st.openCursor(IDBKeyRange.bound(`${van}:`, `${van}:\uffff`));
+      cur.onsuccess = () => {
+        const c = cur.result;
+        if (!c) return;
+        st.put({ ...c.value, k: packKey(id, c.value.path), id });
+        c.delete();
+        c.continue();
+      };
     } catch {
       res(false);
     }

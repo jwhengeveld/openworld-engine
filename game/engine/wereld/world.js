@@ -206,16 +206,16 @@ function werkerPool() {
   const n = Math.min(6, Math.max(2, (navigator.hardwareConcurrency || 4) - 2));
   for (let i = 0; i < n; i++) {
     try {
-      const w = new Worker(new URL('./tegelwerk.js', import.meta.url), { type: 'module', name: JSON.stringify({ id: STAD.id, versie: STAD.versie || '1.0.0', pakket: STAD._uitPakket ? 1 : 0, gaten: STAD.gaten }) });
-      const slot = { w, i, ok: false };
+      const w = new Worker(new URL('./tegelwerk.js', import.meta.url), { type: 'module', name: JSON.stringify({ id: STAD.id, versie: STAD.versie || '1.0.0', pakket: STAD._uitPakket ? 1 : 0, viaUrl: STAD._viaUrl ? 1 : 0, gaten: STAD.gaten }) });
+      const slot = { w, i, hoorde: 0, dood: false };
       w.onmessage = e => {
         const { id, v, fout } = e.data;
-        if (!id) { slot.ok = true; return; }
+        slot.hoorde = performance.now(); if (!id) return;
         const rec = wacht.get(id); wacht.delete(id);
         if (rec) { wBusy[rec.wi] = Math.max(0, (wBusy[rec.wi] || 1) - 1); fout ? rec.nee(new Error(fout)) : rec.ja(v); }
       };
       w.onerror = () => {
-        slot.ok = false;
+        slot.dood = true;
         for (const [id, rec] of wacht) if (rec.wi === i) { wacht.delete(id); rec.nee(new Error('werker')); }
         wBusy[i] = 0;
       };
@@ -228,10 +228,11 @@ function werkerPool() {
 function kiesWerker() {
   const p = werkerPool(); if (!p) return -1;
   let best = -1, load = 1e9;
-  for (let i = 0; i < p.length; i++) if (wBusy[i] < load) { load = wBusy[i]; best = i; }
+  for (let i = 0; i < p.length; i++) if (!p[i].dood && wBusy[i] < load) { load = wBusy[i]; best = i; }
   return best;
 }
-const vraagOp = (wi, m) => new Promise((ja, nee) => { const id = wId++; wBusy[wi] = (wBusy[wi] || 0) + 1; wacht.set(id, { ja, nee, wi }); POOL[wi].w.postMessage({ id, ...m }); });
+// een werker die niet antwoordt mag niets eeuwig laten wachten; kwam er sinds de vraag helemaal niets van hem, dan is hij dood
+const vraagOp = (wi, m) => new Promise((ja, nee) => { const id = wId++, slot = POOL[wi], sinds = performance.now(); wBusy[wi] = (wBusy[wi] || 0) + 1; const klok = setTimeout(() => { wacht.delete(id); wBusy[wi] = Math.max(0, wBusy[wi] - 1); if (!(slot.hoorde > sinds)) slot.dood = true; nee(new Error('werker zwijgt')); }, slot.hoorde ? 60000 : 20000); wacht.set(id, { ja: v => { clearTimeout(klok); ja(v); }, nee: e => { clearTimeout(klok); nee(e); }, wi }); slot.w.postMessage({ id, ...m }); });
 async function haal(naam, soort) {
   const wi = kiesWerker();
   if (wi >= 0 && !window.PAK) try {
@@ -245,11 +246,12 @@ async function haal(naam, soort) {
 /** geveldetails van een vak van 50 m, liefst uit de hulpdraad die de tegel bewaart */
 /** in het vliegtuig, hoog boven de daken: geveldetails zie je dan niet, die wachten tot je weer laag bent */
 const hoogVliegen = () => G.pl?.mode === 'plane' && G.eye.y > 55;
-export const celDetail = async (t, c, s) => { while (hoogVliegen() && TG.has(t.k)) await new Promise(r => setTimeout(r, 250)); return !TG.has(t.k) ? null : t.via && t.wIdx >= 0 && POOL[t.wIdx] ? vraagOp(t.wIdx, { soort: 'cel', k: t.k, c, s }) : cel(t, c, s); };
+export const celDetail = async (t, c, s) => { while (hoogVliegen() && TG.has(t.k)) await new Promise(r => setTimeout(r, 250)); return !TG.has(t.k) ? null : t.via && t.wIdx >= 0 && POOL[t.wIdx] ? (POOL[t.wIdx].dood ? null /* de gevelgegevens zijn met de werker weg */ : vraagOp(t.wIdx, { soort: 'cel', k: t.k, c, s })) : cel(t, c, s); };
 const afst = (ix, iy, x, z) => { const dx = Math.max(ix * TEGEL - x, 0, x - (ix + 1) * TEGEL), dz = Math.max(-(iy + 1) * TEGEL - z, 0, z + iy * TEGEL); return Math.hypot(dx, dz); };
+const mislukt = new Map(); let geladen = false; // tegels die niet binnenkomen: hoe vaak geprobeerd en tot wanneer overslaan
 const straks = []; let spreid = false, rust = 0; // spreiden tijdens het spelen: elk beeld hooguit een deel van een tegel naar de videokaart
 function plaats(t) {
-  const k = tk(t.ix, t.iy); if (TG.has(k)) return; t.k = k; t.m = []; TG.set(k, t); dichtBrug(t); const y = g => new T.Sphere(new T.Vector3(0, (g.y0 + g.y1) / 2, 0), Math.hypot(g.r * 1.42, (g.y1 - g.y0) / 2)), mesh = (g, delen, mat) => { const q = woorden(g.v, g.ix, delen); q.boundingSphere = y(g); const m = new T.Mesh(q, mat); m.position.set(t.ox, 0, t.oz); m.updateMatrix(); m.matrixAutoUpdate = false; m.receiveShadow = true; m.layers.enable(1); m.layers.enable(4); scene.add(m); t.m.push(m); return m; };
+  const k = tk(t.ix, t.iy); if (TG.has(k)) return; geladen = true; t.k = k; t.m = []; TG.set(k, t); dichtBrug(t); const y = g => new T.Sphere(new T.Vector3(0, (g.y0 + g.y1) / 2, 0), Math.hypot(g.r * 1.42, (g.y1 - g.y0) / 2)), mesh = (g, delen, mat) => { const q = woorden(g.v, g.ix, delen); q.boundingSphere = y(g); const m = new T.Mesh(q, mat); m.position.set(t.ox, 0, t.oz); m.updateMatrix(); m.matrixAutoUpdate = false; m.receiveShadow = true; m.layers.enable(1); m.layers.enable(4); scene.add(m); t.m.push(m); return m; };
   if (t.grond) mesh(t.grond, [['position', 2], ['normal', 2]], groundMat); if (t.pand) { const m = mesh(t.pand, [['position', 3], ['normal', 3]], bldMat); m.castShadow = true; if (spreid) { m.visible = false; straks.push(m); } }
   if (t.muur) for (let i = 0; i < t.muur.length; i += 6) addSeg(t.muur.subarray(i, i + 6), k);
   masker.image.data[(t.iy - TY0) * TNX + t.ix - TX0] = 255; masker.needsUpdate = true; for (const f of opTegel) f(t); if (later.length) kijkLater(); if (!spreid || afst(t.ix, t.iy, G.eye.x, G.eye.z) < 200) G.schaduwNu = 1; /* verre tegels wachten op de gewone schaduwbeurt */ t.grond && (t.grond.v = t.grond.ix = null);
@@ -275,9 +277,9 @@ export function stroom(x, z, nu) {
   const lucht = !nu && G.pl?.mode === 'plane', sp = Math.hypot(vx, vz), lk = nu ? 0 : lucht ? Math.min(300, sp * 3.5) : Math.min(120, sp * 1.5), lkF = sp > .1 ? lk / sp : 0;
   const px = x + vx * lkF, pz = z + vz * lkF;
   const altBonus = lucht ? Math.max(0, Math.min(60, (G.pl.y - 20) * 1.5)) : 0;
-  const R = (G.nabij || G.q?.nabij || 330) + altBonus, r = Math.ceil(R / TEGEL), cx = Math.floor(px / TEGEL), cy = Math.floor(-pz / TEGEL), L = [], rx = r + Math.ceil(Math.max(0, lk + 120 - R) / TEGEL); for (let i = -rx; i <= rx; i++) for (let j = -rx; j <= rx; j++) { const ix = cx + i, iy = cy + j, k = tk(ix, iy); if (!bestaat.has(k) || TG.has(k) || bezig.has(k)) continue; const d = afst(ix, iy, px, pz); if (d < R) L.push([d, ix, iy, k]); else if (lk && afst(ix, iy, x, z) < 120) L.push([0, ix, iy, k]); } L.sort((a, b) => a[0] - b[0]);
+  const R = (G.nabij || G.q?.nabij || 330) + altBonus, r = Math.ceil(R / TEGEL), cx = Math.floor(px / TEGEL), cy = Math.floor(-pz / TEGEL), L = [], rx = r + Math.ceil(Math.max(0, lk + 120 - R) / TEGEL); for (let i = -rx; i <= rx; i++) for (let j = -rx; j <= rx; j++) { const ix = cx + i, iy = cy + j, k = tk(ix, iy); if (!bestaat.has(k) || TG.has(k) || bezig.has(k) || mislukt.get(k)?.tot > performance.now()) continue; const d = afst(ix, iy, px, pz); if (d < R) L.push([d, ix, iy, k]); else if (lk && afst(ix, iy, x, z) < 120) L.push([0, ix, iy, k]); } L.sort((a, b) => a[0] - b[0]);
   const maxB = nu ? 14 : lucht ? 4 : (G.desktop || G.qn === 'ultra' ? 8 : 4);
-  for (const [, ix, iy, k] of L) { if (bezig.size >= maxB) break; bezig.add(k); haal(`t/${ix}_${iy}`).then(t => klaar.push(t) /* blijft in bezig tot hij staat, anders wordt hij nog eens gevraagd */, e => { console.warn('tegel', ix, iy, e); setTimeout(() => bezig.delete(k), 4000); }); }
+  for (const [, ix, iy, k] of L) { if (bezig.size >= maxB) break; bezig.add(k); haal(`t/${ix}_${iy}`).then(t => { mislukt.delete(k); klaar.push(t); } /* blijft in bezig tot hij staat, anders wordt hij nog eens gevraagd */, e => { console.warn('tegel', ix, iy, e); const m = mislukt.get(k) || { n: 0, tot: 0 }; mislukt.set(k, m); if (++m.n < 3) setTimeout(() => bezig.delete(k), 1500 * m.n); else { /* opgeven: een gat in de kaart, later nog eens kijken */ m.tot = performance.now() + Math.min(120, 30 * (m.n - 2)) * 1000; bezig.delete(k); } }); }
   if (klaar.length > 1) klaar.sort((a, b) => afst(a.ix, a.iy, x, z) - afst(b.ix, b.iy, x, z));
   // Upload-bytebudget per beeld (altijd minstens 1 tegel)
   const budget = nu ? 1e9 : (G.desktop ? 3.5e6 : 1.5e6); let used = 0, placed = 0;
@@ -293,8 +295,8 @@ export function stroom(x, z, nu) {
   // weg mag alleen wat ver van jou én van het punt vooruit ligt, anders wordt een net geladen tegel meteen weer opgeruimd
   for (const t of TG.values()) if (afst(t.ix, t.iy, x, z) > R + 150 && afst(t.ix, t.iy, px, pz) > R + 150) { ruimOp(t); break; } return L.length + bezig.size;
 }
-/** wachten tot alles rond een punt geladen is */
-export async function stroomKlaar(x, z) { while (stroom(x, z, true)) await new Promise(r => setTimeout(r, 15)); }
+/** wachten tot alles rond een punt geladen is, maar nooit eindeloos: wat dan ontbreekt komt later. Alleen als er nog nooit een tegel kwam is het een fout */
+export async function stroomKlaar(x, z) { const tot = performance.now() + (geladen ? 20000 : 60000); while (stroom(x, z, true) && performance.now() < tot) await new Promise(r => setTimeout(r, 15)); if (!geladen && mislukt.size) throw new Error('geen enkele tegel kwam binnen'); }
 /** verre stad op de achtergrond binnenhalen, dichtbij eerst */
 export async function verreStad(blokken, x, z, stap) { const L = blokken.map(([a, b]) => [Math.hypot((a + .5) * 1250 - x, -(b + .5) * 1250 - z), a, b]).sort((a, b) => a[0] - b[0]); G.ver = []; for (const [, a, b] of L) { try { const v = await haal(`ver_${a}_${b}`, 'ver'), g = woorden(v.v, v.ix, [['position', 3], ['normal', 3], ['aT', 1]]); g.boundingSphere = new T.Sphere(new T.Vector3((a + .5) * 1250, (v.y0 + v.y1) / 2, -(b + .5) * 1250), 905); const m = new T.Mesh(g, verMat); m.matrixAutoUpdate = false; m.layers.enable(1); scene.add(m); G.ver.push(m); await stap?.(); } catch (e) { console.warn('ver', a, b, e); } } }
 // ================= GEVELS: baksteen/beton/plaat met echte maten; ramen met negge, kozijn, spiegelend glas en een kamer erachter

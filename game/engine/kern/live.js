@@ -1,6 +1,8 @@
 // Actuele stadsdata (stand Nu): klok, zon, weer, OV, drukte en matrixborden. Zonder verbinding rijdt alles volgens de dienstregeling.
-import { STAD } from './stad.js'; import { G, json, clamp, lerp, hash2 } from './core.js'; import { setWeather, setSeason, SEASONS } from '../beeld/sky.js';
-const P = new URLSearchParams(location.search), API = P.get('api') || STAD.liveApi || (/(^|\.)jwh\.app$/.test(location.hostname) && STAD.id === 'nieuwegein' ? '/api/' : STAD.id === 'nieuwegein' ? 'https://nieuwegein.jwh.app/api/' : '');
+import { STAD } from './stad.js'; import { G, json, clamp, lerp, hash2 } from './core.js'; import { setWeather, setSeason, SEASONS } from '../beeld/sky.js'; import { eigenAdres } from './cache.js';
+const P = new URLSearchParams(location.search), vraagApi = P.get('api'), eigenApi = vraagApi && eigenAdres(vraagApi) ? vraagApi : '';
+if (vraagApi && !eigenApi) console.warn('?api= genegeerd: alleen het eigen adres of localhost mag');
+const API = eigenApi || STAD.liveApi || (/(^|\.)jwh\.app$/.test(location.hostname) && STAD.id === 'nieuwegein' ? '/api/' : STAD.id === 'nieuwegein' ? 'https://nieuwegein.jwh.app/api/' : '');
 /** aan = de stand Nu; ritten = alles wat nu onderweg is; v = voertuigen met een echte plek */
 export const live = { aan: false, klaar: false, ritten: [], v: 0, druk: 1, weer: null, weg: null, borden: [], punten: [], nieuws: [], t: { ov: 0, weg: 0, weer: 0 }, haltes: [] };
 // ---------- klok: altijd de tijd in Nederland, ook als de computer ergens anders staat
@@ -19,8 +21,9 @@ function weer() { const W = live.weer; if (!W) { if (!live.klaar) setWeather('wo
 export const weerTekst = () => { const W = live.weer; return W && W.temp !== null ? `${Math.round(W.temp)}°` : ''; };
 // ---------- dienstregeling
 let O = null, bezig = null; const D = new Map(), dicht = {}; export const lijnen = () => O?.lijnen, patronen = () => O?.patronen;
+// na een fout vergeten we de poging, met een halve minuut ertussen
 const laad = () => bezig ||= json('ov').then(o => { for (const p of o.patronen) { const [l, naar, h, s] = p, n = s.length / 3; p.L = o.lijnen[l]; p.naar = naar; p.h = h.filter((_, i) => !(i & 1)); p.d = h.filter((_, i) => i & 1); p.x = new Float32Array(n); p.z = new Float32Array(n); p.s = new Float32Array(n); let x = 0, z = 0, d = 0; for (let i = 0; i < n; i++) { x += s[i * 3]; z -= s[i * 3 + 1]; d += s[i * 3 + 2]; p.x[i] = x / 10; p.z[i] = z / 10; p.s[i] = d; /* de afstand staat in hele meters, de plek in decimeters */ } p.i = o.patronen.indexOf(p); }
-  live.haltes = o.haltes.map(([n, x, y, perron], i) => ({ i, n, x, z: -y, perron, p: [] })); for (const p of o.patronen) p.h.forEach((h, k) => { if (h >= 0) live.haltes[h].p.push([p, k]); }); for (const h of live.haltes) h.lijnen = [...new Set(h.p.map(q => q[0].L[1]))]; O = o; dag(); });
+  live.haltes = o.haltes.map(([n, x, y, perron], i) => ({ i, n, x, z: -y, perron, p: [] })); for (const p of o.patronen) p.h.forEach((h, k) => { if (h >= 0) live.haltes[h].p.push([p, k]); }); for (const h of live.haltes) h.lijnen = [...new Set(h.p.map(q => q[0].L[1]))]; O = o; dag(); }).catch(e => { setTimeout(() => bezig = null, 30e3); throw e; });
 /** dienstregeling ophalen zonder de stand Nu aan te zetten */ export const haalRegeling = () => laad();
 /** rijtijden van een gewone rit op dit traject, en hoe vaak het gereden wordt */ export function rijtijden(p) { const r = O.ritten, N = new Map(); for (let j = 0; j < r.length; j += 5) if (r[j] === p.i) N.set(r[j + 1], (N.get(r[j + 1]) || 0) + 1); let b = 0, m = 0, som = 0; for (const [t, n] of N) { som += n; if (n > m) { m = n; b = t; } } const { A, V } = profiel(p, b); return { A, V, ritten: som }; }
 /** aankomst en vertrek per halte. De dienstregeling staat in hele minuten; de tijden schuiven binnen die minuut zo dat het tempo gelijkmatig is */
@@ -55,7 +58,7 @@ let tik = 0, minuut = 0; const wacht = []; /** f() zodra de stand verandert */ e
 export async function zetLive(aan) { if (live.aan === aan) return; live.aan = aan; if (aan) { live.klaar = false; G.hour = sec() / 3600; seizoen(); weer(); setTimeout(() => live.klaar = true, 9e3); if (!live.weg) json('weg').then(j => live.weg = j).catch(() => {}); await laad().catch(e => console.warn('Geen dienstregeling', e)); if (!live.aan) return; for (const n in volgende) if (volgende[n] < Date.now()) pak[n](); tel(0); } else { live.ritten = []; for (const r of [...vandaag, ...gister]) r.tram = r.car = null; } for (const f of wacht) f(aan); }
 function tel(dt) { const L = []; alle((r, s) => { r.gister = s > 86400; const e = r.T ? r.T.A[r.p.d.length - 1] : O.tijden[r.pr].at(-1), t = s - r.t0 - r.v; if (r.uit || t < -150 || t > e + 240) return; stand(r); punt(r.p, r.d, r); L.push(r); }); live.ritten = L; }
 /** elk beeld */
-export function updateLive(dt) { if (!live.aan) return; G.hour = sec() / 3600; for (const r of live.ritten) if (r.v !== r.doel) { const e = r.doel - r.v; r.v = Math.abs(e) < .05 ? r.doel : r.v + clamp(e, -.45 * dt, .8 * dt); } if (!O || document.hidden) return; if ((tik -= dt) < 0) { tik = .5; dag(); tel(.5); const t = Date.now(); for (const n in volgende) if (volgende[n] < t) { volgende[n] = t + 6e4; pak[n](); } } if ((minuut -= dt) < 0) { minuut = 300; seizoen(); } }
+export function updateLive(dt) { if (!live.aan) return; G.hour = sec() / 3600; for (const r of live.ritten) if (r.v !== r.doel) { const e = r.doel - r.v; r.v = Math.abs(e) < .05 ? r.doel : r.v + clamp(e, -.45 * dt, .8 * dt); } if (document.hidden) return; if (!O) { if (!bezig) laad().catch(e => console.warn('Geen dienstregeling', e)); return; } if ((tik -= dt) < 0) { tik = .5; dag(); tel(.5); const t = Date.now(); for (const n in volgende) if (volgende[n] < t) { volgende[n] = t + 6e4; pak[n](); } } if ((minuut -= dt) < 0) { minuut = 300; seizoen(); } }
 /** seconden tot het vertrek van halte m van een rit, met vertraging */
 export const totVertrek = (r, m) => (r.T ||= profiel(r.p, r.pr)).V[m] + r.t0 + r.v - sec() - (r.gister ? 86400 : 0);
 export const versOv = () => nu() - live.t.ov < 18e4;

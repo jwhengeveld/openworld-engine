@@ -1,4 +1,4 @@
-// Dynamische spelmodus-registry & pluginlader voor Open City Engine v2.
+// Dynamische spelmodus-registry & pluginlader voor Openworld Engine v2.
 // Ondersteunt declaratieve JSON-pakketten (checkpoint, verzamel, tijdrit, verken) én JS-hook modi.
 // Pure JS + IndexedDB (zonder Three.js, direct unit-testbaar in Node.js).
 import { modePackPut, modePackList, modePackDelete } from './cache.js';
