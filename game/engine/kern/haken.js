@@ -3,8 +3,9 @@
 const H = new Map();
 /** f meldt zich aan; geeft een functie terug om weer af te melden */
 export function haak(naam, f) { const L = H.get(naam) || H.set(naam, []).get(naam); L.push(f); return () => { const i = L.indexOf(f); if (i >= 0) L.splice(i, 1); }; }
-/** iedereen langs, op volgorde van aanmelden */
-export function roep(naam, ...a) { const L = H.get(naam); if (L) for (const f of L) f(...a); }
+/** iedereen langs, op volgorde van aanmelden; een haak die faalt houdt de andere niet tegen en zijn fout komt één keer in de console */
+const stuk = new WeakSet();
+export function roep(naam, ...a) { const L = H.get(naam); if (L) for (const f of L) try { f(...a); } catch (e) { if (!stuk.has(f)) { stuk.add(f); console.error('haak ' + naam, e); } } }
 /** hetzelfde, maar elk wacht op de vorige: voor het bouwen tijdens het laden */
 export async function roepAf(naam, ...a) { for (const f of H.get(naam) || []) await f(...a); }
 /** het eerste antwoord dat iets is */

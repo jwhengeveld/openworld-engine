@@ -215,12 +215,16 @@ try {
   if (pick && pick !== VOLWASSEN && bestaat(pick)) chosen = pick;
 } catch {}
 
+/** het zombiespel zit achter de leeftijdspoort, de geheime modus achter zijn code: elke weg naar die twee loopt hierlangs */
+const mag = id => id === VOLWASSEN ? poortOpen() : id !== GEHEIM.id || open;
+for (const s of [SPEL[VOLWASSEN], GEHEIM]) { const f = s.start; s.start = function (...a) { if (mag(s.id)) return f.apply(this, a); }; } /* ook wie het spel zelf in handen heeft, zoals NG.modes */
+
 export const selectedModeId = () => chosen;
 export const activeModeId = () => active;
 
 export function selectMode(id) {
   if (!bestaat(id)) return chosen;
-  if (id === VOLWASSEN && !poortOpen()) { vraagPoort(() => selectMode(id)); return chosen; }
+  if (id === VOLWASSEN && !mag(id)) { vraagPoort(() => selectMode(id)); return chosen; }
   chosen = id;
   onthoud(id);
   const wrap = $('modes');
@@ -243,7 +247,7 @@ export function buildModes(scene) {
   G.spelHulp = m => nu()?.hulp?.(m) || null; /** het spel mag de claxontoets zelf afhandelen (sirene van de brandweer) */ G.spelToetsH = () => !!nu()?.toetsH?.(); /** hulpdienst in functie: een auto meenemen is vorderen, geen diefstal */ G.dienstWagen = () => ['politie', 'brandweer', 'ambulance'].includes(G.gameMode); /** heeft de wagen waar de speler in zit een sirene van het spel zelf? */ G.spelSirene = () => !!nu()?.sirene?.();
   G.dienstFase = () => nu()?.fase?.() || '';
   /** van het ene spel door naar het andere zonder de wereld opnieuw klaar te zetten (samen rijden wordt samen karten) */
-  G.naarSpel = (id, opt) => { const s = SPEL[id]; if (!s) return; active = id; G.gameMode = id; document.body.dataset.mode = id; setPolitieEnabled(false, false); s.start(opt); renderModeHud(); };
+  G.naarSpel = (id, opt) => { const s = SPEL[id]; if (!s) return; if (!mag(id)) return void (id === VOLWASSEN && vraagPoort(() => G.naarSpel(id, opt))); active = id; G.gameMode = id; document.body.dataset.mode = id; setPolitieEnabled(false, false); s.start(opt); renderModeHud(); };
   G.verversModi = verversModi;
   zetModiVervers(verversModi);
   modeScene = scene;
@@ -258,7 +262,7 @@ function stopAlles() { for (const k of EERST) SPEL[k]?.stop?.(); if (pl.mode !==
 
 export function applyMode(id = chosen) {
   if (!bestaat(id)) id = 'vrij';
-  if (id === VOLWASSEN && !poortOpen()) return void vraagPoort(() => applyMode(id));
+  if (id === VOLWASSEN && !mag(id)) return void vraagPoort(() => applyMode(id));
   const was = active; chosen = active = id;
   onthoud(id);
   G.gameMode = id; if (id !== 'vrij') { const c = $('card'); if (c) c.hidden = true; }
