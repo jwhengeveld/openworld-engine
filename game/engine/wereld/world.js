@@ -243,13 +243,16 @@ async function haal(naam, soort) {
   const b = await uitpakUrl(naam); if (soort === 'ver') return verUit(b); const t = tegelUit(b); t.vakken = verdeel(t); return t;
 }
 /** geveldetails van een vak van 50 m, liefst uit de hulpdraad die de tegel bewaart */
-export const celDetail = async (t, c, s) => t.via && t.wIdx >= 0 && POOL[t.wIdx] ? vraagOp(t.wIdx, { soort: 'cel', k: t.k, c, s }) : cel(t, c, s);
+/** in het vliegtuig, hoog boven de daken: geveldetails zie je dan niet, die wachten tot je weer laag bent */
+const hoogVliegen = () => G.pl?.mode === 'plane' && G.eye.y > 55;
+export const celDetail = async (t, c, s) => { while (hoogVliegen() && TG.has(t.k)) await new Promise(r => setTimeout(r, 250)); return !TG.has(t.k) ? null : t.via && t.wIdx >= 0 && POOL[t.wIdx] ? vraagOp(t.wIdx, { soort: 'cel', k: t.k, c, s }) : cel(t, c, s); };
 const afst = (ix, iy, x, z) => { const dx = Math.max(ix * TEGEL - x, 0, x - (ix + 1) * TEGEL), dz = Math.max(-(iy + 1) * TEGEL - z, 0, z + iy * TEGEL); return Math.hypot(dx, dz); };
+const straks = []; let spreid = false, rust = 0; // spreiden tijdens het spelen: elk beeld hooguit een deel van een tegel naar de videokaart
 function plaats(t) {
   const k = tk(t.ix, t.iy); if (TG.has(k)) return; t.k = k; t.m = []; TG.set(k, t); dichtBrug(t); const y = g => new T.Sphere(new T.Vector3(0, (g.y0 + g.y1) / 2, 0), Math.hypot(g.r * 1.42, (g.y1 - g.y0) / 2)), mesh = (g, delen, mat) => { const q = woorden(g.v, g.ix, delen); q.boundingSphere = y(g); const m = new T.Mesh(q, mat); m.position.set(t.ox, 0, t.oz); m.updateMatrix(); m.matrixAutoUpdate = false; m.receiveShadow = true; m.layers.enable(1); m.layers.enable(4); scene.add(m); t.m.push(m); return m; };
-  if (t.grond) mesh(t.grond, [['position', 2], ['normal', 2]], groundMat); if (t.pand) mesh(t.pand, [['position', 3], ['normal', 3]], bldMat).castShadow = true;
+  if (t.grond) mesh(t.grond, [['position', 2], ['normal', 2]], groundMat); if (t.pand) { const m = mesh(t.pand, [['position', 3], ['normal', 3]], bldMat); m.castShadow = true; if (spreid) { m.visible = false; straks.push(m); } }
   if (t.muur) for (let i = 0; i < t.muur.length; i += 6) addSeg(t.muur.subarray(i, i + 6), k);
-  masker.image.data[(t.iy - TY0) * TNX + t.ix - TX0] = 255; masker.needsUpdate = true; for (const f of opTegel) f(t); if (later.length) kijkLater(); G.schaduwNu = 1; t.grond && (t.grond.v = t.grond.ix = null);
+  masker.image.data[(t.iy - TY0) * TNX + t.ix - TX0] = 255; masker.needsUpdate = true; for (const f of opTegel) f(t); if (later.length) kijkLater(); if (!spreid || afst(t.ix, t.iy, G.eye.x, G.eye.z) < 200) G.schaduwNu = 1; /* verre tegels wachten op de gewone schaduwbeurt */ t.grond && (t.grond.v = t.grond.ix = null);
 }
 /** kleur van het dichtstbijzijnde punt met klasse c, om een eigen stuk straat te laten aansluiten; alleen binnen opTegel, daarna zijn de punten weg */
 export function straatkleur(t, x, z, c) { const v = t.grond.v, S = new Int16Array(v), U = new Uint8Array(v), X = (x - t.ox) * 100, Y = (t.oz - z) * 100; let b = null, bd = 1e12; for (let i = 0; i < U.length; i += 16) { if (U[i + 15] !== c) continue; const d = (S[i / 2] - X) ** 2 + (S[i / 2 + 1] - Y) ** 2; if (d < bd) { bd = d; b = i; } } return b === null ? { kl: [120, 118, 112], hoek: 0, c } : { kl: [U[b + 12], U[b + 13], U[b + 14]], hoek: U[b + 11], c }; }
@@ -268,21 +271,27 @@ const tegelBytes = t => ((t.grond?.v?.byteLength || 0) + (t.grond?.ix?.byteLengt
 export function stroom(x, z, nu) {
   const vx = G.pl?.vx || 0, vz = G.pl?.vz || 0;
   // Max 250 m vooruitkijken + extra laadstraal op grotere vlieghoogte (naar johnfewell/slop-toronto, MIT)
-  const sp = Math.hypot(vx, vz), lk = nu ? 0 : Math.min(250, sp * 1.5), lkF = sp > .1 ? lk / sp : 0;
+  // In het vliegtuig schuift het laadgebied ver naar voren (je kijkt vooruit) en is het maar iets groter: verder weg staat de eenvoudige verre stad
+  const lucht = !nu && G.pl?.mode === 'plane', sp = Math.hypot(vx, vz), lk = nu ? 0 : lucht ? Math.min(300, sp * 3.5) : Math.min(120, sp * 1.5), lkF = sp > .1 ? lk / sp : 0;
   const px = x + vx * lkF, pz = z + vz * lkF;
-  const altBonus = nu ? 0 : Math.max(0, Math.min(260, ((G.pl?.y || 0) - 12) * 2.5));
-  const R = (G.nabij || G.q?.nabij || 330) + altBonus, r = Math.ceil(R / TEGEL), cx = Math.floor(px / TEGEL), cy = Math.floor(-pz / TEGEL), L = []; for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { const ix = cx + i, iy = cy + j, k = tk(ix, iy); if (!bestaat.has(k) || TG.has(k) || bezig.has(k)) continue; const d = afst(ix, iy, px, pz); if (d < R) L.push([d, ix, iy, k]); } L.sort((a, b) => a[0] - b[0]);
-  const maxB = nu ? 14 : (G.desktop || G.qn === 'ultra' ? 8 : 4);
-  for (const [, ix, iy, k] of L) { if (bezig.size >= maxB) break; bezig.add(k); haal(`t/${ix}_${iy}`).then(t => { bezig.delete(k); klaar.push(t); }, e => { console.warn('tegel', ix, iy, e); setTimeout(() => bezig.delete(k), 4000); }); }
+  const altBonus = lucht ? Math.max(0, Math.min(60, (G.pl.y - 20) * 1.5)) : 0;
+  const R = (G.nabij || G.q?.nabij || 330) + altBonus, r = Math.ceil(R / TEGEL), cx = Math.floor(px / TEGEL), cy = Math.floor(-pz / TEGEL), L = [], rx = r + Math.ceil(Math.max(0, lk + 120 - R) / TEGEL); for (let i = -rx; i <= rx; i++) for (let j = -rx; j <= rx; j++) { const ix = cx + i, iy = cy + j, k = tk(ix, iy); if (!bestaat.has(k) || TG.has(k) || bezig.has(k)) continue; const d = afst(ix, iy, px, pz); if (d < R) L.push([d, ix, iy, k]); else if (lk && afst(ix, iy, x, z) < 120) L.push([0, ix, iy, k]); } L.sort((a, b) => a[0] - b[0]);
+  const maxB = nu ? 14 : lucht ? 4 : (G.desktop || G.qn === 'ultra' ? 8 : 4);
+  for (const [, ix, iy, k] of L) { if (bezig.size >= maxB) break; bezig.add(k); haal(`t/${ix}_${iy}`).then(t => klaar.push(t) /* blijft in bezig tot hij staat, anders wordt hij nog eens gevraagd */, e => { console.warn('tegel', ix, iy, e); setTimeout(() => bezig.delete(k), 4000); }); }
   if (klaar.length > 1) klaar.sort((a, b) => afst(a.ix, a.iy, x, z) - afst(b.ix, b.iy, x, z));
   // Upload-bytebudget per beeld (altijd minstens 1 tegel)
   const budget = nu ? 1e9 : (G.desktop ? 3.5e6 : 1.5e6); let used = 0, placed = 0;
-  while (klaar.length && (nu || placed === 0 || used < budget)) {
-    const t = klaar.shift();
-    if (afst(t.ix, t.iy, x, z) < R + 220) { used += tegelBytes(t); plaats(t); placed++; }
-    if (!nu && placed >= (G.desktop ? 3 : 2)) break;
+  // eerst de gebouwen van de vorige tegel tonen (dan pas gaan ze naar de videokaart); zolang dat loopt komt er geen nieuwe bij
+  const bezet = !nu && straks.length > 0; if (nu) { for (const m of straks) m.visible = true; straks.length = 0; } else if (bezet) straks.shift().visible = true;
+  spreid = !nu; if (rust > 0) rust--;
+  while (klaar.length && (nu || !bezet && !rust && (placed === 0 || used < budget))) {
+    const t = klaar.shift(); bezig.delete(tk(t.ix, t.iy));
+    if (afst(t.ix, t.iy, x, z) < R + 220 || afst(t.ix, t.iy, px, pz) < R + 90) { used += tegelBytes(t); plaats(t); placed++; if (lucht) rust = 3; }
+    if (!nu && placed >= (lucht ? 1 : G.desktop ? 3 : 2)) break;
   }
-  for (const t of TG.values()) if (afst(t.ix, t.iy, x, z) > R + 150) { ruimOp(t); break; } return L.length + bezig.size + klaar.length;
+  spreid = false;
+  // weg mag alleen wat ver van jou én van het punt vooruit ligt, anders wordt een net geladen tegel meteen weer opgeruimd
+  for (const t of TG.values()) if (afst(t.ix, t.iy, x, z) > R + 150 && afst(t.ix, t.iy, px, pz) > R + 150) { ruimOp(t); break; } return L.length + bezig.size;
 }
 /** wachten tot alles rond een punt geladen is */
 export async function stroomKlaar(x, z) { while (stroom(x, z, true)) await new Promise(r => setTimeout(r, 15)); }

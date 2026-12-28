@@ -4,6 +4,7 @@
 import { uitlegToets } from '../../engine/kern/toetsen.js'; import { STAD } from '../../engine/kern/stad.js'; import * as T from 'three';
 import { G, clamp, lerp, ground, muren, rayWalls, rand, terug } from '../../engine/kern/core.js';
 import { pl } from '../../engine/speler/player.js';
+import { treeHash, boomHoogte } from '../../engine/wereld/nature.js';
 import { input } from '../../engine/kern/input.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { ui } from '../../engine/kern/melding.js';
@@ -29,6 +30,22 @@ function bouwHud() {
   for (const b of el.querySelectorAll('.knoppen button')) { const k = b.dataset.d, los = () => { b.classList.remove('on'); if (k === 'op') d.op = 0; if (k === 'neer') d.neer = 0; if (k === 'in' || k === 'uit') d.zin = 0; };
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!input.enabled) return; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch {} if (k === 'op') d.op = 1; else if (k === 'neer') d.neer = 1; else if (k === 'in') d.zin = 1; else if (k === 'uit') d.zin = -1; else if (k === 'foto') maakFoto(); else if (k === 'ver') { d.auto ? d.auto = null : vliegNaar(); } else if (k === 'terug') toggleDrone(); });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, los); }
+}
+/** boomkruinen: op tijd zacht afremmen en er langs glijden. De kruin is een ei rond 62% van de boomhoogte; alleen de snelheid er naartoe gaat eraf */
+function omBomen() {
+  const ver = 3 + Math.hypot(d.vx, d.vy, d.vz) / 1.6;
+  treeHash.near(pl.dx, pl.dz, ver + 7, t => {
+    if (t.kapot || !(t.h > 2.5)) return; const kr = t.kr ?? t.h * .34, a = kr + .5, b = Math.max(kr, t.h * .4) + .5, x = pl.dx - t.x, y = pl.dy - boomHoogte(t.i) - t.h * .62, z = pl.dz - t.z;
+    const gat = (Math.hypot(x / a, y / b, z / a) - 1) * a; if (gat > ver) return; let nx = x / (a * a), ny = y / (b * b), nz = z / (a * a); const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    const bij = (gat > 0 ? -gat * 1.6 : Math.min(4, -gat * 3)) - (d.vx * nx + d.vy * ny + d.vz * nz); if (bij <= 0) return; d.vx += nx * bij; d.vy += ny * bij; d.vz += nz * bij;
+    const h = Math.hypot(nx, nz); if (h > .1) { const kant = d.vx * -nz + d.vz * nx < 0 ? -1 : 1, k = bij * .7 * kant / h; d.vx -= nz * k; d.vz += nx * k; } // recht erop af: opzij wegdraaien
+  });
+}
+/** hoogte van het dak boven (x, z): binnen de buitenmuren van een pand (oneven aantal muren naar het oosten), anders null */
+function dak(x, z) {
+  let n = 0, d = 1e9, h = null;
+  muren(x + 40, z, 41, s => { if (s[5] - s[4] < 2.2 || (s[1] > z) === (s[3] > z)) return; /* lage muurtjes tellen niet */ const X = s[0] + (z - s[1]) / (s[3] - s[1]) * (s[2] - s[0]); if (X <= x) return; n++; if (X - x < d) { d = X - x; h = s[5]; } });
+  return n % 2 ? h : null;
 }
 const ster = n => '★'.repeat(n) + '☆'.repeat(3 - n);
 
@@ -71,9 +88,10 @@ G.droneStap = (dt, cam) => {
     wx = ex / l * v; wz = ez / l * v; wy = clamp((hg - pl.dy) * .8, -14, 18); const dy = Math.atan2(-ex, -ez) - pl.yaw; pl.yaw += Math.atan2(Math.sin(dy), Math.cos(dy)) * k; pl.pitch = lerp(pl.pitch, -.3, k); d.wil = 1;
     if (rest < 6 && Math.abs(hg - pl.dy) < 12) { d.auto = null; speel('klaar', .5); ui.toast(`Bij ${q.naam}. Zet hem goed in beeld en maak de foto`, 'drone'); } }
   const naar = (v, w, m) => v + clamp((w - v) * 2.6, -m, m) * dt;
-  d.vx = naar(d.vx, wx, a * 1.6); d.vz = naar(d.vz, wz, a * 1.6); d.vy = naar(d.vy, wy, a * 1.4); const x0 = pl.dx, z0 = pl.dz; pl.dx += d.vx * dt; pl.dz += d.vz * dt; pl.dy += d.vy * dt;
+  d.vx = naar(d.vx, wx, a * 1.6); d.vz = naar(d.vz, wz, a * 1.6); d.vy = naar(d.vy, wy, a * 1.4); omBomen(); const x0 = pl.dx, z0 = pl.dz; pl.dx += d.vx * dt; pl.dz += d.vz * dt; pl.dy += d.vy * dt;
   d.bots -= dt; d.rand -= dt; if (rand(pl.dx, pl.dz) < -80) { const o = { x: pl.dx, z: pl.dz }; terug(o, -80); pl.dx = o.x; pl.dz = o.z; if (d.rand <= 0 && !d.auto) { d.rand = 8; ui.toast('Verder reikt het signaal niet', 'drone'); } }
   const m = Math.hypot(pl.dx - x0, pl.dz - z0); if (m > .001) { const q = .9 / m, f = rayWalls(x0, pl.dy, z0, pl.dx + (pl.dx - x0) * q, pl.dy, pl.dz + (pl.dz - z0) * q); if (f < 1) { pl.dx = x0; pl.dz = z0; if (d.auto) { pl.dy += 14 * dt; d.vx = d.vz = 0; } else { if (d.bots <= 0 && Math.hypot(d.vx, d.vz) > 4) { d.bots = 1.2; speel('bots', .45); G.rumble?.(.4, .3, 140); } d.vx *= -.25; d.vz *= -.25; } } } // niet door gevels
+  if (d.vy < 0) { const h = dak(pl.dx, pl.dz); if (h !== null && pl.dy < h + .7 && pl.dy - d.vy * dt >= h - .3) { pl.dy = h + .7; d.vy = 0; } } // niet door het dak zakken
   const g = ground(pl.dx, pl.dz, pl.dy + 1).h; if (pl.dy < g + .7) { pl.dy = g + .7; d.vy = Math.max(0, d.vy); } if (pl.dy > g + TOP) { pl.dy = lerp(pl.dy, g + TOP, 1 - Math.exp(-dt * 4)); if (d.vy > 1 && d.let <= 0) { d.let = 20; ui.toast('Hoger dan 120 meter mag een drone in Nederland niet', 'hoogte'); } d.vy = Math.min(d.vy, 0); } d.let -= dt;
   const vv = (-s * d.vx - c * d.vz) / 42, zij = (c * d.vx - s * d.vz) / 42; d.neus = lerp(d.neus, -vv * .07, 1 - Math.exp(-dt * 4)); d.rol = lerp(d.rol, -zij * .12, 1 - Math.exp(-dt * 4)); pl.pitch = clamp(pl.pitch, -1.5, .6);
   d.zoom = lerp(d.zoom, d.wil, 1 - Math.exp(-dt * 7)); const w = 1 / d.zoom, t = G.time; cam.position.set(pl.dx, pl.dy + Math.sin(t * 1.7) * .05, pl.dz); cam.rotation.set(pl.pitch + d.neus * w + Math.sin(t * .9) * .0022 * w, pl.yaw + Math.sin(t * .61) * .0026 * w, d.rol * w, 'YXZ'); const f = 2 * Math.atan(Math.tan(29 * Math.PI / 180) / d.zoom) * 180 / Math.PI; if (Math.abs(f - cam.fov) > .01) { cam.fov = f; cam.updateProjectionMatrix(); G.fovDirty = true; } cam.updateMatrixWorld(); pl.vis = 0; pl.show = true; hud(dt, cam, g);
@@ -109,7 +127,7 @@ export function maakFoto() {
 /** de uitslag: alle plekken onder elkaar met hun sterren */
 export function toonEinde(opnieuw) {
   const n = droneState.sterren, max = droneState.plekken.length * 3, mis = droneState.plekken.filter(q => q.st < 3).length;
-  toonUitslag({ kop: n === max ? 'Alles perfect' : 'Reeks compleet', baan: `${n} van ${max} sterren`, rijen: droneState.plekken.map(q => ({ naam: q.naam, tijd: ster(q.st) })), tekst: n === max ? 'Elke plek staat er op zijn mooist op.' : `${mis} ${mis === 1 ? 'plek kan' : 'plekken kunnen'} nog mooier. Kies er een in het album om erheen te vliegen.`, knoppen: [['Verder vliegen', () => {}], ['Fotoalbum', () => toonAlbum()], ['Opnieuw beginnen', opnieuw || (() => { wisFotos(); G.switchMode('drone'); })]] });
+  toonUitslag({ kop: n === max ? 'Alles perfect' : 'Reeks compleet', baan: `${n} van ${max} sterren`, rijen: droneState.plekken.map(q => ({ naam: q.naam, tijd: ster(q.st) })), tekst: n === max ? 'Elke plek staat er op zijn mooist op.' : `${mis} ${mis === 1 ? 'plek kan' : 'plekken kunnen'} nog mooier. Kies er een in het album om erheen te vliegen.`, knoppen: [['Verder vliegen', () => {}], ['Fotoalbum', () => toonAlbum()], ['Opnieuw beginnen', () => toonUitslag({ kop: 'Alles wissen?', baan: 'Al je foto’s en sterren gaan weg', rijen: [], tekst: 'Dit kun je niet terugdraaien.', knoppen: [['Niet wissen', () => {}], ['Zeker weten: alles wissen', opnieuw || (() => { wisFotos(); G.switchMode('drone'); })]] })]] });
 }
 /** fotoalbum: de beste foto van elke plek (blijft bewaard) en daaronder de foto's van deze keer */
 export function toonAlbum() {
@@ -149,5 +167,8 @@ export function toonAlbum() {
   document.body.append(a); input.enabled = false; G.losMuis?.(); a.addEventListener('keydown', e => e.stopPropagation()); a.onclose = () => { a.remove(); input.enabled = true; }; a.querySelector('.sl').onclick = () => a.close(); a.showModal();
 }
 export function wisFotos() { try { localStorage.removeItem(KEY); } catch {} for (const id in bewaard) { URL.revokeObjectURL(bewaard[id].u); delete bewaard[id]; } wisBewaard(); for (const q of droneState.plekken) q.st = 0; d.keus = d.auto = null; d.eind = 0; tel(); }
+/** wissen in de keuzes gaat in twee stappen: eerst "Album wissen", dan pas echt */
+let vraag = 0;
+export const wisKeuzes = () => performance.now() - vraag > 8000 ? [{ t: 'Album wissen', blijf: 1, f: () => { vraag = performance.now(); } }] : [{ t: 'Zeker weten: alles wissen', f: () => { vraag = 0; wisFotos(); G.switchMode('drone'); } }, { t: 'Niet wissen', blijf: 1, f: () => { vraag = 0; } }];
 export const droneMarkers = () => droneState.spel ? droneState.plekken.map(q => ({ x: q.x, z: q.z, r: q === d.keus ? 10 : 7, c: q.st ? '#3ddc84' : '#ffc917', s: '#5a4500', tx: q.st ? String(q.st) : '' })) : [];
 export const droneStand = () => { const n = droneState.plekken.filter(q => q.st).length, v = dichtst(), mooier = droneState.plekken.filter(q => q.st < 3).length; return { icoon: 'drone', groot: n, eenheid: `van ${droneState.plekken.length} plekken`, t: v ? v.q.naam : 'Alles perfect', s: v ? `${n === droneState.plekken.length ? `Nog ${mooier} te verbeteren, ` : ''}${afstand(v.d)}` : '', rechts: { groot: '★ ' + droneState.sterren, s: `van ${droneState.plekken.length * 3}` } }; };
