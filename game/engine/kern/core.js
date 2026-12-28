@@ -119,9 +119,11 @@ const grid = new Map(), van = new Map(), GC = 8, gk = (i, j) => (i + 500) * 1000
 export function addSeg(s, wie = 0) { let L = van.get(wie); if (!L) van.set(wie, L = new Set()); s.wie = wie; const x0 = Math.min(s[0], s[2]), x1 = Math.max(s[0], s[2]), z0 = Math.min(s[1], s[3]), z1 = Math.max(s[1], s[3]); for (let p = Math.floor((x0 - 1) / GC); p <= Math.floor((x1 + 1) / GC); p++) for (let q = Math.floor((z0 - 1) / GC); q <= Math.floor((z1 + 1) / GC); q++) { const k = gk(p, q); let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(s); L.add(k); } }
 export function wegSeg(wie) { const L = van.get(wie); if (!L) return; for (const k of L) { const l = grid.get(k).filter(s => s.wie !== wie); if (l.length) grid.set(k, l); else grid.delete(k); } van.delete(wie); }
 /** duw een cirkel uit muren; geeft true bij contact. p = {x,z} */
-export function collide(p, r, y, hgt = 1.6, out) {
+/** een haag is zacht: een voertuig (door = true) rijdt erdoorheen; haag.t is het moment waarop dat het laatst gebeurde, haag.x/z de plek */
+export const haag = { t: -9, x: 0, z: 0 };
+export function collide(p, r, y, hgt = 1.6, out, door) {
   let hit = false; const l = grid.get(gk(Math.floor(p.x / GC), Math.floor(p.z / GC))); if (!l) return false; const kd = (y < 1 && inKelder(p.x, p.z, y)) || inGarage(p.x, p.z, y);
-  for (let it = 0; it < 2; it++) for (const s of l) { if (y + hgt < s[4] || y + .35 > s[5] || kd && s.wie > 0) continue; const ax = s[0], az = s[1], dx = s[2] - ax, dz = s[3] - az, L = dx * dx + dz * dz; const t = clamp(((p.x - ax) * dx + (p.z - az) * dz) / L, 0, 1), ex = p.x - ax - dx * t, ez = p.z - az - dz * t, d = Math.hypot(ex, ez); if (d < r && d > 1e-5) { p.x += ex / d * (r - d); p.z += ez / d * (r - d); hit = true; if (out) { out.x = ex / d; out.z = ez / d; } } }
+  for (let it = 0; it < 2; it++) for (const s of l) { if (y + hgt < s[4] || y + .35 > s[5] || kd && s.wie > 0) continue; const ax = s[0], az = s[1], dx = s[2] - ax, dz = s[3] - az, L = dx * dx + dz * dz; const t = clamp(((p.x - ax) * dx + (p.z - az) * dz) / L, 0, 1), ex = p.x - ax - dx * t, ez = p.z - az - dz * t, d = Math.hypot(ex, ez); if (d < r && d > 1e-5) { if (door && s.zacht) { haag.t = G.time; haag.x = ax + dx * t; haag.z = az + dz * t; continue; } p.x += ex / d * (r - d); p.z += ez / d * (r - d); hit = true; if (out) { out.x = ex / d; out.z = ez / d; } } }
   return hit;
 }
 /** eerste muur op een lijn (voor de camera): fractie 0..1; glas en leuningen (dun) tellen niet */

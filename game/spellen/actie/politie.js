@@ -380,7 +380,7 @@ function updateCop(c, dt, idx, star) {
     c.vx *= drag; c.vz *= drag;
     c.v = Math.hypot(c.vx, c.vz);
     c.x += c.vx * dt; c.z += c.vz * dt;
-    collide(c, .95, c.y, 1.3);
+    collide(c, .95, c.y, 1.3, undefined, true);
     c.y = lerp(c.y, ground(c.x, c.z, c.y + 1).h, Math.min(1, dt * 12));
     cars.move(c);
     return;
@@ -477,7 +477,7 @@ function updateCop(c, dt, idx, star) {
 
   // botsing met muren & breekbare palen (politie rijdt zelf ook palen om!)
   const out = {}, p = { x: c.x, z: c.z };
-  if (collide(p, .95, c.y + .1, 1.3, out)) {
+  if (collide(p, .95, c.y + .1, 1.3, out, true)) {
     c.x = p.x; c.z = p.z;
     const vn = c.vx * out.x + c.vz * out.z;
     if (vn < 0) {

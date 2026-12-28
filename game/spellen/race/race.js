@@ -344,7 +344,7 @@ function updateRival(c, dt, a) {
   c.x += c.vx * dt;
   c.z += c.vz * dt;
 
-  collide(c, .95, c.y + .1, 1.3);
+  collide(c, .95, c.y + .1, 1.3, undefined, true);
   poles.near(c.x, c.z, 2, o => {
     if (!o.kapot && o.breek && Math.abs(c.v) > 5 && Math.hypot(c.x - o.x, c.z - o.z) < 1.1) {
       slaOm(o, c.vx, c.vz, c.x, c.z, false);
