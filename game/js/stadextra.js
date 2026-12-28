@@ -97,6 +97,8 @@ export function lakKleur(gratis = false) {
   return true;
 }
 
+/** wie met gas erop niet meer vooruitkomt, wordt in een race na drie tellen teruggezet; daarbuiten krijg je een tip */
+function vastTik() { if (pl.mode !== 'car' || !(pl.muur > 3)) return; if (G.terugOpLijn?.()) { pl.muur = 0; autoHerstel(); } else if (pl.muur > 4) { pl.muur = 0; ui.toast('Zit je vast? Druk op K om terug op de weg te komen', 'vast'); } }
 export function autoHerstel() {
   if (pl.mode !== 'car' || !pl.car) return false;
   const q = G.terugOpLijn?.() || nearest(pl.x, pl.z, CARS, 80);
@@ -463,7 +465,7 @@ const nearMissCd = new WeakMap();
 let fT = 0;
 export function updateStadExtra(dt) {
   if (!scene) return;
-  fT += dt;
+  fT += dt; vastTik();
 
   // Exploderende olievaten + kettingreactie + respawn
   for (const v of vaten) {

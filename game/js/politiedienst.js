@@ -132,6 +132,25 @@ function cleanupSuspect() {
   if (beacon) beacon.visible = false;
 }
 
+/** een weg op afstand a tot b, liefst recht voor je: daar duikt de vluchtauto op */
+function wegVoor(a, b) {
+  let beste = null, w = -9;
+  nearSegs(pl.x, pl.z, b + 20, e => {
+    if (!CARS(e.k) || e.L < 14) return;
+    const m = e.p[e.p.length >> 1], dx = m[0] - pl.x, dz = m[2] - pl.z, d = Math.hypot(dx, dz); if (d < a || d > b) return;
+    const v = (dx * Math.cos(pl.h) - dz * Math.sin(pl.h)) / d + Math.random() * .3; if (v > w) { w = v; beste = e; }
+  });
+  return beste;
+}
+function vluchtRoute(e) { const R = new Route(CARS, e => e.o ? 0 : 1.5, 7); R.start(e, 1, .5); R.s = R.s0; return R; }
+let kwijt = 0;
+/** ben je hem te lang kwijt, dan ziet de meldkamer hem verderop weer rijden, dicht bij jou in de buurt */
+function weerGezien(s, dist, dt) {
+  if (dist < 280) { kwijt = 0; return; } kwijt += dt; if (kwijt < 5) return;
+  const e = wegVoor(110, 210); if (!e) { kwijt = 3; return; } kwijt = 0; s.R = vluchtRoute(e); s.v = 8; const q = s.R.at(s.R.s); s.x = q.x; s.z = q.z; s.y = q.y; s.h = Math.atan2(-q.dz, q.dx); cars.move(s);
+  const w = streetAt(s.x, s.z); ui.toast(w ? `Meldkamer: gezien op ${w}` : 'Meldkamer: hij is weer gezien', '112'); goTo(s.x, s.z, 1);
+}
+
 function spawnSuspect() {
   if (!scene) return;
   cleanupSuspect();
@@ -143,22 +162,14 @@ function spawnSuspect() {
   dienstState.arrestP = 0;
   pinT = 0;
 
-  let picked = null;
-  nearSegs(pl.x, pl.z, 210, e => {
-    if (picked || !CARS(e.k) || e.L < 14) return;
-    const mid = e.p[e.p.length >> 1];
-    const d = Math.hypot(mid[0] - pl.x, mid[2] - pl.z);
-    if (d >= 85 && d <= 190) picked = e;
-  });
+  const picked = wegVoor(85, 190);
 
   let c;
   if (!picked) {
     const q = nearest(pl.x + 110, pl.z - 60, CARS, 240) || { x: pl.x + 80, z: pl.z, h: 0 };
     c = makeCar({ type: sc.car, col: sc.col, x: q.x, z: q.z, y: ground(q.x, q.z, 1e9).h, h: q.h, state: 'ai', v: 14, pace: 1.45 });
   } else {
-    const R = new Route(CARS, e => e.o ? 0 : 1.5, 7);
-    R.start(picked, 1, 0.5);
-    R.s = R.s0;
+    const R = vluchtRoute(picked);
     const q = R.at(R.s);
     c = makeCar({
       type: sc.car, col: sc.col,
@@ -171,7 +182,7 @@ function spawnSuspect() {
   dienstState.streetName = streetAt(c.x, c.z) || 'Nieuwegein';
   try { goTo(c.x, c.z, 1); } catch {}
   sfx.alarm?.();
-  ui.toast(`${sc.title}: ${sc.suspect}. Rijd de auto klem tot de verdachte uitstapt`, '112');
+  ui.toast(`${sc.title}: ${sc.suspect.replace(/\.$/, '')}. Rijd de auto klem tot de verdachte uitstapt`, '112');
 }
 
 function bailOutCrook() {
@@ -293,13 +304,14 @@ export function updatePolitieDienst(dt) {
 
   const dist = Math.hypot(s.x - pl.x, s.z - pl.z);
   const plSpd = Math.hypot(pl.vx, pl.vz);
+  weerGezien(s, dist, dt);
 
   if (s.R) {
     s.R.extend();
     s.R.trim(s.R.s);
     if (dist < 14 && plSpd < 4.5) s.v = Math.max(0, s.v - 8 * dt);
     else { // vlak achter hem geeft hij vol gas, is hij je kwijt dan rijdt hij gewoon mee; schade maakt hem trager
-      const wil = (dist > 150 ? 8 : dist > 70 ? 12 : 17.5) * (.55 + .45 * dienstState.suspectHp / 100); s.v += (wil - s.v) * Math.min(1, dt * 1.15); }
+      const wil = (dist > 220 ? 4.5 : dist > 130 ? 8 : dist > 70 ? 12 : 17.5) * (.55 + .45 * dienstState.suspectHp / 100); s.v += (wil - s.v) * Math.min(1, dt * 1.15); }
     if (dist > 25 && game.way?.n === 1) { game.way.x = s.x; game.way.z = s.z; } else if (dist > 45 && !game.way) goTo(s.x, s.z, 1);
     s.R.s += s.v * dt;
     const f = s.R.at(s.R.s + 1.3), r = s.R.at(s.R.s - 1.3);
