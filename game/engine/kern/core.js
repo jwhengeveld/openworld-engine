@@ -82,7 +82,10 @@ export const overdekt = (x, z, y = 3) => { if (inGarage(x, z, y)) return true; i
 
 // ---- werk in kleine stukjes: een taak is een generator, die per beeld een paar milliseconden krijgt
 const taken = []; export const taak = (g, wie = null) => { taken.push({ g, wie }); }; export const weesTaak = wie => { for (let i = taken.length - 1; i >= 0; i--) if (taken[i].wie === wie) taken.splice(i, 1); };
-export function werk(ms = 2) { const t0 = performance.now(); while (taken.length) { const t = taken[0]; if (t.g.next().done) taken.shift(); if (performance.now() - t0 > ms) break; } return taken.length; }
+/** de volgende taak: het stuk stad dat het dichtst bij de kijker ligt gaat voor, werk zonder plek telt als 150 m; bij gelijke stand op volgorde */
+let nu = null; const verte = t => t.wie?.ox === undefined ? 150 : Math.hypot(t.wie.ox - G.eye.x, t.wie.oz - G.eye.z), kies = () => { let b = taken[0]; if (taken.length > 1) { let bd = verte(b); for (const t of taken) { const d = verte(t); if (d < bd - 1) { bd = d; b = t; } } } return b; };
+/** werk een paar milliseconden aan de rij; een begonnen taak wordt eerst afgemaakt */
+export function werk(ms = 2) { const t0 = performance.now(); while (taken.length) { if (!nu || !taken.includes(nu)) nu = kies(); if (nu.g.next().done) { taken.splice(taken.indexOf(nu), 1); nu = null; } if (performance.now() - t0 > ms) break; } return taken.length; }
 
 // ---- muren als botsingslijnen in een raster van 8 m; een muur is [ax,az,bx,bz,onder,boven], per eigenaar (tegel) weer weg te halen
 const grid = new Map(), van = new Map(), GC = 8, gk = (i, j) => (i + 500) * 1000 + j + 500;

@@ -48,6 +48,10 @@ Alleen de eerste regel is verplicht. Wat ontbreekt krijgt een gewone waarde of b
 | `plek`, `startWeg` | breedte en lengte voor zon en weer; waar je begint |
 | `gaten` | `grond`, `pand`, `hek`, `eigen`, `ingericht`, `holte`, `binnengevel`, `hekopening`: waar de kaart plaatsmaakt voor een nagebouwd stuk |
 | `wijken`, `rand`, `lampen`, `bakken` | vakken `[x0, z0, x1, z1, waarde]`; het eerste vak dat past telt |
+| `raadgevels` | als hierboven, met daarachter de grenzen van de kijkrichting `nx0, nx1, nz0, nz1` |
+| `start`, `spuiterij`, `dinos` | beginpunt te voet; plek van de spuiterijboog; dino's `[x, z, draaiing]` |
+| `stallingen` | parkeergarages en fietsenstallingen op de kaart: `[x, z, 'P1' of 'F']` |
+| `regenboog` | regenboogzebrapaden `[x, z, looprichting, halve breedte, halve lengte]` |
 | `wijzers`, `bussen`, `tram`, `firmas`, `wijnen`, `drift` | namen op borden, bussen, vrachtwagens en etiketten |
 | `races`, `kartbanen`, `ringen`, `fotoplekken`, `boeven`, `ov` | gegevens van een spel. Ontbreekt de lijst, dan staat het spel niet in het menu |
 | `sterren`, `depots`, `missies`, `ziekenhuis`, `brandkranen`, `plekken`, `titelbeelden` | plekken om te vinden, opdrachten, beelden achter het menu |

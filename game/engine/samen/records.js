@@ -2,13 +2,6 @@
 import { STAD } from '../kern/stad.js'; import { ghostGet, ghostPut } from '../kern/cache.js';
 import { S, save } from '../kern/voortgang.js';
 
-export const RACE_TARGETS = {
-  stad: 88,
-  vreeswijk: 74,
-  galecop: 82,
-  kanaal: 76,
-};
-
 export const DRIFT_TARGETS = (STAD.drift || []).map(([naam, pts]) => ({ naam, pts }));
 
 export function syncOnlineScore(board, score, meta = {}) {

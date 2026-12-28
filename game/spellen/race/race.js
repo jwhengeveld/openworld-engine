@@ -13,6 +13,7 @@ import { ui } from '../../engine/kern/melding.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { sparks } from '../../engine/effect/fx.js';
 import { heatUp } from '../politie/politie.js';
+import { stapRakelings } from './rakelings.js'; import { maakLijn, volgPunt, denk } from './racelijn.js';
 import { saveRaceGhost, loadRaceGhost } from '../../engine/samen/records.js';
 
 export const streetRaces = [];
@@ -77,7 +78,7 @@ function maakPoort(kleur, lichtKleur, op) {
 function bouwRoute(def) {
   const P = [];
   for (let i = 0; i < def.wp.length - 1; i++) {
-    const r = navigate(def.wp[i][0], def.wp[i][1], def.wp[i + 1][0], def.wp[i + 1][1], CARS);
+    const r = navigate(...def.wp[i], ...def.wp[i + 1], k => k <= 3) || navigate(...def.wp[i], ...def.wp[i + 1], CARS); // liefst over doorgaande wegen
     if (r) {
       for (const q of r) {
         const l = P[P.length - 1];
@@ -236,15 +237,13 @@ export function startStreetRace(id) {
       h: h0,
       v: 0, vx: 0, vz: 0,
       state: 'racer',
-      pi: 1,
       lap: 0,
-      cp: 0,
+      li: 0,
       laneOff: (i - 1) * 1.8,
-      pace: .92 + i * .07,
+      pace: [.94, .98, 1.02][i],
       steer: 0,
       bvx: 0, bvz: 0, bspin: 0, stun: 0,
-      dist: 0,
-      prog: 0
+      dist: 0
     });
     cars.add(c);
     rivals.push(c);
@@ -258,7 +257,7 @@ export function startStreetRace(id) {
     t: 0,
     cd: 3.4,
     lastCd: 4,
-    prog: 0,
+    l: race.l ||= maakLijn(race.P, race.rondes > 1), pli: 0,
     hudT: 0,
     copT: 2,
     rec: [],
@@ -290,8 +289,11 @@ function updateGates() {
   } else gateNext.visible = false;
 }
 
-function updateRival(c, dt, a, plProg) {
-  const P = a.r.P;
+/** afgelegde meters van racer c, en van de speler */
+const meters = (a, c) => (c.lap + c.li / a.l.n) * a.l.len, voorOp = a => { let q = a.pli / a.l.n; if (a.l.rond) { if (!a.cp && q > .8) q--; else if (a.cp >= a.r.C.length - 1 && q < .2) q++; } return (a.lap + q) * a.l.len; };
+/** hangt de speler vlak achter een tegenstander, dan trekt die hem mee */
+function slipstroom(a, dt) { if (pl.mode !== 'car' || pl.v < 16) { a.zuig = 0; return; } const co = Math.cos(pl.h), si = -Math.sin(pl.h); let in_ = false; for (const c of a.rivals) { const dx = c.x - pl.x, dz = c.z - pl.z, f = dx * co + dz * si; if (f > 4 && f < 16 && Math.abs(-dx * si + dz * co) < 1.5 && c.v > 14) in_ = true; } a.zuig = clamp((a.zuig || 0) + (in_ ? dt * 1.6 : -dt * 2), 0, 1); if (!a.zuig) return; pl.vx += co * 2.8 * a.zuig * dt; pl.vz += si * 2.8 * a.zuig * dt; pl.nitro = Math.min(1, (pl.nitro || 0) + .14 * a.zuig * dt); if (a.zuig > .6 && !a.zuigTip) { a.zuigTip = 1; ui.toast('Slipstroom: vlak achter een ander rijd je harder', 'race'); } }
+function updateRival(c, dt, a) {
   if (c.stun > 0) {
     c.stun -= dt;
     c.vx += c.bvx; c.vz += c.bvz; c.bvx = c.bvz = 0;
@@ -305,28 +307,8 @@ function updateRival(c, dt, a, plProg) {
   }
   c.bvx = c.bvz = c.bspin = 0;
 
-  while (c.pi < P.length - 1 && Math.hypot(P[c.pi][0] - c.x, P[c.pi][1] - c.z) < 16) c.pi++;
-  if (c.pi >= P.length - 1) {
-    if (c.lap + 1 < a.r.rondes) { c.lap++; c.pi = 1; }
-    else c.v = lerp(c.v, 0, dt);
-  }
-  const wp = P[Math.min(c.pi, P.length - 1)];
-  const wp2 = P[Math.min(c.pi + 2, P.length - 1)];
-  const sx = -Math.sin(Math.atan2(-(wp2[1] - wp[1]), wp2[0] - wp[0])), sz = -Math.cos(Math.atan2(-(wp2[1] - wp[1]), wp2[0] - wp[0]));
-  const tx = wp[0] + sx * c.laneOff, tz = wp[1] + sz * c.laneOff;
-  const wantH = Math.atan2(-(tz - c.z), tx - c.x);
-  const dh = angDiff(c.h, wantH);
-  c.h += clamp(dh, -3.2 * dt, 3.2 * dt);
-  c.steer = lerp(c.steer, clamp(dh * 1.4, -.5, .5), Math.min(1, dt * 8));
-
-  // zachte rubber-banding zodat races spannend blijven
-  c.prog = c.lap * P.length + c.pi;
-  const diff = plProg - c.prog;
-  const rubber = clamp(1 + diff * .018, .82, 1.24);
-  const corner = clamp(1 - Math.abs(dh) * .58, .36, 1);
-  const vt = 34 * c.pace * rubber * corner;
-  c.v += clamp(vt - c.v, -14 * dt, 9.5 * dt);
-  c.brake = vt < c.v - 4;
+  if (c.lap >= a.r.rondes || !a.l.rond && c.li > a.l.n - 4) { c.klaar ??= a.t; c.v = Math.max(0, c.v - 7 * dt); }
+  else denk(c, a.l, dt, f => { if (pl.mode === 'car') f(pl); cars.near(c.x, c.z, 34, o => { if (o !== c && !o.driven && !o.hide && Math.abs(o.y - c.y) < 2) f(o); }); }, voorOp(a) - meters(a, c));
   c.vx = Math.cos(c.h) * c.v;
   c.vz = -Math.sin(c.h) * c.v;
   c.x += c.vx * dt;
@@ -361,16 +343,8 @@ function updateRival(c, dt, a, plProg) {
 }
 
 function spelerPositie(a) {
-  const C = a.r.C;
-  const totalCp = a.lap * C.length + a.cp;
-  const cur = C[a.cp];
-  const d = cur ? Math.hypot(cur.x - pl.x, cur.z - pl.z) : 0;
-  const plScore = totalCp * 125 - d;
-  let pos = 1;
-  for (const r of a.rivals) {
-    const rScore = (r.prog / Math.max(1, a.r.P.length)) * C.length * 125;
-    if (rScore > plScore + 8) pos++;
-  }
+  const m = voorOp(a); let pos = 1;
+  for (const c of a.rivals) if (c.klaar !== undefined || meters(a, c) > m) pos++;
   return pos;
 }
 
@@ -420,9 +394,10 @@ export function updateRaces(dt) {
   } else if (ghostMesh) ghostMesh.visible = false;
   const C = a.r.C;
   const cur = C[a.cp];
-  const plProg = (a.lap + a.cp / C.length) * a.r.P.length;
+  { const q = volgPunt(a.l, pl.x, pl.z, a.pli, 40); if (Math.hypot(a.l.x[q] - pl.x, a.l.z[q] - pl.z) < 45) a.pli = q; else { const s = C[a.cp ? a.cp - 1 : 0]; if (a.cp) a.pli = Math.round(s.s / a.l.len * a.l.n) % a.l.n; } }
 
-  for (const r of a.rivals) updateRival(r, dt, a, plProg);
+  for (const r of a.rivals) updateRival(r, dt, a);
+  slipstroom(a, dt); stapRakelings(dt);
 
   // Hot Pursuit: keihard straatracen kan politie wekken
   a.copT -= dt;
@@ -452,7 +427,7 @@ export function updateRaces(dt) {
         addMoney(prijs);
         sfx.win();
         const posLbl = `${pos}e plaats`;
-        G.big?.(posLbl, `${fmt(a.t)} · +€ ${prijs}${rec ? ' · Nieuw record! · Ghost opgeslagen!' : ''}`, 'win');
+        G.big?.(posLbl, `${fmt(a.t)}, € ${prijs} erbij${rec ? '. Nieuw record, je schim rijdt de volgende keer mee' : ''}`, 'win');
         if (pos === 1) G.egg?.('straatkoning');
         stopStreetRace();
         return;
@@ -475,7 +450,7 @@ export function raceHud() {
   const pos = spelerPositie(active);
   return {
     plek: pos, t: `${active.r.naam}, ${pos}e van 4`,
-    d: active.cd > 0 ? 'Klaar voor de start' : `Ronde ${active.lap + 1} van ${active.r.rondes}, punt ${active.cp + 1} van ${C.length}`,
+    d: active.cd > 0 ? 'Klaar voor de start' : `${active.r.rondes > 1 ? `Ronde ${active.lap + 1} van ${active.r.rondes}, punt` : 'Punt'} ${active.cp + 1} van ${C.length}`,
     time: active.t,
     up: true,
     dist: cur ? Math.hypot(cur.x - pl.x, cur.z - pl.z) : null

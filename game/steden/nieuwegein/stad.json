@@ -30,8 +30,8 @@
     ["het Muntplein",-590,-1500]
   ],
   "fietsrondes": [
-    ["best","Rondje Oudegein",[[44,60],[-50,330],[-150,590],[-222,740],[0,900],[143,670],[60,300],[44,60]]],
-    ["best2","Ronde van de Bazuin",[[40,-1584],[190,-1700],[-60,-1790],[-420,-1700],[-560,-1500],[-250,-1330],[72,-1318],[330,-1290],[240,-1500],[40,-1584]]]
+    ["best","Rondje Oudegein",[[44,60],[-50,330],[-150,590],[-222,740],[0,900],[143,670],[60,300],[44,60]],"door de stad en het park"],
+    ["best2","Ronde van de Bazuin",[[40,-1584],[190,-1700],[-60,-1790],[-420,-1700],[-560,-1500],[-250,-1330],[72,-1318],[330,-1290],[240,-1500],[40,-1584]],"rond de Bazuinlaan en door Park Kokkebogaard"]
   ],
   "plekken": [
     ["stadhuis","Stadshuis",44,38,48,"Ontworpen door het Deense bureau 3XN en klaar sinds 2011. De buitenste glasgevel is bedrukt met geometrische figuren in blauw en grijs. Binnen liggen vijf verdiepingen rond een atrium, met onder meer de bibliotheek. Dit is het middelpunt van de kaart."],
@@ -77,10 +77,10 @@
   "fontein": [54,48],
   "vuurwerk": [22,54],
   "races": [
-    {"id":"stad","naam":"Stadscentrum Circuit","rondes":2,"prijs":[60,35,20,10],"wp":[[90,20],[-20,-210],[-390,-140],[-320,180],[20,280],[180,100],[90,20]]},
-    {"id":"vreeswijk","naam":"Vreeswijk Sluis Sprint","rondes":1,"prijs":[75,45,25,10],"wp":[[60,120],[100,620],[220,1180],[420,1780],[540,2240],[640,2560]]},
-    {"id":"galecop","naam":"Galecop Grand Prix","rondes":1,"prijs":[70,40,25,10],"wp":[[-540,-1480],[-420,-1960],[-200,-2520],[-140,-2840],[260,-2420],[120,-1720],[-540,-1480]]},
-    {"id":"kanaal","naam":"Plettenburg Midnight Run","rondes":1,"prijs":[85,50,30,10],"wp":[[480,120],[920,-60],[1360,-320],[1760,-620],[1980,-180],[1740,420],[1160,620]]}
+    {"id":"stad2","naam":"Rond de binnenstad","rondes":1,"prijs":[60,35,20,10],"wp":[[18.5,-160.8],[402.8,-21.8],[837.7,76.1],[874.5,697.9],[869.9,1199.7],[599.6,1357.8],[353,790.9],[333.2,282.2],[-100.9,132.6]]},
+    {"id":"vreeswijk2","naam":"Vreeswijk Sluis Sprint","rondes":1,"prijs":[75,45,25,10],"wp":[[443.7,418.1],[225.5,1197.1],[246.7,1416.2],[220.5,1977.6],[77.6,2505.9],[186.5,2680.7],[437.8,2654.4],[561.2,2128.8]]},
+    {"id":"galecop2","naam":"Galecop Grand Prix","rondes":1,"prijs":[70,40,25,10],"wp":[[-554.6,-1728],[-567.2,-2094.9],[-317.5,-2265.1],[-16.2,-2153.5],[430,-1993.4],[593.2,-1675.9],[286.3,-1498.2],[-149.2,-1503.1],[-554.6,-1728]]},
+    {"id":"kanaal2","naam":"Plettenburg Midnight Run","rondes":1,"prijs":[85,50,30,10],"wp":[[855.6,63.5],[1139.7,-153.2],[1295,-597.9],[1474.6,-600.9],[1336.7,5.6],[1159.1,799.5],[1146.6,1250],[1499.2,1334.3],[1848.3,1425.2]]}
   ],
   "missies": [
     {"id":"cityplaza_vlucht","naam":"De Vlucht uit Cityplaza","beller":"Sjaak van de Markt","lijn":"“Ik heb een pakket achter Cityplaza liggen. Wil je ’m stil afhalen, of het risico nemen voor bijna het dubbele?”","pickup":[-130,-20,"Cityplaza"],"deliver":[758,2560,"Oude Sluis Vreeswijk"],"opties":[{"label":"Stille afhaal","sub":"€ 85, rustig leveren","heat":0,"pay":85,"time":210,"sloop":0},{"label":"Heet transport","sub":"€ 150, met politie achter je aan","heat":2,"pay":150,"time":180,"sloop":0}]},
@@ -252,5 +252,11 @@
   ],
   "drukkeHaltes": ["City", "Stadshuis", "Westraven"],
   "ov": true,
+  "regenboog": [[-23.6,-163.8,0.3628,1.75,10.2]],
+  "raadgevels": [[-9999,-104,-15,9999,"glas",0.4,2,-2,2],[-9999,-9999,9999,-85,"steen",-2,2,0.9,2],[-9999,-9999,9999,-104,"steen",-2,-0.85,-2,2],[17,-9999,9999,-45,"zand",-2,2,-2,2]],
+  "start": [67.5,35.3],
+  "spuiterij": [-105,85],
+  "dinos": [[35,860,0.6],[48,872,2.3]],
+  "stallingen": [[-125,2,"P1"],[-258,3,"P1"],[-111,-2,"F"],[104,-56,"F"]],
   "bakken": [[-740,-1700,-350,-1310,"rood"],[-345,-3040,45,-2650,"rood"],[-195,2255,195,2645,"rood"],[-380,-320,80,140,"rood"]]
 }

@@ -75,16 +75,17 @@ function materialen(uni) {
    }
    t=mix(vec3(lum(t)),t,1.06);
    a=(a/.23)*clamp(t,.03,.40);
-   // Regenboogzebrapad Noordstedeweg (bij Cityplaza / Domino's)
-   if((c==1||c==3||c==4||c==26)&&abs(vW.x+24.)<18.&&abs(vW.z+163.)<18.){
-     vec2 rbD=vW.xz-vec2(-23.6,-163.8); float rbU=dot(rbD,vec2(.935,.355)); float rbV=dot(rbD,vec2(-.355,.935));
-     if(abs(rbU)<1.75&&abs(rbV)<10.2){
-       float stp=mod(rbV+10.2,1.0); float bi_=floor((rbV+10.2)*1.0); float wear=smoothstep(.26,.64,vn(vW.xz*6.5)*.6+vn(vW.xz*21.)*.4);
-       vec3 rc0=mod(bi_,2.)<.5?vec3(.78,.78,.77):(mod(bi_*.5,6.)<1.?vec3(.58,.025,.02):mod(bi_*.5,6.)<2.?vec3(.72,.16,.01):mod(bi_*.5,6.)<3.?vec3(.70,.48,.015):mod(bi_*.5,6.)<4.?vec3(.02,.24,.045):mod(bi_*.5,6.)<5.?vec3(.018,.11,.46):vec3(.16,.035,.28));
-       float edgeM=step(.06,stp)*step(stp,.94)*smoothstep(1.75,1.62,abs(rbU));
+${(STAD.regenboog || []).map(([x, z, h, b, l]) => { const f = v => v.toFixed(4), bi = `mod(bi_*.5,6.)`; return `
+   // regenboogzebrapad: midden (x, z), looprichting h, halve breedte b, halve lengte l
+   if((c==1||c==3||c==4||c==26)&&abs(vW.x-(${f(x)}))<18.&&abs(vW.z-(${f(z)}))<18.){
+     vec2 rbD=vW.xz-vec2(${f(x)},${f(z)}); float rbU=dot(rbD,vec2(${f(Math.cos(h))},${f(Math.sin(h))})); float rbV=dot(rbD,vec2(${f(-Math.sin(h))},${f(Math.cos(h))}));
+     if(abs(rbU)<${f(b)}&&abs(rbV)<${f(l)}){
+       float stp=mod(rbV+${f(l)},1.0); float bi_=floor(rbV+${f(l)}); float wear=smoothstep(.26,.64,vn(vW.xz*6.5)*.6+vn(vW.xz*21.)*.4);
+       vec3 rc0=mod(bi_,2.)<.5?vec3(.78,.78,.77):(${bi}<1.?vec3(.58,.025,.02):${bi}<2.?vec3(.72,.16,.01):${bi}<3.?vec3(.70,.48,.015):${bi}<4.?vec3(.02,.24,.045):${bi}<5.?vec3(.018,.11,.46):vec3(.16,.035,.28));
+       float edgeM=step(.06,stp)*step(stp,.94)*smoothstep(${f(b)},${f(b - .13)},abs(rbU));
        a=mix(a,rc0*(.68+.32*wear),edgeM*(.64+.20*wear)); r=mix(r,.58,edgeM*.6);
      }
-   }
+   }`; }).join('')}
    if(abs(vGN.y)<.78&&(c==1||c==2||c==5||c==14)){ // scherpe lichte betonnen trottoirband langs de weg
      a=mix(a,vec3(.34,.33,.31)*(a/.23>.0?clamp(lum(a)/.20,.82,1.15):1.),.85); r=.72;
    }

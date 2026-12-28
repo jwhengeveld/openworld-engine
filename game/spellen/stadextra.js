@@ -291,8 +291,8 @@ export function buildStadExtra(sc) {
     go() { startVuurwerk(vuurwerkPos[0], vuurwerkPos[1]); }
   });
 
-  // -- 6d. Park Oudegein Dino-cameo's (geïnspireerd op donmutti/gta eastereggs.js)
-  for (const [dx, dz, rot] of [[35, 860, .6], [48, 872, 2.3]]) {
+  // -- 6d. dino's in het park
+  for (const [dx, dz, rot] of STAD.dinos || []) {
     const dy = ground(dx, dz).h;
     const dg = new T.Group();
     const b = new GB().mat(.85, .04);
@@ -319,8 +319,8 @@ export function buildStadExtra(sc) {
     dinos.push({ g: dg, neck: neckG, x: dx, z: dz, ph: Math.random() * 6 });
   }
 
-  // -- 6e. Spuiterij / Pay 'n' Spray-boog nabij Cityplaza/Zuidstedeweg
-  const spQ = nearest(-105, 85, CARS, 80);
+  // -- 6e. spuiterij: een boog over de weg
+  const spQ = STAD.spuiterij && nearest(...STAD.spuiterij, CARS, 80);
   if (spQ) {
     const sy = ground(spQ.x, spQ.z, spQ.y + 1).h;
     const sg = new GB().mat(.35, .4);

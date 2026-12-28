@@ -1,6 +1,6 @@
 // Centrale spelmodus-registry & lifecycle-manager voor alle spellen.
 import { STAD } from '../engine/kern/stad.js'; import { G, ground } from '../engine/kern/core.js';
-import { pl, applyHandlingPreset, enterCar, leave } from '../engine/speler/player.js';
+import { START, pl, applyHandlingPreset, enterCar, leave } from '../engine/speler/player.js';
 import { cars, makeCar, ruimVerkeer } from '../engine/leven/actors.js';
 import { nearest, CARS, streetAt, startWeg } from '../engine/wereld/net.js';
 import { resetPolitie, setPolitieEnabled } from './politie/politie.js';
@@ -88,7 +88,7 @@ export function buildModes(scene) {
         if (active === 'gta') {
           resetCombat(true);
           if (pl.mode !== 'walk') leave(true);
-          Object.assign(pl, { x: 67.5, z: 35.3, y: ground(67.5, 35.3).h, vx: 0, vz: 0, vy: 0 });
+          Object.assign(pl, { x: START[0], z: START[1], y: ground(...START).h, vx: 0, vz: 0, vy: 0 });
         }
       }, 2200);
     }

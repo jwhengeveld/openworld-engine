@@ -31,7 +31,7 @@ const redCd = new Map();
 
 const MAX_HEAT = 5;
 const MSG_SLOOP = ['Vernieling van gemeentelijk eigendom!', 'Die lantaarnpaal had nog maar twintig jaar te gaan!', 'Meldkamer: verdachte ruimt de straatmeubilair-inventaris op', 'Verkeersborden tellen ook als overheidseigendom!'];
-const MSG_START = [`Meldkamer ${STAD.naam}: een surveillancewagen kijkt mee`, 'Politie gealarmeerd! Zwaailicht gaat aan', `Meerdere eenheden opgeroepen in ${STAD.naam}!`, 'WEGBLOKKADES! Snelle interventie-eenheid ingezet!', 'MEEST GEZOCHT IN NIEUWEGEIN! Alles rijdt uit!'];
+const MSG_START = [`Meldkamer ${STAD.naam}: een surveillancewagen kijkt mee`, 'Politie gealarmeerd! Zwaailicht gaat aan', `Meerdere eenheden opgeroepen in ${STAD.naam}!`, 'Wegversperringen! De snelle interventie-eenheid rijdt mee', `Meest gezocht in ${STAD.naam}! Alles rijdt uit!`];
 
 export const NO_POLICE_MODES = new Set(['vrij', 'politie', 'vliegen', 'drone', 'zombie', 'ov', 'brandweer', 'ambulance', 'kart', 'split', 'sloop', 'race']);
 export const isPolitieEnabled = () => G.politieEnabled !== false;
@@ -158,6 +158,19 @@ export function heatUp(k, why = '') {
   lastStar = n;
 }
 
+/** waar de politie jou het laatst zag: t = tellen sinds iemand je zag, r = hoe ruim ze daaromheen zoeken */
+export const zoek = { x: 0, z: 0, t: 0, r: 0 };
+/** kijkt niemand meer naar je, dan zoeken ze rond de laatste plek */
+export const zoektNog = () => heat > 0 && zoek.t > 2.5;
+let kijkBeurt = 0;
+const ziet = (x, y, z, ver) => Math.hypot(x - pl.x, z - pl.z) < ver && rayWalls(pl.x, pl.y + 1.4, pl.z, x, y, z) >= .98;
+/** elk beeld kijkt één wagen of de helikopter of hij je ziet; muren en huizen houden het zicht tegen */
+function kijkUit(dt) {
+  const wie = politieAutos.filter(c => c.chase && !c.driven), n = wie.length + (heli.active ? 1 : 0), was = zoektNog(); zoek.t += dt;
+  if (n && !inside.on) { const i = kijkBeurt++ % n, c = wie[i]; if (c ? ziet(c.x, c.y + 1.4, c.z, 100) : ziet(heli.x, heli.y, heli.z, 46)) zoek.t = 0; }
+  if (zoek.t < .5) { zoek.x = pl.x; zoek.z = pl.z; } zoek.r = clamp(22 + zoek.t * 9, 22, 170);
+  if (zoektNog() !== was) { $('stars')?.classList.toggle('zoekt', !was); ui.toast(was ? 'Ze hebben je weer gezien' : 'Ze zijn je kwijt. Blijf uit de cirkel op de kaart', 'polzoek'); }
+}
 /** kies een voertuigtype voor een nieuwe politie-eenheid (80% opvallend OOV, 20% onopvallend VROS) */
 function kiesCopType(rol, star) {
   if (rol === 'interceptor' || (star >= 3 && Math.random() < .35)) {
@@ -174,16 +187,19 @@ function kiesCopType(rol, star) {
 /** zoek een veilig spawn-punt op het wegennet rond de speler */
 function vindSpawn(rMin, rMax, vooruit = false) {
   const fhx = Math.cos(pl.h), fhz = -Math.sin(pl.h);
+  const mid = zoektNog() ? zoek : pl, e = G.R?.cam.matrixWorld.elements;
   for (let t = 0; t < 24; t++) {
     let a = Math.random() * Math.PI * 2;
     if (vooruit) a = Math.atan2(fhz, fhx) + (Math.random() - .5) * 1.1;
     const r = lerp(rMin, rMax, Math.random());
-    const x = pl.x + Math.cos(a) * r, z = pl.z + Math.sin(a) * r;
+    const x = mid.x + Math.cos(a) * r, z = mid.z + Math.sin(a) * r;
     if (rand(x, z) < -30) continue;
     const q = nearest(x, z, CARS, 45);
     if (!q) continue;
     const d = Math.hypot(q.x - pl.x, q.z - pl.z);
     if (d < rMin * .75) continue;
+    // nooit zomaar in beeld verschijnen: niet in de kijkrichting als er niets tussen staat
+    if (e && -e[8] * (q.x - pl.x) - e[10] * (q.z - pl.z) > d * .45 && rayWalls(pl.x, pl.y + 2, pl.z, q.x, (q.y || pl.y) + 1.5, q.z) >= .98) continue;
     let vrij = true;
     cars.near(q.x, q.z, 9, o => { if (Math.hypot(o.x - q.x, o.z - q.z) < 7) vrij = false; });
     if (vrij) return q;
@@ -296,6 +312,7 @@ export function resetPolitie() {
     c.nood = 0;
     c.path = null;
   }
+  zoek.t = 0; $('stars')?.classList.remove('zoekt');
   G.sireneVol = 0;
   if (lightB) lightB.intensity = 0;
   if (lightR) lightR.intensity = 0;
@@ -346,8 +363,11 @@ function updateCop(c, dt, idx, star) {
   // doel bepalen
   let tx = pl.x, tz = pl.z, targetSpeed = c.chase ? c.vmax * (.86 + star * .035) : 11.5;
   if (c.chase) {
-    c.nood = 1;
-    if (dP <= 60) {
+    c.nood = 1; const zoekt = zoektNog();
+    if (zoekt && (!c.zp || c.zpT < G.time || Math.hypot(c.zp[0] - c.x, c.zp[1] - c.z) < 16)) { const a = Math.random() * 6.28, q = Math.sqrt(Math.random()) * zoek.r; c.zp = [zoek.x + Math.cos(a) * q, zoek.z + Math.sin(a) * q]; c.zpT = G.time + 11; c.path = null; } else if (!zoekt) c.zp = null;
+    if (!(c.recht > G.time)) { c.recht = G.time + .4; c.vrij = !zoekt && dP <= 60 && rayWalls(c.x, c.y + 1, c.z, pl.x, pl.y + 1, pl.z) >= .98; } // recht op je af, maar niet dwars door een huis
+    if (zoekt) targetSpeed *= .55;
+    if (c.vrij && dP <= 60) {
       // korte/middellange afstand: Yuka-stijl voorspellende onderschepping + tactisch flanken
       const lead = clamp(dP / Math.max(8, Math.abs(c.v) + Math.abs(pl.v) + 4), .15, 1.6);
       const role = idx % 3;
@@ -363,7 +383,7 @@ function updateCop(c, dt, idx, star) {
       if (c.pt <= 0 || !c.path || c.path.length < 2) {
         c.pt = .65 + Math.random() * .35;
         const pvx = pl.vx || 0, pvz = pl.vz || 0;
-        const r = navigate(c.x, c.z, pl.x + pvx * 1.1, pl.z + pvz * 1.1, CARS);
+        const r = c.zp ? navigate(c.x, c.z, c.zp[0], c.zp[1], CARS) : navigate(c.x, c.z, pl.x + pvx * 1.1, pl.z + pvz * 1.1, CARS);
         if (r && r.length > 1) { c.path = r; c.pi = 1; }
       }
       if (c.path && c.path.length > 1) {
@@ -496,7 +516,7 @@ export function updatePolitie(dt) {
     return;
   }
   const star = Math.ceil(heat);
-  G.wantedLevel = star;
+  G.wantedLevel = star; if (star) kijkUit(dt); else zoek.t = 0;
 
   // opruimen van kapotte of verre wegblokkades
   for (let i = wegblokkades.length - 1; i >= 0; i--) {
@@ -575,13 +595,14 @@ export function updatePolitie(dt) {
     if (wantHeli) {
       heli.ang += dt * .55;
       const hr = 28 + Math.sin(G.time * .35) * 6;
-      const tx = pl.x + Math.cos(heli.ang) * hr;
-      const tz = pl.z + Math.sin(heli.ang) * hr;
+      const zk = zoektNog(), mx = zk ? zoek.x + Math.cos(G.time * .23) * zoek.r * .7 : pl.x, mz = zk ? zoek.z + Math.sin(G.time * .31) * zoek.r * .7 : pl.z; // kwijt: het zoeklicht gaat de cirkel af
+      const tx = mx + Math.cos(heli.ang) * hr;
+      const tz = mz + Math.sin(heli.ang) * hr;
       const ty = pl.y + 34 + Math.sin(G.time * .8) * 2.5;
       heli.x = lerp(heli.x || tx, tx, Math.min(1, dt * 1.4));
       heli.y = lerp(heli.y || ty, ty, Math.min(1, dt * 1.4));
       heli.z = lerp(heli.z || tz, tz, Math.min(1, dt * 1.4));
-      heli.h = Math.atan2(pl.x - heli.x, pl.z - heli.z);
+      heli.h = Math.atan2(mx - heli.x, mz - heli.z);
       heliG.position.set(heli.x, heli.y, heli.z);
       heliG.rotation.y = heli.h;
       heliG.rotation.x = .12;
@@ -591,7 +612,7 @@ export function updatePolitie(dt) {
       heliRed.intensity = blinkH ? 24 : 0;
       heliBlue.intensity = blinkH ? 0 : 24;
       heliSpot.position.set(heli.x, heli.y - 1.2, heli.z);
-      heliSpot.target.position.set(pl.x, pl.y + .5, pl.z);
+      heliSpot.target.position.set(mx, pl.y + .5, mz);
       heliSpot.intensity = G.night > .25 ? 240 : 90;
     } else {
       heliSpot.intensity = 0;
@@ -600,8 +621,6 @@ export function updatePolitie(dt) {
 
   // ontsnappen / aangehouden (Hot Pursuit lus)
   if (star >= 1) {
-    const inSicht = minD < 95 && !inside.on && rayWalls(pl.x, pl.y + 1.4, pl.z, nearestCops[0]?.[1]?.x ?? pl.x, (nearestCops[0]?.[1]?.y ?? pl.y) + 1.4, nearestCops[0]?.[1]?.z ?? pl.z) >= .98;
-
     // Aangehouden check
     const pinD = pl.mode === 'car' ? 14 : 7;
     const pinV = pl.mode === 'car' ? 4.2 : 2.5;
@@ -626,16 +645,14 @@ export function updatePolitie(dt) {
       busted = Math.max(0, busted - dt * .85);
     }
 
-    // Ontsnappen / cooldown
-    if (minD < 58 && !inside.on) {
-      coolT = Math.max(coolT, 8);
+    // ontsnappen: zolang niemand je ziet loopt de teller, buiten de zoekcirkel twee keer zo hard
+    if (!zoektNog()) {
+      if (minD < 58) coolT = Math.max(coolT, 8);
       escape = Math.max(0, escape - dt * .5);
     } else {
-      coolT -= dt;
-      if (minD > 105 || inside.on || pl.mode === 'tram') {
-        const duur = 8 + star * 1.8;
-        const bonus = !inSicht && !heli.active ? 1.45 : heli.active ? .72 : 1;
-        escape = Math.min(1, escape + dt / duur * bonus);
+      coolT -= dt; {
+        const buiten = inside.on || Math.hypot(pl.x - zoek.x, pl.z - zoek.z) > zoek.r;
+        escape = Math.min(1, escape + dt / (10 + star * 2) * (buiten ? 1.4 : .7));
         if (escape >= 1) {
           const bel = 15 * star;
           addMoney(bel);
@@ -683,6 +700,6 @@ export function politieHud() {
   const star = Math.ceil(heat);
   if (star < 1) return null;
   if (busted > .03) return { txt: 'Je wordt aangehouden', p: busted, cls: 'bust' };
-  if (escape > .03) return { txt: 'Je ontsnapt', p: escape, cls: 'esc' };
+  if (zoektNog()) return { txt: Math.hypot(pl.x - zoek.x, pl.z - zoek.z) > zoek.r || inside.on ? 'Je ontsnapt' : 'Ze zoeken je', p: escape, cls: 'esc' };
   return { txt: star >= 5 ? 'Meest gezocht' : 'Achtervolging', p: star / MAX_HEAT, cls: 'chase' };
 }
