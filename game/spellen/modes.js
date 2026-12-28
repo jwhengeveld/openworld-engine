@@ -295,8 +295,8 @@ let munStand = '';
 function wapenStand() {
   const i = combat.weaponIdx, w = WEAPONS[i], open = gewapend(), kijk = !!G.mikKijker?.(), st = `${i}|${combat.uit}|${combat.mag[i]}|${combat.extra[i]}|${WEAPONS.map((q, k) => combat.mag[k] + combat.extra[k] > 0 ? 1 : 0).join('')}`, wh = $('weapon-hud'), ch = $('crosshair');
   if (wh && st !== munStand) { munStand = st; const nu = wh.querySelector('.wh-nu'); if (nu) { nu.hidden = combat.uit; nu.querySelector('.wh-naam').textContent = w.naam; nu.querySelector('b').textContent = combat.mag[i]; nu.querySelector('span').textContent = combat.extra[i]; nu.classList.toggle('laag', combat.mag[i] <= Math.ceil(w.mag * .25) && w.mag > 1); wh.querySelectorAll('button').forEach((b, k) => { b.className = (k === i && !combat.uit ? 'on' : '') + (combat.mag[k] + combat.extra[k] > 0 ? '' : ' leeg'); }); } }
-  if (wh) { const s = wh.querySelector('.wh-nu s'); if (s) { s.style.transform = `scaleX(${combat.her > 0 ? combat.her.toFixed(2) : 0})`; } }
-  if (ch) { ch.classList.toggle('weg', kijk || combat.uit || (pl.mode === 'walk' && !open)); const g = 5 + (w.spread * (combat.mik > .5 ? .38 : 1) * 260) * (1 + combat.spreid * 1.6) + (pl.v > .5 ? 5 : 0); if (Math.abs(g - (ch._g || 0)) > .4) { ch._g = g; ch.style.setProperty('--g', g.toFixed(1) + 'px'); } }
+  if (wh) { const weg = pl.mode !== 'walk'; if (wh.hidden !== weg) wh.hidden = weg; /* schieten kan alleen te voet */ const s = wh.querySelector('.wh-nu s'); if (s) { s.style.transform = `scaleX(${combat.her > 0 ? combat.her.toFixed(2) : 0})`; } }
+  if (ch) { ch.classList.toggle('weg', kijk || combat.uit || !open); const g = 5 + (w.spread * (combat.mik > .5 ? .38 : 1) * 260) * (1 + combat.spreid * 1.6) + (pl.v > .5 ? 5 : 0); if (Math.abs(g - (ch._g || 0)) > .4) { ch._g = g; ch.style.setProperty('--g', g.toFixed(1) + 'px'); } }
   document.body.classList.toggle('vizier', kijk);
 }
 let lastWIdx = -1;
