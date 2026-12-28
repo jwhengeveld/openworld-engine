@@ -10,3 +10,5 @@ desktop/release/
 desktop/dist/
 ._*
 **/._*
+android/android/
+android/release/

@@ -13,6 +13,8 @@ cd android
 npm install
 npm run build
 ```
+
+Staat de repository op een exFAT-schijf (een externe schijf op een Mac), gebruik dan `bash android/build-local.sh`: dat bouwt op een tijdelijke schijfkopie en zet de APK in `android/release/`. Voor Windows vanaf een Mac is er `bash desktop/build-local-win.sh`.
 Of centraal via de engine-compiler:
 ```bash
 node tools/compileer.mjs android
