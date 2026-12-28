@@ -241,6 +241,15 @@ function mikpunt(cam) {
   const v = Math.max(0, (pl.x - _orig.x) * _dir.x + (pl.y + 1.4 - _orig.y) * _dir.y + (pl.z - _orig.z) * _dir.z) * (pl.mode === 'walk' ? 1 : .6);
   _orig.addScaledVector(_dir, v);
 }
+/** met de duim is mikken lastig: in de geheime modus trekt het schot op een aanraakscherm naar een auto of vat vlak naast het kruis */
+function richtHulp(ver) {
+  let best = .992, doel = null;
+  const kijk = (x, y, z) => { const dx = x - _orig.x, dy = y - _orig.y, dz = z - _orig.z, d = Math.hypot(dx, dy, dz); if (d < 4 || d > ver) return; const c = (dx * _dir.x + dy * _dir.y + dz * _dir.z) / d; if (c > best && rayWalls(_orig.x, _orig.y, _orig.z, x, y, z) >= .98) { best = c; doel = [dx / d, dy / d, dz / d]; } };
+  const mx = _orig.x + _dir.x * ver / 2, mz = _orig.z + _dir.z * ver / 2;
+  cars.near(mx, mz, ver / 2 + 4, c => { if (!c.driven && c !== pl.car && !c.uitgebrand) kijk(c.x, c.y + .8, c.z); });
+  for (const v of vaten) if (v.intact) kijk(v.x, v.y + .5, v.z);
+  if (doel) _dir.set(...doel);
+}
 export function fireWeapon(cam) {
   if (!combat.enabled || combat.dead || combat.uit || !cam || combat.cd > 0) return false;
   if (pl.mode === 'drone' || pl.mode === 'plane' || pl.mode === 'tram' || pl.swim) return false;
@@ -259,6 +268,7 @@ export function fireWeapon(cam) {
   G.shake?.(w.rocket ? .34 : .05 + w.kracht * .10);
   G.rumble?.(.2 + w.kracht * .3, .3, 70);
   mikpunt(cam);
+  if (G.gameMode === 'gta' && document.querySelector('.touch')) richtHulp(Math.min(w.range, 70));
   if (voet && hou.W) _p1.copy(hou.mond); else _p1.set(pl.x + _dir.x * 1.1, pl.y + 1.25, pl.z + _dir.z * 1.1);
   schot(w);
   const kick = w.terug * Math.PI / 180 * (combat.mik > .5 ? .62 : 1);

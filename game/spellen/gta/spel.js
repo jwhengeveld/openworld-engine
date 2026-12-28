@@ -1,13 +1,70 @@
 // De geheime modus: de hele stad zonder regels, met wapens (../actie/combat.js) en politie die je achternazit (../actie/politie.js). Gaat alleen open met de code.
-import { STAD } from '../../engine/kern/stad.js'; import { G, ground } from '../../engine/kern/core.js'; import { START, pl, leave, enterCar } from '../../engine/speler/player.js';
-import { cars, makeCar } from '../../engine/leven/actors.js'; import { ui } from '../../engine/kern/melding.js';
-import { resetCombat, selectWeapon, combat } from '../actie/combat.js'; import { politieKeus } from '../deel.js';
+// Het spel: zolang je gezocht wordt loopt je buit op (klussen.js geeft er meer). Schud je ze af, dan is hij binnen; word je gepakt of uitgeschakeld, dan is de ronde voorbij.
+import { STAD, sleutel } from '../../engine/kern/stad.js'; import { G, ground } from '../../engine/kern/core.js'; import { START, pl, leave, enterCar, place } from '../../engine/speler/player.js';
+import { cars, makeCar } from '../../engine/leven/actors.js'; import { ui } from '../../engine/kern/melding.js'; import { nearest, CARS } from '../../engine/wereld/net.js';
+import { sfx } from '../../engine/geluid/audio.js'; import { S as beurs, addMoney } from '../../engine/kern/voortgang.js';
+import { resetCombat, selectWeapon, combat } from '../actie/combat.js'; import { politieHaken, klimOp, wanted, zoektNog, resetPolitie } from '../actie/politie.js';
+import { toonUitslag, sluitUitslag } from '../uitslag.js'; import { politieKeus, klok } from '../deel.js';
+import { klussen, bouwKlussen, nieuwePunten, stopKlus, bijPunt, puntTekst, neemKlus, stapKlussen, klusRegel, klusPunten } from './klussen.js';
+
+/** de ronde: zak = buit die je nog kunt verliezen, binnen = veilig, vlucht = tellen dat je nu gezocht wordt */
+export const gta = { zak: 0, binnen: 0, vlucht: 0, langst: 0, sterren: 0, gedaan: 0, uit: false, ronde: 0, uitgelegd: false };
+const euro = n => `€ ${Math.round(n).toLocaleString('nl-NL')}`;
+const record = () => { try { return +localStorage.getItem(sleutel('gta-record')) || 0; } catch { return 0; } };
+let wacht = 0, auto = null;
+
+function nieuweRonde() { Object.assign(gta, { zak: 0, binnen: 0, vlucht: 0, langst: 0, sterren: 0, gedaan: 0, uit: false }); gta.ronde++; resetPolitie(); resetCombat(true); selectWeapon(0); combat.uit = false; stopKlus(); }
+
+/** de ronde is voorbij: eerst een groot moment, dan de uitslag */
+function einde(kop, waarom, kosten) {
+  if (gta.uit) return; gta.uit = true; const ronde = gta.ronde, kwijt = gta.zak, gewond = kop === 'Uitgeschakeld', oud = record(), ster = gta.sterren; gta.zak = 0;
+  if (gta.binnen > oud) try { localStorage.setItem(sleutel('gta-record'), Math.round(gta.binnen)); } catch {}
+  stopKlus(false); G.big?.(kop, `${waarom}. ${euro(kwijt)} buit kwijt${kosten ? `, ${euro(kosten)} ${gewond ? 'ziekenhuisrekening' : 'boete'}` : ''}`, 'cop'); G.slowMo?.(.35, 1.2); sfx.bad?.(); resetPolitie();
+  clearTimeout(wacht); wacht = setTimeout(() => {
+    if (G.gameMode !== 'gta' || gta.ronde !== ronde) return;
+    toonUitslag({ kop, baan: waarom, rijen: [{ naam: 'Buit binnengebracht', tijd: euro(gta.binnen), ik: true }, { naam: 'Buit kwijt', tijd: euro(kwijt) }, { naam: gewond ? 'Ziekenhuisrekening' : 'Boete', tijd: euro(kosten) }, { naam: 'Langste vlucht', tijd: klok(gta.langst) }, { naam: 'Meeste sterren', tijd: `${ster} van 5` }, { naam: 'Klussen gehaald', tijd: String(gta.gedaan) }],
+      tekst: gta.binnen > oud ? (oud ? `Nieuw record. Het was ${euro(oud)}.` : 'Je eerste record.') : oud ? `Je record is ${euro(oud)}.` : 'Schud de politie af om buit binnen te brengen.',
+      knoppen: [['Nieuwe ronde', () => { if (gewond) { if (pl.mode !== 'walk') leave(true); place(START[0], START[1]); } nieuweRonde(); }]] });
+  }, 2200);
+}
 
 export default {
-  id: 'gta', geheim: true, politie: true, hp: true, naam: `GTA ${STAD.naam}`, desc: 'De hele stad, zonder regels.',
-  start() { if (pl.mode === 'tram' || pl.mode === 'plane') leave(true); resetCombat(true); selectWeapon(0); ui.toast('Rechts klikken is richten, links schieten. R herlaadt, 4 tot en met 0 kiest een wapen', 'mode'); },
-  stand: () => ({ rij: [['Schoten', combat.shots], ['Explosies', combat.explosions]] }),
-  /** gewond: even later sta je weer in het centrum */
-  neer(reden) { ui.toast(`Je bent gewond${reden ? ': ' + reden : ''}. Je begint weer in het centrum`, 'gtadown'); setTimeout(() => { if (G.gameMode !== 'gta') return; resetCombat(true); if (pl.mode !== 'walk') leave(true); Object.assign(pl, { x: START[0], z: START[1], y: ground(...START).h, vx: 0, vz: 0, vy: 0 }); }, 2200); },
-  keuzes: () => [{ kop: 'Snel regelen', opties: [{ t: 'Sportauto', f: () => { const c = makeCar({ type: 'mustang', col: [.78, .03, .03], x: pl.x + 2, z: pl.z + 2, y: ground(pl.x, pl.z, 2.5).h, h: pl.h, state: 'park', gestolen: true }); cars.add(c); enterCar(c); pl.fp = false; } }, { t: 'Genezen', f: () => { combat.hp = combat.maxHp; } }] }, politieKeus()],
+  id: 'gta', geheim: true, politie: true, hp: true, css: true, naam: `GTA ${STAD.naam}`, desc: 'De hele stad, zonder regels.',
+  bouw: bouwKlussen,
+  start() {
+    if (pl.mode === 'tram' || pl.mode === 'plane') leave(true); sluitUitslag(); gta.uitgelegd = false; nieuweRonde();
+    politieHaken.gepakt = (ster, boete) => { einde('Aangehouden', `Gepakt met ${ster} ${ster === 1 ? 'ster' : 'sterren'}`, boete); return true; };
+    politieHaken.ontsnapt = (ster, bel) => { const n = gta.zak; gta.binnen += n; gta.zak = 0; gta.vlucht = 0; return `${euro(n)} buit is binnen, ${euro(bel)} in je portemonnee`; };
+    klussen.klaar = (loon, naam) => { if (!G.politieEnabled) return void G.big?.(`${naam} gelukt`, 'Zonder politie levert het geen buit op', 'win'); gta.zak += loon; gta.gedaan++; sfx.win?.(); G.big?.(`${naam} gelukt`, wanted() > 0 ? `${euro(loon)} erbij. Schud ze af om het te houden` : `${euro(loon)} erbij`, 'win'); if (wanted() <= 0) { gta.binnen += gta.zak; gta.zak = 0; } };
+    ui.toast(document.querySelector('.touch') ? 'Neem een klus aan bij een wit punt. Met Vuur schiet je, onderin kies je een wapen' : 'Neem een klus aan bij een wit punt. Klik om te schieten, R herlaadt, 4 tot en met 0 kiest een wapen', 'mode');
+  },
+  stop() { clearTimeout(wacht); politieHaken.gepakt = politieHaken.ontsnapt = null; klussen.klaar = null; if (gta.ronde) { stopKlus(false); sluitUitslag(); } document.getElementById('weapon-hud')?.classList.remove('herlaadt'); document.body.classList.remove('gta-voertuig'); },
+  stap(dt) {
+    document.getElementById('weapon-hud')?.classList.toggle('herlaadt', combat.her > 0); document.body.classList.toggle('gta-voertuig', pl.mode !== 'walk');
+    if (gta.uit) return;
+    const w = wanted(), ster = Math.ceil(w);
+    if (ster) {
+      gta.vlucht += dt; gta.langst = Math.max(gta.langst, gta.vlucht); gta.sterren = Math.max(gta.sterren, ster); gta.zak += dt * 2 * ster * ster;
+      if (!zoektNog()) klimOp(dt * .012);
+      if (!gta.uitgelegd) { gta.uitgelegd = true; setTimeout(() => { if (G.gameMode === 'gta' && !gta.uit) ui.toast('Sterren raak je kwijt als niemand je ziet. Verdwijn achter huizen en blijf uit de blauwe cirkel', 'uitleg'); }, 3500); }
+    } else gta.vlucht = 0;
+    stapKlussen(dt);
+  },
+  stand() {
+    const k = klussen.nu, ster = Math.ceil(wanted()), weg = zoektNog();
+    return { soort: 'gta', groot: euro(gta.zak), eenheid: 'buit op zak',
+      t: k ? k.naam : !ster ? 'Rustig' : weg ? 'Uit het zicht' : 'Ze zien je',
+      s: k ? klusRegel() : !G.politieEnabled ? 'Zet de politie aan bij Keuzes' : !ster ? 'Neem een klus aan bij een wit punt' : weg ? 'Blijf weg tot ze het opgeven' : 'Verdwijn achter de huizen',
+      balk: k ? { naam: `Nog ${klok(k.over)}`, p: k.over / k.tijd, kl: k.over < 10 ? '#ff5a3c' : '#ffc62b' } : null,
+      rij: [['Binnen', euro(gta.binnen)], ['Record', euro(Math.max(record(), gta.binnen))]],
+      rechts: ster ? { groot: klok(gta.vlucht), s: 'op de vlucht' } : null };
+  },
+  prompt() { if (gta.uit) return null; const p = bijPunt(); return p ? { txt: puntTekst(p) } : null; },
+  actieE() { const p = !gta.uit && bijPunt(); if (!p) return false; neemKlus(p); return true; },
+  markers: klusPunten,
+  neer(reden) { const kosten = Math.min(beurs.euro, 50 + 10 * gta.sterren); addMoney(-kosten); einde('Uitgeschakeld', reden || 'Je bent gewond', kosten); },
+  keuzes: () => [
+    { kop: 'Klussen', opties: [klussen.nu ? { t: 'Klus stoppen', f: () => { stopKlus(); ui.toast('Klus gestopt', 'klus'); } } : { t: 'Andere klussen', f: () => { nieuwePunten(); ui.toast('Er staan nieuwe punten op de kaart', 'klus'); } }, { t: 'Nieuwe ronde', f: () => { sluitUitslag(); nieuweRonde(); } }] },
+    { kop: 'Snel regelen', opties: [{ t: 'Sportauto', f: () => { if (gta.uit) return; if (pl.mode !== 'walk') leave(true); if (auto && !auto.driven) cars.del(auto); const q = nearest(pl.x, pl.z, CARS, 60), x = q?.x ?? pl.x, z = q?.z ?? pl.z; auto = makeCar({ type: 'mustang', col: [.78, .03, .03], x, z, y: ground(x, z, pl.y + 2).h, h: q?.h ?? pl.h, state: 'park', gestolen: true }); cars.add(auto); enterCar(auto); pl.fp = false; } }, { t: 'Genezen', f: () => { combat.hp = combat.maxHp; } }] },
+    politieKeus()],
 };

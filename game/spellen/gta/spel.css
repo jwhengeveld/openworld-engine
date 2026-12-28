@@ -1,0 +1,5 @@
+/* alleen in de geheime modus: bij het herladen staat het er ook in woorden */
+body[data-mode=gta] #weapon-hud.herlaadt .wh-naam::after{content:", herladen"}
+/* aanraakscherm: schieten kan niet vanuit de auto, en de gezondheid hoort niet over de wapens heen */
+body[data-mode=gta].gta-voertuig :is(#t-fire,#t-aim){display:none}
+body.touch[data-mode=gta] #hp-bar{left:24px;margin-left:0;top:215px;bottom:auto}

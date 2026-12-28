@@ -161,6 +161,17 @@ export function heatUp(k, why = '') {
   lastStar = n;
 }
 
+/** een spel mag hier zijn eigen uitslag hangen: gepakt(sterren, boete) geeft true als het de melding zelf doet, ontsnapt(sterren, beloning) mag de tekst geven */
+export const politieHaken = { gepakt: null, ontsnapt: null };
+/** de sterren lopen op zonder dat de meldkamer weet waar je bent (heatUp doet dat wel) */
+export function klimOp(k) {
+  if (!isPolitieEnabled() || heat <= 0) return;
+  const o = Math.ceil(heat); heat = clamp(heat + k, 0, MAX_HEAT);
+  const n = Math.ceil(heat); if (n <= o) return;
+  if (n > (S.maxHeat || 0)) { S.maxHeat = n; save(); }
+  lastStar = n; updateStars(); ui.toast(`Nog een ster: je blijft te lang in beeld. ${MSG_START[n - 1]}`, 'pol'); if (n === 2) sfx.checkpoint?.();
+}
+
 /** waar de politie jou het laatst zag: t = tellen sinds iemand je zag, r = hoe ruim ze daaromheen zoeken */
 export const zoek = { x: 0, z: 0, t: 0, r: 0 };
 /** kijkt niemand meer naar je, dan zoeken ze rond de laatste plek */
@@ -674,7 +685,7 @@ export function updatePolitie(dt) {
       if (busted >= 1) {
         const boete = Math.min(S.euro, 15 * star);
         addMoney(-boete);
-        G.big?.('Aangehouden', `€ ${boete} boete (${star} ${star === 1 ? 'ster' : 'sterren'}). De sleutels krijg je zo terug.`, 'cop');
+        if (!politieHaken.gepakt?.(star, boete)) G.big?.('Aangehouden', `€ ${boete} boete (${star} ${star === 1 ? 'ster' : 'sterren'}). De sleutels krijg je zo terug.`, 'cop');
         if (star >= 3) G.slowMo?.(.35, 1.1);
         sfx.bad();
         G.egg?.('bekeurd');
@@ -701,7 +712,7 @@ export function updatePolitie(dt) {
         if (escape >= 1) {
           const bel = 15 * star;
           addMoney(bel);
-          G.big?.('Ontsnapt', `De meldkamer geeft het op. € ${bel} erbij`, 'win');
+          G.big?.('Ontsnapt', politieHaken.ontsnapt?.(star, bel) || `De meldkamer geeft het op. € ${bel} erbij`, 'win');
           if (star >= 3) G.slowMo?.(.35, 1.1);
           sfx.win();
           G.egg?.('ontsnapt');
