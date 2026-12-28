@@ -39,8 +39,7 @@ function meldPlek(nr) {
 
 let scene = null;
 const mens = (fig, x, z, h, act, o) => ({ ...outfit(), fig, x, z, y: ground(x, z, 2.5).h, h, ph: 0, v: 0, s: 1, sc: 1, act, ...o });
-/** de spoedingang: in Nieuwegein op het voorplein van het ziekenhuis (de plek in stad.json ligt een eind ernaast, aan de gracht) */
-/** de spoedingang uit stad.json: x, z = waar de wagen stopt; dx, dz = de deur (anders een paar meter ernaast) */ const ZH = STAD.ziekenhuis || { x: 0, z: 0 }, SEH = { x: ZH.x, z: ZH.z, dx: ZH.dx ?? ZH.x + 8, dz: ZH.dz ?? ZH.z + 8, naam: ZH.naam || 'het ziekenhuis', adres: ZH.adres || 'Ziekenhuis' };
+/** de spoedingang uit stad.json: x, z = waar de wagen stopt; dx, dz = de deur (anders een paar meter ernaast). Bij het begin van het spel schuift de stopplek op de rijbaan (opDeWeg) */ const ZH = STAD.ziekenhuis || { x: 0, z: 0 }, SEH = { x: ZH.x, z: ZH.z, dx: ZH.dx ?? ZH.x + 8, dz: ZH.dz ?? ZH.z + 8, naam: ZH.naam || 'het ziekenhuis', adres: ZH.adres || 'Ziekenhuis' };
 export const ambuState = {
   active: false,
   phase: 'ophalen', // 'ophalen' | 'ziekenhuis' | 'wacht' | 'uitslag'
@@ -77,7 +76,9 @@ function bouwDingen() {
   bord.add(paal, vak); bord.userData = { paal, vak };
   for (const o of [ambuBeacon, ambuZone, brancard, bord]) { o.visible = false; scene.add(o); }
 }
-function zetBord() { const h = Math.atan2(-(SEH.dz - SEH.z), SEH.dx - SEH.x), y = ground(SEH.x, SEH.z, 2.5).h, { paal, vak } = bord.userData, px = SEH.dx + Math.sin(h) * 3.6, pz = SEH.dz + Math.cos(h) * 3.6; vak.position.set(SEH.x, y + .15, SEH.z); vak.rotation.y = h; paal.position.set(px, ground(px, pz, 2.5).h, pz); paal.rotation.y = h; bord.visible = true; }
+/** het vak ligt midden op de rijbaan voor de ingang, in de lengte van de weg: daar kun je met de ambulance komen (op het voorplein stond er een lantaarnpaal in) */
+function opDeWeg() { const q = nearest(SEH.x, SEH.z, CARS, 20); if (!q) return; const c = Math.cos(q.h), s = -Math.sin(q.h), v = SEH.h === undefined ? Math.sign((SEH.dx - q.x) * c + (SEH.dz - q.z) * s) * 2.5 : 0; SEH.x = q.x + c * v; SEH.z = q.z + s * v; SEH.h = q.h; }
+function zetBord() { const h = SEH.h ?? Math.atan2(-(SEH.dz - SEH.z), SEH.dx - SEH.x), y = ground(SEH.x, SEH.z, 2.5).h, { paal, vak } = bord.userData, kant = Math.sign((SEH.dx - SEH.x) * Math.sin(h) + (SEH.dz - SEH.z) * Math.cos(h)) || 1, px = SEH.x + Math.sin(h) * 3.9 * kant, pz = SEH.z + Math.cos(h) * 3.9 * kant; /* het bord naast de weg, aan de kant van de deur */ vak.position.set(SEH.x, y + .15, SEH.z); vak.rotation.y = h; paal.position.set(px, ground(px, pz, 2.5).h, pz); paal.rotation.y = h; bord.visible = true; }
 /** vrije plek naast de weg: niet in een muur, niet in het water, en het liefst op de stoep */
 function naastWeg(q) { const h = q.h || 0; for (const off of [4.2, -4.2, 3.2, -3.2, 2.2]) { const x = q.x + Math.sin(h) * off, z = q.z + Math.cos(h) * off, p = { x, z }, g = ground(x, z, 2.5); if (!collide(p, .9, g.h, 1.2, {}) && Math.abs(g.h - ground(q.x, q.z, 2.5).h) < .6) return { x, z, h }; } return { x: q.x - Math.cos(h) * 2.6, z: q.z + Math.sin(h) * 2.6, h }; }
 function zetPatient() { const q = nearest(ambuState.tx, ambuState.tz, CARS, 40) || { x: ambuState.tx, z: ambuState.tz, h: 0 }, p = naastWeg(q), h = p.h;
@@ -118,6 +119,7 @@ export function startAmbulance() {
   stopAmbulance();
   ambuState.active = true;
   ambuState.saved = 0; ambuIdx = 0; rij = []; straten = [];
+  opDeWeg();
   const q = startWeg();
   ambuCar = makeCar({
     type: 'sprinter', bel: 8, kit: 'balk', col: [.86, .58, .01], nood: 1,

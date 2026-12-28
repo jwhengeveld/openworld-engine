@@ -265,7 +265,7 @@ export function applyMode(id = chosen) {
   document.body.dataset.mode = id; zetStijl(id); keuzes(false); G.kijkBij?.(id);
   if (id !== 'vrij') view.intro = 0;
 
-  stopAlles();
+  stopAlles(); G.busUit?.(); // de cabine en de snelheidsmeter van de bus horen niet mee te gaan naar het volgende spel
   if (was === 'vrij') { if (id !== 'vrij') thuis = { uur: G.hour, weer: W.name, sz: season.name, live: live.aan }; }
   else if (thuis) { if (id === 'vrij' && thuis.live) zetLive(true); else { zetLive(false); G.hour = thuis.uur; setWeather(thuis.weer, true); setSeason(thuis.sz, true); } if (id === 'vrij') thuis = null; }
   jsonRunner.stop();

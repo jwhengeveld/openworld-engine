@@ -55,7 +55,9 @@ export function busZicht(n) { if (!inBus()) return false; zicht = n ?? (zicht + 
 export const busStaat = { open: 0, vast: false, alarm: false, wis: false, stop: false, lim: 50, knop: null, bord: { lijn: '–', naar: 'Geen dienst', haltes: [], klok: '', verschil: '' } };
 G.busBinnen = false;
 /** camera van de bus; geeft true terug als het beeld geregeld is */
-G.busCam = (dt, cam, setFov) => { if (!inBus()) { if (bus) { bus = null; G.busBinnen = false; gebruik(null); B.kap.visible = false; } return false; } const c = pl.car;
+/** uit de bus: ook aan te roepen bij het wisselen van spel, want een spel met een eigen camera vraagt busCam niet meer op */
+G.busUit = () => { if (bus) { bus = null; G.busBinnen = false; gebruik(null); B.kap.visible = false; } };
+G.busCam = (dt, cam, setFov) => { if (!inBus()) { G.busUit(); return false; } const c = pl.car;
   if (!B) { initCabine(); B = bouw(); G.R.scene.add(B.kap); } if (bus !== c) { bus = c; zicht = pl.fp ? 0 : 3; open = 0; } if (pl.fp && zicht > 2) zicht = 0; else if (!pl.fp && zicht < 3) zicht = 3; const k = ZICHT[zicht][0], in_ = k === 'cabine' || k === 'reiziger'; G.busBinnen = in_; B.kap.visible = in_; gebruik(in_ ? B : null, n => busStaat.knop?.(n)); if (in_) B.groep.visible = true;
   open = clamp(open + clamp(busStaat.open - open, -dt * 1.1, dt * 1.1), 0, 1);
   if (in_) { B.kap.position.set(c.x, c.y, c.z); B.kap.rotation.set(clamp(c.roll || 0, -.06, .06), c.h, clamp(c.pitch || 0, -.12, .12), 'YZX'); B.knop.get('stuur').rotation.set(-.92, 0, (pl.steer || 0) * 5.5); for (const m of B.blad) m.rotation.y = -m.userData.r * open * 1.42; B.wis(dt, busStaat.wis || G.rain > .08); B.klok.teken({ v: pl.v, lim: busStaat.lim, open: open > .05, vast: busStaat.vast, gang: pl.v < -.4 ? 'ACHTERUIT' : 'VOORUIT', alarm: busStaat.alarm, stop: busStaat.stop }); B.boord.teken(busStaat.bord); }
