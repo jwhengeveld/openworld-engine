@@ -117,7 +117,7 @@ function ringen(dt) {
   toonRingen(); addMoney(250); sfx.win?.(); const s = planeState.tijd, oud = planeState.best, f = v => `${v / 60 | 0}:${String(Math.floor(v % 60)).padStart(2, '0')}`; if (!oud || s < oud) { planeState.best = s; try { localStorage.setItem('ng-vlucht-' + planeState.type, s.toFixed(1)); } catch {} } planeState.klaar = 7; G.big?.(!oud || s < oud ? 'Nieuw record' : 'Rondje klaar', `${f(s)} met het ${PLANE_TYPES[planeState.type].naam.toLowerCase()}${oud ? `, je record was ${f(oud)}` : ''}. € 250 erbij`, 'race');
 }
 
-export function planeCam(dt, cam, setFov) {
+export function planeCam(dt, cam, setFov) { pl.show = false; // je zit erin
   const t = PLANE_TYPES[planeState.type], u = tuig?.userData; if (!u) return; Q.setFromEuler(E.set(plane.roll, plane.h, plane.pitch, 'YZX')); if (snap) Qs.copy(Q); else Qs.slerp(Q, 1 - Math.exp(-dt * 3.4)); snap = false;
   if (plane.neer > 0) { W.set(plane.x, plane.y, plane.z); cam.up.set(0, 1, 0); cam.position.y = Math.max(cam.position.y + dt * 3, W.y + 4); cam.lookAt(W); setFov(cam, 60, dt); return; }
   if (pl.fp) { cam.up.copy(UP.set(0, 1, 0).applyQuaternion(Q)); cam.position.copy(V.set(...u.oog).applyQuaternion(Q)).add(grp.position); cam.lookAt(V.set(60, u.oog[1] - 2.2, 0).applyQuaternion(Q).add(grp.position)); cam.up.set(0, 1, 0); setFov(cam, 74 + (pl.nitroOn ? 8 : 0), dt); return; }
