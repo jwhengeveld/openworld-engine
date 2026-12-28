@@ -34,6 +34,9 @@ Het spel bestaat uit drie strikte lagen. Een laag mag alleen naar beneden kijken
 - **Ruimtelijke audio & hoogtenevel (`geluid/akoestiek.js`, `audio.js`, `beeld/sky.js`)**: afstand/pan/delay/gebouw-occlusie (`rayWalls`), `VoicePool(12)`, 2-traps master compressor + limiter, helikopterrotor- en 4-laags jetsynthese, `sfx.knetter`, `sfx.optrekken`, hoogte-integraalnevel (`H = 340 m`) en lage grondmist.
 - **Politie, lucht & opslag (`politie.js`, `vliegtuig.js`, `drone.js`, `kern/bewaar.js`)**: `hetePlek` (90 s / 55 m na ontsnapping), spijkermatten met 3,2 m ontsnappingsgat bij 5 sterren, `OPTREKKEN!`-waarschuwing, 4-foto collage export en versiebeheerde per-stad opslag.
 - **Universele MIT/CC0 asset-bibliotheek (`bouw/glb.js`, `bouw/bibliotheek.js`)**: pure-JS GLB 2.0-lader zonder externe decoders, 14 CC0-gevels, 3 normals, 5 props, 3 auto's, roeiboot, 2 LUT's, `waternormals.jpg` en offline `detect-gpu` tabellen.
+- **Volledige losse updates (`kern/updates.js`, `wereld/tegelwerk.js`, `kern/cache.js` v3)**: 1-klik **Nu bijwerken** voor zowel engine als stadspakketten (inclusief SHA-256 verificatie), offline IndexedDB `citypacks` in de tegel-worker en gelijkgetrokken versies (`desktop/package.json` `2.0.0`).
+- **Dynamische spelmodus-pluginlader (`kern/modi.js`, `data/modi/nachtrun.json`)**: laad losse declaratieve JSON-modi (`checkpoint`, `verzamel`, `tijdrit`, `verken`) of JS-hook modi zonder de engine opnieuw te bouwen, opgeslagen in IndexedDB (`modepacks`) of Desktop `userData/modes/`.
+- **Kleurgradatie, GPU-auto-tier & profiler (`beeld/lut.js`, `beeld/render.js`, `kern/prestatie.js`)**: offline `detect-gpu` v5 tiering, `.cube` 3D-LUT parser (`neutraal` / `warm` / `bleach`) en zero-allocation `PrestatieMeter` (`p95`/`p99`/`jank` in `F3`).
 - **Stadskiezer & wijk-chips**: wissel op het startscherm of in Instellingen tussen steden (`?stad=<id>` of `?stadUrl=<pack.json>`), en spring via de kaart direct naar een wijk of landmark.
 
 ## Een stad (`game/steden/<id>/`)
@@ -80,7 +83,7 @@ Modulaire bronadapters staan in `tools/bronnen/`:
 | Android | `node tools/compileer.mjs android` | Capacitor-wrapper (`android/`) + IndexedDB `citypacks` |
 | Nintendo Switch | `node tools/compileer.mjs switch` | SD-kaart `sdmc:/switch/opencity/cities/<id>/world.bin` boven `romfs:/cities/` |
 
-Gebruik `node tools/compileer.mjs status` om de engine-versie, beschikbare steden en geïnstalleerde toolchains te controleren, en `node tools/compileer.mjs pack <stad>` om zowel `pack.json` als Switch `world.bin` te genereren.
+Gebruik `node tools/compileer.mjs status` om de engine-versie, beschikbare steden en geïnstalleerde toolchains te controleren, `node tools/compileer.mjs doctor` voor een integriteitscontrole van versies, lagen, asset-manifest, steden en spelmodi, en `node tools/compileer.mjs pack <stad>` om zowel `pack.json` als Switch `world.bin` te genereren.
 
 ## Waar het vandaan komt
 

@@ -156,7 +156,7 @@ function werkerPool() {
   const n = Math.min(6, Math.max(2, (navigator.hardwareConcurrency || 4) - 2));
   for (let i = 0; i < n; i++) {
     try {
-      const w = new Worker(new URL('./tegelwerk.js', import.meta.url), { type: 'module', name: JSON.stringify({ gaten: STAD.gaten }) });
+      const w = new Worker(new URL('./tegelwerk.js', import.meta.url), { type: 'module', name: JSON.stringify({ id: STAD.id, versie: STAD.versie || '1.0.0', gaten: STAD.gaten }) });
       const slot = { w, i, ok: false };
       w.onmessage = e => {
         const { id, v, fout } = e.data;

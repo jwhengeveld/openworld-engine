@@ -15,6 +15,7 @@ const GAME_DIR = isDev ? path.resolve(__dirname, '..', 'game') : path.join(proce
 const LIVE_API_ORIGIN = 'https://nieuwegein.jwh.app';
 const STATE_FILE = () => path.join(app.getPath('userData'), 'window-state.json');
 const CITIES_DIR = () => path.join(app.getPath('userData'), 'cities');
+const MODES_DIR = () => path.join(app.getPath('userData'), 'modes');
 const validCityId = id => typeof id === 'string' && /^[a-z0-9-]+$/.test(id);
 
 function readJsonSafe(p, fallback = null) {
@@ -123,6 +124,48 @@ async function deleteCityPack(id) {
   return { ok: true, id };
 }
 
+function listAllModes() {
+  const byId = new Map();
+  const bundledDir = path.join(GAME_DIR, 'data', 'modi');
+  if (fs.existsSync(bundledDir)) {
+    for (const f of fs.readdirSync(bundledDir)) {
+      if (!f.endsWith('.json') || f.startsWith('._')) continue;
+      const m = readJsonSafe(path.join(bundledDir, f));
+      if (m?.id && validCityId(m.id)) byId.set(m.id, { ...m, bronPakket: 'bundel' });
+    }
+  }
+  const dir = MODES_DIR();
+  if (fs.existsSync(dir)) {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (!ent.isDirectory() || !validCityId(ent.name)) continue;
+      const m = readJsonSafe(path.join(dir, ent.name, 'modus.json'));
+      if (m?.id && validCityId(m.id)) byId.set(m.id, { ...m, bronPakket: 'desktop', extern: true });
+    }
+  }
+  return [...byId.values()];
+}
+
+async function installModePack(manifestUrl) {
+  const url = String(manifestUrl || '').trim();
+  if (!/^https?:\/\//i.test(url)) throw new Error('Ongeldige spelmodus-URL (alleen http/https toegestaan)');
+  const def = JSON.parse((await fetchBuffer(url)).toString('utf8'));
+  const id = String(def.id || '').toLowerCase().trim();
+  if (!validCityId(id)) throw new Error('Ongeldig spelmodus-id');
+  const targetDir = path.join(MODES_DIR(), id);
+  await fsp.mkdir(targetDir, { recursive: true });
+  await fsp.writeFile(path.join(targetDir, 'modus.json'), JSON.stringify({ ...def, id, updateUrl: url }, null, 2));
+  clearCacheForPrefix(targetDir);
+  return { ok: true, id, def: { ...def, id } };
+}
+
+async function deleteModePack(id) {
+  if (!validCityId(id)) return { ok: false };
+  const targetDir = path.join(MODES_DIR(), id);
+  await fsp.rm(targetDir, { recursive: true, force: true });
+  clearCacheForPrefix(targetDir);
+  return { ok: true, id };
+}
+
 // Chromium switches vóór app.whenReady() voor maximale GPU/CPU-doorvoer
 app.commandLine.appendSwitch('enable-unsafe-webgpu');
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
@@ -225,7 +268,17 @@ function startAssetServer() {
             filePath = overlayPath;
           }
         }
-        if (!filePath.startsWith(GAME_DIR) && !filePath.startsWith(CITIES_DIR())) { res.writeHead(403); return res.end(); }
+        // Overlay: userData/modes/<id>/ voor externe spelmodi
+        const modeMatch = posixSafe.match(/^\/?modi\/([a-z0-9-]+)\/(.+)$/);
+        if (modeMatch) {
+          const [, mid, mrest] = modeMatch;
+          const modeRoot = path.join(MODES_DIR(), mid);
+          const modePath = path.resolve(modeRoot, mrest);
+          if (modePath.startsWith(modeRoot + path.sep) && fs.existsSync(modePath)) {
+            filePath = modePath;
+          }
+        }
+        if (!filePath.startsWith(GAME_DIR) && !filePath.startsWith(CITIES_DIR()) && !filePath.startsWith(MODES_DIR())) { res.writeHead(403); return res.end(); }
 
         const ext = path.extname(filePath).toLowerCase();
         const noCache = ext === '.html' || /(?:steden|versie|pack)\.json$/i.test(filePath);
@@ -397,6 +450,9 @@ if (!app.requestSingleInstanceLock()) {
       await fsp.mkdir(CITIES_DIR(), { recursive: true });
       return shell.openPath(CITIES_DIR());
     });
+    ipcMain.handle('ng:list-modes', () => listAllModes());
+    ipcMain.handle('ng:install-mode-pack', (_ev, url) => installModePack(url));
+    ipcMain.handle('ng:delete-mode-pack', (_ev, id) => deleteModePack(id));
     ipcMain.handle('ng:get-engine-info', () => getEngineInfo());
 
     app.on('activate', async () => {

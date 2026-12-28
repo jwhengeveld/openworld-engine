@@ -1,5 +1,8 @@
-// Centrale spelmodus-registry & lifecycle-manager voor alle spellen.
+// Centrale spelmodus-registry & lifecycle-manager voor alle spellen (inclusief losse JSON/JS modus-pakketten).
+import * as T from 'three';
 import { dienstKleding } from './game.js'; import { STAD, sleutel, leesOud } from '../engine/kern/stad.js'; import { G, ground } from '../engine/kern/core.js';
+import { alleExtraModi, vindExtraModus, laadGeinstalleerdeModi, zetModiVervers } from '../engine/kern/modi.js';
+import { addMoney } from '../engine/kern/voortgang.js';
 import { START, pl, applyHandlingPreset, enterCar, leave } from '../engine/speler/player.js';
 import { cars, makeCar, ruimVerkeer } from '../engine/leven/actors.js';
 import { nearest, CARS, streetAt, startWeg } from '../engine/wereld/net.js';
@@ -35,7 +38,183 @@ const ALLE = [
   { id: 'sloop', naam: 'Slopen', desc: 'Rijd in twee minuten zo veel mogelijk omver. Hoe sneller achter elkaar, hoe meer punten.' },
   { id: 'zombie', naam: 'Zombies', merk: '18+', desc: 'Overleef golf na golf in een donkere, verlaten stad. Alleen voor volwassenen.' },
 ];
-export const GAME_MODES = ALLE.filter(m => !m.heeft || (Array.isArray(STAD[m.heeft]) ? STAD[m.heeft].length : STAD[m.heeft]));
+export const GAME_MODES = [];
+let modeScene = null;
+
+function basisModi() {
+  return ALLE.filter(m => !m.heeft || (Array.isArray(STAD[m.heeft]) ? STAD[m.heeft].length : STAD[m.heeft]));
+}
+
+function herbouwModiLijst() {
+  const lijst = [...basisModi()];
+  const ids = new Set(lijst.map(m => m.id));
+  for (const m of alleExtraModi()) {
+    if (ids.has(m.id)) {
+      const i = lijst.findIndex(q => q.id === m.id);
+      if (i >= 0) lijst[i] = m;
+    } else {
+      lijst.push(m);
+      ids.add(m.id);
+    }
+  }
+  GAME_MODES.length = 0;
+  GAME_MODES.push(...lijst);
+}
+herbouwModiLijst();
+
+// ---- Declaratieve JSON-modusrunner (checkpoint / verzamel / tijdrit / verken)
+const jsonRunner = {
+  active: false,
+  def: null,
+  punten: [],
+  mesh: null,
+  gehaald: 0,
+  tijd: 0,
+  limiet: null,
+  klaar: false,
+  bouwPunten(def) {
+    const n = def.aantal || 6;
+    const bron = [];
+    for (const p of STAD.plekken || []) {
+      if (Array.isArray(p) && typeof p[2] === 'number' && typeof p[3] === 'number') {
+        bron.push([p[2], p[3], p[1] || 'Punt']);
+      }
+    }
+    const pts = [];
+    const voegToe = (x, z, naam) => {
+      const q = nearest(x, z, CARS, 85);
+      const px = q ? q.x : x, pz = q ? q.z : z;
+      if (pts.some(o => Math.hypot(o.x - px, o.z - pz) < 28)) return false;
+      const py = ground(px, pz, 8).h;
+      pts.push({ x: px, y: py, z: pz, naam, done: false });
+      return true;
+    };
+    for (const [x, z, nm] of bron) {
+      if (pts.length >= n) break;
+      voegToe(x, z, nm);
+    }
+    let hoek = 0;
+    while (pts.length < n && hoek < 40) {
+      const r = 75 + (hoek % 4) * 55;
+      const a = hoek * 1.15;
+      voegToe(START[0] + Math.cos(a) * r, START[1] + Math.sin(a) * r, `Punt ${pts.length + 1}`);
+      hoek++;
+    }
+    return pts;
+  },
+  teken() {
+    if (this.mesh && modeScene) { modeScene.remove(this.mesh); this.mesh = null; }
+    if (!modeScene || !this.punten.length) return;
+    const g = new T.Group();
+    const ringGeo = new T.TorusGeometry(4.2, .32, 8, 28);
+    const kleur = this.def?.type === 'verzamel' ? 0xffd028 : 0x22e8ff;
+    this.punten.forEach((p, i) => {
+      const mat = new T.MeshBasicMaterial({ color: i === 0 ? 0xff6ad5 : kleur, transparent: true, opacity: .88 });
+      const m = new T.Mesh(ringGeo, mat);
+      m.position.set(p.x, p.y + 3.2, p.z);
+      m.rotation.y = i * .7;
+      p.mesh = m;
+      g.add(m);
+    });
+    this.mesh = g;
+    modeScene.add(g);
+  },
+  start(def) {
+    this.stop();
+    this.active = true;
+    this.def = def;
+    this.gehaald = 0;
+    this.tijd = 0;
+    this.limiet = def.tijdLimiet ?? null;
+    this.klaar = false;
+    if (def.uur != null) { zetLive(false); G.hour = Number(def.uur) % 24; }
+    if (def.weer) setWeather(String(def.weer), true);
+    if (def.auto) {
+      applyHandlingPreset('supercar');
+      const q = startWeg();
+      const c = makeCar({ type: def.auto, col: [.08, .72, .95], x: q.x, z: q.z, y: ground(q.x, q.z, 2.5).h, h: q.h, state: 'park', gestolen: true });
+      cars.add(c);
+      enterCar(c);
+      pl.nitro = 1;
+    }
+    this.punten = this.bouwPunten(def);
+    this.teken();
+    ui.toast(`${def.naam}: haal ${this.punten.length} punten`, 'mode');
+  },
+  stop() {
+    this.active = false;
+    this.def = null;
+    this.punten = [];
+    if (this.mesh && modeScene) { modeScene.remove(this.mesh); this.mesh = null; }
+  },
+  update(dt) {
+    if (!this.active || this.klaar) return;
+    this.tijd += dt;
+    if (this.limiet != null && this.tijd >= this.limiet) {
+      this.klaar = true;
+      sfx.bad?.();
+      G.big?.('Tijd is om', `${this.gehaald} van ${this.punten.length} gehaald`, 'race');
+      return;
+    }
+    const seq = this.def?.type === 'checkpoint' || this.def?.type === 'tijdrit';
+    for (let i = 0; i < this.punten.length; i++) {
+      const p = this.punten[i];
+      if (p.done) continue;
+      if (p.mesh) {
+        p.mesh.rotation.y += dt * 1.6;
+        p.mesh.scale.setScalar(seq && i === this.gehaald ? 1 + Math.sin(G.time * 6) * .08 : .9);
+      }
+      if (seq && i !== this.gehaald) continue;
+      if (Math.hypot(pl.x - p.x, pl.z - p.z) < 9.5) {
+        p.done = true;
+        if (p.mesh) p.mesh.visible = false;
+        this.gehaald++;
+        sfx.checkpoint?.();
+        if (this.gehaald >= this.punten.length) {
+          this.klaar = true;
+          const bel = this.def?.beloning ?? 200;
+          if (bel) addMoney(bel);
+          sfx.win?.();
+          G.big?.(`${this.def.naam} gehaald`, `${klok(this.tijd, true)} · € ${bel} erbij`, 'win');
+        }
+      }
+    }
+  },
+  markers() {
+    if (!this.active) return [];
+    const seq = this.def?.type === 'checkpoint' || this.def?.type === 'tijdrit';
+    return this.punten.filter((p, i) => !p.done && (!seq || i >= this.gehaald)).map((p, i) => ({
+      x: p.x, z: p.z, r: i === 0 && seq ? 7.5 : 5.5, c: i === 0 && seq ? '#ff6ad5' : '#22e8ff', s: '#0b2233', tx: String(i + 1),
+    }));
+  },
+  hud() {
+    if (!this.active) return null;
+    const d = this.def;
+    const over = this.limiet != null ? Math.max(0, this.limiet - this.tijd) : this.tijd;
+    return {
+      icoon: d?.icoon || 'race',
+      groot: this.gehaald,
+      eenheid: `van ${this.punten.length}`,
+      t: this.klaar ? 'Klaar' : d?.naam || 'Spelmodus',
+      s: d?.type === 'verzamel' ? 'Verzamel alle punten' : 'Volg de volgende ring',
+      rechts: { groot: klok(over, true), s: this.limiet != null ? 'Resterende tijd' : 'Verstreken' },
+      toets: this.klaar ? ['I', 'Opnieuw spelen'] : null,
+    };
+  },
+};
+
+function tekenModiKnoppen() {
+  const wrap = $('modes');
+  if (!wrap) return;
+  wrap.replaceChildren(...GAME_MODES.map(m => spelTegel(m, m.id === chosen, () => { sfx.ok?.(); if (chosen === m.id) $('play').click(); else selectMode(m.id); })));
+  selectMode(chosen);
+  bedienKeuze(GAME_MODES.map(m => m.id), () => chosen, selectMode);
+}
+
+export function verversModi() {
+  herbouwModiLijst();
+  tekenModiKnoppen();
+}
 
 const $ = id => document.getElementById(id);
 let chosen = 'vrij', active = 'vrij', lastHudT = 0;
@@ -99,11 +278,12 @@ export function buildModes(scene) {
   G.modeMarkers = modeMarkers;
   G.switchMode = id => applyMode(id);
   G.togglePlaneSmoke = togglePlaneSmoke;
+  G.verversModi = verversModi;
+  zetModiVervers(verversModi);
+  modeScene = scene;
 
-  const wrap = $('modes');
-  if (wrap) {
-    wrap.replaceChildren(...GAME_MODES.map(m => spelTegel(m, m.id === chosen, () => { sfx.ok?.(); if (chosen === m.id) $('play').click(); else selectMode(m.id); }))); selectMode(chosen); bedienKeuze(GAME_MODES.map(m => m.id), () => chosen, selectMode);
-  }
+  tekenModiKnoppen();
+  laadGeinstalleerdeModi().then(() => verversModi()).catch(() => {});
 }
 
 export function applyMode(id = chosen) {
@@ -127,6 +307,10 @@ export function applyMode(id = chosen) {
   stopVrijStars();
   stopKart(false);
   stopSplitScreen();
+  jsonRunner.stop();
+  const prevExt = G._actieveExtModus;
+  if (prevExt?.stop) { try { prevExt.stop(); } catch {} }
+  G._actieveExtModus = null;
   resetCombat(false);
   resetPolitie();
   const modeWantsPol = id === 'gta';
@@ -220,6 +404,13 @@ export function applyMode(id = chosen) {
     resetCombat(true);
     selectWeapon(3);
     startSloopDerby();
+  } else {
+    const ext = vindExtraModus(id);
+    if (ext) {
+      G._actieveExtModus = ext;
+      if (typeof ext.start === 'function') ext.start({ scene: modeScene, pl, G, STAD });
+      else jsonRunner.start(ext);
+    }
   }
 
   const sg = $('sign');
@@ -243,9 +434,11 @@ G.muziekStand = () => { const ster = G.wantedLevel || 0;
   if (active === 'drone') return { naam: 'vlucht', lagen: LAAG(.8, droneState.sterren % 3 ? .3 : .15) };
   if (active === 'vliegen') return { naam: 'vlucht', lagen: LAAG(1, planeState.alt > 25 ? .9 : .2, pl.nitroOn || planeState.speedKmh > 330 ? .8 : 0) };
   if (active === 'split') return { naam: 'race', lagen: LAAG(.9, .7) };
+  if (G._actieveExtModus) return { naam: G._actieveExtModus.type === 'verken' ? 'vlucht' : 'race', lagen: LAAG(.85, .6) };
   if (ster) return { naam: 'jacht', lagen: LAAG(1, ster > 1 ? 1 : .2, ster > 3 ? 1 : 0) };
   return null; };
 export function modeActionE() {
+  if (G._actieveExtModus?.actionE?.()) return true;
   if (active === 'kart') return true;
   if (active === 'ov' && ovDoorAction()) return true;
   if (active === 'politie' && tryArrestCrook()) return true;
@@ -254,6 +447,7 @@ export function modeActionE() {
 }
 
 G.dienstFase = () => active === 'politie' ? dienstState.phase : ''; export function modeActionF() {
+  if (G._actieveExtModus?.actionF?.()) return true;
   if (pl.mode === 'drone') return maakFoto();
   if (active === 'politie' && dienstState.phase === 'voet') return fireTaser();
   if (active === 'kart') return true;
@@ -261,6 +455,7 @@ G.dienstFase = () => active === 'politie' ? dienstState.phase : ''; export funct
 }
 
 export function modeMarkers() {
+  if (G._actieveExtModus) return G._actieveExtModus.markers?.() || jsonRunner.markers();
   if (active === 'vrij') return vrijMarkers();
   if (active === 'kart') return kartMarkers();
   if (active === 'zombie') return zombieMarkers();
@@ -311,6 +506,10 @@ export function updateModes(dt, cam, wantFire = false) {
   else if (active === 'sloop') updateSloopDerby(dt);
   else if (active === 'ov') updateOvSim(dt);
   else if (active === 'split') { updateSplitScreen(dt); splitHudUpdate(null); }
+  else if (G._actieveExtModus) {
+    if (typeof G._actieveExtModus.update === 'function') G._actieveExtModus.update(dt, cam, wantFire);
+    else jsonRunner.update(dt);
+  }
 
   if (lastWIdx < 0) { lastWIdx = 0; syncHudStatic(); }
   const hb = $('hp-bar');
@@ -342,6 +541,7 @@ function standNu() {
   if (active === 'sloop') { const d = sloopDerby, uit = d.timeLeft <= 0; return { groot: d.score, eenheid: 'punten', t: uit ? 'Tijd is om' : d.combo > 1 ? `${d.combo} keer zoveel` : sloopRank(d.score), toets: uit ? ['I', 'Nog een keer'] : null, rechts: { groot: klok(d.timeLeft), s: d.best ? `Record ${d.best}` : '' } }; }
   if (active === 'race') { const a = activeRace(); if (!a) return { t: 'Kies een baan', toets: ['I', 'Banen en auto’s'] }; const h = raceHud(); return { groot: h.plek, eenheid: 'e van 4', rechts: { groot: klok(a.t, true), s: a.cd > 0 ? 'Klaar voor de start' : a.r.rondes > 1 ? `Ronde ${a.lap + 1} van ${a.r.rondes}` : `Punt ${a.cp + 1} van ${a.r.C.length}` } }; }
   if (active === 'ov' && !pl.tram?.drv && !G.busDienst) return ovState.laadt ? { t: 'De dienstregeling wordt geladen' } : { t: 'Kies je lijn', toets: ['I', 'Lijnen'] };
+  if (G._actieveExtModus) return G._actieveExtModus.hud?.() || jsonRunner.hud();
   return null;
 }
 function renderModeHud() { toonStand(standNu()); }
@@ -358,6 +558,7 @@ G.keuzes = () => {
   if (active === 'zombie') return [{ kop: 'Hulp', opties: [zombieState.gameOver ? { t: 'Opnieuw proberen', f: () => applyMode('zombie') } : { t: 'Pantserwagen laten komen', f: () => spawnZombieCar() }] }];
   if (active === 'gta') return [{ kop: 'Snel regelen', opties: [{ t: 'Sportauto', f: () => { const c = makeCar({ type: 'mustang', col: [.78, .03, .03], x: pl.x + 2, z: pl.z + 2, y: ground(pl.x, pl.z, 2.5).h, h: pl.h, state: 'park', gestolen: true }); cars.add(c); enterCar(c); pl.fp = false; } }, { t: 'Genezen', f: () => { combat.hp = combat.maxHp; } }] }, politieKeus()];
   if (active === 'ov') { const bus = ovState.shift.kind === 'bus', rijdt = !!G.busDienst && bus && !ovState.klaar, lijn = k => ({ kop: k === 'tram' ? 'Tramlijn' : 'Buslijn', opties: OV_SHIFTS.filter(q => q.kind === k).map(q => ({ t: q.lijn, aan: q.id === ovState.shift.id, f: () => { ovState.terug = false; startOvSim(q.id); } })) }); return [lijn('tram'), lijn('bus'), { kop: 'Deze rit', opties: [{ t: 'Andere richting', f: () => { ovState.terug = !ovState.terug; startOvSim(); } }, { t: 'Ander standpunt', blijf: 1, f: () => G.toetsVoor('KeyV') }, ...(rijdt ? [{ t: 'Halte overslaan', f: () => skipOvStop() }, { t: 'Dienst afronden', f: () => stopDienst() }] : [])] }]; }
+  if (G._actieveExtModus) return [{ kop: G._actieveExtModus.naam, opties: [{ t: 'Opnieuw beginnen', f: () => applyMode(active) }] }];
   return [];
 };
 /** toets X: bij de politie een spijkermat, anders niets */

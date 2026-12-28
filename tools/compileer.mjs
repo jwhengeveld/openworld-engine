@@ -145,12 +145,93 @@ function cmdSwitch(stadId) {
   run('make', [], path.join(ROOT, 'switch'));
 }
 
+function cmdDoctor() {
+  let fouten = 0;
+  const ok = msg => console.log(`  [OK] ${msg}`);
+  const fail = msg => { console.error(`  [FOUT] ${msg}`); fouten++; };
+
+  console.log('Open City Engine — Doctor');
+  // 1. Versie-sync engine <-> desktop
+  const eng = readJson(path.join(GAME_DIR, 'engine', 'versie.json'));
+  const desk = readJson(path.join(ROOT, 'desktop', 'package.json'));
+  if (eng?.versie && desk?.version && eng.versie === desk.version) {
+    ok(`Versie gelijkgetrokken: engine v${eng.versie} == desktop v${desk.version}`);
+  } else {
+    fail(`Versieverschil: engine v${eng?.versie} != desktop v${desk?.version}`);
+  }
+
+  // 2. Architectuur & statische checks
+  for (const [label, cmd, args] of [
+    ['lagen.py', 'python3', ['tools/test/lagen.py']],
+    ['imports.py', 'python3', ['tools/test/imports.py']],
+    ['namen.sh', 'sh', ['tools/test/namen.sh']],
+  ]) {
+    try {
+      execFileSync(cmd, args, { cwd: ROOT, stdio: 'pipe' });
+      ok(label);
+    } catch (e) {
+      fail(`${label}: ${String(e.stdout || e.stderr || e.message).trim()}`);
+    }
+  }
+
+  // 3. Asset-bibliotheek manifest
+  const manifestPath = path.join(GAME_DIR, 'data', 'bibliotheek', 'manifest.json');
+  const manifest = readJson(manifestPath);
+  if (!manifest || !Array.isArray(manifest.assets)) {
+    fail('manifest.json ontbreekt of ongeldig');
+  } else {
+    let miss = 0;
+    for (const a of manifest.assets) {
+      const p = path.join(ROOT, a.pad);
+      if (!fs.existsSync(p) || fs.statSync(p).size !== a.grootte) {
+        fail(`Asset ontbreekt of grootte wijkt af: ${a.pad}`);
+        miss++;
+      }
+    }
+    if (!miss) ok(`Asset-bibliotheek intact (${manifest.assets.length} bestanden)`);
+  }
+
+  // 4. Steden-checks
+  for (const c of listCities()) {
+    try {
+      execFileSync('python3', ['tools/maak_stad.py', 'check', c.id], { cwd: ROOT, stdio: 'pipe' });
+      ok(`Stad ${c.id}`);
+    } catch (e) {
+      fail(`Stad ${c.id}: ${String(e.stdout || e.stderr || e.message).trim()}`);
+    }
+  }
+
+  // 5. Externe spelmodi JSON-validatie
+  const modiDir = path.join(GAME_DIR, 'data', 'modi');
+  if (fs.existsSync(modiDir)) {
+    const files = fs.readdirSync(modiDir).filter(f => f.endsWith('.json') && !f.startsWith('._'));
+    let mFout = 0;
+    for (const f of files) {
+      const m = readJson(path.join(modiDir, f));
+      if (!m || !m.id || !m.naam || !m.desc || !m.type) {
+        fail(`Ongeldige spelmodus-JSON: ${f}`);
+        mFout++;
+      }
+    }
+    if (!mFout) ok(`Spelmodus-pakketten geldig (${files.length})`);
+  } else {
+    ok('Geen game/data/modi/ map (optioneel)');
+  }
+
+  if (fouten) {
+    console.error(`\nDoctor vond ${fouten} fout(en).`);
+    process.exit(1);
+  }
+  console.log('\nAlle doctor-checks geslaagd.');
+}
+
 const args = process.argv.slice(2);
 const cmd = args[0] || 'status';
 const stadFlag = getArgFlag(args, '--stad');
 
 try {
   if (cmd === 'status') cmdStatus();
+  else if (cmd === 'doctor') cmdDoctor();
   else if (cmd === 'pack') cmdPack(args[1] || stadFlag);
   else if (cmd === 'browser') cmdBrowser(stadFlag);
   else if (cmd === 'mac' || cmd === 'win') cmdDesktop(cmd);
@@ -158,7 +239,7 @@ try {
   else if (cmd === 'switch') cmdSwitch(stadFlag);
   else {
     console.error(`Onbekend commando: ${cmd}`);
-    console.error('Gebruik: status | pack <stad> | browser [--stad <id>] | mac | win | android | switch [--stad <id>]');
+    console.error('Gebruik: status | doctor | pack <stad> | browser [--stad <id>] | mac | win | android | switch [--stad <id>]');
     process.exit(1);
   }
 } catch (err) {

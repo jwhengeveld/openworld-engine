@@ -1,5 +1,5 @@
 // Alles op het scherm: straatnaambord, kaart, opdrachten, menu.
-import { uitlegToets } from '../engine/kern/toetsen.js'; import { toetsenMenu } from './toetsenmenu.js'; import { STAD, STAD_ID, wijkvak } from '../engine/kern/stad.js'; import { ENGINE_INFO, laadEngineInfo, checkEngineUpdate, checkCityUpdate, installCityPack, listAvailableCities } from '../engine/kern/updates.js'; import { ui } from '../engine/kern/melding.js'; import { KLUS, EGGS } from './klus.js'; import { Vector3 } from 'three'; import { G, GEB, rand, KN, KM, kaart, tegelOp, muren, taak, ground, cls, clamp, lerp } from '../engine/kern/core.js'; import { pl, place, nearThing, toggleDrone, leave, HANDLING_PRESETS, handling, setHandling, applyHandlingPreset } from '../engine/speler/player.js'; import { net, nearSegs, streetAt } from '../engine/wereld/net.js'; import { S, reset, fmt } from '../engine/kern/voortgang.js'; import { PLACES, game, goTo, setWay, startJob, startRace, stopJob } from './game.js'; import { moving, bubbles } from '../engine/leven/actors.js'; import { trams, tramHud, NR } from '../engine/ov/tram.js'; import { input } from '../engine/kern/input.js'; import { setVol, sfx } from '../engine/geluid/audio.js'; import { W, setWeather, season } from '../engine/beeld/sky.js'; import { live, liveTekst, weerTekst } from '../engine/kern/live.js'; import { shops } from '../engine/wereld/shops.js'; import { WK } from '../engine/bouw/logo.js'; import { politieAutos, wegblokkades, politieHud, heli, heatUp, resetPolitie, zoek as gezocht, zoektNog } from './politie/politie.js'; import { streetRaces, activeRace, startStreetRace, stopStreetRace } from './race/race.js'; import { sloopStats } from '../engine/effect/sloop.js'; import { spuitPlek, activeTaxi, startTaxi, startVuurwerk, volgendeLook } from './stadextra.js'; import { MISSIES, triggerMissie, stopMissie, activeMissie } from './missies.js'; 
+import { uitlegToets } from '../engine/kern/toetsen.js'; import { toetsenMenu } from './toetsenmenu.js'; import { STAD, STAD_ID, wijkvak } from '../engine/kern/stad.js'; import { ENGINE_INFO, laadEngineInfo, checkEngineUpdate, checkCityUpdate, applyEngineUpdate, installCityPack, listAvailableCities } from '../engine/kern/updates.js'; import { installeerModusPakket } from '../engine/kern/modi.js'; import { ui } from '../engine/kern/melding.js'; import { KLUS, EGGS } from './klus.js'; import { Vector3 } from 'three'; import { G, GEB, rand, KN, KM, kaart, tegelOp, muren, taak, ground, cls, clamp, lerp } from '../engine/kern/core.js'; import { pl, place, nearThing, toggleDrone, leave, HANDLING_PRESETS, handling, setHandling, applyHandlingPreset } from '../engine/speler/player.js'; import { net, nearSegs, streetAt } from '../engine/wereld/net.js'; import { S, reset, fmt } from '../engine/kern/voortgang.js'; import { PLACES, game, goTo, setWay, startJob, startRace, stopJob } from './game.js'; import { moving, bubbles } from '../engine/leven/actors.js'; import { trams, tramHud, NR } from '../engine/ov/tram.js'; import { input } from '../engine/kern/input.js'; import { setVol, sfx } from '../engine/geluid/audio.js'; import { W, setWeather, season } from '../engine/beeld/sky.js'; import { live, liveTekst, weerTekst } from '../engine/kern/live.js'; import { shops } from '../engine/wereld/shops.js'; import { WK } from '../engine/bouw/logo.js'; import { politieAutos, wegblokkades, politieHud, heli, heatUp, resetPolitie, zoek as gezocht, zoektNog } from './politie/politie.js'; import { streetRaces, activeRace, startStreetRace, stopStreetRace } from './race/race.js'; import { sloopStats } from '../engine/effect/sloop.js'; import { spuitPlek, activeTaxi, startTaxi, startVuurwerk, volgendeLook } from './stadextra.js'; import { MISSIES, triggerMissie, stopMissie, activeMissie } from './missies.js'; 
 import { tempo, ovBalk, vlucht, keuzeLijst } from '../engine/scherm/hud.js'; import { spelTegel } from '../engine/scherm/start.js'; const $ = i => document.getElementById(i), el = (t, p = {}, ...c) => { const e = Object.assign(document.createElement(t), p); e.append(...c); return e; }; let ct, map, open = false;
 const show = (e, v) => { if (e.hidden === v) e.hidden = !v; }, set = (e, t) => { if (e._t !== t) { e._t = t; e.textContent = t; } };
 Object.defineProperties(ui, Object.getOwnPropertyDescriptors({
@@ -265,10 +265,47 @@ export function initUI(onQ, W0) { tikGeluid(); halten = W0?.haltes || []; const 
     if (sk) sk.hidden = cities.length < 2;
   };
   populateCities();
-  const uVer = $('upd-ver'), uMsg = $('upd-msg'), uEng = $('upd-engine'), uStad = $('upd-stad'), uUrl = $('upd-pack-url'), uBtn = $('upd-pack-btn');
+  const uVer = $('upd-ver'), uMsg = $('upd-msg'), uEng = $('upd-engine'), uStad = $('upd-stad'), uApply = $('upd-apply'), uUrl = $('upd-pack-url'), uBtn = $('upd-pack-btn'), uMUrl = $('upd-mode-url'), uMBtn = $('upd-mode-btn');
   laadEngineInfo().then(info => { if (uVer) uVer.textContent = `${info.naam || 'Open City Engine'} v${info.versie} · Stad: ${STAD.naam} v${STAD.versie || '1.0.0'}`; });
-  if (uEng) uEng.onclick = async () => { uEng.disabled = true; const r = await checkEngineUpdate(); if (uMsg) uMsg.textContent = r.bericht; ui.toast(r.bericht); uEng.disabled = false; };
-  if (uStad) uStad.onclick = async () => { uStad.disabled = true; const r = await checkCityUpdate(STAD); if (uMsg) uMsg.textContent = r.bericht; ui.toast(r.bericht); uStad.disabled = false; };
+  const toonApply = (label, fn) => {
+    if (!uApply) return;
+    uApply.textContent = label;
+    uApply.hidden = false;
+    uApply.onclick = fn;
+  };
+  if (uEng) uEng.onclick = async () => {
+    uEng.disabled = true;
+    const r = await checkEngineUpdate();
+    if (uMsg) uMsg.textContent = r.bericht;
+    ui.toast(r.bericht);
+    if (r.updateBeschikbaar) {
+      toonApply(`Engine bijwerken (v${r.nieuw})`, async () => {
+        uApply.disabled = true;
+        if (uMsg) uMsg.textContent = 'Engine bijwerken…';
+        await applyEngineUpdate();
+      });
+    } else if (uApply) uApply.hidden = true;
+    uEng.disabled = false;
+  };
+  if (uStad) uStad.onclick = async () => {
+    uStad.disabled = true;
+    const r = await checkCityUpdate(STAD);
+    if (uMsg) uMsg.textContent = r.bericht;
+    ui.toast(r.bericht);
+    if (r.updateBeschikbaar && r.url) {
+      toonApply(`Stad bijwerken (v${r.nieuw})`, async () => {
+        uApply.disabled = true;
+        try {
+          await installCityPack(r.url, (a, b, f) => { if (uMsg) uMsg.textContent = `Bijwerken (${a}/${b}): ${f}`; });
+          location.reload();
+        } catch (err) {
+          if (uMsg) uMsg.textContent = `Mislukt: ${err?.message || err}`;
+          uApply.disabled = false;
+        }
+      });
+    } else if (uApply) uApply.hidden = true;
+    uStad.disabled = false;
+  };
   if (uBtn && uUrl) {
     uUrl.onkeydown = e => e.stopPropagation();
     uBtn.onclick = async () => {
@@ -282,6 +319,21 @@ export function initUI(onQ, W0) { tikGeluid(); halten = W0?.haltes || []; const 
       } catch (err) {
         if (uMsg) uMsg.textContent = `Mislukt: ${err?.message || err}`;
       } finally { uBtn.disabled = false; }
+    };
+  }
+  if (uMBtn && uMUrl) {
+    uMUrl.onkeydown = e => e.stopPropagation();
+    uMBtn.onclick = async () => {
+      const url = uMUrl.value.trim(); if (!url) return;
+      uMBtn.disabled = true; if (uMsg) uMsg.textContent = 'Spelmodus ophalen…';
+      try {
+        const res = await installeerModusPakket(url);
+        G.verversModi?.();
+        if (uMsg) uMsg.textContent = `Spelmodus "${res.def.naam}" toegevoegd!`;
+        ui.toast(`Nieuwe spelmodus: ${res.def.naam}`);
+      } catch (err) {
+        if (uMsg) uMsg.textContent = `Mislukt: ${err?.message || err}`;
+      } finally { uMBtn.disabled = false; }
     };
   }
   $('s-hour').oninput = e => { G.eigenTijd(); G.hour = +e.target.value % 24; hourOut(); nuUit(); }; let rs = 0; $('s-reset').onclick = e => { if (!rs) { rs = 1; e.target.textContent = 'Zeker weten? Klik nog eens'; setTimeout(() => { rs = 0; e.target.textContent = 'Voortgang wissen'; }, 4000); return; } reset(); ui.money(0); lists(); e.target.textContent = 'Gewist'; };

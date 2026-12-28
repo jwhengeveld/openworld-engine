@@ -1,6 +1,6 @@
 // Onafhankelijke update- en stadspakketbeheerder:
 // Engine (game/engine/versie.json) en steden (steden/<id>/pack.json of stad.json) worden los van elkaar gecontroleerd en bijgewerkt.
-import { setEngineCacheVersion, cacheClearCity, cityPackPut, cityPackMetaPut, cityPackList, cityPackDelete } from './cache.js';
+import { setEngineCacheVersion, cacheClearCity, cacheClearEngine, cityPackPut, cityPackMetaPut, cityPackList, cityPackDelete } from './cache.js';
 
 export const ENGINE_INFO = {
   engine: 'open-city-engine',
@@ -37,6 +37,31 @@ export function vergelijkVersie(a, b) {
     if (d !== 0) return d > 0 ? 1 : -1;
   }
   return 0;
+}
+
+async function verifySha256(bytes, expectedHex) {
+  if (!expectedHex || typeof expectedHex !== 'string') return true;
+  if (!globalThis.crypto?.subtle?.digest) return true;
+  const hash = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  const got = [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join('');
+  if (got.toLowerCase() !== expectedHex.trim().toLowerCase()) {
+    throw new Error(`SHA-256 komt niet overeen (verwacht ${expectedHex.slice(0, 8)}…, kreeg ${got.slice(0, 8)}…)`);
+  }
+  return true;
+}
+
+/** Pas een engine-update toe: op Desktop via electron-updater, in de browser door de engine-cache te legen en te herladen. */
+export async function applyEngineUpdate() {
+  if (typeof window !== 'undefined' && window.NG_DESKTOP?.installUpdate) {
+    return window.NG_DESKTOP.installUpdate();
+  }
+  await cacheClearEngine();
+  if (typeof location !== 'undefined') {
+    const u = new URL(location.href);
+    u.searchParams.set('_u', String(Date.now()));
+    location.replace(u.toString());
+  }
+  return { ok: true };
 }
 
 /** Controleer of er een nieuwere engine-versie beschikbaar is (los van de stad). */
@@ -120,6 +145,9 @@ export async function installCityPack(manifestUrl, onProgress) {
       continue;
     }
     const buf = new Uint8Array(await fRes.arrayBuffer());
+    if (item && typeof item === 'object' && item.sha256) {
+      await verifySha256(buf, item.sha256);
+    }
     await cityPackPut(id, pad, buf);
     gedaan++;
     onProgress?.(gedaan, bestanden.length, pad);

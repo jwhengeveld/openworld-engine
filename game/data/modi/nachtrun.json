@@ -1,0 +1,14 @@
+{
+  "id": "nachtrun",
+  "naam": "Nachtrun",
+  "desc": "Rijd bij nacht zo snel mogelijk langs 6 neon-checkpoints door de stad. Werkt in elke stad.",
+  "versie": "1.0.0",
+  "type": "checkpoint",
+  "icoon": "race",
+  "uur": 22.8,
+  "weer": "helder",
+  "auto": "mustang",
+  "aantal": 6,
+  "tijdLimiet": 150,
+  "beloning": 350
+}

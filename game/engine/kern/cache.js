@@ -2,7 +2,7 @@
 // Gescheiden namespaces voor 'engine:*' en 'city:<id>@<versie>:*', zodat de engine en stadspakketten
 // volledig los van elkaar geüpdatet en geleegd kunnen worden (geïnspireerd op Dexie.js).
 const DB_NAME = 'opencity-cache';
-const DB_VER = 2;
+const DB_VER = 3;
 let engineVer = '2.0.0';
 let dbP = null;
 
@@ -20,6 +20,7 @@ function openDb() {
         if (!db.objectStoreNames.contains('ghosts')) db.createObjectStore('ghosts', { keyPath: 'id' });
         if (!db.objectStoreNames.contains('citypacks')) db.createObjectStore('citypacks', { keyPath: 'k' });
         if (!db.objectStoreNames.contains('citymeta')) db.createObjectStore('citymeta', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('modepacks')) db.createObjectStore('modepacks', { keyPath: 'id' });
       };
       req.onsuccess = () => res(req.result);
       req.onerror = () => res(null);
@@ -238,6 +239,67 @@ export async function ghostList() {
       req.onerror = () => res([]);
     } catch {
       res([]);
+    }
+  });
+}
+
+// ---- Los geïnstalleerde spelmodus-pakketten (Browser & Android)
+export async function modePackPut(meta) {
+  const db = await openDb();
+  if (!db || !meta?.id) return false;
+  return new Promise(res => {
+    try {
+      const tx = db.transaction('modepacks', 'readwrite');
+      tx.objectStore('modepacks').put({ ...meta, t: Date.now() });
+      tx.oncomplete = () => res(true);
+      tx.onerror = () => res(false);
+    } catch {
+      res(false);
+    }
+  });
+}
+
+export async function modePackGet(id) {
+  const db = await openDb();
+  if (!db) return null;
+  return new Promise(res => {
+    try {
+      const tx = db.transaction('modepacks', 'readonly');
+      const req = tx.objectStore('modepacks').get(id);
+      req.onsuccess = () => res(req.result || null);
+      req.onerror = () => res(null);
+    } catch {
+      res(null);
+    }
+  });
+}
+
+export async function modePackList() {
+  const db = await openDb();
+  if (!db) return [];
+  return new Promise(res => {
+    try {
+      const tx = db.transaction('modepacks', 'readonly');
+      const req = tx.objectStore('modepacks').getAll();
+      req.onsuccess = () => res(req.result || []);
+      req.onerror = () => res([]);
+    } catch {
+      res([]);
+    }
+  });
+}
+
+export async function modePackDelete(id) {
+  const db = await openDb();
+  if (!db) return false;
+  return new Promise(res => {
+    try {
+      const tx = db.transaction('modepacks', 'readwrite');
+      tx.objectStore('modepacks').delete(id);
+      tx.oncomplete = () => res(true);
+      tx.onerror = () => res(false);
+    } catch {
+      res(false);
     }
   });
 }

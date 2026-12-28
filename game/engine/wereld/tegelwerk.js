@@ -1,5 +1,8 @@
-// Hulpdraad: haalt tegels op, pakt ze uit en bouwt de geveldetails, zodat het beeld niet hapert.
-import { uitpak, tegelUit, verUit, buffers } from './tegel.js'; import { cel, verdeel } from './gevel.js'; import { cacheGet, cachePut } from '../kern/cache.js';
+// Hulpdraad: haalt tegels op (eerst IndexedDB citypacks, dan cache, dan netwerk), pakt ze uit en bouwt de geveldetails.
+import { uitpak, tegelUit, verUit, buffers } from './tegel.js'; import { cel, verdeel } from './gevel.js'; import { cacheGet, cachePut, cityPackGet } from '../kern/cache.js';
+let meta = {};
+try { meta = JSON.parse(globalThis.name || '{}'); } catch {}
+globalThis.STAD = { id: meta.id || 'nieuwegein', versie: meta.versie || '1.0.0', gaten: meta.gaten || {} };
 const BEW = new Map(); // wat de geveldetails per tegel nodig hebben, blijft hier
 onmessage = async e => {
   const { id, url, soort, k, c, s } = e.data;
@@ -7,7 +10,10 @@ onmessage = async e => {
     if (soort === 'weg') { BEW.delete(k); return; }
     if (soort === 'cel') { const v = cel(BEW.get(k), c, s); postMessage({ id, v }, v ? [v.p.buffer, v.n.buffer, v.c.buffer, v.r.buffer, v.ix.buffer] : []); return; }
     const ck = new URL(url).pathname.replace(/^.*?\/steden\//, 'steden/');
-    let raw = await cacheGet(ck), cached = 1;
+    const stadId = globalThis.STAD.id;
+    const rel = ck.replace(/^steden\/[^/]+\//, '');
+    let raw = await cityPackGet(stadId, rel), cached = 1;
+    if (!raw) raw = await cacheGet(ck);
     if (!raw) { cached = 0; const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); raw = new Uint8Array(await r.arrayBuffer()); cachePut(ck, raw); }
     const b = await uitpak(raw);
     if (soort === 'ver') { const v = verUit(b); if (cached) v.cached = 1; postMessage({ id, v }, [v.v.buffer, v.ix.buffer]); return; }
