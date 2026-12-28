@@ -4,7 +4,7 @@ import * as T from 'three';
 import { dienstKleding } from './game.js'; import { STAD, sleutel, leesOud } from '../engine/kern/stad.js'; import { G, ground } from '../engine/kern/core.js';
 import { alleExtraModi, vindExtraModus, laadGeinstalleerdeModi, zetModiVervers } from '../engine/kern/modi.js';
 import { addMoney } from '../engine/kern/voortgang.js';
-import { START, pl, applyHandlingPreset, enterCar, leave } from '../engine/speler/player.js'; import { cars, makeCar } from '../engine/leven/actors.js'; import { setWeather } from '../engine/beeld/sky.js'; import { zetLive } from '../engine/kern/live.js';
+import { START, pl, applyHandlingPreset, enterCar, leave } from '../engine/speler/player.js'; import { cars, makeCar } from '../engine/leven/actors.js'; import { setWeather, setSeason, season, W } from '../engine/beeld/sky.js'; import { zetLive, live } from '../engine/kern/live.js';
 import { nearest, CARS, streetAt, startWeg } from '../engine/wereld/net.js';
 import { resetPolitie, setPolitieEnabled } from './actie/politie.js';
 import { poortOpen, vraagPoort } from '../engine/scherm/poort.js';
@@ -199,7 +199,7 @@ export function verversModi() {
 }
 
 const $ = id => document.getElementById(id);
-let chosen = 'vrij', active = 'vrij', lastHudT = 0;
+let chosen = 'vrij', active = 'vrij', lastHudT = 0; /** tijd, weer en seizoen van het rondlopen: een spel met eigen nacht of mist laat dat niet achter voor het volgende */ let thuis = null;
 // staat bewust niet in GAME_MODES: gaat alleen open met de code, en na opnieuw laden weer dicht
 const GEHEIM = SPELLEN.find(s => s.geheim), HASH = 2900048465;
 let open = false;
@@ -240,7 +240,7 @@ export function buildModes(scene) {
   G.ovPrompt = () => { for (const s of SPELLEN) { const t = s.prompt?.(); if (t) return t; } return null; };
   G.modeMarkers = modeMarkers;
   G.switchMode = id => applyMode(id);
-  G.spelHulp = m => nu()?.hulp?.(m) || null;
+  G.spelHulp = m => nu()?.hulp?.(m) || null; /** het spel mag de claxontoets zelf afhandelen (sirene van de brandweer) */ G.spelToetsH = () => !!nu()?.toetsH?.(); /** hulpdienst in functie: een auto meenemen is vorderen, geen diefstal */ G.dienstWagen = () => ['politie', 'brandweer', 'ambulance'].includes(G.gameMode); /** heeft de wagen waar de speler in zit een sirene van het spel zelf? */ G.spelSirene = () => !!nu()?.sirene?.();
   G.dienstFase = () => nu()?.fase?.() || '';
   /** van het ene spel door naar het andere zonder de wereld opnieuw klaar te zetten (samen rijden wordt samen karten) */
   G.naarSpel = (id, opt) => { const s = SPEL[id]; if (!s) return; active = id; G.gameMode = id; document.body.dataset.mode = id; setPolitieEnabled(false, false); s.start(opt); renderModeHud(); };
@@ -259,13 +259,15 @@ function stopAlles() { for (const k of EERST) SPEL[k]?.stop?.(); if (pl.mode !==
 export function applyMode(id = chosen) {
   if (!bestaat(id)) id = 'vrij';
   if (id === VOLWASSEN && !poortOpen()) return void vraagPoort(() => applyMode(id));
-  chosen = active = id;
+  const was = active; chosen = active = id;
   onthoud(id);
   G.gameMode = id; if (id !== 'vrij') { const c = $('card'); if (c) c.hidden = true; }
   document.body.dataset.mode = id; zetStijl(id); keuzes(false); G.kijkBij?.(id);
   if (id !== 'vrij') view.intro = 0;
 
   stopAlles();
+  if (was === 'vrij') { if (id !== 'vrij') thuis = { uur: G.hour, weer: W.name, sz: season.name, live: live.aan }; }
+  else if (thuis) { if (id === 'vrij' && thuis.live) zetLive(true); else { zetLive(false); G.hour = thuis.uur; setWeather(thuis.weer, true); setSeason(thuis.sz, true); } if (id === 'vrij') thuis = null; }
   jsonRunner.stop();
   const prevExt = G._actieveExtModus;
   if (prevExt?.stop) { try { prevExt.stop(); } catch {} }
@@ -364,7 +366,8 @@ export function updateModes(dt, cam, wantFire = false) {
 function standNu() { const s = nu(); if (s) return s.stand?.() ?? null; if (G._actieveExtModus) return G._actieveExtModus.hud?.() || jsonRunner.hud(); return null; }
 function renderModeHud() { toonStand(standNu()); }
 /** de keuzes bij dit spel: voor de la (toets I) en het menu */
-G.keuzes = () => { const s = nu(); if (s) return s.keuzes?.() || []; if (G._actieveExtModus) return [{ kop: G._actieveExtModus.naam, opties: [{ t: 'Opnieuw beginnen', f: () => applyMode(active) }] }]; return []; };
+/** in elke auto kun je jezelf terug op de weg zetten, ook zonder toetsenbord */ const metAuto = L => G.pl?.mode === 'car' && G.rechtzetten && !L.some(g => g.opties?.some(o => o.t === 'Auto rechtzetten')) ? [...L, { kop: 'Auto', opties: [{ t: 'Auto rechtzetten', f: () => G.rechtzetten() }] }] : L;
+G.keuzes = () => { const s = nu(); if (s) return metAuto(s.keuzes?.() || []); if (G._actieveExtModus) return [{ kop: G._actieveExtModus.naam, opties: [{ t: 'Opnieuw beginnen', f: () => applyMode(active) }] }]; return []; };
 /** toets X: alleen als het spel er iets mee doet (bij de politie een spijkermat) */
 export function modeToetsX() { return !!nu()?.toetsX?.(); }
 

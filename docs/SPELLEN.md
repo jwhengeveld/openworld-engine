@@ -36,6 +36,8 @@ export default {
   muziek(ster) {},       // { naam, lagen: [basis, spanning, climax], tempo }
   hulp(m) {},            // toetsenhulp rechts: [['Nitro', 'Shift'], ...] of null voor de gewone
   actieE() {}, actieF() {}, toetsX() {}, // true als het spel de toets gebruikt
+  toetsH() {},           // de claxontoets (ook de aanraakknop); true als het spel hem zelf afhandelt, zoals de sirene van de brandweer
+  sirene() {},           // true als de wagen waar de speler in zit een sirene van het spel heeft: de aanraakknop heet dan Sirene
   prompt() {},           // tekst onderin als er iets te doen is
   neer(reden) {},        // de speler is uitgeschakeld
   fase() {},             // vrije tekst voor wie wil weten in welk deel je zit

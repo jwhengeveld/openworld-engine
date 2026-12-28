@@ -67,10 +67,11 @@ let mt = 0, st = 0, fr = 0, zoomS = 1.6; export function updateUI(dt, cam) {
   if (tnit) set(tnit, (pl.mode === 'car' || pl.mode === 'plane') ? 'Nitro' : (pl.swim || pl.mode === 'bike') ? 'Sneller' : 'Ren');
   if (tfr) {
     const gm = G.gameMode;
-    const showF = !!(G.combatEnabled || gm === 'gta' || gm === 'zombie' || gm === 'sloop' || gm === 'kart' || gm === 'brandweer' || gm === 'politie');
+    const eigen = gm === 'kart' || gm === 'brandweer' || gm === 'politie', showF = eigen || !!(G.combatEnabled || gm === 'gta' || gm === 'zombie') && !veh; /* schieten kan niet vanuit een voertuig */
     show(tfr, showF);
-    if (showF) set(tfr, gm === 'kart' ? 'Item' : gm === 'brandweer' ? 'Water' : gm === 'politie' ? 'Taser' : 'Vuur');
-  } }
+    if (showF) set(tfr, gm === 'kart' ? 'Item' : gm === 'brandweer' ? 'Water' : gm === 'politie' ? 'Stroomstoot' : 'Vuur');
+  }
+  const th = $('t-horn'); if (th) set(th, pl.mode === 'car' ? (G.spelSirene?.() || pl.car?.bel === 9 || pl.car?.kit === 'balk' ? 'Sirene' : 'Claxon') : pl.mode === 'bike' || pl.mode === 'tram' ? 'Bel' : pl.mode === 'walk' ? 'Groet' : 'Claxon'); }
 let UT = 0; /** uitslag van een dienst met tram of bus; de beste score per lijn blijft bewaard */
 G.uitslag = (id, titel, u, opnieuw) => { const e = $('uitslag'); if (!e) return; let B = {}; try { B = JSON.parse(localStorage.getItem('ng-diensten') || '{}'); } catch {} const oud = B[id] || 0; if (u.score > oud) { B[id] = u.score; try { localStorage.setItem('ng-diensten', JSON.stringify(B)); } catch {} } e.innerHTML = `<h3></h3><p>${u.score > oud ? oud ? `Nieuw record, dat was ${oud}` : 'Je eerste score op deze lijn' : `Je record is ${oud}`}</p><strong>${u.score}</strong><dl><dt>Op tijd</dt><dd>${u.optijd[0]} van ${u.optijd[1]}</dd><dt>Haltes bediend</dt><dd>${u.haltes[0]} van ${u.haltes[1]}</dd><dt>Soepel gereden</dt><dd>${u.zacht}%</dd><dt>Aan de snelheid gehouden</dt><dd>${u.snel}%</dd></dl><div></div>`; e.querySelector('h3').textContent = titel; const k = (t, f) => { const b = el('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { e.hidden = true; f?.(); }; e.lastElementChild.append(b); }; G.losMuis?.(); if (opnieuw) k('Nog een keer', opnieuw); k('Doorrijden'); e.hidden = false; clearTimeout(UT); UT = setTimeout(() => { e.hidden = true; }, 20000); (u.score > oud ? sfx.win : sfx.ok)?.(); };
 function rit() { const h = tramHud() || G.busHud?.(), b = document.body.classList; b.toggle('rijdt', !!h); b.toggle('cabine', !!G.cabZicht?.()); b.toggle('binnen', !!(G.busBinnen || G.tramBinnen)); ovBalk(h); }
