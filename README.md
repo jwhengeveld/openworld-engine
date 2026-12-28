@@ -112,7 +112,7 @@ De eigen code van de engine, de spellen en de hulpmiddelen valt onder de [MIT-li
 - `game/engine/ov/cabine.js`, `railklank.js` en `rijmodel.js`: bewerkt naar [ratikka](https://github.com/emiliarepo/ratikka) van Emilia, gebruikt met instemming van de maker. De rechten blijven bij haar;
 - meegeleverde bibliotheken in `game/vendor/`: elk onder zijn eigen licentie.
 
-Wat waar vandaan komt staat hieronder en, met de licentieteksten, in [game/licenties.txt](game/licenties.txt). Neem je de stad Nieuwegein over, dan neem je ook die bronvermeldingen over.
+Dezelfde uitzonderingen staan in het Engels in [NOTICE](NOTICE). Wat waar vandaan komt staat hieronder en, met de licentieteksten, in [game/licenties.txt](game/licenties.txt). Neem je de stad Nieuwegein over, dan neem je ook die bronvermeldingen over.
 
 ## Bronnen en licenties
 
