@@ -2,6 +2,8 @@
 // Universele multi-platform compiler voor de Openworld Engine (5 targets + losse stadspakketten).
 // Gebruik:
 //   node tools/compileer.mjs status
+//   node tools/compileer.mjs doctor
+//   node tools/compileer.mjs test [stad] [--gl] [--tablet] [--alle] [--beeld <map>] [--json]   (statische controles en de rooktest)
 //   node tools/compileer.mjs pack <stad>
 //   node tools/compileer.mjs browser [--stad <id>]
 //   node tools/compileer.mjs mac
@@ -145,6 +147,39 @@ function cmdSwitch(stadId) {
   run('make', [], path.join(ROOT, 'switch'));
 }
 
+/** [naam, foutmelding of niets] per controle zonder browser; doctor en test delen deze lijst */
+function statischeChecks(extra = []) {
+  return [
+    ['lagen.py', 'python3', ['tools/test/lagen.py']],
+    ['imports.py', 'python3', ['tools/test/imports.py']],
+    ['namen.sh', 'sh', ['tools/test/namen.sh']],
+    ...extra,
+  ].map(([label, cmd, args]) => {
+    try {
+      execFileSync(cmd, args, { cwd: ROOT, stdio: 'pipe', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+      return [label, null];
+    } catch (e) {
+      return [label, String(e.stdout || e.stderr || e.message).trim()];
+    }
+  });
+}
+
+/** eerst de controles zonder browser, dan het spel echt starten (tools/test/rook.mjs) */
+function cmdTest(rest) {
+  const vlaggen = [...rest];
+  let stadId = vlaggen[0] && !vlaggen[0].startsWith('--') ? vlaggen.shift() : getArgFlag(vlaggen, '--stad');
+  if (vlaggen.includes('--stad')) vlaggen.splice(vlaggen.indexOf('--stad'), 2);
+  stadId ||= (listCities().find(c => c.standaard) || listCities()[0])?.id;
+  const json = vlaggen.includes('--json'); // dan blijft stdout voor de uitslag van de rooktest
+  let fouten = 0;
+  for (const [label, fout] of statischeChecks([[`stad ${stadId}`, 'python3', ['tools/maak_stad.py', 'check', stadId]]])) {
+    if (fout) { console.error(`  [FOUT] ${label}: ${fout}`); fouten++; } else (json ? console.error : console.log)(`  [OK] ${label}`);
+  }
+  const r = spawnSync(process.execPath, [path.join(__dirname, 'test', 'rook.mjs'), stadId, ...vlaggen], { cwd: process.cwd(), stdio: 'inherit' });
+  if (fouten) console.error(`\n${fouten} statische controle(s) mislukt.`);
+  process.exitCode = r.status || (fouten || r.signal ? 1 : 0);
+}
+
 function cmdDoctor() {
   let fouten = 0;
   const ok = msg => console.log(`  [OK] ${msg}`);
@@ -161,18 +196,7 @@ function cmdDoctor() {
   }
 
   // 2. Architectuur & statische checks
-  for (const [label, cmd, args] of [
-    ['lagen.py', 'python3', ['tools/test/lagen.py']],
-    ['imports.py', 'python3', ['tools/test/imports.py']],
-    ['namen.sh', 'sh', ['tools/test/namen.sh']],
-  ]) {
-    try {
-      execFileSync(cmd, args, { cwd: ROOT, stdio: 'pipe' });
-      ok(label);
-    } catch (e) {
-      fail(`${label}: ${String(e.stdout || e.stderr || e.message).trim()}`);
-    }
-  }
+  for (const [label, fout] of statischeChecks()) if (fout) fail(`${label}: ${fout}`); else ok(label);
 
   // 3. Asset-bibliotheek manifest
   const manifestPath = path.join(GAME_DIR, 'data', 'bibliotheek', 'manifest.json');
@@ -232,6 +256,7 @@ const stadFlag = getArgFlag(args, '--stad');
 try {
   if (cmd === 'status') cmdStatus();
   else if (cmd === 'doctor') cmdDoctor();
+  else if (cmd === 'test') cmdTest(args.slice(1));
   else if (cmd === 'pack') cmdPack(args[1] || stadFlag);
   else if (cmd === 'browser') cmdBrowser(stadFlag);
   else if (cmd === 'mac' || cmd === 'win') cmdDesktop(cmd);
@@ -239,7 +264,7 @@ try {
   else if (cmd === 'switch') cmdSwitch(stadFlag);
   else {
     console.error(`Onbekend commando: ${cmd}`);
-    console.error('Gebruik: status | doctor | pack <stad> | browser [--stad <id>] | mac | win | android | switch [--stad <id>]');
+    console.error('Gebruik: status | doctor | test [stad] | pack <stad> | browser [--stad <id>] | mac | win | android | switch [--stad <id>]');
     process.exit(1);
   }
 } catch (err) {
