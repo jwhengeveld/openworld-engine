@@ -6,7 +6,10 @@ import { buildSplitScreen, setSplitPlayers, stopSplitScreen, updateSplitScreen, 
 export default {
   id: 'split', css: true, naam: 'Samen op één scherm', desc: 'Tikkertje met auto’s voor twee, drie of vier spelers, op één toetsenbord of met controllers. Tik een ander en die is hem. Wie het kortst hem was, wint.',
   bouw: buildSplitScreen,
-  start() { zetLive(false); G.hour = 14.5; setWeather('helder', true); applyHandlingPreset('supercar'); tik.duur ||= 120; const q = startWeg(); setSplitPlayers(2, { x: q.x, z: q.z, h: q.h }); ui.toast('Tikkertje: rijd tegen een ander aan en die is hem. Wie het kortst hem was, wint', 'mode'); },
+  instellingen: [
+    { sleutel: 'spelers', naam: 'Met hoeveel?', std: 2, opties: [2, 3, 4].map(n => ({ w: n, t: `${n} spelers` })) },
+    { sleutel: 'duur', naam: 'Speeltijd', std: () => tik.duur || 120, opties: [1, 2, 3].map(m => ({ w: m * 60, t: `${m} min` })) }],
+  start(w = {}) { zetLive(false); G.hour = 14.5; setWeather('helder', true); applyHandlingPreset('supercar'); tik.duur = w.duur || tik.duur || 120; const q = startWeg(); setSplitPlayers(w.spelers || 2, { x: q.x, z: q.z, h: q.h }); ui.toast('Tikkertje: rijd tegen een ander aan en die is hem. ' + (document.querySelector('.touch') ? 'Nitro' : 'F of Enter') + ' geeft turbo', 'mode'); },
   stop: stopSplitScreen,
   stap(dt) { updateSplitScreen(dt); splitHudUpdate(); },
   keuzes: () => [{ kop: 'Spelers', opties: [2, 3, 4].map(n => ({ t: String(n), aan: splitState.count === n, f: () => setSplitPlayers(n, { x: pl.x, z: pl.z, h: pl.h }) })) }, { kop: 'Speeltijd', opties: [1, 2, 3].map(m => ({ t: `${m} min`, aan: tik.duur === m * 60, f: () => { tik.duur = m * 60; setSplitPlayers(splitState.count, { ...tik.veld, h: pl.h }); } })) }, { kop: 'Speelveld', opties: [{ t: 'Opnieuw beginnen', f: () => setSplitPlayers(splitState.count, { ...tik.veld, h: pl.h }) }, { t: 'Ergens anders', f: ergensAnders }] }, { kop: 'Samen karten', opties: [{ t: 'Naar de kartbaan', f: () => G.naarSpel('kart', { spelers: splitState.count }) }] }],

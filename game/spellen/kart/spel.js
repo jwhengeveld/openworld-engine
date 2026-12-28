@@ -4,6 +4,7 @@ import { buildKart, startKart, stopKart, kartMarkers, kartState, kartRonden, kar
 import { STAD } from '../../engine/kern/stad.js'; import { telwoord } from '../deel.js';
 
 export default {
+  eigenScherm: true, // heeft zelf een keuzescherm
   id: 'kart', heeft: 'kartbanen', geenBranden: true, naam: 'Karten', desc: `${telwoord(STAD.kartbanen?.length).replace(/^./, c => c.toUpperCase())} ${STAD.kartbanen?.length === 1 ? 'baan' : 'banen'} vol bochten om doorheen te driften, met voorwerpen om naar elkaar te gooien. Voor een tot vier spelers.`,
   bouw: buildKart, css: true, keuzes: kartKeuzes,
   /** opt.spelers: zo veel spelers rijden mee (vanuit Samen op één scherm) */

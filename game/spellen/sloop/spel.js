@@ -1,11 +1,17 @@
 // Slopen: twee minuten lang zo veel mogelijk omverrijden (derby.js; wat er omvalt en breekt regelt engine/effect/sloop.js).
 import { G } from '../../engine/kern/core.js'; import { pl } from '../../engine/speler/player.js'; import { setWeather } from '../../engine/beeld/sky.js'; import { zetLive } from '../../engine/kern/live.js';
 import { buildSloop, startSloopDerby, stopSloopDerby, updateSloopDerby, sloopDerby, switchSloopVehicle, sloopRank, sloopTip, sloopPunten, WAGENS } from './derby.js'; import { klok, LAAG, politieKeus } from '../deel.js'; import { autoHerstel } from '../stadextra.js';
+import { setPolitieEnabled } from '../actie/politie.js'; import { politie } from '../start/start.js';
+const hex = c => '#' + c.map(v => Math.round(Math.pow(v, 1 / 2.2) * 255).toString(16).padStart(2, '0')).join('');
 
 export default {
-  id: 'sloop', naam: 'Slopen', desc: 'Rijd in twee minuten zo veel mogelijk omver. Hoe sneller achter elkaar, hoe meer punten.', css: true,
+  id: 'sloop', naam: 'Slopen', desc: 'Ram in twee minuten de tegenstanders in de prak en rijd alles omver. Hoe sneller achter elkaar, hoe meer punten.', css: true,
   bouw: buildSloop,
-  start() { zetLive(false); G.hour = 16.5; setWeather('helder', true); startSloopDerby(); },
+  instellingen: [
+    { sleutel: 'wagen', naam: 'Wagen', std: () => sloopDerby.type, opties: () => Object.entries(WAGENS).map(([w, q]) => ({ w, t: q.naam, kleur: Array.isArray(q.col) ? hex(q.col) : undefined })) },
+    politie(() => G.set.politie === false ? 'uit' : 'aan')],
+  record: () => sloopDerby.best ? `Record: ${sloopDerby.best} punten` : '',
+  start(w = {}) { zetLive(false); G.hour = 16.5; setWeather('helder', true); if (w.politie) setPolitieEnabled(w.politie === 'aan'); if (w.wagen) sloopDerby.type = w.wagen; startSloopDerby(); },
   stop: stopSloopDerby,
   stap: dt => updateSloopDerby(dt),
   stand() {

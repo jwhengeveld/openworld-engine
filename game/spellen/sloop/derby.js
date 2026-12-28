@@ -1,4 +1,4 @@
-// Slopen: twee minuten lang zo veel mogelijk omverrijden; hoe sneller achter elkaar, hoe meer punten.
+// Slopen: twee minuten lang zo veel mogelijk omverrijden en de tegenstanders (rivalen.js) in de prak rammen; hoe sneller achter elkaar, hoe meer punten.
 // Punten komen alleen van wat de speler zelf raakt: elk ding telt één keer. Om de twintig seconden telt één soort dubbel.
 import { STAD, sleutel, leesOud } from '../../engine/kern/stad.js';
 import { G, ground, CLS } from '../../engine/kern/core.js';
@@ -12,6 +12,8 @@ import { sfx } from '../../engine/geluid/audio.js';
 import { speel } from '../../engine/geluid/klank.js';
 import { spawnDerbyVaten, clearDerbyVaten, vaten } from '../stadextra.js';
 import { ver } from '../deel.js';
+import { input } from '../../engine/kern/input.js';
+import { rivalen, zetRivalen, ruimRivalen, stapRivalen, stilRivalen } from './rivalen.js';
 
 const DUUR = 120, REEKS = 4.5;
 export const sloopDerby = {
@@ -37,8 +39,9 @@ const DING = {
   paaltje: [50, 'Paaltje', 'paaltjes', 'klein'], bord: [100, 'Verkeersbord', 'borden', 'bord'], naam: [100, 'Straatnaambord', 'borden', 'bord'],
   prullenbak: [100, 'Prullenbak', 'prullenbakken', 'klein'], lamp: [150, 'Lantaarnpaal', 'lantaarnpalen', 'lamp'], brandkraan: [200, 'Brandkraan', 'brandkranen', 'klein'],
   spul: [100, 'Spullen op straat', 'spullen', 'klein'], boom: [200, 'Boom', 'bomen', 'boom'], vat: [250, 'Olievat', 'olievaten', 'vat'], verkeerslicht: [300, 'Verkeerslicht', 'verkeerslichten', 'lamp'], auto: [300, 'Auto', 'auto’s', 'auto'],
+  ram: [200, 'Tegenstander geramd', 'tegenstanders', 'ram'], wrak: [2000, 'Uitgeschakeld', 'tegenstanders', 'wrak'],
 };
-const DUBBEL = ['lamp', 'bord', 'auto', 'boom', 'vat', 'paaltje'];
+const DUBBEL = ['lamp', 'bord', 'ram', 'boom', 'auto', 'vat', 'paaltje'];
 export const dubbelNu = () => DING[DUBBEL[(sloopDerby.ronde + Math.floor((DUUR - sloopDerby.timeLeft) / 20)) % DUBBEL.length]];
 
 let sloopCar = null, plus = null, plusT = 0, plusSom = 0, rijk = null, haak = false;
@@ -93,18 +96,20 @@ export function startSloopDerby() {
   haakIn();
   const d = sloopDerby;
   rijk ||= zoekRijk();
-  Object.assign(d, { active: true, loopt: false, timeLeft: DUUR, score: 0, combo: 1, comboT: 0, reeks: 1, autos: new Set(), n: {}, oud: d.best, vaart: 0, stil: 0, weg: 0, tel: 11, meld: 0 });
+  Object.assign(d, { klem: 0, active: true, loopt: false, timeLeft: DUUR, score: 0, combo: 1, comboT: 0, reeks: 1, autos: new Set(), n: {}, oud: d.best, vaart: 0, stil: 0, weg: 0, tel: 11, meld: 0 });
   const q = rijk[d.ronde++ % rijk.length];
   place(q.x, q.z, q.h);
   zetWagen(q.x, q.z, q.h);
   spawnDerbyVaten();
-  ui.toast('Rij zo veel mogelijk omver. Snel achter elkaar telt meer', 'sderby');
+  zetRivalen();
+  ui.toast('Ram de andere wagens en rij omver wat je kunt. Snel achter elkaar telt meer', 'sderby');
 }
 
 export function stopSloopDerby() {
   sluitUitslag();
   sloopDerby.active = false;
   clearDerbyVaten();
+  ruimRivalen();
   document.body.classList.remove('sloop-slot');
   if (plus) { plus.hidden = true; plusT = 0; }
   if (sloopCar) { if (pl.car === sloopCar) { sloopCar.driven = false; pl.car = null; pl.mode = 'walk'; pl.show = true; } cars.del(sloopCar); sloopCar = null; applyHandlingPreset('supercar'); }
@@ -160,11 +165,12 @@ function haakIn() {
 /** de dichtstbijzijnde plek waar nog wat te halen valt, gezien vanuit de rijrichting */
 function wijs() {
   let b = null, bd = 1e9;
+  for (const r of rivalen) if (!r.uit) { const d = Math.hypot(r.c.x - pl.x, r.c.z - pl.z); if (d < bd) { bd = d; b = r.c; } }
   for (const v of vaten) if (v.intact) { const d = Math.hypot(v.x - pl.x, v.z - pl.z); if (d < bd) { bd = d; b = v; } }
   for (const q of rijk || []) { const d = Math.hypot(q.x - pl.x, q.z - pl.z); if (d > 80 && d < bd) { bd = d; b = q; } }
   if (!b || bd < 25) return '';
   const a = Math.atan2(pl.z - b.z, b.x - pl.x) - pl.h, k = Math.atan2(Math.sin(a), Math.cos(a));
-  return `${b.mesh ? 'Vaten' : 'Veel te slopen'}: ${ver(bd)} ${Math.abs(k) < .6 ? 'vooruit' : Math.abs(k) > 2.4 ? 'achter je' : k > 0 ? 'naar links' : 'naar rechts'}`;
+  return `${b.sderby ? 'Tegenstander' : b.mesh ? 'Vaten' : 'Veel te slopen'}: ${ver(bd)} ${Math.abs(k) < .6 ? 'vooruit' : Math.abs(k) > 2.4 ? 'achter je' : k > 0 ? 'naar links' : 'naar rechts'}`;
 }
 
 /** de regel onder de stand: een tip als je even niets raakt, anders wat nu dubbel telt */
@@ -179,6 +185,7 @@ export function sloopPunten() {
   if (!sloopDerby.active) return [];
   const uit = [];
   for (const q of rijk || []) uit.push({ x: q.x, z: q.z, r: 7, c: '#ffd21f', s: '#0b2233', tx: '!' });
+  for (const r of rivalen) if (!r.uit) uit.push({ x: r.c.x, z: r.c.z, r: 6, c: '#2f7bff', s: '#fff' });
   for (const v of vaten) if (v.intact && !uit.some(u => Math.hypot(u.x - v.x, u.z - v.z) < 6)) uit.push({ x: v.x, z: v.z, r: 4.5, c: '#e0301e', s: '#fff' });
   return uit;
 }
@@ -195,6 +202,10 @@ export function updateSloopDerby(dt) {
   if (pl.mode !== 'car') {
     if ((d.weg += dt) > 1.5) { d.weg = 0; const q = nearest(pl.x, pl.z, CARS, 400) || startWeg(); place(q.x, q.z, q.h); zetWagen(q.x, q.z, q.h); ui.toast('Je wagen staat weer op de weg', 'sderby-weg'); }
   } else d.weg = 0;
+  // vastgereden tegen een gevel of hek: na een paar tellen vanzelf rechtzetten
+  d.klem = pl.mode === 'car' && v < 1.5 && (Math.abs(input.y) > .2 || pl.muur > .5) ? (d.klem || 0) + dt : 0;
+  if (d.klem > 2.5) { d.klem = 0; if (G.rechtzetten?.()) ui.toast('Je wagen staat weer recht', 'sderby-weg'); }
+  stapRivalen(dt, d.loopt, (soort, n) => { if (soort !== 'ram') { raak('wrak'); speel('kist', .6, { wis: 0 }); } else raak('ram', Math.round(Math.min(.8, n) * 100) * 10); });
   if (!d.loopt) return;
   const was = d.timeLeft;
   d.timeLeft = Math.max(0, d.timeLeft - dt);
@@ -212,6 +223,7 @@ export function updateSloopDerby(dt) {
 function einde() {
   const d = sloopDerby, n = k => d.n[k] || 0, record = d.score > d.oud && d.score > 0;
   d.active = false;
+  stilRivalen();
   document.body.classList.remove('sloop-slot');
   if (plus) { plus.hidden = true; plusT = 0; }
   if (record) sfx.record?.(); else sfx.win?.();
@@ -219,7 +231,7 @@ function einde() {
   const stand = record ? (d.oud ? `Je oude record was ${d.oud} punten.` : 'Dit is je eerste record.') : `Je record staat op ${d.best} punten.`;
   toonUitslag({
     kop: record ? 'Nieuw record' : sloopRank(d.score), baan: `Twee minuten slopen met de ${d.type === 'mustang' ? 'Mustang' : WAGENS[d.type].naam.toLowerCase()}`,
-    rijen: [{ naam: 'Punten', tijd: d.score, ik: true }, ...[['auto', 'Auto’s'], ['vat', 'Olievaten'], ['lamp', 'Lantaarnpalen en verkeerslichten'], ['bord', 'Borden'], ['boom', 'Bomen'], ['klein', 'Paaltjes, bankjes en ander spul']].filter(([k]) => n(k)).map(([k, t]) => ({ naam: t, tijd: n(k) })), { naam: 'Beste reeks', tijd: `${d.reeks} keer` }],
+    rijen: [{ naam: 'Punten', tijd: d.score, ik: true }, ...[['wrak', 'Tegenstanders uitgeschakeld'], ['ram', 'Keer geramd'], ['auto', 'Auto’s'], ['vat', 'Olievaten'], ['lamp', 'Lantaarnpalen en verkeerslichten'], ['bord', 'Borden'], ['boom', 'Bomen'], ['klein', 'Paaltjes, bankjes en ander spul']].filter(([k]) => n(k)).map(([k, t]) => ({ naam: t, tijd: n(k) })), { naam: 'Beste reeks', tijd: `${d.reeks} keer` }],
     tekst: `Rang: ${sloopRank(d.score)}.${volgende ? ` Nog ${volgende[0] - d.score} punten tot ${volgende[1]}.` : ''} ${stand}`,
     knoppen: [['Nog een keer', startSloopDerby], ['Verder rijden', null]],
   });
@@ -232,7 +244,7 @@ export function buildSloop() {
   // een geparkeerde of rijdende auto telt één keer; hoe harder de klap, hoe meer punten
   G.onDeuk = (c, n) => {
     const d = sloopDerby;
-    if (G.gameMode !== 'sloop' || !d.active || !c || c === sloopCar || d.autos.has(c) || d.vaart < 3 || Math.hypot(c.x - pl.x, c.z - pl.z) > 30) return;
+    if (G.gameMode !== 'sloop' || !d.active || !c || c === sloopCar || c.sderby || /* tegenstanders tellen apart */ d.autos.has(c) || d.vaart < 3 || Math.hypot(c.x - pl.x, c.z - pl.z) > 30) return;
     d.autos.add(c);
     raak('auto', Math.round(Math.min(1, n) * 20) * 10);
   };

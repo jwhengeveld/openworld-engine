@@ -11,10 +11,10 @@ import { sfx } from '../../engine/geluid/audio.js'; import { speel } from '../..
 import { toonUitslag, sluitUitslag } from '../uitslag.js'; import { PLACES } from '../game.js';
 
 const P_META = [
-  { label: 'P1', color: '#ef4444', col: [.82, .05, .05], type: 'mustang', keys: [['Rijden', 'W A S D'], ['Driften', 'Spatie'], ['Voorwerp', 'F']] },
-  { label: 'P2', color: '#3b82f6', col: [.05, .28, .88], type: 'tt', keys: [['Rijden', '← ↑ ↓ →'], ['Driften', '/'], ['Voorwerp', 'Enter']] },
-  { label: 'P3', color: '#22c55e', col: [.06, .68, .22], type: 'merc', keys: [['Rijden', 'I J K L'], ['Driften', 'N'], ['Voorwerp', 'U']] },
-  { label: 'P4', color: '#eab308', col: [.92, .72, .04], type: 'mini21', keys: [['Rijden', '8 4 5 6'], ['Driften', '0'], ['Voorwerp', '+']] },
+  { label: 'P1', color: '#ef4444', col: [.82, .05, .05], type: 'mustang', keys: [['Rijden', 'W A S D'], ['Driften', 'Spatie'], ['Turbo', 'F']] },
+  { label: 'P2', color: '#3b82f6', col: [.05, .28, .88], type: 'tt', keys: [['Rijden', '← ↑ ↓ →'], ['Driften', '/'], ['Turbo', 'Enter']] },
+  { label: 'P3', color: '#22c55e', col: [.06, .68, .22], type: 'merc', keys: [['Rijden', 'I J K L'], ['Driften', 'N'], ['Turbo', 'U']] },
+  { label: 'P4', color: '#eab308', col: [.92, .72, .04], type: 'mini21', keys: [['Rijden', '8 4 5 6'], ['Driften', '0'], ['Turbo', '+']] },
 ];
 
 export const splitState = {
@@ -160,6 +160,7 @@ export function setSplitPlayers(count = 1, opts = {}) {
 export function zetKijkers(n) { clearExtra(); splitState.count = n; G.splitCount = n; document.body.classList.toggle('split', n >= 2); if (hudEl) hudEl.hidden = true; splitState.cams = n < 2 ? [] : Array.from({ length: n }, () => new T.PerspectiveCamera(64, 16 / 9, .25, 4200)); G.kijkers = n < 2 ? null : splitState.cams.slice(1).map(c => c.position); }
 
 export function stopSplitScreen() {
+  if (G.gameMode === 'split' || pl.nitro === 0) pl.nitro = 1;
   setSplitPlayers(1);
 }
 
@@ -224,6 +225,8 @@ export function updateSplitScreen(dt) {
     if (p0.badge) p0.badge.position.set(p0.x, p0.y + 2.55, p0.z);
     updateFollowCam(p0, p0.cam, dt);
   }
+
+  if (G.gameMode === 'split') { pl.nitro = 0; /* de gewone nitro had alleen speler 1: hier krijgt iedereen dezelfde turbo */ for (const p of splitState.players) turbo(p, dt); }
 
   // Update extra lokale spelers P2..P4 met arcade rijfysica + drift mini-turbo
   for (let i = 1; i < n; i++) {
@@ -309,6 +312,19 @@ export function updateSplitScreen(dt) {
   }
 
   if (G.gameMode === 'split') tikStap(dt);
+}
+
+// ---- turbo: voor iedereen even, met de voorwerptoets. Wie 'm is, heeft hem eerder weer
+const TURBO_WACHT = 7, TURBO_DUUR = 1.3;
+function turbo(p, dt) {
+  if (tik.tijd.length !== splitState.count || tik.t < 0 || tik.uit) { p.wacht = p.turbo = 0; return; }
+  p.wacht = Math.max(0, (p.wacht || 0) - dt * (tik.hem === p.idx ? 1.5 : 1));
+  const r = readSplitInput(p.idx);
+  if ((r.item || r.boost) && !p.wacht && !stil(p.idx)) { p.wacht = TURBO_WACHT; p.turbo = TURBO_DUUR; speel('turbo', .6, { wis: 0 }); }
+  if (!(p.turbo > 0)) return;
+  p.turbo -= dt; const o = p.idx ? p : pl, co = Math.cos(o.h), si = -Math.sin(o.h);
+  if (p.idx) p.boostT = Math.max(p.boostT, .05); else if (pl.v < 56) { pl.vx += co * 15 * dt; pl.vz += si * 15 * dt; }
+  puff(2, o.x - co * 2.2, o.y + .45, o.z - si * 2.2, -co * 3, .4, -si * 3, .1, .25, [6, 2.4, .5], 1);
 }
 
 // ---- tikkertje: wie 'm is tikt een ander door ertegenaan te rijden. Wie aan het eind het kortst hem was, wint
@@ -464,10 +480,10 @@ export function splitHudUpdate() {
   for (const v of vakken) {
     const p = splitState.players[v.i]; if (!p) continue;
     v.el.classList.toggle('hem', tik.tijd.length === n && tik.hem === p.idx);
-    zetTekst(v, 'mij', tik.tijd.length === n ? `${klok(tik.tijd[p.idx])} hem` : '');
+    zetTekst(v, 'mij', tik.tijd.length === n ? `${klok(tik.tijd[p.idx])} hem${tik.t >= 0 && !p.wacht ? '<em>Turbo klaar</em>' : ''}` : '');
     zetTekst(v, 'mid', tikHud(p));
     zetTekst(v, 'vaart', `${Math.round(Math.abs(p.v || 0) * 3.6)}`);
-    zetTekst(v, 'toets', p.idx && geenInvoer(p.idx) ? 'Sluit een controller of toetsenbord aan' : p.keys.slice(0, 2).map(([t, k]) => `${t} ${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')}`).join(' '));
+    zetTekst(v, 'toets', p.idx && geenInvoer(p.idx) ? 'Sluit een controller of toetsenbord aan' : p.keys.map(([t, k]) => `${t} ${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')}`).join(' '));
   }
   if (kaart) stipKaart();
 }

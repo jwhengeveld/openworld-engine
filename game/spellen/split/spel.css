@@ -18,3 +18,4 @@
 /* het tweede vak heeft de aanraakknoppen rechts: snelheid links naast de stuurknuppel, de tijd staat al in het eerste vak */
 .touch #split-hud .sp-pane:not(:first-child) .sp-spd{right:auto;left:160px;top:36px;text-align:left}
 .touch #split-hud .sp-pane:not(:first-child) .sp-tijd{display:none}
+#split-hud .sp-mij em{margin-left:10px;font:700 15px/1 Overpass,Arial,sans-serif;font-style:normal;color:#ffd21f}
