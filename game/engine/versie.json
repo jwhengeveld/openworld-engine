@@ -1,0 +1,9 @@
+{
+  "engine": "open-city-engine",
+  "naam": "Open City Engine",
+  "versie": "2.0.0",
+  "apiVersie": 2,
+  "minStadVersie": 1,
+  "tegelVersie": 1,
+  "platformen": ["browser", "mac", "win", "android", "switch"]
+}

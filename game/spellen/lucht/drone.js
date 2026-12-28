@@ -74,9 +74,36 @@ export function maakFoto() {
 }
 /** fotoalbum van deze keer; een klik bewaart de foto op de computer */
 export function toonAlbum() {
-  const a = document.createElement('dialog'); a.id = 'album'; a.innerHTML = '<header><h2>Fotoalbum</h2><button type="button">Sluiten</button></header><div></div>'; const L = a.lastChild;
+  const a = document.createElement('dialog'); a.id = 'album'; a.innerHTML = '<header><h2>Fotoalbum</h2><div><button type="button" class="col" hidden>4-foto collage opslaan</button><button type="button" class="sl">Sluiten</button></div></header><div></div>'; const L = a.lastChild;
   if (!droneState.album.length) L.textContent = `Nog geen foto’s. Druk op ${uitlegToets('F')} om er een te maken.`; for (const f of [...droneState.album].reverse()) { const k = document.createElement('a'); k.href = f.u; k.download = `${f.naam.replace(/[^\w-]+/g, '-')}.jpg`; k.innerHTML = '<img alt=""><b></b><em></em>'; k.children[0].src = f.u; k.children[1].textContent = f.naam; k.children[2].textContent = f.st ? ster(f.st) : ''; k.title = 'Klik om te bewaren'; L.append(k); }
-  document.body.append(a); input.enabled = false; G.losMuis?.(); a.addEventListener('keydown', e => e.stopPropagation()); a.onclose = () => { a.remove(); input.enabled = true; }; a.querySelector('button').onclick = () => a.close(); a.showModal();
+  const colBtn = a.querySelector('.col');
+  if (colBtn && droneState.album.length >= 2) {
+    colBtn.hidden = false;
+    colBtn.onclick = async () => {
+      const items = [...droneState.album].slice(-4);
+      const cv = document.createElement('canvas'); cv.width = 1920; cv.height = 1080;
+      const cx = cv.getContext('2d'); cx.fillStyle = '#0c1319'; cx.fillRect(0, 0, 1920, 1080);
+      const imgs = await Promise.all(items.map(it => new Promise(res => { const im = new Image(); im.onload = () => res([im, it]); im.onerror = () => res(null); im.src = it.u; })));
+      const goed = imgs.filter(Boolean), pad = 20, w = (1920 - pad * 3) / 2, h = (1080 - pad * 3) / 2;
+      goed.forEach(([im, it], i) => {
+        const x = pad + (i % 2) * (w + pad), y = pad + Math.floor(i / 2) * (h + pad);
+        cx.drawImage(im, x, y, w, h);
+        cx.fillStyle = 'rgba(12,19,25,.72)'; cx.fillRect(x, y + h - 46, w, 46);
+        cx.fillStyle = '#fff'; cx.font = 'bold 24px system-ui, sans-serif';
+        cx.fillText(`${it.naam}${it.st ? '  ' + ster(it.st) : ''}`, x + 16, y + h - 15);
+      });
+      cx.fillStyle = 'rgba(255,255,255,.9)'; cx.font = 'bold 20px system-ui, sans-serif';
+      cx.fillText(`${STAD.naam} — Open City Engine`, pad, 1080 - 6);
+      cv.toBlob(bl => {
+        if (!bl) return;
+        const u = URL.createObjectURL(bl), lk = document.createElement('a');
+        lk.href = u; lk.download = `${(STAD.id || 'stad')}-collage.jpg`; lk.click();
+        setTimeout(() => URL.revokeObjectURL(u), 2000);
+        ui.toast('4-foto collage opgeslagen!', 'foto');
+      }, 'image/jpeg', .92);
+    };
+  }
+  document.body.append(a); input.enabled = false; G.losMuis?.(); a.addEventListener('keydown', e => e.stopPropagation()); a.onclose = () => { a.remove(); input.enabled = true; }; a.querySelector('.sl').onclick = () => a.close(); a.showModal();
 }
 export function wisFotos() { try { localStorage.removeItem(KEY); } catch {} for (const q of droneState.plekken) q.st = 0; tel(); }
 export const droneMarkers = () => droneState.spel ? droneState.plekken.map(q => ({ x: q.x, z: q.z, r: 7, c: q.st ? '#3ddc84' : '#ffc917', s: '#5a4500', tx: q.st ? String(q.st) : '' })) : [];

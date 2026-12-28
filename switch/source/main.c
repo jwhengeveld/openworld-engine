@@ -2,6 +2,7 @@
 // Hardware-accelerated Tegra X1 (EGL + OpenGL ES 2.0 + libnx + RomFS + audout synth audio).
 // Locked 60 FPS with 4x4 spatial chunk static VBO culling, zero network calls.
 #include <math.h>
+#include <dirent.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -48,8 +49,76 @@ static WldWater* g_waters = NULL; static uint32_t g_n_waters = 0;
 static WldTree*  g_trees = NULL;  static uint32_t g_n_trees = 0;
 static bool      g_romfs_loaded = false;
 
+#define MAX_CITIES 16
+typedef struct { char id[32]; char name[40]; char path[192]; bool from_sd; } CityEntry;
+static CityEntry g_cities[MAX_CITIES];
+static int g_n_cities = 0;
+static int g_city_idx = 0;
+
+static void add_city_entry(const char* id, const char* path, bool from_sd) {
+    if (!id || id[0] == '.' || !id[0]) return;
+    for (int i = 0; i < g_n_cities; i++) {
+        if (strcmp(g_cities[i].id, id) == 0) {
+            if (from_sd && !g_cities[i].from_sd) {
+                snprintf(g_cities[i].path, sizeof(g_cities[i].path), "%s", path);
+                g_cities[i].from_sd = true;
+            }
+            return;
+        }
+    }
+    if (g_n_cities >= MAX_CITIES) return;
+    CityEntry* c = &g_cities[g_n_cities++];
+    snprintf(c->id, sizeof(c->id), "%s", id);
+    size_t n = strlen(id);
+    for (size_t i = 0; i < n && i < sizeof(c->name) - 1; i++) {
+        char ch = id[i];
+        if (ch >= 'a' && ch <= 'z') ch -= 32;
+        if (ch == '-') ch = ' ';
+        c->name[i] = ch;
+    }
+    c->name[n < sizeof(c->name) ? n : sizeof(c->name) - 1] = '\0';
+    snprintf(c->path, sizeof(c->path), "%s", path);
+    c->from_sd = from_sd;
+}
+
+static void scan_city_dir(const char* base, bool from_sd) {
+    DIR* d = opendir(base);
+    if (!d) return;
+    struct dirent* ent;
+    while ((ent = readdir(d)) != NULL) {
+        if (ent->d_name[0] == '.') continue;
+        char p[192];
+        snprintf(p, sizeof(p), "%s/%s/world.bin", base, ent->d_name);
+        FILE* f = fopen(p, "rb");
+        if (f) { fclose(f); add_city_entry(ent->d_name, p, from_sd); }
+    }
+    closedir(d);
+}
+
+static void scan_cities(void) {
+    g_n_cities = 0;
+    // SD-kaart stadspakketten hebben voorrang (losse stadsupdates zonder nieuwe .nro/.nsp)
+    scan_city_dir("sdmc:/switch/opencity/cities", true);
+    scan_city_dir("romfs:/cities", false);
+    if (g_n_cities == 0) {
+        FILE* f = fopen("romfs:/nieuwegein_world.bin", "rb");
+        if (f) { fclose(f); add_city_entry("nieuwegein", "romfs:/nieuwegein_world.bin", false); }
+    }
+    if (g_city_idx >= g_n_cities) g_city_idx = 0;
+}
+
+static void free_world_data(void) {
+    free(g_roads); free(g_bldgs); free(g_waters); free(g_trees);
+    g_roads = NULL; g_bldgs = NULL; g_waters = NULL; g_trees = NULL;
+    g_n_roads = g_n_bldgs = g_n_waters = g_n_trees = 0;
+    g_romfs_loaded = false;
+}
+
 static void load_world_data(void) {
-    FILE* f = fopen("romfs:/nieuwegein_world.bin", "rb");
+    free_world_data();
+    const char* path = (g_n_cities > 0) ? g_cities[g_city_idx].path : "romfs:/nieuwegein_world.bin";
+    FILE* f = fopen(path, "rb");
+    if (!f && strcmp(path, "romfs:/nieuwegein_world.bin") != 0) f = fopen("romfs:/nieuwegein_world.bin", "rb");
     if (f) {
         char magic[4];
         uint32_t hdr[5] = {0};
@@ -393,6 +462,7 @@ static void bake_chunks(void) {
               -1800, 0.0f, -2200,  1800, 0.0f, -2200,
                1800, 0.0f,  2200, -1800, 0.0f,  2200,
               0.25f, 0.45f, 0.21f);
+    if (s_vbo_ground) { glDeleteBuffers(1, &s_vbo_ground); s_vbo_ground = 0; }
     glGenBuffers(1, &s_vbo_ground);
     glBindBuffer(GL_ARRAY_BUFFER, s_vbo_ground);
     glBufferData(GL_ARRAY_BUFFER, gn * sizeof(Vtx), ground_v, GL_STATIC_DRAW);
@@ -449,6 +519,7 @@ static void bake_chunks(void) {
             s_chunks[i].cx = CHUNK_MIN_X + (ix + 0.5f) * CHUNK_W;
             s_chunks[i].cz = CHUNK_MIN_Z + (iz + 0.5f) * CHUNK_D;
             s_chunks[i].count = cnt[i];
+            if (s_chunks[i].vbo) { glDeleteBuffers(1, &s_chunks[i].vbo); s_chunks[i].vbo = 0; }
             glGenBuffers(1, &s_chunks[i].vbo);
             glBindBuffer(GL_ARRAY_BUFFER, s_chunks[i].vbo);
             if (cnt[i] > 0)
@@ -457,13 +528,16 @@ static void bake_chunks(void) {
         }
     }
 
-    glGenBuffers(1, &s_vbo_dyn);
-    glBindBuffer(GL_ARRAY_BUFFER, s_vbo_dyn);
-    glBufferData(GL_ARRAY_BUFFER, MAX_DYN_VERTS * sizeof(Vtx), NULL, GL_STREAM_DRAW);
-
-    glGenBuffers(1, &s_vbo_ui);
-    glBindBuffer(GL_ARRAY_BUFFER, s_vbo_ui);
-    glBufferData(GL_ARRAY_BUFFER, MAX_UI_VERTS * sizeof(UIVtx), NULL, GL_STREAM_DRAW);
+    if (!s_vbo_dyn) {
+        glGenBuffers(1, &s_vbo_dyn);
+        glBindBuffer(GL_ARRAY_BUFFER, s_vbo_dyn);
+        glBufferData(GL_ARRAY_BUFFER, MAX_DYN_VERTS * sizeof(Vtx), NULL, GL_STREAM_DRAW);
+    }
+    if (!s_vbo_ui) {
+        glGenBuffers(1, &s_vbo_ui);
+        glBindBuffer(GL_ARRAY_BUFFER, s_vbo_ui);
+        glBufferData(GL_ARRAY_BUFFER, MAX_UI_VERTS * sizeof(UIVtx), NULL, GL_STREAM_DRAW);
+    }
 }
 
 // ---- Game State ----
@@ -824,21 +898,25 @@ static void render_frame(void) {
     if (g_flash > 0.01f) ui_rect(0, 0, SCREEN_W, SCREEN_H, 1.0f,0.96f,0.5f, g_flash*0.65f);
 
     if (g_menu) {
-        ui_rect(320, 130, 640, 440, 0.04f,0.09f,0.22f, 0.94f);
-        ui_rect(320, 130, 640, 5, 0.98f,0.66f,0.08f, 1.0f);
-        ui_text_sh(370, 158, "NIEUWEGEIN 3D (OFFLINE)", 3.1f, 1.0f,0.86f,0.25f);
+        ui_rect(320, 120, 640, 480, 0.04f,0.09f,0.22f, 0.94f);
+        ui_rect(320, 120, 640, 5, 0.98f,0.66f,0.08f, 1.0f);
+        ui_text_sh(370, 148, "OPEN CITY 3D (OFFLINE)", 3.1f, 1.0f,0.86f,0.25f);
         const char* mnames[3] = {"KART GP", "VRIJ RONDRIJDEN", "POLITIE JACHT"};
-        char l1[64], l2[64], l3[64], l4[80];
+        const char* cname = (g_n_cities > 0) ? g_cities[g_city_idx].name : "NIEUWEGEIN";
+        const char* csrc  = (g_n_cities > 0 && g_cities[g_city_idx].from_sd) ? "SD" : "ROM";
+        char l1[64], l2[64], l3[64], l4[80], l5[80];
         snprintf(l1, sizeof(l1), "%s MODUS: %s", g_menu_sel==0?">":" ", mnames[g_mode]);
         snprintf(l2, sizeof(l2), "%s BAAN:  %s", g_menu_sel==1?">":" ", NG_TRACKS[g_track].name);
         snprintf(l3, sizeof(l3), "%s SPELERS: %dP SPLITSCREEN", g_menu_sel==2?">":" ", g_players);
-        snprintf(l4, sizeof(l4), "%s: %u WEGEN  %u GEB  %u WATER", g_romfs_loaded?"ROMFS":"FALLBK", g_n_roads, g_n_bldgs, g_n_waters);
-        ui_text_sh(370, 232, l1, 2.6f, g_menu_sel==0?1.0f:0.85f, g_menu_sel==0?0.86f:0.9f, g_menu_sel==0?0.25f:0.95f);
-        ui_text_sh(370, 290, l2, 2.6f, g_menu_sel==1?1.0f:0.85f, g_menu_sel==1?0.86f:0.9f, g_menu_sel==1?0.25f:0.95f);
-        ui_text_sh(370, 348, l3, 2.6f, g_menu_sel==2?1.0f:0.85f, g_menu_sel==2?0.86f:0.9f, g_menu_sel==2?0.25f:0.95f);
-        ui_text_sh(370, 420, l4, 1.8f, 0.50f,0.92f,0.65f);
-        ui_text_sh(370, 466, "LINKS/RECHTS=WIJZIG   A/+=START", 1.9f, 0.72f,0.84f,0.98f);
-        ui_text_sh(370, 504, "- = TERUG NAAR HBMENU/HOME", 1.9f, 0.72f,0.84f,0.98f);
+        snprintf(l4, sizeof(l4), "%s STAD:  %s (%s)", g_menu_sel==3?">":" ", cname, csrc);
+        snprintf(l5, sizeof(l5), "%s: %u WEGEN  %u GEB  %u WATER", g_romfs_loaded?"WORLD":"FALLBK", g_n_roads, g_n_bldgs, g_n_waters);
+        ui_text_sh(370, 222, l1, 2.5f, g_menu_sel==0?1.0f:0.85f, g_menu_sel==0?0.86f:0.9f, g_menu_sel==0?0.25f:0.95f);
+        ui_text_sh(370, 274, l2, 2.5f, g_menu_sel==1?1.0f:0.85f, g_menu_sel==1?0.86f:0.9f, g_menu_sel==1?0.25f:0.95f);
+        ui_text_sh(370, 326, l3, 2.5f, g_menu_sel==2?1.0f:0.85f, g_menu_sel==2?0.86f:0.9f, g_menu_sel==2?0.25f:0.95f);
+        ui_text_sh(370, 378, l4, 2.5f, g_menu_sel==3?1.0f:0.85f, g_menu_sel==3?0.86f:0.9f, g_menu_sel==3?0.25f:0.95f);
+        ui_text_sh(370, 444, l5, 1.8f, 0.50f,0.92f,0.65f);
+        ui_text_sh(370, 490, "LINKS/RECHTS=WIJZIG   A/+=START", 1.9f, 0.72f,0.84f,0.98f);
+        ui_text_sh(370, 526, "- = TERUG NAAR HBMENU/HOME", 1.9f, 0.72f,0.84f,0.98f);
     } else {
         ui_text_sh(14, SCREEN_H - 28, "+ MENU   - SLUITEN", 1.9f, 0.85f,0.92f,1.0f);
     }
@@ -857,6 +935,7 @@ static void render_frame(void) {
 
 int main(int argc, char* argv[]) {
     romfsInit();
+    scan_cities();
     load_world_data();
     init_audio();
 
@@ -885,13 +964,18 @@ int main(int argc, char* argv[]) {
         if (dt < 0.001f) dt = 1.0f / 60.0f;
 
         if (g_menu) {
-            if (down0 & HidNpadButton_Up)   g_menu_sel = (g_menu_sel + 2) % 3;
-            if (down0 & HidNpadButton_Down) g_menu_sel = (g_menu_sel + 1) % 3;
+            if (down0 & HidNpadButton_Up)   g_menu_sel = (g_menu_sel + 3) % 4;
+            if (down0 & HidNpadButton_Down) g_menu_sel = (g_menu_sel + 1) % 4;
             int dir = (down0 & HidNpadButton_Right) ? 1 : ((down0 & HidNpadButton_Left) ? -1 : 0);
             if (dir) {
                 if (g_menu_sel == 0) g_mode = (g_mode + dir + 3) % 3;
                 else if (g_menu_sel == 1) g_track = (g_track + dir + NG_TRACK_COUNT) % NG_TRACK_COUNT;
-                else g_players = 1 + ((g_players - 1 + dir + 4) % 4);
+                else if (g_menu_sel == 2) g_players = 1 + ((g_players - 1 + dir + 4) % 4);
+                else if (g_n_cities > 1) {
+                    g_city_idx = (g_city_idx + dir + g_n_cities) % g_n_cities;
+                    load_world_data();
+                    bake_chunks();
+                }
                 setup_race();
             }
             if (down0 & HidNpadButton_A) { g_menu = false; setup_race(); }

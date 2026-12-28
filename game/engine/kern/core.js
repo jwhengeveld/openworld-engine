@@ -1,6 +1,6 @@
 // Laden, hoogte en ondergrond, botsingen. De gedeelde staat staat in staat.js, de materialen in mat.js.
 import * as T from 'three';
-import { STAD, HOLTE, inGat, stadsbestand } from './stad.js'; import { G, GEB, TEGEL, clamp, lerp } from './staat.js'; import { Pak, uitpak, vlak8, vlak16, vlak24 } from '../wereld/tegel.js'; import { cacheGet, cachePut } from './cache.js';
+import { STAD, STAD_ID, HOLTE, inGat, stadsbestand } from './stad.js'; import { G, GEB, TEGEL, clamp, lerp } from './staat.js'; import { Pak, uitpak, vlak8, vlak16, vlak24 } from '../wereld/tegel.js'; import { cacheGet, cachePut, cityPackGet } from './cache.js';
 export * from './staat.js'; import { eenmalig } from './geheugen.js'; export { eenmalig }; export { patch, COMMON, glsl, Veel, Vrij, eigenTex, eigenWaarde, perDing, variant, verweef } from '../beeld/mat.js';
 
 // ---- laden met echte voortgang
@@ -10,6 +10,11 @@ const VOOR = new Map(); let lopend = 0; const rij = [], volgende = () => { while
 export function vooruit(urls) { if (window.PAK) return; for (const u of urls) if (!VOOR.has(u)) { VOOR.set(u, 0); rij.push(u); } volgende(); }
 async function haal(url, priority = 'auto') {
   const isBin = url.endsWith('.bin');
+  const prefix = `steden/${STAD_ID}/`; // een los geïnstalleerde stad staat in de browser zelf
+  if (STAD._uitPakket && url.startsWith(prefix)) {
+    const pHit = await cityPackGet(STAD_ID, url.slice(prefix.length));
+    if (pHit) { G.cacheHits = (G.cacheHits || 0) + 1; if (!prog.eind) prog.got += pHit.byteLength; return pHit; }
+  }
   if (isBin) { const hit = await cacheGet(url); if (hit) { G.cacheHits = (G.cacheHits || 0) + 1; if (!prog.eind) prog.got += hit.byteLength; return hit; } }
   const r = await fetch(url, { priority }); if (!r.ok) throw new Error(url + ' ' + r.status);
   const rd = r.body.getReader(), parts = []; let n = 0;
@@ -90,9 +95,22 @@ export function plafond(x, z, y = 3) {
 export const overdekt = (x, z, y = 3) => { if (inGarage(x, z, y)) return true; if (CP(x, z)) { const p = plafond(x, z, y - .1); return p !== null && y < p + 6; } const d = deck(x, z); return d !== null && d > y + 2.2; };
 
 // ---- werk in kleine stukjes: een taak is een generator, die per beeld een paar milliseconden krijgt
-const taken = []; export const taak = (g, wie = null) => { taken.push({ g, wie }); }; export const weesTaak = wie => { for (let i = taken.length - 1; i >= 0; i--) if (taken[i].wie === wie) taken.splice(i, 1); };
-/** de volgende taak: het stuk stad dat het dichtst bij de kijker ligt gaat voor, werk zonder plek telt als 150 m; bij gelijke stand op volgorde */
-let nu = null; const verte = t => t.wie?.ox === undefined ? 150 : Math.hypot(t.wie.ox - G.eye.x, t.wie.oz - G.eye.z), kies = () => { let b = taken[0]; if (taken.length > 1) { let bd = verte(b); for (const t of taken) { const d = verte(t); if (d < bd - 1) { bd = d; b = t; } } } return b; };
+// Voorrang (naar johnfewell/slop-toronto, MIT): vastgezet eerst, dan detailniveau, dan afstand met 0,75× kijkkegel-bonus.
+const taken = [];
+export const taak = (g, wie = null, opt = {}) => {
+  taken.push({ g, wie, x: opt.x ?? wie?.ox, z: opt.z ?? wie?.oz, niveau: opt.niveau ?? 1, vast: !!opt.vast });
+};
+export const weesTaak = wie => { for (let i = taken.length - 1; i >= 0; i--) if (taken[i].wie === wie) taken.splice(i, 1); };
+let nu = null;
+const verte = t => {
+  if (t.vast) return -1e9 + (t.niveau * 1e3);
+  if (t.x === undefined || t.z === undefined) return t.niveau * 1e6 + 150;
+  const dx = t.x - G.eye.x, dz = t.z - G.eye.z, d = Math.hypot(dx, dz);
+  const cd = G.camDir;
+  const voor = cd && d > 1 ? ((dx * cd.x + dz * cd.z) / d > .7 ? .75 : 1) : 1;
+  return t.niveau * 1e6 + d * voor;
+};
+const kies = () => { let b = taken[0]; if (taken.length > 1) { let bd = verte(b); for (const t of taken) { const d = verte(t); if (d < bd - 1) { bd = d; b = t; } } } return b; };
 /** werk een paar milliseconden aan de rij; een begonnen taak wordt eerst afgemaakt */
 export function werk(ms = 2) { const t0 = performance.now(); while (taken.length) { if (!nu || !taken.includes(nu)) nu = kies(); if (nu.g.next().done) { taken.splice(taken.indexOf(nu), 1); nu = null; } if (performance.now() - t0 > ms) break; } return taken.length; }
 

@@ -42,7 +42,10 @@ async function bouw() {
   await rm(UIT, { recursive: true, force: true }); await mkdir(UIT, { recursive: true });
 
   // ---- het spel: alles uit game/, behalve de proefpagina's
-  const paden = (await lijst(SPEL)).filter(p => !/^proef[^/]*\.html$/i.test(p)); if (!paden.includes('index.html')) throw new Error('game/index.html ontbreekt');
+  let paden = (await lijst(SPEL)).filter(p => !/^proef[^/]*\.html$/i.test(p));
+  // de losse modellen en texturen gaan alleen mee als een stad of spel ze echt gebruikt
+  const js = await samen(paden.filter(p => p.endsWith('.js') && !p.startsWith('lib/') && p !== 'engine/bouw/bibliotheek.js'), p => readFile(join(SPEL, p), 'utf8')); if (!js.some(t => t.includes('bouw/bibliotheek.js') || t.includes('./bibliotheek.js'))) paden = paden.filter(p => !/^(data|tex)\/bibliotheek\//.test(p));
+  if (!paden.includes('index.html')) throw new Error('game/index.html ontbreekt');
   const spel = await samen(paden, async p => ({ pad: p, data: await readFile(join(SPEL, p)) }), 16), totaal = spel.reduce((n, s) => n + s.data.length, 0);
   const kern = spel.find(s => s.pad === 'engine/kern/core.js')?.data.toString() || '', start = +(/\bprog\s*=\s*\{[^}]*\btotal:\s*([\d.]+(?:e\d+)?)/.exec(kern)?.[1] || 0) || totaal; // hoeveel het spel bij het starten laadt, staat in het spel zelf
   const OFFLINE = existsSync(join(SITE, 'sw.js')), kopregels = `<link rel="icon" href="../icoon.svg" type="image/svg+xml">\n<link rel="apple-touch-icon" href="../icoon-180.png">\n<meta name="theme-color" content="#0b3f9e">\n${OFFLINE ? '<link rel="manifest" href="manifest.webmanifest">\n' : ''}<link rel="canonical" href="${BASIS}/spel/">\n`;

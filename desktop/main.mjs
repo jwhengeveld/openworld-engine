@@ -1,5 +1,6 @@
 // Native desktop launcher voor Nieuwegein (Windows & macOS)
 // Maximale GPU/CPU-benutting (WebGPU, Metal/Vulkan/D3D12, zero-copy) + supersnelle lokale HTTP keep-alive asset server + auto-updater.
+import { createHash } from 'node:crypto';
 import { app, BrowserWindow, ipcMain, Menu, shell, screen } from 'electron';
 import http from 'node:http';
 import https from 'node:https';
@@ -14,6 +15,165 @@ const isDev = !app.isPackaged;
 const GAME_DIR = isDev ? path.resolve(__dirname, '..', 'game') : path.join(process.resourcesPath, 'game');
 const LIVE_API_ORIGIN = 'https://nieuwegein.jwh.app';
 const STATE_FILE = () => path.join(app.getPath('userData'), 'window-state.json');
+const CITIES_DIR = () => path.join(app.getPath('userData'), 'cities');
+const MODES_DIR = () => path.join(app.getPath('userData'), 'modes');
+const validCityId = id => typeof id === 'string' && /^[a-z0-9-]+$/.test(id);
+
+function readJsonSafe(p, fallback = null) {
+  try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return fallback; }
+}
+
+function getEngineInfo() {
+  return readJsonSafe(path.join(GAME_DIR, 'engine', 'versie.json'), {
+    engine: 'open-city-engine',
+    naam: 'Open City Engine',
+    versie: app.getVersion(),
+    apiVersie: 2,
+    platformen: ['browser', 'mac', 'win', 'android', 'switch'],
+  });
+}
+
+function listAllCities() {
+  const byId = new Map();
+  const bundled = readJsonSafe(path.join(GAME_DIR, 'steden', 'steden.json'), { standaard: 'nieuwegein', steden: [] });
+  for (const s of bundled.steden || []) {
+    if (s?.id && validCityId(s.id)) byId.set(s.id, { ...s, bronPakket: 'bundel' });
+  }
+  const dir = CITIES_DIR();
+  if (fs.existsSync(dir)) {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (!ent.isDirectory() || !validCityId(ent.name)) continue;
+      const stad = readJsonSafe(path.join(dir, ent.name, 'stad.json'));
+      if (!stad) continue;
+      byId.set(ent.name, {
+        ...byId.get(ent.name),
+        id: ent.name,
+        naam: stad.naam || ent.name,
+        regio: stad.regio || '',
+        bron: stad.bron || 'extern',
+        versie: stad.versie || '1.0.0',
+        beschrijving: stad.beschrijving || '',
+        bronPakket: 'desktop',
+        extern: true,
+      });
+    }
+  }
+  return { standaard: bundled.standaard || 'nieuwegein', steden: [...byId.values()] };
+}
+
+function clearCacheForPrefix(prefix) {
+  for (const k of [...CACHE.keys()]) {
+    if (k.startsWith(prefix)) {
+      cacheBytes -= CACHE.get(k).length;
+      CACHE.delete(k);
+    }
+  }
+}
+
+async function fetchBuffer(url) {
+  const r = await fetch(url, { cache: 'no-store' });
+  if (!r.ok) throw new Error(`HTTP ${r.status} bij ${url}`);
+  return Buffer.from(await r.arrayBuffer());
+}
+
+const EIGEN_BRON = 'https://nieuwegein.jwh.app/'; // alleen van hier nemen we ook code mee; van andere bronnen alleen gegevens
+const klopt = (buf, item) => { const h = item?.sha256 || item?.hash; return !h || createHash('sha256').update(buf).digest('hex').startsWith(String(h).toLowerCase()); };
+
+async function installCityPack(manifestUrl) {
+  const url = String(manifestUrl || '').trim();
+  if (!/^https?:\/\//i.test(url)) throw new Error('Ongeldige pakket-URL (alleen http/https toegestaan)');
+  const manifest = JSON.parse((await fetchBuffer(url)).toString('utf8'));
+  const id = String(manifest.id || '').toLowerCase().trim();
+  if (!validCityId(id)) throw new Error('Ongeldige stad-id in pack.json');
+  const eigen = url.startsWith(EIGEN_BRON), bundel = readJsonSafe(path.join(GAME_DIR, 'steden', 'steden.json'), {});
+  if (!eigen && (bundel.steden || []).some(s => s.id === id)) throw new Error('Deze stad hoort al bij het spel');
+  const basis = url.replace(/[^/]*$/, '');
+  const bestanden = Array.isArray(manifest.bestanden) ? manifest.bestanden : [{ pad: 'stad.json' }];
+
+  const targetDir = path.join(CITIES_DIR(), id);
+  const tmpDir = path.join(CITIES_DIR(), `.tmp-${id}-${Date.now()}`);
+  await fsp.mkdir(tmpDir, { recursive: true });
+  let count = 0;
+  try {
+    for (const item of bestanden) {
+      const rel = typeof item === 'string' ? item : item?.pad;
+      if (!rel || typeof rel !== 'string') continue;
+      const norm = path.posix.normalize(rel.replace(/\\/g, '/'));
+      if (norm.startsWith('/') || norm.includes('..') || norm.startsWith('._')) continue;
+      const dest = path.resolve(tmpDir, norm);
+      if (!dest.startsWith(tmpDir + path.sep)) continue;
+      if (!eigen && /\.m?js$/i.test(norm)) continue;
+      const buf = await fetchBuffer(basis + norm);
+      if (!klopt(buf, item)) throw new Error(`${norm} is beschadigd binnengekomen`);
+      await fsp.mkdir(path.dirname(dest), { recursive: true });
+      await fsp.writeFile(dest, buf);
+      count++;
+    }
+    if (!fs.existsSync(path.join(tmpDir, 'stad.json'))) {
+      throw new Error('stad.json ontbreekt in stadspakket');
+    }
+    if (!eigen) { const f = path.join(tmpDir, 'stad.json'), stad = JSON.parse(await fsp.readFile(f, 'utf8')); delete stad.code; delete stad.hal; await fsp.writeFile(f, JSON.stringify(stad)); }
+    await fsp.writeFile(path.join(tmpDir, 'pack.json'), JSON.stringify({ ...manifest, updateUrl: url }, null, 2));
+    await fsp.rm(targetDir, { recursive: true, force: true });
+    await fsp.rename(tmpDir, targetDir);
+    clearCacheForPrefix(targetDir);
+    clearCacheForPrefix(path.join(GAME_DIR, 'steden', id));
+    return { ok: true, id, versie: manifest.versie || '1.0.0', bestandenAantal: count };
+  } catch (err) {
+    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+    throw err;
+  }
+}
+
+async function deleteCityPack(id) {
+  if (!validCityId(id)) return { ok: false };
+  const targetDir = path.join(CITIES_DIR(), id);
+  await fsp.rm(targetDir, { recursive: true, force: true });
+  clearCacheForPrefix(targetDir);
+  return { ok: true, id };
+}
+
+function listAllModes() {
+  const byId = new Map();
+  const bundledDir = path.join(GAME_DIR, 'data', 'modi');
+  if (fs.existsSync(bundledDir)) {
+    for (const f of fs.readdirSync(bundledDir)) {
+      if (!f.endsWith('.json') || f.startsWith('._')) continue;
+      const m = readJsonSafe(path.join(bundledDir, f));
+      if (m?.id && validCityId(m.id)) byId.set(m.id, { ...m, bronPakket: 'bundel' });
+    }
+  }
+  const dir = MODES_DIR();
+  if (fs.existsSync(dir)) {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (!ent.isDirectory() || !validCityId(ent.name)) continue;
+      const m = readJsonSafe(path.join(dir, ent.name, 'modus.json'));
+      if (m?.id && validCityId(m.id)) byId.set(m.id, { ...m, bronPakket: 'desktop', extern: true });
+    }
+  }
+  return [...byId.values()];
+}
+
+async function installModePack(manifestUrl) {
+  const url = String(manifestUrl || '').trim();
+  if (!/^https?:\/\//i.test(url)) throw new Error('Ongeldige spelmodus-URL (alleen http/https toegestaan)');
+  const def = JSON.parse((await fetchBuffer(url)).toString('utf8'));
+  const id = String(def.id || '').toLowerCase().trim();
+  if (!validCityId(id)) throw new Error('Ongeldig spelmodus-id');
+  const targetDir = path.join(MODES_DIR(), id);
+  await fsp.mkdir(targetDir, { recursive: true });
+  await fsp.writeFile(path.join(targetDir, 'modus.json'), JSON.stringify({ ...def, id, updateUrl: url }, null, 2));
+  clearCacheForPrefix(targetDir);
+  return { ok: true, id, def: { ...def, id } };
+}
+
+async function deleteModePack(id) {
+  if (!validCityId(id)) return { ok: false };
+  const targetDir = path.join(MODES_DIR(), id);
+  await fsp.rm(targetDir, { recursive: true, force: true });
+  clearCacheForPrefix(targetDir);
+  return { ok: true, id };
+}
 
 // Chromium switches vóór app.whenReady() voor maximale GPU/CPU-doorvoer
 app.commandLine.appendSwitch('enable-unsafe-webgpu');
@@ -91,18 +251,54 @@ function startAssetServer() {
         let rel = decodeURIComponent(rawUrl);
         if (rel === '/' || rel === '') rel = '/index.html';
         const safe = path.normalize(rel).replace(/^(\.\.[/\\])+/, '');
-        const filePath = path.join(GAME_DIR, safe);
-        if (!filePath.startsWith(GAME_DIR)) { res.writeHead(403); return res.end(); }
+        const posixSafe = safe.replace(/\\/g, '/');
+
+        // Dynamisch samengevoegde stedenlijst (bundel + los geïnstalleerde stadspakketten in userData/cities)
+        if (posixSafe === '/steden/steden.json' || posixSafe === 'steden/steden.json') {
+          const buf = Buffer.from(JSON.stringify(listAllCities()), 'utf8');
+          res.writeHead(200, {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'no-store',
+            'Content-Length': buf.length,
+            'Cross-Origin-Opener-Policy': 'same-origin',
+            'Cross-Origin-Embedder-Policy': 'credentialless',
+          });
+          return res.end(req.method === 'HEAD' ? undefined : buf);
+        }
+
+        // Overlay: userData/cities/<id>/ gaat vóór gebundelde game/steden/<id>/
+        let filePath = path.join(GAME_DIR, safe);
+        const cityMatch = posixSafe.match(/^\/?steden\/([a-z0-9-]+)\/(.+)$/);
+        if (cityMatch) {
+          const [, cid, crest] = cityMatch;
+          const overlayRoot = path.join(CITIES_DIR(), cid);
+          const overlayPath = path.resolve(overlayRoot, crest);
+          if (overlayPath.startsWith(overlayRoot + path.sep) && fs.existsSync(overlayPath)) {
+            filePath = overlayPath;
+          }
+        }
+        // Overlay: userData/modes/<id>/ voor externe spelmodi
+        const modeMatch = posixSafe.match(/^\/?modi\/([a-z0-9-]+)\/(.+)$/);
+        if (modeMatch) {
+          const [, mid, mrest] = modeMatch;
+          const modeRoot = path.join(MODES_DIR(), mid);
+          const modePath = path.resolve(modeRoot, mrest);
+          if (modePath.startsWith(modeRoot + path.sep) && fs.existsSync(modePath)) {
+            filePath = modePath;
+          }
+        }
+        if (!filePath.startsWith(GAME_DIR) && !filePath.startsWith(CITIES_DIR()) && !filePath.startsWith(MODES_DIR())) { res.writeHead(403); return res.end(); }
 
         const ext = path.extname(filePath).toLowerCase();
+        const noCache = ext === '.html' || /(?:steden|versie|pack)\.json$/i.test(filePath);
         const headers = {
           'Content-Type': MIME[ext] || 'application/octet-stream',
-          'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=31536000, immutable',
+          'Cache-Control': noCache ? 'no-store' : 'public, max-age=31536000, immutable',
           'Cross-Origin-Opener-Policy': 'same-origin',
           'Cross-Origin-Embedder-Policy': 'credentialless',
         };
 
-        if (CACHE.has(filePath)) {
+        if (!noCache && CACHE.has(filePath)) {
           const buf = CACHE.get(filePath);
           CACHE.delete(filePath); CACHE.set(filePath, buf);
           res.writeHead(200, { ...headers, 'Content-Length': buf.length });
@@ -113,7 +309,7 @@ function startAssetServer() {
         if (!st || !st.isFile()) { res.writeHead(404); return res.end('Not found'); }
         if (st.size <= 2 * 1024 * 1024) {
           const buf = await fsp.readFile(filePath);
-          if (ext !== '.html') cachePut(filePath, buf);
+          if (!noCache) cachePut(filePath, buf);
           res.writeHead(200, { ...headers, 'Content-Length': buf.length });
           return res.end(req.method === 'HEAD' ? undefined : buf);
         }
@@ -256,6 +452,17 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('ng:install-update', () => updater.install());
     ipcMain.handle('ng:toggle-fullscreen', () => { if (!win.isDestroyed()) win.setFullScreen(!win.isFullScreen()); });
     ipcMain.handle('ng:quit', () => app.quit());
+    ipcMain.handle('ng:list-cities', () => listAllCities().steden);
+    ipcMain.handle('ng:install-city-pack', (_ev, url) => installCityPack(url));
+    ipcMain.handle('ng:delete-city-pack', (_ev, id) => deleteCityPack(id));
+    ipcMain.handle('ng:open-cities-folder', async () => {
+      await fsp.mkdir(CITIES_DIR(), { recursive: true });
+      return shell.openPath(CITIES_DIR());
+    });
+    ipcMain.handle('ng:list-modes', () => listAllModes());
+    ipcMain.handle('ng:install-mode-pack', (_ev, url) => installModePack(url));
+    ipcMain.handle('ng:delete-mode-pack', (_ev, id) => deleteModePack(id));
+    ipcMain.handle('ng:get-engine-info', () => getEngineInfo());
 
     app.on('activate', async () => {
       if (BrowserWindow.getAllWindows().length === 0) await createWindow(port);

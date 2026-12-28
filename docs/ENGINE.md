@@ -14,18 +14,18 @@ Het spel bestaat uit drie lagen. Een laag mag alleen naar beneden kijken.
 
 | Map | Inhoud |
 |---|---|
-| `kern` | gedeelde staat, bestanden laden, ondergrond en botsingen, invoer, voortgang, meldingen, stadsgegevens |
-| `beeld` | tekenmotor, materialen, licht, lucht, spiegeling, camera's |
-| `bouw` | vormen, modellen, borden en logo's maken in code |
+| `kern` | gedeelde staat, bestanden laden en bewaren (`cache.js`), ondergrond en botsingen, invoer, voortgang, meldingen, stadsgegevens, bijwerken (`updates.js`), losse spellen (`modi.js`), meten (`prestatie.js`, F3) |
+| `beeld` | tekenmotor, materialen, licht, lucht, spiegeling, camera's, verrekijker (B te voet) |
+| `bouw` | vormen, modellen, borden en logo's maken in code; `glb.js` en `bibliotheek.js` voor kant-en-klare modellen |
 | `wereld` | tegels, gevels, groen, wegennet, straatmeubilair, winkels |
 | `leven` | auto's, fietsers, voetgangers, dieren, schepen |
 | `ov` | tram en bus, met cabine, dienstregeling en rijmodel |
-| `speler` | lopen, rijden, zwemmen, botsen |
+| `speler` | lopen, rijden (`rijden.js`: vlot of realistisch, kiezen met F4), varen (`boot.js`), zwemmen, botsen |
 | `geluid`, `effect`, `samen`, `scherm` | geluid, rook en ontploffingen, samen spelen, laadscherm en HUD |
 
 ## Een stad
 
-Een stad is een map met twee tot vier onderdelen:
+Een stad is een map met:
 
 | Bestand | Wat | Nodig |
 |---|---|---|
@@ -33,8 +33,10 @@ Een stad is een map met twee tot vier onderdelen:
 | `data/` | kaartbestanden uit de pijplijn: tegels, water, wegennet, panden, winkels, dienstregeling | ja |
 | `stad.js` | code: nagebouwde gebouwen, grappen, eigen opdrachten (`"code"` in stad.json) | nee |
 | `dak.js` | een overdekte straat, met plafond en licht (`"hal"` in stad.json) | nee |
+| `pijplijn.json` | uitzonderingen voor de scripts die de tegels maken: bruggen, sluizen, haltes, vrije doorgangen | nee |
+| `pack.json` | lijst van alle bestanden met hun controlegetal, gemaakt met `node tools/compileer.mjs pack <id>` | alleen om de stad los aan te bieden |
 
-Modellen, mensen, bewegingen en texturen zijn van alle steden en staan in `game/data` en `game/tex`.
+Modellen, mensen, bewegingen en texturen zijn van alle steden en staan in `game/data` en `game/tex`. In `data/bibliotheek` en `tex/bibliotheek` staan vrije modellen en texturen (MIT of CC0) voor eigen steden. Het spel zelf gebruikt en laadt die niet; de code van een stad haalt ze op met `laadModel`, `laadGevel` of `laadNormal`.
 
 `main.js` leest `?stad=<id>` (standaard `nieuwegein`), haalt `stad.json` op en start daarna pas het spel. Dat moet in die volgorde, want het venster van de kaart en het licht onder een dak worden in de shaders gebakken.
 
@@ -45,6 +47,9 @@ Alleen de eerste regel is verplicht. Wat ontbreekt krijgt een gewone waarde of b
 | Sleutel | Betekenis |
 |---|---|
 | `naam`, `rd`, `venster`, `tegel` | naam, oorsprong in Rijksdriehoek, kaartvenster `{x, z, w, h}` in meters, tegelmaat 250 |
+| `versie`, `engineMin` | versie van de stad en de oudste engine waarmee ze werkt |
+| `rijdt`, `dichtheid` | `links` of `rechts` (zonder deze sleutel volgt het uit `plek`); inwoners per km², voor de drukte op straat |
+| `inwoner`, `schepenNamen` | hoe een speler zonder naam heet; acht namen voor de boeg van binnenschepen |
 | `plek`, `startWeg` | breedte en lengte voor zon en weer; waar je begint |
 | `gaten` | `grond`, `pand`, `hek`, `eigen`, `ingericht`, `holte`, `binnengevel`, `hekopening`: waar de kaart plaatsmaakt voor een nagebouwd stuk |
 | `wijken`, `rand`, `lampen`, `bakken` | vakken `[x0, z0, x1, z1, waarde]`; het eerste vak dat past telt |
@@ -73,13 +78,14 @@ De engine vraagt de stad nooit iets bij naam. De stad (of een spel) meldt zich a
 
 ### Een nieuwe stad maken
 
-1. Maak `steden/<id>/stad.json` met `naam`, `rd` en `venster`, op hele tegels van 250 m. `steden/kaal/` is het kleinste voorbeeld dat werkt; het leent de kaart van Nieuwegein met `"data"`.
+1. Maak `steden/<id>/stad.json` met `naam`, `rd` en `venster`, op hele tegels van 250 m, of laat `tools/maak_stad.py init <id> --naam "…" --plek <breedte>,<lengte>` dat doen. Die zet de stad ook in `steden/steden.json`; met `"proef": true` blijft ze uit de keuzelijst van spelers. `steden/kaal/` is het kleinste voorbeeld dat werkt; het leent de kaart van Nieuwegein met `"data"`.
 2. Haal de brondata op en maak de tegels. Alle scripts lezen dezelfde `stad.json`:
    ```
    export STAD=<id>
    python3 tools/fetch_raster.py; python3 tools/fetch_bgt.py; python3 tools/fetch_overture.py; python3 tools/fetch_3dtiles.py
    python3 tools/terrain.py; python3 tools/ground.py; python3 tools/buildings.py; python3 tools/objects.py; python3 tools/tegels.py; python3 tools/hemel.py
    ```
+   `tools/maak_stad.py build <id>` toont deze stappen en voert ze met `--draai` na elkaar uit.
 3. `python3 tools/spelplekken.py` kiest circuits, kartbanen, vliegringen, sterren en een ziekenhuis op het wegennet. Wat je zelf al hebt ingevuld blijft staan.
 4. Optioneel: `tools/ov.py` (dienstregeling), `tools/weg.py` (matrixborden), `tools/shops.py` (winkels).
 5. Open `/spel/?stad=<id>`. De stad is meteen speelbaar.
@@ -87,11 +93,35 @@ De engine vraagt de stad nooit iets bij naam. De stad (of een spel) meldt zich a
 
 De stappen 2 en 4 zijn voor Nieuwegein gedraaid met de oude vaste maten; met `stad.json` zijn ze nog niet voor een tweede stad uitgevoerd. Stap 3 en 5 zijn getest met `kaal`.
 
-Buiten Nederland ontbreken BGT, BAG en de 3D Basisvoorziening. Daar is een andere bron voor de tegels nodig; het tegelformaat blijft hetzelfde.
+Buiten Nederland ontbreken BGT, BAG en de 3D Basisvoorziening. Daar is een andere bron voor de tegels nodig; het tegelformaat blijft hetzelfde. In `tools/bronnen/` staan daar losse hulpstukken voor (OpenStreetMap, bouwjaren, bomen, snelheden, verkeersborden, hoogte). Ze zijn nog niet aan de stappen hierboven gekoppeld, dus een stad buiten Nederland bouwen kan nog niet.
 
 ## Een spel
 
 Elk spel staat in een eigen map onder `spellen/` en heeft een regel in `ALLE` in `modes.js`. Met `heeft: '<sleutel>'` zeg je welke lijst een stad moet hebben; zonder die lijst blijft het spel weg. `applyMode` stopt eerst alle andere spellen en start daarna het nieuwe.
+
+### Een los spel zonder code
+
+Een klein spel kan ook een json-bestand zijn, zoals `game/data/modi/nachtrun.json`. Spelers voegen het toe bij Instellingen; een stad kan ze meeleveren in de lijst `modi` in `stad.json`.
+
+| Sleutel | Betekenis |
+|---|---|
+| `id`, `naam`, `desc` | verplicht |
+| `type` | `checkpoint`, `verzamel`, `tijdrit` of `verken` |
+| `aantal`, `tijdLimiet`, `beloning` | hoeveel punten, hoeveel seconden, hoeveel euro |
+| `uur`, `weer`, `auto`, `icoon` | sfeer, voertuig en plaatje |
+| `entry` | een eigen script met `start`, `update`, `stop` en dergelijke; alleen van dezelfde site |
+
+## Bijwerken en los toevoegen
+
+Engine en stad hebben elk een eigen versie (`engine/versie.json` en `stad.json`).
+
+- Een stad die bij het spel hoort komt altijd van de server. Bijwerken betekent: haar cache leegmaken en opnieuw laden.
+- Een stad van elders wordt via haar `pack.json` opgehaald en in de browser (of de computerversie) bewaard. Elk bestand wordt met zijn controlegetal vergeleken; ontbreekt er iets of klopt het niet, dan wordt er niets geïnstalleerd. Code uit zo'n stad draait nooit mee: alleen gegevens.
+- Bestanden van een oude versie ruimt de cache een halve minuut na het starten op.
+
+## Platforms
+
+`node tools/compileer.mjs <browser|mac|win|android|switch>` maakt een versie; `status` laat zien wat er op deze computer kan en `doctor` controleert versies, lagen, steden, modellen en spellen. Mac en Windows gebruiken Electron (`desktop/`), Android is een schil om de site (`android/`). De Switch-versie (`switch/`) is een eigen, veel eenvoudiger programma voor zelfgemaakte software, met alleen `world.bin`.
 
 ## Waar het vandaan komt
 

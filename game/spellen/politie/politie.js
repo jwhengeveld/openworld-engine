@@ -12,13 +12,14 @@ import { inside } from '../../engine/wereld/shops.js';
 import { S, save, addMoney } from '../../engine/kern/voortgang.js';
 import { ui } from '../../engine/kern/melding.js';
 import { sfx } from '../../engine/geluid/audio.js';
-import { sparks } from '../../engine/effect/fx.js';
+import { sparks, spoorWiel, wisWiel } from '../../engine/effect/fx.js';
 
 const $ = i => document.getElementById(i);
 const pick = a => a[Math.random() * a.length | 0];
 
 export const politieAutos = [];
 export const wegblokkades = [];
+export const hetePlek = { x: 0, z: 0, t: 0, r: 55 };
 export const heli = { active: false, x: 0, y: 40, z: 0, h: 0, ang: 0 };
 
 let scene = null;
@@ -295,7 +296,19 @@ function spawnWegblokkade() {
     blok.meshes.push(m);
   }
   wegblokkades.push(blok);
-  ui.toast('Verderop staat een wegversperring. Zoek het gat', 'blok');
+  // bij 5 sterren: spijkermat 7 m vóór de blokkade met een gegarandeerd ontsnappingsgat van 3,2 m
+  if (Math.ceil(heat) >= 5) {
+    const gapSide = Math.random() < .5 ? -1 : 1; // linkse of rechtse doorgang blijft vrij
+    const sx = q.x - Math.cos(q.h) * 7, sz = q.z + Math.sin(q.h) * 7;
+    const stripOff = -gapSide * 1.4; // mat dekt één rijstrook/midden, laat >= 3.2m langs gapSide vrij
+    const sm = new T.Mesh(new T.BoxGeometry(3.8, .08, .48), new T.MeshStandardMaterial({ color: 0xffd01a, roughness: .5, metalness: .6 }));
+    sm.position.set(sx + nx * stripOff, ground(sx + nx * stripOff, sz + nz * stripOff, y + 1).h + .05, sz + nz * stripOff);
+    sm.rotation.y = q.h + Math.PI / 2;
+    scene.add(sm);
+    blok.meshes.push(sm);
+    blok.spike = { x: sm.position.x, z: sm.position.z, nx, nz, w: 1.9, hit: false };
+  }
+  ui.toast(Math.ceil(heat) >= 5 ? 'Wegversperring met spijkermat! Kies het vrije gat!' : 'Verderop staat een wegversperring. Zoek het gat', 'blok');
 }
 
 function ruimBlok(b) {
@@ -316,6 +329,7 @@ export function resetPolitie() {
   }
   zoek.t = 0; $('stars')?.classList.remove('zoekt');
   G.sireneVol = 0;
+  G.heliVol = 0;
   if (lightB) lightB.intensity = 0;
   if (lightR) lightR.intensity = 0;
   if (heliG) heliG.visible = false;
@@ -347,7 +361,7 @@ function updateCop(c, dt, idx, star) {
   }
 
   // stun / aanrijding verwerken
-  if (c.stun > 0) {
+  if (c.stun > 0) { wisWiel(`cop-${idx}-L`); wisWiel(`cop-${idx}-R`);
     c.stun -= dt;
     c.vx += c.bvx; c.vz += c.bvz; c.bvx = c.bvz = 0;
     c.h += (c.bspin || 0) * dt; c.bspin *= Math.exp(-dt * 4);
@@ -496,6 +510,11 @@ function updateCop(c, dt, idx, star) {
   const gr = ground(c.x - co * A, c.z - si * A, c.y + 1).h;
   c.pitch = lerp(c.pitch, clamp(Math.atan2(gf - gr, 2 * A), -.35, .35), Math.min(1, dt * 10));
   c.roll = 0;
+  if (c.chase && (c.brake || Math.abs(c.steer) > .28) && Math.abs(c.v) > 8) {
+    const sk = clamp(Math.abs(c.steer) * 1.1 + (c.brake ? .4 : 0), 0, .75);
+    spoorWiel(`cop-${idx}-L`, c.x - co * 1.3 - si * .7, c.y + .014, c.z - si * 1.3 + co * .7, sk, 'asfalt');
+    spoorWiel(`cop-${idx}-R`, c.x - co * 1.3 + si * .7, c.y + .014, c.z - si * 1.3 - co * .7, sk, 'asfalt');
+  } else { wisWiel(`cop-${idx}-L`); wisWiel(`cop-${idx}-R`); }
   cars.move(c);
 }
 
@@ -520,10 +539,32 @@ export function updatePolitie(dt) {
   const star = Math.ceil(heat);
   G.wantedLevel = star; if (star) kijkUit(dt); else zoek.t = 0;
 
-  // opruimen van kapotte of verre wegblokkades
+  // hete plaats delict: 90s nadat je bent ontsnapt loeren agenten daar extra
+  if (hetePlek.t > 0) {
+    hetePlek.t -= dt;
+    if (star === 0 && !inside.on && pl.mode === 'car' && Math.hypot(pl.x - hetePlek.x, pl.z - hetePlek.z) < hetePlek.r && Math.abs(pl.v) > 14) {
+      hetePlek.t = 0;
+      heatUp(1, 'Je reed te snel terug door de hete plaats delict!');
+    }
+  }
+
+  // opruimen van kapotte of verre wegblokkades + spijkermat-check
   for (let i = wegblokkades.length - 1; i >= 0; i--) {
     const b = wegblokkades[i];
     b.t += dt;
+    if (b.spike && !b.spike.hit && pl.mode === 'car') {
+      const dx = pl.x - b.spike.x, dz = pl.z - b.spike.z;
+      const along = Math.abs(dx * (-b.spike.nz) + dz * b.spike.nx);
+      const across = Math.abs(dx * b.spike.nx + dz * b.spike.nz);
+      if (along < 1.2 && across < b.spike.w) {
+        b.spike.hit = true;
+        pl.lekBand = 10;
+        sfx.hit?.(.8);
+        sparks(pl.x, pl.y + .2, pl.z, 22);
+        G.shake?.(.45);
+        ui.toast('Lekke band door de spijkermat! Nog 10 seconden hobbelen', 'lek');
+      }
+    }
     if (star < 4 || b.t > 55 || Math.hypot(b.x - pl.x, b.z - pl.z) > 290) {
       ruimBlok(b);
       wegblokkades.splice(i, 1);
@@ -616,8 +657,10 @@ export function updatePolitie(dt) {
       heliSpot.position.set(heli.x, heli.y - 1.2, heli.z);
       heliSpot.target.position.set(mx, pl.y + .5, mz);
       heliSpot.intensity = G.night > .25 ? 240 : 90;
+      G.heliVol = clamp(1 - Math.hypot(heli.x - pl.x, heli.y - pl.y, heli.z - pl.z) / 170, 0, 1);
     } else {
       heliSpot.intensity = 0;
+      G.heliVol = 0;
     }
   }
 
@@ -663,6 +706,7 @@ export function updatePolitie(dt) {
           sfx.win();
           G.egg?.('ontsnapt');
           if (star >= 5) G.egg?.('hotpursuit');
+          hetePlek.x = zoek.x; hetePlek.z = zoek.z; hetePlek.t = 90; hetePlek.r = 55;
           resetPolitie();
           return;
         }

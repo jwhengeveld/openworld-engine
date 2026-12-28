@@ -18,6 +18,7 @@ export const PLANE_TYPES = {
   sport: { id: 'sport', naam: 'Sportvliegtuig', min: 20, kruis: 40, max: 56, turbo: 74, rol: [58, 100, 420], neus: [34, 48, 190], bocht: 2.1, ver: 11.5, hoog: 2.7, trek: .55 },
   jet: { id: 'jet', naam: 'Straaljager', min: 34, kruis: 70, max: 104, turbo: 168, rol: [74, 165, 760], neus: [52, 62, 260], bocht: 2.5, ver: 17.5, hoog: 3.9, trek: .8 },
   biplane: { id: 'biplane', naam: 'Dubbeldekker', min: 15, kruis: 30, max: 42, turbo: 54, rol: [54, 88, 340], neus: [32, 46, 180], bocht: 1.9, ver: 10.5, hoog: 2.6, trek: .5 },
+  heli: { id: 'heli', naam: 'Helikopter', heli: true, min: 0, kruis: 28, max: 44, turbo: 62, rol: [28, 95, 360], neus: [24, 80, 290], bocht: 1.4, ver: 13.5, hoog: 3.4, trek: .3 },
 };
 const GR = Math.PI / 180, hoekV = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
@@ -85,6 +86,47 @@ function terug() { // na een klap: iets terug, hoog genoeg, neus naar de volgend
 export function planeStep(dt) {
   if (!planeState.active) return; const t = PLANE_TYPES[planeState.type], I = input.vlieg;
   if (plane.neer > 0) { plane.neer -= dt; if (plane.neer <= 0) terug(); pl.v = 0; return; }
+  if (t.heli) {
+    // VTOL-helikopter: echt stilhangen (hover), klimmen/dalen met gas (W/S), vooruit/achteruit kantelen (omhoog/omlaag)
+    const boost = !!input.run; pl.nitroOn = boost;
+    const inv = G.set.inv ? -1 : 1;
+    const u = tuig.userData, gh = ground(plane.x, plane.z, plane.y + 3).h, laagste = gh + u.onder;
+    const lift = I.gas * (boost ? 18 : 11.5);
+    plane.vy = lerp(plane.vy, lift, 1 - Math.exp(-dt * 4.2));
+    plane.gas = clamp(.5 + I.gas * .45, 0, 1);
+    const doelPitch = clamp(-I.neus * inv * .36, -.38, .38);
+    const doelRoll = clamp(I.x * .34, -.36, .36);
+    plane.pitch = lerp(plane.pitch, plane.grond ? 0 : doelPitch, 1 - Math.exp(-dt * 4.5));
+    plane.roll = lerp(plane.roll, plane.grond ? 0 : doelRoll, 1 - Math.exp(-dt * 4.5));
+    const maxV = boost ? t.turbo : t.max;
+    const doelSpd = plane.grond ? 0 : clamp(-plane.pitch / .36 * maxV, -14, maxV);
+    plane.speed = lerp(plane.speed, doelSpd, 1 - Math.exp(-dt * 2.2));
+    plane.h -= I.x * (plane.grond ? .6 : 1.75) * dt;
+    if (rand(plane.x, plane.z) < -360 && !plane.grond) { const a = Math.atan2(plane.z, -plane.x); plane.h += clamp(hoekV(plane.h, a), -1, 1) * dt * 1.8; }
+    const co = Math.cos(plane.h), si = -Math.sin(plane.h), ox = plane.x, oy = plane.y, oz = plane.z;
+    plane.x += co * plane.speed * dt; plane.z += si * plane.speed * dt; plane.y = Math.min(420, plane.y + plane.vy * dt);
+    if (plane.y <= laagste) {
+      if (!plane.grond && plane.vy < -9.5) return crash('Te hard geland met de helikopter');
+      if (!plane.grond) { plane.grond = true; sfx.landing?.(clamp(-plane.vy / 8, .2, .9)); ui.toast('Geland! Houd W in om weer op te stijgen', 'land'); }
+      plane.y = laagste; plane.vy = Math.max(0, plane.vy);
+    } else if (plane.grond && I.gas > .15) plane.grond = false;
+    else plane.grond = false;
+    if (rayWalls(ox, oy, oz, plane.x + co * 2.0, plane.y, plane.z + si * 2.0) < 1) return crash('Dat was een gebouw. Je krijgt een nieuwe helikopter');
+    planeState.overtrek = false;
+    planeState.alt = Math.max(0, Math.round(plane.y - u.onder - Math.max(0, gh)));
+    planeState.speedKmh = Math.round(Math.abs(plane.speed) * 3.6);
+    planeState.headingDeg = Math.round(((90 - plane.h / GR) % 360 + 360) % 360);
+    G.vlucht = { v: planeState.speedKmh, hoogte: planeState.alt, koers: planeState.headingDeg, rol: plane.roll, neus: plane.pitch, gas: plane.gas, soort: planeState.type, boost, overtrek: false, optrekken: false, vy: plane.vy, top: t.turbo * 3.6, richt: null };
+    Object.assign(pl, { x: plane.x, y: plane.y, z: plane.z, h: plane.h, v: plane.speed, vx: co * plane.speed, vz: si * plane.speed });
+    grp.visible = true; grp.position.set(plane.x, plane.y, plane.z); grp.rotation.set(plane.roll, plane.h, plane.pitch, 'YZX'); grp.updateMatrixWorld(true);
+    toeren += dt * (plane.grond ? 18 : 42 + Math.abs(plane.speed) * .3 + Math.abs(I.gas) * 14);
+    if (u.ruit) u.ruit.visible = !pl.fp; u.meters?.(!!pl.fp, G.vlucht);
+    beweeg(tuig, { rol: I.x, neus: I.neus * inv, gas: plane.gas, boost, toeren, t: G.time });
+    rook.stapVoort(dt, G.eye, (i, o) => o.set(...u.uitlaat).applyMatrix4(grp.matrixWorld), 0);
+    damp.stapVoort(dt, G.eye, (i, o) => o.set(...u.tippen[i]).applyMatrix4(grp.matrixWorld), 0);
+    stof -= dt; if (!plane.grond && planeState.alt < 12 && stof <= 0) { stof = .08; puff(0, plane.x + (Math.random() - .5) * 4, gh + .3, plane.z + (Math.random() - .5) * 4, (Math.random() - .5) * 5, 1.2, (Math.random() - .5) * 5, 1.1, 1.3, [.62, .56, .46], .28); }
+    ringen(dt); return;
+  }
   // gashendel blijft staan waar je hem laat
   plane.gas = clamp(plane.gas + I.gas * dt * .65, 0, 1); const boost = !!input.run; pl.nitroOn = boost; const wil = boost ? t.turbo : plane.gas < .55 ? lerp(t.min * 1.12, t.kruis, plane.gas / .55) : lerp(t.kruis, t.max, (plane.gas - .55) / .45);
   // muis verplaatst een richtpunt; het toestel vliegt er zelf netjes heen. Toetsen gaan altijd voor
@@ -103,7 +145,9 @@ export function planeStep(dt) {
   const u = tuig.userData, gh = ground(plane.x, plane.z, plane.y + 3).h, laagste = gh + u.onder;
   if (plane.y <= laagste) { if (!G_) { if (plane.vy < -7.5 || Math.abs(plane.roll) > .5 || plane.pitch < -.32) return crash('Te hard neergekomen. Trek de neus op tijd op'); plane.grond = true; sfx.landing?.(clamp(-plane.vy / 7, .3, 1)); G.shake?.(.35); sparks(plane.x, gh + .1, plane.z, 6); if (plane.speed > 12) ui.toast('Geland. Gas dicht om te stoppen, gas open en neus omhoog om weer op te stijgen', 'land'); } plane.y = laagste; neus.hoek = Math.max(0, neus.hoek); } else if (G_ && plane.y > laagste + .5) plane.grond = false; else if (G_ && plane.pitch < .03) plane.y = lerp(plane.y, laagste, 1 - Math.exp(-dt * 12));
   if (rayWalls(ox, oy, oz, plane.x + co * 2.4, plane.y, plane.z + si * 2.4) < 1) return crash('Dat was een gebouw. Je krijgt een nieuw toestel');
-  planeState.alt = Math.max(0, Math.round(plane.y - u.onder - Math.max(0, gh))); planeState.speedKmh = Math.round(plane.speed * 3.6); planeState.headingDeg = Math.round(((90 - plane.h / GR) % 360 + 360) % 360); G.vlucht = { v: plane.speed * 3.6, hoogte: planeState.alt, koers: planeState.headingDeg, rol: plane.roll, neus: plane.pitch, gas: plane.gas, soort: planeState.type, boost, overtrek: planeState.overtrek, top: t.turbo * 3.6 * 1.1, richt: muis.aan ? [muis.h, muis.p] : null };
+  const optrekken = !G_ && planeState.alt < 38 && plane.vy < -6;
+  if (optrekken) sfx.optrekken?.();
+  planeState.alt = Math.max(0, Math.round(plane.y - u.onder - Math.max(0, gh))); planeState.speedKmh = Math.round(plane.speed * 3.6); planeState.headingDeg = Math.round(((90 - plane.h / GR) % 360 + 360) % 360); G.vlucht = { v: plane.speed * 3.6, hoogte: planeState.alt, koers: planeState.headingDeg, rol: plane.roll, neus: plane.pitch, gas: plane.gas, soort: planeState.type, boost, overtrek: planeState.overtrek, optrekken, vy: plane.vy, top: t.turbo * 3.6 * 1.1, richt: muis.aan ? [muis.h, muis.p] : null };
   Object.assign(pl, { x: plane.x, y: plane.y, z: plane.z, h: plane.h, v: plane.speed, vx: co * plane.speed, vz: si * plane.speed });
   grp.visible = true; grp.position.set(plane.x, plane.y, plane.z); grp.rotation.set(plane.roll, plane.h, plane.pitch, 'YZX'); grp.updateMatrixWorld(true);
   toeren += dt * (G_ && plane.gas < .05 ? 14 : 31 + plane.speed * .2); if (u.ruit) u.ruit.visible = !pl.fp; u.meters?.(!!pl.fp, G.vlucht); beweeg(tuig, { rol: clamp(I.x + (dr === null ? 0 : (dr - plane.roll) * 1.5), -1, 1), neus: clamp(I.neus * inv + (dn === null ? 0 : (dn - plane.pitch) * 2), -1, 1), gas: plane.gas, boost, toeren, t: G.time });

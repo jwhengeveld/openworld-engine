@@ -1,37 +1,38 @@
 // Multiplayer & Room Manager via Trystero (MQTT over HTTPS/WSS poort 443, 100% gratis zonder backend).
-// Ondersteunt privé-kamers (?room=CODE) en automatische publieke sharding (nieuwegein-1 t/m nieuwegein-15).
+// Ondersteunt privé-kamers (?room=CODE) en automatische publieke sharding (<stad>-1 t/m <stad>-15).
 import { joinRoom } from 'trystero/mqtt';
+import { STAD_ID, STAD, sleutel, leesOud } from '../kern/stad.js';
 
-export const APP_ID = 'nieuwegein-jwh-app-v1';
+export const APP_ID = `opencity-${STAD_ID}-v1`;
 export const MAX_PLAYERS_PER_ROOM = 20;
 const SEND_INTERVAL_MS = 66; // ~15 updates per seconde
-const NAME_KEY = 'nieuwegein-mp-name';
-const COLOR_KEY = 'nieuwegein-mp-color';
+const NAME_KEY = sleutel('mp-name');
+const COLOR_KEY = sleutel('mp-color');
 
-export const MODE_CODES = { walk: 0, car: 1, bike: 2, tram: 3, drone: 4 };
-export const CODE_MODES = ['walk', 'car', 'bike', 'tram', 'drone'];
+export const MODE_CODES = { walk: 0, car: 1, bike: 2, tram: 3, drone: 4, boat: 5, plane: 6 };
+export const CODE_MODES = ['walk', 'car', 'bike', 'tram', 'drone', 'boat', 'plane'];
 
 const DEFAULT_COLORS = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#f97316'];
 
 export function loadPlayerName() {
   try {
-    const saved = localStorage.getItem(NAME_KEY)?.trim();
+    const saved = leesOud('mp-name', 'nieuwegein-mp-name')?.trim();
     if (saved) return saved.slice(0, 16);
   } catch {}
-  const gen = `Geiner-${Math.floor(100 + Math.random() * 900)}`;
+  const gen = `${STAD.inwoner || 'Speler'}-${Math.floor(100 + Math.random() * 900)}`;
   savePlayerName(gen);
   return gen;
 }
 
 export function savePlayerName(name) {
-  const clean = String(name || '').trim().slice(0, 16) || 'Geiner';
+  const clean = String(name || '').trim().slice(0, 16) || STAD.inwoner || 'Speler';
   try { localStorage.setItem(NAME_KEY, clean); } catch {}
   return clean;
 }
 
 export function loadPlayerColor() {
   try {
-    const saved = localStorage.getItem(COLOR_KEY);
+    const saved = leesOud('mp-color', 'nieuwegein-mp-color');
     if (saved && /^#[0-9a-f]{6}$/i.test(saved)) return saved;
   } catch {}
   const c = DEFAULT_COLORS[Math.floor(Math.random() * DEFAULT_COLORS.length)];
@@ -112,13 +113,13 @@ export class NetworkManager {
 
     for (let i = 1; i <= 15; i++) {
       if (myEpoch !== this._epoch) return this.getRoomInfo().name;
-      const candidate = `nieuwegein-${i}`;
+      const candidate = `${STAD_ID}-${i}`;
       const joined = await this.tryJoinPublicRoom(candidate, myEpoch);
       if (joined) return candidate;
     }
 
     if (myEpoch !== this._epoch) return this.getRoomInfo().name;
-    const fallback = `nieuwegein-${Math.floor(Math.random() * 100) + 16}`;
+    const fallback = `${STAD_ID}-${Math.floor(Math.random() * 100) + 16}`;
     await this.connectToRoom(fallback, false);
     return fallback;
   }

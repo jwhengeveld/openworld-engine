@@ -1,0 +1,221 @@
+{
+  "versie": 1,
+  "assets": [
+    {
+      "pad": "game/tex/bibliotheek/gevels/brick-1.jpg",
+      "soort": "jpg",
+      "grootte": 39408,
+      "licentie": "CC0-1.0",
+      "bron": "perezjoan/opengeoworld",
+      "credit": "opengeoworld (gegenereerde beelden, geen foto van een echt gebouw)"
+    },
+    {
+      "pad": "game/tex/bibliotheek/gevels/brick-2.jpg",
+      "soort": "jpg",
+      "grootte": 43435,
+      "licentie": "CC0-1.0",
+      "bron": "perezjoan/opengeoworld",
+      "credit": "opengeoworld (gegenereerde beelden, geen foto van een echt gebouw)"
+    },
+    {
+      "pad": "game/tex/bibliotheek/gevels/brick-3.jpg",
+      "soort": "jpg",
+      "grootte": 39015,
+      "licentie": "CC0-1.0",
+      "bron": "perezjoan/opengeoworld",
+      "credit": "opengeoworld (gegenereerde beelden, geen foto van een echt gebouw)"
+    },
+    {
+      "pad": "game/tex/bibliotheek/gevels/brick-4.jpg",
+      "soort": "jpg",
+      "grootte": 43055,
+      "licentie": "CC0-1.0",
+      "bron": "perezjoan/opengeoworld",
+      "credit": "opengeoworld (gegenereerde beelden, geen foto van een echt gebouw)"
+    },
+    {
+      "pad": "game/tex/bibliotheek/gevels/stone-1.jpg",
+      "soort": "jpg",
+      "grootte": 34084,
+      "licentie": "CC0-1.0",
+      "bron": "perezjoan/opengeoworld",
+      "credit": "opengeoworld (gegenereerde beelden, geen foto van een echt gebouw)"
+    },
+    {
+      "pad": "game/tex/bibliotheek/gevels/stone-2.jpg",
+      "soort": "jpg",
+      "grootte": 35030,
+      "licentie": "CC0-1.0",
+      "bron": "perezjoan/opengeoworld",
+      "credit": "opengeoworld (gegenereerde beelden, geen foto van een echt gebouw)"
+    },
+    {
+      "pad": "game/tex/bibliotheek/gevels/render-1.jpg",
+      "soort": "jpg",
+      "grootte": 31378,
+      "licentie": "CC0-1.0",
+      "bron": "perezjoan/opengeoworld",
+      "credit": "opengeoworld (gegenereerde beelden, geen foto van een echt gebouw)"
+    },
+    {
+      "pad": "game/tex/bibliotheek/gevels/render-2.jpg",
+      "soort": "jpg",
+      "grootte": 32443,
+      "licentie": "CC0-1.0",
+      "bron": "perezjoan/opengeoworld",
+      "credit": "opengeoworld (gegenereerde beelden, geen foto van een echt gebouw)"
+    },
+    {
+      "pad": "game/tex/bibliotheek/gevels/modern-1.jpg",
+      "soort": "jpg",
+      "grootte": 20230,
+      "licentie": "CC0-1.0",
+      "bron": "perezjoan/opengeoworld",
+      "credit": "opengeoworld (gegenereerde beelden, geen foto van een echt gebouw)"
+    },
+    {
+      "pad": "game/tex/bibliotheek/gevels/modern-2.jpg",
+      "soort": "jpg",
+      "grootte": 21682,
+      "licentie": "CC0-1.0",
+      "bron": "perezjoan/opengeoworld",
+      "credit": "opengeoworld (gegenereerde beelden, geen foto van een echt gebouw)"
+    },
+    {
+      "pad": "game/tex/bibliotheek/gevels/concrete-1.jpg",
+      "soort": "jpg",
+      "grootte": 29213,
+      "licentie": "CC0-1.0",
+      "bron": "perezjoan/opengeoworld",
+      "credit": "opengeoworld (gegenereerde beelden, geen foto van een echt gebouw)"
+    },
+    {
+      "pad": "game/tex/bibliotheek/gevels/industrial-1.jpg",
+      "soort": "jpg",
+      "grootte": 31256,
+      "licentie": "CC0-1.0",
+      "bron": "perezjoan/opengeoworld",
+      "credit": "opengeoworld (gegenereerde beelden, geen foto van een echt gebouw)"
+    },
+    {
+      "pad": "game/tex/bibliotheek/gevels/house-brick-1.jpg",
+      "soort": "jpg",
+      "grootte": 47992,
+      "licentie": "CC0-1.0",
+      "bron": "perezjoan/opengeoworld",
+      "credit": "opengeoworld (gegenereerde beelden, geen foto van een echt gebouw)"
+    },
+    {
+      "pad": "game/tex/bibliotheek/gevels/shop-1.jpg",
+      "soort": "jpg",
+      "grootte": 54426,
+      "licentie": "CC0-1.0",
+      "bron": "perezjoan/opengeoworld",
+      "credit": "opengeoworld (gegenereerde beelden, geen foto van een echt gebouw)"
+    },
+    {
+      "pad": "game/tex/bibliotheek/normals/bricks.jpg",
+      "soort": "jpg",
+      "grootte": 47012,
+      "licentie": "MIT",
+      "bron": "perezjoan/opengeoworld",
+      "credit": "opengeoworld"
+    },
+    {
+      "pad": "game/tex/bibliotheek/normals/metalsheet.jpg",
+      "soort": "jpg",
+      "grootte": 29429,
+      "licentie": "MIT",
+      "bron": "perezjoan/opengeoworld",
+      "credit": "opengeoworld"
+    },
+    {
+      "pad": "game/tex/bibliotheek/normals/bump.jpg",
+      "soort": "jpg",
+      "grootte": 45645,
+      "licentie": "MIT",
+      "bron": "perezjoan/opengeoworld",
+      "credit": "opengeoworld"
+    },
+    {
+      "pad": "game/data/bibliotheek/props/bench.glb",
+      "soort": "glb",
+      "grootte": 13312,
+      "licentie": "MIT",
+      "bron": "perezjoan/opengeoworld",
+      "credit": "opengeoworld"
+    },
+    {
+      "pad": "game/data/bibliotheek/props/barrel.glb",
+      "soort": "glb",
+      "grootte": 27608,
+      "licentie": "MIT",
+      "bron": "perezjoan/opengeoworld",
+      "credit": "opengeoworld"
+    },
+    {
+      "pad": "game/data/bibliotheek/props/cone.glb",
+      "soort": "glb",
+      "grootte": 14116,
+      "licentie": "MIT",
+      "bron": "perezjoan/opengeoworld",
+      "credit": "opengeoworld"
+    },
+    {
+      "pad": "game/data/bibliotheek/props/crate.glb",
+      "soort": "glb",
+      "grootte": 14740,
+      "licentie": "MIT",
+      "bron": "perezjoan/opengeoworld",
+      "credit": "opengeoworld"
+    },
+    {
+      "pad": "game/data/bibliotheek/props/fence.glb",
+      "soort": "glb",
+      "grootte": 15760,
+      "licentie": "MIT",
+      "bron": "perezjoan/opengeoworld",
+      "credit": "opengeoworld"
+    },
+    {
+      "pad": "game/data/bibliotheek/auto/hot-hatch.glb",
+      "soort": "glb",
+      "grootte": 352984,
+      "licentie": "CC0-1.0",
+      "bron": "ajs0905/drive-thru-mnl",
+      "credit": "drive-thru-mnl / Kenney / IceMaan"
+    },
+    {
+      "pad": "game/data/bibliotheek/auto/compact-coupe.glb",
+      "soort": "glb",
+      "grootte": 280760,
+      "licentie": "CC0-1.0",
+      "bron": "ajs0905/drive-thru-mnl",
+      "credit": "drive-thru-mnl / Kenney / IceMaan"
+    },
+    {
+      "pad": "game/data/bibliotheek/auto/supercar.glb",
+      "soort": "glb",
+      "grootte": 453080,
+      "licentie": "CC0-1.0",
+      "bron": "ajs0905/drive-thru-mnl",
+      "credit": "drive-thru-mnl / Kenney / IceMaan"
+    },
+    {
+      "pad": "game/data/bibliotheek/boot-roei.glb",
+      "soort": "glb",
+      "grootte": 5208,
+      "licentie": "CC0-1.0",
+      "bron": "johnfewell/slop-toronto",
+      "credit": "Kenney via slop-toronto"
+    },
+    {
+      "pad": "game/tex/bibliotheek/waternormals.jpg",
+      "soort": "jpg",
+      "grootte": 191779,
+      "licentie": "MIT",
+      "bron": "QusaiAlbonni/three-sails",
+      "credit": "QusaiAlbonni/three-sails"
+    }
+  ]
+}

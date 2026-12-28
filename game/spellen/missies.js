@@ -1,6 +1,7 @@
 // Vertakkende GTA-stijl telefoonmissies met een expliciete finite state machine
 // (geïnspireerd op statelyai/xstate & inkle/inkjs, zonder zware runtime-dependencies).
 import { STAD } from '../engine/kern/stad.js'; import { ground, G } from '../engine/kern/core.js';
+import { shops } from '../engine/wereld/shops.js'; import { nearest, CARS } from '../engine/wereld/net.js';
 import { pl } from '../engine/speler/player.js';
 import { S, save, addMoney, fmt } from '../engine/kern/voortgang.js'; import { goTo, setWay } from './game.js';
 import { ui } from '../engine/kern/melding.js';
@@ -11,6 +12,73 @@ import { sloopStats } from '../engine/effect/sloop.js';
 const $ = i => document.getElementById(i);
 
 export const MISSIES = STAD.missies || [];
+
+function genereerDynamischeMissies() {
+  const pts = [];
+  for (const p of STAD.plekken || []) {
+    if (Array.isArray(p) && typeof p[2] === 'number' && typeof p[3] === 'number') {
+      pts.push([p[2], p[3], p[1] || 'Centrum']);
+    }
+  }
+  for (const s of shops || []) {
+    if (pts.length >= 10) break;
+    if (typeof s.x === 'number' && typeof s.z === 'number' && s.name) {
+      pts.push([s.x, s.z, s.name]);
+    }
+  }
+  const veilig = (x, z, naam) => {
+    const q = nearest(x, z, CARS, 80);
+    return q ? [Math.round(q.x), Math.round(q.z), naam] : [Math.round(x), Math.round(z), naam];
+  };
+  if (pts.length < 2) {
+    const s = STAD.start || [0, 0];
+    pts.push([s[0], s[1], STAD.naam || 'Startpunt'], [s[0] + 180, s[1] - 140, 'Oostplein'], [s[0] - 160, s[1] + 120, 'Weststraat'], [s[0] + 40, s[1] + 220, 'Zuidkade']);
+  }
+  const pak = i => veilig(...pts[i % pts.length]);
+  return [
+    {
+      id: 'dyn-pakket',
+      beller: 'Koerier',
+      naam: `Spoedpakket in ${STAD.naam}`,
+      lijn: 'Ik heb een doos die met spoed aan de andere kant moet zijn. Rustig of vol gas?',
+      pickup: pak(0),
+      deliver: pak(1),
+      opties: [
+        { label: 'Netjes afleveren', sub: '€ 120 · ruim de tijd', time: 110, pay: 120, heat: 0 },
+        { label: 'Vol gas met risico', sub: '€ 260 · krappe tijd', time: 65, pay: 260, heat: 1 },
+      ],
+    },
+    {
+      id: 'dyn-route',
+      beller: 'Stadsbeheer',
+      naam: 'Ronde door de wijk',
+      lijn: 'Controleer snel een paar straten voor ons. Kijk zelf maar hoe wild je rijdt.',
+      pickup: pak(2),
+      deliver: pak(3),
+      opties: [
+        { label: 'Veilige inspectie', sub: '€ 140 · geen haast', time: 120, pay: 140, heat: 0 },
+        { label: 'Stunt & spoedrit', sub: '€ 300 · politie mogelijk', time: 70, pay: 300, heat: 1.5, sloop: 2 },
+      ],
+    },
+    {
+      id: 'dyn-taxirit',
+      beller: 'Onbekend',
+      naam: 'Late rit',
+      lijn: 'Kun je me even ophalen? Als je opschiet betaal ik flink extra.',
+      pickup: pak(1),
+      deliver: pak(2),
+      opties: [
+        { label: 'Comfortabel rijden', sub: '€ 150 · geen gedoe', time: 105, pay: 150, heat: 0 },
+        { label: 'Geen omwegen', sub: '€ 290 · flinke haast', time: 60, pay: 290, heat: 1 },
+      ],
+    },
+  ];
+}
+
+function zorgMissies() {
+  if (!MISSIES.length) MISSIES.push(...genereerDynamischeMissies());
+  return MISSIES;
+}
 
 let state = 'IDLE'; // IDLE | RINGING | PICKUP | ACTION | DELIVER | DONE
 let cur = null;
@@ -55,7 +123,8 @@ export function activeMissie() {
 
 export function triggerMissie(id) {
   if (state !== 'IDLE' && state !== 'DONE') return false;
-  const m = (id ? MISSIES.find(x => x.id === id) : null) || MISSIES[Math.floor(Math.random() * MISSIES.length)];
+  const lijst = zorgMissies();
+  const m = (id ? lijst.find(x => x.id === id) : null) || lijst[Math.floor(Math.random() * lijst.length)];
   cur = m;
   opt = null;
   state = 'RINGING';

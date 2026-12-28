@@ -1,6 +1,7 @@
 // Effecten: rook, stof, vonken, spatwater, blaadjes en bandensporen.
-import * as T from 'three'; import { G, U, ground, lerp } from '../kern/core.js'; import { pl } from '../speler/player.js'; import { inside } from '../wereld/shops.js'; import { TYPES } from '../bouw/geo.js';
-const N = 1500, V = 17, F = new Float32Array(N * V), NS = 500; let n = 0, mesh, A, B, C, skid, si = 0, last = [null, null], ti = 0;
+import * as T from 'three'; import { G, U, ground, lerp } from '../kern/core.js'; import { pl } from '../speler/player.js'; import { inside } from '../wereld/shops.js'; import { TYPES } from '../bouw/geo.js'; import { buildSporen, spoorWiel, wisWiel, updateSporen } from './sporen.js';
+export { spoorWiel, wisWiel };
+const N = 1500, V = 17, F = new Float32Array(N * V), NW = 72; let n = 0, mesh, A, B, C, ti = 0, windMesh, windA, windD, windOn = 0;
 /** Eén deeltje. soort: 0 rook, 1 stof, 2 vonk (met staart), 3 water, 4 blad, 5 vuur (geeft licht). wacht = pas over zoveel tellen beginnen.
  *  Alles staat in één vaste rij getallen (x y z, snelheid, maat, tijd, duur, kleur, dekking, draai, soort, rem): een deeltje dat klaar is ruilt van plek met het laatste, dus er ontstaat nooit afval. */
 export function puff(k, x, y, z, vx = 0, vy = 0, vz = 0, s = .5, life = 1.2, c = GRIJS, a = .5, wacht = 0, rem = 0) { const o = (n < N ? n++ : Math.random() * N | 0) * V; F[o] = x; F[o + 1] = y; F[o + 2] = z; F[o + 3] = vx; F[o + 4] = vy; F[o + 5] = vz; F[o + 6] = s; F[o + 7] = -wacht; F[o + 8] = life; F[o + 9] = c[0]; F[o + 10] = c[1]; F[o + 11] = c[2]; F[o + 12] = a; F[o + 13] = Math.random() * 6; F[o + 14] = k; F[o + 15] = rem; F[o + 16] = s; }
@@ -21,7 +22,29 @@ void main(){ float d=length(q),a,bij=0.; vec3 o,L=min(uSunCol*.20+uAmb*.7+vec3(.
  else if(k<4.5){ a=step(d+abs(q.x)*.3,.9); o=c.rgb*L; }
  else { float h=clamp(1.15-u*1.1-d*.75+n*1.6,0.,1.); a=smoothstep(1.,.25,d+n*1.5); o=mix(vec3(.10,.018,.004),mix(vec3(2.6,.42,.03),vec3(9.,5.2,1.7),smoothstep(.45,.95,h)),smoothstep(.02,.45,h))*c.rgb; bij=.75*smoothstep(.1,.6,h); }
  a*=c.a; if(a<.01)discard; gl_FragColor=vec4(o*a,a*(1.-bij)); }` })); mesh.frustumCulled = false; mesh.renderOrder = 6; scene.add(mesh);
-  const s = new T.BufferGeometry(); s.setAttribute('position', new T.BufferAttribute(new Float32Array(NS * 12), 3).setUsage(T.DynamicDrawUsage)); s.setAttribute('color', new T.BufferAttribute(new Float32Array(NS * 16), 4).setUsage(T.DynamicDrawUsage)); const ix = []; for (let i = 0; i < NS; i++) ix.push(i * 4, i * 4 + 2, i * 4 + 1, i * 4 + 1, i * 4 + 2, i * 4 + 3); s.setIndex(ix); skid = new T.Mesh(s, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, side: T.DoubleSide })); skid.frustumCulled = false; skid.renderOrder = 2; scene.add(skid); }
+  buildSporen(scene);
+  // windstrepen rond de camera bij hoge snelheid, nitro of slipstream
+  const wg = new T.InstancedBufferGeometry();
+  wg.setAttribute('position', new T.Float32BufferAttribute([-.5, 0, -.5, .5, 0, -.5, .5, 0, .5, -.5, 0, .5], 3));
+  wg.setIndex([0, 1, 2, 0, 2, 3]);
+  windD = new Float32Array(NW * 4);
+  for (let i = 0; i < NW; i++) {
+    const ang = Math.random() * Math.PI * 2, rad = 2.8 + Math.random() * 10.5;
+    windD[i * 4] = Math.cos(ang) * rad;
+    windD[i * 4 + 1] = -1.2 + Math.random() * 4.4;
+    windD[i * 4 + 2] = Math.random() * 34;
+    windD[i * 4 + 3] = .55 + Math.random() * .95;
+  }
+  windA = new T.InstancedBufferAttribute(new Float32Array(NW * 4), 4).setUsage(T.DynamicDrawUsage);
+  wg.setAttribute('iP', windA);
+  wg.instanceCount = NW;
+  windMesh = new T.Mesh(wg, new T.ShaderMaterial({
+    transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending,
+    uniforms: { uO: { value: 0 } },
+    vertexShader: `attribute vec4 iP; varying vec2 vUv; void main(){ vUv=position.xz+0.5; vec3 p=iP.xyz+vec3(position.x*.035,0.,position.z*iP.w*4.2); gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`,
+    fragmentShader: `uniform float uO; varying vec2 vUv; void main(){ float a=sin(vUv.y*3.14159)*(1.-abs(vUv.x-.5)*2.)*uO; if(a<.01)discard; gl_FragColor=vec4(vec3(.88,.94,1.)*a,a); }`
+  }));
+  windMesh.frustumCulled = false; windMesh.renderOrder = 7; windMesh.visible = false; scene.add(windMesh); }
 /** elk deeltje een stap verder */
 function stapDeeltjes(dt) {
   const k = 1 - Math.exp(-dt * 1.6);
@@ -39,17 +62,38 @@ function stapDeeltjes(dt) {
 function toonDeeltjes() {
   const e = G.eye, m = G.R.cam.matrixWorldInverse.elements, a = A.array, b = B.array, c = C.array; let j = 0;
   for (let i = 0; i < n; i++) {
-    const o = i * V, t = F[o + 7]; if (t < 0) continue; const q = j++ * 4, u = t / F[o + 8], k = F[o + 14], x = F[o], y = F[o + 1], z = F[o + 2], s = F[o + 6], na = Math.min(1, Math.hypot(x - e.x, y - e.y, z - e.z) / (s * 14)); /* vlak voor de lens klein houden */
-    a[q] = x; a[q + 1] = y; a[q + 2] = z; a[q + 3] = s * na * na; b[q] = F[o + 9]; b[q + 1] = F[o + 10]; b[q + 2] = F[o + 11]; b[q + 3] = F[o + 12] * (k === 4 ? 1 : k === 2 ? 1 - u * u : k === 5 ? Math.min(1, u * 14) * (1 - u * u) : Math.min(1, u * 8) * (1 - u)); c[q] = k; c[q + 1] = F[o + 13];
+    const o = i * V, t = F[o + 7]; if (t < 0) continue; const q = j++ * 4, u = t / F[o + 8], k = F[o + 14], x = F[o], y = F[o + 1], z = F[o + 2], s = F[o + 6], na = Math.min(1, Math.hypot(x - e.x, y - e.y, z - e.z) / (s * 14)); /* vlak voor de lens klein houden; rook en stof worden daar juist doorzichtig, anders zie je losse stipjes */
+    a[q] = x; a[q + 1] = y; a[q + 2] = z; a[q + 3] = k < 2 ? s : s * na * na; b[q] = F[o + 9]; b[q + 1] = F[o + 10]; b[q + 2] = F[o + 11]; b[q + 3] = F[o + 12] * (k < 2 ? na * na : 1) * (k === 4 ? 1 : k === 2 ? 1 - u * u : k === 5 ? Math.min(1, u * 14) * (1 - u * u) : Math.min(1, u * 8) * (1 - u)); c[q] = k; c[q + 1] = F[o + 13];
     if (k === 2) { const vx = F[o + 3] * .022 / s, vy = F[o + 4] * .022 / s, vz = F[o + 5] * .022 / s; c[q + 2] = m[0] * vx + m[4] * vy + m[8] * vz; c[q + 3] = m[1] * vx + m[5] * vy + m[9] * vz; } else { c[q + 2] = u; c[q + 3] = 0; }
   }
   mesh.geometry.instanceCount = j; mesh.visible = j > 0; if (j) for (const w of [A, B, C]) { w.clearUpdateRanges(); w.addUpdateRange(0, j * 4); w.needsUpdate = true; }
 }
-export function updateFx(dt) { if (!mesh) return; stapDeeltjes(dt);
+export function updateFx(dt) { if (!mesh) return; stapDeeltjes(dt); updateSporen(G.time);
   const v = Math.abs(pl.v || 0), co = Math.cos(pl.h), sn = -Math.sin(pl.h); ti -= dt;
-  if (pl.mode === 'car' && !inside.on && !G.kartActive) { const t = TYPES[pl.car.type], g = ground(pl.x, pl.z, pl.y + .8), soft = [10, 11, 12, 13, 16, 23].includes(g.c), ax = t.ax[1], sk = pl.skid > .22 && pl.y - g.h < .3; [.72, -.72].forEach((s, i) => { const x = pl.x + co * ax - sn * s, z = pl.z + sn * ax + co * s, y = ground(x, z, pl.y + .8).h + .012, on = sk || (soft && v > 3); if (on && last[i]) { const l = last[i], d = Math.hypot(x - l.x, z - l.z); if (d > .16) { const nx = -(z - l.z) / d * .11, nz = (x - l.x) / d * .11, o = si % NS, P = skid.geometry.attributes.position, K = skid.geometry.attributes.color, a = soft ? .30 : Math.min(.62, pl.skid); if (d < 3) { P.array.set([l.x - nx, l.y, l.z - nz, l.x + nx, l.y, l.z + nz, x - nx, y, z - nz, x + nx, y, z + nz], o * 12); const c = soft ? [.05, .032, .018] : [.008, .008, .009]; K.array.set([...c, l.a, ...c, l.a, ...c, a, ...c, a], o * 16); P.needsUpdate = K.needsUpdate = true; si++; } last[i] = { x, y, z, a }; } } else last[i] = on ? { x, y, z, a: 0 } : null; if (ti < 0 && sk && !soft) { puff(0, x, y + .16, z, pl.vx * .22 + (Math.random() - .5) * 1.4, .75 + Math.random() * .4, pl.vz * .22 + (Math.random() - .5) * 1.4, .42, 1.8, [.78, .79, .82], .34 * pl.skid + .10); puff(0, x, y + .09, z, pl.vx * .12 + (Math.random() - .5), .35, pl.vz * .12 + (Math.random() - .5), .30, 1.3, [.68, .70, .74], .24 * pl.skid); } if (ti < 0 && soft && v > 4) puff(1, x, y + .15, z, pl.vx * .15, .7, pl.vz * .15, .3, 1, [.40, .32, .22], .28); if (ti < 0 && G.wet > .5 && !soft && v > 6) puff(3, x, y + .1, z, pl.vx * .5 + Math.random() - .5, 1.2 + Math.random(), pl.vz * .5 + Math.random() - .5, .16, .5, [.5, .54, .57], .25); });
+  if (pl.mode === 'car' && !inside.on && !G.kartActive) { const t = TYPES[pl.car.type], g = ground(pl.x, pl.z, pl.y + .8), soft = [10, 11, 12, 13, 16, 23].includes(g.c), ax = t.ax[1], sk = pl.skid > .22 && pl.y - g.h < .3; [.72, -.72].forEach((s, i) => { const x = pl.x + co * ax - sn * s, z = pl.z + sn * ax + co * s, y = ground(x, z, pl.y + .8).h + .012, on = sk || (soft && v > 3), soort = soft ? 'zacht' : G.wet > .5 ? 'nat' : 'asfalt'; spoorWiel(i ? 'pl-R' : 'pl-L', x, y, z, on ? (soft ? .34 : pl.skid) : 0, soort); if (ti < 0 && sk && !soft) for (let q = 0; q < 4; q++) { /* verdeeld over het stukje dat het wiel net aflegde, zodat het één sliert is en geen rij wolkjes */ const u = (q + Math.random()) / 4 * .05; puff(0, x - pl.vx * u, y + .14, z - pl.vz * u, pl.vx * .2 + (Math.random() - .5) * 1.4, .4 + Math.random() * .6, pl.vz * .2 + (Math.random() - .5) * 1.4, .5 + Math.random() * .25, 1.2 + Math.random() * .7, [.74, .75, .78], .20 * pl.skid + .06); } if (ti < 0 && soft && v > 4) puff(1, x, y + .15, z, pl.vx * .15, .7, pl.vz * .15, .3, 1, [.40, .32, .22], .28); if (ti < 0 && G.wet > .5 && !soft && v > 6) puff(3, x, y + .1, z, pl.vx * .5 + Math.random() - .5, 1.2 + Math.random(), pl.vz * .5 + Math.random() - .5, .16, .5, [.5, .54, .57], .25); });
     if (ti < 0 && pl.thr > 0 && v < 5) puff(0, pl.x - co * t.L * .5, pl.y + .32, pl.z - sn * t.L * .5, -co, .2, -sn, .09, .7, [.5, .5, .52], .18);
     if (pl.shiftPop > .5) { pl.shiftPop = 0; backfire(pl.x - co * (t.L * .5 + .05), pl.y + .32, pl.z - sn * (t.L * .5 + .05), co, sn); }
-    if (pl.nitroOn) for (const side of [-.38, .38]) { const ex = pl.x - co * (t.L * .5 + .05) - sn * side, ez = pl.z - sn * (t.L * .5 + .05) + co * side; puff(2, ex, pl.y + .30, ez, -co * 6 + pl.vx * .5 + (Math.random() - .5), (Math.random() - .5) * .6, -sn * 6 + pl.vz * .5 + (Math.random() - .5), .16 + Math.random() * .06, .16, Math.random() < .55 ? [.4, 2.2, 7] : [7, 2.6, .5], .95); } } else last = [null, null];
+    if (pl.nitroOn) for (const side of [-.38, .38]) { const ex = pl.x - co * (t.L * .5 + .05) - sn * side, ez = pl.z - sn * (t.L * .5 + .05) + co * side; for (let q = 0; q < 2; q++) { const w = 1.5 + Math.random() * 5, kern = Math.random() < .6; /* de vlam reist met de auto mee en is dus kort */ puff(2, ex, pl.y + .30, ez, pl.vx - co * w, (Math.random() - .5) * .5, pl.vz - sn * w, kern ? .10 : .07, .05 + Math.random() * .07, kern ? [.5, 2.0, 6] : [6, 2.4, .5], .8); } } } else { wisWiel('pl-L'); wisWiel('pl-R'); }
+  if (windMesh) {
+    const ss = pl.slipStream || 0, want = pl.mode === 'car' && (v > 28 || pl.nitroOn || ss > .25) ? Math.min(1, Math.max(0, (v - 28) / 22) + (pl.nitroOn ? .55 : 0) + ss * .45) : 0;
+    windOn = lerp(windOn, want, Math.min(1, dt * 6));
+    windMesh.visible = windOn > .03;
+    if (windMesh.visible) {
+      const cam = G.R.cam;
+      windMesh.position.copy(cam.position);
+      windMesh.rotation.set(0, G.viewYaw ?? pl.yaw, 0, 'YXZ');
+      windMesh.material.uniforms.uO.value = windOn * .28;
+      const spd = Math.max(24, v) * (pl.nitroOn ? 1.45 : 1);
+      for (let i = 0; i < NW; i++) {
+        const o = i * 4;
+        windD[o + 2] = (windD[o + 2] + dt * spd * windD[o + 3]) % 34;
+        windA.array[o] = windD[o];
+        windA.array[o + 1] = windD[o + 1];
+        windA.array[o + 2] = -32 + windD[o + 2];
+        windA.array[o + 3] = windD[o + 3];
+      }
+      windA.needsUpdate = true;
+    }
+  }
   if (ti < 0) { ti = .045; if (U.uAut.value > .4 && !inside.on && Math.random() < .35) { const a = Math.random() * 6.28, r = 3 + Math.random() * 14; puff(4, pl.x + Math.cos(a) * r, pl.y + 3 + Math.random() * 5, pl.z + Math.sin(a) * r, 1, -.4, .4, .05, 6, [[.65, .28, .04], [.55, .40, .05], [.40, .14, .04]][Math.random() * 3 | 0], 1); } }
   toonDeeltjes(); }

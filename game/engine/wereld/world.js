@@ -10,8 +10,20 @@ let scene, groundMat, bldMat, verMat, masker, basis; const bestaat = new Set();
 /** geometrie uit een blok van 32-bits woorden: 'position' en 'normal' zijn verpakte getallen, de shader pakt ze uit */
 const woorden = (v, ix, delen) => { const g = new T.BufferGeometry(), b = new T.InterleavedBuffer(v instanceof Uint32Array ? v : new Uint32Array(v), delen.reduce((a, d) => a + d[1], 0)); let o = 0; for (const [n, k] of delen) { const a = new T.InterleavedBufferAttribute(b, k, o); g.setAttribute(n, a); if (n === 'position') g.setAttribute('aP', a); if (n === 'normal') g.setAttribute('aN', a); o += k; } g.setIndex(new T.BufferAttribute(ix, 1)); return g; };
 
+const nevelTex = (r, g, b, a = 255, linear = false) => { const t = new T.DataTexture(new Uint8Array([r, g, b, a]), 1, 1); t.colorSpace = linear ? T.NoColorSpace : T.SRGBColorSpace; t.needsUpdate = true; return t; };
+const optTex = (url, opts, fb) => texture(url, opts).catch(() => fb());
 export async function buildWorld(sc) {
-  scene = sc; const sz = G.mobile ? 512 : 1024, [tA, tN, ortho, gevel, gevelMat, straat, straatMat, B] = await Promise.all([textureArray(LAY, sz), textureArray(LAY.map(l => l + '_n'), sz, true), texture(stadsbestand('ortho.jpg'), { clamp: true, max: G.mobile ? 2048 : 4096 }), texture(stadsbestand('gevelkleur.png'), { clamp: true }), texture(stadsbestand('gevelmat.png'), { clamp: true, linear: true }), texture(stadsbestand('straatkleur.png'), { clamp: true }), texture(stadsbestand('straatmat.png'), { clamp: true, linear: true }), pak('basis')]);
+  scene = sc; const sz = G.mobile ? 512 : 1024;
+  const [tA, tN, ortho, gevel, gevelMat, straat, straatMat, B] = await Promise.all([
+    textureArray(LAY, sz),
+    textureArray(LAY.map(l => l + '_n'), sz, true),
+    optTex(stadsbestand('ortho.jpg'), { clamp: true, max: G.mobile ? 2048 : 4096 }, () => nevelTex(98, 114, 82, 255, false)),
+    optTex(stadsbestand('gevelkleur.png'), { clamp: true }, () => nevelTex(0, 0, 0, 0, false)),
+    optTex(stadsbestand('gevelmat.png'), { clamp: true, linear: true }, () => nevelTex(0, 0, 0, 0, true)),
+    optTex(stadsbestand('straatkleur.png'), { clamp: true }, () => nevelTex(0, 0, 0, 0, false)),
+    optTex(stadsbestand('straatmat.png'), { clamp: true, linear: true }, () => nevelTex(0, 0, 0, 0, true)),
+    pak('basis'),
+  ]);
   basis = B; zetBasis(B.ruw('kaart'), B.getallen('hoogte', GEB.w * GEB.h / 100), B.h.venster ? B.getallen('rand', GEB.w * GEB.h / 625) : null); if (B.h.venster && B.h.venster.some((v, i) => v !== [GEB.x, GEB.z, GEB.w, GEB.h][i])) throw Error('venster van de gegevens past niet bij staat.js'); for (const [x, y] of B.h.tegels) bestaat.add(tk(x, y)); masker = new T.DataTexture(new Uint8Array(TNX * TNY), TNX, TNY, T.RedFormat); masker.unpackAlignment = 1; masker.needsUpdate = true;
   U.uOrtho.value = ortho; const uni = { tA: { value: tA }, tN: { value: tN }, uOrtho: U.uOrtho, uGevel: { value: gevel }, uGevelMat: { value: gevelMat }, uStraat: { value: straat }, uStraatMat: { value: straatMat }, uMask: { value: masker } }; materialen(uni); verreGrond(uni); await water(); return { uni, basis: B };
 }
@@ -144,7 +156,7 @@ function werkerPool() {
   const n = Math.min(6, Math.max(2, (navigator.hardwareConcurrency || 4) - 2));
   for (let i = 0; i < n; i++) {
     try {
-      const w = new Worker(new URL('./tegelwerk.js', import.meta.url), { type: 'module', name: JSON.stringify({ gaten: STAD.gaten }) });
+      const w = new Worker(new URL('./tegelwerk.js', import.meta.url), { type: 'module', name: JSON.stringify({ id: STAD.id, versie: STAD.versie || '1.0.0', pakket: STAD._uitPakket ? 1 : 0, gaten: STAD.gaten }) });
       const slot = { w, i, ok: false };
       w.onmessage = e => {
         const { id, v, fout } = e.data;
@@ -202,12 +214,24 @@ function ruimOp(t) { for (const m of t.m) { scene.remove(m); m.geometry.dispose(
 const later = []; export function bij(x, z, f, r = 40) { const n = new Set(); for (const a of [-r, r]) for (const b of [-r, r]) n.add(tk(Math.floor((x + a) / TEGEL), Math.floor(-(z + b) / TEGEL))); later.push({ n: [...n], f }); kijkLater(); }
 function kijkLater() { for (let i = later.length - 1; i >= 0; i--) { const l = later[i]; if (!l.n.every(k => TG.has(k) || !bestaat.has(k))) continue; later.splice(i, 1); taak((function* () { const g = l.f(); if (g?.next) yield* g; })()); } }
 /** zorgen dat de tegels rond een punt er staan; nu = alles meteen plaatsen */
+const tegelBytes = t => ((t.grond?.v?.byteLength || 0) + (t.grond?.ix?.byteLength || 0) + (t.pand?.v?.byteLength || 0) + (t.pand?.ix?.byteLength || 0));
 export function stroom(x, z, nu) {
-  const vx = G.pl?.vx || 0, vz = G.pl?.vz || 0, px = x + (nu ? 0 : vx * 1.5), pz = z + (nu ? 0 : vz * 1.5);
-  const R = G.nabij || G.q?.nabij || 330, r = Math.ceil(R / TEGEL), cx = Math.floor(px / TEGEL), cy = Math.floor(-pz / TEGEL), L = []; for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { const ix = cx + i, iy = cy + j, k = tk(ix, iy); if (!bestaat.has(k) || TG.has(k) || bezig.has(k)) continue; const d = afst(ix, iy, px, pz); if (d < R) L.push([d, ix, iy, k]); } L.sort((a, b) => a[0] - b[0]);
+  const vx = G.pl?.vx || 0, vz = G.pl?.vz || 0;
+  // Max 250 m vooruitkijken + extra laadstraal op grotere vlieghoogte (naar johnfewell/slop-toronto, MIT)
+  const sp = Math.hypot(vx, vz), lk = nu ? 0 : Math.min(250, sp * 1.5), lkF = sp > .1 ? lk / sp : 0;
+  const px = x + vx * lkF, pz = z + vz * lkF;
+  const altBonus = nu ? 0 : Math.max(0, Math.min(260, ((G.pl?.y || 0) - 12) * 2.5));
+  const R = (G.nabij || G.q?.nabij || 330) + altBonus, r = Math.ceil(R / TEGEL), cx = Math.floor(px / TEGEL), cy = Math.floor(-pz / TEGEL), L = []; for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { const ix = cx + i, iy = cy + j, k = tk(ix, iy); if (!bestaat.has(k) || TG.has(k) || bezig.has(k)) continue; const d = afst(ix, iy, px, pz); if (d < R) L.push([d, ix, iy, k]); } L.sort((a, b) => a[0] - b[0]);
   const maxB = nu ? 14 : (G.desktop || G.qn === 'ultra' ? 8 : 4);
   for (const [, ix, iy, k] of L) { if (bezig.size >= maxB) break; bezig.add(k); haal(`t/${ix}_${iy}`).then(t => { bezig.delete(k); klaar.push(t); }, e => { console.warn('tegel', ix, iy, e); setTimeout(() => bezig.delete(k), 4000); }); }
-  for (let n = nu ? 99 : (G.desktop ? 2 : 1); n && klaar.length; n--) { const t = klaar.shift(); if (afst(t.ix, t.iy, x, z) < R + 220) plaats(t); }
+  if (klaar.length > 1) klaar.sort((a, b) => afst(a.ix, a.iy, x, z) - afst(b.ix, b.iy, x, z));
+  // Upload-bytebudget per beeld (altijd minstens 1 tegel)
+  const budget = nu ? 1e9 : (G.desktop ? 3.5e6 : 1.5e6); let used = 0, placed = 0;
+  while (klaar.length && (nu || placed === 0 || used < budget)) {
+    const t = klaar.shift();
+    if (afst(t.ix, t.iy, x, z) < R + 220) { used += tegelBytes(t); plaats(t); placed++; }
+    if (!nu && placed >= (G.desktop ? 3 : 2)) break;
+  }
   for (const t of TG.values()) if (afst(t.ix, t.iy, x, z) > R + 150) { ruimOp(t); break; } return L.length + bezig.size + klaar.length;
 }
 /** wachten tot alles rond een punt geladen is */

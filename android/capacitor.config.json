@@ -1,0 +1,16 @@
+{
+  "appId": "app.jwh.opencity",
+  "appName": "Open City",
+  "webDir": "../work/dist/android-web",
+  "bundledWebRuntime": false,
+  "backgroundColor": "#0b1424",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false,
+    "useLegacyBridge": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

@@ -1,6 +1,13 @@
 {
   "id": "nieuwegein",
   "naam": "Nieuwegein",
+  "versie": "2.0.0",
+  "engineMin": "2.0.0",
+  "bron": "nl",
+  "rijdt": "rechts",
+  "dichtheid": 2800,
+  "inwoner": "Geiner",
+  "schepenNamen": ["NIEUWE ZORG", "GEERTRUIDA", "ZONDER HAAST", "VREESWIJK I", "DE JONGE JUTPHAAS", "NOG EVEN DOOR", "HOOP OP KOFFIE", "MERWESTEIN"],
   "taal": "nl",
   "rd": [134253,448872],
   "plek": [52.0286,5.0869],
