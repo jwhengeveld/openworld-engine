@@ -1,16 +1,24 @@
 // Politiedienst: een melding, de verdachte klemrijden en daarna te voet aanhouden.
 import { STAD } from '../../engine/kern/stad.js'; import * as T from 'three';
-import { G, ground, collide, clamp, angDiff } from '../../engine/kern/core.js';
-import { cars, makeCar, say, outfit } from '../../engine/leven/actors.js';
+import { G, CLS, ground, collide, clamp, angDiff } from '../../engine/kern/core.js';
+import { sleutel } from '../../engine/kern/stad.js'; import { speel } from '../../engine/geluid/klank.js'; import { toonUitslag, sluitUitslag } from '../uitslag.js'; import { klok } from '../deel.js';
+import { cars, moving, makeCar, bump, say, outfit } from '../../engine/leven/actors.js';
 import { Route, nearest, CARS, nearSegs, streetAt, startWeg } from '../../engine/wereld/net.js';
 import { pl, enterCar } from '../../engine/speler/player.js';
-import { addMoney } from '../../engine/kern/voortgang.js'; import { goTo, game } from '../game.js';
+import { addMoney } from '../../engine/kern/voortgang.js'; import { goTo, setWay, game } from '../game.js';
 import { ui } from '../../engine/kern/melding.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { sparks, puff } from '../../engine/effect/fx.js';
 
 export const POLICE_RANKS = ['Aspirant', 'Agent', 'Hoofdagent', 'Inspecteur', 'Commissaris'];
 const CASES = STAD.boeven || [];
+/** meldingen die overal kunnen spelen, naast die van de stad zelf */
+const MEER = [['Tasjesroof', 'Kevin M.', 'mini21', [.02, .30, .16]], ['Winkeldiefstal', 'Patrick V.', 'tesla', [.55, .56, .58]], ['Gestolen bestelbus', 'Ronnie S.', 'sprinter', [.04, .10, .34]], ['Koperdiefstal', 'Henk de S.', 'merc', [.10, .08, .05]], ['Rijden zonder rijbewijs', 'Nordin A.', 'tt', [.02, .34, .50]], ['Ontsnapte gevangene', 'Dikke Frank', 'etron', [.015, .015, .018]], ['Inbraak bij een garage', 'Mo B.', 'mustang', [.85, .30, .01]], ['Gestolen fietsen', 'Ria K.', 'sprinter', [.62, .60, .52]], ['Geldautomaat opengebroken', 'Lange Joop', 'mustang', [.03, .03, .035]], ['Zakkenroller op de vlucht', 'Gerrit L.', 'mini21', [.70, .04, .03]]].map(([title, suspect, car, col]) => ({ title, suspect, car, col }));
+export const MELDINGEN = 5;
+const PLEKKEN = (STAD.plekken || []).filter(p => typeof p[2] === 'number' && !['toren', 'windmolens', 'plofsluis', 'galecopperbrug'].includes(p[0]));
+/** aanhoudingen over alle diensten samen bepalen je rang */
+let loopbaan = 0; try { loopbaan = +localStorage.getItem(sleutel('politie-loopbaan')) || 0; } catch {}
+const door = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 export const dienstState = {
   active: false,
@@ -26,70 +34,81 @@ export const dienstState = {
   arrestP: 0,
   dispatchT: 0,
   crook: null,
+  nr: 0, // welke melding van deze dienst
+  log: [], // per melding: { naam, tijd, ok }
+  verdiend: 0,
+  plekNaam: '',
 };
 
-let scene = null, beacon = null, copCar = null, spikeMesh = null, pinT = 0, caseIdx = 0;
-export const spikeState = { active: false, x: 0, z: 0, cd: 0 };
+let scene = null, beacon = null, copCar = null, spikeMesh = null, pinT = 0, rij = [], gehad = new Set();
+export const spikeState = { active: false, x: 0, z: 0, cd: 0, t: 0 };
 
+/** de mat wordt één keer gebouwd: een zwarte strook dwars over de weg met punten en aan elk eind een pion */
+function bouwMat() {
+  spikeMesh = new T.Group();
+  const strook = new T.Mesh(new T.BoxGeometry(.75, .07, 6.4), new T.MeshStandardMaterial({ color: 0x141518, roughness: .7 }));
+  const punt = new T.InstancedMesh(new T.ConeGeometry(.07, .22, 5), new T.MeshStandardMaterial({ color: 0xe4e4e7, metalness: .9, roughness: .3 }), 36), M = new T.Matrix4();
+  for (let i = 0; i < 36; i++) { M.makeTranslation(i & 1 ? .18 : -.18, .13, -3 + i * 6 / 35); punt.setMatrixAt(i, M); }
+  const pm = new T.MeshStandardMaterial({ color: 0xf97316, roughness: .6 }), pg = new T.ConeGeometry(.3, .8, 10);
+  for (const z of [-3.7, 3.7]) { const p = new T.Mesh(pg, pm); p.position.set(0, .4, z); spikeMesh.add(p); }
+  spikeMesh.add(strook, punt); spikeMesh.visible = false; scene.add(spikeMesh);
+}
+function ruimMat() { spikeState.active = false; if (spikeMesh) spikeMesh.visible = false; }
+
+/** je vraagt collega's om een mat: die komt een stuk verderop op de weg van de vluchtauto te liggen */
 export function dropSpikeStrip() {
-  if (!dienstState.active || spikeState.cd > 0) return false;
-  const co = Math.cos(pl.h), si = -Math.sin(pl.h);
-  spikeState.x = pl.x + co * 6.5;
-  spikeState.z = pl.z + si * 6.5;
-  spikeState.y = ground(spikeState.x, spikeState.z, 2.5).h + 0.08;
-  spikeState.active = true;
-  spikeState.cd = 14;
-  if (!spikeMesh) {
-    spikeMesh = new T.Group();
-    const bar = new T.Mesh(new T.BoxGeometry(0.42, 0.10, 5.2), new T.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 }));
-    for (let i = -4; i <= 4; i++) {
-      const sp = new T.Mesh(new T.ConeGeometry(0.06, 0.24, 5), new T.MeshStandardMaterial({ color: 0xd4d4d8, metalness: 0.9 }));
-      sp.position.set(0, 0.14, i * 0.56);
-      spikeMesh.add(sp);
-    }
-    spikeMesh.add(bar);
-    scene?.add(spikeMesh);
-  }
-  spikeMesh.visible = true;
-  spikeMesh.position.set(spikeState.x, spikeState.y, spikeState.z);
-  spikeMesh.rotation.y = pl.h;
-  sfx.piep?.();
-  ui.toast('De spijkermat ligt', 'spike');
+  const s = dienstState.suspect;
+  if (!dienstState.active || dienstState.phase !== 'auto' || !s || spikeState.cd > 0) return false;
+  if (s.wacht) { ui.toast('Ga eerst naar de verdachte toe', 'spike'); return false; }
+  if (Math.hypot(s.x - pl.x, s.z - pl.z) > 220) { ui.toast('Te ver weg voor een spijkermat. Kom dichterbij', 'spike'); speel('fout', .5); return false; }
+  s.R.extend();
+  const q = s.R.at(s.R.s + clamp(s.v * 2.4, 22, 55));
+  Object.assign(spikeState, { x: q.x, z: q.z, y: ground(q.x, q.z, s.y + 3).h + .06, active: true, cd: 14, t: 12 });
+  if (spikeMesh) { spikeMesh.visible = true; spikeMesh.position.set(spikeState.x, spikeState.y, spikeState.z); spikeMesh.rotation.y = Math.atan2(-q.dz, q.dx); }
+  speel('riem', .9);
+  ui.toast('Collega’s leggen verderop een spijkermat', 'spike');
   return true;
 }
 
 export function switchPoliceVehicle(type = 'gran') {
-  if (!dienstState.active) return;
-  const x = pl.x, z = pl.z, h = pl.h;
-  if (copCar) { if (pl.car === copCar) { copCar.driven = false; pl.car = null; pl.mode = 'walk'; } cars.del(copCar); }
-  copCar = makeCar({
-    type: type === 'sprinter' ? 'sprinter' : 'gran',
-    bel: 9, kit: 'balk', col: [.90, .91, .92], nood: 1,
-    x, z, y: ground(x, z, 2.5).h, h, state: 'park', gestolen: true,
-  });
-  cars.add(copCar);
+  if (!dienstState.active || dienstState.phase === 'einde') return;
+  let x = pl.x, z = pl.z, h = pl.h, y = pl.y;
+  // te voet sta je vaak op de stoep of tussen de huizen: dan komt de wagen op de dichtstbijzijnde weg
+  if (pl.mode !== 'car') { const q = nearest(x, z, CARS, 120); if (q) { x = q.x; z = q.z; h = q.h; y = q.y; } }
+  if (copCar) { if (pl.car === copCar) { copCar.driven = false; pl.car = null; pl.mode = 'walk'; } ruimWagen(); }
+  copCar = politieWagen(type, x, z, ground(x, z, y + 1.5).h, h);
   enterCar(copCar);
   pl.fp = false;
-  ui.toast(type === 'sprinter' ? 'ME Bus (Mercedes Sprinter) ingezet!' : 'Noodhulp BMW 2 Gran Tourer ingezet!', 'pveh');
+  ui.toast(type === 'sprinter' ? 'De politiebus staat klaar' : 'De surveillancewagen staat klaar', 'pveh');
+}
+/** ook een wagen die nog nagleed blijft weg */
+function ruimWagen() { Object.assign(copCar, { hide: true, los: 1e12, vx: 0, vz: 0, spin: 0 }); cars.del(copCar); }
+function politieWagen(type, x, z, y, h) {
+  const c = makeCar({ type: type === 'sprinter' ? 'sprinter' : 'gran', bel: 9, kit: 'balk', col: [.90, .91, .92], nood: 1, x, z, y, h, state: 'park', gestolen: true });
+  cars.add(c); return c;
 }
 
 export function fireTaser() {
-  if (!dienstState.active || dienstState.phase !== 'voet' || !dienstState.crook) return false;
   const cr = dienstState.crook;
+  if (!dienstState.active || dienstState.phase !== 'voet' || !cr) return false;
+  if (pl.mode !== 'walk') { ui.toast('Stap eerst uit', 'taser'); return true; }
+  if (cr.herlaad > 0) return true;
   const d = Math.hypot(cr.x - pl.x, cr.z - pl.z);
-  if (d > 19) return false;
-  cr.speed = 1.1;
-  sparks(cr.x, cr.y + 1.0, cr.z, 18);
   sfx.piep?.();
-  say(cr, 'AU! MIJN BEEN!', 2.2);
-  ui.toast('Raak. Ren ernaartoe, dichtbij houd je hem aan', 'taser');
+  if (d > 11) { cr.herlaad = 1; ui.toast('Mis: te ver weg. Kom dichterbij', 'taser'); speel('fout', .5); return true; }
+  cr.herlaad = 5; cr.stun = 3.2;
+  sparks(cr.x, cr.y + 1.0, cr.z, 26);
+  speel('klap', .7);
+  say(cr, 'Au, mijn been', 2.2);
+  ui.toast('Raak. Ren erheen en doe de boeien om', 'taser');
   return true;
 }
 
 function updateRank() {
-  const idx = Math.min(POLICE_RANKS.length - 1, Math.floor(dienstState.arrests / 2));
-  dienstState.rank = POLICE_RANKS[idx];
+  dienstState.rank = POLICE_RANKS[Math.min(POLICE_RANKS.length - 1, Math.floor(loopbaan / 3))];
 }
+/** hoe lastig: elke melding van de dienst een tikje sneller, en een hogere rang ook */
+const zwaarte = () => Math.max(0, dienstState.nr - 1) + Math.min(2, POLICE_RANKS.indexOf(dienstState.rank) * .5);
 
 export function buildPolitieDienst(sc) {
   scene = sc;
@@ -103,6 +122,7 @@ export function buildPolitieDienst(sc) {
   g.visible = false;
   beacon = g;
   scene.add(beacon);
+  bouwMat();
 }
 
 G.tekenDienst = human => { const c = dienstState.crook; if (c && Math.hypot(c.x - G.eye.x, c.z - G.eye.z) < 160) human(c, c.x, c.y, c.z, c.h, c.ph, 0, c.v); };
@@ -110,6 +130,8 @@ function cleanupSuspect() {
   if (dienstState.suspect) { cars.del(dienstState.suspect); dienstState.suspect = null; }
   if (dienstState.crook) dienstState.crook = null;
   if (beacon) beacon.visible = false;
+  ruimMat();
+  pinT = 0; dienstState.arrestP = 0;
 }
 
 /** een weg op afstand a tot b, liefst recht voor je: daar duikt de vluchtauto op */
@@ -122,103 +144,143 @@ function wegVoor(a, b) {
   });
   return beste;
 }
-function vluchtRoute(e) { const R = new Route(CARS, e => e.o ? 0 : 1.5, 7); R.start(e, 1, .5); R.s = R.s0; return R; }
-let kwijt = 0;
-/** ben je hem te lang kwijt, dan ziet de meldkamer hem verderop weer rijden, dicht bij jou in de buurt */
+/** vluchtende verdachten trekken zich niets aan van eenrichtingswegen, mijden doodlopende erven en rijden liever van je af */
+function vluchtRoute(e, dir = 1, frac = .5) {
+  const R = new Route(CARS, e => e.o ? 0 : 1.5, 7); R.oneway = false;
+  R.weight = (e, a) => { const s = dienstState.suspect, weg = s ? Math.hypot(a[0] - pl.x, a[2] - pl.z) - Math.hypot(s.x - pl.x, s.z - pl.z) : 0; return (e.k === 6 ? .08 : e.k === 5 ? .7 : e.k <= 1 ? .3 : 1.2) * (e.L < 25 && e.k === 6 ? .2 : 1) * (weg > -4 ? 1.6 : .7); };
+  R.start(e, dir, frac); R.s = R.s0; return R;
+}
+function zet(s) { const q = s.R.at(s.R.s); s.x = q.x; s.z = q.z; s.y = q.y; s.h = Math.atan2(-q.dz, q.dx); cars.move(s); }
+/** ben je hem te lang kwijt, dan ziet de meldkamer hem verderop weer rijden, dicht bij jou in de buurt. De derde keer is hij echt weg */
 function weerGezien(s, dist, dt) {
-  if (dist < 280) { kwijt = 0; return; } kwijt += dt; if (kwijt < 5) return;
-  const e = wegVoor(110, 210); if (!e) { kwijt = 3; return; } kwijt = 0; s.R = vluchtRoute(e); s.v = 8; const q = s.R.at(s.R.s); s.x = q.x; s.z = q.z; s.y = q.y; s.h = Math.atan2(-q.dz, q.dx); cars.move(s);
-  const w = streetAt(s.x, s.z); ui.toast(w ? `Meldkamer: gezien op ${w}` : 'Meldkamer: hij is weer gezien', '112'); goTo(s.x, s.z, 1);
+  if (dist < 280) { s.kwijtT = 0; return; } s.kwijtT = (s.kwijtT || 0) + dt; if (s.kwijtT < 5) return;
+  if ((s.kwijtN || 0) >= 2) return ontkomen();
+  const e = wegVoor(110, 210); if (!e) { s.kwijtT = 3; return; } s.kwijtT = 0; s.kwijtN = (s.kwijtN || 0) + 1; s.R = vluchtRoute(e); s.v = 8; zet(s);
+  const w = streetAt(s.x, s.z); ui.toast(w ? `Meldkamer: gezien op ${w}. Laat hem niet weer lopen` : 'Meldkamer: hij is weer gezien', '112'); speel('knop', .8); goTo(s.x, s.z, 1);
+}
+
+/** waar de volgende melding speelt: een plek in de stad, telkens een andere en later in de dienst verder weg */
+function kiesPlek(sc) {
+  const van = dienstState.nr === 1 ? 140 : 250 + zwaarte() * 40, tot = dienstState.nr === 1 ? 420 : 650 + zwaarte() * 160;
+  const d = p => Math.hypot(p[2] - pl.x, p[3] - pl.z);
+  const vrij = PLEKKEN.filter(p => !gehad.has(p[0])), dichtbij = vrij.filter(p => d(p) > van && d(p) < tot);
+  const L = dichtbij.length ? dichtbij : [...vrij].sort((a, b) => Math.abs(d(a) - tot) - Math.abs(d(b) - tot)).slice(0, 3);
+  const p = L[Math.random() * L.length | 0]; if (p) gehad.add(p[0]); return p;
+}
+/** een flink stuk rijweg zo dicht mogelijk bij (x, z) */
+function wegBij(x, z) {
+  let beste = null, w = 1e9;
+  nearSegs(x, z, 260, e => { if (e.k < 2 || e.k > 5 || e.L < 18) return; const m = e.p[e.p.length >> 1], d = Math.hypot(m[0] - x, m[2] - z); if (d < w) { w = d; beste = e; } });
+  return beste;
 }
 
 function spawnSuspect() {
   if (!scene) return;
   cleanupSuspect();
-  const sc = CASES[caseIdx++ % CASES.length];
-  dienstState.caseTitle = sc.title;
+  dienstState.nr++;
+  const sc = rij[(dienstState.nr - 1) % rij.length], p = kiesPlek(sc);
+  dienstState.caseTitle = sc.title.replace(/\s+[A-Z].*$/, ''); // de plek in de naam van de stad vervalt: die kiezen we zelf
   dienstState.suspectName = sc.suspect;
   dienstState.phase = 'auto';
   dienstState.suspectHp = 100;
-  dienstState.arrestP = 0;
-  pinT = 0;
-
-  const picked = wegVoor(85, 190);
-
-  let c;
-  if (!picked) {
-    const q = nearest(pl.x + 110, pl.z - 60, CARS, 240) || { x: pl.x + 80, z: pl.z, h: 0 };
-    c = makeCar({ type: sc.car, col: sc.col, x: q.x, z: q.z, y: ground(q.x, q.z, 1e9).h, h: q.h, state: 'ai', v: 14, pace: 1.45 });
-  } else {
-    const R = vluchtRoute(picked);
-    const q = R.at(R.s);
-    c = makeCar({
-      type: sc.car, col: sc.col,
-      x: q.x, z: q.z, y: q.y, h: Math.atan2(-q.dz, q.dx),
-      state: 'ai', R, v: 15, pace: 1.48,
-    });
-  }
+  dienstState.plekNaam = p ? p[1] : '';
+  const e = (p && wegBij(p[2], p[3])) || wegVoor(150, 320);
+  if (!e) { dienstState.nr--; dienstState.phase = 'wacht'; dienstState.dispatchT = 1; return; }
+  // de auto staat met de neus van je af te wachten tot je in de buurt komt
+  const a = e.p[0], b = e.p[e.p.length - 1], R = vluchtRoute(e, Math.hypot(b[0] - pl.x, b[2] - pl.z) > Math.hypot(a[0] - pl.x, a[2] - pl.z) ? 1 : -1);
+  const q = R.at(R.s);
+  // 'racer': voetgangers springen opzij, je kunt hem niet op straat uit zijn auto trekken en een botsing komt als duw binnen
+  const c = makeCar({ type: sc.car, col: sc.col, bel: -1, x: q.x, z: q.z, y: q.y, h: Math.atan2(-q.dz, q.dx), state: 'racer', R, v: 0 });
+  Object.assign(c, { wacht: true, uit: 0, tik: 0, jaagT: 0 });
   cars.add(c);
   dienstState.suspect = c;
   dienstState.streetName = streetAt(c.x, c.z) || STAD.naam;
-  try { goTo(c.x, c.z, 1); } catch {}
+  goTo(c.x, c.z, 1);
   sfx.alarm?.();
-  ui.toast(`${sc.title}: ${sc.suspect.replace(/\.$/, '')}. ${pl.mode === 'walk' ? 'Stap in en rijd' : 'Rijd'} de auto klem tot de verdachte uitstapt`, '112');
+  ui.toast(`Melding ${dienstState.nr} van ${MELDINGEN}: ${dienstState.caseTitle.toLowerCase()}${dienstState.plekNaam ? ` bij ${dienstState.plekNaam}` : ''}. Rijd erheen`, '112');
 }
 
 function bailOutCrook() {
   const s = dienstState.suspect;
   if (!s) return;
-  const cx = s.x - Math.sin(s.h) * 2.1, cz = s.z - Math.cos(s.h) * 2.1;
-  const cy = ground(cx, cz, s.y + 1.5).h;
-  dienstState.crook = { ...outfit(), fig: ['ma12', 'ma02', 'ma17', 'ma13'][dienstState.arrests % 4], t1: [.02, .02, .024, .92], x: cx, y: cy, z: cz, h: s.h, ph: 0, v: 0, sc: 1, s: 1, speed: 4.6, adem: 1 };
+  const p = { x: s.x - Math.sin(s.h) * 2.1, z: s.z - Math.cos(s.h) * 2.1 };
+  if (collide(p, .5, s.y, 1.6)) collide(p, .5, s.y, 1.6);
+  const cy = ground(p.x, p.z, s.y + 1.5).h;
+  dienstState.crook = { ...outfit(), fig: ['ma12', 'ma02', 'ma17', 'ma13'][dienstState.nr % 4], t1: [.02, .02, .024, .92], x: p.x, y: cy, z: p.z, h: Math.atan2(-(p.z - pl.z), p.x - pl.x), ph: 0, v: 0, sc: 1, s: 1, speed: 4.3 + Math.min(1.2, zwaarte() * .22), adem: 1, stun: 0, herlaad: 0, kijk: 0, ver: 0, wijk: 0 };
   dienstState.phase = 'voet';
+  dienstState.arrestP = 0;
+  ruimMat(); setWay(null);
   s.R = null; s.v = 0; s.vx = 0; s.vz = 0;
   puff(0, s.x, s.y + 1.1, s.z, 0, 1.2, 0, 0.9, 1.4, [0.32, 0.32, 0.34], 0.72);
-  say(dienstState.crook, 'NOOIT! IK GEEF ME NIET OVER!', 4.2);
-  ui.toast(`${dienstState.suspectName} vlucht te voet. Stap uit en ren erachteraan`, 'bail');
+  say(dienstState.crook, 'Mij krijg je niet', 3.2);
+  speel('autodeur', .9);
+  ui.toast(`${dienstState.suspectName} stapt uit en rent weg. Ga erachteraan`, 'bail');
   sfx.alarm?.();
 }
 
 export function tryArrestCrook() {
-  if (!dienstState.active || dienstState.phase !== 'voet' || !dienstState.crook) return false;
-  const d = Math.hypot(dienstState.crook.x - pl.x, dienstState.crook.z - pl.z);
-  if (d > 6.5) return false;
+  const cr = dienstState.crook;
+  if (!dienstState.active || dienstState.phase !== 'voet' || !cr || pl.mode !== 'walk') return false;
+  if (Math.hypot(cr.x - pl.x, cr.z - pl.z) > 4.5) return false;
   completeArrest();
   return true;
 }
 
 export function politiePrompt() {
-  if (!dienstState.active || dienstState.phase !== 'voet' || !dienstState.crook) return null;
-  const d = Math.hypot(dienstState.crook.x - pl.x, dienstState.crook.z - pl.z);
-  if (d <= 6.5) return { txt: `${dienstState.suspectName} in de boeien slaan!` };
-  return null;
+  const cr = dienstState.crook;
+  if (!dienstState.active || dienstState.phase !== 'voet' || !cr || pl.mode !== 'walk') return null;
+  return Math.hypot(cr.x - pl.x, cr.z - pl.z) <= 4.5 ? { t: 'boei', txt: 'Boeien om' } : null;
+}
+
+/** de melding is klaar: opschrijven, en na de vijfde de uitslag */
+function klaar(ok) {
+  dienstState.log.push({ naam: dienstState.caseTitle, tijd: ok ? klok(dienstState.suspect?.jaagT || 0) : 'ontkomen', ik: ok });
+  setWay(null);
+  cleanupSuspect();
+  dienstState.phase = 'wacht';
+  dienstState.dispatchT = 4;
+}
+function ontkomen() {
+  speel('verloren', .7);
+  ui.toast(`${dienstState.suspectName} is ontkomen`, 'arrest');
+  klaar(false);
 }
 
 function completeArrest() {
   dienstState.arrests++;
-  updateRank();
-  addMoney(200);
+  const oud = dienstState.rank; loopbaan++; updateRank(); try { localStorage.setItem(sleutel('politie-loopbaan'), loopbaan); } catch {}
+  const vlug = Math.round(clamp((120 - (dienstState.suspect?.jaagT || 0)) * 1.5, 0, 150)), bedrag = 150 + Math.round(zwaarte() * 40) + vlug;
+  dienstState.verdiend += bedrag;
+  addMoney(bedrag);
   sfx.arrest?.();
   const target = dienstState.crook || dienstState.suspect;
   if (target) sparks(target.x, target.y + 1.0, target.z, 22);
-  ui.toast(`Aangehouden. € 200 erbij, je rang is ${dienstState.rank}`, 'arrest');
-  cleanupSuspect();
-  dienstState.phase = 'wacht';
-  dienstState.dispatchT = 3.2;
+  ui.toast(`Aangehouden: € ${bedrag}${vlug > 60 ? ', ook omdat je snel was' : ''}${oud !== dienstState.rank ? `. Je bent nu ${dienstState.rank.toLowerCase()}` : ''}`, 'arrest');
+  klaar(true);
+}
+
+function einde() {
+  dienstState.phase = 'einde';
+  const n = dienstState.arrests;
+  speel(n >= 3 ? 'gewonnen' : 'klaar', .9);
+  toonUitslag({ kop: n === MELDINGEN ? 'Alle vijf aangehouden' : `${n} van ${MELDINGEN} aangehouden`, baan: 'Einde van je dienst', rijen: dienstState.log, tekst: `€ ${dienstState.verdiend} verdiend. Je rang is ${dienstState.rank.toLowerCase()}.`, knoppen: [['Nog een dienst', () => G.switchMode('politie')], ['Rondlopen', () => G.switchMode('vrij')]] });
 }
 
 export function startPolitieDienst() {
   stopPolitieDienst();
-  dienstState.active = true;
-  dienstState.arrests = 0;
+  Object.assign(dienstState, { active: true, arrests: 0, nr: 0, log: [], verdiend: 0, phase: 'wacht', dispatchT: 0 });
   updateRank();
+  const stad = door([...CASES]); rij = stad.slice(0, 1).concat(door([...stad.slice(1), ...MEER])); gehad = new Set();
 
-  const q = startWeg();
-  copCar = makeCar({
-    type: 'gran', bel: 9, kit: 'balk', col: [.90, .91, .92], nood: 1,
-    x: q.x, z: q.z, y: ground(q.x, q.z, 2.5).h, h: q.h, state: 'park', gestolen: true,
-  });
-  cars.add(copCar);
+  // een vrije plek om te beginnen: rijdend verkeer vlakbij gaat weg, anders sta je onder een bus
+  let q = startWeg();
+  for (const c of [...moving]) if (Math.hypot(c.x - q.x, c.z - q.z) < 24) { cars.del(c); moving.splice(moving.indexOf(c), 1); }
+  for (const s of [0, 9, -9, 18, -18, 27, -27]) {
+    const p = nearest(q.x + Math.cos(q.h) * s, q.z - Math.sin(q.h) * s, CARS, 30); if (!p) continue;
+    let vrij = true; cars.near(p.x, p.z, 6, o => { if (Math.hypot(o.x - p.x, o.z - p.z) < 5.5) vrij = false; });
+    if (vrij) { q = p; break; }
+  }
+  copCar = politieWagen('gran', q.x, q.z, ground(q.x, q.z, 2.5).h, q.h);
   enterCar(copCar);
   pl.fp = false;
   pl.nitro = 1;
@@ -227,90 +289,138 @@ export function startPolitieDienst() {
 
 export function stopPolitieDienst() {
   dienstState.active = false;
+  sluitUitslag();
   cleanupSuspect();
-  spikeState.active = false;
   spikeState.cd = 0;
-  if (spikeMesh) spikeMesh.visible = false;
-  if (copCar) { if (pl.car === copCar) { copCar.driven = false; pl.car = null; pl.mode = 'walk'; pl.show = true; } cars.del(copCar); copCar = null; }
+  if (copCar) { if (pl.car === copCar) { copCar.driven = false; pl.car = null; pl.mode = 'walk'; pl.show = true; } ruimWagen(); copCar = null; }
+}
+
+/** kan de verdachte daar lopen: geen muur en geen water */
+function kanLopen(x, y, z) { const g = ground(x, z, y + 1.2); return !(g.c === CLS.water && !g.deck) && !collide({ x, z }, .45, y, 1.6); }
+function rennen(cr, dist, dt) {
+  cr.herlaad = Math.max(0, cr.herlaad - dt);
+  if (cr.stun > 0) { cr.stun -= dt; cr.v = 0; cr.ph += Math.sin(G.time * 40) * .25; if (Math.random() < dt * 14) sparks(cr.x, cr.y + .9, cr.z, 2); return; }
+  // rent van je af, raakt buiten adem en kiest de eerste vrije richting
+  cr.adem = Math.max(.7, cr.adem - dt * .014);
+  const weg = Math.atan2(-(cr.z - pl.z), cr.x - pl.x);
+  if ((cr.kijk -= dt) <= 0) {
+    cr.kijk = .3;
+    const vrij = w => kanLopen(cr.x + Math.cos(weg + w) * 1.5, cr.y, cr.z - Math.sin(weg + w) * 1.5) && kanLopen(cr.x + Math.cos(weg + w) * 4, cr.y, cr.z - Math.sin(weg + w) * 4);
+    if (!vrij(cr.wijk)) { const k = Math.random() < .5 ? 1 : -1; cr.wijk = [0, .6, -.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6].map(w => w * k).find(vrij) ?? Math.PI; }
+    else if (cr.wijk && vrij(cr.wijk * .5)) cr.wijk *= .5;
+  }
+  cr.h += angDiff(cr.h, weg + cr.wijk) * Math.min(1, dt * 7);
+  cr.v = cr.speed * cr.adem * (dist < 30 ? 1 : .7);
+  const p = { x: cr.x + Math.cos(cr.h) * cr.v * dt, z: cr.z - Math.sin(cr.h) * cr.v * dt };
+  collide(p, 0.45, cr.y, 1.6);
+  const g = ground(p.x, p.z, cr.y + 1.2);
+  if (g.c === CLS.water && !g.deck) { cr.kijk = 0; cr.wijk += 1.2; return; }
+  cr.x = p.x; cr.z = p.z; cr.y = g.h;
+  cr.ph += cr.v * dt * 2.1;
+}
+
+/** om ander verkeer heen sturen; lukt dat niet, dan duwt hij het opzij in plaats van erdoorheen te rijden */
+function verkeer(s, dt) {
+  const co = Math.cos(s.h), si = -Math.sin(s.h); let vol = false; const raak = [];
+  cars.near(s.x + co * 7, s.z + si * 7, 10, o => {
+    if (o === s || o.driven || o.hide || o.state === 'cop' || o.state === 'racer' || Math.abs(o.y - s.y) > 1.6) return;
+    const dx = o.x - s.x, dz = o.z - s.z, voor = dx * co + dz * si, zij = dz * co - dx * si;
+    if (voor > 1 && voor < 13 && Math.abs(zij + s.uit) < 2.3) vol = true;
+    if (voor > -1 && voor < 4.2 && Math.abs(zij) < 1.9 && s.v > 3) raak.push([o, zij]);
+  });
+  s.uit += ((vol ? -2.6 : 0) - s.uit) * Math.min(1, dt * 3);
+  for (const [o, zij] of raak) { const k = zij >= 0 ? 1 : -1; bump(o, (co * .5 - si * k) * s.v * .45, (si * .5 + co * k) * s.v * .45, k * 1.5); if (!(o.klapT > G.time)) { o.klapT = G.time + 1; s.v *= .8; sparks(o.x, o.y + .8, o.z, 8); if (Math.hypot(o.x - pl.x, o.z - pl.z) < 90) speel('bots', .5); } }
+}
+
+function jaag(s, dist, plSpd, dt) {
+  const co = Math.cos(s.h), si = -Math.sin(s.h), voor = (pl.x - s.x) * co + (pl.z - s.z) * si > 0;
+  // een duw van jouw wagen komt binnen als bvx/bvz: daar gaat zijn auto kapot van
+  const klap = Math.hypot(s.bvx || 0, s.bvz || 0); s.bvx = s.bvz = s.bspin = 0; s.stun = 0; s.tik = Math.max(0, s.tik - dt);
+  if (klap > 1 && s.tik <= 0 && pl.mode === 'car') {
+    s.tik = .9; dienstState.suspectHp = Math.max(0, dienstState.suspectHp - clamp(klap * 4.5, 8, 24) / (1 + zwaarte() * .08));
+    sparks(s.x, s.y + .85, s.z, 14); s.v *= .75;
+    if (!s.geraakt) { s.geraakt = 1; ui.toast('Raak. Nog een paar tikken en zijn auto houdt ermee op', 'spikehit'); }
+  }
+  s.jaagT += dt;
+  s.schade = Math.min(s.schade || 0, 190); // zijn auto mag niet ontploffen: die houdt je zelf in de hand
+  if (dienstState.suspectHp < 60 && Math.random() < dt * (70 - dienstState.suspectHp) * .25) puff(0, s.x + co * 1.4, s.y + 1.05, s.z + si * 1.4, .2, 1.5, .2, .3, 1.6, [.45, .45, .47], .5);
+  s.R.extend();
+  s.R.trim(s.R.s);
+  if (voor && dist < 12 && plSpd < 4.5 && pl.mode === 'car') s.v = Math.max(0, s.v - 16 * dt); // je staat ervoor: hij moet remmen
+  else {
+    const top = 19 * (1 + zwaarte() * .06), wil0 = dist > 220 ? 5 : dist > 130 ? 10 : dist > 60 ? top * .8 : top;
+    const bocht = Math.max(8, s.R.at(s.R.s + 4 + s.v * .5).v * 1.9); // in een bocht houdt hij in
+    const wil = Math.min(wil0, bocht) * (.6 + .4 * dienstState.suspectHp / 100) * (s.lek ? .68 : 1);
+    s.v += clamp(wil - s.v, -14 * dt, 7.5 * dt);
+  }
+  verkeer(s, dt);
+  s.R.s = Math.min(s.R.s + s.v * dt, s.R.p[s.R.p.length - 1].s - 1.5);
+  const f = s.R.at(s.R.s + 1.3), r = s.R.at(s.R.s - 1.3);
+  const h = Math.atan2(-(f.z - r.z), f.x - r.x);
+  s.h += angDiff(s.h, h) * Math.min(1, dt * 8);
+  const mx = (f.x + r.x) * .5, mz = (f.z + r.z) * .5, p = { x: mx + Math.sin(h) * s.uit, z: mz + Math.cos(h) * s.uit };
+  if (Math.abs(s.uit) > .2 && collide(p, 1, s.y, 1.3)) { s.uit = 0; p.x = mx; p.z = mz; }
+  if (s.lek && s.v > 5) { s.h += Math.sin(G.time * 9) * .05; if (Math.random() < dt * 18) sparks(s.x - co * 1.6, s.y + .15, s.z - si * 1.6, 2); }
+  s.x = p.x; s.z = p.z;
+  s.y = ground(s.x, s.z, s.y + 2).h;
+  s.dist += s.v * dt;
+  s.vx = Math.cos(s.h) * s.v; s.vz = -Math.sin(s.h) * s.v; // zo springen voetgangers opzij en klopt de klap als je hem ramt
+  cars.move(s);
 }
 
 export function updatePolitieDienst(dt) {
   if (!dienstState.active) return;
+  if (G.politieEnabled) G.setPolitieEnabled?.(false); // jij bent hier de politie: niemand zoekt jou
 
+  if (dienstState.phase === 'einde') return;
   if (dienstState.phase === 'wacht') {
     dienstState.dispatchT -= dt;
-    if (dienstState.dispatchT <= 0) spawnSuspect();
+    if (dienstState.dispatchT <= 0) { if (dienstState.log.length >= MELDINGEN) einde(); else spawnSuspect(); }
     return;
   }
   if (spikeState.cd > 0) spikeState.cd = Math.max(0, spikeState.cd - dt);
+  if (spikeState.active && (spikeState.t -= dt) <= 0) ruimMat();
   if (spikeState.active && dienstState.phase === 'auto' && dienstState.suspect) {
     const s = dienstState.suspect;
-    if (Math.hypot(s.x - spikeState.x, s.z - spikeState.z) < 6.0) {
-      spikeState.active = false;
-      if (spikeMesh) spikeMesh.visible = false;
-      dienstState.suspectHp = Math.max(0, dienstState.suspectHp - 52);
-      s.v = Math.min(s.v || 0, 5);
-      sparks(s.x, s.y + 0.5, s.z, 26);
-      sfx.hit?.(0.9);
-      ui.toast('De spijkermat heeft de banden lek geprikt', 'spikehit');
+    if (Math.hypot(s.x - spikeState.x, s.z - spikeState.z) < 4.5) {
+      ruimMat();
+      dienstState.suspectHp = Math.max(0, dienstState.suspectHp - 45);
+      s.v *= .55; s.lek = true;
+      sparks(s.x, s.y + 0.4, s.z, 30);
+      sfx.hit?.(0.9); speel('knal', .5);
+      ui.toast('Lek: hij rijdt op zijn velgen verder', 'spikehit');
     }
   }
 
-  // FASE 2: Boef vlucht te voet!
+  // FASE 2: te voet
   if (dienstState.phase === 'voet' && dienstState.crook) {
     const cr = dienstState.crook;
-    const dx = cr.x - pl.x, dz = cr.z - pl.z, dist = Math.hypot(dx, dz) || 1;
-    // rent weg, raakt buiten adem en zoekt langs een muur een andere kant op
-    cr.adem = Math.max(.72, cr.adem - dt * .012); cr.wijk = (cr.wijk || 0) * (1 - Math.min(1, dt * .8)); const weg = Math.atan2(-dz, dx) + cr.wijk; cr.h += angDiff(cr.h, weg) * Math.min(1, dt * 6); cr.v = cr.speed * cr.adem;
-    const p = { x: cr.x + Math.cos(cr.h) * cr.v * dt, z: cr.z - Math.sin(cr.h) * cr.v * dt };
-    if (collide(p, 0.45, cr.y, 1.6) && Math.abs(cr.wijk) < .6) cr.wijk = Math.random() < .5 ? 1.5 : -1.5;
-    cr.x = p.x; cr.z = p.z;
-    cr.y = ground(cr.x, cr.z, cr.y + 2).h;
-    cr.ph += cr.v * dt * 2.1;
+    const dist = Math.hypot(cr.x - pl.x, cr.z - pl.z);
+    rennen(cr, dist, dt);
     dienstState.dist = Math.round(dist);
-
     if (beacon) {
       beacon.visible = true;
       beacon.position.set(cr.x, cr.y - 0.6 + Math.sin(G.time * 7) * 0.25, cr.z);
       beacon.rotation.y += dt * 4;
     }
-    if (dist < 4.0) completeArrest();
+    if (dist < 1.5 && pl.mode === 'walk') return completeArrest(); // tegen hem aan lopen telt ook
+    cr.ver = dist > 80 ? cr.ver + dt : 0;
+    if (cr.ver > 6) ontkomen();
     return;
   }
 
-  // FASE 1: Auto-achtervolging
+  // FASE 1: met de auto
   const s = dienstState.suspect;
   if (!s) { dienstState.phase = 'wacht'; dienstState.dispatchT = 1.5; return; }
 
   const dist = Math.hypot(s.x - pl.x, s.z - pl.z);
   const plSpd = Math.hypot(pl.vx, pl.vz);
-  weerGezien(s, dist, dt);
-
-  if (s.R) {
-    s.R.extend();
-    s.R.trim(s.R.s);
-    if (dist < 14 && plSpd < 4.5) s.v = Math.max(0, s.v - 8 * dt);
-    else { // vlak achter hem geeft hij vol gas, is hij je kwijt dan rijdt hij gewoon mee; schade maakt hem trager
-      const wil = (dist > 220 ? 4.5 : dist > 130 ? 8 : dist > 70 ? 12 : 17.5) * (.55 + .45 * dienstState.suspectHp / 100); s.v += (wil - s.v) * Math.min(1, dt * 1.15); }
-    const teVoet = pl.mode === 'walk' && copCar && !copCar.driven; if (teVoet) { if (game.way?.n === 1) { game.way.x = copCar.x; game.way.z = copCar.z; } else if (!game.way) goTo(copCar.x, copCar.z, 1); } // eerst terug naar je eigen wagen
-    else if (dist > 25 && game.way?.n === 1) { game.way.x = s.x; game.way.z = s.z; } else if (dist > 45 && !game.way) goTo(s.x, s.z, 1);
-    s.R.s += s.v * dt;
-    const f = s.R.at(s.R.s + 1.3), r = s.R.at(s.R.s - 1.3);
-    const h = Math.atan2(-(f.z - r.z), f.x - r.x);
-    s.h += angDiff(s.h, h) * Math.min(1, dt * 8);
-    s.x = (f.x + r.x) * 0.5;
-    s.z = (f.z + r.z) * 0.5;
-    s.y = ground(s.x, s.z, s.y + 2).h;
-    s.dist += s.v * dt;
-    cars.move(s);
-  }
-
-  // Rammen beschadigt de vluchtauto
-  if (dist < 4.6 && plSpd > 6.5) {
-    const dmg = clamp(plSpd * 1.4, 8, 28) * dt * 5;
-    dienstState.suspectHp = Math.max(0, dienstState.suspectHp - dmg);
-    sparks(s.x, s.y + 0.85, s.z, 3);
-  }
+  const teVoet = pl.mode === 'walk' && copCar && !copCar.driven;
+  if (s.wacht) {
+    if (dist < 60 && Math.abs(pl.y - s.y) < 6) { s.wacht = false; s.v = 6; sfx.alarm?.(); speel('turbo', .8); puff(0, s.x, s.y + .4, s.z, 0, 1, 0, 1.2, 1.2, [.3, .3, .32], .6); ui.toast('Hij ziet je en gaat ervandoor. Zet zijn auto klem', '112'); }
+  } else { jaag(s, dist, plSpd, dt); weerGezien(s, dist, dt); if (dienstState.suspect !== s) return; }
+  // de routelijn: eerst terug naar je eigen wagen, anders naar de verdachte
+  const doel = teVoet ? copCar : s; if (game.way?.n === 1) { game.way.x = doel.x; game.way.z = doel.z; } else if (!game.way && dist > 30) goTo(doel.x, doel.z, 1);
 
   dienstState.dist = Math.round(dist);
   if (G.time % 1.5 < dt) dienstState.streetName = streetAt(s.x, s.z) || dienstState.streetName;
@@ -320,8 +430,7 @@ export function updatePolitieDienst(dt) {
     beacon.rotation.y += dt * 3;
   }
 
-  const sSpeed = Math.hypot(s.vx || 0, s.vz || 0) + (s.R ? s.v : 0);
-  if (dist < 13 && sSpeed < 6.0) pinT += dt;
+  if (!s.wacht && pl.mode === 'car' && dist < 13 && s.v < 6) pinT += dt;
   else pinT = Math.max(0, pinT - dt * 0.5);
   dienstState.arrestP = clamp(pinT / 1.4, 0, 1);
 
@@ -334,6 +443,8 @@ export function politieDienstMarkers() {
   if (!dienstState.active) return [];
   const t = dienstState.phase === 'voet' ? dienstState.crook : dienstState.suspect;
   if (!t) return [];
-  return [{ x: t.x, z: t.z, r: 9.5, c: dienstState.phase === 'voet' ? '#ff9800' : '#ff2233', s: '#fff', tx: dienstState.phase === 'voet' ? 'B' : '!' }];
+  const L = [{ x: t.x, z: t.z, r: 9.5, c: dienstState.phase === 'voet' ? '#ff9800' : '#ff2233', s: '#fff', tx: dienstState.phase === 'voet' ? 'B' : '!' }];
+  if (spikeState.active) L.push({ x: spikeState.x, z: spikeState.z, r: 5.5, c: '#1f2937', s: '#fff', tx: 'S' });
+  return L;
 }
 

@@ -1,0 +1,2 @@
+/* de driftteller van het racen hoort niet in een achtervolging */
+body[data-mode="politie"] #combo { display: none !important; }
