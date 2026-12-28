@@ -1,0 +1,22 @@
+# Python-pakketten voor de pijplijn en de hulpmiddelen in tools/ (python3 -m pip install -r tools/requirements.txt).
+# Om te spelen, aan een spel te bouwen of de controles te draaien heb je ze niet nodig.
+# Kaart en tegels
+numpy
+scipy
+shapely
+pyproj
+rasterio
+tifffile
+pyarrow
+requests
+Pillow
+# Logo's (logos.py)
+contourpy
+fonttools
+brotli
+resvg-py
+# Modellen en waren (tools/modellen, tools/waren); die hebben daarnaast Blender als Python-module (bpy) nodig
+embreex
+usd-core
+# haal_assets.py, alleen als het systeem geen eigen certificaten heeft
+certifi

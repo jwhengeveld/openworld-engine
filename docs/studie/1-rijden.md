@@ -1,7 +1,8 @@
 # 1. Rijden: auto, race, kart, motorgeluid, bandensporen, camera
 
-Gelezen op 28-12-2026, alleen lezen, niets uitgevoerd. "Ons" = `/Volumes/JWH/Developer/Webapps/Nieuwegein-soepel/game/js`.
-Repo-paden zijn relatief aan `/private/tmp/claude-501/s/946248877404/scratchpad/repos`.
+Gelezen op 28-12-2026, alleen lezen, niets uitgevoerd. "Ons" = de map `game/` van deze repository.
+Bestandsnamen zonder map slaan op de indeling van toen; die bestanden staan nu onder `game/engine/` en `game/spellen/`.
+Repo-paden beginnen bij de map van elke bekeken repository (`eigenaar__naam`, zie `bronnen.md`).
 **Kosten in beeldtijd en moeite zijn mijn schatting uit de code; er is niets gemeten of gespeeld.** Rijgevoel moet dus nog op het scherm getest worden.
 
 ## 0. Kort oordeel
@@ -10,7 +11,7 @@ Repo-paden zijn relatief aan `/private/tmp/claude-501/s/946248877404/scratchpad/
 - **Vervangen:** het draai- en gripstuk van `carStep`, de achtervolgcamera in de auto, de bandensporen, en het denkwerk van de raceauto's.
 - **Toevoegen (hebben we niet):** slipstream bij auto's, bijna-raak, geluid van tegenstanders en verkeer, windstrepen, stuurcurve en doorlopende trilling op de gamepad.
 - **Beste bron:** EBonura__palermo-drive (MIT). Bijna alles daar past op onze velden `x/z/vx/vz/h`.
-- **Niet gevonden:** in geen van de toegewezen repo's vond ik met trefwoorden een raceauto-AI die echt inhaalt, een slipstream voor auto's of rubber-banding. Onze eigen kartcode is daar het beste voorbeeld van.
+- **Niet gevonden:** in geen van de bekeken repo's vond ik met trefwoorden een raceauto-AI die echt inhaalt, een slipstream voor auto's of rubber-banding. Onze eigen kartcode is daar het beste voorbeeld van.
 
 | Onderdeel | Advies |
 |---|---|
@@ -117,7 +118,7 @@ Kosten: verwaarloosbaar. Moeite: midden (circa 50 regels plus afstellen). **Tech
 
 **Vergeleken:** bhanu2006-24__racing-game (`index.html` rond 494-545) is eenvoudiger dan ons. jawadall's `src/app/race/page.tsx` toont in mijn zoekslag geen tegenstanders. Niets om over te nemen.
 
-**Aanpak (eigen code, ideeën uit esc5221__drive-game):** die repo heeft een MIT-bestand (bwchoi), maar de opdracht zegt alleen idee; daar houd ik me aan. Vindplaats `js/raceline.js` 14-60 en 103-140.
+**Aanpak (eigen code, ideeën uit esc5221__drive-game):** die repo heeft een MIT-bestand (bwchoi), maar afgesproken was alleen het idee over te nemen. Vindplaats `js/raceline.js` 14-60 en 103-140.
 1. Route bij de start omzetten naar punten om de 2 m met booglengte `s`, wegbreedte en kromming `k`.
 2. Rijlijn: schuif elk punt herhaald naar het midden van zijn buren, begrensd door de wegbreedte min 1 m. Daar enkele honderden rondes, eenmalig.
 3. Snelheid: `v = sqrt(mu*g/|k|)`, daarna achteruit `v[i] <= sqrt(v[i+1]^2 + 2*rem*ds)` en vooruit hetzelfde met de trekkracht. Zij gebruiken remmen 8,8 en trekken 6,0 m/s2.

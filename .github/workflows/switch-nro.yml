@@ -81,6 +81,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: switch-latest
+          # anders wijst releases/latest (de downloadknoppen op de site) naar een release zonder dmg of exe
+          make_latest: false
           name: Nieuwegein 3D — Nintendo Switch (RomFS .nro + .nsp Kit)
           body: |
             Volledig offline 60 FPS Nintendo Switch-versie (`libnx` + `EGL` + `GLESv2` + `audout` synth-audio + `16-chunk` VBO culling + echte Nieuwegein RomFS-wereld met Street View-kleuren).

@@ -43,7 +43,7 @@ def haal_ndw_borden(gemeente=None, rvv_codes=None, timeout=30):
     if rvv_codes:
         params['rvvCode'] = ','.join(rvv_codes)
     url = NDW_BORDEN_URL + ('?' + urllib.parse.urlencode(params) if params else '')
-    req = urllib.request.Request(url, headers={'User-Agent': 'OpenCityEngine/2.0', 'Accept': 'application/json'})
+    req = urllib.request.Request(url, headers={'User-Agent': 'OpenworldEngine/2.0', 'Accept': 'application/json'})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             data = json.loads(r.read().decode('utf-8'))

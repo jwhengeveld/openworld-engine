@@ -1,6 +1,6 @@
 # 4. Opbouw van de engine, stad/engine scheiden, stadsdata, streamen, prestaties, verkeer
 
-Alleen gelezen, niets uitgevoerd uit de repo's. Repo-paden staan onder `.../scratchpad/repos/`, "ons" is `/Volumes/JWH/Developer/Webapps/Nieuwegein-soepel`.
+Alleen gelezen, niets uitgevoerd uit de repo's. Repo-paden beginnen bij de map van elke bekeken repository (`eigenaar__naam`), "ons" is deze repository. Bestandsnamen zonder map slaan op de indeling van toen; die bestanden staan nu onder `game/engine/` en `game/spellen/`.
 Kosten met "schatting" zijn van mij, niet gemeten. Getallen met "zegt repo" staan letterlijk in die repo.
 MIT = code mag mee met auteursregel. Onze regels zijn erg lang: een regelnummer kan tientallen opdrachten bevatten.
 
@@ -9,7 +9,7 @@ MIT = code mag mee met auteursregel. Onze regels zijn erg lang: een regelnummer 
 - **Ons streamen is al goed** en blijft: tegels van 250 m, werkers, gequantiseerde meshes, voorspelling 1,5 s vooruit. Geen van de repo's is hier over de hele linie beter. Wat ontbreekt is **voorrang** in de wachtrij en een limiet op uploads.
 - **Grootste gat 1: de koppeling.** 20 bestanden importeren elkaar in één kluwen, en Nieuwegein zit in circa 50 van de 97 bestanden (14 geheel, de rest gemengd). Daardoor is er geen engine los te halen.
 - **Grootste gat 2: verkeer.** Wij hebben geen volgmodel (IDM), geen voorrang op kruispunten zonder lichten, geen rotonderegel; fietsers en voetgangers kijken niet naar verkeerslichten.
-- **Grootste gat 3: shaders vooraf.** `compileAsync` komt in game/js nergens voor.
+- **Grootste gat 3: shaders vooraf.** `compileAsync` komt in onze code nergens voor.
 - **Beste voorbeeld voor "elke stad":** zz85__slop-singapore (één stadsbestand + `?city=`). Beste voorbeeld voor voorrang bij laden: johnfewell__slop-toronto. Beste verkeer: mrdoob__slop-newyork (leesbaar, volledig) en BrendanH18__jev_fsd (voorrang van rechts, rotonde).
 
 ## 1. Wat moesten de forks steeds aanpassen?
@@ -37,7 +37,7 @@ Gemeten: % afwijkende regels van bestanden met dezelfde naam ten opzichte van sl
 - `tools/city/frame.mjs`: raakvlakprojectie op WGS84 + `gridBearing` (richting van het stratenplan uit een gewogen histogram van 0,25 graad).
 - Pijplijn `fetch.mjs` (Overpass) -> `build.mjs` -> `preview.mjs` (kaartje ter controle) -> `tiles.mjs`.
 
-**Waarom beter dan ons.** Wij hebben oorsprong en venster op zeven plaatsen los staan: `tools/common.py:6-7`, `tools/fetch_raster.py:3`, `tools/fetch_overture.py:4`, `tools/fetch_3dtiles.py:4`, `tools/gevelkleur.py:25`, `tools/straat_analyse.py:36`, `tools/straatkleur.py:26`, plus `game/js/staat.js` (GEB) en zelfs `switch/tools/export_map.py:18`. Eén ervan vergeten geeft stille verschuivingen.
+**Waarom beter dan ons.** Wij hebben oorsprong en venster op zeven plaatsen los staan: `tools/common.py:6-7`, `tools/fetch_raster.py:3`, `tools/fetch_overture.py:4`, `tools/fetch_3dtiles.py:4`, `tools/gevelkleur.py:25`, `tools/straat_analyse.py:36`, `tools/straatkleur.py:26`, plus `staat.js` (GEB) en zelfs `switch/tools/export_map.py:18`. Eén ervan vergeten geeft stille verschuivingen.
 
 ### Rijrichting
 - `zz85__slop-singapore/js/road-network.js:32`: `KEEP = CITY.driveSide === 'left' ? -1 : 1`; alle rijstrookverschuivingen worden met KEEP gespiegeld, `ACROSS` is de afslag die het tegemoetkomend verkeer kruist. `js/traffic.js:106-108` gebruikt die twee, `js/main.js:252` zet de camera aan de bestuurderskant.
@@ -163,7 +163,7 @@ Kosten tijdens spelen: nul. Laadtijd: Toronto noemt 1,0-1,2 s met warme cache (z
 
 ## 7. Verkeer
 
-### Wat wij doen (`game/js/actors.js`)
+### Wat wij doen (`actors.js`)
 `drive` (47-55): tast elke 0,1 s het eigen pad af tot 7 + 1,9v m, vindt obstakels via Hash van 12 m, remt met v = wortel(2 x 2,6 x gat), versnelling (vt - v) x 1,6. Gevolg: hij volgt een rijdende voorligger alsof die stilstaat, dus files trekken schokkerig op en afstanden kloppen niet. Verder `updateLights` in `net.js`: vraaggestuurd met voorrang voor tram en bus; **dat is beter dan bij alle repo's en blijft**.
 `ride` (57) en `walk` (59) kijken nergens naar lichten; op een gelijkwaardig kruispunt wint wie het eerst tast.
 
@@ -270,14 +270,14 @@ Twee routes, beide MIT:
 - `BrandeisPatrick__web-engine/tools/bake-map.mjs` + docs/MAP_GUIDE.md: beste **werkwijze**: middelpunt nooit verplaatsen als de kaart groeit, stad laten groeien met `parts` (kern, wijk, corridor langs een snelweg), poorten `map:check` die fouten met plek tonen, en werken uit een gedownload uittreksel (Geofabrik/BBBike) in plaats van Overpass. Overnemen als werkwijze.
 
 Zonder BGT ontbreken stoep- en wegvlakken: maak die uit de hartlijn met breedte per klasse en trek gebouwen eraf (web-engine `fit-roads.mjs`). Onze `ground.py` verwacht vlakken, dus `bronnen/osm.py` levert die vlakken en de rest blijft gelijk.
-Licentie: OSM is ODbL. Een database met OSM-delen moet genoemd en onder voorwaarden gedeeld worden; laat `bronnen[]` in stad.json automatisch op het infoscherm komen. De kleurkaarten uit straatfoto's (`gevelkleur`, `straatkleur`) horen **niet** in de algemene pijplijn (docs/OVERDRACHT.md:37: uit Google Street View afgeleid, en voor zover daar bekend staan de voorwaarden dat niet toe; de keuze ligt nog bij de gebruiker); luchtfoto is het alternatief.
+Licentie: OSM is ODbL. Een database met OSM-delen moet genoemd en onder voorwaarden gedeeld worden; laat `bronnen[]` in stad.json automatisch op het infoscherm komen. De kleurkaarten uit straatfoto's (`gevelkleur`, `straatkleur`) horen **niet** in de algemene pijplijn; luchtfoto is het alternatief.
 
 Ideeën uit repo's zonder bruikbare licentie, in eigen woorden: isometric-weert legt gebied en tegelverdeling op één plaats vast en schrijft dat weg voor de kijker; luoyang-city heeft één gereedschapskist voor landmarks met een vaste voorkant en oorsprong op de grond, te controleren zonder browser. Beide principes gelden ook voor `stad.js`.
 
 ## 9. CONCRETE MAPINDELING
 
 ```
-game/js/
+game/
   main.js                 start: leest ?stad=, haalt stad.json, dan import('./spel.js')
   spel.js                 (nieuw) de lus en opstartvolgorde uit de huidige main.js
   engine/ kern/ beeld/ wereld/ straat/ verkeer/ figuren/ voertuigen/ invoer/ geluid/ net/ hud/
@@ -353,7 +353,7 @@ Na 1-3 is het meeste los. **Wat daarna nog omhoog wijst** (geteld op deze indeli
 | tram, records | game | `game` splitsen: opslag en geld naar engine/kern (`opslag.js`) |
 | signs, binnen, combat, game, kartbaan | molen, markt, stadextra, grappen, kartbanen | aanmelden vanuit het bovenste bestand |
 
-Controle: het telscript (`scratchpad/ana/graaf.py`, 1 bestand) als test in `tools/test/`: faalt bij een lus of bij een import omhoog. Tweede test: zoek in `engine/` en `delen/` naar plaatsnamen uit `teksten.nl.json` en naar vaste coördinaten.
+Controle: een telscript als test in `tools/test/`: faalt bij een lus of bij een import omhoog. Tweede test: zoek in `engine/` en `delen/` naar plaatsnamen uit `teksten.nl.json` en naar vaste coördinaten.
 
 ### Volgorde zonder stilstand (steeds speelbaar)
 1. Test voor lussen en lagen erbij, eerst alleen melden. (klein)
@@ -401,7 +401,7 @@ Controle: het telscript (`scratchpad/ana/graaf.py`, 1 bestand) als test in `tool
 - **Niet alles tegelijk verplaatsen**; eerst lussen breken, dan pas mappen.
 - **Geen 1 km-tegels** zoals Toronto: 250 m past bij onze werkers en geheugengebruik.
 - **Kleurkaarten uit Google-straatfoto's** niet voor andere steden gebruiken.
-- **Niet overnemen (alleen idee):** slop-cities en isometric-weert (geen licentie), Vista de Granada (AGPL), luoyang-city en isometric-berlin (volgens de opdracht).
+- **Niet overnemen (alleen idee):** slop-cities en isometric-weert (geen licentie), Vista de Granada (AGPL), luoyang-city en isometric-berlin.
 - **Tokyo- en Valdrada-verkeer** niet omzetten: te groot en te eigen.
 
 ## 13. Niet nagegaan

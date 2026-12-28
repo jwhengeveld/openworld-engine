@@ -1,1 +1,0 @@
-[["to", "(async()=>{let e='';const L=NG.live;try{for(let i=0;i<260;i++)NG.step(.05)}catch(x){e=String(x.stack).slice(0,400)}return JSON.stringify([e,L.aan,L.klaar,NG.G.hour,L.ritten.length,NG.trams.map(t=>t.rit?t.rit.p.L[1]:'-').join(','),document.querySelector('#s-live')?.textContent,L.weer&&L.weer.t,NG.G.weather||''])})()", 0.2, 1]]

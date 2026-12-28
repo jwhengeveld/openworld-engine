@@ -13,6 +13,14 @@ Bouw erop door: zet je eigen stad erin, maak een spel dat in elke stad werkt, of
 - three.js met WebGPU, en WebGL 2 als de browser dat niet kan. Geen bouwstap: gewone modules.
 - Versies voor de browser, Mac, Windows en Android uit dezelfde bestanden, en een eenvoudiger versie voor de Switch.
 
+## Nodig
+
+- Node.js 22 of nieuwer, voor de kleine server, de site en de versies voor Mac en Windows. Er is geen bouwstap en niets te installeren om te spelen.
+- Een browser met WebGPU of WebGL 2.
+- Om te spelen of aan een spel te bouwen heb je geen Python nodig. Python 3 gebruik je voor de controles vóór een pull request (zonder extra pakketten) en voor de pijplijn die een stad maakt.
+- Voor de controle `namen.sh`: TypeScript (`npm install -g typescript`).
+- Voor de pijplijn: `python3 -m pip install -r tools/requirements.txt`, en `npm i meshoptimizer` in de hoofdmap voor de 3D-gebouwen. Modellen en geluiden opnieuw maken vraagt daarnaast Blender als Python-module (`bpy`) en `ffmpeg`.
+
 ## Proberen
 
 ```
@@ -46,9 +54,11 @@ Een stad is een map `game/steden/<id>/` met een `stad.json` (naam, plek, venster
 
 ```
 python3 tools/maak_stad.py init <id> --naam "Mijn stad" --plek <breedte>,<lengte>
-python3 tools/maak_stad.py build <id>
-python3 tools/spelplekken.py
+python3 tools/maak_stad.py build <id>           # toont alleen de stappen
+python3 tools/maak_stad.py build <id> --draai   # voert ze uit; haalt vele gigabytes op
 ```
+
+De laatste stap, `tools/spelplekken.py`, kiest circuits, kartbanen, sterren en een ziekenhuis op het wegennet. Wil je die los opnieuw draaien, zet er dan de stad bij (`STAD=<id> python3 tools/spelplekken.py`); zonder `STAD` werkt elk script op Nieuwegein.
 
 De pijplijn gebruikt Nederlandse open data (BGT, BAG, AHN, 3D Basisvoorziening, luchtfoto's) en OpenStreetMap via Overture. Eerlijk over de stand: de stappen zijn voor Nieuwegein gedraaid en nog niet in één keer voor een tweede stad; de proefstad leent de kaart van Nieuwegein. Buiten Nederland ontbreken BGT en BAG: in `tools/bronnen/` staan losse hulpstukken voor OpenStreetMap en hoogte, maar die zijn nog niet aangesloten. Wie een tweede stad werkend krijgt, lost daarmee het grootste open punt van het project op. De stappen staan in [docs/ENGINE.md](docs/ENGINE.md#een-nieuwe-stad-maken).
 
@@ -93,9 +103,16 @@ Naar beste inzicht ingevuld: gevels en ramen, wat er op borden staat, auto's, me
 
 ## Licentie
 
-De code van de engine, de spellen en de hulpmiddelen valt onder de [MIT-licentie](LICENSE): je mag alles gebruiken, aanpassen en verspreiden, zolang je de bronvermelding laat staan. Maak je er iets mee, noem dan de Openworld Engine en zet er een link naar deze repository bij.
+De eigen code van de engine, de spellen en de hulpmiddelen valt onder de [MIT-licentie](LICENSE): je mag die gebruiken, aanpassen en verspreiden, zolang je de copyrightregel en de licentietekst erbij laat staan. Daarnaast een verzoek: maak je er iets mee, noem dan de Openworld Engine en zet er een link naar deze repository bij.
 
-Materiaal van anderen houdt zijn eigen licentie: kaartgegevens, modellen, geluiden, lettertypen en logo's. Wat waar vandaan komt staat hieronder en in `game/licenties.txt`. Neem je de stad Nieuwegein over, dan neem je ook die bronvermeldingen over.
+**Niet onder MIT** vallen:
+
+- kaartgegevens, modellen, geluiden en lettertypen van anderen: die houden de licentie van hun bron;
+- namen en logo's van winkels: merken van hun eigenaars, alleen gebruikt om de stad herkenbaar te maken. Op verzoek worden ze verwijderd;
+- `game/engine/ov/cabine.js`, `railklank.js` en `rijmodel.js`: bewerkt naar [ratikka](https://github.com/emiliarepo/ratikka) van Emilia, gebruikt met instemming van de maker. De rechten blijven bij haar;
+- meegeleverde bibliotheken in `game/vendor/`: elk onder zijn eigen licentie.
+
+Wat waar vandaan komt staat hieronder en, met de licentieteksten, in [game/licenties.txt](game/licenties.txt). Neem je de stad Nieuwegein over, dan neem je ook die bronvermeldingen over.
 
 ## Bronnen en licenties
 
@@ -111,6 +128,10 @@ Materiaal van anderen houdt zijn eigen licentie: kaartgegevens, modellen, geluid
 - Trambediening, rijgedrag en railgeluid: bewerkt naar [ratikka](https://github.com/emiliarepo/ratikka) van Emilia (emiliarepo).
 - Vliegen, botsingen en ontploffingen: naar tailfin, OpenSkyFlight, slop-singapore, Leonida, Midnight Grid en slop-newyork (MIT), zie `game/licenties.txt`.
 - three.js, meshoptimizer (MIT), lettertypen Overpass, Caveat Brush en Sofia Sans Extra Condensed (SIL OFL); letters op puien uit lettertypen van Google Fonts (SIL OFL en Apache 2.0).
-- Methode: de skill [Pocket City](https://april-zhu.com/pocketcity) van April Zhu (PolyForm Noncommercial). Er zit geen code uit de skill in het spel.
+- Korte geluiden: opnames van [Kenney](https://kenney.nl) (CC0) met eigen lagen; de muziek is zelf gemaakt.
+- Losse modellen en texturen voor eigen steden (`game/data/bibliotheek`, `game/tex/bibliotheek`): MIT of CC0, per bestand in `manifest.json`.
+- Samen spelen: Trystero (MIT), met daarin onder meer MQTT.js (MIT) en ieee754 (BSD-3-Clause).
+- Lettertypen van de site: Archivo en Newsreader (SIL OFL, teksten in `site/letters/`).
+- Methode: [Pocket City](https://april-zhu.com/pocketcity) van April Zhu (PolyForm Noncommercial). Er zit geen code van in het spel.
 
 Namen en logo's van winkels zijn merken van hun eigenaars en staan er alleen om de stad herkenbaar te maken. De winkels, Cityplaza en de gemeente Nieuwegein zijn niet bij dit spel betrokken.

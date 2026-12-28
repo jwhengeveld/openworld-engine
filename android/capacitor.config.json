@@ -1,6 +1,6 @@
 {
   "appId": "app.jwh.opencity",
-  "appName": "Open City",
+  "appName": "Openworld Engine",
   "webDir": "../work/dist/android-web",
   "bundledWebRuntime": false,
   "backgroundColor": "#0b1424",

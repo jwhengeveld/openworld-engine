@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Universele CLI om steden aan te maken, te bouwen, te verpakken en te controleren voor Open City Engine v2.
+"""Universele CLI om steden aan te maken, te bouwen, te verpakken en te controleren voor de Openworld Engine.
 
 Gebruik:
   python3 tools/maak_stad.py init <id> --naam "Utrecht" --plek 52.0907,5.1214 [--bron nl|osm] [--rijdt rechts|links]
@@ -108,7 +108,7 @@ def cmd_init(args):
     print(f'Stad "{sid}" aangemaakt in {sdir}')
 
 
-STAPPEN = ('fetch_raster.py', 'fetch_bgt.py', 'fetch_overture.py', 'fetch_3dtiles.py', 'terrain.py', 'ground.py', 'buildings.py', 'objects.py', 'tegels.py', 'dichtmuren.py', 'hemel.py', 'spelplekken.py')
+STAPPEN = ('fetch_raster.py', 'fetch_bgt.py', 'fetch_overture.py', 'fetch_3dtiles.py', 'decode_3dtiles.mjs', 'terrain.py', 'ground.py', 'buildings.py', 'objects.py', 'tegels.py', 'dichtmuren.py', 'hemel.py', 'spelplekken.py')
 
 
 def cmd_build(args):
@@ -123,9 +123,10 @@ def cmd_build(args):
     if not args.draai:
         print('Deze stappen maken de tegels, in deze volgorde (uitvoeren met --draai; dat haalt vele gigabytes op):')
     for script in STAPPEN:
-        print(f'  STAD={sid} python3 tools/{script}')
+        prog = 'node' if script.endswith('.mjs') else 'python3'
+        print(f'  STAD={sid} {prog} tools/{script}')
         if args.draai:
-            subprocess.check_call([sys.executable, os.path.join(ROOT, 'tools', script)], env=env)
+            subprocess.check_call(['node' if prog == 'node' else sys.executable, os.path.join(ROOT, 'tools', script)], env=env)
     if args.draai:
         cmd_check(args)
 
@@ -192,7 +193,7 @@ def cmd_check(args):
 
 
 def main():
-    p = argparse.ArgumentParser(description='Open City Engine v2 stadspijplijn')
+    p = argparse.ArgumentParser(description='Openworld Engine: stadspijplijn')
     sub = p.add_subparsers(dest='cmd', required=True)
 
     pi = sub.add_parser('init', help='Maak een nieuwe stad aan')

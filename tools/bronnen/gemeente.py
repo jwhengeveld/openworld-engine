@@ -19,7 +19,7 @@ def haal_gemeentegrens(naam, timeout=20):
         'CQL_FILTER': cql,
     })
     url = f'{PDOK_BG}?{params}'
-    req = urllib.request.Request(url, headers={'User-Agent': 'OpenCityEngine/2.0'})
+    req = urllib.request.Request(url, headers={'User-Agent': 'OpenworldEngine/2.0'})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             data = json.loads(r.read().decode('utf-8'))

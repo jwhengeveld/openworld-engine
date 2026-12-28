@@ -1,7 +1,7 @@
 # Deel 2: actie (botsingen, schade, ontploffingen, politie, vijanden, wapens, missies, mensen, HUD)
 
 Alles is alleen gelezen: niets uitgevoerd, gebouwd of gewijzigd. Beeldsnelheid en moeite zijn schattingen op grond van de code, geen metingen.
-"Onze" paden zijn onder `/Volumes/JWH/Developer/Webapps/Nieuwegein-soepel/game/js/`, repo-paden onder `/private/tmp/claude-501/s/946248877404/scratchpad/repos/`.
+"Onze" bestanden staan onder `game/`, repo-paden beginnen bij de map van elke bekeken repository (`eigenaar__naam`, zie `bronnen.md`). Bestandsnamen zonder map slaan op de indeling van toen; die bestanden staan nu onder `game/engine/` en `game/spellen/`.
 Bij onze dichtgeschreven bestanden staat één regel vaak voor een hele functie.
 
 ## Licenties

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Universele multi-platform compiler voor Open City Engine v2 (5 targets + losse stadspakketten).
+// Universele multi-platform compiler voor de Openworld Engine (5 targets + losse stadspakketten).
 // Gebruik:
 //   node tools/compileer.mjs status
 //   node tools/compileer.mjs pack <stad>
@@ -67,13 +67,13 @@ function listCities() {
 }
 
 function cmdStatus() {
-  const eng = readJson(path.join(GAME_DIR, 'engine', 'versie.json'), { naam: 'Open City Engine', versie: '?' });
+  const eng = readJson(path.join(GAME_DIR, 'engine', 'versie.json'), { versie: '?' });
   const cities = listCities();
   const hasElectronBuilder = fs.existsSync(path.join(ROOT, 'desktop', 'node_modules', '.bin', 'electron-builder'));
   const hasCap = fs.existsSync(path.join(ROOT, 'android', 'node_modules', '.bin', 'cap')) || hasCmd('npx', ['--no-install', 'cap', '--version']);
   const hasSwitch = hasCmd('aarch64-none-elf-gcc', ['--version']) || !!process.env.DEVKITPRO;
 
-  console.log(`${eng.naam || 'Open City Engine'} v${eng.versie} (API v${eng.apiVersie ?? '?'})`);
+  console.log(`Openworld Engine v${eng.versie} (API v${eng.apiVersie ?? '?'})`);
   console.log(`Steden (${cities.length}): ${cities.map(c => `${c.id}@${c.versie || '1.0.0'}`).join(', ')}`);
   console.log('\nToolchains:');
   console.log(`  browser : ${hasCmd('node') ? 'OK' : 'ONTBREEKT'} (node ${process.version})`);
@@ -150,7 +150,7 @@ function cmdDoctor() {
   const ok = msg => console.log(`  [OK] ${msg}`);
   const fail = msg => { console.error(`  [FOUT] ${msg}`); fouten++; };
 
-  console.log('Open City Engine — Doctor');
+  console.log('Openworld Engine — Doctor');
   // 1. Versie-sync engine <-> desktop
   const eng = readJson(path.join(GAME_DIR, 'engine', 'versie.json'));
   const desk = readJson(path.join(ROOT, 'desktop', 'package.json'));

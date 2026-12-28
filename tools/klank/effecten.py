@@ -7,7 +7,8 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 import muziek as M
 from muziek import SR, UIT, fl, ruis, noot
-K = os.environ.get('KENNEY', '/Volumes/JWH/Developer/Assets/Kenney Game Assets All-in-1 3.7.0/Audio')
+K = os.environ.get('KENNEY', '')
+if not os.path.isdir(K): sys.exit('Zet KENNEY op de map Audio van de Kenney-pakketten (kenney.nl, CC0): KENNEY="/pad/naar/Kenney/Audio" python3 tools/klank/effecten.py')
 def lees(p):
     """één opname, stilte eraf, op dezelfde sterkte"""
     f = glob.glob(os.path.join(glob.escape(K), p.split('/')[0], '**', glob.escape(p.split('/')[1]) + '.ogg'), recursive=True); f = [q for q in f if not os.path.basename(q).startswith('._')]

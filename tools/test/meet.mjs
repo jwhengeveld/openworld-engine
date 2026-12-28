@@ -2,7 +2,9 @@
 // node tools/test/meet.mjs [--q middel] [--gl] [--poort 8123] [--scenes a,b] [--profiel map] [--foto map] [--maat 1600x900] [--vrij]
 import { createRequire } from 'node:module'; import { spawn } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const A = process.argv, opt = (n, d) => { const i = A.indexOf('--' + n); return i < 0 ? d : A[i + 1]; }, vlag = n => A.includes('--' + n), HIER = path.dirname(fileURLToPath(import.meta.url));
-const puppeteer = createRequire(process.env.PUPPETEER || '/Volumes/JWH/Developer/Webapps/sommie/package.json')('puppeteer-core');
+let puppeteer; try { puppeteer = createRequire(process.env.PUPPETEER || import.meta.url)('puppeteer-core'); } catch { console.error('puppeteer-core ontbreekt: npm i puppeteer-core, of zet PUPPETEER op een package.json waarnaast het staat'); process.exit(1); }
+const CHROME = process.env.CHROME || os.homedir() + '/.cache/qa-chrome/Chrome.app/Contents/MacOS/Google Chrome for Testing';
+if (!fs.existsSync(CHROME)) { console.error('Chrome niet gevonden: zet CHROME op het programma van Chrome for Testing'); process.exit(1); }
 const poort = +opt('poort', 8123), q = opt('q', 'middel'), [w, h] = opt('maat', '1600x900').split('x').map(Number), foto = opt('foto'), prof = opt('profiel');
 export const SCENES = {
   plein: { js: `NG.place(-42,-95,0)`, sec: 6 },
@@ -13,9 +15,9 @@ export const SCENES = {
   nacht: { js: `NG.G.hour=22.5;NG.setWeather('regen',true);NG.place(-42,-95,0)`, sec: 6 },
 };
 /** stuurpiloot: zet de speler in een auto die met vaste snelheid een route over de rijbaan volgt */
-const RIJD = `(async()=>{ const net=await import('./js/net.js'), act=await import('./js/actors.js'); window.rijd=(x,z,h,v)=>{ const n=net.nearest(x,z,net.CARS,400); NG.place(n.x,n.z,n.h); setTimeout(()=>{ const c=act.makeCar({type:'leon',x:n.x,y:n.y,z:n.z,h:n.h,state:'park',gestolen:true}); act.cars.add(c); NG.enterCar(c); const R=new net.Route(net.CARS,act.carOff,6); R.start(n.e,1,n.t); let l=performance.now(),s=R.s0||0; const q={}; const f=()=>{ if(window.__rij!==f)return; const t=performance.now(),dt=Math.min(.05,(t-l)/1000); l=t; s+=v*dt; R.s=s; R.extend(); R.trim(s); R.at(s,q); q.h=Math.atan2(-q.dz,q.dx); const p=NG.pl; if(p.mode==='car'){ p.x=q.x;p.z=q.z;p.h=q.h;p.yaw=q.h-Math.PI/2;p.vx=Math.cos(q.h)*v;p.vz=-Math.sin(q.h)*v;p.v=v; } requestAnimationFrame(f); }; window.__rij=f; f(); },1500); }; })()`;
+const RIJD = `(async()=>{ const net=await import('./engine/wereld/net.js'), act=await import('./engine/leven/actors.js'); window.rijd=(x,z,h,v)=>{ const n=net.nearest(x,z,net.CARS,400); NG.place(n.x,n.z,n.h); setTimeout(()=>{ const c=act.makeCar({type:'leon',x:n.x,y:n.y,z:n.z,h:n.h,state:'park',gestolen:true}); act.cars.add(c); NG.enterCar(c); const R=new net.Route(net.CARS,act.carOff,6); R.start(n.e,1,n.t); let l=performance.now(),s=R.s0||0; const q={}; const f=()=>{ if(window.__rij!==f)return; const t=performance.now(),dt=Math.min(.05,(t-l)/1000); l=t; s+=v*dt; R.s=s; R.extend(); R.trim(s); R.at(s,q); q.h=Math.atan2(-q.dz,q.dx); const p=NG.pl; if(p.mode==='car'){ p.x=q.x;p.z=q.z;p.h=q.h;p.yaw=q.h-Math.PI/2;p.vx=Math.cos(q.h)*v;p.vz=-Math.sin(q.h)*v;p.v=v; } requestAnimationFrame(f); }; window.__rij=f; f(); },1500); }; })()`;
 const srv = spawn(process.execPath, [path.join(HIER, '../serve.mjs'), poort], { stdio: 'ignore' });
-const b = await puppeteer.launch({ executablePath: os.homedir() + '/.cache/qa-chrome/Chrome.app/Contents/MacOS/Google Chrome for Testing', headless: true, protocolTimeout: 6e5, args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--enable-precise-memory-info', ...(vlag('vrij') ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : [])] });
+const b = await puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 6e5, args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--enable-precise-memory-info', ...(vlag('vrij') ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : [])] });
 const stop = async c => { await b.close().catch(() => {}); srv.kill(); process.exit(c); };
 try {
   const p = await b.newPage(); await p.setViewport({ width: w, height: h, deviceScaleFactor: 1 }); const fouten = new Set();

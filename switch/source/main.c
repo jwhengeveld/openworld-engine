@@ -900,7 +900,7 @@ static void render_frame(void) {
     if (g_menu) {
         ui_rect(320, 120, 640, 480, 0.04f,0.09f,0.22f, 0.94f);
         ui_rect(320, 120, 640, 5, 0.98f,0.66f,0.08f, 1.0f);
-        ui_text_sh(370, 148, "OPEN CITY 3D (OFFLINE)", 3.1f, 1.0f,0.86f,0.25f);
+        ui_text_sh(370, 148, "OPENWORLD 3D (OFFLINE)", 3.1f, 1.0f,0.86f,0.25f);
         const char* mnames[3] = {"KART GP", "VRIJ RONDRIJDEN", "POLITIE JACHT"};
         const char* cname = (g_n_cities > 0) ? g_cities[g_city_idx].name : "NIEUWEGEIN";
         const char* csrc  = (g_n_cities > 0 && g_cities[g_city_idx].from_sd) ? "SD" : "ROM";

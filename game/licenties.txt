@@ -1,5 +1,46 @@
-Licenties van code van anderen in dit spel
-==========================================
+Licenties van materiaal van anderen in dit spel
+===============================================
+
+De eigen code van de Openworld Engine valt onder MIT (LICENSE in de repository).
+Wat hieronder staat houdt zijn eigen licentie.
+
+Kaartgegevens (steden/<id>/data)
+- Kadaster en PDOK: BGT, BAG, 3D Basisvoorziening, gemeentegrens. Het Waterschapshuis: AHN.
+- Luchtfoto: Beeldmateriaal Nederland via PDOK, CC BY 4.0.
+- (c) OpenStreetMap-bijdragers, ODbL (https://opendatacommons.org/licenses/odbl/), via Overture Maps Foundation.
+- Dienstregeling: OVapi en Stichting OpenGeo (open data). Matrixborden en metingen: Nationaal Dataportaal Wegverkeer (NDW, CC0). Weer: Buienradar.nl.
+- Winkels en hun plek: Cityplaza, openingstijden.nl en Overture Maps.
+
+Modellen en bewegingen
+- Voertuigen (data/w_*.bin, tex/w_*) en bomen (data/treegeo.bin): bewerkt naar modellen van CARLA, (c) CARLA-team, CC BY 4.0.
+- Mensen en bewegingen (data/m_*.bin, data/beweeg.bin, tex/m_*): Microsoft Rocketbox, MIT, (c) 2020 Microsoft. Licentietekst hieronder.
+- Waren op de markt en in winkels (data/waren.bin, tex/waren.webp): eigen modellen en scans uit de YCB Object and Model Set (CC BY 4.0) en Google Scanned Objects (Google Research, CC BY 4.0, via mujoco_scanned_objects).
+- CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ (de modellen zijn omgezet en vereenvoudigd).
+- Modellen en texturen in data/bibliotheek en tex/bibliotheek: per bestand in data/bibliotheek/manifest.json (MIT of CC0 1.0).
+
+Geluid
+- Korte geluiden (snd/geluid.mp3): opnames van Kenney (https://kenney.nl), CC0 1.0, met eigen lagen.
+- De muziek in snd/ is zelf gemaakt. Railgeluid: zie ratikka hieronder.
+
+Lettertypen (SIL Open Font License 1.1; de teksten staan in vendor/)
+- Overpass (vendor/LICENSE-overpass.txt), Caveat Brush (vendor/LICENSE-caveatbrush.txt), Sofia Sans Extra Condensed (vendor/LICENSE-sofia-sans.txt).
+- De letters op winkelpuien zonder logo komen uit lettertypen van Google Fonts (SIL OFL en Apache 2.0); welke staat in tools/winkels/letters.txt.
+
+Logo's (data/logos.bin, tex/logos.webp)
+- Wikimedia Commons (publiek domein, behalve Jumbo, Sports Direct en Xenos: CC BY-SA 4.0, Bruna en Pearle: CC BY-SA 3.0, Bram Ladage: CC BY 4.0), Simple Icons (CC0) en de websites van de winkels.
+- Namen en logo's zijn merken van hun eigenaars. Ze staan er alleen om de stad herkenbaar te maken en worden op verzoek verwijderd.
+
+Bibliotheken (vendor/)
+- three.js, (c) 2010-2026 three.js authors, MIT (vendor/LICENSE-three).
+- Samen spelen (vendor/trystero-mqtt.js): Trystero, (c) 2021 Dan Motzenbecker, MIT (vendor/LICENSE-trystero.txt). In dat bestand zitten ook MQTT.js (MIT), ieee754 (BSD-3-Clause), safe-buffer (MIT) en regenerator-runtime (MIT); teksten hieronder.
+
+ratikka
+- engine/ov/cabine.js, engine/ov/railklank.js en engine/ov/rijmodel.js zijn bewerkt naar ratikka van Emilia (https://github.com/emiliarepo/ratikka).
+  Gebruikt met instemming van de maker; de rechten blijven bij haar. Deze bestanden vallen niet onder de MIT-licentie van dit project.
+
+
+Licenties van code van anderen
+==============================
 
 Leonida (ontploffingen in lagen, gevolg van botsingen)
 https://github.com/bridge-mind/leonida
@@ -551,3 +592,151 @@ SOFTWARE.
 Modellen zonder auteursrecht (CC0 1.0), in game/data/bibliotheek/:
 auto/hot-hatch.glb, auto/compact-coupe.glb en auto/supercar.glb: IceMaan, https://icemaan.itch.io
 boot-roei.glb: Watercraft Kit van Kenney, https://kenney.nl
+
+------------------------------------------
+
+Microsoft Rocketbox (mensen en bewegingen)
+https://github.com/microsoft/Microsoft-Rocketbox
+
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+------------------------------------------
+
+three-procedural-locomotion (idee voor voeten, bekken en romp van voetgangers)
+https://github.com/PabloMesquida/three-procedural-locomotion
+
+MIT License
+
+Copyright (c) 2026 Pablo Mesquida
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+------------------------------------------
+
+MQTT.js (in vendor/trystero-mqtt.js)
+https://github.com/mqttjs/MQTT.js
+
+The MIT License (MIT)
+=====================
+
+Copyright (c) 2015-2016 MQTT.js contributors
+---------------------------------------
+
+*MQTT.js contributors listed at <https://github.com/mqttjs/MQTT.js#contributors>*
+
+Copyright 2011-2014 by Adam Rudd
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+------------------------------------------
+
+ieee754 (in vendor/trystero-mqtt.js)
+https://github.com/feross/ieee754
+
+BSD 3-Clause License
+
+Copyright 2008 Fair Oaks Labs, Inc.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+------------------------------------------
+
+safe-buffer (in vendor/trystero-mqtt.js)
+https://github.com/feross/safe-buffer
+
+The MIT License (MIT)
+
+Copyright (c) Feross Aboukhadijeh
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+------------------------------------------
+
+regenerator-runtime (in vendor/trystero-mqtt.js)
+https://github.com/babel/babel
+
+MIT License
+
+Copyright (c) 2014-present, Facebook, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

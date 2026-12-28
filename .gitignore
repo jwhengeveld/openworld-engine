@@ -2,6 +2,9 @@ __pycache__/
 node_modules/
 game/proef*.html
 dist/
+work/
+.env*
+.vercel
 desktop/node_modules/
 desktop/release/
 desktop/dist/

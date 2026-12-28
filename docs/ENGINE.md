@@ -82,9 +82,10 @@ De engine vraagt de stad nooit iets bij naam. De stad (of een spel) meldt zich a
 2. Haal de brondata op en maak de tegels. Alle scripts lezen dezelfde `stad.json`:
    ```
    export STAD=<id>
-   python3 tools/fetch_raster.py; python3 tools/fetch_bgt.py; python3 tools/fetch_overture.py; python3 tools/fetch_3dtiles.py
+   python3 tools/fetch_raster.py; python3 tools/fetch_bgt.py; python3 tools/fetch_overture.py; python3 tools/fetch_3dtiles.py; node tools/decode_3dtiles.mjs
    python3 tools/terrain.py; python3 tools/ground.py; python3 tools/buildings.py; python3 tools/objects.py; python3 tools/tegels.py; python3 tools/dichtmuren.py; python3 tools/hemel.py
    ```
+   De brondata komt in `work/data` (of in `NG_DATA`). `decode_3dtiles.mjs` heeft `npm i meshoptimizer` nodig, de Python-pakketten staan in `tools/requirements.txt`.
    `tools/maak_stad.py build <id>` toont deze stappen en voert ze met `--draai` na elkaar uit.
    `tools/dichtmuren.py` werkt de gebouwtegels na en is herhaalbaar: het zet een muur onder dakranden die anders open zijn, geeft blinde wanden aan de straat ramen, en geeft hoge gevels boven een winkelplint ramen (zie de vlaggen hieronder).
    De browser bewaart de tegels per stadsversie: hoog na elke wijziging aan tegels of `stad.json` het veld `"versie"` op en draai `node tools/compileer.mjs pack <id>`, anders blijft de oude stad in beeld.
@@ -94,7 +95,7 @@ De engine vraagt de stad nooit iets bij naam. De stad (of een spel) meldt zich a
    Hekken, muurtjes en hagen komen uit `t.hek` en worden botslijnen (`addSeg` in `engine/kern/core.js`). Een haag is `zacht`: `collide(..., door = true)` laat een voertuig erdoorheen en zet `haag.t`, lopend houdt hij je tegen.
 3. `python3 tools/spelplekken.py` kiest circuits, kartbanen, vliegringen, sterren en een ziekenhuis op het wegennet. Wat je zelf al hebt ingevuld blijft staan.
 4. Optioneel: `tools/ov.py` (dienstregeling), `tools/weg.py` (matrixborden), `tools/shops.py` (winkels).
-5. Open `/spel/?stad=<id>`. De stad is meteen speelbaar.
+5. Start `node tools/serve.mjs` en open `http://localhost:8080/?stad=<id>` (op de gebouwde site is het `/spel/?stad=<id>`). De stad is meteen speelbaar.
 6. Voeg daarna `stad.js` toe voor wat de kaart niet weet: onderdoorgangen, binnenruimtes, herkenbare gebouwen.
 
 De stappen 2 en 4 zijn voor Nieuwegein gedraaid met de oude vaste maten; met `stad.json` zijn ze nog niet voor een tweede stad uitgevoerd. Stap 3 en 5 zijn getest met `kaal`.
@@ -124,6 +125,36 @@ Engine en stad hebben elk een eigen versie (`engine/versie.json` en `stad.json`)
 - Een stad die bij het spel hoort komt altijd van de server. Bijwerken betekent: haar cache leegmaken en opnieuw laden.
 - Een stad van elders wordt via haar `pack.json` opgehaald en in de browser (of de computerversie) bewaard. Elk bestand wordt met zijn controlegetal vergeleken; ontbreekt er iets of klopt het niet, dan wordt er niets geïnstalleerd. Code uit zo'n stad draait nooit mee: alleen gegevens.
 - Bestanden van een oude versie ruimt de cache een halve minuut na het starten op.
+
+## Live gegevens, testen en meten
+
+De map `api/` bevat kleine functies voor de stand Nu: `ov` (vertragingen van tram en bus), `weg` (matrixborden en metingen) en `weer`. Ze vragen geen sleutel; met `LIVE_AFZENDER` geef je op onder welke naam ze gegevens ophalen. Lokaal draai je ze met `node tools/test/api_dienst.mjs` (poort 8400). Zonder verbinding rijdt alles volgens de opgeslagen dienstregeling.
+
+Die dienstregeling en de borden ververs je zo:
+
+```
+python3 tools/ov.py <gtfs-nl.zip van gtfs.ovapi.nl>                                  # game/steden/<id>/data/ov.json
+python3 tools/weg.py <ndw_msi_shapefiles_latest.zip> <…meetlocaties.xml.gz>          # opendata.ndw.nu; game/steden/<id>/data/weg.json en api/_weg.mjs
+```
+
+Handige parameters in de URL:
+
+| Parameter | Doet |
+|---|---|
+| `?stad=<id>`, `?gl`, `?q=laag` (of `middel`, `hoog`) | stad, WebGL afdwingen, beeldkwaliteit |
+| `?sz=nu` | seizoen Nu: echte klok, weer en dienstregeling |
+| `?nu=2027-01-05T08:15` | doen alsof het dat moment is |
+| `?offline` | geen live gegevens ophalen |
+| `?api=http://localhost:8400/api/` | andere plek voor de live-functies |
+| `?debug` | geen eigen beeldlus: een test stuurt zelf de stappen via `window.NG` |
+
+`node tools/test/meet.mjs` speelt vaste scènes op de videokaart en meet beeldtijden en tekenopdrachten. Het vraagt `puppeteer-core` en Chrome for Testing (zet `CHROME` op het programma als het niet op de standaardplek staat).
+
+## Goed om te weten
+
+- Assen: x = oost, y = hoogte, z = zuid (dus −noord), in meters. `rotation.y = h`: vooruit is `(cos h, 0, −sin h)`.
+- WebGPU staat per stap hooguit 8 vertexbuffers, 16 attributen en 16 texturen toe. Shaderstukken die je met `patch()` (`engine/beeld/mat.js`) aanhaakt worden door `engine/beeld/glsl.js` vertaald; gebruik daarin geen const-arrays, uniform-arrays, structs of `#if`.
+- Wat bij het laden in de scène hangt wordt door `warmOp` (`engine/beeld/opwarmen.js`) alvast één keer getekend. Maak je later iets met een nieuw materiaal, roep dan zelf `warmOp` aan op een moment dat een korte pauze niet opvalt; anders hapert het spel.
 
 ## Platforms
 

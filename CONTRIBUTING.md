@@ -1,6 +1,6 @@
 # Meebouwen
 
-Je mag deze engine gebruiken, kopiëren en aanpassen, ook voor een eigen stad of een eigen spel. Een fork is prima. De enige voorwaarde staat in `LICENSE`: laat de bronvermelding staan en noem waar het vandaan komt.
+Je mag deze engine gebruiken, kopiëren en aanpassen, ook voor een eigen stad of een eigen spel. Een fork is prima. Voor de eigen code geldt de voorwaarde uit `LICENSE`: laat de copyrightregel en de licentietekst staan. Daarnaast vragen we je te noemen waar het vandaan komt. Niet alles in de repository valt onder MIT; zie "Licentie" in de README.
 
 ## Een suggestie of een fout
 
@@ -20,11 +20,13 @@ Ideeën zijn ook welkom zonder code: een spel dat je mist, een plek die niet klo
    node tools/compileer.mjs doctor
    ```
 
+   Hiervoor heb je Node 22 of nieuwer, Python 3 en TypeScript (`npm install -g typescript`) nodig.
+
 5. Stuur een pull request en zeg erbij wat je hebt geprobeerd en op welk apparaat.
 
 ## Materiaal van anderen
 
-Code, modellen, geluiden en kaartgegevens van anderen neem je alleen over met een vrije licentie (MIT, Apache, CC0 of CC BY) en met bronvermelding in `game/licenties.txt`. Foto's van anderen en beelden uit Street View horen niet in deze repository.
+Code, modellen, geluiden en kaartgegevens van anderen neem je alleen over met een vrije licentie (MIT, Apache, CC0 of CC BY) en met bronvermelding in `game/licenties.txt`. Er zijn een paar bestaande uitzonderingen, die je niet als voorbeeld voor nieuw materiaal gebruikt: de logo's van winkels (merken van hun eigenaars, deels CC BY-SA of van de website van de winkel), de kaartgegevens van OpenStreetMap (ODbL) en de drie bestanden in `game/engine/ov/` die naar ratikka zijn bewerkt. Foto's van anderen en beelden uit Street View horen niet in deze repository.
 
 ## Het spel blijft vriendelijk
 

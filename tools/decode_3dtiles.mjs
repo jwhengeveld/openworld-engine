@@ -1,7 +1,7 @@
 // decode PDOK 3D tiles (meshopt) -> flat arrays + properties
-import fs from 'fs'; import {createRequire} from 'module'; import {pathToFileURL} from 'url';
-// NG_DATA = map met brongegevens, NG_NPM = map waarin `npm i meshoptimizer` is gedaan
-const DD=process.env.NG_DATA||'data', D=DD+'/t3d/', {MeshoptDecoder:M}=await import(pathToFileURL(createRequire((process.env.NG_NPM||process.cwd())+'/').resolve('meshoptimizer')).href);
+import fs from 'fs'; import {createRequire} from 'module'; import {pathToFileURL,fileURLToPath} from 'url';
+// NG_DATA = map met brongegevens (anders work/data), NG_NPM = map waarin `npm i meshoptimizer` is gedaan (anders de huidige map)
+const DD=process.env.NG_DATA||fileURLToPath(new URL('../work/data',import.meta.url)), D=DD+'/t3d/', {MeshoptDecoder:M}=await import(pathToFileURL(createRequire((process.env.NG_NPM||process.cwd())+'/').resolve('meshoptimizer')).href);
 await M.ready; const idx=JSON.parse(fs.readFileSync(D+'index.json'));
 const T={5120:Int8Array,5121:Uint8Array,5122:Int16Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array};
 const all=[];const seen=new Set();

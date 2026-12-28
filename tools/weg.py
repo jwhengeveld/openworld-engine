@@ -1,6 +1,6 @@
 """Matrixborden en meetpunten op de A2, A12 en A27 bij Nieuwegein, uit de open data van NDW (opendata.ndw.nu, CC0).
 Gebruik: python3 tools/weg.py <ndw_msi_shapefiles_latest.zip> <snelheden_en_intensiteiten_configuratie_meetlocaties.xml.gz>
-->  game/data/weg.json (plekken voor het spel) en api/_weg.mjs (waar de live-functie op filtert)"""
+->  game/steden/<id>/data/weg.json (plekken voor het spel) en api/_weg.mjs (waar de live-functie op filtert)"""
 import sys,re,gzip,json,struct,zipfile,collections,numpy as np
 from common import *
 Z=zipfile.ZipFile(sys.argv[1]); shp,dbf=Z.read('MSI/shapes.shp'),Z.read('MSI/shapes.dbf'); n,kop,rl=struct.unpack('<IHH',dbf[4:12]); V=[]; o=32

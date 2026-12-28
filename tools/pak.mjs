@@ -1,6 +1,6 @@
 // Zet het spel klaar om te publiceren: losse data gaat samen in een paar grote bestanden, beelden blijven gewone beelden. Gebruik: node tools/pak.mjs <uitmap>
-import fs from 'fs'; import path from 'path';
-const SPEL = path.join(path.dirname(new URL(import.meta.url).pathname), '../game'), UIT = path.resolve(process.argv[2]), MAX = 30 * 2 ** 20;
+import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
+const SPEL = path.join(path.dirname(fileURLToPath(import.meta.url)), '../game'), UIT = path.resolve(process.argv[2]), MAX = 30 * 2 ** 20;
 const lijst = d => fs.readdirSync(path.join(SPEL, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? lijst(d + '/' + e.name) : [d + '/' + e.name]).sort();
 const eerst = new Set(/const EERST = \[([^\]]*)\]/.exec(fs.readFileSync(path.join(SPEL, 'engine/leven/mensen.js'), 'utf8'))[1].match(/\w+/g)), later = f => { const m = /\/m_(\w+?)(_[cnm])?\.(bin|webp)$/.exec(f); return m && !eerst.has(m[1]); };
 fs.mkdirSync(UIT + '/pak', { recursive: true }); for (const d of ['css', 'engine', 'spellen', 'steden', 'snd', 'vendor']) fs.cpSync(path.join(SPEL, d), path.join(UIT, d), { recursive: true });

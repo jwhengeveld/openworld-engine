@@ -1,7 +1,7 @@
 # 3. Vliegen, vliegtuigmodel, camera's, fotostand, lucht en weer
 
 Gelezen, niets uitgevoerd. "Berekend" en "schatting" staan erbij waar iets niet gemeten is.
-Repo's staan in `/private/tmp/claude-501/s/946248877404/scratchpad/repos`. Afkortingen:
+Bestandsnamen zonder map slaan op de indeling van toen; die bestanden staan nu onder `game/engine/` en `game/spellen/`. Afkortingen voor de bekeken repo's:
 
 | Kort | Repo | Licentie (LICENSE gelezen) |
 |---|---|---|
@@ -13,7 +13,7 @@ Repo's staan in `/private/tmp/claude-501/s/946248877404/scratchpad/repos`. Afkor
 | TAIL | felixpy__tailfin | MIT, Felix Yang (alleen de code; zie §4) |
 | OSF | jeanjerome__OpenSkyFlight | MIT, jeanjerome (alleen de code; zie §4) |
 
-## 1. Waarom ons vliegen niet fijn is (`game/js/vliegtuig.js`)
+## 1. Waarom ons vliegen niet fijn is (`vliegtuig.js`)
 1. **Links en rechts zijn omgedraaid.** Regel 187-189: `targetRoll = -input.x*.95` en `h += -sin(roll)*turn*dt`.
    D of → geeft `input.x = +1` (input.js:10), dus h stijgt. Bij h=0 vlieg je naar +x, is rechts +z, en stijgende h gaat
    naar -z: links. De auto en de fiets doen het goed (player.js:166 en 182). Nagerekend, niet gespeeld.

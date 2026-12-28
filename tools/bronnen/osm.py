@@ -24,7 +24,7 @@ def overpass_query(south, west, north, east, include_buildings=True, timeout=45)
 def haal_osm(south, west, north, east, include_buildings=True, timeout=45):
     """Voer Overpass-query uit en geef het JSON-resultaat terug (of None bij netwerkfout)."""
     data = urllib.parse.urlencode({'data': overpass_query(south, west, north, east, include_buildings, timeout)}).encode('utf-8')
-    req = urllib.request.Request(OVERPASS_URL, data=data, headers={'User-Agent': 'OpenCityEngine/2.0'})
+    req = urllib.request.Request(OVERPASS_URL, data=data, headers={'User-Agent': 'OpenworldEngine/2.0'})
     try:
         with urllib.request.urlopen(req, timeout=timeout + 10) as r:
             return json.loads(r.read().decode('utf-8'))

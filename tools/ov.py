@@ -1,5 +1,5 @@
 """Echte dienstregeling van tram en bus door Nieuwegein, uit de landelijke GTFS van OVapi (open data, gtfs.ovapi.nl).
-Gebruik: python3 tools/ov.py <gtfs-nl.zip>   ->  game/data/ov.json
+Gebruik: python3 tools/ov.py <gtfs-nl.zip>   ->  game/steden/<id>/data/ov.json
 Het spel rijdt hiermee elke echte rit; de live vertraging komt er tijdens het spelen bij via api/ov.mjs."""
 import sys,zipfile,io,json,collections,numpy as np,shapely
 from common import *

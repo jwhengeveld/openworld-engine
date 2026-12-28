@@ -26,7 +26,7 @@ function readJsonSafe(p, fallback = null) {
 function getEngineInfo() {
   return readJsonSafe(path.join(GAME_DIR, 'engine', 'versie.json'), {
     engine: 'open-city-engine',
-    naam: 'Open City Engine',
+    naam: 'Openworld Engine',
     versie: app.getVersion(),
     apiVersie: 2,
     platformen: ['browser', 'mac', 'win', 'android', 'switch'],

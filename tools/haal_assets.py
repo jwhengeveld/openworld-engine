@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Haal geverifieerde MIT/CC0-assets op voor Open City Engine v2 en maak manifest.json.
+"""Haal geverifieerde MIT/CC0-assets op voor de Openworld Engine en maak manifest.json.
 
 Alle bronnen zijn handmatig op licentie (MIT of CC0 1.0) en bestandsgrootte gecontroleerd.
 Geen meshopt-gecomprimeerde of niet-gelicentieerde modellen.
@@ -92,11 +92,11 @@ _CTX = _ssl_ctx()
 
 def fetch(url: str) -> bytes:
     if _CTX is not None:
-        req = urllib.request.Request(url, headers={'User-Agent': 'OpenCityEngine/2.0'})
+        req = urllib.request.Request(url, headers={'User-Agent': 'OpenworldEngine/2.0'})
         with urllib.request.urlopen(req, timeout=30, context=_CTX) as r:
             return r.read()
     # Fallback naar systeem-curl (met volledige TLS-verificatie)
-    return subprocess.check_output(['curl', '-fsSL', '--max-time', '30', '-A', 'OpenCityEngine/2.0', url])
+    return subprocess.check_output(['curl', '-fsSL', '--max-time', '30', '-A', 'OpenworldEngine/2.0', url])
 
 
 def main():

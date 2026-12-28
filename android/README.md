@@ -1,4 +1,4 @@
-# Open City Engine v2 — Android (Capacitor)
+# Openworld Engine — Android (Capacitor)
 
 Deze map verpakt `game/` als native Android-app met Capacitor (`app.jwh.opencity`).
 
