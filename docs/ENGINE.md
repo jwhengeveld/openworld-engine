@@ -86,6 +86,12 @@ De engine vraagt de stad nooit iets bij naam. De stad (of een spel) meldt zich a
    python3 tools/terrain.py; python3 tools/ground.py; python3 tools/buildings.py; python3 tools/objects.py; python3 tools/tegels.py; python3 tools/dichtmuren.py; python3 tools/hemel.py
    ```
    `tools/maak_stad.py build <id>` toont deze stappen en voert ze met `--draai` na elkaar uit.
+   `tools/dichtmuren.py` werkt de gebouwtegels na en is herhaalbaar: het zet een muur onder dakranden die anders open zijn, geeft blinde wanden aan de straat ramen, en geeft hoge gevels boven een winkelplint ramen (zie de vlaggen hieronder).
+   De browser bewaart de tegels per stadsversie: hoog na elke wijziging aan tegels of `stad.json` het veld `"versie"` op en draai `node tools/compileer.mjs pack <id>`, anders blijft de oude stad in beeld.
+
+   Elke muur in een tegel draagt vlaggen (vierde byte van `s`): de laagste twee bits zeggen aan welke kant hij staat (0 blind of gedeeld met de buren, 1 straatkant, 2 privékant), 8 = bovenbouw (de muur begint niet op de grond), 16 = kopgevel, 32 = de muur loopt boven de goot door, 64 = hoge bovenbouw die ramen krijgt vanaf de tweede verdieping. De shader in `engine/wereld/world.js` tekent de ramen; `engine/wereld/gevel.js` zet de driedimensionale details erop.
+
+   Hekken, muurtjes en hagen komen uit `t.hek` en worden botslijnen (`addSeg` in `engine/kern/core.js`). Een haag is `zacht`: `collide(..., door = true)` laat een voertuig erdoorheen en zet `haag.t`, lopend houdt hij je tegen.
 3. `python3 tools/spelplekken.py` kiest circuits, kartbanen, vliegringen, sterren en een ziekenhuis op het wegennet. Wat je zelf al hebt ingevuld blijft staan.
 4. Optioneel: `tools/ov.py` (dienstregeling), `tools/weg.py` (matrixborden), `tools/shops.py` (winkels).
 5. Open `/spel/?stad=<id>`. De stad is meteen speelbaar.
