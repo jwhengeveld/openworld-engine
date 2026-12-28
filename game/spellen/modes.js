@@ -247,7 +247,7 @@ export function buildModes(scene) {
   G.spelHulp = m => nu()?.hulp?.(m) || null; /** het spel mag de claxontoets zelf afhandelen (sirene van de brandweer) */ G.spelToetsH = () => !!nu()?.toetsH?.(); /** hulpdienst in functie: een auto meenemen is vorderen, geen diefstal */ G.dienstWagen = () => ['politie', 'brandweer', 'ambulance'].includes(G.gameMode); /** heeft de wagen waar de speler in zit een sirene van het spel zelf? */ G.spelSirene = () => !!nu()?.sirene?.();
   G.dienstFase = () => nu()?.fase?.() || '';
   /** van het ene spel door naar het andere zonder de wereld opnieuw klaar te zetten (samen rijden wordt samen karten) */
-  G.naarSpel = (id, opt) => { const s = SPEL[id]; if (!s) return; if (!mag(id)) return void (id === VOLWASSEN && vraagPoort(() => G.naarSpel(id, opt))); active = id; G.gameMode = id; document.body.dataset.mode = id; setPolitieEnabled(false, false); s.start(opt); renderModeHud(); };
+  G.naarSpel = (id, opt) => { const s = SPEL[id]; if (!s) return; if (!mag(id)) return void (id === VOLWASSEN && vraagPoort(() => G.naarSpel(id, opt))); if (active !== id && active !== 'split') SPEL[active]?.stop?.(); /* samen op één scherm loopt door in kart en race; elk ander spel ruimt eerst op */ active = id; G.gameMode = id; document.body.dataset.mode = id; setPolitieEnabled(false, false); s.start(opt); renderModeHud(); };
   G.verversModi = verversModi;
   zetModiVervers(verversModi);
   modeScene = scene;

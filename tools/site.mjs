@@ -61,7 +61,7 @@ async function bouw() {
 
   // ---- de zip: het spel zoals het is, met de startbestanden
   const pakket = await samen(await lijst(join(SITE, 'pakket')), async p => { const data = await readFile(join(SITE, 'pakket', p)), wijn = /\.(cmd|ps1|txt)$/i.test(p); return { naam: p, data: wijn ? Buffer.from(data.toString().replace(/\r?\n/g, '\r\n')) : data, modus: /\.(command|sh|pl)$/.test(p) ? 0o755 : 0o644 }; });
-  const zipMaat = await zip(join(UIT, 'download/nieuwegein.zip'), [...pakket, ...spel.map(s => ({ naam: 'spel/' + s.pad, data: s.data }))], new Date());
+  const zipMaat = await zip(join(UIT, 'download/nieuwegein.zip'), [...pakket, { naam: 'LICENSE.txt', data: Buffer.from((await readFile(join(WORTEL, 'LICENSE'), 'utf8')).replace(/\r?\n/g, '\r\n')) }, ...spel.map(s => ({ naam: 'spel/' + s.pad, data: s.data }))], new Date());
 
   // ---- onderdelen van de pagina, met een kenmerk in de naam zodat de browser ze lang mag bewaren
   const vast = new Map(), leg = async (naam, data) => { const e = extname(naam), n = `/vast/${posix.basename(naam, e)}.${hash(data).slice(0, 8)}${e}`; vast.set(naam, n); await zet(n, data); };

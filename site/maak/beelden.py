@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""1) python3 site/maak/beelden.py stappen <map>   en laat de testbrowser elk stappen-<maat>.json uit die map draaien (STAP=<bestand> ./kijk.sh <werkkopie> "q=hoog&gl" <maat>)
+"""1) python3 site/maak/beelden.py stappen <map>   en laat een testbrowser elk stappen-<maat>.json uit die map draaien (op kwaliteit hoog, in de maat uit de bestandsnaam)
 2) python3 site/maak/beelden.py verwerk <map met de png's>   zet alles op maat in site/beeld/: twee breedtes webp, en van de opening ook het deelplaatje
 
 Camerapunten en onderschriften staan in tools/beelden.json. Namen achter de map beperken het tot die beelden. Nodig: Python 3 met Pillow.
