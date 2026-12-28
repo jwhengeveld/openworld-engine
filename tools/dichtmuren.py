@@ -4,6 +4,8 @@ buildings.py laat een muur weg zodra het buurpand érgens hoger is, en maakt hem
 lager is, blijft er dan een gat (zwevend dak, toren zonder zijwand) of een kale muur zonder ramen hoog boven de buren.
 Dit zoekt in de tegels zelf: 1. elke dakrand zonder muur eronder, en zet daar een muur tot op het lagere dak of de grond;
 2. elke blinde muur die vrij boven de buren uitsteekt, en geeft die ramen.
+3. elke hoge gevel die niet op de grond begint (vlag 8, bovenbouw): die bleef kaal omdat de shader bovenbouw boven 9 m geen ramen geeft.
+   In het echt zijn dat meestal woningen of kantoren boven een winkelplint. Ze krijgen bit 64 en hun echte hoogte; de shader tekent dan ramen vanaf de tweede verdieping.
 Plekken die het spel zelf opent (winkelpuien, de gangen en de koepel van het winkelcentrum) blijven open.
 Mag vaker draaien: wat dicht is blijft zoals het is.
 
@@ -92,7 +94,7 @@ def grondhoogte(x, y):
         t = T.get(k); m = (ix == k[0]) & (iy == k[1])
         if t is not None and t.hg is not None: r[m] = t.hg[np.clip(np.floor(((k[1] + 1) * CH - y[m]) / 2).astype(int) + 1, 0, CH // 2 + 1), np.clip(np.floor((x[m] - k[0] * CH) / 2).astype(int) + 1, 0, CH // 2 + 1)]
     return r
-LOG = []; tot = dict(muren=0, m2=0., ramen=0, tegels=0); WERK = []
+LOG = []; tot = dict(muren=0, m2=0., ramen=0, tegels=0, hoog=0, hoogm2=0.); WERK = []; GEENRAAM = (8, 9, 12, 13, 14)   # industrie, schuur, kerk, blinde baksteen en theater blijven dicht
 for (ix, iy), t in sorted(T.items()):
     if not len(t.v): continue
     B = [T[(ix + a, iy + b)] for a in (0, -1, 1) for b in (0, -1, 1) if (ix + a, iy + b) in T and len(T[(ix + a, iy + b)].v)]; P = np.concatenate([b.punten() for b in B]); o = np.cumsum([0] + [len(b.v) for b in B]); I = np.concatenate([b.i.astype(np.int64).reshape(-1, 3) + o[k] for k, b in enumerate(B)]); eigen = I[:, 0] < len(t.v); soort = np.concatenate([b.v['n'][:, 3] for b in B])[I[:, 0]]
@@ -141,9 +143,21 @@ for (ix, iy), t in sorted(T.items()):
             rec = np.unique(np.concatenate([v['n'][k0].view('u1').astype(np.int64), v['s'][k0].astype(np.int64), v['u'][k0, 2:4].astype(np.int64), np.round((c[:, :2] * nn).sum(1) / .1).astype(np.int64)[:, None]], 1), axis=0, return_inverse=True)[1].ravel(); at = np.bincount(rec, ar); av = np.bincount(rec, ar * vrij); zt = np.full(len(at), -1e9); zb = np.full(len(at), 1e9); np.maximum.at(zt, rec[vrij], P[em[vrij]][:, :, 2].max(1)); np.minimum.at(zb, rec[vrij], P[em[vrij]][:, :, 2].min(1))
             om = (av >= 14) & (av >= at * .4) & (zt - zb >= 5.)
             if om.any(): kk = np.unique(em[om[rec]]); v['s'][kk, 1] = (v['s'][kk, 1] & 252) | 2; tot['ramen'] += int(om.sum()); t.nieuw = True
+    # 3. hoge bovenbouw (begint niet op de grond: vlag 8) is in het echt meestal woning of kantoor boven een winkelplint. Bit 64: ook daar ramen
+    if len(M):
+        em = muur[eigen[soort == 0]]; k0 = em[:, 0]; fl = v['s'][k0, 1].astype(np.int64); kies = ((fl & 8) > 0) & (fl % 4 > 0) & ((fl & 64) == 0) & (v['u'][k0, 2] >= 500) & (v['u'][k0, 3] >= 900) & ~np.isin(v['s'][k0, 0], GEENRAAM); em = em[kies]; k0 = k0[kies]
+        if len(em):
+            c = P[em].mean(1); nn = v['n'][k0, :2].astype(float); nn /= np.maximum(np.hypot(nn[:, 0], nn[:, 1]), 1e-6)[:, None]; ar = np.linalg.norm(np.cross(P[em[:, 1]] - P[em[:, 0]], P[em[:, 2]] - P[em[:, 0]]), axis=1) / 2
+            rec = np.unique(np.concatenate([v['n'][k0].view('u1').astype(np.int64), v['s'][k0].astype(np.int64), v['u'][k0, 2:4].astype(np.int64), np.round((c[:, :2] * nn).sum(1) / .1).astype(np.int64)[:, None]], 1), axis=0, return_inverse=True)[1].ravel(); at = np.bincount(rec, ar); zt = np.full(len(at), -1e9); zb = np.full(len(at), 1e9); np.maximum.at(zt, rec, P[em][:, :, 2].max(1)); np.minimum.at(zb, rec, P[em][:, :, 2].min(1))
+            om = (zt - zb >= 3.5) & (at >= 25)
+            if om.any():
+                # de goothoogte in de tegel is die aan de uiteinden; de wand loopt vaak hoger door. De ramen volgen de goothoogte, dus die gaat naar de echte bovenkant
+                z0 = P[k0, 2] - (v['u'][k0, 1].astype(float) - 100) / 100; top = np.zeros(len(at)); np.maximum.at(top, rec, zt[rec] - z0)
+                for g in np.where(om)[0]: kk = np.unique(em[rec == g]); v['s'][kk, 1] |= 64; v['u'][kk, 3] = np.maximum(v['u'][kk, 3], min(65535, int(round(top[g] * 100))))
+                tot['hoog'] += int(om.sum()); tot['hoogm2'] += float(at[om].sum()); t.nieuw = True
     if NV: WERK.append((t, np.concatenate(NV), np.concatenate(NI))); tot['tegels'] += 1
 for t, nv, ni in WERK: t.v = np.concatenate([t.v, nv]); t.i = np.concatenate([t.i, ni]); t.nieuw = True
-print('muren erbij', tot['muren'], 'in', tot['tegels'], 'tegels,', round(tot['m2']), 'm2; blinde muren met ramen', tot['ramen'], flush=True)
+print('muren erbij', tot['muren'], 'in', tot['tegels'], 'tegels,', round(tot['m2']), 'm2; blinde muren met ramen', tot['ramen'], '; hoge bovenbouw met ramen', tot['hoog'], 'wanden,', round(tot['hoogm2']), 'm2', flush=True)
 if LIJST: json.dump(LOG, open(LIJST, 'w'))
 if not DROOG:
     n = 0
