@@ -122,6 +122,7 @@
     <label class="chk"><input type="checkbox" id="s-dyn"> Resolutie automatisch aanpassen</label>
     <label class="chk"><input type="checkbox" id="s-perf"> Prestatie-info tonen (F3)</label>
     <label class="chk"><input type="checkbox" id="s-rust"> Minder beweging: het beeld schudt en helt niet mee</label>
+    <label>Tekst in beeld <select id="s-tekst"><option value="1">Gewoon</option><option value="1.2">Groter</option><option value="1.4">Grootst</option></select></label>
     <h3>Geluid</h3>
     <label>Volume <input type="range" id="s-vol" min="0" max="1" step=".05"></label>
     <label>Muziek <input type="range" id="s-muz" min="0" max="1" step=".05"></label>
@@ -137,7 +138,7 @@
     <button id="s-full">Volledig scherm</button> <button id="s-tuner" type="button">Voertuig-tuner (F4)</button> <button id="s-reset">Voortgang wissen</button>
     <div id="desk-box" hidden><p id="desk-ver"></p><button type="button" id="desk-check">Op updates controleren</button> <button type="button" id="desk-quit">Spel afsluiten</button></div>
   </div>
-  <div class="tab" id="t-toets"><h2>Besturing</h2><dl id="keys"></dl></div>
+  <div class="tab" id="t-toets"><h2>Besturing</h2><dl id="keys"></dl><h3>Eigen toetsen</h3><p>Klik op een toets en druk op de toets die je liever gebruikt. De twee ruilen dan van plek. De pijltjes blijven altijd sturen.</p><div id="eigen-toetsen"></div></div>
   <div class="tab" id="t-over">
     <h2>Zo is dit gemaakt</h2>
     <p>De methode volgt de skill Pocket City van April Zhu: alles wat meetbaar is komt uit echte kaartdata, de rest wordt eerlijk benoemd. In plaats van een getekende miniatuur is dit een fotorealistische stad op ware grootte.</p>

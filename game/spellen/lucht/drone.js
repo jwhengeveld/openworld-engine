@@ -1,7 +1,7 @@
 // De fotodrone: rustig zweven, in- en uitzoomen en mooie plekken van bovenaf vastleggen. Als eigen spel met een
 // lijst plekken en sterren, en overal anders als losse camera (toets P).
 // Het uitzweven komt uit de helikopter van slop-singapore (MIT, © 2026 Mr.doob).
-import { STAD } from '../../engine/kern/stad.js'; import * as T from 'three';
+import { uitlegToets } from '../../engine/kern/toetsen.js'; import { STAD } from '../../engine/kern/stad.js'; import * as T from 'three';
 import { G, clamp, lerp, ground, muren, rayWalls, rand, terug } from '../../engine/kern/core.js';
 import { pl } from '../../engine/speler/player.js';
 import { input } from '../../engine/kern/input.js';
@@ -75,7 +75,7 @@ export function maakFoto() {
 /** fotoalbum van deze keer; een klik bewaart de foto op de computer */
 export function toonAlbum() {
   const a = document.createElement('dialog'); a.id = 'album'; a.innerHTML = '<header><h2>Fotoalbum</h2><button type="button">Sluiten</button></header><div></div>'; const L = a.lastChild;
-  if (!droneState.album.length) L.textContent = 'Nog geen foto’s. Druk op F om er een te maken.'; for (const f of [...droneState.album].reverse()) { const k = document.createElement('a'); k.href = f.u; k.download = `${f.naam.replace(/[^\w-]+/g, '-')}.jpg`; k.innerHTML = '<img alt=""><b></b><em></em>'; k.children[0].src = f.u; k.children[1].textContent = f.naam; k.children[2].textContent = f.st ? ster(f.st) : ''; k.title = 'Klik om te bewaren'; L.append(k); }
+  if (!droneState.album.length) L.textContent = `Nog geen foto’s. Druk op ${uitlegToets('F')} om er een te maken.`; for (const f of [...droneState.album].reverse()) { const k = document.createElement('a'); k.href = f.u; k.download = `${f.naam.replace(/[^\w-]+/g, '-')}.jpg`; k.innerHTML = '<img alt=""><b></b><em></em>'; k.children[0].src = f.u; k.children[1].textContent = f.naam; k.children[2].textContent = f.st ? ster(f.st) : ''; k.title = 'Klik om te bewaren'; L.append(k); }
   document.body.append(a); input.enabled = false; G.losMuis?.(); a.addEventListener('keydown', e => e.stopPropagation()); a.onclose = () => { a.remove(); input.enabled = true; }; a.querySelector('button').onclick = () => a.close(); a.showModal();
 }
 export function wisFotos() { try { localStorage.removeItem(KEY); } catch {} for (const q of droneState.plekken) q.st = 0; tel(); }

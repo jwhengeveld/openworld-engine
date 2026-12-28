@@ -1,5 +1,5 @@
 // De onderdelen op het scherm tijdens het spelen. Twee stijlen: 'bord' (echte Nederlandse borden en meters) en 'race' (vette schuine letters).
-import { G, clamp } from '../kern/core.js';
+import { uitlegToets } from '../kern/toetsen.js'; import { G, clamp } from '../kern/core.js';
 const $ = id => document.getElementById(id), el = (t, p = {}, ...c) => { const e = Object.assign(document.createElement(t), p); e.append(...c); return e; };
 const set = (e, t) => { if (e && e._t !== t) { e._t = t; e.textContent = t; } }, show = (e, v) => { if (e && e.hidden === v) e.hidden = !v; }, esc = t => String(t).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const RACE = new Set(['race', 'kart', 'sloop', 'split']);
@@ -73,7 +73,7 @@ export function toonStand(i) {
   if (vorm !== stand) { stand = vorm; e.className = i.soort || ''; e.innerHTML = `${/politie|brandweer|ambulance/.test(i.soort) ? '<i class="streep"></i>' : ''}${i.groot != null ? `<div class="gr">${i.icoon ? icoon(i.icoon) : ''}<b data-k="groot"></b><span data-k="eenheid"></span></div>` : ''}${i.t ? '<h3 data-k="t"></h3>' : ''}${i.s ? '<p data-k="s"></p>' : ''}${i.balk ? '<div class="bk"><span data-k="bn"></span><u><s></s></u></div>' : ''}${i.rij?.length ? `<dl>${i.rij.map((q, k) => `<div><dt>${esc(q[0])}</dt><dd data-k="r${k}"></dd></div>`).join('')}</dl>` : ''}${i.toets ? '<p class="tk"><kbd></kbd><span data-k="tt"></span></p>' : ''}`; e._k = Object.fromEntries([...e.querySelectorAll('[data-k]')].map(q => [q.dataset.k, q])); }
   const k = e._k; set(k.groot, String(i.groot)); set(k.eenheid, i.eenheid || ''); k.eenheid?.classList.toggle('vast', /^e /.test(i.eenheid || '')); set(k.t, i.t); set(k.s, i.s); (i.rij || []).forEach((q, n) => set(k['r' + n], String(q[1])));
   if (i.balk) { set(k.bn, i.balk.naam); const s = e.querySelector('.bk s'); s.style.transform = `scaleX(${clamp(i.balk.p, 0, 1).toFixed(2)})`; s.style.background = i.balk.kl || ''; }
-  if (i.toets) { const q = e.querySelector('.tk'); set(q.firstChild, i.toets[0]); set(k.tt, i.toets[1]); q.classList.toggle('uit', i.toets[2] === false); }
+  if (i.toets) { const q = e.querySelector('.tk'); set(q.firstChild, uitlegToets(i.toets[0])); set(k.tt, i.toets[1]); q.classList.toggle('uit', i.toets[2] === false); }
   if (i.rechts) { set(r.children[0], i.rechts.groot); set(r.children[1], i.rechts.s || ''); }
 }
 

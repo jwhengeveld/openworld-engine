@@ -4,7 +4,7 @@ import { G, ground, collide, clamp, angDiff } from '../../engine/kern/core.js';
 import { cars, makeCar, say, outfit } from '../../engine/leven/actors.js';
 import { Route, nearest, CARS, nearSegs, streetAt, startWeg } from '../../engine/wereld/net.js';
 import { pl, enterCar } from '../../engine/speler/player.js';
-import { sloopStats } from '../../engine/effect/sloop.js';
+import { toonUitslag, sluitUitslag } from '../uitslag.js'; import { sloopStats } from '../../engine/effect/sloop.js';
 import { addMoney } from '../../engine/kern/voortgang.js'; import { goTo, game } from '../game.js';
 import { ui } from '../../engine/kern/melding.js';
 import { sfx } from '../../engine/geluid/audio.js';
@@ -116,7 +116,7 @@ export function buildPolitieDienst(sc) {
   beacon = g;
   scene.add(beacon);
   G.onSloopBonus = n => addSloopScore(n * 100);
-  G.onDeuk = (c, n) => { if (G.gameMode === 'sloop') addSloopScore(Math.ceil(n * 20) * 10); }; // hoe harder de klap, hoe meer punten
+  G.onDeuk = (c, n) => { if (G.gameMode === 'sloop') { if (c && c !== pl.car) sloopDerby.autos?.add(c); addSloopScore(Math.ceil(n * 20) * 10); } }; // hoe harder de klap, hoe meer punten
 }
 
 G.tekenDienst = human => { const c = dienstState.crook; if (c && Math.hypot(c.x - G.eye.x, c.z - G.eye.z) < 160) human(c, c.x, c.y, c.z, c.h, c.ph, 0, c.v); };
@@ -375,7 +375,7 @@ export function startSloopDerby() {
   sloopDerby.score = 0;
   sloopDerby.combo = 1;
   sloopDerby.comboT = 0;
-  sloopDerby.lastTotal = sloopStats.totaal;
+  sloopDerby.lastTotal = sloopStats.totaal; sloopDerby.begin = { ...sloopStats }; sloopDerby.reeks = 1; sloopDerby.autos = new Set(); sloopDerby.oud = sloopDerby.best;
 
   const q = startWeg();
   sloopCar = makeCar({ type: 'mustang', col: [.82, .22, .02], x: q.x, z: q.z, y: ground(q.x, q.z, 2.5).h, h: q.h, state: 'park', gestolen: true });
@@ -388,6 +388,7 @@ export function startSloopDerby() {
 }
 
 export function stopSloopDerby() {
+  sluitUitslag();
   sloopDerby.active = false;
   clearDerbyVaten();
   if (sloopCar) { if (pl.car === sloopCar) { sloopCar.driven = false; pl.car = null; pl.mode = 'walk'; pl.show = true; } cars.del(sloopCar); sloopCar = null; }
@@ -397,7 +398,7 @@ export function addSloopScore(pts) {
   if (!sloopDerby.active) return;
   sloopDerby.comboT = 4.5;
   sloopDerby.score += Math.round(pts * sloopDerby.combo);
-  sloopDerby.combo = Math.min(10, sloopDerby.combo + 1);
+  sloopDerby.combo = Math.min(10, sloopDerby.combo + 1); sloopDerby.reeks = Math.max(sloopDerby.reeks, sloopDerby.combo);
   if (sloopDerby.score > sloopDerby.best) {
     sloopDerby.best = sloopDerby.score;
     try { localStorage.setItem('nieuwegein-sloop-best', String(sloopDerby.best)); } catch {}
@@ -420,6 +421,7 @@ export function updateSloopDerby(dt) {
   if (sloopDerby.timeLeft <= 0) {
     sloopDerby.active = false;
     sfx.win?.();
-    ui.toast(`De tijd is om: ${sloopDerby.score} punten. Je record is ${sloopDerby.best}`, 'sderbyend');
+    const d = sloopDerby, b = d.begin, n = k => sloopStats[k] - b[k], record = d.score > d.oud && d.score > 0;
+    toonUitslag({ kop: record ? 'Nieuw record' : sloopRank(d.score), baan: 'Twee minuten slopen', rijen: [{ naam: 'Punten', tijd: d.score, ik: true }, { naam: 'Auto’s geramd', tijd: d.autos.size }, { naam: 'Lantaarnpalen', tijd: n('lamp') }, { naam: 'Verkeersborden', tijd: n('bord') }, { naam: 'Andere dingen omver', tijd: Math.max(0, n('totaal') - n('lamp') - n('bord')) }, { naam: 'Beste reeks', tijd: `${d.reeks} keer` }], tekst: record ? (d.oud ? `Je oude record was ${d.oud} punten.` : 'Dit is je eerste record. Sloop snel achter elkaar door, dan telt alles dubbel, driedubbel en meer.') : `Je record staat op ${d.best} punten. Sloop snel achter elkaar door, dan telt alles dubbel, driedubbel en meer.`, knoppen: [['Nog een keer', startSloopDerby], ['Verder rijden', null]] });
   }
 }

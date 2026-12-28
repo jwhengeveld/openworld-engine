@@ -21,8 +21,8 @@ ${STAD.hal?.glsl || 'float hal(vec3 w){ return 0.; }\nvec3 halLicht(vec3 w,vec3 
 float wolk(vec3 w){ return 1.-uShade*smoothstep(.50,.64,fbm(w.xz*.0045-vec2(uTime*.011,uTime*.006))); }
 `;
 // doorkijkgat: wat tussen de camera en de speler staat, lost op. Vlak voor de camera (voorbij uKap) wordt het gat snel wijder,
-// anders vult een dak op vijf meter van de lens het halve beeld
-const CUT = 'if(uKap>.01&&vW.y>uCutY){ vec3 ca=uPlayer+vec3(0.,1.,0.),cd=normalize(cameraPosition-ca),cw=vW-ca; float ct=dot(cw,cd),cr=length(cw-cd*ct),cg=max(uCut,(ct-uKap)*1.5); if(ct>0.&&cr<cg&&rooster(gl_FragCoord.xy)>smoothstep(cg*.91,cg,cr))discard; }';
+// anders vult een dak op vijf meter van de lens het halve beeld. Wat achter de speler staat blijft heel, ook als het hoog is
+const CUT = 'if(uKap>.01&&vW.y>uCutY){ vec3 ca=uPlayer+vec3(0.,1.,0.),cd=normalize(cameraPosition-ca),cw=vW-ca; float ct=dot(cw,cd),cr=length(cw-cd*ct),cg=max(uCut,(ct-uKap)*1.5); if(ct>0.&&dot(cw.xz,cd.xz)>-.4&&cr<cg&&rooster(gl_FragCoord.xy)>smoothstep(cg*.91,cg,cr))discard; }';
 const SNOW = k => `if(uSnow>.01){ vec3 nw=normalize((vec4(normal,0.)*viewMatrix).xyz); float sk=(${k})*uSnow*smoothstep(.45,.80,nw.y+(vn(vW.xz*3.1)-.5)*.3); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.78,.84)*(.92+.12*vn(vW.xz*1.3)),sk); roughnessFactor=mix(roughnessFactor,.82,sk); }`;
 
 // ---- gedeelde omgeving: de algemene functies bestaan een keer

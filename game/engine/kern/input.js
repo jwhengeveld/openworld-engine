@@ -1,5 +1,5 @@
 // Toetsenbord, muis, gamepad en aanraking.
-import { G, clamp } from './core.js';
+import { G, clamp } from './core.js'; import { rol } from './toetsen.js';
 const K = {}; let mx = 0, my = 0, sens = .0022; export const taps = {}; export const on = (k, f) => (taps[k] ||= []).push(f); /** toetsen die tijdens het karten niets anders mogen doen */ const KARTDICHT = new Set('KeyC KeyN KeyB KeyL KeyK KeyG KeyP KeyX KeyZ KeyT KeyJ KeyR KeyO KeyI KeyU KeyY Tab Digit1 Digit2 Digit3 KeyE'.split(' ')); const fire = k => { if (G.kartActive && KARTDICHT.has(k) || G.toetsVoor?.(k)) return; (taps[k] || []).forEach(f => f()); }; export const ingedrukt = k => !!K[k];
 // Radiale deadzone & analoge triggers (aangepast van depixeled-chris/gta7 gamepad.ts)
 export function radialDeadzone(x, y, dz = .12) { const mag = Math.hypot(x, y); if (mag <= dz) return { x: 0, y: 0 }; const s = Math.min(1, (mag - dz) / (1 - dz)) / mag; return { x: x * s, y: y * s }; }
@@ -56,7 +56,7 @@ export function readSplitInput(idx = 0) {
 export function initInput(cv) {
   addEventListener('gamepadconnected', e => { G.padName = e.gamepad?.id || 'Controller'; G.onPad?.(true, G.padName); });
   addEventListener('gamepaddisconnected', () => { G.padName = ''; G.onPad?.(false, ''); });
-  addEventListener('keydown', e => { if (e.target.closest?.('input,select')) return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault(); if (!e.repeat) { K[e.code] = 1; fire(e.code); } }); addEventListener('keyup', e => { K[e.code] = 0; }); addEventListener('blur', () => { for (const k in K) K[k] = 0; });
+  addEventListener('keydown', e => { if (e.target.closest?.('input,select')) return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault(); if (!e.repeat) { const c = rol(e.code); K[c] = 1; fire(c); } }); addEventListener('keyup', e => { K[rol(e.code)] = 0; }); addEventListener('blur', () => { for (const k in K) K[k] = 0; });
   let held = false; const zetAim = v => { input.muisAim = v; }; cv.addEventListener('mousedown', e => { if (!input.enabled) return; if (e.button === 2) { zetAim(true); if (document.pointerLockElement) return; } else held = input.mouseHeld = true; if (!document.pointerLockElement) try { cv.requestPointerLock?.()?.catch?.(() => {}); } catch {} }); addEventListener('mouseup', e => { if (e.button === 2) zetAim(false); else held = input.mouseHeld = false; }); cv.addEventListener('contextmenu', e => e.preventDefault()); addEventListener('mousemove', e => { if (!input.enabled) return; if (document.pointerLockElement === cv || held) { mx += clamp(e.movementX, -160, 160); my += clamp(e.movementY, -160, 160); } }); document.addEventListener('pointerlockchange', () => { const l = document.pointerLockElement === cv; if (!l && input.locked && input.enabled && !input.keep) fire('unlock'); input.locked = l; input.keep = false; });
   // auto-activeer tablet-/aanraakbesturing zodra een echt aanraakscherm wordt gebruikt
   const enableTouchUI = () => {

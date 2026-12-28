@@ -116,10 +116,14 @@ export function selectWeapon(idx, knop = false) {
 export function cycleWeapon(dir = 1) { combat.uit = false; selectWeapon((combat.weaponIdx + dir + WEAPONS.length) % WEAPONS.length); }
 
 /** herladen: hagelgeweer per patroon, de rest een heel magazijn */
-export function herlaad() {
+let leegT = -99; export function herlaad() {
   const w = nu(), i = combat.weaponIdx;
   if (!combat.enabled || combat.uit || combat.dead || combat.her > 0 || combat.mag[i] >= w.mag) return false;
-  if (!combat.extra[i]) { ui.toast(`Geen munitie meer voor je ${w.naam.toLowerCase()}`, 'ammo'); return false; }
+  if (!combat.extra[i]) { // leeg: meteen het beste wapen dat nog wel iets heeft, een melding hooguit af en toe
+    if (combat.mag[i] > 0) return false; const n = [5, 2, 1, 0, 6, 4, 3].find(k => k !== i && (combat.mag[k] > 0 || combat.extra[k] > 0));
+    if (n !== undefined) { selectWeapon(n); ui.toast(`${w.naam} is leeg, je pakt je ${WEAPONS[n].naam.toLowerCase()}`, 'ammo'); } else if (G.time - leegT > 12) { leegT = G.time; ui.toast('Al je munitie is op. Zoek een voorraadkist', 'ammo'); }
+    return false;
+  }
   combat.her = .0001; combat.herT = w.herlaad;
   sfx.magazijn?.(0);
   return true;
@@ -427,7 +431,7 @@ function stapHouding(dt, cam, vuur) {
   // de helft van de opslag zakt vanzelf terug
   const z = terugP * (1 - Math.exp(-dt * 7)); terugP -= z; pl.pitch = clamp(pl.pitch - z * .72, -1.35, 1.2);
   stapHerladen(dt);
-  if (!combat.her && combat.mag[combat.weaponIdx] === 0 && combat.extra[combat.weaponIdx] > 0 && combat.cd <= 0 && voet) herlaad();
+  if (!combat.her && combat.mag[combat.weaponIdx] === 0 && combat.cd <= 0 && voet) herlaad();
   stapWapens(dt, rockets);
 }
 /** na het tekenen van de figuren: het wapen vast aan de hand of voor de lens */

@@ -9,7 +9,7 @@ import { sfx } from '../../engine/geluid/audio.js';
 import { puff, sparks } from '../../engine/effect/fx.js';
 import { addMoney } from '../../engine/kern/voortgang.js';
 import { ui } from '../../engine/kern/melding.js';
-import { toestel, beweeg } from './toestel.js';
+import { toestel, beweeg } from './toestel.js'; import { cockpit } from './cockpit.js'; import { warmOp } from '../../engine/beeld/opwarmen.js';
 import { Linten } from '../../engine/bouw/lint.js';
 import { triggerExplosion } from '../actie/combat.js';
 
@@ -47,6 +47,9 @@ const rings = [], Q = new T.Quaternion(), Qs = new T.Quaternion(), E = new T.Eul
 const muis = { aan: false, h: 0, p: 0 };
 const record = () => { try { return +localStorage.getItem('ng-vlucht-' + planeState.type) || 0; } catch { return 0; } };
 
+const haal = type => { const k = toestel(type, G.q?.tex === 'laag' || G.mobile ? 1024 : 2048); k.userData.meters ||= cockpit(type, k); return k; }; let warm = false;
+/** alle drie de toestellen één keer klaarzetten bij het instappen, anders hapert het wisselen in de lucht */
+function voorbereiden() { if (warm || !G.tekenNu) return; warm = true; const L = Object.keys(PLANE_TYPES).map(haal).filter(k => k !== tuig); grp.add(...L); try { warmOp(grp, G.tekenNu); } finally { grp.remove(...L); } }
 export function buildPlane(sc) { scene = sc; G.planeStep = planeStep; G.planeCam = planeCam; }
 function opbouwen() {
   if (grp) return; grp = new T.Group(); grp.visible = false; scene.add(grp);
@@ -56,7 +59,7 @@ function opbouwen() {
   rook = new Linten(scene, [[.75, .02, .03], [.95, .95, .95], [.02, .09, .5]], { n: 110, stap: .09, breedte: t => .32 + Math.sqrt(t) * 1.05, dekking: .8 }); damp = new Linten(scene, [[1, 1, 1], [1, 1, 1]], { n: 40, stap: .045, breedte: t => .06 + t * .3, dekking: .5, wind: [0, 0, 0] });
 }
 export function setPlaneType(type = 'sport') {
-  if (!PLANE_TYPES[type]) type = 'sport'; opbouwen(); planeState.type = type; if (tuig) grp.remove(tuig); tuig = toestel(type, G.q?.tex === 'laag' || G.mobile ? 1024 : 2048); grp.add(tuig); planeState.best = record(); snap = true;
+  if (!PLANE_TYPES[type]) type = 'sport'; opbouwen(); planeState.type = type; if (tuig) grp.remove(tuig); tuig = haal(type); grp.add(tuig); planeState.best = record(); snap = true;
   if (planeState.active) { const t = PLANE_TYPES[type]; plane.speed = clamp(plane.speed, t.min, t.max); if (planeState.ringsHit) opnieuw(); }
 }
 function opnieuw() { planeState.ringsHit = 0; planeState.tijd = 0; planeState.klaar = 0; toonRingen(); }
@@ -64,7 +67,7 @@ function toonRingen() { rings.forEach((r, i) => { const d = i - planeState.rings
 function zet(x, y, z, h, v) { Object.assign(plane, { x, y, z, h, speed: v, vy: 0, grond: false, neer: 0 }); rol.nul(); neus.nul(); muis.aan = false; pl.yaw = pl.pitch = 0; snap = true; rook?.wis(); damp?.wis(); }
 export function startPlane(type = planeState.type) {
   opbouwen(); planeState.active = true; planeState.smoke = true; plane.gas = .55; setPlaneType(type); const [x, y, z] = START; zet(x, y, z, Math.atan2(-(RINGEN[0][2] - z), RINGEN[0][0] - x), PLANE_TYPES[type].kruis); opnieuw();
-  Object.assign(pl, { mode: 'plane', x, y, z, h: plane.h, v: plane.speed, show: false, fp: false, nitro: 1, nitroOn: false }); grp.visible = true; ui.toast('Vlieg door de oranje ringen, zo snel als je kunt', 'plane');
+  Object.assign(pl, { mode: 'plane', x, y, z, h: plane.h, v: plane.speed, show: false, fp: false, nitro: 1, nitroOn: false }); grp.visible = true; voorbereiden(); ui.toast('Vlieg door de oranje ringen, zo snel als je kunt', 'plane');
 }
 export function stopPlane() {
   if (!planeState.active && pl.mode !== 'plane') return; planeState.active = false; if (grp) grp.visible = pijl.visible = false; rook?.wis(); damp?.wis(); for (const r of rings) r.mesh.visible = false;
@@ -103,7 +106,7 @@ export function planeStep(dt) {
   planeState.alt = Math.max(0, Math.round(plane.y - u.onder - Math.max(0, gh))); planeState.speedKmh = Math.round(plane.speed * 3.6); planeState.headingDeg = Math.round(((90 - plane.h / GR) % 360 + 360) % 360); G.vlucht = { v: plane.speed * 3.6, hoogte: planeState.alt, koers: planeState.headingDeg, rol: plane.roll, neus: plane.pitch, gas: plane.gas, soort: planeState.type, boost, overtrek: planeState.overtrek, top: t.turbo * 3.6 * 1.1, richt: muis.aan ? [muis.h, muis.p] : null };
   Object.assign(pl, { x: plane.x, y: plane.y, z: plane.z, h: plane.h, v: plane.speed, vx: co * plane.speed, vz: si * plane.speed });
   grp.visible = true; grp.position.set(plane.x, plane.y, plane.z); grp.rotation.set(plane.roll, plane.h, plane.pitch, 'YZX'); grp.updateMatrixWorld(true);
-  toeren += dt * (G_ && plane.gas < .05 ? 14 : 31 + plane.speed * .2); if (u.ruit) u.ruit.visible = !pl.fp; beweeg(tuig, { rol: clamp(I.x + (dr === null ? 0 : (dr - plane.roll) * 1.5), -1, 1), neus: clamp(I.neus * inv + (dn === null ? 0 : (dn - plane.pitch) * 2), -1, 1), gas: plane.gas, boost, toeren, t: G.time });
+  toeren += dt * (G_ && plane.gas < .05 ? 14 : 31 + plane.speed * .2); if (u.ruit) u.ruit.visible = !pl.fp; u.meters?.(!!pl.fp, G.vlucht); beweeg(tuig, { rol: clamp(I.x + (dr === null ? 0 : (dr - plane.roll) * 1.5), -1, 1), neus: clamp(I.neus * inv + (dn === null ? 0 : (dn - plane.pitch) * 2), -1, 1), gas: plane.gas, boost, toeren, t: G.time });
   // rook uit de staart en damp van de tippen bij een scherpe bocht
   const oog = G.eye, uit = u.uitlaat; rook.stapVoort(dt, oog, (i, o) => o.set(uit[0], uit[1], uit[2] + (i - 1) * .5).applyMatrix4(grp.matrixWorld), planeState.smoke && !G_ ? 1 : 0); damp.stapVoort(dt, oog, (i, o) => o.set(...u.tippen[i]).applyMatrix4(grp.matrixWorld), G_ ? 0 : clamp((1 / Math.cos(Math.min(1.35, Math.abs(plane.roll))) - 1.45) * .9, 0, 1) * clamp(plane.speed / t.kruis - .6, 0, 1));
   // laag vliegen blaast stof en blad op

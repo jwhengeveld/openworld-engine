@@ -1,7 +1,7 @@
 // Zombie-overleven: mistige nacht, golven zombies met het gewone mensmodel (slepend, rennend of reusachtig), zaklamp, voorraadkisten.
 import { spotLamp } from '../../engine/beeld/licht.js';
 import * as T from 'three';
-import { G, ground, collide, clamp, lerp, angDiff } from '../../engine/kern/core.js';
+import { G, ground, rayWalls, collide, clamp, lerp, angDiff } from '../../engine/kern/core.js';
 import { pl } from '../../engine/speler/player.js';
 import { damagePlayer, healPlayer, setZombieHitHandlers, combat, vulMunitie } from './combat.js';
 import { sfx } from '../../engine/geluid/audio.js';
@@ -57,7 +57,7 @@ export function spawnZombieCar() {
 function plek(near) {
   for (let t = 0; t < 24; t++) {
     const a = near ? pl.yaw + PI / 2 + (R() - .5) * 1.5 : R() * PI * 2, d = near ? tussen(17, 27) : tussen(24, 46), x = pl.x + Math.cos(a) * d, z = pl.z - Math.sin(a) * d, g = ground(x, z, pl.y + 2);
-    if (g.c === 17 || g.c === 18 || Math.abs(g.h - pl.y) > 4) continue; const p = { x, z }; if (collide(p, .6, g.h, 1.6)) continue; return { x, z, y: g.h };
+    if (g.c === 17 || g.c === 18 || Math.abs(g.h - pl.y) > 4) continue; const p = { x, z }; if (collide(p, .6, g.h, 1.6)) continue; if (t < 18 && rayWalls(x, g.h + 1.4, z, pl.x, pl.y + 1.4, pl.z) < 1) continue; /* liefst met vrij zicht, anders blijven ze achter een gevel hangen */ return { x, z, y: g.h };
   }
   return null;
 }
@@ -111,7 +111,9 @@ function beweeg(z, dt, snel) {
   collide(p, .32 * z.sc, z.y, 1.6); z.x = p.x; z.z = p.z; const y = ground(z.x, z.z, z.y + 1).h; z.y = Math.abs(z.y - y) > .9 ? y : lerp(z.y, y, Math.min(1, dt * 12));
   const kreeg = Math.hypot(z.x - ox, z.z - oz) / Math.max(dt, .001); z.vis = lerp(z.vis || 0, kreeg, .2);
   if (wil > .5 && kreeg < wil * .35) { if ((z.vast += dt) > .5) { z.vast = 0; z.omT = tussen(1.2, 2.6); z.omweg = (z.omweg ? Math.sign(z.omweg) * (R() < .75 ? 1 : -1) : R() < .5 ? 1 : -1) * tussen(1.1, 1.8); } } else z.vast = 0;
-  if (dist > 80) { const q = plek(false); if (q) Object.assign(z, q, { op: 1 }); }
+  // wie tien tellen niet dichterbij komt, zit ergens vast en kruipt elders weer omhoog
+  if (dist < (z.best ?? 1e9) - 1.2 || dist < 6) { z.best = dist; z.traag = 0; } else if (!S.gameOver) z.traag = (z.traag || 0) + dt;
+  if (dist > 80 || z.traag > 10) { const q = plek(false); if (q) Object.assign(z, q, { op: 1, best: undefined, traag: 0, omweg: 0 }); else z.traag = 6; }
   // grijpen: eerst uithalen, dan pas raak
   z.reik = lerp(z.reik, S.gameOver ? 0 : z.kind === 'renner' ? clamp(1 - (dist - 2) / 5, .15, 1) : clamp(1 - (dist - 2) / 12, .35, 1), Math.min(1, dt * 3)); z.atkCd -= dt;
   const reikt = K.bereik * (pl.mode === 'car' ? 1.9 : 1);

@@ -3,7 +3,8 @@ import * as T from 'three'; import * as S from 'three/tsl';
 import { G, ground, clamp, angDiff } from '../../engine/kern/core.js';
 import { cars, makeCar } from '../../engine/leven/actors.js';
 import { pl, enterCar, raakVast } from '../../engine/speler/player.js';
-import { readSplitInput } from '../../engine/kern/input.js';
+import { nearest, CARS } from '../../engine/wereld/net.js'; import { CLS } from '../../engine/kern/core.js';
+import { input, readSplitInput } from '../../engine/kern/input.js';
 import { sparks, puff } from '../../engine/effect/fx.js';
 import { sfx } from '../../engine/geluid/audio.js';
 
@@ -74,7 +75,7 @@ export function setSplitPlayers(count = 1, opts = {}) {
   splitState.count = n;
   G.splitCount = n;
   document.body.classList.toggle('split', n >= 2);
-  if (hudEl) hudEl.hidden = n < 2;
+  if (hudEl) hudEl.hidden = n < 2; G.kijkers = null;
 
   if (n <= 1) {
     splitState.cams = [];
@@ -149,12 +150,12 @@ export function setSplitPlayers(count = 1, opts = {}) {
   }
 
   splitState.players = players;
-  splitState.cams = cams;
+  splitState.cams = cams; G.kijkers = cams.slice(1).map(c => c.position);
   return players;
 }
 
 /** alleen de kijkers: n camera's zonder auto's, voor een modus die zelf rijdt */
-export function zetKijkers(n) { clearExtra(); splitState.count = n; G.splitCount = n; document.body.classList.toggle('split', n >= 2); if (hudEl) hudEl.hidden = true; splitState.cams = n < 2 ? [] : Array.from({ length: n }, () => new T.PerspectiveCamera(64, 16 / 9, .25, 4200)); }
+export function zetKijkers(n) { clearExtra(); splitState.count = n; G.splitCount = n; document.body.classList.toggle('split', n >= 2); if (hudEl) hudEl.hidden = true; splitState.cams = n < 2 ? [] : Array.from({ length: n }, () => new T.PerspectiveCamera(64, 16 / 9, .25, 4200)); G.kijkers = n < 2 ? null : splitState.cams.slice(1).map(c => c.position); }
 
 export function stopSplitScreen() {
   setSplitPlayers(1);
@@ -162,6 +163,11 @@ export function stopSplitScreen() {
 
 export const getSplitPlayers = () => splitState.players;
 
+/** vast tegen een gevel of in het water: na een paar tellen sta je weer op de weg */
+function redden(p, gas, dt) {
+  const g = ground(p.x, p.z, p.y + 1), nat = p.idx > 0 && !g.deck && g.c === CLS.water; p.vast = nat || Math.abs(gas) > .3 && Math.abs(p.v) < 1.6 ? (p.vast || 0) + dt : 0; if (p.vast < (nat ? .5 : 3)) return; p.vast = 0;
+  const q = nearest(p.x, p.z, CARS, 200); if (!q) return; const o = p.idx ? p : pl; Object.assign(o, { x: q.x, z: q.z, h: q.h, y: ground(q.x, q.z, 1e9).h, v: 0, vx: 0, vz: 0 }); p.x = q.x; p.z = q.z; p.h = q.h; p.cam.userData.init = false; if (nat) sfx.splash?.();
+}
 export function updateSplitScreen(dt) {
   const n = splitState.count;
   if (n < 2) return;
@@ -171,7 +177,7 @@ export function updateSplitScreen(dt) {
   if (p0) {
     p0.x = pl.x; p0.y = pl.y; p0.z = pl.z; p0.h = pl.h;
     p0.vx = pl.vx; p0.vz = pl.vz; p0.v = pl.v; p0.steer = pl.steer;
-    p0.car = pl.car;
+    p0.car = pl.car; redden(p0, input.y, dt);
     if (p0.badge) p0.badge.position.set(p0.x, p0.y + 2.55, p0.z);
     updateFollowCam(p0, p0.cam, dt);
   }
@@ -180,7 +186,7 @@ export function updateSplitScreen(dt) {
   for (let i = 1; i < n; i++) {
     const p = splitState.players[i];
     if (!p) continue;
-    const inp = readSplitInput(i);
+    const inp = readSplitInput(i); redden(p, inp.y, dt);
     if (p.spinT > 0) p.spinT = Math.max(0, p.spinT - dt);
     if (p.boostT > 0) p.boostT = Math.max(0, p.boostT - dt);
     if (p.starT > 0) p.starT = Math.max(0, p.starT - dt);

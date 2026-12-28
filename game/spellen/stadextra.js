@@ -1,7 +1,7 @@
 // Extra wereldstad-details & gein geïnspireerd op donmutti/gta, OpenCity, nfsu2-gizmo en osm_3d_model (MIT):
 // spuitende brandkranen, wensfontein, vuurwerkshow, Park Oudegein dino's, Nieuwegein Nieuws ticker,
 // taxi-dienst, drift/near-miss combo + backfire, spuiterij/Pay 'n' Spray + lakkleuren, en gecureerde sfeer-looks.
-import { STAD } from '../engine/kern/stad.js'; import { puntLamp } from '../engine/beeld/licht.js';
+import { uitlegToets } from '../engine/kern/toetsen.js'; import { STAD } from '../engine/kern/stad.js'; import { puntLamp } from '../engine/beeld/licht.js';
 import * as T from 'three';
 import { G, ground, cls, collide, clamp, lerp, angDiff } from '../engine/kern/core.js';
 import { GB, propMat, Scatter } from '../engine/bouw/geo.js';
@@ -99,7 +99,7 @@ export function lakKleur(gratis = false) {
 
 /** wie met gas erop niet meer vooruitkomt, wordt in een race na drie tellen teruggezet; daarbuiten krijg je een tip */
 let vastT = -99;
-function vastTik() { if (pl.mode !== 'car' || !(pl.muur > 3)) return; if (G.terugOpLijn?.()) { pl.muur = 0; autoHerstel(); } else if (pl.muur > 4) { pl.muur = 0; if (G.time - vastT < 25) return; vastT = G.time; ui.toast('Zit je vast? Druk op K om terug op de weg te komen', 'vast'); } }
+function vastTik() { if (pl.mode !== 'car' || !(pl.muur > 3)) return; if (G.terugOpLijn?.()) { pl.muur = 0; autoHerstel(); } else if (pl.muur > 4) { pl.muur = 0; if (G.time - vastT < 25) return; vastT = G.time; ui.toast(`Zit je vast? Druk op ${uitlegToets('K')} om terug op de weg te komen`, 'vast'); } }
 export function autoHerstel() {
   if (pl.mode !== 'car' || !pl.car) return false;
   const q = G.terugOpLijn?.() || nearest(pl.x, pl.z, CARS, 80);
