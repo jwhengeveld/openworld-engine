@@ -2,5 +2,3 @@
 body[data-mode="politie"] #combo { display: none !important; }
 /* de actieknop op de tablet is hier "Halt" en alleen te voet achter een verdachte nodig */
 body[data-mode="politie"]:not(.politie-voet) #t-fire { display: none !important; }
-body[data-mode="politie"] #t-fire { font-size: 0 !important; }
-body[data-mode="politie"] #t-fire::after { content: 'Halt'; font-size: 17px; }
