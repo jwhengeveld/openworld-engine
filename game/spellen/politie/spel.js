@@ -1,34 +1,42 @@
-// Politie: een melding, de verdachte klemrijden, een spijkermat leggen en te voet aanhouden (politiedienst.js).
+// Politie: een dienst van vijf meldingen: controle, diefstal, vermiste, aanrijding en achtervolging (politiedienst.js, opdrachten.js).
 import { G } from '../../engine/kern/core.js'; import { pl, applyHandlingPreset } from '../../engine/speler/player.js'; import { setWeather } from '../../engine/beeld/sky.js'; import { zetLive } from '../../engine/kern/live.js';
-import { buildPolitieDienst, startPolitieDienst, stopPolitieDienst, updatePolitieDienst, dienstState, politieDienstMarkers, tryArrestCrook, politiePrompt, dropSpikeStrip, spikeState, switchPoliceVehicle, fireTaser, MELDINGEN } from './politiedienst.js'; import { plek, LAAG } from '../deel.js';
+import { buildPolitieDienst, startPolitieDienst, stopPolitieDienst, updatePolitieDienst, dienstState, politieDienstMarkers, tryArrestCrook, politiePrompt, dropSpikeStrip, spikeState, switchPoliceVehicle, roepHalt, MELDINGEN } from './politiedienst.js'; import { plek, LAAG, klok } from '../deel.js';
+import { actieOpdracht, promptOpdracht, standOpdracht } from './opdrachten.js'; import { PRIO } from './meldkamer.js';
+const inDienstwagen = () => pl.mode === 'car' && pl.car?.kit === 'balk';
+const hoofd = t => t ? t[0].toUpperCase() + t.slice(1) : '';
 
 export default {
-  id: 'politie', heeft: 'boeven', css: true, naam: 'Politie', desc: 'Vijf meldingen: zet de vluchtauto klem, ren erachteraan en houd de verdachte aan.',
+  id: 'politie', heeft: 'boeven', css: true, naam: 'Politie', desc: 'Een dienst van vijf meldingen: controle, vermiste, aanrijding, dief en achtervolging.',
   bouw: buildPolitieDienst,
   start() { zetLive(false); G.hour = 14.5; setWeather('helder', true); applyHandlingPreset('supercar'); startPolitieDienst(); },
   stop: stopPolitieDienst,
-  // de vuurknop op het aanraakscherm is hier het stroomstootwapen (een tik op F loopt via actieF; de herlaadtijd vangt het dubbele op)
-  stap(dt, cam, vuur) { updatePolitieDienst(dt); if (vuur && !this.vuurde && pl.mode === 'walk') fireTaser(); this.vuurde = vuur; },
-  /** 'auto' of 'voet': in welk deel van de achtervolging je zit */ fase: () => dienstState.phase,
-  actieE: () => tryArrestCrook(),
-  actieF: () => dienstState.phase === 'voet' ? fireTaser() : false,
-  toetsX() { if (dienstState.phase === 'voet' || pl.mode !== 'car') return false; dropSpikeStrip(); return true; },
+  // de vuurknop op het aanraakscherm is hier "Halt" (een tik op F loopt via actieF; de wachttijd vangt het dubbele op)
+  stap(dt, cam, vuur) { updatePolitieDienst(dt); if (vuur && !this.vuurde && pl.mode === 'walk') roepHalt(); this.vuurde = vuur; },
+  /** 'auto', 'voet', 'opdracht', 'wacht' of 'einde': in welk deel van de dienst je zit */ fase: () => dienstState.phase,
+  actieE: () => dienstState.phase === 'opdracht' ? actieOpdracht() : tryArrestCrook(),
+  actieF: () => dienstState.phase === 'voet' ? roepHalt() : false,
+  toetsX() { if (dienstState.phase !== 'auto' || pl.mode !== 'car') return false; dropSpikeStrip(); return true; },
+  sirene: inDienstwagen,
   markers: politieDienstMarkers,
-  prompt: () => politiePrompt(),
+  prompt: () => dienstState.phase === 'opdracht' ? promptOpdracht() : politiePrompt(),
   stand() {
-    const d = dienstState, s = d.suspect;
-    if (d.phase === 'wacht' || d.phase === 'einde') return { soort: 'politie', t: d.log.length >= MELDINGEN ? 'Einde van je dienst' : 'Wachten op de volgende melding', rij: [['Aangehouden', d.arrests]] };
-    const wacht = d.phase === 'auto' && s?.wacht;
-    return { soort: 'politie', t: d.caseTitle, s: plek(wacht && d.plekNaam ? d.plekNaam : d.streetName, d.dist),
+    const d = dienstState, s = d.suspect, m = d.melding;
+    if (d.phase === 'wacht' || d.phase === 'einde') return { soort: 'politie', t: d.log.length >= MELDINGEN ? 'Einde van je dienst' : 'Wachten op de volgende melding', rij: [['Opgelost', d.arrests]] };
+    const wacht = d.phase === 'auto' && s?.wacht, rij = [['Melding', `${d.nr} van ${MELDINGEN}`], m?.opTijd === null ? [m.rest >= 0 ? 'Aanrijtijd' : 'Te laat', klok(Math.abs(m.rest))] : ['Opgelost', d.arrests]];
+    const waar = (wacht || d.phase === 'opdracht') && d.plekNaam ? hoofd(d.plekNaam) : d.streetName;
+    if (d.phase === 'opdracht') { const o = standOpdracht(); return { soort: 'politie', t: `${d.caseTitle}${m.opTijd === null ? `, ${PRIO[m.prio].toLowerCase()}` : ''}`, s: o.s || plek(waar, d.dist), balk: o.balk || null, rij, toets: o.toets || (m.prio === 1 && m.opTijd === null && inDienstwagen() && !pl.car.nood ? ['H', 'Zet de sirene aan'] : null) }; }
+    return { soort: 'politie', t: d.caseTitle, s: plek(waar, d.dist),
       balk: d.phase === 'voet' || wacht ? null : d.arrestP > 0 ? { naam: 'Klemrijden', p: d.arrestP, kl: '#4d8dff' } : { naam: 'Auto van de verdachte', p: d.suspectHp / 100 },
-      rij: [['Melding', `${d.nr} van ${MELDINGEN}`], ['Aangehouden', d.arrests]],
-      toets: d.phase === 'voet' ? pl.mode === 'car' ? ['E', 'Stap uit'] : ['F', 'Stroomstootwapen'] : pl.mode === 'walk' ? ['E', 'Stap weer in je auto'] : wacht ? null : ['X', spikeState.cd > 0 ? `Spijkermat over ${Math.ceil(spikeState.cd)} s` : 'Spijkermat', spikeState.cd <= 0] };
+      rij,
+      toets: d.phase === 'voet' ? pl.mode === 'car' ? ['E', 'Stap uit'] : ['F', 'Roep: halt, politie'] : pl.mode === 'walk' ? ['E', 'Stap weer in je auto'] : wacht ? inDienstwagen() && !pl.car.nood ? ['H', 'Zet de sirene aan'] : null : ['X', spikeState.cd > 0 ? `Spijkermat over ${Math.ceil(spikeState.cd)} s` : 'Spijkermat', spikeState.cd <= 0] };
   },
   keuzes: () => [
     ...(dienstState.phase === 'auto' && !dienstState.suspect?.wacht ? [{ kop: 'Versterking', opties: [{ t: 'Spijkermat verderop', f: () => dropSpikeStrip() }] }] : []),
+    ...(dienstState.phase === 'voet' ? [{ kop: 'Aanhouding', opties: [{ t: 'Roep: halt, politie', f: () => roepHalt() }] }] : []),
     { kop: 'Wagen', opties: [['gran', 'Surveillancewagen'], ['sprinter', 'Bus']].map(([id, t]) => ({ t, f: () => switchPoliceVehicle(id) })) },
+    { kop: 'Soort dienst', opties: [['gemengd', 'Alles door elkaar'], ['jacht', 'Alleen achtervolgingen']].map(([id, t]) => ({ t, aan: dienstState.type === id, f: () => { dienstState.type = id; G.switchMode('politie'); } })) },
     { kop: 'Dienst', opties: [{ t: 'Opnieuw beginnen', f: () => G.switchMode('politie') }] },
   ],
-  muziek() { const d = dienstState; return { naam: 'jacht', lagen: d.phase === 'wacht' || !d.suspect ? LAAG(.6) : LAAG(1, d.dist < 140 ? 1 : .25, d.dist < 45 || d.phase === 'voet' ? .9 : 0) }; },
-  hulp: m => m === 'walk' ? (dienstState.phase === 'voet' ? [['Rennen', 'Shift'], ['Stroomstootwapen', 'F']] : null) : m === 'car' && !G.busDienst ? (dienstState.phase === 'voet' ? [['Uitstappen, erachteraan', 'E'], ['Sirene', 'H']] : [['Sirene', 'H'], ['Spijkermat', 'X'], ['Nitro', 'Shift']]) : null,
+  muziek() { const d = dienstState; if (d.phase === 'opdracht') return { naam: 'jacht', lagen: LAAG(.6, d.melding?.prio === 1 ? .35 : 0) }; return { naam: 'jacht', lagen: d.phase === 'wacht' || !d.suspect && !d.crook ? LAAG(.6) : LAAG(1, d.dist < 140 ? 1 : .25, d.dist < 45 || d.phase === 'voet' ? .9 : 0) }; },
+  hulp: m => m === 'walk' ? (dienstState.phase === 'voet' ? [['Rennen', 'Shift'], ['Halt roepen', 'F']] : null) : m === 'car' && !G.busDienst ? (dienstState.phase === 'voet' ? [['Uitstappen, erachteraan', 'E'], ['Sirene', 'H']] : dienstState.phase === 'auto' ? [['Sirene', 'H'], ['Spijkermat', 'X'], ['Nitro', 'Shift']] : [['Sirene', 'H'], ['Uitstappen', 'E'], ['Nitro', 'Shift']]) : null,
 };
