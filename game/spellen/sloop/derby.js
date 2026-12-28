@@ -85,7 +85,7 @@ export function switchSloopVehicle(type = 'mustang') {
   if (WAGENS[type].tekst) ui.toast(WAGENS[type].tekst, 'sderby-wagen');
 }
 
-const TOP = 180000, RANG = [[0, 'Brokkenpiloot'], [20000, 'Sloper'], [50000, 'Sloopkogel'], [100000, 'Sloopmeester']];
+const TOP = 110000, RANG = [[0, 'Brokkenpiloot'], [15000, 'Sloper'], [40000, 'Sloopkogel'], [70000, 'Sloopmeester']];
 export function sloopRank(score) { return score >= TOP ? `Schrik van ${STAD.naam}` : RANG.findLast(r => score >= r[0])[1]; }
 
 export function startSloopDerby() {

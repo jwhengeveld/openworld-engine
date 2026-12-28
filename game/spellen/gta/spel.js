@@ -3,17 +3,17 @@
 import { STAD, sleutel } from '../../engine/kern/stad.js'; import { G, ground } from '../../engine/kern/core.js'; import { START, pl, leave, enterCar, place } from '../../engine/speler/player.js';
 import { cars, makeCar } from '../../engine/leven/actors.js'; import { ui } from '../../engine/kern/melding.js'; import { nearest, CARS } from '../../engine/wereld/net.js';
 import { sfx } from '../../engine/geluid/audio.js'; import { S as beurs, addMoney } from '../../engine/kern/voortgang.js';
-import { resetCombat, selectWeapon, combat } from '../actie/combat.js'; import { politieHaken, klimOp, wanted, zoektNog, resetPolitie } from '../actie/politie.js';
+import { resetCombat, selectWeapon, combat } from '../actie/combat.js'; import { politieHaken, klimOp, wanted, zoektNog, zoek, resetPolitie } from '../actie/politie.js';
 import { toonUitslag, sluitUitslag } from '../uitslag.js'; import { politieKeus, klok } from '../deel.js';
 import { klussen, bouwKlussen, nieuwePunten, stopKlus, bijPunt, puntTekst, neemKlus, stapKlussen, klusRegel, klusPunten } from './klussen.js';
 
 /** de ronde: zak = buit die je nog kunt verliezen, binnen = veilig, vlucht = tellen dat je nu gezocht wordt */
-export const gta = { zak: 0, binnen: 0, vlucht: 0, langst: 0, sterren: 0, gedaan: 0, uit: false, ronde: 0, uitgelegd: false };
+export const gta = { zak: 0, binnen: 0, vlucht: 0, langst: 0, sterren: 0, gedaan: 0, inZicht: 0, uit: false, ronde: 0, uitgelegd: false };
 const euro = n => `€ ${Math.round(n).toLocaleString('nl-NL')}`;
 const record = () => { try { return +localStorage.getItem(sleutel('gta-record')) || 0; } catch { return 0; } };
 let wacht = 0, auto = null;
 
-function nieuweRonde() { Object.assign(gta, { zak: 0, binnen: 0, vlucht: 0, langst: 0, sterren: 0, gedaan: 0, uit: false }); gta.ronde++; resetPolitie(); resetCombat(true); selectWeapon(0); combat.uit = false; stopKlus(); }
+function nieuweRonde() { Object.assign(gta, { zak: 0, binnen: 0, vlucht: 0, langst: 0, sterren: 0, gedaan: 0, inZicht: 0, uit: false }); gta.ronde++; resetPolitie(); resetCombat(true); selectWeapon(0); combat.uit = false; stopKlus(); }
 
 /** de ronde is voorbij: eerst een groot moment, dan de uitslag */
 function einde(kop, waarom, kosten) {
@@ -45,9 +45,10 @@ export default {
     const w = wanted(), ster = Math.ceil(w);
     if (ster) {
       gta.vlucht += dt; gta.langst = Math.max(gta.langst, gta.vlucht); gta.sterren = Math.max(gta.sterren, ster); gta.zak += dt * 2 * ster * ster;
-      if (!zoektNog()) klimOp(dt * .012);
+      // pas na een minuut écht in beeld een ster erbij (niet in de eerste tellen na de melding: toen heeft nog niemand je gezien)
+      if (!zoektNog() && zoek.t >= 0 && (gta.inZicht += dt) > 60) { gta.inZicht = 0; klimOp(1); }
       if (!gta.uitgelegd) { gta.uitgelegd = true; setTimeout(() => { if (G.gameMode === 'gta' && !gta.uit) ui.toast('Sterren raak je kwijt als niemand je ziet. Verdwijn achter huizen en blijf uit de blauwe cirkel', 'uitleg'); }, 3500); }
-    } else gta.vlucht = 0;
+    } else gta.vlucht = gta.inZicht = 0;
     stapKlussen(dt);
   },
   stand() {

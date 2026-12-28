@@ -6,7 +6,7 @@ import { pl, enterCar } from '../../engine/speler/player.js';
 import { cars, makeCar } from '../../engine/leven/actors.js';
 import { toonUitslag, sluitUitslag } from '../uitslag.js';
 import { klok } from '../deel.js';
-import { nieuwVeld, wisVeld, stapVeld, stappen, rechtdoor, route, bereikbaar, veldGroot } from './veld.js';
+import { nieuwVeld, wisVeld, stapVeld, stappen, rechtdoor, vrij, route, bereikbaar, veldGroot } from './veld.js';
 import { damagePlayer, healPlayer, setZombieHitHandlers, combat, vulMunitie } from '../actie/combat.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { sparks, puff } from '../../engine/effect/fx.js';
@@ -143,8 +143,8 @@ function beweeg(z, dt, snel) {
   // vast achter een muur: een poosje schuin langs de gevel lopen
   if ((z.omT -= dt) < 0) z.omweg *= Math.exp(-dt * 2);
   // rechte lijn als die vrij is, anders de looproute volgen
-  if ((z.dT -= dt) <= 0) { z.dT = .35 + R() * .15; z.direct = rechtdoor(z.x, z.z, z.y, pl.x, pl.z); }
-  const via = !z.direct && dist > 1.5 ? route(z.x, z.z) : null;
+  if ((z.dT -= dt) <= 0) { z.dT = .35 + R() * .15; z.direct = rechtdoor(z.x, z.z, z.y, pl.x, pl.z) && vrij(z.x, z.z, z.y, pl.x, pl.z); }
+  const via = !z.direct && dist > 1.5 ? route(z.x, z.z, z.y) : null;
   let a = (via ? Math.atan2(-(via.z - z.z), via.x - z.x) : Math.atan2(-dz, dx)) + z.omweg; const slinger = z.kind === 'loper' && !via ? Math.sin(G.time * .9 + z.nrz * 20) * .35 * clamp(dist / 8, 0, 1) : 0;
   z.h += clamp(angDiff(z.h, a + slinger), -3.4 * dt, 3.4 * dt) * (z.sla > 0 ? .3 : 1);
   z.wankel = Math.max(0, z.wankel - dt); z.tik = Math.max(0, (z.tik || 0) - dt);

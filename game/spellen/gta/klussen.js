@@ -44,16 +44,16 @@ export function neemKlus(p) {
     doelen.push(eind); const len = Math.max(weg, afst(p, eind));
     if (pl.mode !== 'car') { const q = nearest(pl.x, pl.z, CARS, 40) || p; sportauto(q, [.02, .20, .55], Math.atan2(-(doelen[0].z - q.z), doelen[0].x - q.x)); }
     k = { doelen, tijd: len / 13 + 22, loon: Math.round((150 + len * .4) / 10) * 10, r: 11, auto: true };
-    heatUp(1, 'Iemand belde over een straatrace');
+    heatUp(.6, 'Iemand belde over een straatrace');
   } else if (p.soort === 'pakket') {
     const eind = ergens(p, 350, 900); if (!eind) return; const d = afst(p, eind);
     k = { doelen: [eind], tijd: d / 6 + 30, loon: Math.round((200 + d * .6) / 10) * 10, r: 8 };
-    heatUp(2, 'Het pakket is als gestolen gemeld');
+    heatUp(1.5, 'Het pakket is als gestolen gemeld'); // twee sterren, met nog wat speling voor de derde
   } else {
     const eind = ergens(p, 450, 1200); if (!eind) return; const d = afst(p, eind);
     const c = sportauto(p, [.62, .40, .02]);
     k = { doelen: [eind], tijd: d / 10 + 40, loon: Math.round((300 + d * .6) / 10) * 10, r: 10, wagen: c };
-    heatUp(2, 'Die auto was niet van jou');
+    heatUp(1.5, 'Die auto was niet van jou');
   }
   Object.assign(k, { soort: p.soort, naam: SOORT[p.soort].naam, i: 0, over: k.tijd }); klussen.nu = k; klussen.punten = []; wijs(); sfx.checkpoint?.();
   ui.toast(k.wagen ? `Breng de auto naar ${k.doelen[0].naam}` : k.soort === 'pakket' ? `Breng het pakket naar ${k.doelen[0].naam}` : `Rijd langs de gele punten tot ${k.doelen.at(-1).naam}`, 'klus');

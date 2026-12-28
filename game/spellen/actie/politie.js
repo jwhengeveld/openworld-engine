@@ -136,9 +136,11 @@ function updateStars() {
 }
 
 /** verhoog politie-heat (0..5) */
-export function heatUp(k, why = '') {
+export function heatUp(k, why = '', geweld = false) {
   why = why && why[0].toUpperCase() + why.slice(1);
   if (!isPolitieEnabled() || inside.on) return;
+  // zitten ze al achter je aan, dan tellen kleine dingen (paaltje, stoep, te hard) nog maar voor een kwart: anders heb je binnen twintig tellen vijf sterren
+  if (heat >= 1 && k < .7 && !geweld) k *= .25;
   const o = Math.ceil(heat);
   heat = clamp(heat + k, 0, MAX_HEAT);
   coolT = Math.max(coolT, 10);
@@ -181,7 +183,7 @@ const ziet = (x, y, z, ver) => Math.hypot(x - pl.x, z - pl.z) < ver && rayWalls(
 /** elk beeld kijkt één wagen of de helikopter of hij je ziet; muren en huizen houden het zicht tegen */
 function kijkUit(dt) {
   const wie = politieAutos.filter(c => c.chase && !c.driven), n = wie.length + (heli.active ? 1 : 0), was = zoektNog(); zoek.t += dt;
-  if (n && !inside.on) { const i = kijkBeurt++ % n, c = wie[i]; if (c ? ziet(c.x, c.y + 1.4, c.z, 100) : ziet(heli.x, heli.y, heli.z, 46)) zoek.t = 0; }
+  if (n && !inside.on) { const i = kijkBeurt++ % n, c = wie[i]; if (c ? ziet(c.x, c.y + 1.4, c.z, 100) : Math.abs(pl.v) > 4 && ziet(heli.x, heli.y, heli.z, 46)) zoek.t = 0; } // van boven valt alleen op wat beweegt: blijf je stil staan uit het zicht van de wagens, dan kom je ook bij drie sterren weg
   if (zoek.t < .5) { zoek.x = pl.x; zoek.z = pl.z; } zoek.r = clamp(22 + zoek.t * 7, 22, 150);
   if (zoektNog() !== was) { $('stars')?.classList.toggle('zoekt', !was); ui.toast(was ? 'Ze hebben je weer gezien' : 'Ze zijn je kwijt. Blijf uit de cirkel op de kaart', 'polzoek'); }
 }
@@ -635,7 +637,7 @@ export function updatePolitie(dt) {
       if (signal(l, dx, dz) === 0) {
         redCd.set(l.i, G.time);
         sfx.piep?.();
-        heatUp(.9, 'Door rood licht gereden!');
+        if (heat < 1) heatUp(.9, 'Door rood licht gereden!'); // zitten ze al achter je aan, dan maakt een rood licht niet meer uit
         G.nieuws?.('Automobilist scheurt door rood licht bij kruispunt.');
       }
     });

@@ -43,7 +43,7 @@ export const combat = {
   sinceHit: 9,
 };
 
-let scene = null, muzzleLight = null, zombieRayFn = null, zombieBlastFn = null, trek = false, terugP = 0, wissel = 0;
+let scene = null, muzzleLight = null, zombieRayFn = null, zombieBlastFn = null, trek = false, wacht = false, terugP = 0, wissel = 0;
 const tracers = [], rockets = [], grenades = [], branden = [];
 const _dir = new T.Vector3(), _orig = new T.Vector3(), _p1 = new T.Vector3(), _p2 = new T.Vector3();
 const _tracerGeo = new T.BoxGeometry(0.022, 0.022, 1);
@@ -81,7 +81,7 @@ export function resetCombat(enable = false) {
   branden.length = 0;
   if (scene) { wapenWeg(); wisSporen(); stapWapens(0, []); }
   hou.uit = false;
-  terugP = 0;
+  terugP = 0; wacht = false;
   combat.hp = combat.maxHp;
   combat.dead = false;
   combat.kills = 0;
@@ -108,6 +108,7 @@ export function selectWeapon(idx, knop = false) {
   if (combat.weaponIdx === n && !combat.uit) { if (knop) { combat.uit = true; combat.her = 0; sfx.wapenklik?.(.7); } return; }
   combat.weaponIdx = n;
   combat.uit = false;
+  wacht = false;
   combat.her = 0;
   wissel = .32;
   combat.cd = Math.max(combat.cd, .3);
@@ -260,7 +261,7 @@ export function fireWeapon(cam) {
   if (combat.her > 0) { if (!w.perStuk) return false; combat.her = 0; }
   // eerst het wapen omhoog, dan pas schieten
   combat.schietT = 1.5;
-  if (voet && !pl.fp && hou.mik < .72) return false;
+  if (voet && !pl.fp && hou.mik < .72) { wacht = true; return false; } // onthouden: ook één korte tik geeft straks zijn schot
   combat.cd = w.cd;
   combat.shots++;
   combat.mag[wi]--;
@@ -311,7 +312,7 @@ export function fireWeapon(cam) {
   }
   if (autoRaak) combat.hitT = .16;
   // de meldkamer telt per seconde, niet per kogel
-  if (G.gameMode === 'gta' && !(combat.meldT > G.time)) { combat.meldT = G.time + 1.1; heatUp(autoRaak ? .26 : .13, autoRaak ? `Auto beschoten in ${STAD.naam}!` : 'Schietpartij gemeld!'); }
+  if (G.gameMode === 'gta' && !(combat.meldT > G.time)) { combat.meldT = G.time + 1.1; heatUp(autoRaak ? .26 : .13, autoRaak ? `Auto beschoten in ${STAD.naam}!` : 'Schietpartij gemeld!', true); }
   return true;
 }
 /** kogel tegen de kast van een auto, in de assen van de auto */
@@ -382,9 +383,10 @@ export function updateCombat(dt, cam, wantFire = false) {
     if (g.fuse <= 0) { triggerExplosion(g.x, g.y, g.z, 9.5, 1.05); scene?.remove(g.mesh); grenades.splice(i, 1); }
   }
 
-  stapHouding(dt, cam, wantFire);
-  if (wantFire && combat.enabled && !combat.dead) fireWeapon(cam);
-  trek = !!wantFire;
+  const druk = !!wantFire || wacht; wacht = false;
+  stapHouding(dt, cam, druk);
+  if (druk && combat.enabled && !combat.dead) fireWeapon(cam);
+  trek = !!wantFire && !wacht; // zolang het wapen nog omhoog komt telt de druk op de trekker nog niet
 
   // Tracers faden
   for (let i = tracers.length - 1; i >= 0; i--) {
