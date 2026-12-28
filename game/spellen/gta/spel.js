@@ -5,15 +5,16 @@ import { cars, makeCar } from '../../engine/leven/actors.js'; import { ui } from
 import { sfx } from '../../engine/geluid/audio.js'; import { S as beurs, addMoney } from '../../engine/kern/voortgang.js';
 import { resetCombat, selectWeapon, combat } from '../actie/combat.js'; import { politieHaken, klimOp, wanted, zoektNog, zoek, resetPolitie } from '../actie/politie.js';
 import { toonUitslag, sluitUitslag } from '../uitslag.js'; import { politieKeus, klok } from '../deel.js';
-import { klussen, bouwKlussen, nieuwePunten, stopKlus, bijPunt, puntTekst, neemKlus, stapKlussen, klusRegel, klusPunten } from './klussen.js';
+import { klussen, bouwKlussen, nieuwePunten, stopKlus, bijPunt, puntTekst, neemKlus, stapKlussen, klusRegel, klusPunten, dichtsteKlus } from './klussen.js'; import { zorgPlekken } from '../vrij/ontdek.js';
 
 /** de ronde: zak = buit die je nog kunt verliezen, binnen = veilig, vlucht = tellen dat je nu gezocht wordt */
-export const gta = { zak: 0, binnen: 0, vlucht: 0, langst: 0, sterren: 0, gedaan: 0, inZicht: 0, uit: false, ronde: 0, uitgelegd: false };
+export const gta = { zak: 0, binnen: 0, vlucht: 0, langst: 0, sterren: 0, gedaan: 0, reeks: 0, inZicht: 0, uit: false, ronde: 0, uitgelegd: false };
 const euro = n => `€ ${Math.round(n).toLocaleString('nl-NL')}`;
+const factor = () => 1 + Math.min(4, gta.reeks) * .25;
 const record = () => { try { return +localStorage.getItem(sleutel('gta-record')) || 0; } catch { return 0; } };
 let wacht = 0, auto = null;
 
-function nieuweRonde() { Object.assign(gta, { zak: 0, binnen: 0, vlucht: 0, langst: 0, sterren: 0, gedaan: 0, inZicht: 0, uit: false }); gta.ronde++; resetPolitie(); resetCombat(true); selectWeapon(0); combat.uit = false; stopKlus(); }
+function nieuweRonde() { Object.assign(gta, { zak: 0, binnen: 0, vlucht: 0, langst: 0, sterren: 0, gedaan: 0, reeks: 0, inZicht: 0, uit: false }); gta.ronde++; resetPolitie(); resetCombat(true); selectWeapon(0); combat.uit = false; stopKlus(); }
 
 /** de ronde is voorbij: eerst een groot moment, dan de uitslag */
 function einde(kop, waarom, kosten) {
@@ -35,7 +36,9 @@ export default {
     if (pl.mode === 'tram' || pl.mode === 'plane') leave(true); sluitUitslag(); gta.uitgelegd = false; nieuweRonde();
     politieHaken.gepakt = (ster, boete) => { einde('Aangehouden', `Gepakt met ${ster} ${ster === 1 ? 'ster' : 'sterren'}`, boete); return true; };
     politieHaken.ontsnapt = (ster, bel) => { const n = gta.zak; gta.binnen += n; gta.zak = 0; gta.vlucht = 0; return `${euro(n)} buit is binnen, ${euro(bel)} in je portemonnee`; };
-    klussen.klaar = (loon, naam) => { if (!G.politieEnabled) return void G.big?.(`${naam} gelukt`, 'Zonder politie levert het geen buit op', 'win'); gta.zak += loon; gta.gedaan++; sfx.win?.(); G.big?.(`${naam} gelukt`, wanted() > 0 ? `${euro(loon)} erbij. Schud ze af om het te houden` : `${euro(loon)} erbij`, 'win'); if (wanted() <= 0) { gta.binnen += gta.zak; gta.zak = 0; } };
+    // klussen achter elkaar zonder gepakt te worden betalen steeds beter: een kwart erbij per klus, tot het dubbele
+    klussen.klaar = (basis, naam) => { const loon = Math.round(basis * factor() / 10) * 10; gta.reeks++; if (!G.politieEnabled) return void G.big?.(`${naam} gelukt`, 'Zonder politie levert het geen buit op', 'win'); gta.zak += loon; gta.gedaan++; sfx.win?.(); const volgende = factor() > 1 ? `. De volgende betaalt ${Math.round((factor() - 1) * 100)}% meer` : ''; G.big?.(`${naam} gelukt`, (wanted() > 0 ? `${euro(loon)} erbij. Schud ze af om het te houden` : `${euro(loon)} erbij`) + volgende, 'win'); if (wanted() <= 0) { gta.binnen += gta.zak; gta.zak = 0; } };
+    zorgPlekken().then(() => { if (G.gameMode === 'gta' && !klussen.nu && !gta.uit) nieuwePunten(); });
     ui.toast(document.querySelector('.touch') ? 'Neem een klus aan bij een wit punt. Met Vuur schiet je, onderin kies je een wapen' : 'Neem een klus aan bij een wit punt. Klik om te schieten, R herlaadt, 4 tot en met 0 kiest een wapen', 'mode');
   },
   stop() { clearTimeout(wacht); politieHaken.gepakt = politieHaken.ontsnapt = null; klussen.klaar = null; if (gta.ronde) { stopKlus(false); sluitUitslag(); } document.getElementById('weapon-hud')?.classList.remove('herlaadt'); document.body.classList.remove('gta-voertuig'); },
@@ -55,9 +58,9 @@ export default {
     const k = klussen.nu, ster = Math.ceil(wanted()), weg = zoektNog();
     return { soort: 'gta', groot: euro(gta.zak), eenheid: 'buit op zak',
       t: k ? k.naam : !ster ? 'Rustig' : weg ? 'Uit het zicht' : 'Ze zien je',
-      s: k ? klusRegel() : !G.politieEnabled ? 'Zet de politie aan bij Keuzes' : !ster ? 'Neem een klus aan bij een wit punt' : weg ? 'Blijf weg tot ze het opgeven' : 'Verdwijn achter de huizen',
+      s: k ? klusRegel() : !G.politieEnabled ? 'Zet de politie aan bij Keuzes' : !ster ? dichtsteKlus() || 'Neem een klus aan bij een wit punt' : weg ? 'Blijf weg tot ze het opgeven' : 'Verdwijn achter de huizen',
       balk: k ? { naam: `Nog ${klok(k.over)}`, p: k.over / k.tijd, kl: k.over < 10 ? '#ff5a3c' : '#ffc62b' } : null,
-      rij: [['Binnen', euro(gta.binnen)], ['Record', euro(Math.max(record(), gta.binnen))]],
+      rij: [['Binnen', euro(gta.binnen)], ['Record', euro(Math.max(record(), gta.binnen))], ...(gta.reeks ? [['Loon', `${Math.round(factor() * 100)}%`]] : [])],
       rechts: ster ? { groot: klok(gta.vlucht), s: 'op de vlucht' } : null };
   },
   prompt() { if (gta.uit) return null; const p = bijPunt(); return p ? { txt: puntTekst(p) } : null; },

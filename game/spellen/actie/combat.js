@@ -32,6 +32,7 @@ export const combat = {
   spreid: 0,
   hp: 100,
   maxHp: 100,
+  herFactor: 1,
   dead: false,
   kills: 0,
   cd: 0,
@@ -74,6 +75,7 @@ export const gewapend = () => combat.enabled && !combat.uit && !combat.dead && p
 
 export function resetCombat(enable = false) {
   combat.enabled = !!enable;
+  combat.maxHp = 100; combat.herFactor = 1; // wat je in een spel bijverdient geldt alleen voor die keer
   combat.mag = WEAPONS.map(w => w.mag);
   combat.extra = WEAPONS.map(w => w.extra);
   combat.uit = false;
@@ -125,7 +127,7 @@ let leegT = -99; export function herlaad() {
     if (n !== undefined) { selectWeapon(n); ui.toast(`${w.naam} is leeg, je pakt je ${WEAPONS[n].naam.toLowerCase()}`, 'ammo'); } else if (G.time - leegT > 12) { leegT = G.time; ui.toast('Al je munitie is op. Zoek een voorraadkist', 'ammo'); }
     return false;
   }
-  combat.her = .0001; combat.herT = w.herlaad;
+  combat.her = .0001; combat.herT = w.herlaad * combat.herFactor;
   sfx.magazijn?.(0);
   return true;
 }

@@ -2,9 +2,9 @@
 import * as T from 'three'; import { G, ground } from '../../engine/kern/core.js'; import { STAD } from '../../engine/kern/stad.js';
 import { pl, leave, enterCar } from '../../engine/speler/player.js'; import { cars, makeCar } from '../../engine/leven/actors.js';
 import { nearest, navigate, CARS } from '../../engine/wereld/net.js'; import { sfx } from '../../engine/geluid/audio.js'; import { ui } from '../../engine/kern/melding.js';
-import { setWay, game } from '../game.js'; import { heatUp } from '../actie/politie.js';
+import { setWay, game, PLACES } from '../game.js'; import { heatUp } from '../actie/politie.js'; import { waarheen } from '../vrij/sterren.js';
 
-const SOORT = { pakket: { naam: 'Koerier', doe: 'Haal het pakket op' }, rit: { naam: 'Rit tegen de klok', doe: 'Rijd de ronde' }, wagen: { naam: 'Auto wegbrengen', doe: 'Neem de auto mee' } };
+const SOORT = { pakket: { naam: 'Koerier', doe: 'Haal het pakket op' }, rit: { naam: 'Rit tegen de klok', doe: 'Rijd de ronde' }, wagen: { naam: 'Auto wegbrengen', doe: 'Neem de auto mee' }, buit: { naam: 'Drie verstopplekken', doe: 'Leeg ze alle drie' } };
 /** punten: de klussen die je kunt aannemen; nu: de klus die loopt; klaar: wordt aangeroepen met de beloning */
 export const klussen = { punten: [], nu: null, klaar: null };
 let ringen = [], pijlen = [];
@@ -17,14 +17,20 @@ export function bouwKlussen(scene) {
 
 const afst = (a, b = pl) => Math.hypot(a.x - b.x, a.z - b.z);
 /** bekende plekken van de stad, op de rijweg gezet */
-function opDeWeg() { const uit = []; for (const p of STAD.plekken || []) { const q = nearest(p[2], p[3], CARS, 90); if (q) uit.push({ x: q.x, z: q.z, y: ground(q.x, q.z, (q.y || 0) + 1).h, h: q.h, naam: p[1] }); } return uit; }
+function opDeWeg() {
+  const uit = [], voeg = (x, z, naam) => { const q = nearest(x, z, CARS, 90); if (q) uit.push({ x: q.x, z: q.z, y: ground(q.x, q.z, (q.y || 0) + 1).h, h: q.h, naam }); };
+  for (const p of PLACES) voeg(p[2], p[3], p[1]);
+  // weinig bekende plekken (automatisch gebouwde stad): dan ook huisadressen, zodat er altijd klussen zijn
+  if (uit.length < 16) { const A = game.addr || [], stap = Math.max(1, A.length / 120 | 0); for (let i = 0; i < A.length; i += stap) voeg(A[i].x, A[i].z, `${A[i].s} ${A[i].n}`); }
+  return uit;
+}
 const hussel = L => { for (let i = L.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [L[i], L[j]] = [L[j], L[i]]; } return L; };
 /** een plek tussen min en max meter van a; is er geen, dan de plek die daar het dichtst bij komt */
 function ergens(a, min, max, niet = []) { const L = hussel(opDeWeg()).filter(q => afst(q, a) > 60 && !niet.some(o => afst(o, q) < 60)); return L.find(q => { const d = afst(q, a); return d >= min && d <= max; }) || L.sort((p, q) => Math.abs(afst(p, a) - min) - Math.abs(afst(q, a) - min))[0]; }
 
 export function nieuwePunten() {
   klussen.punten = [];
-  for (const soort of hussel(['pakket', 'rit', 'wagen'])) { const q = ergens(pl, 90, 600, klussen.punten); if (q) klussen.punten.push({ ...q, soort }); }
+  for (const soort of hussel(['pakket', 'rit', 'wagen', 'buit']).slice(0, 3)) { const q = ergens(pl, 90, 600, klussen.punten); if (q) klussen.punten.push({ ...q, soort }); }
 }
 export function stopKlus(nieuw = true) { if (klussen.nu) { klussen.nu = null; setWay(null); } if (nieuw) nieuwePunten(); else klussen.punten = []; for (const m of [...ringen, ...pijlen]) m.visible = false; }
 
@@ -45,6 +51,12 @@ export function neemKlus(p) {
     if (pl.mode !== 'car') { const q = nearest(pl.x, pl.z, CARS, 40) || p; sportauto(q, [.02, .20, .55], Math.atan2(-(doelen[0].z - q.z), doelen[0].x - q.x)); }
     k = { doelen, tijd: len / 13 + 22, loon: Math.round((150 + len * .4) / 10) * 10, r: 11, auto: true };
     heatUp(.6, 'Iemand belde over een straatrace');
+  } else if (p.soort === 'buit') {
+    // drie plekken in de buurt, in elke volgorde
+    const doelen = []; for (let i = 0; i < 3; i++) { const q = ergens(i ? doelen[i - 1] : p, 160, 420, [p, ...doelen]); if (q) doelen.push(q); } if (doelen.length < 3) return;
+    let len = 0, van = p; for (const d of doelen) { len += afst(van, d); van = d; }
+    k = { doelen, tijd: len / 8 + 45, loon: Math.round((250 + len * .5) / 10) * 10, r: 9, los: true };
+    heatUp(1.2, 'Er wordt ingebroken');
   } else if (p.soort === 'pakket') {
     const eind = ergens(p, 350, 900); if (!eind) return; const d = afst(p, eind);
     k = { doelen: [eind], tijd: d / 6 + 30, loon: Math.round((200 + d * .6) / 10) * 10, r: 8 };
@@ -55,23 +67,29 @@ export function neemKlus(p) {
     k = { doelen: [eind], tijd: d / 10 + 40, loon: Math.round((300 + d * .6) / 10) * 10, r: 10, wagen: c };
     heatUp(1.5, 'Die auto was niet van jou');
   }
-  Object.assign(k, { soort: p.soort, naam: SOORT[p.soort].naam, i: 0, over: k.tijd }); klussen.nu = k; klussen.punten = []; wijs(); sfx.checkpoint?.();
-  ui.toast(k.wagen ? `Breng de auto naar ${k.doelen[0].naam}` : k.soort === 'pakket' ? `Breng het pakket naar ${k.doelen[0].naam}` : `Rijd langs de gele punten tot ${k.doelen.at(-1).naam}`, 'klus');
+  Object.assign(k, { soort: p.soort, naam: SOORT[p.soort].naam, i: 0, n: k.doelen.length, over: k.tijd }); klussen.nu = k; klussen.punten = []; wijs(); sfx.checkpoint?.();
+  ui.toast(k.los ? 'Leeg de drie plekken, in welke volgorde je wilt' : k.wagen ? `Breng de auto naar ${k.doelen[0].naam}` : k.soort === 'pakket' ? `Breng het pakket naar ${k.doelen[0].naam}` : `Rijd langs de gele punten tot ${k.doelen.at(-1).naam}`, 'klus');
 }
 
 /** wat er onder de titel van de stand staat */
-export function klusRegel() { const k = klussen.nu, d = k.doelen[k.i]; const m = Math.round(afst(d) / 10) * 10; return k.soort === 'rit' ? `Punt ${k.i + 1} van ${k.doelen.length}, nog ${m} m` : k.wagen && pl.car !== k.wagen ? 'Stap weer in de gele auto' : `Naar ${d.naam}, nog ${m} m`; }
+export function klusRegel() { const k = klussen.nu, d = k.doelen[k.i]; return k.wagen && pl.car !== k.wagen ? 'Stap weer in de gele auto' : k.los ? `Nog ${k.doelen.length} van ${k.n}: ${waarheen(d.x, d.z)}` : k.soort === 'rit' ? `Punt ${k.i + 1} van ${k.doelen.length}: ${waarheen(d.x, d.z)}` : `${d.naam}: ${waarheen(d.x, d.z)}`; }
+/** waar de dichtstbijzijnde klus ligt */
+export function dichtsteKlus() { let b = null; for (const p of klussen.punten) if (!b || afst(p) < afst(b)) b = p; return b ? `${SOORT[b.soort].naam}: ${waarheen(b.x, b.z)}` : ''; }
 
 function mislukt(waarom) { stopKlus(); sfx.bad?.(); G.big?.('Klus mislukt', waarom, 'race'); }
 
 export function stapKlussen(dt) {
   const k = klussen.nu;
   if (k) {
+    if (k.los) { // de dichtstbijzijnde eerst op de kaart en de wegwijzer
+      let n = 0; for (let i = 1; i < k.doelen.length; i++) if (afst(k.doelen[i]) < afst(k.doelen[n]) - 15) n = i;
+      if (n) { [k.doelen[0], k.doelen[n]] = [k.doelen[n], k.doelen[0]]; wijs(); }
+    }
     const d = k.doelen[k.i]; k.over -= dt;
     if (k.wagen?.uitgebrand) return mislukt('De auto is uitgebrand');
     if (k.over <= 0) return mislukt('Je was te laat');
     if (afst(d) < k.r && (!k.wagen || pl.car === k.wagen) && (!k.auto || pl.mode === 'car')) {
-      if (++k.i < k.doelen.length) { sfx.checkpoint?.(); wijs(); }
+      if (k.los ? (k.doelen.splice(0, 1), k.doelen.length) : ++k.i < k.doelen.length) { sfx.checkpoint?.(); wijs(); }
       else { const extra = Math.round(k.over * 3); stopKlus(); klussen.klaar?.(k.loon + extra, k.naam); return; }
     } else if (game.way?.n !== 1 && afst(d) > 16) wijs();
   }
@@ -81,6 +99,6 @@ export function stapKlussen(dt) {
 
 export function klusPunten() {
   const k = klussen.nu;
-  if (k) return k.doelen.slice(k.i).map((d, i) => ({ x: d.x, z: d.z, r: i ? 5 : 9.5, c: '#ffc62b', s: '#111', tx: k.doelen.length > 1 ? String(k.i + i + 1) : '✓' }));
-  return klussen.punten.map(p => ({ x: p.x, z: p.z, r: 8.5, c: '#fff', s: '#0b2233', tx: p.soort === 'pakket' ? 'P' : p.soort === 'rit' ? 'R' : 'A' }));
+  if (k) return k.doelen.slice(k.i).map((d, i) => ({ x: d.x, z: d.z, r: i && !k.los ? 5 : 9.5, c: '#ffc62b', s: '#111', tx: k.los || k.doelen.length < 2 ? '✓' : String(k.i + i + 1) }));
+  return klussen.punten.map(p => ({ x: p.x, z: p.z, r: 8.5, c: '#fff', s: '#0b2233', tx: p.soort === 'pakket' ? 'P' : p.soort === 'rit' ? 'R' : p.soort === 'buit' ? 'V' : 'A' }));
 }

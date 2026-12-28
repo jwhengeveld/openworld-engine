@@ -3,3 +3,12 @@
 #zo-richting i{position:absolute;left:-150px;top:-150px;width:300px;height:300px;box-sizing:border-box;border:11px solid transparent;border-top-color:#d9372c;border-radius:50%;opacity:0}
 #zo-richting i.achter{border-width:5px;border-top-color:#e8a23a}
 body.uitslag-open #zo-richting{display:none}
+/* de keus na een golf: drie knoppen boven in beeld, ook met de duim te raken */
+#zo-keus { position: absolute; top: 178px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; pointer-events: auto; z-index: 5; }
+#zo-keus[hidden] { display: none; }
+#zo-keus button { font: inherit; color: #fff; background: rgba(14, 18, 24, .86); border: 0; border-radius: 6px; padding: 10px 14px; width: 190px; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 3px; }
+#zo-keus button:hover, #zo-keus button:focus-visible { background: #0b3f9e; }
+#zo-keus small { font-size: 13px; line-height: 1.25; opacity: .8; }
+#zo-keus kbd { all: unset; font-size: 12px; font-weight: 700; opacity: .6; }
+.touch #zo-keus kbd { display: none; }
+@media (max-width: 900px) { #zo-keus { top: 112px; } #zo-keus button { width: 150px; padding: 8px 10px; } }

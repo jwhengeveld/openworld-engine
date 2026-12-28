@@ -21,7 +21,7 @@ export const zombies = [];
 /** wat er te rapen ligt: soort 'verband', 'kist' (munitie en verband) of 'lading' (ruimt alles in de buurt op) */
 export const buit = [];
 /** hoe benauwd het is: 0 = niemand in de buurt, 1 = ze staan om je heen */ export const zombieDruk = () => { let d = 0; for (const z of zombies) if (!z.dead) d += Math.max(0, 1 - Math.hypot(z.x - pl.x, z.z - pl.z) / 26) * (z.K.zwaar ? 2 : 1); return Math.min(1, d / 2.6); };
-export const zombieState = { active: false, wave: 1, kills: 0, remaining: 0, bestWave: +(leesOud('zbest', 'nieuwegein-zbest') || 0), gameOver: false, pauze: 0, koppen: 0, reeks: 0, reeksT: 0, einde: 0, duur: 0, record: 0, wagen: false, auto: null, baas: null, camA: 0 };
+export const zombieState = { active: false, wave: 1, kills: 0, remaining: 0, bestWave: +(leesOud('zbest', 'nieuwegein-zbest') || 0), gameOver: false, pauze: 0, koppen: 0, reeks: 0, reeksT: 0, einde: 0, duur: 0, record: 0, wagen: false, auto: null, baas: null, camA: 0, kracht: 1, herstel: 0, keus: null, storm: false, golfKills: 0 };
 const S = zombieState, PI = Math.PI, MAXZ = 26, LIG = 7;
 const SOORT = {
   loper: { hp: 60, v: 1.25, maat: [.94, 1.05], klap: 11, bereik: 1.25, geld: 10, fig: ['ma02', 'fa04', 'ma12', 'fa09', 'ma17', 'fa14', 'fa06', 'ma13', 'mbouw', 'fb02', 'farts'] },
@@ -46,9 +46,34 @@ export function buildZombies(sc) {
   scene.add(ogen, ...Object.values(dingen));
   setZombieHitHandlers(hitZombiesRay, hitZombiesBlast);
   G.tekenZombies = tekenZombies;
-  maakBogen();
+  maakBogen(); maakPaneel();
 }
-const golfTal = w => 7 + w * 4, PAUZE = 15;
+const golfTal = w => 7 + w * 4, PAUZE = 18;
+/** elke vierde golf is een stormloop: minder zombies, maar bijna allemaal renners */ const stormgolf = w => w % 4 === 0 && w % 5 !== 0;
+// ---- na elke golf een voordeel kiezen uit drie; met de toetsen 1, 2 en 3, door erop te tikken of via Keuzes
+const VOORDEEL = [
+  ['Meer schade', 'Je raakt een kwart harder', () => { S.kracht *= 1.25; }],
+  ['Sneller herladen', 'Een kwart minder wachten', () => { combat.herFactor *= .75; }],
+  ['Taaier', '25 gezondheid erbij, weer vol', () => { combat.maxHp += 25; combat.hp = combat.maxHp; }],
+  ['Extra munitie', 'Alle wapens vol op zak', () => { vulMunitie(1); }],
+  ['Herstellen', 'Zonder klappen groei je weer aan', () => { S.herstel += 2.5; }],
+];
+let paneel = null;
+export function kies(i) {
+  const k = S.keus?.[i]; if (!k || S.gameOver) return false; S.keus = null; k[2](); sfx.magazijn?.(1); ui.toast(`${k[0]}: ${k[1].toLowerCase()}`, 'voordeel'); toonKeus(); return true;
+}
+function toonKeus() {
+  if (!paneel) return; paneel.hidden = !S.keus;
+  paneel.replaceChildren(...(S.keus || []).map((k, i) => { const b = document.createElement('button'), t = document.createElement('b'), u = document.createElement('small'), n = document.createElement('kbd'); b.type = 'button'; n.textContent = i + 1; t.append(k[0]); u.textContent = k[1]; b.append(n, t, u); b.onclick = () => kies(i); return b; }));
+}
+function nieuweKeus() {
+  const mag = VOORDEEL.filter(k => !(k[0] === 'Sneller herladen' && combat.herFactor < .5));
+  S.keus = mag.map(k => [R(), k]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(a => a[1]); toonKeus();
+}
+function maakPaneel() {
+  paneel = document.createElement('div'); paneel.id = 'zo-keus'; paneel.hidden = true; document.getElementById('hud').append(paneel);
+  addEventListener('keydown', e => { const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code); if (i >= 0 && S.active && S.keus && !e.repeat && kies(i)) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+}
 // boog om het midden van het scherm: van welke kant je geraakt wordt (de laatste: er staat er een achter je)
 const bogen = []; let achterT = 0;
 function maakBogen() { const el = document.createElement('div'); el.id = 'zo-richting'; el.setAttribute('aria-hidden', 'true'); for (let i = 0; i < 4; i++) { const e = document.createElement('i'); if (i === 3) e.className = 'achter'; el.append(e); bogen.push({ e, t: 0, z: null }); } document.getElementById('hud').append(el); }
@@ -60,17 +85,17 @@ export function kistWaar() { const b = buit.find(q => q.soort === 'kist'); if (!
 const zetKist = () => { const p = bereikbaar(12, 24, (x, z, t) => t > 200 || Math.hypot(x - pl.x, z - pl.z) > 9); if (p) leg('kist', p.x, p.z); else leg('kist', pl.x + Math.cos(S.camA) * 4, pl.z - Math.sin(S.camA) * 4); };
 const ruimAuto = () => { if (S.auto && pl.car !== S.auto) { cars.del(S.auto); S.auto = null; } };
 export function startZombies() {
-  stopZombies(); ruimAuto(); Object.assign(S, { active: true, wave: 1, kills: 0, koppen: 0, reeks: 0, reeksT: 0, gameOver: false, pauze: 0, einde: 0, duur: 0, record: S.bestWave, wagen: true, baas: null, camA: pl.yaw + PI / 2 });
+  stopZombies(); ruimAuto(); Object.assign(S, { active: true, wave: 1, kills: 0, koppen: 0, reeks: 0, reeksT: 0, gameOver: false, pauze: 0, einde: 0, duur: 0, record: S.bestWave, wagen: true, baas: null, camA: pl.yaw + PI / 2, kracht: 1, herstel: 0, keus: null, storm: false, golfKills: 0 }); toonKeus();
   toSpawn = S.remaining = golfTal(1); spawnCd = 3.2; kreunT = 1.5;
   nieuwVeld(pl.x, pl.y, pl.z);
   for (let i = 0; i < 3; i++) if (spawnOne(true)) toSpawn--;
   zetKist();
   G.big?.('Golf 1', `${S.remaining} zombies komen op je af. Schiet ze neer en blijf in beweging`, 'zombie');
 }
-export function stopZombies() { S.active = S.gameOver = false; S.baas = null; toSpawn = 0; zombies.length = 0; buit.length = 0; wisVeld(); ruimAuto(); sluitUitslag(); for (const b of bogen) { b.t = 0; b.e.style.opacity = 0; } if (lamp) lamp.intensity = 0; if (ogen) { ogen.klaar(0); for (const k in dingen) dingen[k].klaar(0); } }
+export function stopZombies() { S.active = S.gameOver = false; S.baas = null; toSpawn = 0; zombies.length = 0; buit.length = 0; wisVeld(); ruimAuto(); sluitUitslag(); S.keus = null; toonKeus(); for (const b of bogen) { b.t = 0; b.e.style.opacity = 0; } if (lamp) lamp.intensity = 0; if (ogen) { ogen.klaar(0); for (const k in dingen) dingen[k].klaar(0); } }
 /** gegrepen: eerst even zien wat er gebeurt, dan de uitslag */
 export function gegrepen() {
-  if (S.gameOver) return; S.gameOver = true; S.einde = 2.2; sfx.verloren();
+  if (S.gameOver) return; S.gameOver = true; S.einde = 2.2; S.keus = null; toonKeus(); sfx.verloren();
   if (S.wave > S.bestWave) { S.bestWave = S.wave; bewaar(); }
 }
 const bewaar = () => { try { localStorage.setItem(sleutel('zbest'), String(S.bestWave)); } catch {} };
@@ -105,7 +130,7 @@ function plek(voor) {
 }
 export function spawnOne(near = false, soort = null) {
   if (!scene || zombies.length >= MAXZ) return false; const p = plek(near); if (!p) return false;
-  const w = S.wave, r = R(), levend = zombies.filter(z => !z.dead), kind = soort || (w >= 3 && r > .90 && levend.filter(z => z.kind === 'reus').length < 1 + w / 5 ? 'reus' : w >= 2 && r > .72 - Math.min(.3, w * .03) ? 'renner' : 'loper'), K = SOORT[kind];
+  const w = S.wave, r = R(), levend = zombies.filter(z => !z.dead), kind = soort || (S.storm ? (r > .2 ? 'renner' : 'loper') : w >= 3 && r > .90 && levend.filter(z => z.kind === 'reus').length < 1 + w / 5 ? 'reus' : w >= 2 && r > .72 - Math.min(.3, w * .03) ? 'renner' : 'loper'), K = SOORT[kind];
   const figs = K.fig.filter(n => figInfo(n)), hp = K.hp * (1 + (w - 1) * .10);
   zombies.push({ ...p, kind, K, hp, maxHp: hp, h: R() * 6.28, s: 1, sc: tussen(...K.maat), fig: figs.length ? een(figs) : 'ma06', eigen: true, t1: [...een(VAAL), .72], t2: [...een(VAAL), .72], zomb: 1, nrz: R(), v: 0, sp: K.v * tussen(.88, 1.14) * (1 + Math.min(.3, w * .02)), dT: R() * .4, direct: false, op: 1, wankel: 0, reik: 0, sla: 0, atkCd: 0, omweg: 0, omT: 0, vast: 0, dead: false, val: 0, ligT: 0, vx: 0, vz: 0, dy: 0 });
   puff(1, p.x, p.y + .1, p.z, 0, .5, 0, .5, 1.2, [.16, .13, .09], .6); if (kind === 'baas') { S.baas = zombies.at(-1); sfx.golf(); sfx.kreun?.(3, 0, 'reus'); G.big?.('Daar is de grote', 'Blijf op afstand en schiet op zijn hoofd', 'zombie'); } return true;
@@ -128,12 +153,12 @@ export function hitZombiesRay(ox, oy, oz, dx, dy, dz, maxD, dmg) {
   const bol = (z, x, y, q, r, kop) => { const tx = x - ox, ty = y - oy, tz = q - oz, p = tx * dx + ty * dy + tz * dz; if (p < .2 || p > maxD || (best && p > best.d + (best.z === z && kop ? .3 : 0))) return; if (Math.hypot(tx - dx * p, ty - dy * p, tz - dz * p) < r) best = { z, d: p, x: ox + dx * p, y: oy + dy * p, zPos: oz + dz * p, kop }; };
   for (const z of zombies) { if (z.dead) continue; const s = z.sc, laag = z.op * 1.1; if (Math.hypot(z.x - ox, z.z - oz) > maxD + 2) continue; const c = Math.cos(z.h), d = -Math.sin(z.h); for (const [y, r, v] of [[.35, .24, 0], [.75, .27, .02], [1.15, .29, .12]]) bol(z, z.x + c * v * s, z.y + (y - laag * y) * s, z.z + d * v * s, r * s, false); if (z.op < .3) { const k = z.hoofd; bol(z, k ? k.x : z.x + c * .25 * s, k ? k.y : z.y + 1.52 * s, k ? k.z : z.z + d * .25 * s, .155 * s, true); } }
   if (!best) return null; const z = best.z, uit = { d: best.d, x: best.x, y: best.y, z: best.zPos, killed: false, kop: best.kop };
-  if (dmg > 0) { z.hp -= dmg * (best.kop ? 3 : 1); z.wankel = Math.min(z.K.zwaar ? .12 : .42, z.wankel + dmg / (z.K.zwaar ? 700 : 130)); z.tik = .16; if (z.hp <= 0) { dood(z, dx * 3.2, dz * 3.2, best.kop); uit.killed = true; } }
+  if (dmg > 0) { z.hp -= dmg * S.kracht * (best.kop ? 3 : 1); z.wankel = Math.min(z.K.zwaar ? .12 : .42, z.wankel + dmg / (z.K.zwaar ? 700 : 130)); z.tik = .16; if (z.hp <= 0) { dood(z, dx * 3.2, dz * 3.2, best.kop); uit.killed = true; } }
   return uit;
 }
 export function hitZombiesBlast(x, y, z, radius, dmg) {
   if (!S.active) return 0; let k = 0;
-  for (const q of zombies) { if (q.dead) continue; const dx = q.x - x, dz = q.z - z, d = Math.hypot(dx, dz) || 1; if (d < radius) { q.hp -= Math.min(q.kind === 'baas' ? 500 : 1e9, dmg * (1 - d / radius * .5)); q.wankel = q.K.zwaar ? .2 : .6; if (q.hp <= 0) { dood(q, dx / d * 9, dz / d * 9); k++; } } }
+  for (const q of zombies) { if (q.dead) continue; const dx = q.x - x, dz = q.z - z, d = Math.hypot(dx, dz) || 1; if (d < radius) { q.hp -= Math.min(q.kind === 'baas' ? 500 : 1e9, dmg * S.kracht * (1 - d / radius * .5)); q.wankel = q.K.zwaar ? .2 : .6; if (q.hp <= 0) { dood(q, dx / d * 9, dz / d * 9); k++; } } }
   return k;
 }
 
@@ -176,9 +201,10 @@ export function updateZombies(dt, cam) {
   if (S.gameOver) { if (S.einde > 0 && (S.einde -= dt) <= 0) uitslag(); } else S.duur += dt;
   const levend = zombies.reduce((n, z) => n + !z.dead, 0); S.reeksT = Math.max(0, S.reeksT - dt); if (!S.reeksT) S.reeks = 0;
   if (!S.gameOver) {
-    if (S.pauze > 0) { S.pauze -= dt; if (S.pauze <= 0) { S.pauze = 0; S.wave++; S.wagen = true; if (S.wave > S.bestWave) { S.bestWave = S.wave; bewaar(); } toSpawn = S.remaining = golfTal(S.wave); spawnCd = .5; G.big?.(`Golf ${S.wave}`, `${toSpawn} zombies. ${S.wave === 2 ? 'Er rennen er nu ook een paar' : S.wave === 3 ? 'Er loopt nu ook een reus mee: traag, maar sterk' : S.wave % 5 === 0 ? 'Aan het eind komt de grote' : 'Ze worden sneller en taaier'}`, 'zombie'); sfx.golf(); sfx.kreun?.(4, 0, 'reus'); } }
-    else if (toSpawn > 0) { if ((spawnCd -= dt) <= 0 && levend < Math.min(MAXZ - 4, 8 + S.wave * 2)) { if (spawnOne(false, S.wave % 5 === 0 && toSpawn === 1 ? 'baas' : null)) toSpawn--; spawnCd = Math.max(.5, 1.7 - S.wave * .12); } }
-    else if (!levend) { S.pauze = PAUZE; S.remaining = 0; zetKist(); addMoney(25 * S.wave); sfx.rust(); G.big?.('Overleefd', `€ ${25 * S.wave} erbij. Haal de voorraadkist voor de volgende golf`, 'zombie'); }
+    if (S.pauze > 0) { S.pauze -= dt; if (S.pauze <= 0) { S.pauze = 0; S.wave++; S.wagen = true; if (S.wave > S.bestWave) { S.bestWave = S.wave; bewaar(); } if (S.keus) kies(0); S.storm = stormgolf(S.wave); S.golfKills = S.kills; toSpawn = S.remaining = Math.round(golfTal(S.wave) * (S.storm ? .75 : 1)); spawnCd = .5; G.big?.(S.storm ? `Golf ${S.wave}: stormloop` : `Golf ${S.wave}`, `${toSpawn} zombies. ${S.storm ? 'Bijna allemaal renners. Zoek een plek met de muur in je rug' : S.wave === 2 ? 'Er rennen er nu ook een paar' : S.wave === 3 ? 'Er loopt nu ook een reus mee: traag, maar sterk' : S.wave % 5 === 0 ? 'Aan het eind komt de grote' : 'Ze worden sneller en taaier'}`, 'zombie'); sfx.golf(); sfx.kreun?.(4, 0, 'reus'); } }
+    else if (toSpawn > 0) { if ((spawnCd -= dt) <= 0 && levend < Math.min(MAXZ - 4, 8 + S.wave * 2)) { if (spawnOne(false, S.wave % 5 === 0 && toSpawn === 1 ? 'baas' : null)) toSpawn--; spawnCd = Math.max(.5, 1.7 - S.wave * .12) * (S.storm ? .6 : 1); } }
+    else if (!levend) { S.pauze = PAUZE; S.remaining = 0; zetKist(); addMoney(25 * S.wave); sfx.rust(); nieuweKeus(); G.big?.(`Golf ${S.wave} overleefd`, `${S.kills - S.golfKills} verslagen, € ${25 * S.wave} erbij. Kies een voordeel en haal de voorraadkist`, 'zombie'); }
+    if (S.herstel && combat.sinceHit > 4 && !combat.dead) combat.hp = Math.min(combat.maxHp, combat.hp + S.herstel * dt);
   }
   const snel = pl.mode === 'car' ? Math.hypot(pl.vx, pl.vz) : 0;
   // de dichtstbijzijnde hoor je het vaakst; hoe dichterbij, hoe korter de tussenpozen. Komt er een achter je, dan hoor je dat meteen

@@ -9,10 +9,11 @@ import { S, save, addMoney } from '../../engine/kern/voortgang.js';
 import { ui } from '../../engine/kern/melding.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { sparks } from '../../engine/effect/fx.js';
-import { setWay, goTo, game } from '../game.js';
+import { setWay, goTo, game, PLACES } from '../game.js';
 import { toonUitslag, sluitUitslag } from '../uitslag.js';
 
-const VAST = STAD.sterren || [], PLEKKEN = (STAD.plekken || []).filter(p => typeof p[2] === 'number');
+const VAST = STAD.sterren || [];
+const plekken = () => PLACES.filter(p => typeof p[2] === 'number'); // ook wat ontdek.js er later bij zet
 const BINNEN = ['garage', 'fietspomp', 'galecopperbrug']; // geen ster binnen of op de snelwegbrug
 const RIJWEG = k => k <= 7;
 
@@ -29,14 +30,16 @@ function veiligePlek(x, z) {
 }
 function naamVan(x, z) {
   let best = null, bd = 220;
-  for (const p of PLEKKEN) { const d = Math.hypot(p[2] - x, p[3] - z); if (d < bd) { bd = d; best = p[1]; } }
+  for (const p of plekken()) { const d = Math.hypot(p[2] - x, p[3] - z); if (d < bd) { bd = d; best = p[1]; } }
   if (best) return `bij ${best}`;
   const s = streetAt(x, z); return s ? `op de ${s}` : 'gevonden';
 }
 /** tien nieuwe plekken, ruim uit elkaar, verspreid over de hele kaart */
 function nieuwePlekken() {
-  const bak = PLEKKEN.filter(p => !BINNEN.includes(p[0])).map(p => [p, Math.random()]).sort((a, b) => a[1] - b[1]).map(a => a[0]), uit = [];
-  for (const [, , x, z] of bak) {
+  // bekende plekken van de stad; zijn dat er te weinig voor steeds nieuwe rondes, dan ook huisadressen
+  const vast = plekken().filter(p => !BINNEN.includes(p[0])).map(p => [p[2], p[3]]), bron = vast.length >= 2 * VAST.length ? vast : [...vast, ...(game.addr || []).map(a => [a.x, a.z])];
+  const bak = bron.map(p => [p, Math.random()]).sort((a, b) => a[1] - b[1]).map(a => a[0]), uit = [];
+  for (const [x, z] of bak) {
     if (uit.length >= VAST.length) break;
     const q = nearest(x + (Math.random() - .5) * 90, z + (Math.random() - .5) * 90, RIJWEG, 200);
     if (q && !uit.some(o => Math.hypot(o[0] - q.x, o[1] - q.z) < 220) && !VAST.some(o => Math.hypot(o[0] - q.x, o[1] - q.z) < 60)) uit.push([Math.round(q.x), Math.round(q.z)]);
@@ -108,15 +111,15 @@ export function dichtste() {
   for (const s of sterren) if (!s.taken) { const d = Math.hypot(s.x - pl.x, s.z - pl.z); if (d < bd) { bd = d; best = s; } }
   return best && { s: best, d: bd };
 }
-/** hoe ver en welke kant op, gezien vanuit de camera */
-export function richting() {
-  const q = dichtste(); if (!q) return '';
-  const c = G.camDir || { x: 0, z: -1 }, L = Math.hypot(c.x, c.z) || 1, fx = c.x / L, fz = c.z / L, dx = q.s.x - pl.x, dz = q.s.z - pl.z;
-  const voor = (dx * fx + dz * fz) / (q.d || 1), rechts = (dz * fx - dx * fz) / (q.d || 1);
-  const kant = q.d < 12 ? 'vlakbij' : voor > .8 ? 'recht vooruit' : voor < -.8 ? 'achter je' : voor > .3 ? (rechts > 0 ? 'rechts vooruit' : 'links vooruit') : rechts > 0 ? 'rechts' : 'links';
-  const m = q.d < 995 ? `${Math.round(q.d / 10) * 10 || 10} m` : `${(q.d / 1000).toFixed(1).replace('.', ',')} km`;
-  return `Volgende: ${m}, ${kant}`;
+/** hoe ver en welke kant op een plek ligt, gezien vanuit de camera: "120 m, rechts" */
+export function waarheen(x, z) {
+  const d = Math.hypot(x - pl.x, z - pl.z), c = G.camDir || { x: 0, z: -1 }, L = Math.hypot(c.x, c.z) || 1, fx = c.x / L, fz = c.z / L, dx = x - pl.x, dz = z - pl.z;
+  const voor = (dx * fx + dz * fz) / (d || 1), rechts = (dz * fx - dx * fz) / (d || 1);
+  const kant = d < 12 ? 'vlakbij' : voor > .8 ? 'recht vooruit' : voor < -.8 ? 'achter je' : voor > .3 ? (rechts > 0 ? 'rechts vooruit' : 'links vooruit') : rechts > 0 ? 'rechts' : 'links';
+  const m = d < 995 ? `${Math.round(d / 10) * 10 || 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`;
+  return `${m}, ${kant}`;
 }
+export function richting() { const q = dichtste(); return q ? `Volgende ster: ${waarheen(q.s.x, q.s.z)}` : ''; }
 
 export function wijsWeg() { const q = dichtste(); if (!q) return; goTo(q.s.x, q.s.z, 1); weg = q.s; ui.toast(`De weg naar de ster ${naamVan(q.s.x, q.s.z)} staat aan`, 'sterweg'); }
 export const wijst = () => !!weg && !!game.way;
