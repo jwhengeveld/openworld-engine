@@ -14,6 +14,7 @@ De engine (`game/engine/`) is gedeeld. Elk spel staat in `game/spellen/<id>/` en
 | `ambulance/` | Ambulance | `ambulance.js` |
 | `vliegen/` | Vliegen | `vliegtuig.js`, `toestel.js`, `cockpit.js` |
 | `drone/` | Fotodrone | `drone.js` |
+| `vleugelpak/` | Vleugelpak | `vlucht.js`, `hoogte.js`, `model.js` |
 | `sloop/` | Slopen | `derby.js` |
 | `zombie/` | Zombies | `zombies.js` |
 | `gta/` | Geheime modus | wapens en gezocht-systeem in `actie/` |

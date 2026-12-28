@@ -1,0 +1,214 @@
+// Vleugelpak: je springt uit een helikopter boven de stad, zweeft rakelings over daken en bomen, trekt je parachute open en landt op een doel.
+import * as T from 'three';
+import { G, ground, cls, clamp, lerp, terrain } from '../../engine/kern/core.js'; import { sleutel } from '../../engine/kern/stad.js';
+import { pl } from '../../engine/speler/player.js'; import { input } from '../../engine/kern/input.js'; import { sfx } from '../../engine/geluid/audio.js'; import { speel } from '../../engine/geluid/klank.js';
+import { ui } from '../../engine/kern/melding.js'; import { setWeather, setSeason } from '../../engine/beeld/sky.js'; import { zetLive } from '../../engine/kern/live.js';
+import { stroomKlaar } from '../../engine/wereld/world.js'; import { warmOp } from '../../engine/beeld/opwarmen.js'; import { botM } from '../../engine/leven/mensen.js'; import { keuzes } from '../../engine/scherm/hud.js'; import { setView } from '../../engine/beeld/view.js';
+import { toonUitslag, sluitUitslag } from '../uitslag.js'; import { LAAG } from '../deel.js';
+import { laadKaart, top, dichtbij } from './hoogte.js'; import { zweef, hang } from './vlucht.js'; import { helikopter, vleugeldoek, helm, parachute, doel, DEURPLEK } from './model.js';
+
+/** van: de helikopter hangt boven dit punt; naar: waar de plek zelf is; doelen: open plekken op de grond */
+const PLEKKEN = [
+  { id: 'plein', naam: 'Stadsplein', hoog: 560, naar: [60, 20], uit: [-.35, 1], doelen: [[-30, 20], [114, -82], [210, -178]] },
+  { id: 'park', naam: 'Park', hoog: 580, naar: [-1, 900], uit: [-.2, -1], doelen: [[-43, 942], [-67, 666], [-193, 996]] },
+  { id: 'sluis', naam: 'Sluis', hoog: 600, naar: [-407, 523], uit: [1, -.5], doelen: [[-413, 541], [-611, 679], [-77, 493]] },
+  { id: 'fort', naam: 'Fort', hoog: 650, naar: [1034, -1087], uit: [-1, .2], doelen: [[1052, -1189], [896, -1177], [890, -1291]] },
+  { id: 'rivier', naam: 'Rivier', hoog: 700, naar: [547, 2239], uit: [-.2, -1], doelen: [[673, 2305], [829, 2203], [733, 2113]] },
+  { id: 'ziekenhuis', naam: 'Ziekenhuis', hoog: 620, naar: [-190, 235], uit: [-1, -.4], doelen: [[-28, 265], [-52, 499]] },
+];
+const st = { aan: false, fase: 'uit', t: 0, ft: 0, plek: PLEKKEN[0], x: 0, y: 0, z: 0, psi: 0, gam: 0, V: 0, rol: 0, stuw: 0, af: 99, stuws: 3, punten: 0, reeks: 0, weg: 0, reeksPunten: 0, trap: 0, vh: 0, vy: 0, opent: 0, beeld: 0, fp: false, landing: 0, reden: '', soort: '', stuwVast: false, nr: 0, ster: 0, grond: 0 };
+let grp = null, heli = null, doek = null, muts = null, scherm = null, ringen = [], warm = false, oud = null, snap = true;
+const M = new T.Matrix4(), Q = new T.Quaternion(), Q0 = new T.Quaternion(), E = new T.Euler(), P = new T.Vector3(), X = new T.Vector3(), Y = new T.Vector3(), Z = new T.Vector3(), V1 = new T.Vector3(), V2 = new T.Vector3(), off = new T.Vector3(), kijk = new T.Vector3(), H = new T.Vector3();
+const aanraak = () => document.body.classList.contains('touch'), knop = () => aanraak() ? 'Actie' : 'E';
+const getal = n => Math.round(n).toLocaleString('nl-NL'), beste = p => { try { return +localStorage.getItem(sleutel('vleugelpak-' + p.id)) || 0; } catch { return 0; } };
+
+function bouw(scene) {
+  grp = new T.Group(); grp.visible = false; heli = helikopter(); doek = vleugeldoek(); muts = helm(); scherm = parachute(); ringen = [doel(), doel(), doel()]; grp.add(heli, doek, muts, scherm, ...ringen); scene.add(grp);
+  // de speler tekent met de andere mensen mee, maar hier in een eigen houding
+  const voor = G.tekenHulp; G.tekenHulp = (human, zetMens) => { voor?.(human, zetMens); if (st.aan) tekenSpeler(zetMens); };
+}
+
+function start(plek) {
+  zetLive(false); setView('3d', true); G.hour = 13.2; setWeather('helder', true); setSeason('zomer', true);
+  if (!oud) oud = { step: G.planeStep, cam: G.planeCam, rook: G.togglePlaneSmoke, handen: G.wapenHanden };
+  G.planeStep = stap; G.planeCam = camera; G.togglePlaneSmoke = actie; G.wapenHanden = handen;
+  st.aan = true; grp.visible = true; let id; try { id = localStorage.getItem(sleutel('vleugelpak')); } catch {}
+  sprong(plek || PLEKKEN.find(p => p.id === id) || PLEKKEN[0]);
+  if (!warm && G.tekenNu) { warm = true; for (const o of [heli, doek, muts, scherm, ...ringen]) o.visible = true; try { warmOp(grp, G.tekenNu); } catch {} zichtbaar(); }
+}
+function stop() {
+  if (!st.aan) return; st.aan = false; st.fase = 'uit'; st.nr++; grp.visible = false; sluitUitslag(); document.getElementById('fade')?.classList.remove('on');
+  if (oud) { G.planeStep = oud.step; G.planeCam = oud.cam; G.togglePlaneSmoke = oud.rook; G.wapenHanden = oud.handen; oud = null; }
+  G.vlucht = null; pl.air = 0; if (pl.mode === 'plane') { pl.mode = 'walk'; pl.show = true; pl.fp = false; pl.y = ground(pl.x, pl.z, 2.5).h; pl.vy = pl.v = pl.vx = pl.vz = 0; pl.nitroOn = false; }
+}
+/** een nieuwe sprong: de helikopter hangt klaar en de stad eronder wordt geladen */
+function sprong(plek) {
+  const nr = ++st.nr, [nx, nz] = plek.naar, l = Math.hypot(...plek.uit), x = nx + plek.uit[0] / l * 950, z = nz + plek.uit[1] / l * 950;
+  sluitUitslag(); try { localStorage.setItem(sleutel('vleugelpak'), plek.id); } catch {}
+  Object.assign(st, { plek, fase: 'laden', t: 0, ft: 0, x, y: plek.hoog, z, psi: Math.atan2(-(nz - z), nx - x), gam: 0, V: 0, rol: 0, stuw: 0, stuws: 3, punten: 0, reeks: 0, weg: 0, reeksPunten: 0, trap: 0, opent: 0, landing: 0, reden: '', soort: '', af: 99 });
+  H.set(x, plek.hoog, z); heli.position.copy(H); heli.rotation.set(0, st.psi, 0); heli.updateMatrixWorld(true); deurstand(); snap = true; st.fp = false; st.beeld = 0;
+  Object.assign(pl, { mode: 'plane', x: st.x, y: st.y, z: st.z, h: st.psi, v: 0, show: false, fp: false, nitro: 1, nitroOn: false, air: 1 }); zichtbaar(); ringen.forEach(r => { r.visible = false; });
+  document.getElementById('fade')?.classList.add('on'); G.eye.set(x, plek.hoog, z);
+  Promise.race([Promise.all([laadKaart(), stroomKlaar(x, z)]), new Promise(r => setTimeout(r, 15000))]).then(() => {
+    if (!st.aan || nr !== st.nr) return; st.fase = 'deur'; st.ft = 0; snap = true; document.getElementById('fade')?.classList.remove('on'); plek.doelen.forEach(([x, z], i) => { const r = ringen[i]; if (r) { r.position.set(x, terrain(x, z) + .14, z); r.visible = true; } });
+    ui.toast(`${plek.naam}: ${knop() === 'E' ? 'druk op E' : 'tik op Actie'} om te springen`, 'vleugel');
+  });
+}
+/** waar je staat in de open deur */
+function deurstand() { V1.set(...DEURPLEK).applyMatrix4(heli.matrixWorld); st.x = V1.x; st.y = V1.y + 1; st.z = V1.z; }
+/** nog in vlieghouding: onderweg, of stil blijven hangen waar je iets raakte */
+const inPak = () => st.fase === 'vlucht' || (st.fase === 'einde' || st.fase === 'uitslag') && st.soort !== 'geland' && st.soort !== 'scherm';
+function zichtbaar() { heli.visible = st.fase === 'laden' || st.fase === 'deur' || st.fase === 'vlucht' && st.ft < 7; doek.visible = inPak(); scherm.visible = st.fase === 'scherm' || (st.fase === 'einde' || st.fase === 'uitslag') && (st.soort === 'scherm' || st.soort === 'geland'); muts.visible = !(st.fp && st.fase !== 'deur') && st.fase !== 'laden'; }
+
+/** E, spatie of de knop Actie: springen, daarna de parachute */
+function actie() {
+  if (!st.aan || document.body.classList.contains('uitslag-open')) return false;
+  if (st.fase === 'uitslag') sprong(st.plek); // het bord is dicht zonder een andere plek te kiezen
+  else if (st.fase === 'deur') { st.fase = 'vlucht'; st.ft = 0; Object.assign(st, { psi: st.psi + .5, gam: -50 * Math.PI / 180, V: 16, rol: 0 }); sfx.swoosh?.(); ui.toast('Pijl omlaag is duiken, omhoog is optrekken', 'duik'); }
+  else if (st.fase === 'vlucht' && st.ft > .8) {
+    if (st.y - top(st.x, st.z) < 25) return einde('laag', 'Te laag voor de parachute'), true;
+    st.fase = 'scherm'; st.ft = 0; st.vh = st.V * Math.cos(st.gam); st.vy = st.V * Math.sin(st.gam); st.opent = 0; st.reeks = st.reeksPunten = 0; speel('zwaai', 1, { p: .55 }); speel('klap', .9, { p: .6, dl: .12 }); speel('zacht', .8, { p: .5, dl: .25 }); G.shake?.(.45); G.rumble?.(.6, .4, 260);
+  }
+  return true;
+}
+function stuw() { if (st.fase !== 'vlucht' || st.ft < 1 || st.stuw > 0 || !st.stuws) return; st.stuws--; st.stuw = .7; sfx.swoosh?.(); speel('turbo', .5); ui.toast(st.stuws ? `Stuw. Nog ${st.stuws}` : 'Dat was je laatste stuw', 'stuw' + st.stuws); }
+
+/** de sprong is klaar: kort laten zien waar je bent en dan de uitslag */
+function einde(soort, reden) { st.soort = soort === 'geland' ? 'geland' : st.fase === 'scherm' ? 'scherm' : soort; st.reden = reden; st.fase = 'einde'; st.ft = 0; st.V = 0; pl.nitroOn = false; G.shake?.(soort === 'geland' ? .15 : .3); }
+/** neerkomen onder het scherm: op de grond telt de afstand tot het dichtstbijzijnde doel */
+function land(boven) {
+  const gr = terrain(st.x, st.z), q = ground(st.x, st.z, gr + 2.5), dak = boven - gr > 2.2, water = !q.deck && cls(st.x, st.z) === 17;
+  st.y = (dak || water ? boven : q.h) + .98;
+  if (st.opent < .6) return einde('geland', 'Te laat opengetrokken');
+  if (dak) return einde('geland', 'Niet op de grond geland');
+  if (water) return einde('geland', 'In het water geland');
+  let d = 1e9; for (const [x, z] of st.plek.doelen) d = Math.min(d, Math.hypot(st.x - x, st.z - z));
+  st.landing = d <= 2 ? 1000 : d <= 40 ? Math.round(950 - (d - 2) / 38 * 850) : 50; sfx.landing?.(.35); if (st.landing > 300) sfx.win?.();
+  einde('geland', d <= 2 ? 'Precies in het midden' : d <= 9 ? 'Op het doel' : d <= 40 ? `${Math.round(d)} m naast het doel` : 'Veilig geland, ver van het doel');
+}
+function uitslag() {
+  st.fase = 'uitslag'; const vlieg = Math.round(st.punten), tot = vlieg + st.landing, oudB = beste(st.plek); if (tot > oudB) try { localStorage.setItem(sleutel('vleugelpak-' + st.plek.id), tot); } catch {}
+  toonUitslag({ kop: tot > oudB && oudB ? 'Nieuw record' : st.reden, baan: `${st.plek.naam}${tot > oudB && oudB ? ` · ${st.reden}` : ''}`,
+    rijen: [{ naam: 'Rakelings vliegen', tijd: getal(vlieg) }, { naam: 'Landing', tijd: getal(st.landing) }, { naam: 'Totaal', tijd: getal(tot), ik: true }, { naam: 'Beste hier', tijd: getal(Math.max(tot, oudB)) }],
+    tekst: st.landing ? 'Hoe dichter bij het midden, hoe meer punten voor de landing.' : 'Trek de parachute hoog genoeg open en kom op de grond neer, dan krijg je ook punten voor de landing.',
+    knoppen: [['Nog een sprong', () => sprong(st.plek)], ['Andere plek', () => keuzes(true)]] });
+}
+
+function stap(dt) {
+  if (!st.aan) return; st.t += dt; st.ft += dt; const inv = G.set.inv ? -1 : 1, I = input.vlieg, x = I.x, neus = I.neus * inv;
+  if (pl.fp !== st.fp) { st.beeld = (st.beeld + 1) % 3; st.fp = pl.fp = st.beeld === 2; snap = true; } // de beeldtoets: achter, dichtbij, ogen
+  const nu = !!(input.tnit || input.run && !input.trun); if (nu && !st.stuwVast) stuw(); st.stuwVast = nu;
+  if (st.fase === 'deur') { heli.position.y = st.plek.hoog + Math.sin(st.t * 1.3) * .12; heli.updateMatrixWorld(true); deurstand(); }
+  else if (st.fase === 'vlucht') {
+    if (st.ft < 7) { heli.position.x += Math.cos(heli.rotation.y) * 14 * dt; heli.position.z -= Math.sin(heli.rotation.y) * 14 * dt; heli.position.y += 3 * dt; heli.updateMatrixWorld(true); }
+    const raak = zweef(st, dt, x, neus);
+    if (raak) einde('raak', raak === 'boom' ? 'Tegen een boom' : raak === 'dak' ? 'Tegen een gebouw' : 'Te laat opengetrokken');
+    else rakelings(dt);
+  } else if (st.fase === 'scherm') {
+    hang(st, dt, x, neus); st.opent = Math.min(1, st.opent + dt / 1.1);
+    const boven = top(st.x, st.z), q = dichtbij(st.x, st.y, st.z); st.af = q.d;
+    if (st.y - .98 <= boven) { if (boven - st.y > 1.5) { st.x -= Math.cos(st.psi) * st.vh * dt; st.z += Math.sin(st.psi) * st.vh * dt; einde('scherm', q.wat === 'boom' ? 'In een boom geland' : 'Tegen een gebouw'); } else land(boven); }
+    else if (q.raak === 'boom' && st.y - terrain(st.x, st.z) < 14) einde('scherm', 'In een boom geland');
+  } else if (st.fase === 'einde') { if (st.ft > 1.8) uitslag(); }
+  if (st.fase !== 'deur' && st.fase !== 'laden' && heli.visible) heli.userData.rotor.rotation.y += dt * 24;
+  if (st.fase === 'deur' || st.fase === 'laden') heli.userData.rotor.rotation.y += dt * 24; heli.userData.staart.rotation.z += dt * 40;
+  zichtbaar(); zetScherm(); ringen.forEach(r => { if (r.visible) r.position.y = terrain(r.position.x, r.position.z) + .14; });
+  const grond = Math.max(0, st.y - terrain(st.x, st.z) - (st.fase === 'vlucht' ? 0 : 1)); st.grond = grond;
+  const v = st.fase === 'vlucht' || st.fase === 'scherm' ? st.V : 0;
+  Object.assign(pl, { x: st.x, y: st.y, z: st.z, h: st.psi, v, vx: Math.cos(st.psi) * v, vz: -Math.sin(st.psi) * v, nitroOn: st.stuw > 0, show: false, air: 1 });
+  // de rotor hoor je tot je een eind weg bent; de wind gaat met de vaart mee
+  G.vlucht = { v: v * 3.6, top: 300, koers: ((90 - st.psi * 180 / Math.PI) % 360 + 360) % 360, hoogte: Math.round(grond), soort: 'heli', gas: st.fase === 'deur' || st.fase === 'laden' ? -.2 : st.fase === 'vlucht' ? lerp(-.4, -1.556, clamp(st.ft / 4, 0, 1)) : -1.556, vy: 0 };
+}
+/** punten voor dicht en hard langs alles heen scheren; zolang je dichtbij blijft loopt de reeks op */
+const TRAPPEN = [[1.5, 'Mooi laag'], [3.5, 'Vlak erlangs'], [6, 'Wat een reeks'], [10, 'Ongelooflijk dichtbij']];
+function rakelings(dt) {
+  if (st.ft < 1.2) return; const q = dichtbij(st.x, st.y, st.z); st.af = q.d;
+  if (q.d < 15 && st.V > 22) {
+    const k = 1 - q.d / 15; st.weg = 0; st.reeks += dt; const erbij = (20 + 260 * Math.pow(k, 1.6)) * (.4 + st.V / 60) * maal() * dt; st.punten += erbij; st.reeksPunten += erbij;
+    const t = TRAPPEN[st.trap]; if (t && st.reeks >= t[0]) { st.trap++; ui.toast(`${t[1]} · punten ×${String(maal()).replace('.', ',')}`, 'reeks'); sfx.ring?.(); }
+    if (q.d < 4 && st.t - st.ster > .7) { st.ster = st.t; sfx.swoosh?.(); G.rumble?.(.15, .2, 80); }
+  } else if (st.reeks && (st.weg += dt) > .8) { st.reeks = st.reeksPunten = st.trap = st.weg = 0; }
+}
+const maal = () => 1 + Math.min(4, st.trap) * .5;
+
+function zetScherm() {
+  if (!scherm.visible) return; const neer = st.fase !== 'scherm' && st.soort === 'geland';
+  if (neer) { // het doek zakt achter je op de grond
+    const k = clamp(st.ft / 1.2, 0, 1), i = st.fase === 'uitslag' ? 1 : k; scherm.position.set(st.x - Math.cos(st.psi) * 4.5 * i, st.y - 1.8 * i, st.z + Math.sin(st.psi) * 4.5 * i); scherm.scale.set(1, lerp(1, .2, i), 1); scherm.userData.lijnen.visible = i < .4; scherm.rotation.set(0, st.psi, 0);
+  } else { const o = st.opent; scherm.position.set(st.x, st.y, st.z); scherm.rotation.set(st.rol, st.psi, 0, 'YXZ'); scherm.scale.set(lerp(.4, 1, o), lerp(.55, 1, o), lerp(.15, 1, o * o * (3 - 2 * o))); scherm.userData.lijnen.visible = true; }
+}
+/** de stand van het lijf: kop vooruit langs de vlucht en buik omlaag (in de figuur is x voor, y omhoog) */
+function ligStand(q) { const c = Math.cos(st.gam); Y.set(Math.cos(st.psi) * c, Math.sin(st.gam), -Math.sin(st.psi) * c); Z.set(Math.sin(st.psi), 0, Math.cos(st.psi)); X.crossVectors(Y, Z).normalize(); M.makeBasis(X, Y, Z); q.setFromRotationMatrix(M); return q.premultiply(Q0.setFromAxisAngle(Y, st.rol)); }
+function staStand(q, koers) { return q.setFromAxisAngle(V2.set(0, 1, 0), koers); }
+function handen() {
+  if (!st.aan) return oud?.handen?.() || null;
+  if (inPak()) { const f = Math.sin(st.t * 19) * .012 * (st.V / 60); return { mik: 0, pitch: 0, R: { p: [.02, 1.1 + f, .66], f: [0, -.5, 1], d: [1, 0, 0], g: .2 }, L: { p: [.02, 1.1 - f, -.66], f: [0, -.5, -1], d: [1, 0, 0], g: .2 } }; }
+  if (st.fase === 'scherm') return { mik: 0, pitch: 0, R: { p: [.14, 1.62, .34], f: [0, 1, 0], d: [1, 0, 0], g: .95 }, L: { p: [.14, 1.62, -.34], f: [0, 1, 0], d: [1, 0, 0], g: .95 } };
+  if (st.fase === 'deur') return { mik: 0, pitch: 0, R: { p: [.3, 1.55, .3], f: [1, .6, 0], d: [0, 1, 0], g: .9 } };
+  return null;
+}
+function tekenSpeler(zetMens) {
+  if (st.fase === 'laden' || st.fp && st.fase !== 'deur') return;
+  const lig = inPak(); let pose = 0, midden = 1;
+  if (st.fase === 'deur') { staStand(Q, st.psi + Math.PI / 2); }
+  else if (lig) { ligStand(Q); if (st.fase === 'vlucht' && st.ft < .8) { const k = st.ft / .8; staStand(Q0, st.psi + Math.PI / 2); const doel_ = Q.clone(); Q.copy(Q0).slerp(doel_, k * k * (3 - 2 * k)); } }
+  else if (st.soort === 'geland') staStand(Q, st.psi);
+  else { staStand(Q, st.psi); pose = 3; midden = .5; }
+  E.setFromQuaternion(Q, 'YZX'); P.set(0, midden, 0).applyQuaternion(Q); zetMens(pl, st.x - P.x, st.y - P.y, st.z - P.z, E.y, pose, 0, 1, { pitch: E.z, helling: E.x });
+  if (botM(pl, 5, muts.matrix, .01, .1, 0)) muts.matrixWorldNeedsUpdate = true; if (doek.visible) hangDoek();
+}
+const BOT_ = Array.from({ length: 28 }, () => new T.Vector3()), W = new T.Matrix4();
+/** het doek aan de botten: schouder, elleboog, pols, knie en voet, links en rechts */
+function hangDoek() {
+  for (const b of [7, 8, 9, 14, 15, 16, 20, 21, 22, 24, 25, 26]) { if (!botM(pl, b, W)) return; BOT_[b].setFromMatrixPosition(W); }
+  const p = doek.geometry.attributes.position, n = doek.geometry.attributes.normal; let i = 0;
+  const hoek = (a, b, c) => { V1.subVectors(b, a); V2.subVectors(c, a); V1.cross(V2).normalize(); for (const q of [a, b, c]) { p.setXYZ(i, q.x, q.y, q.z); n.setXYZ(i, V1.x, V1.y, V1.z); i++; } };
+  const KL = X.lerpVectors(BOT_[20], BOT_[21], .75), KR = Z.lerpVectors(BOT_[24], BOT_[25], .75);
+  hoek(BOT_[7], BOT_[8], KL); hoek(BOT_[8], BOT_[9], KL); hoek(BOT_[14], KR, BOT_[15]); hoek(BOT_[15], KR, BOT_[16]); hoek(BOT_[20], BOT_[22], BOT_[26]); hoek(BOT_[20], BOT_[26], BOT_[24]);
+  p.needsUpdate = n.needsUpdate = true;
+}
+
+const setFov = (cam, f, dt) => { const n = lerp(cam.fov, f, 1 - Math.exp(-dt * 1.6)); if (Math.abs(n - cam.fov) > .02) { cam.fov = n; cam.updateProjectionMatrix(); G.fovDirty = true; } };
+/** schuin achter je, rustig meebewegend */
+function camera(dt, cam) {
+  pl.show = false; const k = snap ? 1 : 1 - Math.exp(-dt * 4); let fov = 62, up = V2.set(0, 1, 0);
+  const co = Math.cos(st.psi), si = -Math.sin(st.psi), mik = P.set(st.x, st.y, st.z), wil = V1, naar = X;
+  if (st.fase === 'deur' || st.fase === 'laden') { wil.set(-4.6, 2.3, -5.6).applyQuaternion(heli.quaternion).add(heli.position).sub(mik); naar.set(1.6, -1.7, -1.2).applyQuaternion(heli.quaternion); fov = 66; }
+  else if (inPak()) {
+    const g = st.gam * .75, c = Math.cos(g), fx = co * c, fy = Math.sin(g), fz = si * c;
+    if (st.beeld === 2) { const h = Math.cos(st.gam), s = Math.sin(st.gam); wil.set(co * h * .95, s * .95 + .12, si * h * .95); naar.set(wil.x + co * c * 20, wil.y + fy * 20, wil.z + si * c * 20); }
+    else { const a = st.beeld ? 3 : 5.4, b = st.beeld ? .9 : 1.75; wil.set(-fx * a - fy * co * b, -fy * a + c * b, -fz * a - fy * si * b); naar.set(fx * 7, fy * 7 - .5, fz * 7); }
+    fov = 62 + clamp((st.V - 42) / 32, 0, 1) * 11 + (st.stuw > 0 ? 3 : 0);
+  } else { const a = st.beeld === 2 ? -.25 : st.beeld ? 6 : 11.5, b = st.beeld === 2 ? .75 : st.beeld ? 1.6 : 3.4; wil.set(-co * a, b, -si * a); naar.set(co * (st.beeld === 2 ? 20 : 4), st.beeld === 2 ? -5 : st.soort === 'geland' && st.fase !== 'scherm' ? -.2 : 1.4, si * (st.beeld === 2 ? 20 : 4)); fov = 64; }
+  // bij de uitslag staat links het bord: kijk links langs de springer, dan blijft hij rechts in beeld
+  if (st.fase === 'uitslag') { const q = wil.length() * .42; naar.x += si * q; naar.z -= co * q; }
+  if (snap) { off.copy(wil); kijk.copy(naar); cam.fov = fov; cam.updateProjectionMatrix(); G.fovDirty = true; snap = false; } else { const q = st.beeld === 2 && st.fase !== 'deur' ? 1 : k; off.lerp(wil, q); kijk.lerp(naar, q); }
+  cam.position.copy(mik).add(off); if (st.beeld !== 2 && st.fase !== 'deur') cam.position.y = Math.max(cam.position.y, top(cam.position.x, cam.position.z) + .8);
+  if (st.fase === 'vlucht') up.set(-si * Math.sin(st.rol) * (st.beeld === 2 ? .7 : .28), 1, co * Math.sin(st.rol) * (st.beeld === 2 ? .7 : .28)).normalize();
+  cam.up.copy(up); cam.lookAt(W_.copy(mik).add(kijk)); cam.up.set(0, 1, 0); setFov(cam, fov, dt);
+}
+const W_ = new T.Vector3();
+
+/** het dichtstbijzijnde doel gezien vanuit je vliegrichting */
+function wijs() {
+  let b = null, bd = 1e9; for (const [x, z] of st.plek.doelen) { const d = Math.hypot(x - st.x, z - st.z); if (d < bd) { bd = d; b = [x, z]; } } if (!b) return '';
+  const a = Math.atan2(-(b[1] - st.z), b[0] - st.x), h = Math.atan2(Math.sin(a - st.psi), Math.cos(a - st.psi));
+  return bd < 8 ? 'Het doel is onder je' : `Doel ${Math.round(bd / 5) * 5} m, ${Math.abs(h) < .3 ? 'rechtdoor' : Math.abs(h) > 2.4 ? 'achter je' : h > 0 ? 'links' : 'rechts'}`;
+}
+function stand() {
+  const f = st.fase, kmu = Math.round((f === 'vlucht' || f === 'scherm' ? st.V : 0) * 3.6), hoogte = Math.round(st.grond || 0);
+  const t = f === 'laden' ? 'De helikopter stijgt op' : f === 'deur' ? `Spring met ${knop()}` : f === 'vlucht' ? (st.y - top(st.x, st.z) < 25 && st.ft > 3 ? 'Trek eerst op, dan de parachute' : hoogte < 130 ? `Parachute open: ${knop()}` : 'Scheer laag over daken en bomen') : f === 'scherm' ? wijs() : f === 'uitslag' ? `Nog een sprong: ${knop()}` : st.reden;
+  const erbij = f === 'vlucht' && st.reeks ? ` ×${String(maal()).replace('.', ',')}` : '', rest = f === 'vlucht' ? `stuw ${st.stuws}` : f === 'deur' && beste(st.plek) ? `record ${getal(beste(st.plek))}` : st.plek.naam;
+  return { icoon: 'vliegen', groot: hoogte, eenheid: 'm hoog', t, s: `${kmu} km/u · ${getal(st.punten + st.landing)} punten${erbij} · ${rest}` };
+}
+
+export default {
+  id: 'vleugelpak', css: true, naam: 'Vleugelpak', desc: 'Spring uit een helikopter, scheer in een vleugelpak over daken en bomen, open je parachute en land op een doel.',
+  bouw, start: () => start(), stop, actieE: () => st.aan && (actie(), true),
+  stand, markers: () => st.aan ? st.plek.doelen.map(([x, z]) => ({ x, z, r: 7, c: '#ff7a1a', s: '#7a3a00', tx: '' })) : [],
+  keuzes: () => [{ kop: 'Sprongplek', opties: PLEKKEN.map(p => ({ t: p.naam, aan: p === st.plek, f: () => sprong(p) })) }],
+  hulp: m => m !== 'plane' ? null : [['Sturen', '← →'], ['Duiken of optrekken', '↓ ↑'], ['Springen, parachute', 'E'], ['Stuw', 'Shift'], ['Beeld', 'V']],
+  muziek: () => ({ naam: 'vlucht', lagen: st.fase === 'vlucht' ? LAAG(1, st.reeks > 1 ? 1 : .35, st.reeks > 5 ? 1 : 0) : LAAG(.7, st.fase === 'scherm' ? .25 : 0) }),
+  fase: () => st.fase,
+  /* voor de proef */ st, PLEKKEN, sprong,
+};

@@ -50,7 +50,7 @@ const adem = () => new Promise(r => setTimeout(r, 0));
 /** wat er onderweg bij moet of weg kan */
 function trek(x, z) { stroom(x, z); werk(playing ? 2.5 : 6); updateProps(x, z); updateNature(x, z); updateDetail(x, z); updateNabij(x, z); roep('trek', x, z); updateZaken(x, z); }
 G.viewDrag = viewDrag; function style(n) { if (!playing || ui.open || G.gameMode === 'drone') return; if (pl.mode === 'drone') leave(true); if (!setView(n)) return; if (!EIGEN_KIJK.has(G.gameMode)) { G.set.view = n; saveSet(); } sfx.swoosh?.(); G.ev?.('beeld', n); marks(); help(9); }
-G.kijkBij = id => { setView(EIGEN_KIJK.has(id) ? '3d' : G.set.view || 'top'); marks(); }; /** spellen met een eigen camera beginnen op straat; de rest zoals je het laatst koos */ const EIGEN_KIJK = new Set(['race', 'kart', 'split', 'ov', 'vliegen', 'drone', 'zombie', 'gta']);
+G.kijkBij = id => { setView(EIGEN_KIJK.has(id) ? '3d' : G.set.view || 'top'); marks(); }; /** spellen met een eigen camera beginnen op straat; de rest zoals je het laatst koos */ const EIGEN_KIJK = new Set(['race', 'kart', 'split', 'ov', 'vliegen', 'drone', 'vleugelpak', 'zombie', 'gta']);
 function marks() { for (const b of document.querySelectorAll('#styles button')) b.setAttribute('aria-pressed', b.dataset.v === view.name); document.body.dataset.view = view.name; }
 function start() { if (playing || start.bezig) return; start.bezig = true; telefoonLiggend(); naarStart(R.cam, begin); }
 function begin() { startIntro(R.cam); initAudio(); document.body.classList.remove('start'); playing = true; setTimeout(laadRest, 2500); input.enabled = true; if (!G.mobile) try { cv.requestPointerLock?.()?.catch?.(() => {}); } catch {} applyMode(selectedModeId()); help(18); }

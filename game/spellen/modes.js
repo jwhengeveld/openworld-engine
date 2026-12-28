@@ -14,10 +14,10 @@ import { sfx } from '../engine/geluid/audio.js';
 import { ui } from '../engine/kern/melding.js'; import { help } from './ui.js'; import { toonStand, zetStijl, keuzes } from '../engine/scherm/hud.js'; import { spelTegel, toonSpel, bedienKeuze } from '../engine/scherm/start.js';
 import { view } from '../engine/beeld/view.js'; import { maakFoto } from './drone/drone.js'; import { klok, LAAG } from './deel.js';
 import vrij from './vrij/spel.js'; import race from './race/spel.js'; import kart from './kart/spel.js'; import split from './split/spel.js'; import ov from './ov/spel.js'; import politie from './politie/spel.js'; import brandweer from './brandweer/spel.js';
-import ambulance from './ambulance/spel.js'; import vliegen from './vliegen/spel.js'; import drone from './drone/spel.js'; import sloop from './sloop/spel.js'; import zombie from './zombie/spel.js'; import gta from './gta/spel.js';
+import ambulance from './ambulance/spel.js'; import vliegen from './vliegen/spel.js'; import drone from './drone/spel.js'; import sloop from './sloop/spel.js'; import zombie from './zombie/spel.js'; import gta from './gta/spel.js'; import vleugelpak from './vleugelpak/spel.js';
 
 /** alle spellen, in de volgorde van het menu. Een nieuw spel: een map met spel.js erbij en hier één regel */
-const SPELLEN = [vrij, race, kart, split, ov, politie, brandweer, ambulance, vliegen, drone, sloop, zombie, gta], SPEL = Object.fromEntries(SPELLEN.map(s => [s.id, s]));
+const SPELLEN = [vrij, race, kart, split, ov, politie, brandweer, ambulance, vliegen, drone, vleugelpak, sloop, zombie, gta], SPEL = Object.fromEntries(SPELLEN.map(s => [s.id, s]));
 /** heeft: zonder dit lijstje in stad.json kan een stad het spel niet aan en blijft het uit het menu; geheim: staat niet in het menu */
 const ALLE = SPELLEN.filter(s => !s.geheim);
 export const GAME_MODES = [];
@@ -253,7 +253,7 @@ export function buildModes(scene) {
 }
 
 /** opruimen gaat in een vaste volgorde: eerst wat de speler zelf uit zijn toestel haalt, dan uitstappen, dan de rest. Elk spel ruimt zijn eigen spullen op, ook als het niet liep */
-const EERST = ['zombie', 'vliegen', 'drone'], DAN = ['politie', 'sloop', 'ov', 'race', 'brandweer', 'ambulance', 'vrij', 'kart', 'split'];
+const EERST = ['zombie', 'vliegen', 'drone', 'vleugelpak'], DAN = ['politie', 'sloop', 'ov', 'race', 'brandweer', 'ambulance', 'vrij', 'kart', 'split'];
 function stopAlles() { for (const k of EERST) SPEL[k]?.stop?.(); if (pl.mode !== 'walk') leave(true); for (const k of DAN) SPEL[k]?.stop?.(); for (const s of SPELLEN) if (!EERST.includes(s.id) && !DAN.includes(s.id)) s.stop?.(); }
 
 export function applyMode(id = chosen) {

@@ -1,0 +1,5 @@
+/* de stand linksboven zegt al hoe hoog en hoe hard: de meters van het vliegen blijven weg */
+body[data-mode=vleugelpak] :is(#vlucht,#speed){display:none}
+/* aanraakscherm: alleen Actie, Nitro (stuw), Beeld, Kaart, Keuzes en Menu */
+body.touch[data-mode=vleugelpak] #touch :is(#t-gas,#t-brake,#t-hb,#t-horn,#t-fire){display:none}
+body[data-mode=vleugelpak] #wijk{top:84px}body[data-mode=vleugelpak] #wijk:not(.on){transform:translate(-50%,-260%)}
