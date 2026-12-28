@@ -102,7 +102,7 @@ let vastT = -99;
 function vastTik() { if (pl.mode !== 'car' || !(pl.muur > 3)) return; if (document.getElementById('race-uit')) { pl.muur = 0; return; } // uitslag in beeld: laat de auto staan
   if (G.terugOpLijn?.()) { pl.muur = 0; autoHerstel(); } else if (pl.muur > 4) { pl.muur = 0; if (G.time - vastT < 25) return; vastT = G.time; ui.toast(`Zit je vast? Druk op ${uitlegToets('K')} om terug op de weg te komen`, 'vast'); } }
 export function autoHerstel() {
-  if (pl.mode !== 'car' || !pl.car) return false;
+  if (pl.mode !== 'car' || !pl.car || document.getElementById('race-uit')) return false;
   const q = G.terugOpLijn?.() || nearest(pl.x, pl.z, CARS, 80);
   if (!q) return false;
   pl.x = q.x; pl.z = q.z; pl.h = q.h;

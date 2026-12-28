@@ -165,8 +165,12 @@ export const getSplitPlayers = () => splitState.players;
 
 /** vast tegen een gevel of in het water: na een paar tellen sta je weer op de weg */
 function redden(p, gas, dt) {
-  const g = ground(p.x, p.z, p.y + 1), nat = p.idx > 0 && !g.deck && g.c === CLS.water; p.vast = nat || Math.abs(gas) > .3 && Math.abs(p.v) < 1.6 ? (p.vast || 0) + dt : 0; if (p.vast < (nat ? .5 : 3)) return; p.vast = 0;
-  const q = nearest(p.x, p.z, CARS, 200); if (!q) return; const o = p.idx ? p : pl; Object.assign(o, { x: q.x, z: q.z, h: q.h, y: ground(q.x, q.z, 1e9).h, v: 0, vx: 0, vz: 0 }); p.x = q.x; p.z = q.z; p.h = q.h; p.cam.userData.init = false; if (nat) sfx.splash?.();
+  const g = ground(p.x, p.z, p.y + 1), nat = p.idx > 0 && !g.deck && g.c === CLS.water; p.vast = nat || Math.abs(gas) > .3 && Math.abs(p.v) < 1.6 ? (p.vast || 0) + dt : 0; 
+  // ook wie heen en weer steekt zonder weg te komen (6 s gas binnen 5 m) krijgt hulp
+  if (!p.anker || Math.hypot(p.x - p.anker.x, p.z - p.anker.z) > 5) p.anker = { x: p.x, z: p.z, t: 0 }; else if (Math.abs(gas) > .3) p.anker.t += dt;
+  if (p.vast < (nat ? .5 : 3) && p.anker.t < 6) return; p.vast = 0; p.anker = null;
+  const q = nearest(p.x, p.z, CARS, 200); if (!q) return; if (G.time - (p.gered ?? -99) < 20) q.h += Math.PI; p.gered = G.time; // meteen weer vast: dan met de neus de andere kant op
+  const o = p.idx ? p : pl; Object.assign(o, { x: q.x, z: q.z, h: q.h, y: ground(q.x, q.z, 1e9).h, v: 0, vx: 0, vz: 0 }); p.x = q.x; p.z = q.z; p.h = q.h; p.cam.userData.init = false; if (nat) sfx.splash?.();
 }
 export function updateSplitScreen(dt) {
   const n = splitState.count;
