@@ -1,0 +1,11 @@
+// Haken: zo doen een stad en de spellen mee zonder dat de engine ze kent. Wie iets aanbiedt roept haak(naam, f) aan, de engine
+// roept op het juiste moment roep(naam, …). Welke haken er zijn staat in docs/ENGINE.md.
+const H = new Map();
+/** f meldt zich aan; geeft een functie terug om weer af te melden */
+export function haak(naam, f) { const L = H.get(naam) || H.set(naam, []).get(naam); L.push(f); return () => { const i = L.indexOf(f); if (i >= 0) L.splice(i, 1); }; }
+/** iedereen langs, op volgorde van aanmelden */
+export function roep(naam, ...a) { const L = H.get(naam); if (L) for (const f of L) f(...a); }
+/** hetzelfde, maar elk wacht op de vorige: voor het bouwen tijdens het laden */
+export async function roepAf(naam, ...a) { for (const f of H.get(naam) || []) await f(...a); }
+/** het eerste antwoord dat iets is */
+export function eerste(naam, ...a) { const L = H.get(naam); if (L) for (const f of L) { const v = f(...a); if (v) return v; } return null; }

@@ -2,7 +2,7 @@
 De hoogte komt uit het oppervlaktemodel, de kleur van het dak uit de luchtfoto."""
 from rasters import *
 from scipy import ndimage as ndi
-BET,BAK,MET,HOU,LEER=27,28,29,30,31   # materialen in de grondshader (game/js/world.js)
+BET,BAK,MET,HOU,LEER=27,28,29,30,31   # materialen in de grondshader (game/engine/wereld/world.js)
 DAMW=(104,86,70)
 STEEN=[(150,86,66),(134,74,58),(164,104,78),(178,140,104),(120,72,60)]
 def muurvlakken(steil=True):

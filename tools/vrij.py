@@ -2,7 +2,7 @@
 De hartlijnen (Overture) en de ingemeten punten (BGT) komen uit verschillende bronnen en liggen soms een meter uit elkaar."""
 import numpy as np,shapely
 def stroken(edges,groep):
-    """rijlijnen zoals het verkeer in het spel ze volgt (zie carOff in game/js/actors.js): lijnstukken met hoogte"""
+    """rijlijnen zoals het verkeer in het spel ze volgt (zie carOff in game/engine/leven/actors.js): lijnstukken met hoogte"""
     A=[];B=[]
     for e in edges:
         k=e['k'];g='auto' if k<=6 else 'fiets' if k==7 else 'voet'

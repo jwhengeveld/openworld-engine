@@ -25,7 +25,7 @@ def bgt(name):
     f,w=pickle.load(open(f'{D}/bgt/{name}.pkl','rb'))
     if not f: return [],np.array([],dtype=object)
     g=shapely.from_wkb(w); k=np.nonzero(~shapely.is_missing(g)&binnen(g))[0]
-    if name=='overbruggingsdeel':   # het blok en de middenpijler van de Plofsluis staan in game/js/bakens.js, alleen de weg ernaast blijft
+    if name=='overbruggingsdeel':   # het blok en de middenpijler van de Plofsluis staan in game/steden/nieuwegein/bakens.js, alleen de weg ernaast blijft
         q=shapely.Point(*PLOF[:2]); k=np.array([i for i in k if not (g[i].distance(q)<3 and (g[i].area>2500 or f[i].get('type')=='sloof'))])
     if name in('kunstwerkdeel_vlak','waterdeel'):   # de hefdeuren van de Beatrixsluis bouwt het spel zelf: eronder is het water
         a,h=(f,g) if name=='kunstwerkdeel_vlak' else pickle.load(open(f'{D}/bgt/kunstwerkdeel_vlak.pkl','rb')); h=h if name=='kunstwerkdeel_vlak' else shapely.from_wkb(h)

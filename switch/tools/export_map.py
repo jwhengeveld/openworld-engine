@@ -15,7 +15,7 @@ ROOT = '/Volumes/JWH/Developer/Webapps/Nieuwegein'
 OUT_BIN = os.path.join(ROOT, 'switch/romfs/nieuwegein_world.bin')
 os.makedirs(os.path.dirname(OUT_BIN), exist_ok=True)
 
-# World bounds matching GEB in game/js/staat.js
+# World bounds matching GEB in game/engine/kern/staat.js
 GEB_X, GEB_Z, GEB_W, GEB_H = -2500.0, -4000.0, 6000.0, 7750.0
 
 

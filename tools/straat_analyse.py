@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_SV = ROOT.parent / "Nieuwegein-streetview" / "streetview"
 DATA_DIR = ROOT / "game" / "data"
 
-# Moet exact overeenkomen met GEB in game/js/staat.js: { x: -2500, z: -4000, w: 6000, h: 7750 }
+# Moet exact overeenkomen met GEB in game/engine/kern/staat.js: { x: -2500, z: -4000, w: 6000, h: 7750 }
 X0, Z0, W_M, H_M = -2500.0, -4000.0, 6000.0, 7750.0
 STEP = 10.0
 GW, GH = int(W_M / STEP), int(H_M / STEP)  # 600 x 775

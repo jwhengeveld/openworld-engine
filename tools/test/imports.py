@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """imports.py [map]: kijkt of elke naam die een speelbestand invoert ook echt uitgevoerd wordt door het andere bestand"""
 import re,sys,glob,os
-D=sys.argv[1] if len(sys.argv)>1 else os.path.join(os.path.dirname(__file__),'../../game/js'); X={}
+D=sys.argv[1] if len(sys.argv)>1 else os.path.join(os.path.dirname(__file__),'../../game'); X={}
 def uit(f):
     if f in X: return X[f]
     s=open(f).read(); n=set(); X[f]=n
@@ -29,12 +29,12 @@ def uit(f):
             elif d==0 and c==',': naam=True
             elif d==0 and c==';' or d<0: break
             j+=1
-    for m in re.finditer(r"export\s*\*\s*from\s*'(\./[^']+)'",s): n|=uit(os.path.join(os.path.dirname(f),m[1]))
+    for m in re.finditer(r"export\s*\*\s*from\s*'(\.[^']+)'",s): n|=uit(os.path.join(os.path.dirname(f),m[1]))
     return n
 fout=0
-for f in sorted(glob.glob(D+'/*.js')):
-    for m in re.finditer(r"import\s*\{([^}]*)\}\s*from\s*'(\./[^']+)'",open(f).read()):
-        g=os.path.join(D,m[2]); 
+for f in sorted([f for m in ('engine','spellen','steden') for f in glob.glob(D+'/'+m+'/**/*.js',recursive=True)]+glob.glob(D+'/*.js')):
+    for m in re.finditer(r"import\s*\{([^}]*)\}\s*from\s*'(\.[^']+)'",open(f).read()):
+        g=os.path.normpath(os.path.join(os.path.dirname(f),m[2])); 
         if not os.path.exists(g): print(os.path.basename(f),'mist bestand',m[2]); fout=1; continue
         for q in m[1].split(','):
             a=q.split(' as ')[0].strip()
