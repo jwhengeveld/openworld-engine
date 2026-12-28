@@ -1,6 +1,6 @@
 // Laden, hoogte en ondergrond, botsingen. De gedeelde staat staat in staat.js, de materialen in mat.js.
 import * as T from 'three';
-import { HOLTE, inGat, stadsbestand } from './stad.js'; import { G, GEB, TEGEL, clamp, lerp } from './staat.js'; import { Pak, uitpak, vlak8, vlak16, vlak24 } from '../wereld/tegel.js'; import { cacheGet, cachePut } from './cache.js';
+import { STAD, HOLTE, inGat, stadsbestand } from './stad.js'; import { G, GEB, TEGEL, clamp, lerp } from './staat.js'; import { Pak, uitpak, vlak8, vlak16, vlak24 } from '../wereld/tegel.js'; import { cacheGet, cachePut } from './cache.js';
 export * from './staat.js'; import { eenmalig } from './geheugen.js'; export { eenmalig }; export { patch, COMMON, glsl, Veel, Vrij, eigenTex, eigenWaarde, perDing, variant, verweef } from '../beeld/mat.js';
 
 // ---- laden met echte voortgang
@@ -65,24 +65,19 @@ const OFF = new Float32Array(32); for (const [c, o] of [[1, -.1], [2, -.1], [3, 
 G.plats = []; // losse vlakken, zoals tramperrons
 const pg = new Map(); let pn = 0; const PK = (x, z) => (Math.floor(x / 16) + 400) * 1000 + Math.floor(z / 16) + 400;
 /** losse vloeren (perrons, bordessen) in een raster, zodat er per punt maar een paar bekeken worden */ function vloeren(x, z) { if (G.plats.length !== pn) { pg.clear(); pn = G.plats.length; for (const p of G.plats) { const r = Math.sqrt(p.r2 ||= (p.l + p.w) ** 2); for (let i = Math.floor((p.x - r) / 16); i <= Math.floor((p.x + r) / 16); i++) for (let j = Math.floor((p.z - r) / 16); j <= Math.floor((p.z + r) / 16); j++) { const k = (i + 400) * 1000 + j + 400, l = pg.get(k); if (l) l.push(p); else pg.set(k, [p]); } } } return pg.get(PK(x, z)); }
-const CP = (x, z) => x > -318.5 && x < -64 && z > -195 && z < -75; // binnen Cityplaza
 /** de vloer onder (x, z) voor voeten op hoogte y: de hoogste losse vloer die past, een helling (roltrap, trap) gaat voor de vloer er vlak boven; zonder y de begane grond */
+/** overdekte straat van de stad, als die er is */ const HAL = STAD.hal || {}, CP = HAL.bereik || (() => false);
 export function ground(x, z, y = 1e9) { const F = vloeren(x, z); if (F) { const laag = y >= 1e9 && CP(x, z); let b = null, bh = 0, hel = null, hh = 0; for (const p of F) { const dx = x - p.x, dz = z - p.z; if (dx * dx + dz * dz > p.r2) continue; const u = dx * p.c + dz * p.s; if (Math.abs(u) > p.l || Math.abs(-dx * p.s + dz * p.c) > p.w || y >= (p.max || 1e10)) continue; const h = p.h + (p.sl ? clamp(u / p.l * .5 + .5, 0, 1) * p.sl : 0); if (y <= h - 1 || laag && h < 2) continue; if (!b || (laag ? h < bh : h > bh)) { b = p; bh = h; } if (p.sl && (!hel || h > hh)) { hel = p; hh = h; } } if (hel && !laag && bh - hh < 1) { b = hel; bh = hh; } if (b) return { h: bh, c: b.cl ?? 14, deck: false, rol: b.rol || null }; } const t = terrain(x, z), d = deck(x, z); if (d !== null && y > d - 1.3 && d > t - 1) { const c = clsTop(x, z) || 6; return { h: d + OFF[c], c, deck: true }; } const c = cls(x, z); return { h: t + OFF[c], c, deck: false }; }
 
-// ---- het dak van Cityplaza: hoogte van het plafond, voor de camera, de regen en het geluid
-const BG = 2.75, GEWELF = [[-318, -292, -105.025, 4.525, 3.17, 2.2], [-292, -209, -105.15, 3.25, 1.9, 1.9], [-160, -128, -105.435, 3.185, 1.9, 1.9], [-128, -96, -105.4, 2.98, 1.9, 1.9], [-96, -66.4, -105.3, 2.72, 1.9, 1.9]]; // x0, x1, midden, halve breedte, half gewelf, steek
-export const inKelder = (x, z, y) => y < 1.7 && x > -192.1 && x < -175.5 && z > -128.7 && z < -112.9;
+// ---- een dak boven de straat (winkelcentrum, station): de stad levert zelf de vorm in STAD.hal, zie docs/ENGINE.md
+export const inKelder = HAL.kelder || (() => false);
 /** onder de grond of onder een plein, met de voeten op hoogte y */ export const inGarage = (x, z, y) => { const g = inGat(HOLTE, x, z); return !!g && y < g[5] - .1; };
 /** hoogte (NAP) van het eerste plafond boven (x, z) voor iemand op hoogte y; null in de open lucht */
 export function plafond(x, z, y = 3) {
-  { const g = inGat(HOLTE, x, z); if (g && y < g[5] - .05) return g[5]; }
-  if (!CP(x, z)) return null; if (inKelder(x, z, y) && !(x > -186.15 && x < -182.55 && z > -119.7 && z < -114)) return 2.42;
-  if (y < 6) { const F = vloeren(x, z); if (F) for (const p of F) if (p.h > 7 && !p.sl) { const dx = x - p.x, dz = z - p.z; if (Math.abs(dx * p.c + dz * p.s) < p.l && Math.abs(-dx * p.s + dz * p.c) < p.w) return p.h - .48; } }
-  const r = Math.hypot(x + 184.6, z + 103.5); if (r < 25.4 && z < -101.2 || y > 6 && x > -196.6 && x < -172.2 && z > -131.1 && z < -116) return y > 6 ? BG + 7.9 : BG + (z > -106 ? lerp(9.5, 5.2, (z + 106) / 4.8) : 9.5);
-  if (z > -113 && z < -100.2 && x > -318 && x < -66.4) { for (const [a, b, m, w, v, st] of GEWELF) if (x >= a && x < b) { const q = Math.abs(z - m); return BG + (q > w ? 3.86 : q > v ? lerp(5.55, 3.86, (q - v) / (w - v)) : 5.65 + st * Math.sqrt(1 - (q / v) ** 2)); } return BG + 3.86; }
-  if (x > -188 && x < -178 && z < -118) { if (z < -186) return z > -194.4 ? BG + 3.75 : null; const q = Math.min(x + 187.42, -181.08 - x); return BG + (z < -157 ? 4.06 : z < -142 ? (q < .55 ? lerp(3.86, 5.55, clamp(q / .55, 0, 1)) : 8.8) : 3.92); }
-  if (x > -190.6 && x < -177.8 && z >= -101.4 && z < -80) return BG + 4.1; if (x > (z < -97.8 ? -294.6 : -291.9) && x < -276.6 && z >= -100.4 && z < -75.5) return BG + 3.82; return null; }
-/** staat dit punt droog: onder het dak van Cityplaza of onder een brug? */
+  { const g = inGat(HOLTE, x, z); if (g && y < g[5] - .05) return g[5]; } if (!CP(x, z)) return null;
+  if (y < 6 && !inKelder(x, z, y)) { const F = vloeren(x, z); if (F) for (const p of F) if (p.h > 7 && !p.sl) { const dx = x - p.x, dz = z - p.z; if (Math.abs(dx * p.c + dz * p.s) < p.l && Math.abs(-dx * p.s + dz * p.c) < p.w) return p.h - .48; } }
+  return HAL.plafond(x, z, y); }
+/** staat dit punt droog: onder een dak of onder een brug? */
 export const overdekt = (x, z, y = 3) => { if (inGarage(x, z, y)) return true; if (CP(x, z)) { const p = plafond(x, z, y - .1); return p !== null && y < p + 6; } const d = deck(x, z); return d !== null && d > y + 2.2; };
 
 // ---- werk in kleine stukjes: een taak is een generator, die per beeld een paar milliseconden krijgt

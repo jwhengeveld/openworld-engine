@@ -1,5 +1,5 @@
 // Politie & Need for Speed: Hot Pursuit achtervolgingssysteem (1–5 sterren, surveillances, interventie-eenheden, wegblokkades).
-import { puntLamp, spotLamp } from '../../engine/beeld/licht.js';
+import { STAD } from '../../engine/kern/stad.js'; import { puntLamp, spotLamp } from '../../engine/beeld/licht.js';
 import * as T from 'three';
 import { G, rand, ground, collide, rayWalls, clamp, lerp, angDiff } from '../../engine/kern/core.js';
 import { GB, propMat, TYPES } from '../../engine/bouw/geo.js';
@@ -31,7 +31,7 @@ const redCd = new Map();
 
 const MAX_HEAT = 5;
 const MSG_SLOOP = ['Vernieling van gemeentelijk eigendom!', 'Die lantaarnpaal had nog maar twintig jaar te gaan!', 'Meldkamer: verdachte ruimt de straatmeubilair-inventaris op', 'Verkeersborden tellen ook als overheidseigendom!'];
-const MSG_START = ['Meldkamer Nieuwegein: een surveillancewagen kijkt mee', 'Politie gealarmeerd! Zwaailicht gaat aan', 'Meerdere eenheden opgeroepen in Nieuwegein!', 'WEGBLOKKADES! Snelle interventie-eenheid ingezet!', 'MEEST GEZOCHT IN NIEUWEGEIN! Alles rijdt uit!'];
+const MSG_START = [`Meldkamer ${STAD.naam}: een surveillancewagen kijkt mee`, 'Politie gealarmeerd! Zwaailicht gaat aan', `Meerdere eenheden opgeroepen in ${STAD.naam}!`, 'WEGBLOKKADES! Snelle interventie-eenheid ingezet!', 'MEEST GEZOCHT IN NIEUWEGEIN! Alles rijdt uit!'];
 
 export const NO_POLICE_MODES = new Set(['vrij', 'politie', 'vliegen', 'drone', 'zombie', 'ov', 'brandweer', 'ambulance', 'kart', 'split', 'sloop', 'race']);
 export const isPolitieEnabled = () => G.politieEnabled !== false;
@@ -120,7 +120,7 @@ export function buildPolitie(sc) {
     heatUp(k, pick(MSG_SLOOP));
     if (S.sloop === undefined) S.sloop = 0;
     S.sloop++;
-    if (S.sloop === 3) G.nieuws?.('Melding: verdachte rijdt lantaarnpalen omver in Nieuwegein.');
+    if (S.sloop === 3) G.nieuws?.(`Melding: verdachte rijdt lantaarnpalen omver in ${STAD.naam}.`);
     else if (S.sloop === 5) G.nieuws?.('Gemeentewerken vraagt extra palen aan: al 5 objecten gesloopt!');
     if (S.sloop >= 10) G.egg?.('sloper');
   };
@@ -149,7 +149,7 @@ export function heatUp(k, why = '') {
     lastHeatToast = G.time;
     const msg = MSG_START[n - 1] || '';
     ui.toast(why ? `${why} — ${msg}` : msg, 'pol');
-    G.nieuws?.(n >= 5 ? 'BREKEND: 5-sterren klopjacht in Nieuwegein! Alle eenheden uitgerukt.' : n === 3 ? 'Politiehelikopter cirkelt nu boven Nieuwegein!' : n === 4 ? 'Politie plaatst wegblokkades na wilde achtervolging!' : why || msg);
+    G.nieuws?.(n >= 5 ? `BREKEND: 5-sterren klopjacht in ${STAD.naam}! Alle eenheden uitgerukt.` : n === 3 ? `Politiehelikopter cirkelt nu boven ${STAD.naam}!` : n === 4 ? 'Politie plaatst wegblokkades na wilde achtervolging!' : why || msg);
     if (n >= 2 && lastStar < 2) sfx.checkpoint?.();
   } else if (why && n >= 1 && G.time - lastHeatToast > 6) {
     lastHeatToast = G.time;

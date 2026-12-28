@@ -4,8 +4,8 @@ export const CARS = k => k <= 6, BIKES = k => k === 7 || (k >= 3 && k <= 6), FEE
 export const net = { E: [], out: [], cells: new Map(), names: [], pos: [] };
 const VMAX = [17, 14, 13, 9.5, 8, 4.5, 5];
 const CC = 25, CO = 200, ck = (x, z) => (Math.floor(x / CC) + CO) * 1000 + Math.floor(z / CC) + CO;
-/** onder het dak van Cityplaza wordt alleen gelopen */
-const binnen = ([x, , z]) => x > -320 && x < -64 && Math.abs(z + 105.1) < 5 || z < -100 && Math.hypot(x + 184.6, z + 103.5) < 25 || Math.abs(x + 184) < 4 && z > -188 && z < -79 || Math.abs(x + 284) < 8 && z > -102 && z < -75;
+/** onder een dak wordt alleen gelopen */
+const binnen = STAD.hal?.voet || (() => false);
 export function buildNet(W) {
   const { a: A, k: K, P, r: R } = wegen(), m = A.length / 4; let o = 0; const dak = []; net.names = W.names; net.E = new Array(m); net.out = Array.from({ length: W.nodes }, () => []);
   for (let i = 0; i < m; i++) { const n = A[i * 4 + 3], p = new Array(n); let L = 0; for (let k = 0; k < n; k++, o += 3) { const q = p[k] = [P[o], P[o + 2], P[o + 1], R[o / 3] / 50]; /* laatste: ruimte naast de hartlijn */ if (k) L += Math.hypot(q[0] - p[k - 1][0], q[2] - p[k - 1][2]); } const e = net.E[i] = { i, a: A[i * 4], b: A[i * 4 + 1], k: K[i * 2] < 8 && p.some(binnen) ? (dak.push(A[i * 4], A[i * 4 + 1]), 9) : K[i * 2], o: K[i * 2 + 1], n: A[i * 4 + 2], p, L };

@@ -173,7 +173,7 @@ function spawnSuspect() {
   }
   cars.add(c);
   dienstState.suspect = c;
-  dienstState.streetName = streetAt(c.x, c.z) || 'Nieuwegein';
+  dienstState.streetName = streetAt(c.x, c.z) || STAD.naam;
   try { goTo(c.x, c.z, 1); } catch {}
   sfx.alarm?.();
   ui.toast(`${sc.title}: ${sc.suspect.replace(/\.$/, '')}. Rijd de auto klem tot de verdachte uitstapt`, '112');
@@ -364,7 +364,7 @@ export function switchSloopVehicle(type = 'mustang') {
 }
 
 export function sloopRank(score) {
-  return score >= 5000 ? 'LEGENDARISCH' : score >= 2500 ? 'Nieuwegein Ramp' : score >= 1000 ? 'Sloopkogel' : 'Sloper';
+  return score >= 5000 ? 'LEGENDARISCH' : score >= 2500 ? `${STAD.naam} Ramp` : score >= 1000 ? 'Sloopkogel' : 'Sloper';
 }
 
 export function startSloopDerby() {

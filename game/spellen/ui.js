@@ -1,5 +1,5 @@
 // Alles op het scherm: straatnaambord, kaart, opdrachten, menu.
-import { ui } from '../engine/kern/melding.js'; import { KLUS, EGGS } from './klus.js'; import { Vector3 } from 'three'; import { G, GEB, rand, KN, KM, kaart, tegelOp, muren, taak, ground, cls, clamp, lerp } from '../engine/kern/core.js'; import { pl, place, nearThing, toggleDrone, leave, HANDLING_PRESETS, handling, setHandling, applyHandlingPreset } from '../engine/speler/player.js'; import { net, nearSegs, streetAt } from '../engine/wereld/net.js'; import { S, reset, fmt } from '../engine/kern/voortgang.js'; import { PLACES, game, goTo, setWay, startJob, startRace, stopJob } from './game.js'; import { moving, bubbles } from '../engine/leven/actors.js'; import { trams, tramHud, NR } from '../engine/ov/tram.js'; import { input } from '../engine/kern/input.js'; import { setVol, sfx } from '../engine/geluid/audio.js'; import { W, setWeather, season } from '../engine/beeld/sky.js'; import { live, liveTekst, weerTekst } from '../engine/kern/live.js'; import { shops } from '../engine/wereld/shops.js'; import { WK } from '../engine/bouw/logo.js'; import { politieAutos, wegblokkades, politieHud, heli, heatUp, resetPolitie } from './politie/politie.js'; import { streetRaces, activeRace, startStreetRace, stopStreetRace } from './race/race.js'; import { sloopStats } from '../engine/effect/sloop.js'; import { spuitPlek, activeTaxi, startTaxi, startVuurwerk, volgendeLook } from './stadextra.js'; import { MISSIES, triggerMissie, stopMissie, activeMissie } from './missies.js'; import { RACE_TARGETS } from '../engine/samen/records.js';
+import { STAD, wijkvak } from '../engine/kern/stad.js'; import { ui } from '../engine/kern/melding.js'; import { KLUS, EGGS } from './klus.js'; import { Vector3 } from 'three'; import { G, GEB, rand, KN, KM, kaart, tegelOp, muren, taak, ground, cls, clamp, lerp } from '../engine/kern/core.js'; import { pl, place, nearThing, toggleDrone, leave, HANDLING_PRESETS, handling, setHandling, applyHandlingPreset } from '../engine/speler/player.js'; import { net, nearSegs, streetAt } from '../engine/wereld/net.js'; import { S, reset, fmt } from '../engine/kern/voortgang.js'; import { PLACES, game, goTo, setWay, startJob, startRace, stopJob } from './game.js'; import { moving, bubbles } from '../engine/leven/actors.js'; import { trams, tramHud, NR } from '../engine/ov/tram.js'; import { input } from '../engine/kern/input.js'; import { setVol, sfx } from '../engine/geluid/audio.js'; import { W, setWeather, season } from '../engine/beeld/sky.js'; import { live, liveTekst, weerTekst } from '../engine/kern/live.js'; import { shops } from '../engine/wereld/shops.js'; import { WK } from '../engine/bouw/logo.js'; import { politieAutos, wegblokkades, politieHud, heli, heatUp, resetPolitie } from './politie/politie.js'; import { streetRaces, activeRace, startStreetRace, stopStreetRace } from './race/race.js'; import { sloopStats } from '../engine/effect/sloop.js'; import { spuitPlek, activeTaxi, startTaxi, startVuurwerk, volgendeLook } from './stadextra.js'; import { MISSIES, triggerMissie, stopMissie, activeMissie } from './missies.js'; import { RACE_TARGETS } from '../engine/samen/records.js';
 import { tempo, ovBalk, vlucht, keuzeLijst } from '../engine/scherm/hud.js'; import { spelTegel } from '../engine/scherm/start.js'; const $ = i => document.getElementById(i), el = (t, p = {}, ...c) => { const e = Object.assign(document.createElement(t), p); e.append(...c); return e; }; let ct, map, open = false;
 const show = (e, v) => { if (e.hidden === v) e.hidden = !v; }, set = (e, t) => { if (e._t !== t) { e._t = t; e.textContent = t; } };
 Object.defineProperties(ui, Object.getOwnPropertyDescriptors({
@@ -37,42 +37,15 @@ function overlay(g, k, rot) { // in kaartcoördinaten
   const mps = G.mpMarkers?.(); if (mps?.length) for (const mp of mps) dot(mp.x, mp.z, 8.5, mp.color || '#38bdf8', '#fff', (mp.name || 'S')[0].toUpperCase());
   const mms = G.modeMarkers?.(); if (mms?.length) for (const mm of mms) dot(mm.x, mm.z, mm.r || 6, mm.c || '#ff2e4c', mm.s || '#fff', mm.tx); }
 const arrow = (g, s) => { g.beginPath(); g.moveTo(s, 0); g.lineTo(-s * .75, s * .7); g.lineTo(-s * .35, 0); g.lineTo(-s * .75, -s * .7); g.closePath(); g.fillStyle = '#0b3f9e'; g.fill(); g.lineWidth = s * .22; g.strokeStyle = '#fff'; g.stroke(); };
-/** Echte Nieuwegeinse wijk op (x, z) voor GTA-stijl wijkbanner (Turf.js-stijl geofencing) */
-export function wijkAt(x, z) {
-  if (z < -2150) return x > 220 ? 'Blokhoeve' : 'Galecop';
-  if (z < -1220) {
-    if (x < -120) return 'Batau-Noord';
-    if (x < 420) return 'Zuilenstein';
-    return x > 1400 ? 'Plettenburg' : 'Jutphaas-Wijkersloot';
-  }
-  if (z < -340) {
-    if (x < -150) return 'Batau-Zuid';
-    if (x > 1350) return 'Plettenburg';
-    if (x > 740) return 'Rijnhuizen';
-    return 'Jutphaas-Wijkersloot';
-  }
-  if (z < 460) {
-    if (x > 1650) return 'Het Klooster';
-    if (x > 850) return 'Plettenburg';
-    if (x > 260) return 'Merwestein';
-    if (x < -210) return 'Doorslag';
-    return 'Stadscentrum';
-  }
-  if (z < 1650) {
-    if (x > 1750) return 'Het Klooster';
-    if (x > 300) return 'Fokkesteeg';
-    if (x < -280) return 'Doorslag';
-    return 'Park Oudegein';
-  }
-  return x < 240 ? 'Hoog-Zandveld' : 'Vreeswijk';
-}
+/** wijk op (x, z), voor het wijkbord */
+export const wijkAt = (x, z) => wijkvak(STAD.wijken, x, z) || STAD.naam;
 let curWijk = '', wijkCd = 0, wijkT = null;
 function checkWijk(px, pz) {
   const w = wijkAt(px, pz), now = performance.now();
   if (w !== curWijk && now - wijkCd > 6000) {
     curWijk = w; wijkCd = now;
     const e = $('wijk'); if (!e) return;
-    set(e.firstElementChild, w); set(e.lastElementChild, 'Nieuwegein');
+    set(e.firstElementChild, w); set(e.lastElementChild, STAD.naam);
     e.classList.add('on');
     clearTimeout(wijkT);
     wijkT = setTimeout(() => e.classList.remove('on'), 3800);
@@ -140,7 +113,7 @@ function lists() { const mm = $('menu-modes'); if (mm && G.GAME_MODES) { mm.repl
   add('Taxi', `${S.taxi || 0} ritten`, 'Haal zwaaiende klanten op (G in de auto) en breng ze op tijd naar hun bestemming voor flinke fooi.', activeTaxi() ? 'Taxi stoppen' : 'Taxi starten', () => { menu(false); startTaxi(); });
   add('Telefoonmissies', `${S.missies || 0} gehaald`, 'Beantwoord oproepen (N) en kies tussen stille afleveringen of risicovolle vluchten met politie.', activeMissie() ? 'Missie stoppen' : 'Laat telefoon rinkelen', () => { menu(false); activeMissie() ? stopMissie('Missie gestopt') : triggerMissie(); });
   add('Vuurwerkshow', 'Doorslag', 'Lanceer tien kleurrijke 3D-vuurwerkpijlen boven het water bij het Stadshuis.', 'Vuurwerk starten', () => { menu(false); startVuurwerk(); });
-  add('Sfeer', 'L', 'Wissel direct tussen Gouden Avondzon, Neon Nacht-Race, Noordse Winter, Mist en Echt Nieuwegein.', 'Volgende look', () => { menu(false); volgendeLook(); });
+  add('Sfeer', 'L', 'Wissel direct tussen Gouden Avondzon, Neon Nacht-Race, Noordse Winter, Mist en de stad zoals hij nu is.', 'Volgende look', () => { menu(false); volgendeLook(); });
   add('Pakketbezorger', `${S.jobs} ${S.jobs === 1 ? 'ronde' : 'rondes'}`, 'Haal bij Cityplaza of het Muntplein drie pakketten op en breng ze op tijd naar echte adressen. Botsen kost geld.', j?.k === 'pak' ? 'Ronde stoppen' : 'Route naar het ophaalpunt', () => { j?.k === 'pak' ? stopJob('Ronde gestopt') : goTo(game.depot.x, game.depot.z, 1); menu(false); }); for (const r of game.races) add(r.naam, S[r.id] ? fmt(S[r.id]) : 'Nog geen tijd', `Een fietsrit van ${(r.len / 1000).toFixed(1).replace('.', ',')} km op tijd, ${r.id === 'best' ? 'door de stad en het park' : 'rond de Bazuinlaan en door Park Kokkebogaard'}.`, j?.k === 'fiets' ? 'Rit stoppen' : 'Route naar de start', () => { j?.k === 'fiets' ? stopJob('Rit gestopt') : goTo(r.x, r.z, 1); menu(false); }); for (const k of KLUS) add(k.n, k.stand(), k.wat, j?.id === k.id ? 'Opdracht stoppen' : 'Route naar de start', () => { j?.id === k.id ? stopJob('Opdracht gestopt') : j ? ui.toast('Rond eerst je opdracht af') : goTo(k.x, k.z, 1); menu(false); }); add('Kunstroute', `${S.art.length} van ${game.art.length}`, 'Alle kunstwerken uit de gemeentelijke kaart staan paars op de kaart. Zoek ze op.'); add('Geheimen', `${S.eggs.length} van ${EGGS.length}`, 'De stad zit vol grappen en geheimen. Wat je nog mist, staat hieronder als hint.', 'Geincode invoeren', () => { menu(false); setTimeout(() => G.openCode(), 60); }); add('Afgelegd', `${(S.km + S.fiets).toFixed(1).replace('.', ',')} km`, `Waarvan ${S.fiets.toFixed(1).replace('.', ',')} km op de fiets.`); add('Fotodrone', 'P', 'Vlieg vrij rond en bekijk de stad van boven, zonder iets in beeld.', 'Drone starten', () => { menu(false); toggleDrone(); }); $('t-doen').replaceChildren(el('h2', { textContent: 'Te doen' }), D, el('h2', { textContent: 'Geheimen' }), el('ul', { className: 'eggs' }, ...EGGS.map(e => el('li', { className: S.eggs.includes(e[0]) ? 'ok' : '' }, el('b', { textContent: S.eggs.includes(e[0]) ? e[1] : '???' }), el('span', { textContent: e[2] }))))); }
 export function menu(v = !open, tab) { if (document.body.classList.contains('start')) return; open = v; $('menu').hidden = !v; document.body.classList.toggle('paused', v); input.enabled = !v; if (v) { input.keep = true; document.exitPointerLock?.(); lists(); if (tab || !document.querySelector('.tab.on')) pick(tab || 'kaart'); V.x = 0; V.z = 0; fitted = false; scherp(pl.x, pl.z); nuUit(); requestAnimationFrame(big); } }
 const pick = t => { for (const b of document.querySelectorAll('nav [data-t]')) { b.classList.toggle('on', b.dataset.t === t); $('t-' + b.dataset.t).classList.toggle('on', b.dataset.t === t); } if (t === 'kaart') requestAnimationFrame(big); }; const hourOut = () => { const h = +$('s-hour').value % 24; $('o-hour').textContent = `${String(h | 0).padStart(2, '0')}:${String((h % 1) * 60 | 0).padStart(2, '0')}`; };

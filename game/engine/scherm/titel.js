@@ -2,7 +2,7 @@
 import { STAD } from '../kern/stad.js'; import { G, clamp, lerp } from '../kern/staat.js'; import { live, sec } from '../kern/live.js';
 const zacht = t => t * t * (3 - 2 * t), rust = matchMedia('(prefers-reduced-motion: reduce)').matches && !new URLSearchParams(location.search).has('film');
 /** d duur, u uur van de dag, a-b weg van de camera, k-l weg van het kijkpunt, f beeldhoek */
-export const SHOTS = STAD.titelbeelden || [];
+export const SHOTS = STAD.titelbeelden?.length ? STAD.titelbeelden : [{ d: 60, u: 10.4, f: 50 }];
 /** in de stand Nu is het ook achter het menu zo laat als buiten */
 const uur = u => live.aan ? sec() / 3600 : u;
 let nr = 0, t = 0, tot = 0, klaar = false; const vel = () => document.getElementById('wissel');

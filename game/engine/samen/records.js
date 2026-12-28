@@ -1,5 +1,5 @@
 // Persoonlijke records, race ghost-cars en optionele online leaderboard-hook (geïnspireerd op Dexie.js & Supabase).
-import { ghostGet, ghostPut } from '../kern/cache.js';
+import { STAD } from '../kern/stad.js'; import { ghostGet, ghostPut } from '../kern/cache.js';
 import { S, save } from '../kern/voortgang.js';
 
 export const RACE_TARGETS = {
@@ -9,11 +9,7 @@ export const RACE_TARGETS = {
   kanaal: 76,
 };
 
-export const DRIFT_TARGETS = [
-  { naam: 'A.C. Verhoefweg', pts: 2400 },
-  { naam: 'Zuidstedeweg', pts: 1800 },
-  { naam: 'Batauweg', pts: 1200 },
-];
+export const DRIFT_TARGETS = (STAD.drift || []).map(([naam, pts]) => ({ naam, pts }));
 
 export function syncOnlineScore(board, score, meta = {}) {
   const cfg = typeof window !== 'undefined' ? window.NG_SUPABASE : null;
@@ -35,7 +31,7 @@ export function syncOnlineScore(board, score, meta = {}) {
   }
 }
 
-export function saveDriftRecord(pts, street = 'Nieuwegein') {
+export function saveDriftRecord(pts, street = STAD.naam) {
   const p = Math.round(pts);
   if (p > (S.bestDrift || 0)) {
     S.bestDrift = p;

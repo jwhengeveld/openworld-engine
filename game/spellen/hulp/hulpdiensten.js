@@ -63,7 +63,7 @@ function dispatchFire() {
   brandState.x = q.x;
   brandState.z = q.z;
   brandState.y = ground(q.x, q.z, 2.5).h;
-  brandState.street = streetAt(q.x, q.z) || 'Nieuwegein';
+  brandState.street = streetAt(q.x, q.z) || STAD.naam;
   brandState.firePct = 100;
   brandState.waitT = 0;
 
@@ -196,7 +196,7 @@ function dispatchAmbu() {
   ambuState.tx = q.x;
   ambuState.tz = q.z;
   ambuState.ty = ground(q.x, q.z, 2.5).h;
-  ambuState.street = streetAt(q.x, q.z) || 'Nieuwegein';
+  ambuState.street = streetAt(q.x, q.z) || STAD.naam;
   ambuState.timeLeft = Math.round(45 + rijAfstand(q.x, q.z) / 9);
   ambuState.stability = 100; ambuState.bezig = 0; patient = omstander = null; zusters = [];
   ambuState.waitT = 0;

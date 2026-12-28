@@ -1,5 +1,5 @@
 // Wapens, projectielen, explosies & HP voor GTA- en Zombie-modus.
-import { puntLamp } from '../../engine/beeld/licht.js';
+import { STAD } from '../../engine/kern/stad.js'; import { puntLamp } from '../../engine/beeld/licht.js';
 import * as T from 'three';
 import { G, ground, rayWalls, clamp, lerp } from '../../engine/kern/core.js';
 import { poles } from '../../engine/wereld/props.js';
@@ -192,7 +192,7 @@ export function triggerExplosion(x, y, z, radius = 11, power = 1.0) {
   combat.kills += zKills;
 
   if (G.gameMode === 'gta') {
-    heatUp(0.75, 'Explosie gemeld in Nieuwegein!');
+    heatUp(0.75, `Explosie gemeld in ${STAD.naam}!`);
     G.onSloopBonus?.(3);
   } else if (G.gameMode === 'sloop') {
     G.onSloopBonus?.(3);
@@ -297,7 +297,7 @@ export function fireWeapon(cam) {
   }
   if (autoRaak) combat.hitT = .16;
   // de meldkamer telt per seconde, niet per kogel
-  if (G.gameMode === 'gta' && !(combat.meldT > G.time)) { combat.meldT = G.time + 1.1; heatUp(autoRaak ? .26 : .13, autoRaak ? 'Auto beschoten in Nieuwegein!' : 'Schietpartij gemeld!'); }
+  if (G.gameMode === 'gta' && !(combat.meldT > G.time)) { combat.meldT = G.time + 1.1; heatUp(autoRaak ? .26 : .13, autoRaak ? `Auto beschoten in ${STAD.naam}!` : 'Schietpartij gemeld!'); }
   return true;
 }
 /** kogel tegen de kast van een auto, in de assen van de auto */

@@ -1,5 +1,5 @@
-// Centrale spelmodus-registry & lifecycle-manager voor alle 10 modi in Nieuwegein.
-import { G, ground } from '../engine/kern/core.js';
+// Centrale spelmodus-registry & lifecycle-manager voor alle spellen.
+import { STAD } from '../engine/kern/stad.js'; import { G, ground } from '../engine/kern/core.js';
 import { pl, applyHandlingPreset, enterCar, leave } from '../engine/speler/player.js';
 import { cars, makeCar, ruimVerkeer } from '../engine/leven/actors.js';
 import { nearest, CARS, streetAt, startWeg } from '../engine/wereld/net.js';
@@ -20,25 +20,27 @@ import { buildKart, startKart, stopKart, kartUseItem, grantKartItem, kartMarkers
 import { ui } from '../engine/kern/melding.js'; import { help } from './ui.js'; import { toonStand, zetStijl, keuzes } from '../engine/scherm/hud.js'; import { spelTegel, toonSpel, bedienKeuze } from '../engine/scherm/start.js';
 import { view } from '../engine/beeld/view.js'; import { startDrone, stopDrone, droneState, maakFoto, toonAlbum, wisFotos, droneMarkers, droneStand } from './lucht/drone.js';
 
-export const GAME_MODES = [
-  { id: 'vrij', naam: 'Rondlopen', desc: 'Loop, fiets of rijd door heel Nieuwegein. Zoek de tien gouden sterren, ontdek bekende plekken of pak onderweg een opdracht op.' },
-  { id: 'race', naam: 'Straatrace', desc: 'Race bij avondzon over vier circuits tegen drie tegenstanders. Je beste rit rijdt als schim met je mee.' },
-  { id: 'kart', naam: 'Karten', desc: 'Zes banen vol bochten om doorheen te driften, met voorwerpen om naar elkaar te gooien. Voor een tot vier spelers.' },
+/** heeft: zonder dit lijstje in stad.json kan een stad het spel niet aan en blijft het uit het menu */
+const ALLE = [
+  { id: 'vrij', naam: 'Rondlopen', desc: `Loop, fiets of rijd door heel ${STAD.naam}. Zoek de tien gouden sterren, ontdek bekende plekken of pak onderweg een opdracht op.` },
+  { id: 'race', heeft: 'races', naam: 'Straatrace', desc: 'Race bij avondzon over vier circuits tegen drie tegenstanders. Je beste rit rijdt als schim met je mee.' },
+  { id: 'kart', heeft: 'kartbanen', naam: 'Karten', desc: 'Zes banen vol bochten om doorheen te driften, met voorwerpen om naar elkaar te gooien. Voor een tot vier spelers.' },
   { id: 'split', naam: 'Samen op één scherm', desc: 'Tikkertje met auto’s voor twee, drie of vier spelers, op één toetsenbord of met controllers. Wie het kortst hem is, wint.' },
-  { id: 'ov', naam: 'Tram en bus', desc: 'Rijd tramlijn 20 of 21 of een van de vijf buslijnen, met echte haltes en rijtijden. Kom op tijd en rem zacht, want je reizigers staan.' },
-  { id: 'politie', naam: 'Politie', desc: 'Achtervolg verdachten door de stad, leg een spijkermat neer en houd ze aan.' },
+  { id: 'ov', heeft: 'ov', naam: 'Tram en bus', desc: 'Rijd tramlijn 20 of 21 of een van de vijf buslijnen, met echte haltes en rijtijden. Kom op tijd en rem zacht, want je reizigers staan.' },
+  { id: 'politie', heeft: 'boeven', naam: 'Politie', desc: 'Achtervolg verdachten door de stad, leg een spijkermat neer en houd ze aan.' },
   { id: 'brandweer', naam: 'Brandweer', desc: 'Rijd met sirene naar de brand en blus hem met het waterkanon op de wagen.' },
   { id: 'ambulance', naam: 'Ambulance', desc: 'Haal patiënten op en breng ze snel en voorzichtig naar het ziekenhuis.' },
-  { id: 'vliegen', naam: 'Vliegen', desc: 'Vlieg met een sportvliegtuig, een straaljager of een dubbeldekker een ronde langs twaalf ringen. Landen op een weiland kan ook.' },
-  { id: 'drone', naam: 'Fotodrone', desc: 'Zweef boven de stad en leg vijftien bekende plekken vast. Hoe mooier de foto, hoe meer sterren.' },
+  { id: 'vliegen', heeft: 'ringen', naam: 'Vliegen', desc: 'Vlieg met een sportvliegtuig, een straaljager of een dubbeldekker een ronde langs twaalf ringen. Landen op een weiland kan ook.' },
+  { id: 'drone', heeft: 'fotoplekken', naam: 'Fotodrone', desc: 'Zweef boven de stad en leg vijftien bekende plekken vast. Hoe mooier de foto, hoe meer sterren.' },
   { id: 'sloop', naam: 'Slopen', desc: 'Rijd in twee minuten zo veel mogelijk omver. Hoe sneller achter elkaar, hoe meer punten.' },
   { id: 'zombie', naam: 'Zombies', merk: '18+', desc: 'Overleef golf na golf in een donkere, verlaten stad. Alleen voor volwassenen.' },
 ];
+export const GAME_MODES = ALLE.filter(m => !m.heeft || (Array.isArray(STAD[m.heeft]) ? STAD[m.heeft].length : STAD[m.heeft]));
 
 const $ = id => document.getElementById(id);
 let chosen = 'vrij', active = 'vrij', lastHudT = 0;
 // staat bewust niet in GAME_MODES: gaat alleen open met de code, en na opnieuw laden weer dicht
-const GEHEIM = { id: 'gta', naam: 'GTA Nieuwegein', desc: 'De hele stad, zonder regels.' }, HASH = 2900048465;
+const GEHEIM = { id: 'gta', naam: `GTA ${STAD.naam}`, desc: 'De hele stad, zonder regels.' }, HASH = 2900048465;
 let open = false;
 const bestaat = id => GAME_MODES.some(m => m.id === id) || (open && id === GEHEIM.id);
 const VOLWASSEN = 'zombie', onthoud = id => { if (id === GEHEIM.id || id === VOLWASSEN) return; try { localStorage.setItem('nieuwegein-mode', id); } catch {} };
@@ -81,7 +83,7 @@ export function buildModes(scene) {
       zombieState.gameOver = true; sfx.verloren();
       G.big?.('Gegrepen', `Golf ${zombieState.wave}, ${zombieState.kills} zombies verslagen. Druk op R voor een nieuwe poging`, 'zombie');
     } else if (active === 'gta') {
-      ui.toast(`Je bent gewond${reason ? ': ' + reason : ''}. Je begint weer bij het Stadshuis`, 'gtadown');
+      ui.toast(`Je bent gewond${reason ? ': ' + reason : ''}. Je begint weer in het centrum`, 'gtadown');
       setTimeout(() => {
         if (active === 'gta') {
           resetCombat(true);

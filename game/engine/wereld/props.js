@@ -1,5 +1,5 @@
 // Straatmeubilair op de echte plekken uit de BGT; hekken, hagen, naamborden en de lantaarn-lichtkaart.
-import * as T from 'three'; import { G, U, patch, Hash, hash2, cls, terrain, plekken, elk, bordNr, addSeg, Veel } from '../kern/core.js'; import { GB, Scatter, propMat, bikeGeo } from '../bouw/geo.js'; import { opTegel, afTegel } from './world.js';
+import { STAD, wijkvak } from '../kern/stad.js'; import * as T from 'three'; import { G, U, patch, Hash, hash2, cls, terrain, plekken, elk, bordNr, addSeg, Veel } from '../kern/core.js'; import { GB, Scatter, propMat, bikeGeo } from '../bouw/geo.js'; import { opTegel, afTegel } from './world.js';
 export const poles = new Hash(10);
 export async function buildProps(scene, W) {
   const put = (n, g, o) => new Scatter(scene, g, plekken(n), o), pole = (n, r) => elk(n, (x, y, z) => poles.add({ x, z, y, r }));
@@ -18,15 +18,11 @@ export async function buildProps(scene, W) {
   const lampPoles = new Map();
   elk('lamp', (x, y, z, h, i) => {
     const p = [x, y, z, h, 1], c = cls(x, z);
-    const inVreeswijk = x > 480 && x < 860 && z > 2240 && z < 2760 && c !== 1;
-    const inJutphaas = x > 540 && x < 820 && z > -1360 && z < -1050 && c !== 1;
-    const inZuilenstein = x > -120 && x < 520 && z > -1860 && z < -1180 && c !== 1;
-    const inKlooster = x > 1520 && z > 200;
-    const inMuntPlein = Math.hypot(x + 545, z + 1505) < 165;
-    const isErfZone = (x < -140 && z > 220 && z < 1550) || (x > 80 && x < 1200 && z > 620 && z < 1850) || (x < 460 && z > 1550 && z < 2700);
-    if (inVreeswijk || inJutphaas) Lsier.push(p);
-    else if (isErfZone && (c === 2 || c === 5 || c === 7 || c === 14) && hash2(i, 13) < .58) Lerf.push(p);
-    else if (inZuilenstein || inMuntPlein || (inKlooster && hash2(i, 17) < .78) || (c !== 1 && hash2(i, 23) < .24)) Lgrijs.push(p);
+    // welke mast er staat hangt van de wijk af: stad.json, lampen
+    const w = c === 1 ? '' : wijkvak(STAD.lampen, x, z);
+    if (w === 'sier') Lsier.push(p);
+    else if (w === 'erf' && (c === 2 || c === 5 || c === 7 || c === 14) && hash2(i, 13) < .58) Lerf.push(p);
+    else if ((w === 'grijs' && hash2(i, 17) < .85) || (c !== 1 && hash2(i, 23) < .24)) Lgrijs.push(p);
     else Lrood.push(p);
   });
   addBreek(new Scatter(scene, mast([.185, .026, .032], 6.0, .78), Lrood, { R: 260, cap: 520 }), Lrood, 'lamp', .1, true);
@@ -40,7 +36,7 @@ export async function buildProps(scene, W) {
   b = new GB().col([.16, .10, .06]).mat(.75); for (let k = 0; k < 4; k++) b.at(-.18 + k * .12, .46, 0).box(.10, .035, 1.75); for (let k = 0; k < 3; k++) b.at(-.27 - k * .025, .60 + k * .12, 0, 0, 0, .2).box(.03, .10, 1.75); b.col([.05, .05, .055]).mat(.5, .4); for (const z of [-.7, .7]) { b.at(-.02, .23, z).box(.42, .05, .05); b.at(.14, .23, z).box(.05, .46, .05); b.at(-.24, .42, z, 0, 0, .2).box(.045, .9, .05); } put('bank', b.build(), { R: 130, cap: 110 }); elk('bank', (x, y, z, h) => { for (const s of [-.55, .55]) poles.add({ x: x - Math.sin(h) * s, z: z - Math.cos(h) * s, y, r: .42 }); });
   // abri
   b = new GB().col([.12, .13, .14]).mat(.35, .6); b.at(0, 2.45, 0).box(1.6, .10, 4.1); for (const [x, z] of [[-.7, -1.95], [-.7, 1.95], [-.7, 0], [.65, -1.95], [.65, 1.95]]) b.at(x, 1.2, z).box(.06, 2.4, .06); b.col([.035, .05, .055]).mat(.04, .1); b.at(-.7, 1.25, 0).box(.012, 2., 3.8); b.at(0, 1.25, -1.95).box(1.25, 2., .012); b.col([.75, .75, .72]).mat(.3, 0, 3); b.at(0, 1.3, 1.95).box(1.2, 1.75, .11); b.col([.22, .16, .1]).mat(.7); b.at(-.45, .48, -.2).box(.35, .05, 2.4); put('abri', b.build(), { R: 220, cap: 40 }); elk('abri', (x, y, z, h) => { const bx = x - Math.cos(h) * .35, bz = z + Math.sin(h) * .35; for (const s of [-1.35, 0, 1.35]) poles.add({ x: bx - Math.sin(h) * s, z: bz - Math.cos(h) * s, y, r: .45 }); });
-  b = new GB().col([1, 1, 1]).mat(.5, .2); b.at(0, .5, 0).cyl(.21, .19, .86, 14); b.col([.04, .04, .045]).mat(.5, .3); b.at(0, .97, 0).cyl(.13, .22, .11, 14); { const L = []; elk('prullenbak', (x, y, z, h, i) => { const wc = Math.hypot(x + 545, z + 1505) < 220 || Math.hypot(x + 150, z + 2845) < 220 || Math.hypot(x, z - 2450) < 220 || Math.hypot(x + 150, z + 90) < 260; L.push([x, y, z, h, 1, wc || hash2(i, 31) < .35 ? [.24, .016, .065] : [.09, .13, .10]]); }); addBreek(new Scatter(scene, b.build(), L, { R: 115, cap: 70, kleur: true, shadow: false }), L, 'prullenbak', .22); }
+  b = new GB().col([1, 1, 1]).mat(.5, .2); b.at(0, .5, 0).cyl(.21, .19, .86, 14); b.col([.04, .04, .045]).mat(.5, .3); b.at(0, .97, 0).cyl(.13, .22, .11, 14); { const L = []; elk('prullenbak', (x, y, z, h, i) => { const wc = wijkvak(STAD.bakken, x, z); L.push([x, y, z, h, 1, wc || hash2(i, 31) < .35 ? [.24, .016, .065] : [.09, .13, .10]]); }); addBreek(new Scatter(scene, b.build(), L, { R: 115, cap: 70, kleur: true, shadow: false }), L, 'prullenbak', .22); }
   b = new GB().col([.62, .24, .02]).mat(.4); b.at(0, .8, 0).box(.5, 1.05, .9); b.col([.05, .05, .05]); b.at(0, .15, 0).box(.4, .3, .7); b.at(.255, 1.1, 0).box(.01, .06, .5); put('brievenbus', b.build(), { R: 160, cap: 12 }); pole('brievenbus', .45);
   b = new GB().col([.20, .24, .22]).mat(.6, .1); b.at(0, .55, 0).box(.35, 1.1, .8); b.col([.15, .18, .16]); b.at(0, 1.13, 0).box(.42, .06, .88); put('kast', b.build(), { R: 120, cap: 90 }); pole('kast', .4);
   b = new GB().col([.11, .12, .13]).mat(.55, .35); b.at(0, .04, 0).box(1.55, .08, 1.55); b.col([.08, .09, .10]).mat(.45, .4); b.at(0, .62, 0).rbox(.72, 1.12, .68, .05); b.col([.52, .54, .55]).mat(.32, .75); b.at(.34, .82, 0, 0, 0, -.18).rbox(.12, .36, .46, .03); b.col([.04, .28, .08]).mat(.4); b.at(0, 1.19, 0).box(.68, .05, .64); put('container', b.build(), { R: 160, cap: 40 }); pole('container', .8);
@@ -71,7 +67,7 @@ export function updateProps(x, z) { lampVenster(x, z); bordVenster(x, z); spoorV
 
 // ---- hekken en hagen, per tegel; de geometrie komt kant en klaar uit de hulpdraad (tegel.js)
 function hekken(scene) { // 0 hek 1 muur 2 geluidsscherm 3 haag 4 schutting 5 leuning
-  const m = patch(new T.MeshStandardMaterial({ side: T.DoubleSide }), { key: 'fence', vHead: 'attribute vec4 aF; varying vec4 vF;', vBegin: 'vF=aF;', fHead: 'varying vec4 vF;', fColor: /* glsl */`if((abs(vW.x+175.)<4.9&&vW.z>-18.&&vW.z<2.5&&vW.y<3.4)||(abs(vW.x+112.)<4.5&&vW.z>-134.5&&vW.z<-112.&&vW.y<3.4))discard; float u=vF.x,v=vF.y,h=vF.z; int k=int(vF.w+.5); vec3 c=vec3(.3); float rr=.7; float d=length(vW-cameraPosition);
+  const m = patch(new T.MeshStandardMaterial({ side: T.DoubleSide }), { key: 'fence', vHead: 'attribute vec4 aF; varying vec4 vF;', vBegin: 'vF=aF;', fHead: 'varying vec4 vF;', fColor: /* glsl */`${HEKGAT} float u=vF.x,v=vF.y,h=vF.z; int k=int(vF.w+.5); vec3 c=vec3(.3); float rr=.7; float d=length(vW-cameraPosition);
  if(k==0){ float b=abs(fract(u/.115)-.5)*.115; bool on=b>.0475||abs(v-h+.03)<.025||abs(v-.14)<.02||abs(fract(u/2.5)-.5)*2.5>1.225; if(d>45.){ if(h21(floor(gl_FragCoord.xy))>.34)discard; } else if(!on)discard; c=vec3(.045,.07,.055); rr=.45; }
  else if(k==1){ vec2 q=vec2(u/.22,v/.06); q.x+=.5*mod(floor(q.y),2.); vec2 f=fract(q); float j=step(.05,f.x)*step(.17,f.y); c=mix(vec3(.33,.31,.28),vec3(.24,.115,.075)*(.75+.5*h21(floor(q))),j); if(v>h-.07)c=vec3(.36,.35,.33); }
  else if(k==2){ c=vec3(.16,.20,.17)*(.8+.3*step(.5,fract(v/.5))); if(abs(fract(u/3.)-.5)*3.>1.42)c=vec3(.3); }
@@ -83,6 +79,7 @@ function hekken(scene) { // 0 hek 1 muur 2 geluidsscherm 3 haag 4 schutting 5 le
   afTegel.push(t => { if (t.hekM) { scene.remove(t.hekM); t.hekM.geometry.dispose(); } });
 }
 // ---- blauwe straatnaamborden met de echte namen: 64 vakken op een vel, steeds voor de dichtstbijzijnde straten
+/** openingen in schuttingen en hekken, uit stad.json: [x0, x1, z0, z1, hoogte] */ const HEKGAT = (STAD.gaten?.hekopening || []).map(g => `if(vW.x>float(${g[0]})&&vW.x<float(${g[1]})&&vW.z>float(${g[2]})&&vW.z<float(${g[3]})&&vW.y<float(${g[4]}))discard;`).join('');
 const VK = 64, BW = 512, BH = 64; let bc, bg, bt, bm, bpaal, bnam, bord = [], bx = 1e9, bz = 1e9; const vak = new Map(), vrij = [];
 function naamborden(scene, namen) {
   bnam = namen; const nr = bordNr(); elk('naam', (x, y, z, h, i) => bord.push([x, y, z, h, nr[i]])); bc = document.createElement('canvas'); bc.width = BW * 4; bc.height = BH * 16; bg = bc.getContext('2d'); bg.textBaseline = 'middle'; bg.textAlign = 'center'; bt = new T.CanvasTexture(bc); bt.colorSpace = T.SRGBColorSpace; bt.flipY = false; bt.anisotropy = 8; for (let i = VK - 1; i >= 0; i--) vrij.push(i);

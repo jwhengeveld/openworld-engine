@@ -46,7 +46,7 @@ export function postNieuws(txt) {
 
 // ---- 2. GECUREERDE SFEER-LOOKS (geïnspireerd op osm_3d_model looks.js [MIT])
 export const LOOKS = [
-  { id: 'nu', naam: 'Echt Nieuwegein (Nu)', live: true },
+  { id: 'nu', naam: `Echt ${STAD.naam} (Nu)`, live: true },
   { id: 'avond', naam: 'Gouden Avondzon', hour: 19.3, wx: 'helder', sz: 'zomer' },
   { id: 'neon', naam: 'Neon Nacht-Race', hour: 23.2, wx: 'helder', sz: 'zomer' },
   { id: 'winter', naam: 'Noordse Winterochtend', hour: 9.2, wx: 'regen', sz: 'winter' },
@@ -66,7 +66,7 @@ export function volgendeLook() {
     setWeather(L.wx, true);
     G.hour = L.hour;
     ui.toast(`Sfeer: ${L.naam}`, 'look');
-    postNieuws(`Weerbericht: Nieuwegein schakelt over naar "${L.naam}".`);
+    postNieuws(`Weerbericht: ${STAD.naam} schakelt over naar "${L.naam}".`);
   }
   return L.naam;
 }
@@ -145,7 +145,7 @@ export function startTaxi() {
     ritten: S.taxi || 0
   };
   ui.toast('Taxi-dienst gestart! Haal de klant op (gele T op de kaart)');
-  postNieuws('Ongewone taxiservice waargenomen in de straten van Nieuwegein.');
+  postNieuws(`Ongewone taxiservice waargenomen in de straten van ${STAD.naam}.`);
   return true;
 }
 
@@ -169,7 +169,7 @@ export function startVuurwerk(x, z) {
   showT = .1;
   G.egg?.('vuurwerk');
   ui.toast('Vuurwerkshow gestart! Kijk omhoog!');
-  postNieuws('Spontane vuurwerkshow boven de Doorslag in Nieuwegein!');
+  postNieuws(`Spontane vuurwerkshow boven het water in ${STAD.naam}!`);
   return true;
 }
 
@@ -266,7 +266,7 @@ export function buildStadExtra(sc) {
           postNieuws('Geluksvogel wint € 50 uit de wensfontein op het Stadsplein.');
         } else {
           sfx.ok();
-          ui.toast(pick(['De fontein pruttelt. Nieuwegein waardeert uw bijdrage.', 'Een duif pikt je wens op en vliegt naar Vreeswijk.', 'Wens ontvangen! Verwachte levertijd: 4 tot 6 werkweken.', 'Je muntje ligt nu gezellig bij de andere twee.']));
+          ui.toast(pick([`De fontein pruttelt. ${STAD.naam} waardeert uw bijdrage.`, 'Een duif pikt je wens op en vliegt naar Vreeswijk.', 'Wens ontvangen! Verwachte levertijd: 4 tot 6 werkweken.', 'Je muntje ligt nu gezellig bij de andere twee.']));
         }
       }
     });
@@ -437,7 +437,7 @@ function ontplofVat(v) {
     G.shake?.(dp < 15 ? .85 : .45);
     if (dp < 30) G.rumble?.(.9, .7, 260);
     G.heatUp?.(1, 'Explosie!');
-    postNieuws('Knallen gemeld in Nieuwegein! Hulpdiensten rukken uit.');
+    postNieuws(`Knallen gemeld in ${STAD.naam}! Hulpdiensten rukken uit.`);
   }
   if (G.gameMode === 'sloop') G.onSloopBonus?.(2.5);
   // Kettingreactie: naburige vaten binnen 6.5 m ontploffen na 0.18 s
@@ -612,7 +612,7 @@ export function updateStadExtra(dt) {
       if (comboT <= 0) {
         const pts = Math.round(driftPts), euro = clamp(Math.round(pts / 180), 2, 35);
         addMoney(euro);
-        const st = streetAt(pl.x, pl.z) || 'Nieuwegein';
+        const st = streetAt(pl.x, pl.z) || STAD.naam;
         if (saveDriftRecord(pts, st) && ['vrij', 'race', 'gta'].includes(G.gameMode)) ui.toast(`Nieuw driftrecord: ${pts} punten (${st})`, 'drec');
         if (pts > 900) postNieuws(`Spectaculaire drift van ${pts} punten in ${st}!`);
         driftPts = 0; driftMult = 1;
