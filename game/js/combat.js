@@ -12,6 +12,8 @@ import { heatUp } from './politie.js';
 import { pl } from './player.js';
 import { sfx } from './audio.js';
 import { puff, sparks, splash } from './fx.js';
+import { ontplof, losWiel } from './knal.js';
+import { deuk, lanceer, massa } from './botsen.js';
 import { ui } from './ui.js';
 import { WEAPONS, hou, bouwWapens, tekenWapen, weg as wapenWeg, handen, schot, gat, stapWapens, wisSporen } from './wapens.js';
 import { input } from './input.js';
@@ -151,18 +153,7 @@ function addTracer(a, b, colorHex, dur = 0.11) {
 export function triggerExplosion(x, y, z, radius = 11, power = 1.0) {
   combat.explosions++;
   G.schrikMensen?.(x, z, 75);
-  sfx.boom?.();
-  G.shake?.(clamp(0.95 * power, 0.35, 1.0));
-  G.rumble?.(0.9, 0.7, 260);
-  // Vuurbal, rook en vonken
-  for (let i = 0; i < 16; i++) {
-    const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 6;
-    puff(0, x + Math.cos(a) * 1.2, y + 0.6 + Math.random() * 1.6, z + Math.sin(a) * 1.2,
-      Math.cos(a) * sp * 0.4, 2.5 + Math.random() * 5, Math.sin(a) * sp * 0.4,
-      1.1 + Math.random() * 1.0, 0.8 + Math.random() * 0.7,
-      i % 2 ? [1.2, 0.48, 0.08] : [0.22, 0.22, 0.24], 0.92);
-  }
-  sparks(x, y + 0.8, z, 36);
+  ontplof(x, y, z, radius, power);
 
   // Sloop palen & borden
   poles.near(x, z, radius, o => {
@@ -188,10 +179,13 @@ export function triggerExplosion(x, y, z, radius = 11, power = 1.0) {
     const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz) || 1;
     if (d < radius) {
       const f = (1 - d / radius) * 22 * power;
-      bump(c, (dx / d) * f, (dz / d) * f, (Math.random() - 0.5) * 4);
+      bump(c, (dx / d) * f, (dz / d) * f, (Math.random() - 0.5) * 4); deuk(c, x, z, 4 + f * .7); lanceer(c, (1 - d / radius) * 8.5 * power * Math.min(1, 1500 / massa(c.type)), (Math.random() - .5) * 9);
       raakAuto(c, 420 * power * (1 - d / radius), true);
     }
   });
+
+  // De speler zelf: te voet echt gevaarlijk, in de auto vooral een dreun
+  { const dx = pl.x - x, dz = pl.z - z, d = Math.hypot(dx, dz, (pl.y + 1 - y) * .8) || 1, k = 1 - Math.max(0, d - radius * .33) / (radius * .67); if (k > 0 && (pl.mode === 'walk' || pl.mode === 'car' || pl.mode === 'bike')) { const auto = pl.mode === 'car'; damagePlayer((auto ? 30 : 88) * k * power, 'Te dicht bij de ontploffing'); if (auto) { pl.vx += dx / d * 7 * k; pl.vz += dz / d * 7 * k; pl.yr += (Math.random() - .5) * 2 * k; deuk(pl.car, x, z, 5 + 9 * k); } } }
 
   // Zombies in blast radius
   const zKills = zombieBlastFn ? zombieBlastFn(x, y, z, radius, 260 * power) : 0;
@@ -205,10 +199,12 @@ export function triggerExplosion(x, y, z, radius = 11, power = 1.0) {
   }
 }
 
+/** twee wielen die ervandoor gaan */
+function wielen(c) { const co = Math.cos(c.h), si = -Math.sin(c.h); for (let i = 0; i < 2; i++) { const a = Math.random() * 6.28, k = i ? 1.3 : -1.3; losWiel(c.x + co * k, c.y + .5, c.z + si * k, Math.cos(a) * 7, 5 + Math.random() * 4, Math.sin(a) * 7); } }
 /** schade aan een auto: eerst rook, dan brand, dan een klap */
 export function raakAuto(c, n, klap = false) {
-  if (c.uitgebrand || c.driven && !klap) return;
-  c.schade = (c.schade || 0) + n;
+  if (c.uitgebrand) return;
+  c.schade = (c.schade || 0) + n; if (c.driven) c.schade = Math.min(c.schade, 400); // je eigen auto rookt, maar vliegt niet in brand
   if (c.schade > 210 && !branden.some(b => b.c === c)) branden.push({ c, t: 0, kl: 0 });
 }
 export function stapBranden(dt) {
@@ -219,11 +215,11 @@ export function stapBranden(dt) {
     if (c.uitgebrand) { c.brandT -= dt; if (c.brandT <= 0) { branden.splice(i, 1); continue; } }
     const n = c.uitgebrand ? 9 : brand ? 26 : 10;
     if (Math.random() < dt * n) puff(0, x + (Math.random() - .5) * .9, c.y + 1.05, z + (Math.random() - .5) * .9, .3, 1.6 + Math.random(), .2, .34, 2.4, brand || c.uitgebrand ? [.035, .035, .04] : [.5, .5, .52], .55);
-    if (brand && Math.random() < dt * (c.uitgebrand ? 16 : 60)) { const q = c.uitgebrand ? (Math.random() - .7) * 3 : 0; puff(0, x + co * q + (Math.random() - .5) * 1.1, c.y + .85, z + si * q + (Math.random() - .5) * 1.1, 0, 1.7 + Math.random() * 1.3, 0, .20 + Math.random() * .14, .42, [5.5, 1.7, .25], .75); }
+    if (brand && Math.random() < dt * (c.uitgebrand ? 16 : 60)) { const q = c.uitgebrand ? (Math.random() - .7) * 3 : 0; puff(5, x + co * q + (Math.random() - .5) * 1.1, c.y + .85, z + si * q + (Math.random() - .5) * 1.1, 0, 1.7 + Math.random() * 1.3, 0, .26 + Math.random() * .16, .55, [.8, .8, .8], .85); }
     if (!brand || c.uitgebrand) continue;
     if (!b.t && c.drv && c.state === 'wreck') { G.uitstap?.(c); c.drv = null; }
     b.t += dt;
-    if (b.t > 3.6 && !c.driven) { c.uitgebrand = true; c.brandT = 26; c.schade = 0; c.col = [.018, .017, .016]; c.lt = 0; c.nood = 0; triggerExplosion(c.x, c.y + .5, c.z, 8.5, .95); }
+    if (b.t > 3.6 && !c.driven) { c.uitgebrand = true; c.brandT = 26; c.schade = 0; c.sch = [1, 1, 1, 1]; wielen(c); c.col = [.018, .017, .016]; c.lt = 0; c.nood = 0; triggerExplosion(c.x, c.y + .5, c.z, 8.5, .95); }
   }
 }
 /** helling van de muur op de plek van inslag, uit een tweede straal ernaast */

@@ -1,5 +1,6 @@
 // Alles wat beweegt: auto's (geparkeerd en rijdend), fietsers, voetgangers en trams.
 import * as T from 'three';
+import { glij } from './botsen.js';
 import { G, rand, pak, Veel, ground, clamp, lerp, angDiff, hash2, Hash, collide, overdekt, plafond } from './core.js';
 import { TYPES, carColors } from './geo.js'; import { beginContact, contact, eindContact } from './contact.js'; import { season, droogte } from './sky.js'; import { laadMensen, beginMensen, zetMens, eindMensen, zetSpreekt } from './mensen.js'; import { WAGENS, kies, laadVloot, beginVloot, zetWagen, eindVloot } from './wagens.js';
 import { inside } from './shops.js'; import { drawGasten } from './gasten.js'; import { drawFun, modes } from './fun.js'; import { drawBird, dress, drawKit, carKit, drawCarKit, updateLife, drawLife, flushLife, clearKits } from './life.js'; import { trams, updateTrams, drawTrams } from './tram.js';
@@ -81,7 +82,7 @@ export function ontvoerAuto(c, isAgent = false) {
 G.getuige = (x, z, r = 35) => { for (const h of people) if (Math.hypot(h.x - x, h.z - z) < r) return true; return false; };
 /** een aangereden of losse auto glijdt uit */
 export function bump(c, vx, vz, spin) { if (c.state === 'cop' || c.state === 'racer') { c.bvx = (c.bvx || 0) + vx; c.bvz = (c.bvz || 0) + vz; c.bspin = (c.bspin || 0) + spin; c.stun = Math.max(c.stun || 0, Math.hypot(vx, vz) > 10 ? 1.0 : .32); return; } if (c.state === 'ai') { const i = moving.indexOf(c); if (i >= 0) moving.splice(i, 1); c.state = 'wreck'; c.R = null; c.vx = Math.cos(c.h) * c.v * .5; c.vz = -Math.sin(c.h) * c.v * .5; } c.home = false; c.vx += vx; c.vz += vz; c.spin = (c.spin || 0) + spin; c.rest = false; if (!loose.includes(c)) loose.push(c); }
-function slide(c, dt) { if (c.driven) { c.rest = true; return; } const v = Math.hypot(c.vx, c.vz), k = Math.max(0, v - 7 * dt) / (v || 1); c.vx *= k; c.vz *= k; c.spin *= Math.exp(-dt * 3); c.x += c.vx * dt; c.z += c.vz * dt; c.h += c.spin * dt; collide(c, .95, c.y, 1.3); const g = ground(c.x, c.z, c.y + 1); c.y = lerp(c.y, g.h, Math.min(1, dt * 10)); cars.move(c); if (v < .05 && Math.abs(c.spin) < .05) { c.rest = true; c.vx = c.vz = 0; c.v = 0; if (c.state === 'wreck') c.state = 'park'; } }
+const slide = (c, dt) => glij(c, dt, cars, bump);
 
 // ---------- tekenen
 const Sh = new T.Vector3(1, 1, 1); const put = (im, x, y, z, h, pitch = 0, roll = 0, s) => { E.set(roll, h, pitch, 'YZX'); Q.setFromEuler(E); P.set(x, y, z); M.compose(P, Q, s || S1); M.toArray(im.A, im.n * 16); return im.n++; };

@@ -122,6 +122,7 @@ export function buildPolitieDienst(sc) {
   beacon = g;
   scene.add(beacon);
   G.onSloopBonus = n => addSloopScore(n * 100);
+  G.onDeuk = (c, n) => { if (G.gameMode === 'sloop') addSloopScore(Math.ceil(n * 20) * 10); }; // hoe harder de klap, hoe meer punten
 }
 
 G.tekenDienst = human => { const c = dienstState.crook; if (c && Math.hypot(c.x - G.eye.x, c.z - G.eye.z) < 160) human(c, c.x, c.y, c.z, c.h, c.ph, 0, c.v); };

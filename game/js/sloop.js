@@ -6,13 +6,13 @@ import { propMat } from './geo.js';
 import { poles } from './props.js';
 import { sparks, glassBurst, puff } from './fx.js';
 import { sfx } from './audio.js';
+import { scherven, SOORT } from './knal.js';
 
 export const sloopStats = { totaal: 0, lamp: 0, bord: 0, licht: 0, paaltje: 0, bak: 0, naam: 0 };
 
-const MAX_BROKEN = 36, MAX_SHARDS = 64, GRAV = -14.5;
-const active = [], shards = [];
+const MAX_BROKEN = 36, GRAV = -14.5;
+const active = [];
 let scene = null, flashLight = null, flashT = 0;
-let shardBoxGeo = null, shardTetGeo = null, shardMats = null;
 
 export function buildSloop(sc) {
   G.boomOm = (t, sp) => { sloopStats.totaal++; const d = Math.hypot(t.x - G.pl.x, t.z - G.pl.z); if (d < 90) sfx.boomKraak?.(d); const y = ground(t.x, t.z).h; for (let i = 0; i < 26; i++) puff(4, t.x + (Math.random() - .5) * 3, y + t.h * (.35 + Math.random() * .5), t.z + (Math.random() - .5) * 3, (Math.random() - .5) * 2, -.5 - Math.random(), (Math.random() - .5) * 2, .07, 3, [.12, .20, .05], .9); fractureBurst(t.x, y + .5, t.z, 0, 0, 'hout', 7); };
@@ -20,46 +20,10 @@ export function buildSloop(sc) {
   scene = sc;
   flashLight = puntLamp(0xffb866, 14, 1.8);
   scene.add(flashLight);
-  shardBoxGeo = new T.BoxGeometry(.16, .08, .22);
-  shardTetGeo = new T.TetrahedronGeometry(.14, 0);
-  shardMats = {
-    glass: new T.MeshStandardMaterial({ color: 0xbce8ff, emissive: 0x226688, emissiveIntensity: .6, roughness: .12, metalness: .15 }),
-    metal: new T.MeshStandardMaterial({ color: 0x626872, roughness: .38, metalness: .72 }),
-    concrete: new T.MeshStandardMaterial({ color: 0x8b877d, roughness: .88, metalness: .05 }),
-    hout: new T.MeshStandardMaterial({ color: 0x6b4a2c, roughness: .9 }),
-    plastic: new T.MeshStandardMaterial({ color: 0x2d6a4f, roughness: .52, metalness: .08 }),
-    vat: new T.MeshStandardMaterial({ color: 0xc82820, roughness: .42, metalness: .35 })
-  };
 }
 
-/** 3D mesh-fracturing brokstukken geïnspireerd door dgreenheck/three-pinata */
-export function fractureBurst(x, y, z, vx = 0, vz = 0, kind = 'metal', count = 9) {
-  if (!scene || !shardMats) return;
-  const mat = shardMats[kind] || shardMats.metal;
-  for (let i = 0; i < count; i++) {
-    while (shards.length >= MAX_SHARDS) scene.remove(shards.shift().m);
-    const geo = (kind === 'glass' || i % 2 === 0) ? shardTetGeo : shardBoxGeo;
-    const m = new T.Mesh(geo, mat);
-    const sc = (kind === 'vat' ? 1.15 : .65) + Math.random() * .85;
-    m.scale.set(sc * (.7 + Math.random() * .6), sc * (.6 + Math.random() * .7), sc);
-    m.position.set(x + (Math.random() - .5) * .4, y + Math.random() * .4, z + (Math.random() - .5) * .4);
-    m.castShadow = true;
-    scene.add(m);
-    const a = Math.random() * Math.PI * 2, sp = (kind === 'vat' ? 5.5 : 3.0) + Math.random() * 6.5;
-    shards.push({
-      m,
-      x: m.position.x, y: m.position.y, z: m.position.z,
-      vx: vx * .35 + Math.cos(a) * sp,
-      vy: (kind === 'vat' ? 4.8 : 2.8) + Math.random() * 5.2,
-      vz: vz * .35 + Math.sin(a) * sp,
-      rx: (Math.random() - .5) * 14,
-      ry: (Math.random() - .5) * 14,
-      rz: (Math.random() - .5) * 14,
-      t: 0,
-      life: 7 + Math.random() * 4
-    });
-  }
-}
+/** brokstukken van een kapot voorwerp; kind = soort uit knal.js */
+export function fractureBurst(x, y, z, vx = 0, vz = 0, kind = 'metal', count = 9) { const [kleur, maat, plat] = SOORT[kind] || SOORT.metal, vat = kind === 'vat'; scherven(x, y, z, count, { kleur, maat, plat, v: vat ? 8.5 : 5, op: vat ? 7 : 4.6, vx: vx * .35, vz: vz * .35, duur: 9 }); }
 
 /** bouwt de vallende 3D-mesh/groep voor een omgeslagen object */
 function maakPuin(o, b) {
@@ -308,30 +272,11 @@ export function updateSloop(dt) {
     }
   }
 
-  for (let i = shards.length - 1; i >= 0; i--) {
-    const sh = shards[i];
-    sh.t += dt;
-    if (sh.t > sh.life) { scene.remove(sh.m); shards.splice(i, 1); continue; }
-    sh.vy += GRAV * dt;
-    sh.x += sh.vx * dt; sh.y += sh.vy * dt; sh.z += sh.vz * dt;
-    const gh = ground(sh.x, sh.z, sh.y + .8).h + .05;
-    if (sh.y < gh) {
-      sh.y = gh;
-      if (Math.abs(sh.vy) > 1.4) { sh.vy = -sh.vy * .38; sh.vx *= .65; sh.vz *= .65; sh.rx *= .6; sh.ry *= .6; sh.rz *= .6; }
-      else { sh.vy = 0; const fr = Math.exp(-dt * 6); sh.vx *= fr; sh.vz *= fr; sh.rx *= fr; sh.ry *= fr; sh.rz *= fr; }
-    }
-    sh.m.position.set(sh.x, sh.y, sh.z);
-    sh.m.rotation.x += sh.rx * dt; sh.m.rotation.y += sh.ry * dt; sh.m.rotation.z += sh.rz * dt;
-    if (sh.t > sh.life - 1.2) sh.m.scale.multiplyScalar(Math.max(.02, 1 - dt * 2.5));
-  }
 }
 
 export function resetSloop() {
   for (const it of active) ruimOp(it);
   active.length = 0;
-  for (const sh of shards) scene?.remove(sh.m);
-  shards.length = 0;
 }
 
 export const sloopActief = () => active;
-export const sloopShards = () => shards;
