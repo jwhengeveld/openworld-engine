@@ -14,7 +14,7 @@ import { ui } from '../../engine/kern/melding.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { sparks } from '../../engine/effect/fx.js';
 import { heatUp } from '../actie/politie.js'; import { uitlegToets } from '../../engine/kern/toetsen.js';
-import { stapRakelings } from './rakelings.js'; import { maakLijn, volgPunt, denk } from './racelijn.js';
+import { stapRakelings } from './rakelings.js'; import { maakLijn, vasteLijn, volgPunt, denk, hoogteLijn } from './racelijn.js'; import { LIJNEN } from './lijnen.js';
 import { saveRaceGhost, loadRaceGhost } from '../../engine/samen/records.js';
 
 export const streetRaces = [];
@@ -102,6 +102,8 @@ function bouwRoute(def) {
       }
     }
   }
+  // bij een tussenpunt schiet de route soms een stukje door en komt weer terug: die lus eraf
+  for (let i = 0; i < P.length - 2; i++) { let weg = 0, boog = 0; for (let j = i + 1; j < P.length; j++) { boog += Math.hypot(P[j][0] - P[j - 1][0], P[j][1] - P[j - 1][1]); if (boog > 90) break; const d = Math.hypot(P[j][0] - P[i][0], P[j][1] - P[i][1]); if (j > i + 1 && d < 4 && boog > d * 3 + 8) weg = j - i; } if (weg) P.splice(i + 1, weg); }
   if (P.length < 10) return null;
 
   // eerst totale lengte bepalen, daarna 10–14 overzichtelijke checkpoints kiezen
@@ -123,6 +125,17 @@ function bouwRoute(def) {
   return { id: def.id, naam: def.naam, rondes: def.rondes, prijs: def.prijs, P, C, len: total * def.rondes, x: P[0][0], z: P[0][1], h0 };
 }
 
+/** de rijlijn: de vaste uit lijnen.js als die bij deze route hoort, anders nu berekend. De poorten en de start komen op die lijn te staan */
+function legLijn(r) {
+  if (r.l) return r.l;
+  const d = LIJNEN[r.id], vast = d && Math.hypot(d.van[0] - r.P[0][0], d.van[1] - r.P[0][1]) < 5 && Math.abs(d.len - r.len / r.rondes) < d.len * .08;
+  const l = r.l = vast ? vasteLijn(d, r.rondes > 1) : maakLijn(r.P, r.rondes > 1);
+  const hier = (i, c) => Math.hypot(l.x[i] - c.x, l.z[i] - c.z);
+  for (const c of r.C) { const mid = Math.round(c.s / (r.len / r.rondes) * l.n); let b = -1; for (let k = mid - 80; k <= mid + 80; k++) if (k >= 0 && k < l.n && (b < 0 || hier(k, c) < hier(b, c))) b = k; if (b < 0) b = l.n - 1; if (hier(b, c) < 20) { c.x = l.x[b]; c.z = l.z[b]; c.h = l.h[b]; } c.ls = b * l.len / l.n; c.i = b; }
+  r.x = l.x[0]; r.z = l.z[0]; r.h0 = l.h[0]; r.len = l.len * r.rondes;
+  return l;
+}
+
 // ---- bochtborden: in de berm recht voor wie de bocht nadert, met de pijlen de goede kant op
 const BERM = new Set([5, 6, 10, 11, 12, 13, 14, 15]);
 let bordGeo = null, borden = [];
@@ -138,8 +151,11 @@ function zoekBorden(P) {
 }
 function toonBorden(race) {
   for (const b of borden) { scene.remove(b); b.geometry.dispose(); } borden = []; if (!race) return; bordGeo ||= { 1: bochtBord(1), [-1]: bochtBord(-1) }; race.B ||= zoekBorden(race.P);
-  for (const kant of [1, -1]) { const L = race.B.filter(q => q[3] === kant); if (!L.length) continue; const v = new Veel(bordGeo[kant], propMat(), L.length); L.forEach((q, i) => v.zet(i, q[0], ground(q[0], q[1], 99).h, q[1], q[2], 1.7)); v.klaar(L.length); scene.add(v); borden.push(v); }
+  for (const kant of [1, -1]) { const L = race.B.filter(q => q[3] === kant); if (!L.length) continue; const v = new Veel(bordGeo[kant], propMat(), L.length); v.rij = L; scene.add(v); borden.push(v); }
+  zetBorden();
 }
+/** de borden op de grond; ver weg is die eerst grof, dus dit gaat tijdens de race af en toe over */
+function zetBorden() { for (const v of borden) { v.rij.forEach((q, i) => v.zet(i, q[0], ground(q[0], q[1], 99).h, q[1], q[2], 1.7)); v.klaar(v.rij.length); } }
 
 export function buildRaces(sc) {
   scene = sc;
@@ -168,12 +184,11 @@ export function nearStreetRace(rMax = 10) {
   return best;
 }
 
-/** de startopstelling op de rechter rijbaan: twee naast elkaar, of achter elkaar als die te smal is. Geeft [meters naar rechts, meters vooruit] */
-function opstelling(x, z, h) {
-  const fx = Math.cos(h), fz = -Math.sin(h), rx = Math.sin(h), rz = Math.cos(h), vrij = l => [-3, 3.5].every(v => RIJ.has(cls(x + rx * l + fx * v, z + rz * l + fz * v)));
-  let beste = null; for (let l = -9, van = null; l <= 9.5; l += .5) { if (l <= 9 && vrij(l)) { van ??= l; continue; } if (van !== null) { const q = { m: (van + l - .5) / 2, w: l - van }; if (q.w >= 2 && Math.abs(q.m) <= 5 && (!beste || q.m > beste.m)) beste = q; van = null; } }
-  const { m, w } = beste || { m: 1.6, w: 6 };
-  return w >= 4.4 ? [[m + 1.6, -3], [m - 1.6, -3], [m - 1.6, 3.5], [m + 1.6, 3.5]] : [[m, -3], [m, 3.5], [m, 10], [m, 16.5]];
+/** de startopstelling aan het begin van de rijlijn: twee naast elkaar, of achter elkaar als de weg te smal is. Geeft per auto [x, z, richting] */
+function opstelling(l) {
+  const L = Math.min(l.L[0], l.L[2], l.L[4]), R = Math.min(l.R[0], l.R[2], l.R[4]), m = (R - L) / 2;
+  const plek = (opzij, v) => { const i = Math.max(0, Math.min(l.n - 1, Math.round(v / l.stap))), na = Math.min(0, v); return [l.x[i] + l.HX[i] * na - l.HZ[i] * opzij, l.z[i] + l.HZ[i] * na + l.HX[i] * opzij, l.h[i]]; };
+  return L + R >= 2.2 ? [plek(m + 1.6, -3), plek(m - 1.6, -3), plek(m - 1.6, 3.5), plek(m + 1.6, 3.5)] : [plek(m, -3), plek(m, 3.5), plek(m, 10), plek(m, 16.5)];
 }
 
 function ruimRacers(a) {
@@ -210,10 +225,9 @@ export function startStreetRace(id) {
   if (!race || !scene) return false;
   if (active) stopStreetRace();
 
+  const l = legLijn(race), grid = opstelling(l);
   const sx = race.x, sz = race.z, h0 = race.h0;
-  const fx = Math.cos(h0), fz = -Math.sin(h0), rx = -Math.sin(h0), rz = -Math.cos(h0);
-
-  const l = race.l ||= maakLijn(race.P, race.rondes > 1), grid = opstelling(sx, sz, h0);
+  const rx = -Math.sin(h0), rz = -Math.cos(h0);
 
   // houd de startgrid vrij van geparkeerde of passerende voertuigen
   const weg = [];
@@ -237,10 +251,8 @@ export function startStreetRace(id) {
     cars.add(car);
     enterCar(car);
   }
-  const [pr, pv] = grid[0]; // rx, rz wijst naar links
-  pl.x = sx - rx * pr + fx * pv;
-  pl.z = sz - rz * pr + fz * pv;
-  pl.y = ground(pl.x, pl.z, 99).h; // van boven af: op een brug of talud kom je anders in het water uit
+  [pl.x, pl.z] = grid[0];
+  pl.y = hoogteLijn(l, 0, pl.x, pl.z, 98); // van boven af: op een brug of talud kom je anders in het water uit
   pl.h = h0;
   pl.yaw = h0 - Math.PI / 2;
   pl.vx = pl.vz = pl.v = 0;
@@ -255,13 +267,12 @@ export function startStreetRace(id) {
   const rivals = [];
   const pool = [...RIVALS].sort(() => Math.random() - .5).slice(0, 3);
   pool.forEach((sp, i) => {
-    const [rechts, voor] = grid[i + 1];
-    const x = sx - rx * rechts + fx * voor, z = sz - rz * rechts + fz * voor;
+    const [x, z] = grid[i + 1];
     const c = makeCar({
       type: sp.type,
       col: sp.col,
       x, z,
-      y: ground(x, z, 99).h,
+      y: hoogteLijn(l, 2, x, z, 98),
       h: h0,
       v: 0, vx: 0, vz: 0,
       state: 'racer',
@@ -299,6 +310,8 @@ export function startStreetRace(id) {
   return true;
 }
 
+/** hoogte van een poort: bij een vaste lijn die van de weg zelf, ook op een brug en als die plek nog niet geladen is */
+const poortHoogte = c => hoogteLijn(active.l, c.i, c.x, c.z, 98);
 function updateGates() {
   if (!active) return;
   const C = active.r.C;
@@ -306,7 +319,7 @@ function updateGates() {
   const nxt = C[(active.cp + 1) % C.length];
   if (cur) {
     gateCur.visible = true;
-    gateCur.position.set(cur.x, ground(cur.x, cur.z, 99).h, cur.z);
+    gateCur.position.set(cur.x, poortHoogte(cur), cur.z);
     gateCur.rotation.y = cur.h;
     const eind = active.cp === C.length - 1;
     zetBord(!eind ? `Punt ${active.cp + 1} van ${C.length}` : active.lap + 1 < active.r.rondes ? 'Laatste ronde' : 'Finish', eind);
@@ -314,7 +327,7 @@ function updateGates() {
   const hasNext = active.cp + 1 < C.length || active.lap + 1 < active.r.rondes;
   if (nxt && hasNext) {
     gateNext.visible = true;
-    gateNext.position.set(nxt.x, ground(nxt.x, nxt.z, 99).h, nxt.z);
+    gateNext.position.set(nxt.x, poortHoogte(nxt), nxt.z);
     gateNext.rotation.y = nxt.h;
   } else gateNext.visible = false;
 }
@@ -366,8 +379,7 @@ function updateRival(c, dt, a) {
     }
   }
 
-  const g = ground(c.x, c.z, c.y + 1);
-  c.y = lerp(c.y, g.h, Math.min(1, dt * 14));
+  c.y = lerp(c.y, hoogteLijn(a.l, c.li, c.x, c.z, c.y), Math.min(1, dt * 14)); // langs de hoogte van de weg: op een brug ook als die nog niet geladen is
   c.dist += c.v * dt;
   cars.move(c);
 }
@@ -386,7 +398,7 @@ export const opAanraak = () => !!document.querySelector('.touch');
 function stapKoers(a, dt, cur) {
   const l = a.l, q = a.pli, afstand = Math.hypot(l.x[q] - pl.x, l.z[q] - pl.z), terug = pl.vx * Math.cos(l.h[q]) - pl.vz * Math.sin(l.h[q]) < -5;
   a.fout = terug && afstand < 30 ? a.fout + dt : 0;
-  const voorbij = cur && afstand < 45 && q * l.len / l.n > cur.s + 45;
+  const voorbij = cur && afstand < 45 && q * l.len / l.n > cur.ls + 45;
   a.wegT = voorbij || afstand > 40 ? a.wegT + dt : 0;
   if (a.fout > 1.2) ui.toast(`Verkeerde kant op. Keer om, of ${opAanraak() ? 'kies bij Keuzes: Terug op de baan' : `zet je terug met ${uitlegToets('K')}`}`, 'baan');
   else if (a.wegT > 2) ui.toast(`${voorbij ? 'Controlepunt gemist' : 'Je bent van de baan'}. ${opAanraak() ? 'Kies bij Keuzes: Terug op de baan' : `${uitlegToets('K')} zet je terug`}`, 'baan');
@@ -402,12 +414,13 @@ function raak(c, x, z) {
 
 /** waar je bent op de racelijn: het dichtstbijzijnde punt, gezocht rond de poort die nu aan de beurt is */
 function opLijn(a) { const P = a.r.P, s1 = a.r.C[a.cp]?.s ?? 0, s0 = a.cp ? a.r.C[a.cp - 1].s : 0; let run = 0, b = 0, bd = 1e9; for (let i = 0; i < P.length; i++) { if (i) run += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (run < s0 - 60 || run > s1 + 5) continue; const d = Math.hypot(P[i][0] - pl.x, P[i][1] - pl.z); if (d < bd) { bd = d; b = i; } } return b; }
-/** K zet je terug op de racelijn, met de neus de goede kant op en nooit voorbij de poort die nog moet */ G.terugOpLijn = () => { if (!active) return null; const a = active, l = a.l, p = a.r.C[a.cp]; const i = Math.max(0, p ? Math.min(a.pli, Math.round(p.s / l.len * (l.n - 1)) - 10) : a.pli); a.pli = i; a.fout = a.wegT = 0; let g = ground(l.x[i], l.z[i], pl.y + 3); if (g.c === CLS.water && !g.deck) g = ground(l.x[i], l.z[i], 99); return { x: l.x[i], z: l.z[i], y: g.h, h: l.h[i] }; };
+/** K zet je terug op de racelijn, met de neus de goede kant op en nooit voorbij de poort die nog moet */ G.terugOpLijn = () => { if (!active) return null; const a = active, l = a.l, p = a.r.C[a.cp]; const i = Math.max(0, p ? Math.min(a.pli, Math.round(p.ls / l.len * l.n) - 10) : a.pli); a.pli = i; a.fout = a.wegT = 0; let g = ground(l.x[i], l.z[i], pl.y + 3); if (g.c === CLS.water && !g.deck) g = ground(l.x[i], l.z[i], 99); return { x: l.x[i], z: l.z[i], y: g.h, h: l.h[i] }; };
 let lijnT = 0;
+const C0 = i => active.r.C[i % active.r.C.length];
 export function updateRaces(dt) {
   if (!active) return;
   const a = active;
-  if ((lijnT -= dt) < 0) { lijnT = .4; const P = a.r.P, i = opLijn(a), R = [[pl.x, pl.z]]; for (let k = i + 1; k < P.length && k < i + 70; k++) R.push(P[k]); if (a.lap + 1 < a.r.rondes) for (let k = 0; k < 70 - (P.length - i); k++) R.push(P[k]); game.route = R; }
+  if ((lijnT -= dt) < 0) { lijnT = .4; const P = a.r.P, i = opLijn(a), R = [[pl.x, pl.z]]; for (let k = i + 1; k < P.length && k < i + 70; k++) R.push(P[k]); if (a.lap + 1 < a.r.rondes) for (let k = 0; k < 70 - (P.length - i); k++) R.push(P[k]); game.route = R; if (a.l.Y) { gateCur.position.y = poortHoogte(C0(a.cp)); if (gateNext.visible) gateNext.position.y = poortHoogte(C0(a.cp + 1)); } zetBorden(); }
 
   // aftellen 3-2-1-GO!
   if (a.cd > 0) {
@@ -420,8 +433,8 @@ export function updateRaces(dt) {
     }
     if (a.cd > 0) {
       // op je plek tot de start, ook met het gas al in
-      const q = a.start; pl.x = q.x; pl.z = q.z; pl.h = q.h; pl.vx = pl.vz = pl.v = 0;
-      if (pl.car) { pl.car.x = pl.x; pl.car.z = pl.z; pl.car.h = pl.h; cars.move(pl.car); }
+      const q = a.start; pl.x = q.x; pl.z = q.z; pl.h = q.h; pl.vx = pl.vz = pl.v = 0; if (a.l.Y) pl.y = hoogteLijn(a.l, 0, pl.x, pl.z, pl.y);
+      if (pl.car) { pl.car.x = pl.x; pl.car.y = pl.y; pl.car.z = pl.z; pl.car.h = pl.h; cars.move(pl.car); }
       ui.job(raceHud());
       return;
     }
@@ -453,7 +466,7 @@ export function updateRaces(dt) {
   } else if (ghostMesh) ghostMesh.visible = false;
   const C = a.r.C;
   const cur = C[a.cp];
-  { const q = volgPunt(a.l, pl.x, pl.z, a.pli, 40); if (Math.hypot(a.l.x[q] - pl.x, a.l.z[q] - pl.z) < 45) a.pli = q; else { const s = C[a.cp ? a.cp - 1 : 0]; if (a.cp) a.pli = Math.round(s.s / a.l.len * a.l.n) % a.l.n; } }
+  { const q = volgPunt(a.l, pl.x, pl.z, a.pli, 40); if (Math.hypot(a.l.x[q] - pl.x, a.l.z[q] - pl.z) < 45) a.pli = q; else { const s = C[a.cp ? a.cp - 1 : 0]; if (a.cp) a.pli = Math.round(s.ls / a.l.len * a.l.n) % a.l.n; } }
 
   for (const r of a.rivals) updateRival(r, dt, a);
   for (let i = 0; i < a.rivals.length; i++) for (let j = i + 1; j < a.rivals.length; j++) { const p = a.rivals[i], q = a.rivals[j], n = raak(p, q.x, q.z); if (n) { const d = n[2] * Math.min(.5, dt * 8); p.x -= n[0] * d; p.z -= n[1] * d; q.x += n[0] * d; q.z += n[1] * d; cars.move(p); cars.move(q); } }

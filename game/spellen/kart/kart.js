@@ -29,8 +29,8 @@ const nietNu = [], dingWeg = []; let veegI = 0; function dingOpBaan(q, s) { if (
 const straal = s => { const g = s.mesh.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox; return Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2; };
 /** marktkramen op de baan, met de verkoper en de klanten erbij, gaan aan de kant; wie op de baan zit of staat ook */
 function ruimMarkt(leeg) { for (const s of stalls) s.weg = leeg && opBaan(s.x, s.z, s.y, 2.7); for (const h of seated) h.weg = leeg && (opBaan(h.x, h.z, h.y, .7) || stalls.some(s => s.weg && Math.hypot(s.x - h.x, s.z - h.z) < 3)); }
-/** bomen op of vlak naast de rijbaan gaan zolang het karten duurt weg (zonder vallen) */
-let bomenTerug = [], bomenT = 0; function bomenWeg(x, z, r) { const f = natuur.ruimBomen?.(x, z, r, (bx, bz) => opBaan(bx, bz, null, .5)); if (f) bomenTerug.push(f); }
+/** bomen op of binnen anderhalve meter van de rijbaan gaan zolang het karten duurt weg (zonder vallen) */
+let bomenTerug = [], bomenT = 0; function bomenWeg(x, z, r) { const f = natuur.ruimBomen?.(x, z, r, (bx, bz) => opBaan(bx, bz, null, 1.6)); if (f) bomenTerug.push(f); }
 function bomenHeleBaan() { const X = baan.P.map(p => p.x), Z = baan.P.map(p => p.z), x0 = Math.min(...X), x1 = Math.max(...X), z0 = Math.min(...Z), z1 = Math.max(...Z); bomenWeg((x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + 12); }
 function bomenHerstel() { for (const f of bomenTerug) f(); bomenTerug = []; bomenT = 0; }
 function ruimBaanLeeg() { bomenHeleBaan(); ruimMarkt(true); for (const p of baan.P) veegRij(p); for (const s of G.scatters) for (const l of s.c.values()) for (const q of l) dingOpBaan(q, s); G.nieuwDing = dingOpBaan; ruimVerkeer(); }
