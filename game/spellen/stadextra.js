@@ -1,4 +1,4 @@
-// Extra wereldstad-details & gein geïnspireerd op donmutti/gta, OpenCity, nfsu2-gizmo en osm_3d_model (MIT):
+// Extra wereldstad-details & gein geïnspireerd op donmutti/gta, OpenCity, nfsu2-gizmo en osm_3d_model (alleen ideeën):
 // spuitende brandkranen, wensfontein, vuurwerkshow, Park Oudegein dino's, Nieuwegein Nieuws ticker,
 // taxi-dienst, drift/near-miss combo + backfire, spuiterij/Pay 'n' Spray + lakkleuren, en gecureerde sfeer-looks.
 import { uitlegToets } from '../engine/kern/toetsen.js'; import { STAD } from '../engine/kern/stad.js'; import { puntLamp } from '../engine/beeld/licht.js';
