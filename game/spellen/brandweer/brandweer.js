@@ -1,4 +1,4 @@
-// Brandweer: een dienst van vijf meldingen. Met sirene naar de brand en blussen met het waterkanon; elke melding is een ander soort brand en wordt lastiger.
+// Brandweer: een dienst van zes meldingen. Vier branden die steeds lastiger worden en twee keer hulpverlening (hulpverlening.js); het water komt uit de tank en de brandkraan (water.js).
 // Alles wat beeld geeft (vuurlicht, container, richtring) wordt één keer in buildBrandweer gemaakt en daarna alleen verplaatst en aan of uit gezet.
 import { STAD } from '../../engine/kern/stad.js'; import { puntLamp } from '../../engine/beeld/licht.js';
 import * as T from 'three';
@@ -11,10 +11,14 @@ import { addMoney, fmt } from '../../engine/kern/voortgang.js'; import { goTo, s
 import { ui } from '../../engine/kern/melding.js';
 import { sfx } from '../../engine/geluid/audio.js'; import { speel } from '../../engine/geluid/klank.js';
 import { puff } from '../../engine/effect/fx.js';
+import { setWeather } from '../../engine/beeld/sky.js'; import { sleutel } from '../../engine/kern/stad.js';
+import { water, buildWater, zetKraan, ruimWater, stapWater } from './water.js'; import { stapVerkeer, ruimVerkeer } from './verkeer.js';
+import { KLUSSEN, boomBij, buildKlus, zetKlus, stapKlus, ruimKlus, klusBlok } from './hulpverlening.js'; import { laadGeluiden } from './geluid.js';
 
 /** per melding van de dienst: wat er kan branden, hoeveel haarden en of het waait */
-const DIENST = [{ kan: ['Containerbrand', 'Woningbrand'], n: 2, wind: 0 }, { kan: ['Autobrand', 'Woningbrand'], n: 3, wind: 0 }, { kan: ['Bermbrand'], n: 5, wind: 1 }, { kan: ['Dakbrand', 'Autobrand', 'Containerbrand'], n: 4, wind: 1 }, { kan: ['Grote brand'], n: 6, wind: 1.4 }];
-const AANGEKOMEN = { Woningbrand: 'Daar, het huis brandt!', Dakbrand: 'Kijk, het dak staat in brand!', 'Grote brand': 'Snel, de hele gevel brandt!', Autobrand: 'Mijn auto staat in de fik!', Containerbrand: 'Die container brandt als een fakkel', Bermbrand: 'De hele berm vliegt in brand!' };
+const DIENST = [{ kan: ['Containerbrand', 'Woningbrand'], n: 2, wind: 0 }, { klus: 1, wind: 0 }, { kan: ['Autobrand', 'Woningbrand'], n: 3, wind: 0 }, { kan: ['Bermbrand', 'Dakbrand'], n: 4, wind: 1 }, { klus: 1, wind: 0 }, { kan: ['Grote brand'], n: 6, wind: 1.4 }];
+const AANGEKOMEN = { Woningbrand: 'Daar, het huis brandt!', Dakbrand: 'Kijk, het dak staat in brand!', 'Grote brand': 'Snel, de hele gevel brandt!', Autobrand: 'Mijn auto staat in de fik!', Containerbrand: 'Die container brandt als een fakkel', Bermbrand: 'De hele berm vliegt in brand!', 'Kat in de boom': 'Daarboven zit hij, hij durft niet meer!', 'Boom over de weg': 'Niemand kan er langs, kunt u zagen?', Wateroverlast: 'De put is verstopt, alles loopt onder!' };
+const BEDANKT = { 'Kat in de boom': 'Poes! Dank u wel', 'Boom over de weg': 'Mooi, we kunnen er weer door', Wateroverlast: 'Droge voeten, dank u wel!' };
 const BEREIK = 32;
 
 /** kruist het stuk a-b een muur? (lage muurtjes tellen niet, daar gaat het water overheen) */
@@ -34,10 +38,11 @@ let zoek = null;
 /** meters over de weg (op één en hetzelfde wegvak geeft navigate geen .len mee, dus tellen we zelf) */ const lengte = R => { let l = 0; for (let j = 1; j < R.length; j++) l += Math.hypot(R[j][0] - R[j - 1][0], R[j][1] - R[j - 1][1]); return l; };
 function zoekStap() {
   const { r0 } = zoek; let q = null;
-  for (let i = 0; i < 6 && !q; i++) { const a = Math.random() * 6.283, r = r0 * (.8 + Math.random() * .5); q = nearest(pl.x + Math.cos(a) * r, pl.z + Math.sin(a) * r, k => CARS(k) && k > 1, 70); if (q && (Math.hypot(q.x - pl.x, q.z - pl.z) < 170 || !streetAt(q.x, q.z) || zoek.soort === 'Bermbrand' && zoek.n < 40 && !heeftBerm(q))) q = null; }
+  for (let i = 0; i < 6 && !q; i++) { const a = Math.random() * 6.283, r = r0 * (.8 + Math.random() * .5); q = nearest(pl.x + Math.cos(a) * r, pl.z + Math.sin(a) * r, k => CARS(k) && k > 1, 70); if (q && (Math.hypot(q.x - pl.x, q.z - pl.z) < 170 || !streetAt(q.x, q.z) || zoek.soort === 'Bermbrand' && zoek.n < 40 && !heeftBerm(q) || zoek.soort === 'Kat in de boom' && !boomBij(q.x, q.z) || zoek.soort === 'Boom over de weg' && zoek.n < 8 && (q.e.k < 3 || q.e.k > 5))) q = null; }
   zoek.n++;
   if (q) { const d = Math.hypot(q.x - pl.x, q.z - pl.z), R = navigate(pl.x, pl.z, q.x, q.z, CARS), l = R ? lengte(R) : 0; if (R && l < d * 1.9 && l < r0 * 2.2) return { q, len: l }; if (R && !zoek.b) zoek.b = { q, len: l }; }
-  if (zoek.n < (zoek.soort === 'Bermbrand' ? 60 : 12)) return null;
+  if (zoek.n < (zoek.soort === 'Bermbrand' || zoek.soort === 'Kat in de boom' ? 60 : 12)) return null;
+  if (zoek.soort === 'Kat in de boom' && !(zoek.b && boomBij(zoek.b.q.x, zoek.b.q.z))) { zoek.soort = 'Wateroverlast'; zoek.n = 0; return null; } // geen geschikte boom in deze buurt
   if (zoek.b) return zoek.b; const n = nearest(pl.x + 200, pl.z, CARS, 400) || nearest(pl.x, pl.z, CARS, 400) || { x: pl.x + 60, z: pl.z }; return { q: n, len: Math.hypot(n.x - pl.x, n.z - pl.z) * 1.4 };
 }
 
@@ -50,13 +55,13 @@ export const brandState = {
   dist: 0,
   spraying: false,
   waitT: 0,
-  nr: 0, schade: 0, wind: 0, aan: 0, sirene: false, hint: '', gered: 0, verdiend: 0, tijd: 0, klaar: false,
+  nr: 0, schade: 0, wind: 0, aan: 0, klus: false, aankomst: 0, verwacht: 60, som: 0, record: 0, sirene: false, hint: '', gered: 0, verdiend: 0, tijd: 0, klaar: false,
   x: 0, y: 0, z: 0,
 };
 
 let scene = null, fireCar = null, fireGrp = null, fireLight = null, bak = null, richt = null, richtBalk = null, brandAuto = null;
 /** elke haard brandt op een eigen plek: { x, y, z, nx, nz, hp } */ let haarden = [], kijkers = [];
-let weg = null, regel = null, pluim = null, lijst = [], vorige = '', wind = { x: 0, z: 0 }, duurT = 80, hintT = 0, windT = 0, uitT = 0;
+let klusGezet = 0; const gehad = new Set(); let weer = '', weg = null, regel = null, pluim = null, lijst = [], vorige = '', wind = { x: 0, z: 0 }, duurT = 80, hintT = 0, uitT = 0;
 const mens = (fig, x, z, h, act, o) => ({ ...outfit(), fig, x, z, y: ground(x, z, 2.5).h, h, ph: 0, v: 0, s: 1, sc: 1, act, ...o });
 
 /** richtring en balkje boven de haard waar het water op komt, en de afvalcontainer */
@@ -88,17 +93,20 @@ function naastWeg(lang = 0, gras = false) {
 
 /** zet de brand echt neer, zodra de omgeving geladen is: op een muur, of een auto, container of berm naast de weg */
 function zetBrand() {
-  const n = regel.n, q = weg.q; weg.h = ground(q.x, q.z, 2.5).h; let soort = brandState.title, muur = null;
+  const q = weg.q; weg.h = ground(q.x, q.z, 2.5).h; let soort = brandState.title, muur = null;
   haarden = []; kijkers = [];
-  const haard = (x, y, z, nx = 0, nz = 0) => haarden.push({ x, y, z, nx, nz, hp: 100 });
+  if (brandState.klus) return zetHulp();
+  const n = regel.n, haard = (x, y, z, nx = 0, nz = 0) => haarden.push({ x, y, z, nx, nz, hp: 0, warm: 0, nat: 0 });
+  /* een gevel en een berm hebben meer brandbare plekken dan er bij aankomst branden: daar kan het vuur heen */ let cellen = n;
   if (/Woning|Dak|Grote/.test(soort)) { muur = zoekMuur(soort) || zoekMuur(soort, 3.5); /* rijtjeshuizen bestaan uit korte stukken muur */ if (!muur) brandState.title = soort = 'Containerbrand'; }
   let mx, mz, nx, nz;
   if (muur) {
     const b = muur, y0 = ground(b.mx + b.nx * 1.5, b.mz + b.nz * 1.5, weg.h + 2).h, top = Math.min(b.y + b.H - y0, 7);
     mx = b.mx + b.nx * .4; mz = b.mz + b.nz * .4; nx = b.nx; nz = b.nz; brandState.y = y0; pluim = { x: b.mx - b.nx * 1.2, y: b.y + b.H + .5, z: b.mz - b.nz * 1.2 };
-    for (let i = 0; i < n; i++) { const t = (n > 1 ? i / (n - 1) - .5 : 0) * .72, hoog = soort === 'Dakbrand' ? top - .4 - (i % 2) * .7 : i % 2 ? Math.min(3.9, top - .5) : 1.4 + (i % 3) * .15; haard(b.mx + b.tx * b.L * t + b.nx * .35, y0 + Math.max(1, hoog), b.mz + b.tz * b.L * t + b.nz * .35, b.nx, b.nz); }
+    cellen = Math.min(n + 4, Math.max(n, Math.round(b.L / 1.5) + 1));
+    for (let i = 0; i < cellen; i++) { const t = (cellen > 1 ? i / (cellen - 1) - .5 : 0) * .86, hoog = soort === 'Dakbrand' ? top - .4 - (i % 2) * .7 : i % 2 ? Math.min(3.9, top - .5) : 1.4 + (i % 3) * .15; haard(b.mx + b.tx * b.L * t + b.nx * .35, y0 + Math.max(1, hoog), b.mz + b.tz * b.L * t + b.nz * .35, b.nx, b.nz); }
   } else if (soort === 'Bermbrand') {
-    for (const gras of [true, false]) { let s = 0; for (let i = 0; i < 13 && haarden.length < n; i++) { const p = naastWeg((i % 2 ? 1 : -1) * Math.ceil(i / 2) * 2.3, gras); if (!p || s && p.s !== s) continue; s = p.s; haard(p.x, ground(p.x, p.z, weg.h + 2).h + .25, p.z); } if (haarden.length >= 3) break; haarden = []; }
+    for (const gras of [true, false]) { let s = 0; cellen = n + 3; for (let i = 0; i < 17 && haarden.length < cellen; i++) { const p = naastWeg((i % 2 ? 1 : -1) * Math.ceil(i / 2) * 2.3, gras); if (!p || s && p.s !== s) continue; s = p.s; haard(p.x, ground(p.x, p.z, weg.h + 2).h + .25, p.z); } if (haarden.length >= 3) break; haarden = []; }
     if (!haarden.length) haard(q.x, weg.h + .25, q.z);
     haarden.sort((a, b) => (a.x - b.x) * weg.tx + (a.z - b.z) * weg.tz);
     mx = haarden.reduce((a, h) => a + h.x, 0) / haarden.length; mz = haarden.reduce((a, h) => a + h.z, 0) / haarden.length; brandState.y = ground(mx, mz, weg.h + 2).h;
@@ -110,50 +118,74 @@ function zetBrand() {
   }
   if (nx === undefined) { const d = Math.hypot(q.x - mx, q.z - mz) || 1; nx = (q.x - mx) / d; nz = (q.z - mz) / d; if (d < 1) { nx = -weg.tz; nz = weg.tx; } }
   brandState.x = mx; brandState.z = mz;
+  // er branden er n naast elkaar, de rest is nog heel
+  { const m = haarden.length, k = Math.min(n, m), van = Math.random() * (m - k + 1) | 0; haarden.forEach((h, i) => { if (i >= van && i < van + k) h.hp = 62; }); brandState.n0 = k; }
+  zetKraan(mx, mz, naastWeg(17) || naastWeg(-17) || naastWeg(11) || naastWeg(-11));
+  kijkersBij(mx, mz, nx, nz);
+  fireGrp.position.set(mx + nx * 1.6, brandState.y + 2.4, mz + nz * 1.6); fireGrp.visible = true;
+}
+
+/** hulpverlening: de klus neerzetten, met een paar mensen die staan te kijken */
+function zetHulp() {
+  const k = zetKlus(brandState.title, weg) || zetKlus(brandState.title = 'Wateroverlast', weg);
+  brandState.x = k.x; brandState.z = k.z; brandState.y = k.h;
+  const q = weg.q, d = Math.hypot(q.x - k.x, q.z - k.z), nx = d > 1 ? (q.x - k.x) / d : -weg.tz, nz = d > 1 ? (q.z - k.z) / d : weg.tx;
+  kijkersBij(k.x, k.z, nx, nz);
+}
+
+function kijkersBij(mx, mz, nx, nz) {
   // omstanders op veilige afstand, aan de kant van de weg en nooit in het water of in een gebouw
   const FIG = ['fa09', 'ma02', 'fa04', 'ma12'], ACT = ['foto', 'schouders', 'praat', 'bel'];
   for (let i = 0; i < 16 && kijkers.length < 4; i++) { const o = (i % 2 ? 1 : -1) * (4 + Math.floor(i / 2) * 1.6), v = 8 + (i % 3) * 1.4, x = mx + nx * v - nz * o, z = mz + nz * v + nx * o; if (goedePlek(x, z, { x: mx + nx * 1.5, z: mz + nz * 1.5 }, brandState.y)) kijkers.push(mens(FIG[kijkers.length], x, z, Math.atan2(z - mz, mx - x), ACT[kijkers.length])); }
-  fireGrp.position.set(mx + nx * 1.6, brandState.y + 2.4, mz + nz * 1.6); fireGrp.visible = true;
 }
 /* de omstanders bij de brand tekenen mee met de rest van de mensen; een ander spel kan dezelfde haak ook gebruiken */ { const voor = G.tekenHulp; G.tekenHulp = (human, zetMens) => { voor?.(human, zetMens); if (brandState.active) for (const h of kijkers) human(h, h.x, h.y, h.z, h.h, h.ph += .02, 0, 0); }; }
 
-function ruimBrand() { haarden = []; kijkers = []; if (fireGrp) fireGrp.visible = false; if (fireLight) fireLight.intensity = 0; if (bak) bak.visible = false; if (richt) richt.visible = false; if (brandAuto) { if (pl.car !== brandAuto) cars.del(brandAuto); brandAuto = null; } }
+function ruimBrand() { ruimKlus(); ruimWater(); haarden = []; kijkers = []; if (fireGrp) fireGrp.visible = false; if (fireLight) fireLight.intensity = 0; if (bak) bak.visible = false; if (richt) richt.visible = false; if (brandAuto) { if (pl.car !== brandAuto) cars.del(brandAuto); brandAuto = null; } }
 
 /** de volgende melding: eerst een plek zoeken (een paar beelden), daarna pas omroepen */
 function dispatchFire() {
   ruimBrand(); regel = DIENST[brandState.nr % DIENST.length]; weg = null;
-  brandState.title = ''; brandState.firePct = 100; brandState.schade = 0; brandState.waitT = 0; brandState.tijd = 0; brandState.aan = regel.n; brandState.hint = '';
-  const kan = regel.kan.filter(t => t !== vorige);
-  zoek = { r0: 260 + brandState.nr * 90, n: 0, b: null, soort: kan[Math.random() * kan.length | 0] };
+  klusGezet = 0; brandState.title = ''; brandState.firePct = 100; brandState.schade = 0; brandState.waitT = 0; brandState.tijd = 0; brandState.aankomst = 0; brandState.aan = regel.n || 0; brandState.hint = ''; brandState.klus = !!regel.klus;
+  // twee keer hulpverlening per dienst, nooit twee keer hetzelfde
+  const kan = (regel.kan || KLUSSEN.filter(t => !gehad.has(t))).filter(t => t !== vorige);
+  zoek = { r0: 260 + brandState.nr * 80, n: 0, b: null, soort: kan[Math.random() * kan.length | 0] };
 }
 
 function meld({ q, len }) {
   const soort = vorige = zoek.soort; zoek = null; weg = langs(q); pluim = null;
-  brandState.title = soort; brandState.x = q.x; brandState.z = q.z; brandState.y = ground(q.x, q.z, 2.5).h; brandState.street = streetAt(q.x, q.z) || STAD.naam; brandState.nr++; brandState.dist = Math.round(Math.hypot(q.x - pl.x, q.z - pl.z));
+  brandState.title = soort; brandState.x = q.x; brandState.z = q.z; brandState.y = ground(q.x, q.z, 2.5).h; brandState.street = streetAt(q.x, q.z) || STAD.naam; brandState.nr++; if (brandState.klus) gehad.add(soort); brandState.dist = Math.round(Math.hypot(q.x - pl.x, q.z - pl.z));
   const hoek = Math.random() * 6.283; brandState.wind = regel.wind; wind = { x: Math.cos(hoek) * regel.wind, z: Math.sin(hoek) * regel.wind };
-  duurT = len / 11 + 40 + regel.n * 11; brandState.sirene = true;
+  duurT = len / 11 + 40 + (regel.n || 8) * 11; brandState.verwacht = len / 12 + 10; brandState.sirene = true;
+  const w = soort === 'Wateroverlast' ? 'regen' : soort === 'Boom over de weg' ? 'bewolkt' : 'helder'; if (w !== weer) setWeather(weer = w);
   try { goTo(q.x, q.z, 1); } catch {}
   speel('gong', .7) || sfx.alarm?.();
   ui.toast(`Melding ${brandState.nr} van ${DIENST.length}: ${soort.toLowerCase()}, ${brandState.street}${regel.wind > 1 ? '. Harde wind' : regel.wind ? '. Het waait' : ''}`, 'brand');
 }
 
+/** het cijfer van een inzet: hoe snel je er was en hoeveel schade er is */
+const cijfer = gered => gered ? clamp(10 - Math.max(0, (brandState.aankomst || brandState.tijd) - brandState.verwacht) / 8 - brandState.schade / 16, 5.5, 10) : 4;
+const komma = c => c.toFixed(1).replace('.', ',');
+
 /** na een melding: in het lijstje zetten en verder, of na de laatste de uitslag */
 function sluitMelding(gered) {
-  const pay = gered ? Math.round((75 + (100 - brandState.schade) * 1.75) / 5) * 5 : 0;
-  lijst.push({ naam: `${brandState.title}, ${brandState.street}`, tijd: gered ? `${fmt(brandState.tijd)}  € ${pay}` : 'uitgebrand', ik: false });
+  const pay = gered ? Math.round((75 + (100 - brandState.schade) * 1.75) / 5) * 5 : 0, c = cijfer(gered); brandState.som += c; brandState.cijfer = komma(c);
+  lijst.push({ naam: `${brandState.title}, ${brandState.street}`, tijd: gered ? `${fmt(brandState.tijd)}  cijfer ${komma(c)}  € ${pay}` : `niet op tijd  cijfer ${komma(c)}`, ik: false });
   if (gered) { brandState.gered++; brandState.extinguished++; brandState.verdiend += pay; addMoney(pay); }
   brandState.spraying = false; brandState.sirene = false; if (richt) richt.visible = false; if (fireLight) fireLight.intensity = 0; setWay(null); brandState.waitT = 7;
   return pay;
 }
 
+const RECORD = sleutel('brandweer-cijfer');
 function uitslag() {
-  brandState.klaar = true; ruimBrand(); const g = brandState.gered, n = DIENST.length;
-  speel(g === n ? 'gewonnen' : 'klaar', .8);
-  toonUitslag({ kop: g === n ? 'Alles geblust' : 'Dienst voorbij', baan: `${g} van de ${n} branden geblust`, rijen: lijst, tekst: `Verdiend: € ${brandState.verdiend}. Hoe sneller je er bent en blust, hoe minder schade en hoe meer je krijgt.`, knoppen: [['Nog een dienst', nieuweDienst], ['Stoppen', () => G.switchMode?.('vrij')]] });
+  brandState.klaar = true; ruimBrand(); ruimVerkeer(); const g = brandState.gered, n = DIENST.length, gem = brandState.som / Math.max(1, lijst.length);
+  let oud = 0; try { oud = +localStorage.getItem(RECORD) || 0; if (gem > oud + .05) localStorage.setItem(RECORD, gem.toFixed(2)); } catch {}
+  speel(g === n ? (gem > oud + .05 && oud ? 'record' : 'gewonnen') : 'klaar', .8);
+  toonUitslag({ kop: g === n ? 'Alles goed afgelopen' : 'Dienst voorbij', baan: `${g} van de ${n} meldingen op tijd, gemiddeld een ${komma(gem)}`, rijen: lijst,
+    tekst: `Verdiend: € ${brandState.verdiend}. Water gebruikt: ${Math.round(water.gebruikt / 10) * 10} liter. ${!oud ? '' : gem > oud + .05 ? `Nieuw beste cijfer, het was ${komma(oud)}.` : `Je beste dienst: een ${komma(oud)}.`}`, knoppen: [['Nog een dienst', nieuweDienst], ['Stoppen', () => G.switchMode?.('vrij')]] });
 }
 
 export function nieuweDienst() {
-  sluitUitslag(); Object.assign(brandState, { nr: 0, gered: 0, extinguished: 0, verdiend: 0, klaar: false }); lijst = []; dispatchFire();
+  sluitUitslag(); Object.assign(brandState, { nr: 0, gered: 0, extinguished: 0, verdiend: 0, som: 0, klaar: false }); lijst = []; gehad.clear(); water.tank = 100; water.gebruikt = 0; dispatchFire();
 }
 
 /** de wagen bij de dichtstbijzijnde weg zetten, met de speler erin (vast in de tuin of in het water) */
@@ -168,7 +200,7 @@ export function wisselSirene() { if (!brandState.active) return; brandState.sire
 
 export function startBrandweer() {
   stopBrandweer();
-  brandState.active = true;
+  brandState.active = true; weer = 'helder'; laadGeluiden();
   const q = startWeg();
   fireCar = makeCar({
     type: 'brand', id: .01 /* effen lak, geen metallic: anders spiegelt het rood roze */, col: [.62, .012, .012], nood: 1,
@@ -183,7 +215,8 @@ export function startBrandweer() {
 
 export function stopBrandweer() {
   if (brandState.active) { sluitUitslag(); setWay(null); }
-  brandState.active = false; zoek = null; ruimBrand();
+  if (brandState.active && weer && weer !== 'helder') setWeather('helder', true); weer = '';
+  brandState.active = false; zoek = null; ruimBrand(); ruimVerkeer();
   brandState.spraying = false; brandState.sirene = false;
   if (fireCar) {
     if (pl.car === fireCar) { fireCar.driven = false; pl.car = null; pl.mode = 'walk'; pl.show = true; }
@@ -195,38 +228,45 @@ let smokeT = 0, spraySndT = 0, knetterT = 0;
 const aanraak = () => document.body.classList.contains('touch');
 export function updateBrandweer(dt, wantSpray = false) {
   if (!brandState.active || brandState.klaar) return;
+  const opDak = pl.mode === 'car';
+  stapVerkeer(brandState.sirene && opDak && pl.car === fireCar ? fireCar : null, klusBlok());
+  stapWater(dt, fireCar, brandState.spraying && !brandState.klus, opDak);
+  if (brandState.sirene && opDak && pl.car === fireCar) G.sireneVol = .75;
   if (zoek) { const p = zoekStap(); if (p) meld(p); return; }
   if (brandState.waitT > 0) {
     brandState.waitT -= dt;
+    if (brandState.klus) stapKlus(dt, false, fireCar);
     if (brandState.waitT <= 0) { if (brandState.nr >= DIENST.length) uitslag(); else dispatchFire(); }
     rook(dt, []);
     return;
   }
   const d = Math.hypot(brandState.x - pl.x, brandState.z - pl.z);
   brandState.dist = Math.round(d); brandState.tijd += dt;
-  if (!haarden.length && d < 170 && tegelOp(brandState.x, brandState.z)) zetBrand();
+  const gezet = brandState.klus ? !!klusGezet : haarden.length > 0;
+  if (!gezet && d < 170 && tegelOp(brandState.x, brandState.z)) { zetBrand(); if (brandState.klus) klusGezet = brandState.nr; }
+  if (haarden.length || klusGezet === brandState.nr) aangekomen(d);
+  if (brandState.klus) return hulpStap(dt, wantSpray);
   const aan = haarden.filter(h => h.hp > 0), k = clamp(brandState.firePct / 100, .12, 1);
   brandState.aan = haarden.length ? aan.length : regel.n;
   if (fireLight) fireLight.intensity = haarden.length ? (34 + Math.sin(G.time * 17) * 9 + Math.sin(G.time * 41) * 5) * k : 0;
-  if (haarden.length && d < 45 && uitT !== brandState.nr) { uitT = brandState.nr; setWay(null); brandState.sirene = false; if (kijkers[0]) say(kijkers[0], AANGEKOMEN[brandState.title], 3.5); ui.toast(aanraak() ? 'Houd de knop Water ingedrukt om te blussen' : 'Houd F ingedrukt om te blussen', 'brandhier'); }
-  if (brandState.sirene && pl.mode === 'car' && pl.car === fireCar) G.sireneVol = .75;
   rook(dt, aan);
 
-  // de schade loopt op zolang het brandt
-  brandState.schade = Math.min(100, brandState.schade + dt * 100 / duurT * (.35 + .65 * brandState.firePct / 100));
+  // de schade loopt op zolang het brandt, harder naarmate er meer brandt
+  brandState.schade = Math.min(100, brandState.schade + dt * 100 / duurT * (.3 + .7 * Math.min(1.4, brandState.firePct / 100)));
 
   // de straal komt van het dak (of uit de slang) en valt in een boog op de haard die het dichtst in je kijkrichting ligt
-  const opDak = pl.mode === 'car', ox = pl.x + (opDak ? Math.cos(pl.h) * .6 : 0), oy = pl.y + (opDak ? 3.3 : 1.25), oz = pl.z - (opDak ? Math.sin(pl.h) * .6 : 0);
+  const kraan = water.bron === 'brandkraan', druk = kraan ? 1.25 : water.tank > 25 ? 1 : water.tank > 0 ? .6 : 0, bereik = druk < 1 ? BEREIK * .72 : BEREIK;
+  const ox = pl.x + (opDak ? Math.cos(pl.h) * .6 : 0), oy = pl.y + (opDak ? 3.3 : 1.25), oz = pl.z - (opDak ? Math.sin(pl.h) * .6 : 0);
   const slang = pl.mode === 'car' ? pl.car === fireCar : !!fireCar && Math.hypot(fireCar.x - pl.x, fireCar.z - pl.z) < 40;
   let doel = null, bs = 1e9, dichtbij = 0, achter = 0;
-  if (slang) for (const h of aan) { const afst = Math.hypot(h.x - ox, h.z - oz); if (afst > BEREIK) continue; dichtbij++; if ((h.nx || h.nz) && (ox - h.x) * h.nx + (oz - h.z) * h.nz < .3) { achter++; continue; } const a = Math.atan2(-(h.z - oz), h.x - ox) - pl.h, sc = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) * 9 + afst * .25 + (h.y - brandState.y) * .4; if (sc < bs) { bs = sc; doel = h; } }
+  if (slang) for (const h of aan) { const afst = Math.hypot(h.x - ox, h.z - oz); if (afst > bereik) continue; dichtbij++; if ((h.nx || h.nz) && (ox - h.x) * h.nx + (oz - h.z) * h.nz < .3) { achter++; continue; } const a = Math.atan2(-(h.z - oz), h.x - ox) - pl.h, sc = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) * 9 + afst * .25 + (h.y - brandState.y) * .4; if (sc < bs) { bs = sc; doel = h; } }
   if (doel && (doel.zt === undefined || (doel.zt -= dt) <= 0)) { doel.zt = .4; doel.zicht = vrijZicht(ox, oz, doel.x + doel.nx * .4, doel.z + doel.nz * .4); }
   if (doel && !doel.zicht) { doel = null; achter++; }
-  brandState.hint = !aan.length ? '' : !slang && d < 60 ? 'Haal de brandweerwagen erbij' : doel ? 'raak' : achter && dichtbij ? 'Er staat een gebouw voor: rijd naar de voorkant' : d < 60 ? 'Nog iets dichterbij' : '';
+  brandState.hint = !aan.length ? '' : !slang && d < 60 ? 'Haal de brandweerwagen erbij' : doel && !druk ? 'De tank is leeg: rijd naar de brandkraan' : doel ? 'raak' : achter && dichtbij ? 'Er staat een gebouw voor: rijd naar de voorkant' : d < 60 ? 'Nog iets dichterbij' : '';
 
-  const canSpray = wantSpray && !!doel;
+  const canSpray = wantSpray && !!doel && druk > 0;
   brandState.spraying = canSpray;
-  if (wantSpray && !doel && aan.length && d < 90 && (hintT -= dt) <= 0) { hintT = 3; speel('fout', .5); ui.toast(brandState.hint && brandState.hint !== 'raak' ? brandState.hint : 'Te ver weg voor het waterkanon', 'brandmis'); }
+  if (wantSpray && !canSpray && aan.length && d < 90 && (hintT -= dt) <= 0) { hintT = 3; speel('fout', .5); ui.toast(brandState.hint && brandState.hint !== 'raak' ? brandState.hint : 'Te ver weg voor het waterkanon', 'brandmis'); }
   richt.visible = !!doel;
   if (doel) { richt.position.set(doel.x + doel.nx * .25, doel.y, doel.z + doel.nz * .25); richt.quaternion.copy(G.R.cam.quaternion); const s = clamp(Math.hypot(doel.x - G.eye.x, doel.y - G.eye.y, doel.z - G.eye.z) / 26, .8, 2.2) * (canSpray ? 1 + Math.sin(G.time * 14) * .08 : 1); richt.scale.setScalar(s); richtBalk.scale.x = Math.max(.02, doel.hp / 100); richtBalk.position.x = -.8 * (1 - doel.hp / 100); }
   if (canSpray) {
@@ -235,22 +275,59 @@ export function updateBrandweer(dt, wantSpray = false) {
     for (let i = 0; i < 2; i++) { const a = Math.random() * 6.28; puff(3, doel.x, doel.y, doel.z, doel.nx * 2.5 + Math.cos(a) * 1.8, 1.4 + Math.random() * 2, doel.nz * 2.5 + Math.sin(a) * 1.8, .12, .6, [.75, .85, .92], .5); }
     if (Math.random() < .5) puff(0, doel.x, doel.y + .3, doel.z, doel.nx * 1.4, 2.4, doel.nz * 1.4, .6, 1.5, [.85, .87, .9], .42);
     if ((spraySndT -= dt) <= 0) { spraySndT = .3; sfx.geiser?.(.55); }
-    doel.hp = Math.max(0, doel.hp - dt * 38); if (doel.hp <= 0) { speel('goed', .7) || sfx.ok?.(); for (let i = 0; i < 8; i++) puff(0, doel.x, doel.y, doel.z, doel.nx + Math.random() - .5, 1.5 + Math.random() * 2, doel.nz + Math.random() - .5, .7, 1.8, [.86, .88, .9], .5); }
+    const l = dt * (opDak ? 8 : 5); water.tank = Math.max(0, water.tank - l); water.gebruikt += l * 18; if (!water.tank && !kraan) { speel('fout', .6); ui.toast('De tank is leeg. Zet de wagen bij de brandkraan', 'brandmis'); }
+    doel.hp = Math.max(0, doel.hp - dt * 38 * druk); doel.nat = 9; doel.warm = 0;
+    /* opspattend water koelt ook wat er vlak naast zit */ for (const h of haarden) if (h !== doel && Math.hypot(h.x - doel.x, h.y - doel.y, h.z - doel.z) < 2.4) { h.nat = Math.max(h.nat, 4); h.hp = Math.max(0, h.hp - dt * 9 * druk); h.warm = 0; }
+    if (doel.hp <= 0) { speel('goed', .7) || sfx.ok?.(); for (let i = 0; i < 8; i++) puff(0, doel.x, doel.y, doel.z, doel.nx + Math.random() - .5, 1.5 + Math.random() * 2, doel.nz + Math.random() - .5, .7, 1.8, [.86, .88, .9], .5); }
   }
-  // wat je half geblust laat liggen wakkert weer aan, en met wind slaat het over naar een gebluste plek ernaast
-  for (const h of haarden) if (h.hp > 0 && h.hp < 100 && !(canSpray && h === doel)) h.hp = Math.min(100, h.hp + dt * (3 + brandState.wind * 3));
-  if (brandState.wind && (windT -= dt) <= 0) {
-    windT = 9 - brandState.wind * 2;
-    for (let i = 0; i < haarden.length; i++) { const h = haarden[i]; if (h.hp > 0) continue; if ([haarden[i - 1], haarden[i + 1]].some(b => b && b.hp > 60 && (h.x - b.x) * wind.x + (h.z - b.z) * wind.z > 0)) { h.hp = 40; speel('suis', .6); ui.toast('De wind wakkert het vuur weer aan', 'brandwind'); break; } }
-  }
-  if (haarden.length) brandState.firePct = haarden.reduce((a, h) => a + h.hp, 0) / haarden.length;
+  verspreid(dt, canSpray ? doel : null);
+  if (haarden.length) brandState.firePct = Math.min(100, haarden.reduce((a, h) => a + h.hp, 0) / brandState.n0);
   if (haarden.length && brandState.firePct <= 0) {
     const pay = sluitMelding(true); speel('gewonnen', .6) || sfx.win?.();
     kijkers.forEach((h, i) => { h.act = i & 1 ? 'juich' : 'klap'; if (h.mn) h.mn.anr = undefined; }); if (kijkers[0]) say(kijkers[0], ['Goed gedaan, zeg!', 'Mijn kat zat al buiten hoor', 'Wat een snelle hulp!'][brandState.nr % 3], 4);
-    ui.toast(`De brand is geblust, ${Math.round(brandState.schade)}% schade. € ${pay} erbij`, 'firewin');
+    ui.toast(`De brand is uit. Cijfer ${brandState.cijfer}, ${Math.round(brandState.schade)}% schade. € ${pay} erbij`, 'firewin');
   } else if (brandState.schade >= 100) {
     sluitMelding(false); speel('verloren', .7); ui.toast('Te laat, alles is uitgebrand', 'brandweg'); for (const h of haarden) h.hp = 0; brandState.firePct = 0; brandState.aan = 0;
   }
+}
+
+/**
+ * Het vuur gedraagt zich per plek: wat brandt groeit aan, warmt de buren op (met de wind mee veel sneller) en steekt ze aan.
+ * Wat nat is, vat een tijdje niet opnieuw vlam. Het idee (brandstof, warmte naar de buren, wind als vermenigvuldiger) staat in veel bosbrandmodellen.
+ */
+function verspreid(dt, doel) {
+  const w = brandState.wind;
+  for (const h of haarden) {
+    if (h.nat > 0) h.nat -= dt;
+    if (h.hp > 0) { if (h !== doel && !(h.nat > 6)) h.hp = Math.min(100, h.hp + dt * (2 + w * 1.6) * (h.nat > 0 ? .4 : 1)); continue; }
+    if (h.nat > 0) continue;
+    let q = 0; for (const b of haarden) { if (b === h || b.hp < 45) continue; const dx = h.x - b.x, dz = h.z - b.z, a = Math.hypot(dx, h.y - b.y, dz); if (a > 4.6) continue; q += (b.hp - 45) / 55 * (1.4 - a / 4.6) * Math.max(.25, 1 + (w ? (dx * wind.x + dz * wind.z) / (Math.hypot(dx, dz) || 1) * .9 : 0)); }
+    h.warm = Math.max(0, h.warm + dt * (q ? q * (.055 + w * .045) : -.05));
+    if (h.warm >= 1) { h.warm = 0; h.hp = 30; speel('suis', .6); if (G.time > (verspreid.t || 0)) { verspreid.t = G.time + 9; ui.toast(w ? 'De wind jaagt het vuur verder' : 'Het vuur slaat over', 'brandwind'); } }
+  }
+}
+
+/** ter plaatse: de rijtijd telt, de sirene gaat uit en je hoort wat je moet doen */
+function aangekomen(d) {
+  if (d >= 45 || uitT === brandState.nr) return; uitT = brandState.nr; brandState.aankomst = brandState.tijd; setWay(null); brandState.sirene = false;
+  if (kijkers[0]) say(kijkers[0], AANGEKOMEN[brandState.title], 3.5);
+  const knop = aanraak() ? 'Houd de knop Water ingedrukt' : 'Houd F ingedrukt', en = 'h' + knop.slice(1), t = brandState.title;
+  const wat = !brandState.klus ? `${knop} om te blussen` : t === 'Kat in de boom' ? `zet de wagen onder de boom en ${en} voor de ladder` : t === 'Boom over de weg' ? `${en} bij de stam om te zagen` : `zet de wagen bij de plas en ${en} om te pompen`;
+  ui.toast(`Ter plaatse in ${fmt(brandState.tijd)}: ${wat}`, 'brandhier');
+}
+
+function hulpStap(dt, knop) {
+  if (klusGezet !== brandState.nr) return;
+  const r = stapKlus(dt, knop, fireCar);
+  brandState.spraying = r.bezig; brandState.hint = r.hint; brandState.firePct = 100 * (1 - r.p); richt.visible = false;
+  brandState.schade = Math.min(100, brandState.schade + dt * 45 / duurT);
+  if (knop && r.hint !== 'raak' && r.hint && (hintT -= dt) <= 0) { hintT = 3; speel('fout', .5); ui.toast(r.hint, 'brandmis'); }
+  if (r.gedaan) {
+    const pay = sluitMelding(true); speel('goed', .8);
+    kijkers.forEach((h, i) => { h.act = i & 1 ? 'juich' : 'klap'; if (h.mn) h.mn.anr = undefined; }); if (kijkers[0]) say(kijkers[0], BEDANKT[brandState.title], 4);
+    const klaar = { 'Kat in de boom': 'De kat is veilig', 'Boom over de weg': 'De weg is weer vrij', Wateroverlast: 'De straat is weer droog' }[brandState.title];
+    ui.toast(`${klaar}. Cijfer ${brandState.cijfer}, € ${pay} erbij`, 'firewin');
+  } else if (brandState.schade >= 100) { const t = brandState.title; sluitMelding(false); speel('verloren', .7); ruimKlus(); brandState.firePct = 0; ui.toast(t === 'Kat in de boom' ? 'De kat is zelf al naar beneden geklommen' : 'Het duurde te lang, een andere ploeg neemt het over', 'brandweg'); }
 }
 
 /** vlammen likken omhoog, daarboven trekt de rook met de wind mee */
@@ -267,7 +344,7 @@ function rook(dt, aan) {
 
 export function brandweerMarkers() {
   if (!brandState.active || brandState.waitT > 0 || brandState.klaar || !brandState.title) return [];
-  return [{ x: brandState.x, z: brandState.z, r: 9.5, c: '#ff5500', s: '#fff', tx: 'B' }];
+  return [{ x: brandState.x, z: brandState.z, r: 9.5, c: brandState.klus ? '#d99a06' : '#ff5500', s: '#fff', tx: brandState.klus ? '!' : 'B' }, ...(water.kraan ? [{ x: water.kraan.x, z: water.kraan.z, r: 7, c: '#2269b8', s: '#fff', tx: 'W' }] : [])];
 }
 
-export function buildBrandweer(sc) { scene = sc; maakDingen(); }
+export function buildBrandweer(sc) { scene = sc; maakDingen(); buildWater(sc); buildKlus(sc); }
