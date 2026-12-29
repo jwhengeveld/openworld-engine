@@ -110,7 +110,7 @@ export function opdrachten(keuze, kopie) {
   if (keuze.doel === 'switch') {
     const maak = doel => ({
       opdracht: 'make',
-      args: [doel, `APP_TITLE=${keuze.naam} 3D`, `APP_VERSION=${keuze.versie}`],
+      args: [doel, `APP_TITLE=${keuze.naam} 3D`, `APP_VERSION=${keuze.versie}`, 'EIGEN=1'], // eigen keuze: werkt zichzelf niet bij naar de gewone uitgave
       map: join(kopie, 'switch'),
       env: { DEVKITPRO: zoekDevkit() || '/opt/devkitpro' },
     });
