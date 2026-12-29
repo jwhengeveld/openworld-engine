@@ -25,6 +25,7 @@ export let klinkG,
   ef,
   e2,
   rainG,
+  regenDof,
   windG,
   humG,
   tyreG,
@@ -139,7 +140,12 @@ export function initAudio() {
   [klinkG, klinkF] = loop('bandpass', 90, 2.2);
   [bandG, bandF] = loop('bandpass', 1500, 9);
   [gierG] = loop('highpass', 2600, 0.6);
-  [rainG] = loop('highpass', 1800, 0.7, lucht);
+  /* binnen en onder een dak wordt de regen dof: audio.js schuift dit filter */
+  regenDof = ac.createBiquadFilter();
+  regenDof.type = 'lowpass';
+  regenDof.frequency.value = 14000;
+  regenDof.connect(lucht);
+  [rainG] = loop('highpass', 1800, 0.7, regenDof);
   [windG] = loop('bandpass', 380, 0.5, lucht);
   [humG] = loop('lowpass', 210, 0.7, lucht);
   [roadG] = loop('lowpass', 700);

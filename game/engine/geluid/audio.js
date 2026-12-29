@@ -1,5 +1,7 @@
 // Het geluid per beeld: motor, wind, regen, stad en wat er om je heen gebeurt.
-import { G, clamp, lerp, overdekt } from '../kern/core.js';
+import { G, clamp, lerp, overdekt, inGarage, inKelder } from '../kern/core.js';
+import { inside } from '../wereld/binnen.js';
+import { regenPlek, regenKlank } from './regenklank.js';
 import { taal } from '../kern/taal/taal.js';
 import { stapVoorbij } from './voorbij.js';
 import { heeftMotor, stapMotor } from './motor.js';
@@ -19,6 +21,7 @@ import {
   ef,
   e2,
   rainG,
+  regenDof,
   windG,
   humG,
   tyreG,
@@ -93,13 +96,26 @@ export function updateAudio(dt, pl, W) {
       g.gain.value = lerp(g.gain.value, v, k);
     };
   const hal = pl.mode === 'car' || pl.mode === 'tram' ? 0 : (G.halIn ?? (overdekt(G.eye.x, G.eye.z, G.eye.y) ? 1 : 0));
-  const nat = W.rain * (1 - (G.snow || 0)),
-    sch = pl.mode === 'car' || pl.mode === 'tram' ? 0.92 : Math.max(hal, G.schuil || 0);
-  /* regen: open lucht tegenover getik op een dak */ S(dakG, nat * 0.055 * sch);
-  S(rainG, nat * 0.11 * (1 - sch * 0.86));
+  /* regen: waar de speler staat telt, niet waar de camera hangt (bovenaf hangt die boven het dak) */
+  const y = pl.y + 0.5,
+    plek = regenPlek({
+      mode: pl.mode,
+      kamer: inside.on || inKelder(pl.x, pl.z, y),
+      garage: inGarage(pl.x, pl.z, y),
+      dak: overdekt(pl.x, pl.z, y),
+    }),
+    regen = regenKlank(plek, W.rain * (1 - (G.snow || 0)), G.schuil || 0),
+    r = Math.min(1, dt * 3),
+    R = (p, v) => {
+      p.value = lerp(p.value, v, r);
+    };
+  R(dakG.gain, regen.tik);
+  R(rainG.gain, regen.open);
+  R(regenDof.frequency, regen.hz);
+  G.regenKlank = { plek, open: rainG.gain.value, tik: dakG.gain.value, hz: regenDof.frequency.value };
   S(
     windG,
-    (0.012 + W.wind * 0.035) * (1 - hal * 0.85) +
+    (0.012 + W.wind * 0.035) * (plek === 'binnen' ? 0.08 : plek === 'onderdak' ? 0.15 : 1 - hal * 0.85) +
       (pl.mode === 'bike' ? Math.abs(pl.v) * 0.004 : 0) +
       (pl.mode === 'drone' ? 0.02 + (G.droneGeluid || 0) * 0.05 : 0)
   );
