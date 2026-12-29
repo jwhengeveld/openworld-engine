@@ -6,7 +6,7 @@ import { speel } from '../../engine/geluid/klank.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { goTo, setWay } from '../game.js';
 import { klok, ver } from '../deel.js';
-import { B, opFiets, opWeg, duw, goed, fout, reeksErbij, reken } from './basis.js';
+import { B, opFiets, opWeg, duw, goed, fout, reeksErbij, reken, kort, getallen } from './basis.js';
 import { buurten, adressen, zaken, laad, afst } from './adressen.js';
 import { klant, zetRing, zetPijl, zetDoos } from './beeld.js';
 import { zetAanbod, zetKnop } from './scherm.js';
@@ -73,6 +73,73 @@ export const maaltijd = {
     nieuw();
     nieuw();
     ui.toast('De eerste bestellingen staan klaar. Kies er een', 'bz-start');
+    return true;
+  },
+  /** de keukens en adressen van deze avond, wat er besteld en aangeboden is, en waar je rijdt */
+  bewaar() {
+    if (!R || pl.swim) return null;
+    const b = o => [
+      R.keukens.indexOf(o.keuken),
+      R.pool.indexOf(o.doel),
+      o.wat,
+      ...[o.d, o.t, o.warm].map(kort),
+      o.duur,
+      o.prijs,
+      o.mee ? 1 : 0,
+    ];
+    return {
+      keukens: R.keukens.map(k => [kort(k.x), kort(k.z), k.naam]),
+      pool: R.pool.map(a => [kort(a.x), kort(a.z), a.straat, a.naam]),
+      bestel: R.bestel.map(b),
+      aanbod: R.aanbod.map(b),
+      klaar: R.klaar,
+      koud: R.koud,
+      warm: kort(R.warm),
+      dubbel: R.dubbel,
+      volgt: kort(R.volgt),
+      laatst: R.pool.indexOf(R.laatste),
+      plek: [pl.x, pl.z, pl.h].map(kort),
+    };
+  },
+  async hervat(o, mijn) {
+    const punten = L => Array.isArray(L) && L.length && L.every(a => getallen(a, 2)),
+      goedB = L =>
+        Array.isArray(L) &&
+        L.every(b => Array.isArray(b) && o.keukens[b[0]] && o.pool[b[1]] && b.slice(3, 8).every(Number.isFinite));
+    if (!getallen(o.plek, 3) || !punten(o.keukens) || !punten(o.pool) || !goedB(o.bestel) || !goedB(o.aanbod))
+      return false;
+    const [x, z, h] = o.plek;
+    opFiets(x, z, h);
+    await laad(x, z);
+    if (mijn !== B.beurt) return true; // intussen gestopt
+    opFiets(x, z, h);
+    const keukens = o.keukens.map(([x, z, naam]) => ({ x, z, naam })),
+      pool = o.pool.map(([x, z, straat, naam]) => ({ x, z, straat, naam })),
+      b = ([k, i, wat, d, t, warm, duur, prijs, mee]) => ({
+        keuken: keukens[k],
+        doel: pool[i],
+        wat,
+        d,
+        t,
+        warm,
+        duur,
+        prijs,
+        mee: !!mee,
+      });
+    R = {
+      keukens,
+      pool,
+      n: N[B.lengte],
+      bestel: o.bestel.map(b),
+      aanbod: o.aanbod.map(b),
+      klaar: o.klaar | 0,
+      koud: o.koud | 0,
+      warm: Number.isFinite(o.warm) ? o.warm : 0,
+      dubbel: o.dubbel | 0,
+      volgt: Number.isFinite(o.volgt) ? o.volgt : 9,
+      laatste: pool[o.laatst],
+    };
+    this.wijs();
     return true;
   },
   neem(i) {

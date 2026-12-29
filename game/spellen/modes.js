@@ -58,14 +58,15 @@ let chosen = 'vrij',
   lastHudT = 0;
 /** tijd, weer en seizoen van het rondlopen: een spel met eigen nacht of mist laat dat niet achter voor het volgende */
 let thuis = null;
-// staat bewust niet in GAME_MODES: gaat alleen open met de code, en na opnieuw laden weer dicht
+// staat bewust niet in GAME_MODES: gaat alleen open met de code, en na opnieuw laden weer dicht.
+// Een uitgave hoeft de geheime modus en het zombiespel niet mee te leveren: GEHEIM en SPEL[VOLWASSEN] kunnen ontbreken
 const GEHEIM = SPELLEN.find(s => s.geheim),
   HASH = 2900048465;
 let open = false;
-const bestaat = id => GAME_MODES.some(m => m.id === id) || (open && id === GEHEIM.id);
+const bestaat = id => GAME_MODES.some(m => m.id === id) || (open && !!GEHEIM && id === GEHEIM.id);
 const VOLWASSEN = 'zombie',
   onthoud = id => {
-    if (id === GEHEIM.id || id === VOLWASSEN) return;
+    if (id === GEHEIM?.id || id === VOLWASSEN) return;
     try {
       localStorage.setItem(sleutel('mode'), id);
     } catch {}
@@ -77,7 +78,7 @@ export function geheimeCode(t) {
     .toLowerCase()
     .replace(/[^a-z]/g, ''))
     h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
-  if (h !== HASH) return false;
+  if (h !== HASH || !GEHEIM) return false;
   open = true;
   if (!G.speelt?.())
     selectMode(
@@ -96,8 +97,8 @@ try {
 } catch {}
 
 /** het zombiespel zit achter de leeftijdspoort, de geheime modus achter zijn code: elke weg naar die twee loopt hierlangs */
-const mag = id => (id === VOLWASSEN ? poortOpen() : id !== GEHEIM.id || open);
-for (const s of [SPEL[VOLWASSEN], GEHEIM]) {
+const mag = id => (id === VOLWASSEN ? poortOpen() : id !== GEHEIM?.id || open);
+for (const s of [SPEL[VOLWASSEN], GEHEIM].filter(Boolean)) {
   const f = s.start;
   s.start = function (...a) {
     if (mag(s.id)) return f.apply(this, a);

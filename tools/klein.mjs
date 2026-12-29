@@ -1,5 +1,6 @@
 // Kleine varianten van de grondafbeeldingen voor telefoons en tablets: node tools/klein.mjs
 // Een telefoon gebruikt de grond op 512 punten; zonder deze map haalt hij eerst de volle 1024 op en verkleint zelf.
+// Maakt ook van elke luchtfoto (steden/<id>/data/ortho.jpg) een kleine variant ortho-klein.jpg.
 // Vraagt ffmpeg op het zoekpad. Draai dit opnieuw als een afbeelding in game/tex/ van de lijst LAY verandert.
 import fs from 'fs';
 import path from 'path';
@@ -35,6 +36,16 @@ for (const q of lijst) {
     groot += fs.statSync(van).size;
     klein += fs.statSync(naar).size;
   }
+}
+// de luchtfoto van elke stad die er een heeft: 2048 punten breed, voor steden met lagen: 'kleinfoto' in stad.json
+for (const id of fs.readdirSync(path.join(GAME, 'steden'))) {
+  const van = path.join(GAME, 'steden', id, 'data/ortho.jpg');
+  if (!fs.existsSync(van)) continue;
+  const naar = path.join(GAME, 'steden', id, 'data/ortho-klein.jpg');
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', van, '-vf', 'scale=2048:-2:flags=lanczos', '-q:v', '4', naar]);
+  console.log(
+    `${id}: luchtfoto ${(fs.statSync(van).size / 1048576).toFixed(1)} MB wordt ${(fs.statSync(naar).size / 1048576).toFixed(1)} MB`
+  );
 }
 console.log(
   `${lijst.length * 2} afbeeldingen: ${(groot / 1048576).toFixed(1)} MB wordt ${(klein / 1048576).toFixed(1)} MB voor telefoons`

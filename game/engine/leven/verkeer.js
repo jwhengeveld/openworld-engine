@@ -1,5 +1,5 @@
 // Hoe het verkeer rijdt: volgen, remmen, voorrang, stoplichten, overwegen, en loskomen als het vastloopt.
-import { ZIJ } from '../kern/stad.js';
+import { STAD, ZIJ } from '../kern/stad.js';
 import { clamp, lerp, ground, CLS, G, collide, angDiff } from '../kern/core.js';
 import { TYPES } from '../bouw/geo.js';
 import { trams } from '../ov/tram.js';
@@ -109,7 +109,7 @@ export const BUSC = [
   wissel = () => {
     const r = Math.random();
     return r < 0.055
-      ? live.aan && live.haltes.length
+      ? !STAD.ov || (live.aan && live.haltes.length) // zonder ov geen lijnbussen in het verkeer
         ? {}
         : { type: 'bus', col: pk(BUSC) }
       : r < 0.105

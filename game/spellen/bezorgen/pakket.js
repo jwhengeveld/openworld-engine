@@ -1,5 +1,5 @@
 // Pakketten: acht adressen, zelf de volgorde kiezen, netjes parkeren, uitstappen en naar de deur. Breekbaar wil rustig rijden.
-import { G, angDiff, clamp } from '../../engine/kern/core.js';
+import { G, angDiff, clamp, ground } from '../../engine/kern/core.js';
 import { pl, leave } from '../../engine/speler/player.js';
 import { input } from '../../engine/kern/input.js';
 import { nearest, CARS } from '../../engine/wereld/net.js';
@@ -8,7 +8,7 @@ import { speel } from '../../engine/geluid/klank.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { goTo, setWay } from '../game.js';
 import { klok, ver } from '../deel.js';
-import { B, inBus, opWeg, goed, fout, reeksErbij, reken } from './basis.js';
+import { B, inBus, opWeg, goed, fout, reeksErbij, reken, kort, getallen } from './basis.js';
 import { buurten, adressen, zaken, laad, afst } from './adressen.js';
 import { klant, zetRing, zetPijl, zetDoos } from './beeld.js';
 import { toonPlan, sluitPlan, planToets, afstanden, kortste, rondeLengte, zetKnop, LETTER } from './scherm.js';
@@ -79,6 +79,65 @@ export const pakket = {
     vorig = 0;
     rem = 0;
     this.kies(true);
+    return true;
+  },
+  /** de adressen, je volgorde, wat al bezorgd is, de schade en waar de bus staat (en jij, als je loopt) */
+  bewaar() {
+    const c = B.bus;
+    if (!R || !c || pl.swim) return null;
+    return {
+      L: R.L.map(a => [kort(a.x), kort(a.z), a.straat, a.naam]),
+      depot: R.depot,
+      volg: R.volg,
+      gedaan: R.gedaan,
+      breek: [...R.breek],
+      heel: kort(R.heel),
+      gebroken: R.gebroken,
+      netjes: R.netjes,
+      bus: [c.x, c.z, c.h].map(kort),
+      lopen: pl.mode === 'walk' ? [pl.x, pl.z, pl.h].map(kort) : null,
+      plan: B.fase === 'plan',
+    };
+  },
+  async hervat(o, mijn) {
+    const nrs = L => Array.isArray(L) && L.every(i => Number.isInteger(i) && i > 0 && i <= o.L.length);
+    if (!Array.isArray(o.L) || !o.L.length || !o.L.every(a => getallen(a, 2))) return false;
+    if (!nrs(o.volg) || !nrs(o.gedaan) || !nrs(o.breek) || o.volg.length !== o.L.length) return false;
+    if (!getallen(o.bus, 3) || !Number.isFinite(o.depot?.x) || !Number.isFinite(o.depot.z)) return false;
+    const [x, z, h] = o.bus;
+    inBus(x, z, h);
+    await laad(x, z);
+    if (mijn !== B.beurt) return true; // intussen gestopt
+    inBus(x, z, h);
+    if (getallen(o.lopen, 3)) {
+      leave(true);
+      const [lx, lz, lh] = o.lopen;
+      Object.assign(pl, { x: lx, z: lz, y: ground(lx, lz).h, h: lh, yaw: lh - Math.PI / 2 });
+    }
+    const L = o.L.map(([x, z, straat, naam]) => ({ x, z, straat, naam })),
+      P = [o.depot, ...L],
+      M = afstanden(P);
+    R = {
+      L,
+      P,
+      M,
+      best: kortste(M),
+      volg: [...o.volg],
+      gedaan: [...o.gedaan],
+      breek: new Set(o.breek),
+      heel: Number.isFinite(o.heel) ? o.heel : 100,
+      gebroken: o.gebroken | 0,
+      netjes: o.netjes | 0,
+      man: null,
+      depot: o.depot,
+      klap: 0,
+    };
+    vorig = rem = 0;
+    if (o.plan) this.kies(!R.gedaan.length);
+    else {
+      B.fase = 'rit';
+      this.wijs();
+    }
     return true;
   },
   /** de kaart met alle adressen; bij het begin staat de klok nog stil */

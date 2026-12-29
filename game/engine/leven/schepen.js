@@ -1,4 +1,4 @@
-// Binnenvaart op het Amsterdam-Rijnkanaal en het Lekkanaal: motorschepen van 110 bij 11,4 meter met containers, zand of luiken, en een tanker.
+// Binnenvaart op brede kanalen (de routes komen uit de kaart, de namen en ligplaatsen uit stad.json): motorschepen van 110 bij 11,4 meter met containers, zand of luiken, en een tanker.
 // Ze houden rechts, bewaren afstand en gaan pas aan het eind van het kanaal terug naar het begin als er niemand kijkt.
 import { STAD } from '../kern/stad.js';
 import * as T from 'three';

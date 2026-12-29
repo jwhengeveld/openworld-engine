@@ -34,9 +34,13 @@ export async function buildWorld(sc) {
       sz,
       true
     ),
-    optTex(stadsbestand('ortho.jpg'), { clamp: true, max: G.mobile ? 2048 : 4096 }, () =>
-      nevelTex(98, 114, 82, 255, false)
-    ),
+    // een telefoon toont de luchtfoto toch op 2048 punten: heeft de stad een kleine variant (lagen: 'kleinfoto'), haal dan die op
+    (G.mobile && heeftLaag('kleinfoto')
+      ? texture(stadsbestand('ortho-klein.jpg'), { clamp: true, max: 2048 })
+      : Promise.reject()
+    )
+      .catch(() => texture(stadsbestand('ortho.jpg'), { clamp: true, max: G.mobile ? 2048 : 4096 }))
+      .catch(() => nevelTex(98, 114, 82, 255, false)),
     kleurTex('gevelkleur.png', { clamp: true }, () => nevelTex(0, 0, 0, 0, false)),
     kleurTex('gevelmat.png', { clamp: true, linear: true }, () => nevelTex(0, 0, 0, 0, true)),
     kleurTex('straatkleur.png', { clamp: true }, () => nevelTex(0, 0, 0, 0, false)),

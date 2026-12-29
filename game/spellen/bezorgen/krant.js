@@ -4,7 +4,7 @@ import { ui } from '../../engine/kern/melding.js';
 import { speel } from '../../engine/geluid/klank.js';
 import { input } from '../../engine/kern/input.js';
 import { klok } from '../deel.js';
-import { B, opFiets, opWeg, goed, fout, reeksErbij, reken, duw } from './basis.js';
+import { B, opFiets, opWeg, goed, fout, reeksErbij, reken, duw, kort, getallen } from './basis.js';
 import { buurten, wijk, laad, afst } from './adressen.js';
 import { zetBus, zetRing, zetPijl } from './beeld.js';
 import { gooi, mikpunt, stapWorpen, wisWorpen } from './gooien.js';
@@ -47,6 +47,40 @@ export const krant = {
         : `${L.length} kranten, te beginnen in de ${a.straat}`,
       'bz-start'
     );
+    return true;
+  },
+  /** de wijk, wat al bezorgd is en waar je fietst */
+  bewaar: () =>
+    R && !pl.swim
+      ? {
+          L: R.L.map(h => [...[h.x, h.z, h.wx, h.wz, h.nx, h.nz].map(kort), h.k, h.vol ? 1 : 0, h.straat, h.naam]),
+          mis: R.mis,
+          mid: R.mid,
+          plek: [pl.x, pl.z, pl.h].map(kort),
+        }
+      : null,
+  async hervat(o, mijn) {
+    if (!getallen(o.plek, 3) || !Array.isArray(o.L) || !o.L.length || !o.L.every(h => getallen(h, 8))) return false;
+    const [x, z, h] = o.plek;
+    opFiets(x, z, h);
+    await laad(x, z);
+    if (mijn !== B.beurt) return true; // intussen gestopt
+    opFiets(x, z, h);
+    const L = o.L.map(([x, z, wx, wz, nx, nz, k, vol, straat, naam]) => ({
+      x,
+      z,
+      wx,
+      wz,
+      nx,
+      nz,
+      k,
+      vol: !!vol,
+      straat,
+      naam,
+    }));
+    R = { L, mis: o.mis | 0, mid: o.mid | 0, rust: 0 };
+    zetHinder(R.L);
+    R.L.forEach((h, i) => zetBus(i, h, h.vol));
     return true;
   },
   stap(dt) {

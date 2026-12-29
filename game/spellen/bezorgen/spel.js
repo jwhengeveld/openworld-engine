@@ -113,6 +113,7 @@ export default {
     B.lengte = k.lengte || 'gewoon';
     B.voer = B.dienst === 'krant' ? k.fiets || 'fiets' : k.scooter || 'scooter';
     B.keus = { ...k, dienst: B.dienst };
+    delete B.keus.verder;
     Object.assign(B, { aan: true, t: 0, T: 1, verdiend: 0, reeks: 0, besteReeks: 0, uur: null });
     /** nog een keer, of door naar de volgende dienst */ B.opnieuw = d => {
       B.keus = { ...B.keus, dienst: d };
@@ -131,26 +132,58 @@ export default {
     document.body.classList.toggle('bz-eten', B.dienst === 'maaltijd');
     if (!w?.verder) begin();
   },
-  /** een halve ronde is niet terug te halen (de straat en de klok zijn weg): je krijgt wat je al verdiend had, en dezelfde dienst begint opnieuw */
-  bewaar: () =>
-    B.aan && B.fase !== 'klaar'
-      ? {
-          keus: { dienst: B.dienst, lengte: B.lengte, fiets: B.voer, scooter: B.voer },
-          verdiend: B.fase === 'laden' ? 0 : Math.round(B.verdiend),
-        }
-      : null,
-  hervatTekst: o =>
-    `een nieuwe ronde met ${{ krant: 'kranten', pakket: 'pakketten', maaltijd: 'eten' }[o.keus?.dienst] || 'de fiets'}`,
-  hervat({ keus, verdiend }) {
+  /** halverwege: de stand van de ronde; de dienst zelf schrijft op wat er in de straten staat */
+  bewaar() {
+    if (!B.aan || B.fase === 'klaar') return null;
+    if (B.fase === 'laden' || pl.reis) return undefined;
+    const ronde = nu().bewaar();
+    if (!ronde) return undefined;
+    return {
+      keus: { dienst: B.dienst, lengte: B.lengte, fiets: B.voer, scooter: B.voer },
+      verdiend: Math.round(B.verdiend * 100) / 100,
+      reeks: B.reeks,
+      besteReeks: B.besteReeks,
+      t: Math.round(B.t * 10) / 10,
+      T: B.T,
+      ronde,
+    };
+  },
+  hervatTekst: o => {
+    const wat = { krant: 'kranten', pakket: 'pakketten', maaltijd: 'eten' }[o.keus?.dienst] || 'de fiets';
+    return `${o.ronde ? 'halverwege je ronde' : 'een nieuwe ronde'} met ${wat}`;
+  },
+  async hervat({ keus, verdiend, reeks, besteReeks, t, T, ronde }) {
     if (!VOLGORDE.includes(keus?.dienst) || !open(keus.dienst)) return false;
     this.stop();
-    this.start({ ...keus, lengte: LENGTES.includes(keus.lengte) ? keus.lengte : 'gewoon' });
-    const euro = Math.min(200, Math.max(0, Math.round(+verdiend) || 0));
-    if (euro) addMoney(euro);
+    this.start({ ...keus, lengte: LENGTES.includes(keus.lengte) ? keus.lengte : 'gewoon', verder: true });
+    const euro = Math.min(200, Math.max(0, +verdiend || 0));
+    if (ronde && Number.isFinite(t) && Number.isFinite(T) && T > 0) {
+      const mijn = ++B.beurt;
+      B.fase = 'laden';
+      input.enabled = true;
+      Object.assign(B, { t, T, verdiend: euro, reeks: reeks | 0, besteReeks: besteReeks | 0 });
+      let goed = false;
+      try {
+        goed = await nu().hervat(ronde, mijn);
+      } catch (e) {
+        console.warn('bezorgen verdergaan', e);
+      }
+      if (mijn !== B.beurt) return;
+      if (goed) {
+        if (B.fase === 'laden') B.fase = 'rit';
+        ui.toast(`Verder met je ronde: ${DIENSTNAAM[B.dienst].toLowerCase()}`, 'bz-verder');
+        return;
+      }
+      Object.assign(B, { t: 0, T: 1, verdiend: 0, reeks: 0, besteReeks: 0 });
+    }
+    // de ronde is niet terug te halen (een oudere stand): je krijgt wat je al verdiend had, en dezelfde dienst begint opnieuw
+    const uit = Math.round(euro);
+    if (uit) addMoney(uit);
     ui.toast(
-      `${euro ? `Je vorige ronde is afgerekend: € ${euro}. ` : ''}${DIENSTNAAM[keus.dienst]} begint opnieuw`,
+      `${uit ? `Je vorige ronde is afgerekend: € ${uit}. ` : ''}${DIENSTNAAM[keus.dienst]} begint opnieuw`,
       'bz-verder'
     );
+    begin();
   },
   stop() {
     if (!B.aan) return;

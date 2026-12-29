@@ -62,6 +62,11 @@ export function reeksErbij() {
   return 2;
 }
 
+// ---- halverwege bewaren: kleine gewone gegevens, en nakijken wat er terugkomt
+export const kort = v => Math.round(v * 100) / 100;
+/** een rij die met minstens n getallen begint */
+export const getallen = (a, n) => Array.isArray(a) && a.length >= n && a.slice(0, n).every(Number.isFinite);
+
 // ---- voertuigen
 /** op de fiets of scooter op (x, z); de scooter gebruikt dezelfde besturing, maar haalt een hogere snelheid (zie duw) */
 export function opFiets(x, z, h) {

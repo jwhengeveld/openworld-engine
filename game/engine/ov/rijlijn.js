@@ -316,8 +316,10 @@ export function spoorPlek(k, x, z) {
 /** de rijlijnen uit world.json: per lijn een spoor heen en een terug */
 export function bouwLijnen(W) {
   tracks = [];
-  nieuw = (W.lijnen || []).some(l => l.soort);
-  (W.lijnen || [])
+  // een stad zonder ov rijdt geen trams, ook niet als de geleende kaart de lijnen kent
+  const lijnen = (STAD.ov && W.lijnen) || [];
+  nieuw = lijnen.some(l => l.soort);
+  lijnen
     .filter(l => l.r?.length > 1 && l.p?.[0]?.length && l.p[1]?.length)
     .slice(0, 12)
     .forEach((l, i) => {

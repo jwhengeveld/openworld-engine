@@ -159,9 +159,11 @@ const D = new Map(),
 export const lijnen = () => O?.lijnen,
   /** geeft de ritpatronen uit de geladen dienstregeling */
   patronen = () => O?.patronen;
+// Een stad zonder ov heeft een lege dienstregeling, ook als ze de kaart (met ov.json) van een andere stad leent
+const geenOv = () => ({ lijnen: [], haltes: [], patronen: [], dagen: [], diensten: [], ritten: [], tijden: [] });
 // na een fout vergeten we de poging, met een halve minuut ertussen
 const laad = () =>
-  (bezig ||= json('ov')
+  (bezig ||= (STAD.ov ? json('ov') : Promise.resolve(geenOv()))
     .then(o => {
       for (const p of o.patronen) {
         const [l, naar, h, s] = p,
