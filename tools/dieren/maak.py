@@ -1,6 +1,6 @@
 """Dieren als vloeiende modellen: afstandsfuncties (spieren, snuit, vleugels) -> netwerk -> game/data/dier.bin
 gebruik: python (met bpy en numpy) maak.py <uit.bin> [map voor controlebeelden]
-De maten sluiten aan op de beweging in game/engine/leven/life.js: delen 1..4 poten (draaien om x=+-.19, y=.30), 5/6 vleugels, 7 kop, 8 staart."""
+De maten sluiten aan op de beweging in game/engine/leven/bouwpakket.js: delen 1..4 poten (draaien om x=+-.19, y=.30), 5/6 vleugels, 7 kop, 8 staart."""
 import bpy, numpy as np, sys, json, struct, gzip
 V = lambda *a: np.array(a, float)
 # ---- afstandsfuncties: p is (n,3), x vooruit, y omhoog, z opzij

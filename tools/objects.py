@@ -29,7 +29,16 @@ tr=np.zeros(len(A),dtype=[('p','<i4',3),('h','u1'),('r','u1'),('k','u1'),('c','u
 low=(ndsm>.45)&(ndsm<2.6)&(bld==0)&(cls!=15)&np.isin(cls,[10,11,12,23,13]); low&=blokken(lambda a:ndi.uniform_filter(a.astype('f4'),5)>.55,low,pad=10,dt=bool)
 yy,xx=np.nonzero(low&(np.add.outer(np.arange(NY)%4,np.arange(NX)%4*4)==5)); k=rng.random(len(yy))<np.where(cls[yy,xx]==13,.45,.8); yy,xx=yy[k],xx[k]
 S_=np.column_stack([(xx+.5)/2+X0+rng.uniform(-.7,.7,len(xx)),Y1-(yy+.5)/2+rng.uniform(-.7,.7,len(xx))]); i2=binnen(S_); S_=S_[i2]; r,c=px(*S_.T); hh=np.clip(np.mean([ndsm[np.clip(r+i,0,NY-1),np.clip(c+j,0,NX-1)] for i in(-1,0,1) for j in(-1,0,1)],0),.5,2.6); ok=bld[r,c]==0
-sh=np.zeros(len(S_),dtype=[('p','<i4',3),('h','u1'),('k','u1')]); sh['p'][:,0]=S_[:,0]*20;sh['p'][:,1]=S_[:,1]*20;sh['p'][:,2]=land[r,c]*100;sh['h']=hh*80;sh['k']=rng.integers(0,255,len(S_)); sh=sh[ok]; print('struiken',len(sh)); UIT['struiken']=sh; say('struiken')
+sh=np.zeros(len(S_),dtype=[('p','<i4',3),('h','u1'),('k','u1')]); sh['p'][:,0]=S_[:,0]*20;sh['p'][:,1]=S_[:,1]*20;sh['p'][:,2]=land[r,c]*100;sh['h']=hh*80;sh['k']=rng.integers(0,255,len(S_)); sh=sh[ok]; print('struiken',len(sh)); 
+if PIJP.get('fruitrijen'):   # boomgaarden: lage fruitbomen in rijen, langs de lange kant van het perceel
+    dr,db=PIJP['fruitrijen']; L=[]
+    for p,g in zip(*bgt('begroeidterreindeel')):
+        if p.get('fysiek_voorkomen')!='fruitteelt': continue
+        q=shapely.get_coordinates(shapely.oriented_envelope(g)); d=np.diff(q[:3],axis=0); d=d[np.hypot(*d.T).argmax()]; d/=max(np.hypot(*d),1e-6); n=np.array([-d[1],d[0]]); m=np.array(g.centroid.coords[0]); r=np.hypot(g.bounds[2]-g.bounds[0],g.bounds[3]-g.bounds[1])/2
+        u,v=np.meshgrid(np.arange(-r,r,db),np.arange(-r,r,dr)); X=m+u.reshape(-1,1)*d+v.reshape(-1,1)*n+rng.uniform(-.25,.25,(u.size,2)); L.append(X[shapely.contains_xy(g.buffer(-1.5),X)])
+    X=np.concatenate(L+[np.zeros((0,2))]); X=X[binnen(X)]; r,c=px(*X.T); k=(bld[r,c]==0)&np.isin(cls[r,c],[10,11,12,23,16]); X,r,c=X[k],r[k],c[k]
+    fr=np.zeros(len(X),dtype=sh.dtype); fr['p'][:,0]=X[:,0]*20;fr['p'][:,1]=X[:,1]*20;fr['p'][:,2]=land[r,c]*100;fr['h']=rng.uniform(1.7,2.5,len(X))*80;fr['k']=rng.integers(0,255,len(X)); sh=np.concatenate([sh,fr]); print('fruitbomen',len(fr))
+UIT['struiken']=sh; say('struiken')
 # --- meubilair
 def boom(k):   # zoekboom van rasterpunten (1 m) van de gegeven klassen
     q=np.argwhere(np.isin(cls[::2,::2],k)); return cKDTree(np.column_stack([q[:,1]+.25+X0,Y1-q[:,0]-.25]))
@@ -139,6 +148,7 @@ for s,l in seg:
     br='is_bridge' in fl; one=0; den=False
     for r_ in s.get('access_restrictions') or []:
         w=r_.get('when') or {}
+        if w.get('vehicle') and PIJP.get('hoogteVrij'): continue   # 'niet hoger dan 4,8 m' (onder de bovenleiding van een tram) sluit de weg niet voor auto's
         if r_['access_type']=='denied' and not w.get('mode') and not w.get('using') and not w.get('recognized'):
             if w.get('heading')=='backward': one=1
             elif w.get('heading')=='forward': one=-1

@@ -83,11 +83,19 @@ def voorbereiden():
     lu=pq.read_table(f'{D}/land_use.parquet',columns=['class','subtype','geometry']).to_pylist(); lg=[to_local(shapely.from_wkb(x['geometry'])) for x in lu if x['class'] in('industrial','commercial')]; bed=np.zeros(len(K),bool)
     if lg: q=shapely.STRtree(lg).query(shapely.centroid(foot),predicate='intersects'); bed[q[0]]=True
     print('op bedrijventerrein',int(bed.sum()),flush=True)
+def h11(p):
+    """dezelfde hash als in mat.js: het spel kiest er de dakbedekking mee"""
+    p=(p*.1031)%1; p*=p+33.33; p*=p+p; return p%1
+DAKFOTO=PIJP.get('dakNaarFoto')   # platte daken alleen begroeid waar de luchtfoto groen is; zonder deze regel krijgt een op de veertien bouwblokken sedum
+NEP=[next(q for d in range(251) for q in((b+d)%251,) if h11(q*1.37+.3)<.92) for b in range(251)]
+DEEL=PIJP.get('eigendeel') or []   # [x, y, straal, hoogte]: vlakken daarbinnen die hoger reiken vervallen (een kerktoren die de stad zelf bouwt)
+SOORT=PIJP.get('soort') or []   # [x, y, 'kerk']: stijl van een pand dat de bron niet of verkeerd kent
 rgb565=lambda c:(int(c[0])>>3)<<11|(int(c[1])>>2)<<5|int(c[2])>>3
 def dakkleur(t):
     """kleur van een dakvlak: mediaan van de luchtfoto over het vlak, zonder de donkerste (schaduw) en lichtste punten"""
     u=t[:,1]-t[:,0]; v=t[:,2]-t[:,0]; ar=np.abs(u[:,0]*v[:,1]-u[:,1]*v[:,0])+1e-6; k=np.repeat(np.arange(len(t)),np.maximum(1,np.round(ar/ar.sum()*60)).astype(int)); r=np.random.default_rng(1).random((len(k),2)); f=r.sum(1)>1; r[f]=1-r[f]
     p=t[k,0,:2]+(t[k,1,:2]-t[k,0,:2])*r[:,:1]+(t[k,2,:2]-t[k,0,:2])*r[:,1:]; q=at(LF,p[:,0],p[:,1]).astype(float); l=q.sum(1); lo,hi=np.percentile(l,[35,90]); c=np.median(q[(l>=lo)&(l<=hi)],0)
+    if DAKFOTO and c[1]<max(c[0],c[2])*1.07+2: c[1]=min(c[1],min(c[0],c[2]) if abs(c[0]-c[2])<10 else max(c[0],c[2]))   # grijs blijft grijs: afronden naar 565 maakte het groen
     return rgb565(c)
 def pand(i):
     """één pand -> gevelvlakken, dakvlakken, muurlijnen en schuttingen"""
@@ -98,8 +106,12 @@ def pand(i):
     if STADH and (g.contains(shapely.Point(STADH)) or g.distance(shapely.Point(STADH[0]-4,STADH[1]+4))<4 and g.area>800): sid=S['stadhuis']
     if sid in(S['rij70'],S['rij90'],S['modern'],S['oud'],S['kantoor']) and shopn[i]>=3 and np.hypot(*c)<WINKELSTRAAL: sid=S['winkel']
     seed=(int(k[-6:])*7919)%251; blk=(int(yr)*31+int(c[0]//90)*17+int(c[1]//90)*7)%251   # rijen delen kleur: hash op grove rijpositie via bouwjaar
+    if DAKFOTO: blk=NEP[blk]
+    for x_,y_,s_ in SOORT:
+        if g.contains(shapely.Point(x_,y_)): sid=S[s_]
     mr=np.array(g.minimum_rotated_rectangle.exterior.coords) if g.area>1 else np.array([[0,0],[1,0],[1,1.]]); as_=max((mr[1]-mr[0],mr[2]-mr[1]),key=lambda q:np.hypot(*q)); as_=as_/max(np.hypot(*as_),1e-6)
     for ft,n,ar in facets(t):
+        if DEEL and any(np.hypot(*(ft[:,:,:2].mean((0,1))-q[:2]))<q[2] and ft[:,:,2].max()-z0>q[3] for q in DEEL): continue
         if abs(n[2])<.35:   # muur
             hn=np.array([n[0],n[1]]); hn/=np.hypot(*hn); u=np.array([-hn[1],hn[0]]); p=ft.reshape(-1,3); s=p[:,:2]@u; u0,u1=s.min(),s.max(); W=u1-u0
             if W<.04 or ar<.03: continue

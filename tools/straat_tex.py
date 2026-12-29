@@ -8,8 +8,8 @@ Uitvoer in game/tex/:
 - plein.jpg   / plein_n.jpg     (2.4 m x 2.4 m — 6x4 granietplaten 40x60 cm multi-tone)
 - baksteen.jpg / baksteen_n.jpg (1.76 x 0.96 m — 8x16 Waalformaat 22x6 cm)
 
-Encodering passend bij game/engine/wereld/world.js:
-- Albedo JPG (sRGB): gekalibreerd op lineair gemiddelde ~0.23 (world.js deelt door 0.23!)
+Encodering passend bij game/engine/wereld/gevelstijl.js:
+- Albedo JPG (sRGB): gekalibreerd op lineair gemiddelde ~0.23 (de shader deelt door 0.23!)
 - Normal/Roughness JPG (lineair): R = 0.5 + 0.5*nx, G = 0.5 + 0.5*ny, B = roughness
 """
 from pathlib import Path

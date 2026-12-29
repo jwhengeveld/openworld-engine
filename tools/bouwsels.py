@@ -2,7 +2,7 @@
 De hoogte komt uit het oppervlaktemodel, de kleur van het dak uit de luchtfoto."""
 from rasters import *
 from scipy import ndimage as ndi
-BET,BAK,MET,HOU,LEER=27,28,29,30,31   # materialen in de grondshader (game/engine/wereld/world.js)
+BET,BAK,MET,HOU,LEER=27,28,29,30,31   # materialen in de grondshader (game/engine/wereld/grond.js)
 DAMW=(104,86,70)
 STEEN=[(150,86,66),(134,74,58),(164,104,78),(178,140,104),(120,72,60)]
 def muurvlakken(steil=True):
@@ -90,7 +90,7 @@ def bouwsels(pack,quad,tris,dens,medcol,LB,cls,deck):
     def tel_(k): tel[k]=tel.get(k,0)+1
     # --- muren
     MX=ndi.gaussian_filter(ndi.maximum_filter(LB,7),1.2); MN=ndi.minimum_filter(LB,7); WAT=ndi.binary_dilation(np.asarray(cls)==17,iterations=4); WEG=ndi.binary_dilation(np.isin(cls,[1,2]),iterations=7)
-    p_,g_=bgt('waterdeel'); groot=shapely.union_all([b for b in g_ if b.area>9000]).buffer(1.5); OUD=shapely.box(*PIJP.get('metselkade',(0,0,0,0))); shapely.prepare(groot); dek_=ndi.binary_dilation(~np.isnan(np.asarray(laad('deck')[0])),iterations=6)   # langs grote wateren staat damwand, in het vak 'metselkade' uit pijplijn.json metselwerk
+    p_,g_=bgt('waterdeel'); groot=shapely.union_all([b for b in g_ if b.area>9000]).buffer(1.5); OUD=shapely.box(*PIJP.get('metselkade',(0,0,0,0))); BAKS=shapely.box(*PIJP.get('baksteenmuur',(0,0,0,0))); shapely.prepare(groot); dek_=ndi.binary_dilation(~np.isnan(np.asarray(laad('deck')[0])),iterations=6)   # langs grote wateren staat damwand, in het vak 'metselkade' uit pijplijn.json metselwerk
     for g,t in muurvlakken():
         g=g.simplify(.02); s,m=raster(g)
         if s is None or not m.any(): continue
@@ -98,6 +98,7 @@ def bouwsels(pack,quad,tris,dens,medcol,LB,cls,deck):
         if t=='kademuur' or wa: par=min(par,.16) if par<.5 else min(par,1.1)
         beton=(WEG[s][m].mean()>.4 and stap>1.1) or stap>2.6 or t=='kademuur' and rng.random()<.35; st=STEEN[int(rng.integers(len(STEEN)))]; col=(158,156,150) if beton else st; k=BET if beton else BAK
         if t=='kademuur': beton,st,k=(True,(158,156,150),BET) if dek_[s][m].mean()>.2 else (False,DAMW,MET) if groot.intersects(g) and not OUD.contains(c) else (beton,st,k); col=(158,156,150) if beton else st
+        if BAKS.contains(c) and not dek_[s][m].mean()>.2 and k!=BAK: st=STEEN[int(rng.integers(len(STEEN)))]; col,k=st,BAK   # een oude stad heeft geen betonnen muren
         zt=float(np.median(hi))+par+.45 if t=='kademuur' else 1e9   # een kade is vlak: het talud onder een brug telt niet mee
         top=lambda p,q=par,z=zt:np.minimum(op(MX,p)+q,z); bod=lambda p,d=1.8 if wa else .5:op(MN,p)-d
         if par<.1 and stap<.35: vlak(g,lambda p:op(MX,p)+.05,1,(150,148,143),BET); tel_('strook'); continue

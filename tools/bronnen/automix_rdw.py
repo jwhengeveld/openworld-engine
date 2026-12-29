@@ -4,7 +4,7 @@ STAD=<id> python3 tools/bronnen/automix_rdw.py [--uit <bestand>]
 De RDW publiceert geen woonplaats bij een voertuig, dus dit is het landelijke beeld; het geldt voor elke Nederlandse stad.
 Geteld worden verzekerde voertuigen. Het bestand:
   "kleuren": [[r, g, b, aandeel], ...]   lak van personenauto's, als lineaire kleur zoals in engine/bouw/geo.js
-  "soorten": {"hatch", "estate", "suv", "van": aandeel}   samen 1; dezelfde soorten als in engine/leven/wagens.js
+  "soorten": {"hatch", "estate", "suv", "van": aandeel}   samen 1; dezelfde soorten als in engine/leven/wagenlijst.js
   "merken": {"VOLKSWAGEN": aandeel, ...}   de twintig grootste, en "voertuigen": aantallen per voertuigsoort"""
 import datetime
 import json

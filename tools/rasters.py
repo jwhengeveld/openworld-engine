@@ -27,12 +27,33 @@ T=from_origin(X0,Y1,.5,.5)
 def ras(shapes,fill=0,dt='uint8',touched=False):
     shapes=list(shapes)
     return features.rasterize(shapes,out_shape=(NY,NX),transform=T,fill=fill,dtype=dt,all_touched=touched) if shapes else np.full((NY,NX),fill,dt)
+def verhard():
+    """Kiest voor een groot erf (bedrijventerrein, boerderij, school) en voor kunststof een klasse naar de luchtfoto. Het tuinpatroon van een
+    erf is voor achtertuinen: op een laadplaats wordt het een lappendeken. Aan met "erfVerhard": true in pijplijn.json."""
+    import pyarrow.parquet as pq
+    L=[to_local(shapely.from_wkb(x['geometry'])) for x in pq.read_table(f'{D}/land_use.parquet',columns=['class','geometry']).to_pylist() if x['class'] in('industrial','commercial','farmyard','school','education')]; tr=shapely.STRtree(L) if L else None; o=luchtfoto()
+    def kleur(g):
+        r=np.random.default_rng(1); x0,y0,x1,y1=g.bounds; x,y=r.uniform(x0,x1,400),r.uniform(y0,y1,400); k=shapely.contains_xy(g,x,y)
+        if not k.any(): return np.array([90.,90,90])
+        return o[np.clip(((Y1-y[k])*2).astype(int),0,len(o)-1),np.clip(((x[k]-X0)*2).astype(int),0,o.shape[1]-1)].astype(float)
+    groen=lambda q:np.mean(q[:,1]>np.maximum(q[:,0],q[:,2])*1.03) if q.ndim>1 else 0.
+    def erf(g):
+        ruim=g.buffer(-7).area>120   # breder dan een tuin
+        werk=tr is not None and len(tr.query(g.representative_point(),predicate='intersects'))>0
+        if not(ruim or werk and g.area>150): return 'yard'
+        q=kleur(g); licht=q[q.sum(1)>190] if q.ndim>1 else q; q=licht if len(licht)>30 else q   # schaduw heeft geen kleur
+        return 'grass' if groen(q)>(.62 if werk else .42) else 'paved' if werk else 'plaza'
+    def sport(g):
+        q=kleur(g); return 'grass' if groen(q)>.45 else 'sport'
+    return erf,sport
 def classify():
     P=[]  # (geom, klasse, niveau, laag)
+    keur=verhard() if PIJP.get('erfVerhard') else None
     def add(name,fn):
         p,g=bgt(name)
         for a,b in zip(p,g):
             c=fn(a)
+            if keur and name=='onbegroeidterreindeel' and c in('yard','sport'): c=keur[c=='sport'](b)
             if c: P.append((b,CLS[c],a.get('relatieve_hoogteligging') or 0,name))
     def weg(a):
         f,v,q=a['functie'],a['fysiek_voorkomen'],a.get('plus_fysiek_voorkomen') or ''

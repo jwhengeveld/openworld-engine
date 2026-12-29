@@ -200,7 +200,7 @@ async function draai() {
   await js(`NG.G.set.dyn = false, NG.selectMode('vrij'), NG.start(), 0`);
   if (!await totdat(`!!NG.G.speelt()`, 60000)) throw new Error('het spel begint niet');
   await slaap(1500);
-  await js(`(()=>{ NG.applyMode('vrij'); NG.G.eigenTijd?.(); const s = document.createElement('style'); s.textContent = 'body>*:not(canvas){visibility:hidden!important}'; document.head.append(s); })()`);
+  await js(`(()=>{ NG.applyMode('vrij'); NG.G.eigenTijd?.(); const s = document.createElement('style'); s.textContent = 'body>*:not(canvas),body>*:not(canvas) *{visibility:hidden!important}'; document.head.append(s); })()`);
   await js(CAMERA); await js(STANDPUNT); await js(ORTHO);
   const straal = await js(`NG.G.q.nabij`);
 

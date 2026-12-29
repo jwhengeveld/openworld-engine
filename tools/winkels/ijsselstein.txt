@@ -1,0 +1,140 @@
+# winkels en horeca, uit OpenStreetMap (ODbL), nagelopen op 29-12-2026 (wat weg is of niet in een kinderspel hoort eruit): merk (of - ) | naam | soort | straat nummer | breedte van de pui
+dominos|||achtersloot 3|6
+-|Bahn Khoen Ying|eten|agterhof 14|7
+-|Tony's Coffee & More|super|baronieweg 7|7
+ah|||basiliekpad 4|12
+gallgall|||basiliekpad 6|6
+etos|||basiliekpad 8|8
+-|Brokking|bouw|basiliekpad 42|8
+-|De Witte Parkiet|dieren|basiliekpad 46|7
+-|Fresh Corner|super|benschopperstraat 1|6.5
+-|Bakker Roel|bakker|benschopperstraat 4|6
+-|ReadShop|boeken|benschopperstraat 6|7
+terstal|||benschopperstraat 8|7
+-|Snack-Grillbar Braadspit|eten|benschopperstraat 9|7
+hollandbarrett|||benschopperstraat 11|6
+-|Zuccotto|snoep|benschopperstraat 12|5.5
+-|Street One|kleding|benschopperstraat 14|7
+-|Isis Jewels|juwelier|benschopperstraat 15|5.5
+-|Non Stop Fashion|kleding|benschopperstraat 16|7
+-|De Wit Computers|elektro|benschopperstraat 18|6
+-|deb koncept|kleding|benschopperstraat 19|7
+-|De Vaal|juwelier|benschopperstraat 20|5.5
+-|Babbels|eten|benschopperstraat 22|7
+-|Baars Bloembinders|bloemen|benschopperstraat 23|6
+-|Kaasie Kaasie|kaas|benschopperstraat 27|5.5
+-|Seventytoo|kleding|benschopperstraat 29|7
+-|Parfumerie Van Rooijen|parfum|benschopperstraat 30|6
+-|Bloembinderij de Hooibergh|bloemen|benschopperstraat 31|6
+kruidvat|||benschopperstraat 32|8
+-|Studio Jamros|kleding|benschopperstraat 33|7
+-|De Stadskamer|eten|benschopperstraat 37|7
+-|Babez|kleding|benschopperstraat 40|7
+-|Brasserie de Kloostertuin|eten|benschopperstraat 43|7
+annavantoor|||benschopperstraat 45|7
+-|HappyFood|snack|boedapestlaan 1|6
+-|HappyRibs|snack|boedapestlaan 1|6
+-|Welkoop|bloemen|boerhaaveweg 10|14
+-|Fietsenmakerij IJsselstein|fietsen|boerhaaveweg 57|8
+primera|||de biezen 4|6
+kruidvat|||de biezen 6|8
+jumbo|||de biezen 11|12
+-|Stekelenburg keurslager|slager|de biezen 15|6
+kwalitaria|||de biezen 19|6
+jumbo|||de clinckhoeff 2|12
+-|Foe Wah|eten|de clinckhoeff 3|7
+-|Oorbeek|bakker|de clinckhoeff 6|6
+-|Cafetaria de Clinckhoeff|snack|de clinckhoeff 7|6
+-|Hans Bloemenboetiek|bloemen|de clinckhoeff 9|6
+-|Havana Burger & Doner|snack|de clinckhoeff 10|6
+zeeman|||de clinckhoeff 11|7
+-|Traiteurslager vd Heuvel|slager|de clinckhoeff 12|6
+kruidvat|||de clinckhoeff 15|8
+-|Hairview|kapper|de clinckhoeff 16|5.5
+-|Slijterij Pinot|slijter|de clinckhoeff 19|6
+-|Kringloop Barato|kringloop|de clinckhoeff 25|9
+-|KingsDish|eten|ijsselstraat 2|7
+-|Voor 't huis|bed|ijsselstraat 37|8
+-|Zenner Keukens|koken|industrieweg 37|8
+-|Oorbeek|bakker|kasteellaan 19|6
+-|Ruven|slager|kasteellaan 31|6
+-|Santa Maria|eten|kasteellaan 37|7
+-|De Snuisterije|speelgoed|kerkstraat 21|7
+-|BikeCity|fietsen|kerkstraat 22|8
+-|Tik's Thai Food|eten|kerkstraat 24|7
+-|Restaurant Azië|eten|kerkstraat 27|7
+-|Café de Punt|kroeg|kerkstraat 30|7
+-|Prego|kaas|kerkstraat 31|5.5
+-|El Greco|eten|kerkstraat 37|7
+-|Laura Mode|kleding|kerkstraat 39|7
+-|Sefaam Versmarkt|super|koningshof 3|7
+-|Van Ekeris Tweewielers|fietsen|lagebiezen 2|8
+-|Datronics|cadeau|linnaeusweg 9|6
+-|Bijvoet Verf en Wand|bouw|linnaeusweg 10|7
+-|Loft88|eten|molenstraat 5|7
+-|Kringloop Stichting Welkom|kringloop|nijverheidsweg 17|9
+-|Ford / Citroën|auto|panoven 70|12
+plus|||praagsingel 62|12
+-|Meridiaan Hairstyling|kapper|praagsingel 374|5.5
+-|Ultra PC Utrecht|elektro|reigerpad 6|6
+-|Clown Taty|cadeau|schuttersgracht 8|6.5
+-|Famie|eten|schuttersgracht 8|7
+-|Mr. Sushi|eten|schuttersgracht 8|7
+action|||schuttersgracht 10|11
+-|De Kaasstolp|kaas|schuttersgracht 12|5.5
+-|Seydani|naai|schuttersgracht 12|5.5
+-|The Beauty Atelier|kapper|schuttersgracht 12|5.5
+-|Lunchroom Zolekker|snack|schuttersgracht 14|6
+-|Miro Barber Shop|kapper|schuttersgracht 14|5.5
+-|De Woonkeuken van Wouter|koken|schuttersgracht 16|8
+-|Pera|koffie|schuttersgracht 18|6.5
+-|Wynwinkel|slijter|schuttersgracht 18|6
+-|John Batenburg|kapper|schuttersgracht 24|5.5
+-|Luigi's IJssalon|ijs|schuttersgracht 26|5.5
+-|Ventana Zonwering|bouw|swammerdamweg 14|7
+jumbo|||televisiebaan 102|12
+-|Jon Karelse Intercoiffure|kapper|utrechtsestraat 2|5.5
+-|Insho Sushi & Grill|eten|utrechtsestraat 13|7
+-|City Bed IJsselstein|bed|utrechtsestraat 20|8
+-|Voici Lingerie|kleding|utrechtsestraat 22|7
+-|Evindie Keukens|koken|utrechtsestraat 26|8
+-|Sunita's Restaurant|eten|utrechtsestraat 34|7
+-|Gastrovino By Frances|slijter|utrechtsestraat 36|6
+-|Koffiebar POM|koffie|utrechtsestraat 37|6.5
+-|Pear Kids Conceptstore|kleding|utrechtsestraat 40|7
+-|Strating Schoenen|schoenen|utrechtsestraat 42|7
+-|Bites & Nights|eten|utrechtsestraat 44|7
+hema|||utrechtsestraat 45|12
+-|Janse Mode Women|kleding|utrechtsestraat 47|7
+-|Stafili|eten|utrechtsestraat 48|7
+-|Eye Wish|optiek|utrechtsestraat 49|6
+-|De Jong Visspecialist|snack|utrechtsestraat 50|5.5
+-|Halt Telecom|telefoon|utrechtsestraat 52|5
+-|Telecombinatie|telefoon|utrechtsestraat 53|5
+-|EP:IJsselstein|elektro|utrechtsestraat 55|9
+-|Hizi Hair|kapper|utrechtsestraat 56|5.5
+-|Wiegand Bruss Optiek|optiek|utrechtsestraat 64|6
+-|Jola Mode|kleding|utrechtsestraat 66|7
+-|By Shar|kleding|utrechtsestraat 67|7
+-|Solange|kleding|utrechtsestraat 77|7
+-|Renault / Dacia|auto|utrechtseweg 36|12
+-|Kwantum|bed|van leeuwenhoekweg 2|8
+-|Gamma|bouw|van leeuwenhoekweg 3|14
+-|La Cosina|eten|vingerhoekhof 8|7
+-|Eten van de Vos|koffie|voorstraat 1|6.5
+-|Broodje Dimitris|snack|voorstraat 5|6
+-|Bar Bistro Bij Nol|kroeg|voorstraat 32|6.5
+-|Café de Stee|kroeg|voorstraat 38|7
+-|Café Bakkers|koffie|voorstraat 41|6.5
+-|De IJsselsteinse Frietzaak|snack|voorstraat 43|6
+-|Windotter|bakker|walkade 73|6
+-|Intratuin|bloemen|weg der verenigde naties 2|14
+-|Tony's Coffee & More|super|weg der verenigde naties 9|7
+shell|||weg der verenigde naties 9|7
+-|Joris|koffie|weidstraat 2|6.5
+-|Brasserie 1560|eten|weidstraat 3|7
+-|Style optiek|optiek|weidstraat 7|6
+-|Diyar de Barber|kapper|weidstraat 9|5.5
+-|Bakkerij Nasib|bakker|weidstraat 11|6
+-|Jannis Fastfood|snack|weidstraat 13|6
+-|Peter Bakt Brood|bakker|weidstraat 14|6

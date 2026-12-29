@@ -422,6 +422,56 @@ def cmd_direct(args):
     bouw(sid, args)
 
 
+def cmd_apart(args):
+    """Een bestaande stad opnieuw rekenen zonder dat zij intussen stuk is: de stappen draaien in een kopie en data/ wordt aan het eind in een keer verwisseld.
+    stad.json blijft van de maker; alleen versie, lagen en ov komen mee."""
+    sid = args.id.lower().strip()
+    sdir = os.path.join(STEDEN_DIR, sid)
+    if not os.path.isdir(os.path.join(sdir, 'data')):
+        sys.exit(f'{sid} heeft nog geen data; gebruik direct.')
+    data = datamap(sid)
+    if not os.path.exists(os.path.join(data, 'stand.json')):
+        sys.exit(f'De brongegevens van {sid} staan niet in {data}. Zet NG_DATA op de map waarmee de stad gebouwd is.')
+    m = os.path.abspath(args.map or os.path.join(ROOT, 'work', 'apart-' + sid))
+    kopie = os.path.join(m, 'game', 'steden', sid)
+    if not args.wissel_alleen:
+        shutil.rmtree(m, ignore_errors=True)
+        weg = shutil.ignore_patterns('._*', '__pycache__', 'node_modules')
+        shutil.copytree(os.path.join(ROOT, 'tools'), os.path.join(m, 'tools'), ignore=weg)
+        shutil.copytree(sdir, kopie, ignore=weg)
+        shutil.copy(STEDEN_INDEX, os.path.join(m, 'game', 'steden'))
+        env = dict(os.environ, NG_DATA=data)
+        if 'NG_NPM' not in env and os.path.isdir(os.path.join(ROOT, 'work', 'npm')):
+            env['NG_NPM'] = os.path.join(ROOT, 'work', 'npm')
+        c = [sys.executable, os.path.join(m, 'tools', 'maak_stad.py'), 'build', sid, '--draai'] + (['--opnieuw', args.opnieuw] if args.opnieuw else []) + (['--praat'] if args.praat else [])
+        if subprocess.call(c, env=env, cwd=m):
+            sys.exit('De stad zelf is niet aangeraakt.')
+        if args.kijk:
+            print(f'Nog niet verwisseld. Bekijk het verschil in {kopie}/data en draai daarna: apart {sid} --wissel-alleen')
+            return
+    nieuw, hier, oud = os.path.join(kopie, 'data'), os.path.join(sdir, 'data'), os.path.join(m, 'data-oud')
+    if not os.path.exists(os.path.join(nieuw, 'world.json')):
+        sys.exit(f'{nieuw} is niet compleet; er is niets verwisseld.')
+    klaar = hier + '-nieuw'   # eerst naast de oude op dezelfde schijf, dan twee keer hernoemen: de stad mist haar data maar een ogenblik
+    shutil.rmtree(klaar, ignore_errors=True)
+    shutil.copytree(nieuw, klaar, ignore=shutil.ignore_patterns('._*'))
+    shutil.rmtree(oud, ignore_errors=True)
+    os.rename(hier, hier + '-oud')
+    os.rename(klaar, hier)
+    shutil.move(hier + '-oud', oud)
+    stad = json.load(open(os.path.join(sdir, 'stad.json'), encoding='utf-8'))
+    ander = json.load(open(os.path.join(kopie, 'stad.json'), encoding='utf-8'))
+    for k in ('versie', 'lagen', 'ov'):
+        if k in ander:
+            stad[k] = ander[k]
+        else:
+            stad.pop(k, None)
+    schrijf_stad(os.path.join(sdir, 'stad.json'), stad)
+    in_lijst(stad)
+    cmd_pack(args)
+    print(f'Verwisseld. De vorige gegevens staan nog in {oud}.')
+
+
 def cmd_pack(args):
     sid = args.id.lower().strip()
     sdir = os.path.join(STEDEN_DIR, sid)
@@ -514,6 +564,15 @@ def main():
     for q in (pd, pb):
         q.add_argument('--opnieuw', metavar='STAP', help='doe deze stap en alles erna opnieuw')
         q.add_argument('--praat', action='store_true', help='toon alles wat de stappen melden')
+
+    pa = sub.add_parser('apart', help='Reken een bestaande stad opnieuw in een kopie en verwissel aan het eind; de stad blijft al die tijd speelbaar')
+    pa.add_argument('id')
+    pa.add_argument('--map', default='', help='waar de kopie komt (standaard work/apart-<id>)')
+    pa.add_argument('--opnieuw', metavar='STAP', help='doe deze stap en alles erna opnieuw')
+    pa.add_argument('--praat', action='store_true')
+    pa.add_argument('--kijk', action='store_true', help='wel rekenen, nog niet verwisselen')
+    pa.add_argument('--wissel-alleen', action='store_true', help='alleen verwisselen wat al gerekend is')
+    pa.set_defaults(func=cmd_apart)
 
     pp = sub.add_parser('pack', help='Genereer pack.json manifest met hashes')
     pp.add_argument('id')

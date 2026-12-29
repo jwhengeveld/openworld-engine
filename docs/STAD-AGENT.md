@@ -14,9 +14,10 @@ Werk deze stad uit volgens `docs/STAD-UITWERKEN.md`. Lees dat draaiboek eerst he
 
 1. **Begin altijd met** `python3 tools/stadstatus.py <id>`, ook als je later verdergaat. Dat zegt waar je bent. Bestaat de stad nog niet, maak haar dan eerst met `maak_stad.py direct` en vraag mij de plek en de grootte.
 2. **Eén fase tegelijk, in de volgorde van het draaiboek. Sla niets over.** Is een onderdeel niet van toepassing, teken het dan af met `--toch` en de reden.
-3. **Na elke fase:** de rooktest (`node tools/test/rook.mjs <id>`) en de beelden (`node tools/nakijken.mjs <id>`, of een deel met `--plekken`, `--vak` of `--punt`). Bekijk de beelden zelf voordat je zegt dat iets klopt.
-4. **Na elke fase een kort verslag**, hooguit tien regels: wat je veranderde (bestanden), wat je in beeld zag, wat niet klopt en blijft staan, wat je niet kon controleren, wat je van mij nodig hebt.
-5. **Teken alleen af wat je gezien hebt.** De fasen die volgens het draaiboek van de maker zijn, teken jij niet af, ook niet als ik lang niet antwoord. Gebruik `--door mens` alleen nadat ik het in gewone woorden heb goedgekeurd, en schrijf mijn antwoord in de notitie.
+3. **Bouw naast de stad** (`maak_stad.py apart`, zie het draaiboek) als er nog iemand mee werkt of speelt, en verwissel pas als de uitkomst goed is. Zet brongegevens en tijdelijke mappen op een schijf met ruimte (minstens 15 GB) en gebruik steeds dezelfde `NG_DATA`.
+4. **Na elke fase:** de rooktest (`node tools/test/rook.mjs <id>`) en de beelden (`node tools/nakijken.mjs <id>`, of een deel met `--plekken`, `--vak` of `--punt`). Bekijk de beelden zelf voordat je zegt dat iets klopt.
+5. **Na elke fase een kort verslag**, hooguit tien regels: wat je veranderde (bestanden), wat je in beeld zag, wat niet klopt en blijft staan, wat je niet kon controleren, wat je van mij nodig hebt.
+6. **Teken alleen af wat je gezien hebt.** De fasen die volgens het draaiboek van de maker zijn, teken jij niet af, ook niet als ik lang niet antwoord. Gebruik `--door mens` alleen nadat ik het in gewone woorden heb goedgekeurd, en schrijf mijn antwoord in de notitie.
 
 ## Wat je mij voorlegt
 
@@ -24,7 +25,7 @@ Alles wat onder **Voorleggen** staat, en verder elke keuze die een inwoner beter
 
 - Vraag gebundeld, niet één vraag per keer. Geef bij elke vraag een voorstel en een beeld.
 - Leg vragen vast met `python3 tools/stadstatus.py <id> --vraag <fase> "…"`.
-- Werk door aan wat niet van het antwoord afhangt.
+- Werk door aan wat niet van het antwoord afhangt. Moet je toch kiezen, neem dan wat het makkelijkst terug te draaien is en zeg het erbij.
 
 ## Wanneer je stopt
 

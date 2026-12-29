@@ -1,0 +1,37 @@
+{
+  "erfVerhard": true,
+  "dakNaarFoto": true,
+  "hoogteVrij": true,
+  "baksteenmuur": [-240, -290, 350, 270],
+  "eigenpand": [
+    [15.2, -255.2],
+    [-33.3, 95.6],
+    [733, -1111]
+  ],
+  "eigendeel": [
+    [144.7, 112.2, 7.6, 18.5],
+    [-170.4, -131.8, 9.2, 30]
+  ],
+  "soort": [
+    [-151.7, -114.9, "kerk"],
+    [175, 113.5, "kerk"]
+  ],
+  "fruitrijen": [6, 3.5],
+  "hoogExtra": [
+    [733, -1111, 14],
+    [-170.4, -131.8, 12],
+    [144.7, 112.2, 12],
+    [15.2, -255.2, 12],
+    [-33.3, 95.6, 9]
+  ],
+  "kunstBij": [
+    [-136, 216, "Fulco de Minstreel", "beeld", "", 1983],
+    [-4, 257, "De twee zwervers", "beeld", "Jan van Luijn", 1962],
+    [-102, 194, "Vrouw met kind en kip", "beeld", "Lucas van Blaaderen", 0],
+    [37, -92, "Bertha van Heukelom", "beeld", "", 2009],
+    [-206, 558, "Koffiepot", "sculptuur", "Klaas Gubbels", 2005]
+  ],
+  "winkellijst": "ijsselstein.txt",
+  "lijstStraal": 70,
+  "winkelWeg": "tandarts|huisarts|auctions|laminati|lekdetectie|shirtplanet|filright|c1000|graveer|truck design|dva excl|giftclub|^kappr$|bugatti|loft 88|helmes|biomonkie|body business|genius|blokker|carpetright|manon van|karelse|batenburg|fitbywil|lashesby|kapsones|tanith|insho|hair made|by suus|beaute kara|voeljelekker|skin-line|bliss nails|perfect skin|power community|beautecious|yalmami|acazia|happy vibes|cin in jouw|kaatje"
+}

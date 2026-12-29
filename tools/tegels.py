@@ -2,7 +2,7 @@
 en daarnaast de basis die altijd in het geheugen staat (grove kaart, water, verre panden, bomen, wegennet).
 
 Getallen worden per kolom als verschil met het vorige punt bewaard en in losse bytevlakken gezet; dat pakt met gzip ruim twee keer zo klein in.
-Het uitpakken staat in game/engine/wereld/tegel.js."""
+Het uitpakken staat in game/engine/wereld/tegel.js en de map tegel."""
 from rasters import *; import pickle,gzip,json,sys
 from multiprocessing import Pool
 def vlak16(a):

@@ -22,12 +22,11 @@
     },
     {
       "id": "ijsselstein",
-      "beschrijving": "Heel IJsselstein met tram 21 van Hooghe Waerd tot IJsselstein-Zuid en de echte bussen, automatisch gebouwd uit open data.",
+      "beschrijving": "Heel IJsselstein, met de oude binnenstad, de twee Nicolaaskerken, molen De Windotter, tram 21 en de hoge zendmast.",
       "naam": "IJsselstein",
       "regio": "Utrecht, NL",
       "bron": "nl",
-      "versie": "1.0.521238",
-      "proef": true,
+      "versie": "1.1.0",
       "standaard": false
     }
   ]

@@ -1,7 +1,8 @@
 """Vult stad.json aan met speelplekken voor een nieuwe stad: circuits voor race en kart, vliegringen, sterren, ziekenhuis, verdachten.
 Wat je zelf invult of verandert blijft staan. Wat dit script eerder invulde maakt het opnieuw als de stad veranderde; het onthoudt dat in spelplekken.json bij de brongegevens.
-Gebruik: STAD=<id> python3 tools/spelplekken.py   (na tegels.py, want het leest net.bin en world.json). Met --toon alleen laten zien."""
-import os,sys,json,gzip,struct,math,heapq,random
+Gebruik: STAD=<id> python3 tools/spelplekken.py   (na tegels.py, want het leest net.bin en world.json). Met --toon alleen laten zien.
+Met --vrij: schuif ingevulde plekken die in een gebouw, water of struik staan naar de dichtstbijzijnde vrije plek (en verder niets)."""
+import os,sys,json,gzip,struct,math,heapq,random,pickle
 import numpy as np
 from stad import J,MAP,V,STAD,DATA as BRON
 EIGEN=os.path.join(BRON,'spelplekken.json'); eerder=json.load(open(EIGEN)) if os.path.exists(EIGEN) else {}
@@ -39,40 +40,100 @@ if len(best)<8: sys.exit('GESTOPT: er liggen te weinig autowegen in dit gebied o
 kn=next(l for m in(250,150,80,0,-1e9) if len(l:=[k for k in best if rand(*plek[k])>m])>=min(30,len(best)))   # niet tegen de rand, tenzij de stad daar te klein voor is
 XY=np.array([plek[k] for k in kn]); sx,sz=J.get('startWeg') or J.get('start') or (0,0)   # het midden dat bij het maken gekozen is
 def bij(x,z): return kn[int(np.argmin(np.hypot(XY[:,0]-x,XY[:,1]-z)))]
-def route(a,b,dicht=()):
-    """kortste weg van a naar b; wegen die al gebruikt zijn tellen zwaar, zodat een rondje niet op zichzelf terugkomt"""
+def route(a,b,dicht=(),soort=1):
+    """kortste weg van a naar b; wegen die al gebruikt zijn tellen zwaar, zodat een rondje niet op zichzelf terugkomt. Een race (soort 0) mijdt woonstraten"""
     D={a:0};van={};Q=[(0,a)]
     while Q:
         d,q=heapq.heappop(Q)
         if q==b: break
         if d>D[q]: continue
         for m,L,p,k in buur[q]:
-            e=d+L*(1+.12*k)*(6 if frozenset((q,m)) in dicht else 1)
+            e=d+L*(1+.12*k+(2 if k>3 and not soort else 0)+nauw(q,m,p))*(6 if frozenset((q,m)) in dicht else 1)
             if e<D.get(m,1e18): D[m]=e; van[m]=(q,p); heapq.heappush(Q,(e,m))
     if b not in van and a!=b: return None
     uit=[]; q=b
-    while q!=a: v,p=van[q]; uit.append((v,q,p)); q=v
+    while q!=a: v,p=van[q]; uit.append((v,q,p,next(k for m,_,o,k in buur[v] if m==q and o is p))); q=v
     return uit[::-1]
-def rondje(cx,cz,straal,hoeken=5,draai=0):
+def ruimte():
+    """meters tot het eerste obstakel per halve meter: voor de race de rand van het wegdek, voor de kart een gevel, hek, boom, paal of water (die baan ligt over stoep en gras heen)"""
+    from scipy import ndimage as ndi
+    R=lambda n:np.load(os.path.join(BRON,n)); c=R('r_cls.npy'); dicht=(R('r_bld.npy')>0)|(c==17)|(c==18); ny,nx=c.shape
+    O=pickle.load(open(os.path.join(BRON,'uit_objecten.pkl'),'rb')); p=[O['UIT']['bomen']['p'][:,:2]/20.]+[np.array([q[:2] for q in l],float) for n,l in O['W']['items'].items() if l and n not in('put','kolk')]
+    B_=os.path.join(DATA,'borden.json'); p+=[np.array([[b[0],-b[1]] for b in json.load(open(B_))['borden']],float).reshape(-1,2)] if os.path.exists(B_) else []
+    for a in R('fences.npy'): t=np.linspace(0,1,max(2,int(math.hypot(a[2]-a[0],a[3]-a[1])/.4)))[:,None]; p.append(a[:2]+(a[2:4]-a[:2])*t)
+    p=np.concatenate(p); i,j=((p[:,0]-V['x'])*2).astype(int),((-V['z']-p[:,1])*2).astype(int); k=(i>=0)&(i<nx)&(j>=0)&(j<ny); los=np.zeros(c.shape,bool); los[j[k],i[k]]=True
+    return [ndi.distance_transform_edt(~q)/2 for q in(dicht|~np.isin(c,[1,2,7,15,19]),dicht|los)]
+try: RUIM=ruimte()
+except FileNotFoundError: RUIM=None   # zonder tussenbestanden van de pijplijn: niet meten, zoals voorheen
+def midden(p,soort,stap=3,ver=2.5):
+    """de lijn door het midden van de vrije ruimte: om de paar meter een punt, hooguit `ver` opzij geschoven, met de halve breedte die er past"""
+    s=np.r_[0,np.cumsum(np.hypot(*np.diff(p,axis=0).T))]; k=np.r_[True,np.diff(s)>1e-6]; s,p=s[k],p[k]; t=np.arange(0,s[-1]-stap/2,stap); q=np.c_[np.interp(t,s,p[:,0]),np.interp(t,s,p[:,1])]
+    if RUIM is None: return q,np.full(len(q),6.)
+    E=RUIM[soort]; d=np.roll(q,-1,0)-np.roll(q,1,0); d/=np.maximum(np.hypot(*d.T),1e-6)[:,None]; n=np.c_[-d[:,1],d[:,0]]; o=np.arange(-ver,ver+.1,.5)
+    meet=lambda a:E[np.clip(((a[...,1]-V['z'])*2).astype(int),0,E.shape[0]-1),np.clip(((a[...,0]-V['x'])*2).astype(int),0,E.shape[1]-1)]
+    b=meet(q[:,None]+n[:,None]*o[None,:,None])-.08*np.abs(o); u=o[b.argmax(1)]
+    for _ in range(6): u=(np.roll(u,1)+2*u+np.roll(u,-1))/4
+    q=q+n*u[:,None]; return q,meet(q)
+def vrijzetten(J,toon):
+    """--vrij: schuift spelplekken die in een gebouw, water of struik staan naar de dichtstbijzijnde vrije plek van de goede soort. Vraagt de tussenbestanden van de pijplijn."""
+    if RUIM is None: sys.exit('GESTOPT: r_cls.npy en uit_objecten.pkl ontbreken bij de brongegevens (NG_DATA). Draai eerst maak_stad.py.')
+    c=np.load(os.path.join(BRON,'r_cls.npy')); b=np.load(os.path.join(BRON,'r_bld.npy')); E=RUIM[1]; STOEP,WEG,OPEN=(5,14,15),(1,2,7,14,15),(1,2,3,5,7,10,14,15,16)
+    def zet(naam,q,i,soort,ruim):
+        x,z=q[i],q[i+1]; r,k=int((z-V['z'])*2),int((x-V['x'])*2); R=160; r0,k0=max(0,r-R),max(0,k-R); C=c[r0:r+R,k0:k+R]
+        if not C.size: return print(naam,x,z,'ligt buiten het venster')
+        if C[r-r0,k-k0] in soort and not b[r,k] and E[r,k]>=min(ruim,.6): return
+        m=np.isin(C,soort)&(b[r0:r+R,k0:k+R]==0)&(E[r0:r+R,k0:k+R]>=ruim); Y,X=np.nonzero(m)
+        if not len(Y): return print(naam,x,z,'geen vrije plek binnen 80 m: kies zelf')
+        d=np.hypot(Y-(r-r0),X-(k-k0)); n=d.argmin(); q[i],q[i+1]=round(float((X[n]+k0)/2+V['x']),1),round(float((Y[n]+r0)/2+V['z']),1); print(naam,(x,z),'->',(q[i],q[i+1]),f'{d[n]/2:.0f} m')
+    for k,so,ru in(('brandkranen',STOEP,.8),('sterren',OPEN,1.5),('vaten',OPEN,1.5),('derbyvaten',OPEN,1.5),('stallingen',STOEP,2.5)):
+        for q in J.get(k) or []: zet(k,q,0,so,ru)
+    for q in J.get('depots') or []: zet('depot '+q[0],q,1,WEG,2)
+    for m in J.get('missies') or []:
+        for k in('pickup','deliver'):
+            if isinstance(m.get(k),list): zet(m['id']+' '+k,m[k],0,WEG,2)
+    if not toon: from maak_stad import schrijf_stad; f=os.path.join(MAP,'stad.json'); schrijf_stad(f,J)
+    sys.exit()
+def rondje(cx,cz,straal,hoeken=5,draai=0,soort=1):
     K_=[bij(cx+math.cos(draai+i*2*math.pi/hoeken)*straal,cz+math.sin(draai+i*2*math.pi/hoeken)*straal) for i in range(hoeken)]
     if len(set(K_))<hoeken: return None
-    gebruikt=set(); punten=[]; dubbel=0
+    gebruikt=set(); punten=[]; dubbel=woon=0
     for a,b in zip(K_,K_[1:]+K_[:1]):
-        R=route(a,b,gebruikt)
+        R=route(a,b,gebruikt,soort)
         if not R: return None
-        for v,q,p in R: dubbel+=frozenset((v,q)) in gebruikt; gebruikt.add(frozenset((v,q))); punten+=list(map(tuple,p))
-    p=np.array(punten); return dict(wp=[[round(float(v)) for v in plek[k]] for k in K_+K_[:1]],p=p,L=float(np.hypot(*np.diff(p,axis=0).T).sum()),dubbel=dubbel)
-def beste(cx,cz,straal,hoeken=5):
-    """het rondje met de minste stukken heen en weer"""
-    L=[q for q in(rondje(cx,cz,straal*f,hoeken,t*.2) for t in range(6) for f in(.8,1,1.2)) if q]; return min(L,key=lambda q:(q['dubbel'],abs(q['L']-straal*8)),default=None)
+        for v,q,p,k in R: woon+=k>3 and float(np.hypot(*np.diff(p,axis=0).T).sum()); dubbel+=frozenset((v,q)) in gebruikt; gebruikt.add(frozenset((v,q))); punten+=list(map(tuple,p))
+    p=np.array(punten); return dict(wp=[[round(float(v)) for v in plek[k]] for k in K_+K_[:1]],p=p,L=float(np.hypot(*np.diff(p,axis=0).T).sum()),dubbel=dubbel,woon=woon)
+KRAP=(2.1,3.1); SMAL={}   # halve breedte die een race en een kart minstens nodig hebben
+def nauw(a,b,p):
+    """toeslag voor een weg waar een race niet door past"""
+    k=frozenset((a,b))
+    if k not in SMAL: SMAL[k]=0 if RUIM is None or len(p)<2 or math.dist(p[0],p[-1])<4 else 3*float((midden(np.asarray(p,float),0)[1]<KRAP[0]).mean())
+    return SMAL[k]
+def krap(q,soort):
+    """aantal meters dat te smal is, en hoe breed het gemiddeld is"""
+    _,b=midden(q['p'],soort); q['krap'],q['breed']=int((b<KRAP[soort]).sum()*3),float(np.minimum(b,6).mean()); return q
+def beste(cx,cz,straal,hoeken=5,soort=0):
+    """het rondje met de minste stukken heen en weer, waar je ook echt door past"""
+    L=[q for q in(rondje(cx+a*straal*.35,cz+b*straal*.35,straal*f,hoeken,t*.2,soort) for t in range(6) for f in(.8,1,1.2) for a,b in((0,0),(1,0),(-1,0),(0,1),(0,-1))) if q]
+    return min((krap(q,soort) for q in L),key=lambda q:(q['dubbel']>2,q['krap']+25*q['dubbel']+abs(q['L']-straal*8)*.05-20*q['breed']+(0 if soort else .5*q['woon'])),default=None)
+def ruim(q,straal=9):
+    """rondt de bochten af waar een computerkart bijna stilvalt (krapper dan `straal` meter)"""
+    for _ in range(80):
+        a,c=np.roll(q,2,0),np.roll(q,-2,0); A,B,C=(np.hypot(*(u-v).T) for u,v in((a,q),(q,c),(c,a))); r=A*B*C/(2*np.abs((q-a)[:,0]*(c-a)[:,1]-(c-a)[:,0]*(q-a)[:,1])+1e-6)
+        k=r<straal
+        if not k.any(): break
+        k=k|np.roll(k,1)|np.roll(k,-1)|np.roll(k,2)|np.roll(k,-2); q=np.where(k[:,None],(np.roll(q,1,0)+2*q+np.roll(q,-1,0))/4,q)
+    return q
 def baan(p,stap=8):
-    """hartlijn voor de kartbaan: om de 8 m een punt, bochten afgerond; decimeters"""
-    s=np.r_[0,np.cumsum(np.hypot(*np.diff(p,axis=0).T))]; k=np.r_[True,np.diff(s)>1e-6]; s,p=s[k],p[k]; t=np.arange(0,s[-1]-stap/2,stap); q=np.c_[np.interp(t,s,p[:,0]),np.interp(t,s,p[:,1])]
-    for _ in range(4): q=(np.roll(q,1,0)+2*q+np.roll(q,-1,0))/4
-    return ' '.join(f'{round(x*10)},{round(z*10)},60' for x,z in q)
+    """hartlijn voor de kartbaan: om de 8 m een punt met de halve breedte die er past, bochten afgerond; decimeters"""
+    q,_=midden(p,1,2); q=q[::stap//2]
+    for _ in range(3): q=(np.roll(q,1,0)+2*q+np.roll(q,-1,0))/4
+    q=ruim(q); g=np.r_[q,q[:1]]; _,b=midden(g,1,2,0); m=[round(i*len(b)/len(q)) for i in range(len(q))]; w=np.array([b[max(0,i-5):i+6].min() for i in m]); w=np.clip(w-.5,3,6); w=np.minimum(w,(np.roll(w,1)+w+np.roll(w,-1))/3+.3)
+    return ' '.join(f'{round(x*10)},{round(z*10)},{round(v*10)}' for (x,z),v in zip(q,w))
+if '--vrij' in sys.argv: vrijzetten(json.load(open(os.path.join(MAP,'stad.json'))),'--toon' in sys.argv)
 random.seed(STAD); naam=lambda x,z:min(W['addr'],key=lambda a:math.hypot(a[2]-x,-a[3]-z))[0] if W.get('addr') else J['naam']
 rx,rz=max(V['w']/2-600,V['w']*.3),max(V['h']/2-600,V['h']*.3); klein=min(1,min(V['w'],V['h'])/2000); mx,mz=V['x']+V['w']/2,V['z']+V['h']/2; nieuw={}
-if 'startWeg' not in J: nieuw['startWeg']=[round(float(v)) for v in plek[bij(sx,sz)]]
+if 'startWeg' not in J:   # met de auto begin je op een doorgaande weg als die er is: in een steeg loopt een ambulance of brandweerwagen meteen vast
+    ruim_=[k for k in kn if any(q[3]<=3 for q in buur[k]) and math.hypot(plek[k][0]-sx,plek[k][1]-sz)<500]; b_=min(ruim_,key=lambda k:math.hypot(plek[k][0]-sx,plek[k][1]-sz)) if ruim_ else bij(sx,sz); nieuw['startWeg']=[round(float(v)) for v in plek[b_]]
 if 'start' not in J and voet: q=np.array(voet); q=q[np.argmin(np.hypot(*(q-[sx,sz]).T))]; nieuw['start']=[round(float(v),1) for v in q]   # te voet begin je op een stoep of plein, niet midden op de rijbaan
 D=[('centrum','Rondje '+J['naam'],0,0,300,2)]+[(f'ronde{i}','',math.cos(i*2.1)*rx*.45,math.sin(i*2.1)*rz*.45,420,1) for i in(1,2,3)]
 if not J.get('races'):
@@ -84,7 +145,7 @@ if not J.get('races'):
 if not J.get('kartbanen'):
     nieuw['kartbanen']=[]
     for i,(x,z) in enumerate([(sx,sz),(mx+rx*.4,mz+rz*.3),(mx-rx*.3,mz-rz*.4)]):
-        q=beste(x,z,130,4)
+        q=beste(x,z,130,4,1)
         if q: nieuw['kartbanen'].append(dict(id=f'baan{i}',naam='Baan '+naam(*q['wp'][0]),tekst=f"Over gewone straten, {round(q['L']/10)*10} meter per ronde",ronden=3,uur=[13.5,19.5,10][i],weer='helder',sz='zomer',p=baan(q['p'])))
 if not J.get('ringen'): nieuw['ringen']=[[round(mx+math.cos(a)*rx*.6),62+i%3*6,round(mz+math.sin(a)*rz*.6)] for i,a in enumerate(np.arange(12)*math.tau/12)]
 if not J.get('vliegstart') and 'ringen' in nieuw: x,y,z=nieuw['ringen'][0]; nieuw['vliegstart']=[x,84,min(z+400,round(V['z']+V['h']*.85))]

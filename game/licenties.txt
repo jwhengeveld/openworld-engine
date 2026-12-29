@@ -15,6 +15,7 @@ Kaartgegevens (steden/<id>/data)
 - Soorten en kleuren auto's: RDW Open Data, Gekentekende voertuigen, CC0 (landelijke cijfers, in de engine verwerkt).
 - Kunstwerken en monumenten (kunst.json): Wikidata, CC0.
 - Tram- en treinsporen, perrons en overwegen: (c) OpenStreetMap-bijdragers, ODbL. Lijnen, haltes en dienstregeling: OVapi en Stichting OpenGeo (open data, http://gtfs.ovapi.nl). Matrixborden en metingen: Nationaal Dataportaal Wegverkeer (NDW, CC0). Weer: Buienradar.nl.
+- Winkels, horeca en beelden in een uitgewerkte stad (tools/bronnen/winkels_osm.py, tools/winkels/<stad>.txt): (c) OpenStreetMap-bijdragers, ODbL, rechtstreeks via Overpass. Namen van wijken en buurten (tools/bronnen/wijken_cbs.py): (c) CBS en Kadaster, Wijk- en buurtkaart via PDOK, CC BY 4.0.
 - Winkels en hun plek: Cityplaza, openingstijden.nl en Overture Maps.
 - Een stad die in de browser wordt gemaakt (engine/maak): in Nederland BGT, 3D Basisvoorziening, AHN, luchtfoto en NWB via PDOK (licenties als hierboven; NWB: Rijkswaterstaat, CC0); overal (c) OpenStreetMap-bijdragers, ODbL, via Overpass en Nominatim; hoogte buiten Nederland: Terrain Tiles (Mapzen, met gegevens van onder meer SRTM, EU-DEM en GMTED; bronnen op https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 

@@ -20,6 +20,7 @@ for l in open(f"{WK}/{PIJP['winkellijst']}") if PIJP.get('winkellijst') else ():
     if p is None: print('adres onbekend',l.strip()); continue
     if not binnen((p.x,p.y),-20,SPEEL): print('buiten het speelgebied',m,n,ad); continue
     q=MERK.get(m); C.append((m,n or q[1],s or q[2],p,float(w),True,ad))
+LS=PIJP.get('lijstStraal',0)   # rond een nagelopen zaak telt alleen de lijst: wat andere bronnen daar noemen is vaak al weg
 zeker=[(stam(c[1]),c[3]) for c in C]; vast={c[0] for c in C}
 P=[p for p in pq.read_table(f'{D}/place.parquet').to_pylist() if (p.get('confidence') or 0)>.6 and p.get('operating_status')!='permanently_closed']; g=to_local(shapely.from_wkb([p['geometry'] for p in P])); seen=[]
 _WV=PIJP.get('winkelcentrumVak')
@@ -32,6 +33,7 @@ for p,q in sorted(zip(P,g),key=lambda a:-(a[0]['confidence'])):
     m=next((b for a,b in OPN if re.search(a,low)),'-'); k=MERK[m][2] if m!='-' else k
     if not k: continue
     n=re.sub(r'\s*[-|(,].*$','',n) if len(n)>16 else n; n=re.sub(rf'\s+({_STAD_RX}|city ?plaza|nederland|cityplaza)\b.*$','',n,flags=re.I).strip() or n
+    if LS and any(q.distance(b)<LS for _,b in zeker): continue
     if len(n)>26 or any(stam(n)==a and q.distance(b)<(160 if m=='-' else 350) for a,b in zeker) or (m!='-' and 'merkenVan' in PIJP and q.x>PIJP['merkenVan']): continue   # daar staan de merken in de nagelopen lijst
     if any(stam(n)==a and q.distance(b)<90 for a,b in seen): continue
     seen.append((stam(n),q)); C.append((m,n,k,q,WENS.get(k,6.4),p['confidence'],''))

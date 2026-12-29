@@ -10,6 +10,7 @@ Leest alleen; alleen de vier laatste opdrachten schrijven, en alleen het eigen v
 import argparse
 import datetime
 import json
+import math
 import os
 import sys
 
@@ -122,6 +123,23 @@ def f_grond(s):
     yield let('loop de bovenaanzichten na: gaten, trappen in het maaiveld, water dat ontbreekt', f'node tools/nakijken.mjs {s.id} --boven')
 
 
+def sleutels(s, namen, wat, wanneer):
+    """regel over sleutels in pijplijn.json die een bekend gebrek oplossen (tabel in docs/STAD-UITWERKEN.md)"""
+    heeft = [k for k in namen if s.pijp.get(k)]
+    return punt(bool(heeft), f'{wat} (pijplijn.json: {", ".join(namen)})' + (f'; aan: {", ".join(heeft)}' if heeft else ''), wanneer, False)
+
+
+def krapste_bocht(p):
+    """kleinste straal in een kartbaan, met de plek: [straal, x, z]"""
+    q, best = [[float(v) / 10 for v in t.split(',')[:2]] for t in p.split()], [1e9, 0, 0]
+    for i in range(len(q)):
+        a, b, c = q[i - 2], q[i], q[(i + 2) % len(q)]
+        ab, bc, ca = math.dist(a, b), math.dist(b, c), math.dist(c, a)
+        opp = abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2
+        best = min(best, [ab * bc * ca / (4 * opp + 1e-6), round(b[0]), round(b[1])])
+    return best
+
+
 def f_gebouwen(s):
     ver = [f for f in (os.listdir(s.data) if os.path.isdir(s.data) else []) if f.startswith('ver_')]
     yield punt(bool(ver), f'verre gebouwen (ver_*.bin: {len(ver)})', f'python3 tools/maak_stad.py direct {s.id} --opnieuw panden')
@@ -129,6 +147,7 @@ def f_gebouwen(s):
     yield punt(s.bestand('gevelkleur.png'), 'kleur en materiaal per buurt (data/gevelkleur.png e.a.), alleen uit eigen of vrije beelden', 'tools/straat_analyse.py; overslaan mag', False)
     yield punt(bool(s.j.get('raadgevels')), 'gevelsoort rond de pleinen (stad.json: raadgevels)', 'alleen als een plein er vreemd uitziet', False)
     yield punt(bool(s.pijp.get('eigenpand') or (s.j.get('gaten') or {}).get('eigen')), 'panden die plaats maken voor een nagebouwd gebouw (eigenpand, gaten.eigen)', 'zie fase plekken', False)
+    yield sleutels(s, ('erfVerhard', 'dakNaarFoto', 'baksteenmuur', 'soort', 'eigendeel'), 'grond, daken en muren naar de luchtfoto', 'als je geruit maaiveld, bonte daken of betonnen muren in een oude stad ziet')
     yield let('per plek en per wijk: kloppen daken en hoogtes, zwevende delen, dichte gevels?', f'node tools/nakijken.mjs {s.id}')
 
 
@@ -175,6 +194,7 @@ def f_ov(s):
     if n:
         yield punt(lijnen > 0, f'rails in de kaart ({n} stukken); rijdende tramlijnen: {lijnen}', f'python3 tools/maak_stad.py direct {s.id} --opnieuw spoor --praat', False)
         yield punt(bool(s.j.get('tram')), 'tramnamen (stad.json: tram.eindpunt, tram.kort)', 'vul in als er een tram rijdt', False)
+        yield sleutels(s, ('hoogteVrij',), 'wegen over een tramovergang blijven open voor auto\'s', 'als een route op de kaart ver omrijdt bij het spoor')
         yield punt(bool((s.j.get('gaten') or {}).get('perron')), 'perronranden (stad.json: gaten.perron)', 'als haltes niet op instaphoogte liggen', False)
     else:
         yield nvt('geen rails in de kaart')
@@ -197,6 +217,7 @@ def f_groen(s):
     yield punt('borden' in lagen, 'echte verkeersborden (data/borden.json, "borden" in lagen)', f'python3 tools/maak_stad.py direct {s.id}', False)
     yield punt('drukte' in lagen, 'drukte per buurt (data/drukte.png)', f'python3 tools/maak_stad.py direct {s.id}', False)
     yield punt('dichtheid' in s.j, 'dichtheid (inwoners per km2)', 'stad.json: dichtheid', False)
+    yield sleutels(s, ('hoogExtra', 'fruitrijen'), 'geen reuzenbomen naast torens, boomgaarden in rijen', 'als je die in beeld ziet')
     if s.pijp.get('aanvullen', True) is not False:
         yield let('straatmeubilair wordt waar de BGT niets heeft geschat; klopt dat? Is de BGT volledig, zet "aanvullen": false in pijplijn.json')
     yield let('bomen op de weg, ontbrekende parken, lantaarns, banken, hekken dwars over een pad', f'node tools/nakijken.mjs {s.id} --boven')
@@ -228,6 +249,10 @@ def f_spelplekken(s):
     buiten = [k for k in ('sterren', 'brandkranen', 'vaten', 'derbyvaten') for q in j.get(k) or [] if not s.in_venster(q[0], q[1])]
     buiten += [f'depots {q[0]}' for q in j.get('depots') or [] if not s.in_venster(q[1], q[2])]
     yield punt(not buiten, 'spelplekken liggen in het venster' + (f' (niet: {", ".join(sorted(set(buiten)))})' if buiten else ''), 'verbeter de coördinaten')
+    for b in j.get('kartbanen') or []:
+        straal, x, z = krapste_bocht(b.get('p') or '') if b.get('p') else (99, 0, 0)
+        if straal < 8:
+            yield punt(False, f'kartbaan {b.get("id")}: bocht met een straal van {straal:.0f} m bij x {x}, z {z} (8 m of meer)', 'verleg de lijn; computerkarts vallen hier bijna stil', False)
     yield let('rijd elke race en kartbaan helemaal uit; geen muur, paal of boom in de lijn')
 
 

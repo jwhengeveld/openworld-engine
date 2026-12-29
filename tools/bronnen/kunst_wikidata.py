@@ -2,7 +2,8 @@
 STAD=<id> python3 tools/bronnen/kunst_wikidata.py [--uit <bestand>]
 
 {"punten": [[x, z, naam, soort, "Q…", maker, jaar], ...]}; x en z zijn spelmaten (z = zuid). Alleen wat buiten staat en
-een plek heeft: beelden, sculpturen, gedenktekens, fonteinen en werken die als openbare kunst zijn ingevoerd."""
+een plek heeft: beelden, sculpturen, gedenktekens, fonteinen en werken die als openbare kunst zijn ingevoerd.
+Wat Wikidata mist zet je zelf in pijplijn.json: "kunstBij": [[x, z, naam, soort, maker, jaar], ...] (soort: beeld, buste, monument, fontein of sculptuur)."""
 import json
 import os
 import re
@@ -11,7 +12,7 @@ import sys
 from pyproj import Transformer
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-from stad import WSEN, CX, CY, X0, X1, Y0, Y1, OUT   # noqa: E402
+from stad import WSEN, CX, CY, X0, X1, Y0, Y1, OUT, MAP   # noqa: E402
 from bronnen.ophalen import haal, bewaar, stop, Bronfout   # noqa: E402
 
 URL = 'https://query.wikidata.org/sparql'
@@ -23,6 +24,11 @@ VRAAG = '''SELECT ?w ?wLabel ?c ?soortLabel ?makerLabel ?jaar WHERE {
   OPTIONAL { ?w wdt:P170 ?maker. } OPTIONAL { ?w wdt:P571 ?datum. BIND(YEAR(?datum) AS ?jaar) }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "nl,mul,en". }
 }'''
+
+
+def eigen():
+    pad = os.path.join(MAP, 'pijplijn.json')
+    return json.load(open(pad, encoding='utf-8')).get('kunstBij', []) if os.path.exists(pad) else []
 
 
 def maak():
@@ -39,8 +45,12 @@ def maak():
         naam = w('wLabel')
         if qid in punten or not (X0 < x < X1 and Y0 < y < Y1) or naam == qid or w('soortLabel') == 'sokkel':   # zonder naam of alleen een voetstuk: niets te tonen
             continue
+        if re.search(r'poort|gebouw|kerk|molen|toren|brug', w('soortLabel')):   # geen beeld op een sokkel: het spel tekent er een steen voor
+            continue
         maker = w('makerLabel')
         punten[qid] = [round(x, 1), round(-y, 1), naam, w('soortLabel'), qid, '' if maker.startswith(('Q', 'http')) else maker, int(w('jaar') or 0)]
+    for i, (x, z, naam, soort, *rest) in enumerate(eigen()):
+        punten[f'eigen{i}'] = [x, z, naam, soort, f'eigen{i}', *(rest + ['', 0][len(rest):])]
     return {'bron': 'Wikidata (CC0)', 'punten': sorted(punten.values(), key=lambda p: p[4])}
 
 
