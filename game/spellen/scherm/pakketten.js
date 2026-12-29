@@ -12,11 +12,13 @@ import {
   listAvailableCities,
 } from '../../engine/kern/updates.js';
 import { opslagStand, wisOpgehaald } from '../../engine/kern/cache.js';
+import { vergeetBegin } from '../../engine/kern/beginstad.js';
 import { pakketLijst, zetCode, codeBeleid } from '../../engine/kern/bron/pakket.js';
 import { codeAan } from '../../engine/kern/bron/nakijken.js';
 import { vraagPoort } from '../../engine/scherm/poort.js';
 import { codeStand } from '../pakket.js';
 import { toonToevoegen, bronNaam, naarStad, mb, SOORT } from './toevoegen.js';
+import { openAanbod, stadOpties, aanbodRijen } from './aanbod.js';
 import { installeerModusPakket, alleExtraModi, verwijderModus, zetModiVervers } from '../../engine/kern/modi.js';
 import { ui } from '../../engine/kern/melding.js';
 import { G } from '../../engine/kern/core.js';
@@ -30,10 +32,12 @@ export function initPakketten() {
     const cities = await listAvailableCities();
     const sk = $('stad-kies'),
       ss = $('s-stad');
+    let goed = []; // goedgekeurde steden die hier nog niet staan (het aanbod)
     const fill = sel => {
       if (!sel) return;
       sel.replaceChildren(
         ...cities.map(c => el('option', { value: c.id, textContent: c.naam || c.id })),
+        ...stadOpties(goed),
         el('option', { value: '+', textContent: tekst2('pak.anderePlek') }),
         el('option', { value: '++', textContent: tekst2('pak.andereStad') })
       );
@@ -46,9 +50,9 @@ export function initPakketten() {
           import('../../engine/maak/live.js').then(m => m.kiesPlek());
           return;
         }
-        if (next === '++') {
+        if (next === '++' || next.startsWith('a:')) {
           sel.value = STAD_ID;
-          toonToevoegen();
+          toonToevoegen(next.slice(2)); // een stad uit het aanbod: eerst zien wat het is en hoe groot, dan ophalen
           return;
         }
         naarStad(next);
@@ -58,6 +62,12 @@ export function initPakketten() {
     fill(ss);
     if (sk) sk.hidden = false;
     $('s-stad-rij').hidden = false;
+    openAanbod().then(a => {
+      if (!a.steden.length) return;
+      goed = a.steden;
+      fill(sk);
+      fill(ss);
+    });
   };
   populateCities();
   const uVer = $('upd-ver'),
@@ -154,6 +164,7 @@ export function initPakketten() {
       await renderInstalledLists();
       await populateCities();
       if (m.id === STAD_ID) {
+        vergeetBegin(); // anders begint een spel zonder eigen steden de volgende keer weer bij deze
         const u = new URL(location.href);
         u.searchParams.delete('stad');
         location.href = u; // deze stad is weg: terug naar de gewone
@@ -162,6 +173,7 @@ export function initPakketten() {
     });
     return rij;
   };
+  let lijstBeurt = 0;
   const renderInstalledLists = async () => {
     if (!uLijst) return;
     const rows = [];
@@ -211,6 +223,9 @@ export function initPakketten() {
       );
     }
     uLijst.replaceChildren(...rows);
+    // daaronder wat er goedgekeurd is en hier nog niet staat; komt later binnen, de lijst wacht er niet op
+    const ik = ++lijstBeurt;
+    openAanbod().then(a => ik === lijstBeurt && uLijst.append(...aanbodRijen(a, toonToevoegen)));
   };
   renderInstalledLists();
   // tijdens het spelen komt er steeds iets bij: tel opnieuw als iemand kijkt

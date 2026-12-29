@@ -7,6 +7,7 @@ import { t } from './engine/taal/index.js';
 import './taal/index.js';
 import { toonTaalkeuze } from './engine/scherm/taalkeuze.js';
 import { beginFocus } from './engine/kern/invoer/focus.js';
+import { leesBegin, onthoudBegin, vergeetBegin, zonderStad } from './engine/kern/beginstad.js';
 
 await taalKlaar(); // eerst de taal: ook het laadscherm en een foutmelding zijn al vertaald
 toonTaalkeuze();
@@ -103,11 +104,28 @@ try {
   await eigen.code();
   await taalKlaar(); // de teksten in de taal van de speler
   speel();
+  onthoudBegin(P); // een app zonder steden erin begint de volgende keer weer hier
   setTimeout(cacheOpruimen, 30e3);
 } catch (e) {
+  const weg = String(e?.message).startsWith('deze stad is er niet'),
+    // zit er geen stad in het spel (de lichte app), dan is dat geen fout: terug naar de vorige stad, of kiezen
+    wat = weg ? zonderStad({ vraag, anders: !!(vraagUrl || P.has('plek')), bewaard: leesBegin() }) : 'fout';
+  if (wat.naar) {
+    const u = new URL(location.href);
+    for (const [k, v] of new URLSearchParams(wat.naar)) u.searchParams.set(k, v);
+    location.replace(u);
+  } else if (wat === 'kiezen') {
+    window.ready = 'keuze'; // voor de schil van de app: deze versie is goed gestart, er is alleen nog geen stad
+    const keuze = await import('./spellen/scherm/kiesstad.js');
+    await taalKlaar(); // de teksten van dit scherm in de taal van de speler
+    await keuze.toonStadkeuze();
+  } else await meldFout(e, weg);
+}
+/** het laden is mislukt: zeg het op het laadscherm */
+async function meldFout(e, weg) {
   console.error(e);
   window.ngErr = String(e?.stack || e);
-  const weg = String(e?.message).startsWith('deze stad is er niet');
+  if (weg) vergeetBegin(P);
   (await import('./engine/scherm/start.js')).laadFout(
     plek && !globalThis.STAD ? maak.maakFout(e) : weg ? t('begin.geenStad', { id }) : t('begin.stadMis')
   );

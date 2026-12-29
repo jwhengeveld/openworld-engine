@@ -53,7 +53,7 @@ const LAATSTE = `${REPO}/releases/latest`,
   PLATFORMS = [
     ['mac', 'Mac', ['mac']],
     ['win', 'Windows', ['win']],
-    ['android', 'Android', ['android']],
+    ['android', 'Android', ['android', 'androidLicht']],
     ['switch', 'Switch (homebrew)', ['nro', 'nsp']],
   ];
 

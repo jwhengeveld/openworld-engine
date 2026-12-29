@@ -1,0 +1,28 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jwhengeveld/openworld-engine/main/docs/schema/aanbod.schema.json",
+  "formaat": 1,
+  "pakketten": [
+    {
+      "soort": "stad",
+      "id": "nieuwegein",
+      "naam": "Nieuwegein",
+      "regio": "Utrecht, NL",
+      "beschrijving": "Heel Nieuwegein op ware grootte met Cityplaza, Fort Jutphaas, Vreeswijk, tram 20/21 en live data.",
+      "beschrijvingen": {
+        "en": "All of Nieuwegein at full scale, with Cityplaza, Fort Jutphaas, Vreeswijk, trams 20 and 21 and live data."
+      },
+      "pakket": "jwhengeveld/openworld-nieuwegein"
+    },
+    {
+      "soort": "stad",
+      "id": "ijsselstein",
+      "naam": "IJsselstein",
+      "regio": "Utrecht, NL",
+      "beschrijving": "Heel IJsselstein, met de oude binnenstad, de twee Nicolaaskerken, molen De Windotter, tram 21 en de hoge zendmast.",
+      "beschrijvingen": {
+        "en": "All of IJsselstein, with the old town centre, the two St Nicholas churches, De Windotter windmill, tram 21 and the tall TV mast."
+      },
+      "pakket": "jwhengeveld/openworld-ijsselstein"
+    }
+  ]
+}

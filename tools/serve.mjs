@@ -19,8 +19,9 @@ http
   .createServer((q, r) => {
     let u = path.normalize(decodeURIComponent(q.url.split('?')[0]));
     if (u === path.sep) u = '/index.html';
-    const f = path.join(ROOT, u);
-    if (!f.startsWith(path.normalize(ROOT))) {
+    // het aanbod staat in de hoofdmap: zo is een wijziging te proberen met ?aanbod=aanbod.json (docs/AANBOD.md)
+    const f = u === path.sep + 'aanbod.json' ? path.join(ROOT, '../aanbod.json') : path.join(ROOT, u);
+    if (!f.startsWith(path.normalize(ROOT)) && u !== path.sep + 'aanbod.json') {
       r.writeHead(403);
       return r.end();
     }

@@ -14,7 +14,8 @@ export const APPGRENS = {
   VANZELF: 30 * MB,
 };
 const VERSIE = /^\d+\.\d+\.\d+$/,
-  HASH = /^[0-9a-f]{64}$/;
+  HASH = /^[0-9a-f]{64}$/,
+  STEDENLIJST = 'steden/steden.json';
 
 /** geeft de reden als app/overzicht.json niet deugt */
 export function overzichtFout(o) {
@@ -70,16 +71,22 @@ const alles = delen => new Map(delen.flatMap(d => Object.entries(d.regels).map((
 
 /**
  * Stelt de nieuwe versie samen. `nu` is wat er draait, `apk` wat er in de app zelf zit, `nieuw` de lijst van de uitgever (of niets), `steden` zijn
- * onderdelen uit de eigen repository van een stad, `schil` is de versie van de app. Geeft null als er niets nieuws is, en anders
+ * onderdelen uit de eigen repository van een stad, `schil` is de versie van de app. `licht` is de app zonder steden: daar komt er nooit vanzelf
+ * een stad bij, en ze houdt haar eigen lijst van steden (in die van de uitgever staan steden die zij niet heeft). Geeft null als er niets nieuws is, en anders
  * { delen, wissels: [{ id, naam, van, naar }], verschil: pad -> regel (wat anders is dan in de APK), van: id -> 'lijst' of 'stad' }.
  */
-export function kiesVersie({ nu, apk, nieuw = null, steden = [], schil = 1 }) {
+export function kiesVersie({ nu, apk, nieuw = null, steden = [], schil = 1, licht = false }) {
   if (nieuw && nieuw.schil > schil) nieuw = null;
   const deelVan = (l, id) => l?.delen.find(d => d.id === id),
     hoger = (a, b) => !!a && (!b || vergelijk(a.versie, b.versie) > 0),
     engineNu = deelVan(nu, 'spel'),
     engineNieuw = hoger(deelVan(nieuw, 'spel'), engineNu),
-    engine = engineNieuw ? deelVan(nieuw, 'spel') : engineNu,
+    eigenLijst = licht && deelVan(apk, 'spel')?.regels[STEDENLIJST],
+    engine = !engineNieuw
+      ? engineNu
+      : eigenLijst
+        ? { ...deelVan(nieuw, 'spel'), regels: { ...deelVan(nieuw, 'spel').regels, [STEDENLIJST]: eigenLijst } }
+        : deelVan(nieuw, 'spel'),
     past = d => !d.engineMin || vergelijk(engine.versie, d.engineMin) >= 0,
     van = {},
     wissels = [],
@@ -88,7 +95,7 @@ export function kiesVersie({ nu, apk, nieuw = null, steden = [], schil = 1 }) {
     van.spel = 'lijst';
     wissels.push({ id: 'spel', soort: 'spel', naam: engine.naam, van: engineNu.versie, naar: engine.versie });
   }
-  for (const id of new Set([...nu.delen, ...(nieuw?.delen || [])].map(d => d.id))) {
+  for (const id of new Set([...nu.delen, ...((!licht && nieuw?.delen) || [])].map(d => d.id))) {
     if (id === 'spel') continue;
     const oud = deelVan(nu, id),
       aanbod = deelVan(nieuw, id),

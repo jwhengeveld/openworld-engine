@@ -58,11 +58,22 @@ python3 -m http.server 8200 --bind 127.0.0.1 --directory work/releases/<naam>
 
 Of een Mac- of Windows-programma echt start, zie je met de vlag `--proef-verslag` achter het programma: het wacht tot het spel klaarstaat, noemt de spellen en steden die erin zitten en stopt.
 
-Een kleine release zonder steden, die ze bij de eerste start ophaalt, kan dit programma nog niet maken. Voor het web bestaat wel de lichte starter: `node tools/site.mjs --licht pages`.
+Een kleine release zonder steden, die ze bij de eerste start ophaalt, kan dit programma nog niet maken. Voor het web bestaat de lichte starter (`node tools/site.mjs --licht pages`), voor Android de lichte app hieronder.
+
+## De lichte Android-app
+
+```bash
+bash android/build-local.sh            # android/release/OpenworldEngine-Nieuwegein-<versie>-android.apk: met de steden erin
+LICHT=1 bash android/build-local.sh    # android/release/OpenworldEngine-<versie>-android-licht.apk: zonder steden
+```
+
+In de lichte app zitten de engine, alle spellen, de modellen en het geluid, maar geen stad (alleen de kleine proefstad). Bij de eerste start kiest de speler een stad uit het [aanbod](AANBOD.md), bouwt een eigen plaats, of voegt een stad of spel van iemand anders toe. Een gekozen stad wordt één keer opgehaald, nagekeken en bewaard zoals elk pakket ([STADSPAKKET.md](STADSPAKKET.md)); de app onthoudt waar je het laatst speelde. Engine en spellen werken zichzelf bij zoals in de volle app, maar daar komt nooit vanzelf een stad bij.
+
+De twee APK's hebben hetzelfde kenmerk en dezelfde sleutel: de ene installeert over de andere heen, voortgang en opgehaalde steden blijven staan. Zet bij een release allebei de bestanden; de downloadpagina herkent de lichte aan `licht` in de naam. Meer in [android/README.md](../android/README.md#de-lichte-app).
 
 ## Een nieuwe versie voor de Android-app
 
-De volledige Android-app installeer je één keer; een nieuwe engine, nieuwe spellen en nieuwe steden haalt hij zelf op bij GitHub Pages. Uitbrengen gaat zo:
+De volledige Android-app installeer je één keer; een nieuwe engine, nieuwe spellen en nieuwe steden haalt hij zelf op bij GitHub Pages. (De lichte app haalt zo alleen engine en spellen op; haar steden zijn pakketten.) Uitbrengen gaat zo:
 
 1. Verhoog `versie` in `game/engine/versie.json` en van elke stad die veranderde.
 2. Leg vast, zet het label `v<versie>` en push beide.

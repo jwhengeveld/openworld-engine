@@ -121,7 +121,7 @@ export function maakBijwerker({ schil, apk, magNu = () => true, meld = () => {},
         } catch (e) {
           console.warn('[bijwerken]', e.message || e); // half uitgebracht of een haperend net: later nog eens
         }
-      const p = kiesVersie({ nu, apk, nieuw, steden: steden.filter(Boolean), schil: s.schil });
+      const p = kiesVersie({ nu, apk, nieuw, steden: steden.filter(Boolean), schil: s.schil, licht: !!apk.licht });
       zet({ nieuweApp: teOud, gezocht: Date.now() });
       if (!p) return zet({ fase: 'actueel', wissels: [] });
       p.regels = [...p.verschil]

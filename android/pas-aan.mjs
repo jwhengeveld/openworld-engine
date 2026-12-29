@@ -5,18 +5,18 @@ import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath }
 import { bronHosts, LIJST, lijstVanMap } from './lijst.mjs';
 const HIER = path.dirname(fileURLToPath(import.meta.url)), APP = path.join(HIER, 'android/app'), MAIN = path.join(APP, 'src/main'), RES = path.join(MAIN, 'res');
 const versie = JSON.parse(fs.readFileSync(fs.existsSync(path.join(MAIN, 'assets/public/engine/versie.json')) ? path.join(MAIN, 'assets/public/engine/versie.json') : path.join(HIER, '../game/engine/versie.json'), 'utf8'));
-const stad = JSON.parse(fs.readFileSync(path.join(MAIN, 'assets/public/steden/steden.json'), 'utf8')), eerste = (stad.steden || stad)[0];
+const stad = JSON.parse(fs.readFileSync(path.join(MAIN, 'assets/public/steden/steden.json'), 'utf8')), eerste = stad.licht ? null : (stad.steden || stad)[0] /* de lichte app (licht.mjs) heeft geen stad in haar naam */;
 const [a, b, c] = versie.versie.split('.').map(Number), code = a * 10000 + b * 100 + c;
 const BLAUW = '#0b3f9e', NACHT = '#0b1424';
 const schrijf = (p, t) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, t); };
-/** vervangt, en stopt als het te vervangen stuk er niet is: dan is het sjabloon van Capacitor veranderd */
-const vervang = (p, van, naar) => { const t = fs.readFileSync(p, 'utf8'), n = t.replace(van, naar); if (n === t && !t.includes(naar)) throw Error(`pas-aan: ${van} niet gevonden in ${p}`); fs.writeFileSync(p, n); };
+/** vervangt, en stopt als het te vervangen stuk er niet is: dan is het sjabloon van Capacitor veranderd. Staat er al wat het moet worden, dan is het goed */
+const vervang = (p, van, naar) => { const t = fs.readFileSync(p, 'utf8'), n = t.replace(van, naar); if (n === t && !t.includes(naar) && !(van instanceof RegExp && van.test(t))) throw Error(`pas-aan: ${van} niet gevonden in ${p}`); fs.writeFileSync(p, n); };
 
 schrijf(path.join(MAIN, 'java/app/jwh/opencity/MainActivity.java'), fs.readFileSync(path.join(HIER, 'app/MainActivity.java')));
 vervang(path.join(APP, 'build.gradle'), /versionCode \d+/, `versionCode ${code}`); vervang(path.join(APP, 'build.gradle'), /versionName "[^"]*"/, `versionName "${versie.versie}"`);
 vervang(path.join(MAIN, 'AndroidManifest.xml'), 'android:launchMode="singleTask"', 'android:launchMode="singleTask"\n            android:screenOrientation="sensorLandscape"\n            android:windowSoftInputMode="adjustResize"');
 // onder het pictogram de stad, in de instellingen van het toestel engine en stad
-vervang(path.join(RES, 'values/strings.xml'), /(<string name="app_name">)[^<]*/, `$1${versie.naam} · ${eerste.naam}`); vervang(path.join(RES, 'values/strings.xml'), /(<string name="title_activity_main">)[^<]*/, `$1${eerste.naam}`);
+vervang(path.join(RES, 'values/strings.xml'), /(<string name="app_name">)[^<]*/, `$1${eerste ? `${versie.naam} · ${eerste.naam}` : versie.naam}`); vervang(path.join(RES, 'values/strings.xml'), /(<string name="title_activity_main">)[^<]*/, `$1${eerste ? eerste.naam : versie.naam}`);
 
 // pictogram: het plaatsnaambord van de desktopversie, als tekening zodat het op elk scherm scherp is
 const bord = (maat, schaal) => `<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="${maat}dp" android:height="${maat}dp" android:viewportWidth="${512 / schaal}" android:viewportHeight="${512 / schaal}">
@@ -52,4 +52,4 @@ for (const f of ['Versies.java', 'Schil.java']) schrijf(path.join(MAIN, 'java/ap
 if (!fs.readFileSync(path.join(MAIN, 'AndroidManifest.xml'), 'utf8').includes('ACCESS_NETWORK_STATE')) vervang(path.join(MAIN, 'AndroidManifest.xml'), '</manifest>', '    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n</manifest>'); // zonder vraag aan de gebruiker: is dit mobiel internet?
 if (process.env.SCHIL_BRON?.startsWith('http:')) vervang(path.join(MAIN, 'AndroidManifest.xml'), '<application', '<application\n        android:usesCleartextTraffic="true"');
 if (process.env.SCHIL_BRON) console.log(`[android] PROEFAPP: haalt bijwerkingen van ${process.env.SCHIL_BRON}. Niet uitbrengen.`);
-console.log(`[android] ${versie.naam} ${versie.versie} (${code}), ${eerste.naam}`);
+console.log(`[android] ${versie.naam} ${versie.versie} (${code}), ${eerste ? eerste.naam : 'licht: zonder steden'}`);

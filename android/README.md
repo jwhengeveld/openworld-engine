@@ -14,7 +14,7 @@ npm install
 npm run build
 ```
 
-Staat de repository op een exFAT-schijf (een externe schijf op een Mac), gebruik dan `bash android/build-local.sh`: dat bouwt op een tijdelijke schijfkopie en zet de APK in `android/release/`. Voor Windows vanaf een Mac is er `bash desktop/build-local-win.sh`.
+Staat de repository op een exFAT-schijf (een externe schijf op een Mac), gebruik dan `bash android/build-local.sh`: dat bouwt op een tijdelijke schijfkopie en zet de APK in `android/release/`. Met `LICHT=1` ervoor bouwt hetzelfde script (en ook `build-android.sh`) [de lichte app](#de-lichte-app). Voor Windows vanaf een Mac is er `bash desktop/build-local-win.sh`.
 Of centraal via de engine-compiler:
 ```bash
 node tools/compileer.mjs android
@@ -45,7 +45,7 @@ De APK is een schil met een volledige versie van het spel erin. Je installeert h
 
 Voortgang, instellingen en toegevoegde pakketten staan ergens anders en veranderen niet mee. "Opslag wissen" in de instellingen van Android wist alles; dan speelt weer de versie uit de APK.
 
-Een stad werkt ook los bij: staat er in haar eigen repository (`BRON.steden` in `lijst.mjs`) een `pack.json` van formaat 2 met een hoger nummer, dan haalt de app alleen die stad. Pakketten die de speler zelf toevoegde staan in hetzelfde scherm. Vanzelf gaan daarvan alleen steden zonder eigen code die nu niet in gebruik zijn; code van een ander werkt pas bij na een druk op de knop.
+Een stad werkt ook los bij: staat er in haar eigen repository (`BRON.steden` in `lijst.mjs`: Nieuwegein en IJsselstein) een `pack.json` van formaat 2 met een hoger nummer, dan haalt de app alleen die stad. Pakketten die de speler zelf toevoegde staan in hetzelfde scherm. Vanzelf gaan daarvan alleen steden zonder eigen code die nu niet in gebruik zijn; code van een ander werkt pas bij na een druk op de knop.
 
 | Bestand | Wat het doet |
 |---|---|
@@ -53,10 +53,30 @@ Een stad werkt ook los bij: staat er in haar eigen repository (`BRON.steden` in 
 | `app/Schil.java` | wat het spel aan de schil kan vragen |
 | `app/MainActivity.java` | per bestand kiezen, en kijken of het spel start (`window.ready` en `window.ngErr`) |
 | `lijst.mjs` | de lijst in de APK en die online; ook nakijken en proefversies |
+| `licht.mjs` | haalt de steden uit de kopie van het spel, voor de lichte app |
 | `../game/engine/kern/bron/app.js`, `appversie.js` | zoeken, kiezen en ophalen; verandert mee met het spel |
 | `../game/spellen/scherm/bijwerken/` | het scherm |
 
 De toetsen: `node --test tools/test/los/appbij.test.mjs`.
+
+## De lichte app
+`LICHT=1 bash android/build-local.sh` maakt `android/release/OpenworldEngine-<versie>-android-licht.apk`. `licht.mjs` haalt daarvoor uit de kopie van `game/` de steden weg (de proefstad blijft) en zet `"licht": true` in `steden/steden.json`; `game/` zelf verandert niet. De volle APK blijft daarnaast bestaan.
+
+| Wat | Hoe het in de lichte app gaat |
+|---|---|
+| eerste start | geen stad, dus het keuzescherm (`game/spellen/scherm/kiesstad.js`): een stad uit het [aanbod](../docs/AANBOD.md) met de grootte erbij, een eigen plaats bouwen, of iets van iemand anders toevoegen |
+| een stad ophalen | als pakket, in de webweergave: nagekeken en bewaard in IndexedDB, dezelfde weg als in de browser ([STADSPAKKET.md](../docs/STADSPAKKET.md)). Niet via de schil: `Schil.java` en `Versies.java` zijn hiervoor niet veranderd |
+| volgende start | de stad of plaats waar je het laatst speelde (`game/engine/kern/beginstad.js`) |
+| zonder internet | een opgehaalde stad speelt gewoon; op het keuzescherm staat een melding met "Opnieuw proberen" |
+| engine en spellen bijwerken | zoals in de volle app, via de schil |
+| steden bijwerken | nooit via de schil: in `app-lijst.json` staat `"licht": true` en `bron.steden` is leeg, en `kiesVersie` neemt dan geen stad mee uit de lijst van de uitgever. De app houdt ook haar eigen `steden/steden.json`. Een opgehaalde stad werkt bij als pakket, in hetzelfde scherm |
+| opslag vol | het ophalen stopt met een melding, er blijft niets half staan; een stad die er al was blijft werken. Tijdens het wisselen is ongeveer twee keer de grootte van de stad nodig; het keuzescherm kijkt dat vooraf na |
+
+Opgehaalde steden staan in de opslag van de webweergave, niet in `files/spel/`. "Opslag wissen" in de instellingen van Android haalt ze weg, "Cache wissen" niet. Android ruimt deze opslag niet vanzelf op zolang de app geïnstalleerd is; de webweergave mag per app een groot deel van de vrije ruimte gebruiken, dus een stad van 100 MB past zolang het toestel ruimte heeft.
+
+De lichte en de volle APK hebben hetzelfde kenmerk (`app.jwh.opencity`) en dezelfde sleutel. De ene installeert over de andere heen; voortgang en opgehaalde steden blijven staan. Na de volle over de lichte speelt de stad uit de APK; een eerder opgehaald pakket met dezelfde naam blijft ongebruikt in de opslag staan tot je het bij Instellingen verwijdert.
+
+De toetsen: `node --test tools/test/los/lichtapp.test.mjs tools/test/los/aanbod.test.mjs`.
 
 ## Uitbrengen
 Zie ook [docs/BOUWEN.md](../docs/BOUWEN.md#een-nieuwe-versie-voor-de-android-app).

@@ -67,6 +67,9 @@ export function kijkSchema(v, schema, wortel = schema, plek = '') {
           if (s === false) fout(`kent geen veld "${n}"`);
           else bij(n, v[n], s);
         }
+    } else if (k === 'propertyNames') {
+      if (obj)
+        for (const n of Object.keys(v)) F.push(...kijkSchema(n, s, wortel, `${plek ? plek + ' ' : ''}veld "${n}"`));
     } else if (k === 'items') {
       if (Array.isArray(v)) v.forEach((w, i) => bij(i, w, s));
     } else if (k === 'minItems') {

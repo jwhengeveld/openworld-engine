@@ -1,9 +1,10 @@
-// Het venster om een stad of spel van iemand anders toe te voegen: adres invullen of kiezen uit wat er op GitHub staat, bekijken, toevoegen.
+// Het venster om een stad of spel toe te voegen: adres invullen, of kiezen uit het goedgekeurde aanbod of uit wat er op GitHub staat, bekijken, toevoegen.
 // Er gaat niets op het apparaat voordat de speler op toevoegen drukt. Werkt ook voordat het spel geladen is (?pakket= in main.js).
 import { bekijkPakket, installCityPack } from '../../engine/kern/updates.js';
 import { codeBeleid } from '../../engine/kern/bron/pakket.js';
 import { zoekPakketten } from '../../engine/kern/bron/zoeken.js';
 import { $, el } from './basis.js';
+import { openAanbod, over } from './aanbod.js';
 import { taal } from '../../engine/kern/taal/taal.js';
 import { t as tekst } from '../taal/index.js';
 
@@ -44,6 +45,7 @@ export function naarStad(id) {
 const zoekenUit = () => document.querySelector('meta[name=pakketlijst]')?.content === 'uit';
 
 let d = null,
+  gezocht = false,
   klaar = null, // na het sluiten
   beurt = 0;
 const meld = (t, fout) => {
@@ -53,7 +55,7 @@ const meld = (t, fout) => {
 function bouw() {
   d = el('dialog', { id: 'pakket', className: 'op-venster' });
   d.setAttribute('aria-labelledby', 'pk-kop');
-  d.innerHTML = `<h2 id="pk-kop">${tekst('pak.kop')}</h2>\n<p>${tekst('pak.uitleg')}</p>\n<form id="pk-form"><input id="pk-adres" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="400" aria-label="${tekst('pak.adres')}" placeholder="${tekst('pak.adresHint')}"><button>${tekst('pak.bekijken')}</button></form>\n<p id="pk-meld" role="status"></p><div id="pk-uit"></div><div id="pk-lijsten"></div>\n<div class="op-voet"><button type="button" id="pk-terug" class="op-rustig">${tekst('pak.terug')}</button></div>`;
+  d.innerHTML = `<h2 id="pk-kop">${tekst('pak.kop')}</h2>\n<p>${tekst('pak.uitleg')}</p>\n<form id="pk-form"><input id="pk-adres" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="400" aria-label="${tekst('pak.adres')}" placeholder="${tekst('pak.adresHint')}"><button>${tekst('pak.bekijken')}</button></form>\n<p id="pk-meld" role="status"></p><div id="pk-uit"></div><div id="pk-lijsten"><div id="pk-aanbod"></div></div>\n<div class="op-voet"><button type="button" id="pk-terug" class="op-rustig">${tekst('pak.terug')}</button></div>`;
   document.body.append(d);
   for (const n of ['keydown', 'keyup']) d.addEventListener(n, e => e.stopPropagation());
   $('pk-terug').onclick = () => d.close();
@@ -208,7 +210,21 @@ function regel({ naam, onder, desc }, kies) {
 async function vulLijsten() {
   const vak = $('pk-lijsten');
   vak.hidden = false;
-  if (zoekenUit() || vak.childElementCount) return;
+  // eerst wat de maker van het spel heeft goedgekeurd en hier nog niet staat; elke keer opnieuw, want er kan net iets bijgekomen zijn
+  const open = openAanbod();
+  open.then(a => {
+    const L = [...a.steden, ...a.spellen],
+      rij = el('ul', { className: 'pk-rij' });
+    for (const q of L)
+      rij.append(
+        regel({ naam: q.naam, onder: [SOORT[q.soort], q.regio].filter(Boolean).join(' · '), desc: over(q) }, () =>
+          bekijk(q.pakket)
+        )
+      );
+    $('pk-aanbod').replaceChildren(...(L.length ? [el('h3', { textContent: tekst('pak.goedgekeurd') }), rij] : []));
+  });
+  if (zoekenUit() || gezocht) return;
+  gezocht = true;
   for (const [soort, kop] of [
     ['stad', tekst('pak.steden')],
     ['spel', tekst('pak.spellenAnder')],
@@ -216,7 +232,11 @@ async function vulLijsten() {
     const uit = el('p', { className: 'pk-klein', textContent: tekst('pak.zoeken') }),
       rij = el('ul', { className: 'pk-rij' });
     vak.append(el('h3', { textContent: kop }), uit, rij);
-    zoekPakketten(soort).then(r => {
+    zoekPakketten(soort).then(async r => {
+      // wat goedgekeurd is staat hierboven al
+      const a = await open,
+        goed = new Set([...a.steden, ...a.spellen].map(q => q.pakket.toLowerCase()));
+      r.lijst = r.lijst.filter(p => !goed.has(p.adres.toLowerCase()));
       uit.textContent = r.lijst.length
         ? r.oud
           ? tekst('pak.oudeLijst')

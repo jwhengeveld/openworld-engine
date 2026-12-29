@@ -26,6 +26,10 @@ export const BRON = {
       'https://jwhengeveld.github.io/openworld-nieuwegein/',
       'https://raw.githubusercontent.com/jwhengeveld/openworld-nieuwegein/HEAD/',
     ],
+    ijsselstein: [
+      'https://jwhengeveld.github.io/openworld-ijsselstein/',
+      'https://raw.githubusercontent.com/jwhengeveld/openworld-ijsselstein/HEAD/',
+    ],
   },
   app: 'https://github.com/jwhengeveld/openworld-engine/releases/latest',
 };
@@ -34,7 +38,7 @@ const eigenBron = basis => ({
   overzicht: basis + 'app/overzicht.json',
   spel: basis,
   uitwijk: basis + 'v{versie}/game/',
-  steden: { nieuwegein: [basis + 'nieuwegein/'] },
+  steden: { nieuwegein: [basis + 'nieuwegein/'], ijsselstein: [basis + 'ijsselstein/'] },
   app: BRON.app,
 });
 /** de begins van adressen waar de schil iets van mag halen: de host met de eerste map */
@@ -69,11 +73,8 @@ export function maakLijst(bestanden) {
       ['spel', { id: 'spel', soort: 'spel', naam: engine.naam, pad: '', versie: engine.versie, regels: {} }],
     ]);
   // een proefstad (steden.json) is geen los onderdeel maar gaat met de engine mee
-  const proef = new Set(
-    lees('steden/steden.json')
-      .steden.filter(s => s.proef)
-      .map(s => s.id)
-  );
+  const steden = lees('steden/steden.json'),
+    proef = new Set(steden.steden.filter(s => s.proef).map(s => s.id));
   for (const { pad } of bestanden) {
     const id = /^steden\/([^/]+)\/stad\.json$/.exec(pad)?.[1];
     if (!id || proef.has(id)) continue;
@@ -93,7 +94,14 @@ export function maakLijst(bestanden) {
     const d = delen.get(/^steden\/([^/]+)\//.exec(pad)?.[1]) || delen.get('spel');
     d.regels[pad.slice(d.pad.length)] = [data.length, sha256(data)];
   }
-  return { formaat: 1, versie: engine.versie, schil: engine.schil || 1, delen: [...delen.values()] };
+  return {
+    formaat: 1,
+    versie: engine.versie,
+    schil: engine.schil || 1,
+    // de lichte app (licht.mjs): zonder steden, en ze haalt er ook nooit vanzelf een op
+    ...(steden.licht && { licht: true }),
+    delen: [...delen.values()],
+  };
 }
 
 async function loop(map, voor = '') {
@@ -108,8 +116,11 @@ async function loop(map, voor = '') {
 /** de lijst voor in de APK. Een release met een eigen keuze van steden en spellen (release.json van het bouwprogramma) werkt zichzelf niet bij: dan zou de volledige versie hem vervangen */
 export async function lijstVanMap(map, eigen = '') {
   const L = await loop(map),
-    keuze = L.find(b => b.pad === 'release.json');
-  return { ...maakLijst(L), bron: keuze && !JSON.parse(keuze.data).vol ? null : eigen ? eigenBron(eigen) : BRON };
+    keuze = L.find(b => b.pad === 'release.json'),
+    lijst = maakLijst(L),
+    bron = keuze && !JSON.parse(keuze.data).vol ? null : eigen ? eigenBron(eigen) : BRON;
+  // de lichte app werkt alleen de engine en de spellen bij; steden komen daar uit het aanbod, als de speler ze kiest
+  return { ...lijst, bron: bron && lijst.licht ? { ...bron, steden: {} } : bron };
 }
 
 /** wat er online komt te staan, als [{ pad, data }]. `staat(pad)` geeft de bytes die op spel/<pad> staan */

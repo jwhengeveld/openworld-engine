@@ -2,7 +2,7 @@
 
 Een stad, een spel of een bundel daarvan kan in een eigen repository staan. Een speler voegt hem toe met alleen `eigenaar/naam`. Het spel haalt de bestanden rechtstreeks daar op, kijkt ze na en bewaart ze op het apparaat. Er zit geen server tussen en er is geen goedkeuring nodig.
 
-Dit is de naslag van het formaat. Wil je beginnen, lees dan alleen "In het kort".
+Dit is de naslag van het formaat. Wil je beginnen, lees dan alleen "In het kort". Steden en spellen die de maker van het spel heeft goedgekeurd staan in het aanbod, en dat laat het spel zelf zien: zie [AANBOD.md](AANBOD.md).
 
 - [In het kort](#in-het-kort) · [Wat een speler invult](#wat-een-speler-invult) · [Wat erin zit](#wat-erin-zit) · [pack.json](#packjson)
 - [De ingang voor code](#de-ingang) · [Een spel in een pakket](#een-spel-in-een-pakket) · [Hoe code draait](#hoe-code-draait-en-wat-dat-betekent)
@@ -224,7 +224,7 @@ Bronnen: [grenzen van GitHub Pages](https://docs.github.com/en/pages/getting-sta
 
 ## In de programma's
 
-De versie voor Mac en Windows bewaart pakketten als bestanden in haar eigen gegevensmap en kijkt ze op dezelfde manier na. De Android-app is het spel in een webvenster en gebruikt dezelfde weg als de browser. De Switch-versie heeft een eigen stadsformaat en kan deze pakketten niet laden.
+De versie voor Mac en Windows bewaart pakketten als bestanden in haar eigen gegevensmap en kijkt ze op dezelfde manier na. De Android-app is het spel in een webvenster en gebruikt dezelfde weg als de browser; in de lichte Android-app (zonder steden erin) is elke stad zo'n pakket. De Switch-versie heeft een eigen stadsformaat en kan deze pakketten niet laden.
 
 Met `tools/bouwer/` maak je een eigen uitgave met een stad van een ander erin. Daar gaan alleen gegevens mee, geen code: zie [BOUWEN.md](BOUWEN.md).
 

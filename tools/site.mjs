@@ -288,6 +288,8 @@ async function bouw() {
       await zet(`${i ? q.taal + '/' : ''}index.html`, voor({ steden, versie: VERSIE }, q));
     for (const b of BIJLAGEN) await zet('start/' + b, await readFile(join(SITE, 'engine', b)));
     await zet('icoon.svg', icoon());
+    // het aanbod (docs/AANBOD.md): de kopie waar het spel op uitwijkt als de repository zelf niet antwoordt
+    await zet('aanbod.json', await readFile(join(WORTEL, 'aanbod.json')));
   } else if (I && !I.startpagina)
     await zet(
       'index.html',

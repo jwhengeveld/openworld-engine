@@ -69,7 +69,7 @@ Voor twee bij twee kilometer duurde dat hier krap vier minuten. `game/steden/ijs
 
 De pijplijn gebruikt Nederlandse open data (BGT, BAG, AHN, 3D Basisvoorziening, luchtfoto's, NDW, CBS) en OpenStreetMap via Overture. Buiten Nederland ontbreken de BGT en de 3D Basisvoorziening; in `tools/bronnen/` staan losse hulpstukken voor andere bronnen, maar een stad buiten Nederland bouwen kan nog niet. `game/steden/kaal/` is de kleinste stad die werkt; ze leent de kaart van Nieuwegein.
 
-**Van een ander.** Een stad kan in een eigen repository staan. Vul bij Instellingen, "Bijwerken of iets toevoegen" het adres in (`eigenaar/naam`), of kies er een uit de lijst. Zo'n stad mag eigen code, beelden en spellen hebben. Zelf een stad uitgeven kan iedereen, zonder goedkeuring: [docs/STADSPAKKET.md](docs/STADSPAKKET.md). Een stad laten maken door een ander of een agent: vul [docs/STAD-SPECIFICATIE.md](docs/STAD-SPECIFICATIE.md) in.
+**Van een ander.** Een stad kan in een eigen repository staan. Vul bij Instellingen, "Bijwerken of iets toevoegen" het adres in (`eigenaar/naam`), of kies er een uit de lijst. Zo'n stad mag eigen code, beelden en spellen hebben. Zelf een stad uitgeven kan iedereen, zonder goedkeuring: [docs/STADSPAKKET.md](docs/STADSPAKKET.md). Steden en spellen die wij hebben nagekeken staan in [`aanbod.json`](aanbod.json); het spel laat ze zelf zien: [docs/AANBOD.md](docs/AANBOD.md). Een stad laten maken door een ander of een agent: vul [docs/STAD-SPECIFICATIE.md](docs/STAD-SPECIFICATIE.md) in.
 
 ## Een eigen spel
 

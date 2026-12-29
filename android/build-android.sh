@@ -9,6 +9,8 @@ echo "[android] Kopieer game/ zonder ._* naar $WEB_OUT..."
 rm -rf "$WEB_OUT"
 mkdir -p "$WEB_OUT"
 rsync -a --exclude='._*' --exclude='proef*.html' "$ROOT/game/" "$WEB_OUT/"
+# LICHT=1: de lichte app, zonder de steden (licht.mjs)
+if [ -n "${LICHT:-}" ]; then node "$ANDROID_DIR/licht.mjs" "$WEB_OUT"; fi
 
 if [ ! -d "$ANDROID_DIR/node_modules" ]; then
   echo "[android] node_modules ontbreekt in android/. Voer eerst uit: cd android && npm install"

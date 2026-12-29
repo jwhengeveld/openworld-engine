@@ -5,11 +5,18 @@ import { join } from 'node:path';
 
 export const MERK = '<!-- gemaakt met uitgeven; haal deze regel weg als je het zelf wilt bijhouden -->';
 const ENGINE = 'https://github.com/jwhengeveld/openworld-engine',
+  AANBOD = `${ENGINE}/blob/main/docs/AANBOD.md`,
+  FORMAAT = `${ENGINE}/blob/main/docs/STADSPAKKET.md`,
   SPEL = 'https://jwhengeveld.github.io/openworld-engine/spel/',
   SOORT = {
-    stad: { een: 'een stad', kop: 'Speel deze stad', onderwerp: 'openworld-stad' },
-    spel: { een: 'een spel', kop: 'Speel dit spel', onderwerp: 'openworld-spel' },
-    bundel: { een: 'een bundel', kop: 'Bekijk deze bundel', onderwerp: 'openworld-stad` en/of `openworld-spel' },
+    stad: { een: 'een stad', de: 'de stad', kop: 'Speel deze stad', onderwerp: 'openworld-stad' },
+    spel: { een: 'een spel', de: 'het spel', kop: 'Speel dit spel', onderwerp: 'openworld-spel' },
+    bundel: {
+      een: 'een bundel',
+      de: 'de bundel',
+      kop: 'Bekijk deze bundel',
+      onderwerp: 'openworld-stad` en/of `openworld-spel',
+    },
   },
   html = t => String(t).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`),
   naamVan = m => (typeof m === 'object' ? m?.naam : m) || '';
@@ -25,6 +32,17 @@ const knop =
 <text x="18" y="29" font-family="Arial,sans-serif" font-size="18" font-weight="700" fill="#0d1216">${html(t)}</text>
 </svg>
 `;
+/** hoe een pakket en de engine samenwerken, als losse alinea's: dezelfde tekst in de leesmij en op de bladzijde */
+const werking = (p, repo) => {
+  const S = SOORT[p.soort || 'stad'];
+  return [
+    `Deze repository bevat alleen ${S.de}. Het spel zelf, de Openworld Engine, staat ergens anders en verandert hier niet door.`,
+    'In `pack.json` staat van elk bestand de grootte en een controlegetal (SHA-256). Het spel leest eerst die lijst en haalt daarna alleen op wat het nog niet heeft. Elk bestand wordt nagekeken en dan op het apparaat van de speler bewaard. Er zit geen server tussen: de bestanden komen rechtstreeks van hier.',
+    'Staat er in `pack.json` een hoger nummer bij `versie`, dan biedt het spel de nieuwe versie aan wie dit pakket al heeft. Alleen de bestanden die veranderd zijn worden opnieuw opgehaald.',
+    `\`engineMin\`${p.engineMin ? ` (hier ${p.engineMin})` : ''} is de laagste versie van de engine waarmee dit werkt. Een ouder spel weigert het pakket en zegt waarom.`,
+    `Iedereen kan dit pakket toevoegen door in het spel \`${repo}\` in te vullen. In de lijst van goedgekeurde steden en spellen, die het spel zelf laat zien, komt het pas als de maker van de engine het in \`aanbod.json\` van de engine zet.`,
+  ];
+};
 const licentieRegels = l =>
   typeof l === 'object' && l ? Object.entries(l).map(([k, v]) => `- ${k}: ${v}`) : [`- ${l || 'nog niet ingevuld'}`];
 
@@ -46,6 +64,12 @@ Versie ${p.versie}${mb ? `, ${mb}` : ''}. Gemaakt door ${naamVan(p.maker) || 'ee
 
 Klik op de knop, of open het spel en kies bij Instellingen "Bijwerken of iets toevoegen", dan "Stad of spel van iemand anders toevoegen". Vul \`${repo}\` in.
 ${p.spellen?.length ? `\nSpellen in dit pakket: ${p.spellen.map(s => s.naam + (s.volwassen || s.geheim ? ' (18+)' : '')).join(', ')}.\n` : ''}${p.delen?.length ? `\nIn deze bundel:\n\n${p.delen.map(d => `- ${d.naam} (${d.soort})${d.desc ? `: ${d.desc}` : ''}`).join('\n')}\n` : ''}${code ? '\nDit pakket bevat eigen code. Die draait in het spel bij de speler en kan alles wat het spel kan. De speler ziet dat voor het toevoegen en kan de code bij Instellingen uitzetten.\n' : ''}
+## Hoe dit met de engine werkt
+
+${werking(p, repo).join('\n\n')}
+
+Meer hierover: [het formaat van een pakket](${FORMAAT}) en [het aanbod](${AANBOD}).
+
 ## Voor de maker
 
 1. Wijzig wat je wilt en hoog \`versie\` op in \`pack.json\`${p.soort === 'stad' || !p.soort ? ' en `stad.json`' : ''}.
@@ -75,6 +99,11 @@ ${MERK}
 <p><a id="speel" href="${html(speelLink(p))}"><img src="knop.svg" width="232" height="44" alt="${SOORT[p.soort || 'stad'].kop}"></a></p>
 <p>Dit is ${SOORT[p.soort || 'stad'].een} voor de <a href="${ENGINE}">Openworld Engine</a>: versie ${html(p.versie)}${mb ? `, ${mb}` : ''}, van ${html(naamVan(p.maker) || 'een onbekende maker')}.</p>
 <p>In een andere versie van het spel vul je bij Instellingen dit adres in: <code id="adres">pack.json</code></p>
+<h2>Hoe dit met de engine werkt</h2>
+${werking(p, repoVan(p))
+  .map(t => `<p>${html(t).replace(/`([^`]+)`/g, '<code>$1</code>')}</p>`)
+  .join('\n')}
+<p>Meer hierover: <a href="${FORMAAT}">het formaat van een pakket</a> en <a href="${AANBOD}">het aanbod</a>.</p>
 <h2>Bronnen</h2>
 <ul>${(p.bronvermelding || []).map(b => `<li>${html(b)}</li>`).join('') || '<li>geen bronnen van anderen opgegeven</li>'}</ul>
 <script>document.getElementById('adres').textContent = new URL('pack.json', location.href).href;</script>

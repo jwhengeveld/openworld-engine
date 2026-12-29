@@ -5,7 +5,9 @@ const REPO = 'jwhengeveld/openworld-engine',
   SOORTEN = {
     mac: /mac.*arm64.*\.dmg$|arm64.*mac.*\.dmg$/i,
     win: /\.exe$/i,
-    android: /\.apk$/i,
+    // de volle app (met de voorbeeldstad erin) en de lichte, waarin de speler zelf een stad ophaalt
+    android: /^(?!.*licht).*\.apk$/i,
+    androidLicht: /licht.*\.apk$/i,
     nro: /\.nro$/i,
     nsp: /nsp.*\.zip$/i,
   };
