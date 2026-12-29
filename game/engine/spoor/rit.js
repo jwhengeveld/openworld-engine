@@ -11,7 +11,9 @@ import { stapRail } from '../ov/railklank.js';
 import { treinscherm } from './cabine.js';
 import { RitWereld } from './wereld.js';
 import { Loop } from './loop.js';
-import { SOORT, CABINE, COUPE } from './stel.js';
+import { SOORT, TYPE, CABINE, COUPE } from './stel.js';
+import { typesVan, lengte, stelnummer } from './soorten.js';
+import { regelVan } from './bak.js';
 
 export const ZICHT = ['raam', 'voorin', 'buiten'];
 const SMOEL = { raam: 'Uit het raam', voorin: 'Voorin', buiten: 'Van buiten' };
@@ -28,10 +30,9 @@ export class Rit {
     const { stellen, groep } = this.wereld;
     // ---- het scherm in de coupé
     this.info = treinscherm(640, 224);
-    const s1 = new T.Mesh(new T.PlaneGeometry(1.0, 0.35), this.info.mat);
-    s1.position.set(COUPE.L / 2 - 1.3, 3.1, 0);
-    s1.rotation.y = -Math.PI / 2;
-    stellen.binnen.add(s1);
+    this.infoVlak = new T.Mesh(new T.PlaneGeometry(1.0, 0.35), this.info.mat);
+    this.infoVlak.rotation.y = -Math.PI / 2;
+    stellen.binnen.add(this.infoVlak);
     // ---- het sein bij het vertrek: één paal die meereist naar de volgende halte
     const lamp = kl => {
         const b = new GB().mat(0.3, 0, 2).col(kl);
@@ -54,12 +55,24 @@ export class Rit {
     this.Q = {};
     this.open = false;
   }
-  /** o: { kaart, weg, haltes, soort, zelf, minuut: vertrektijd in minuten, eind: naam op het bord } */
+  /** o: { kaart, weg, haltes, soort, zelf, minuut: vertrektijd in minuten, eind: naam op het bord, stel: { type, n }, zit: 'boven' of 'beneden' } */
   begin(o) {
     const w = this.wereld;
     w.begin(o.kaart, o.weg, o.haltes, SOORT[o.soort].naam);
     this.o = o;
-    this.loop = new Loop(w.baan, w.st, o.soort, !!o.zelf);
+    this.loop = new Loop(w.baan, w.st, o.soort, !!o.zelf, o.stel);
+    // ---- de trein zelf, waar je zit en wat je tegen kunt komen
+    const { type } = this.loop.stel,
+      B = w.stellen.bakken,
+      binnen = w.stellen.zit(type),
+      een = L => L[Math.floor(Math.random() * L.length)];
+    this.type = TYPE[type];
+    this.zitY = this.type.zit?.[o.zit] ?? this.type.zit?.boven ?? 0;
+    this.regel = [o.eind, stelnummer(type, o.minuut)];
+    this.infoVlak.position.set(binnen.userData.L / 2 - 1.3, 3.1, 0);
+    binnen.add(this.infoVlak);
+    this.kanTegen = [een(typesVan('sprinter')), een(typesVan('intercity'))];
+    for (const t of [type, ...this.kanTegen]) B.klaarzetten(t);
     this.minuut = o.minuut;
     this.zicht = o.zelf ? 'voorin' : 'raam';
     this.open = true;
@@ -132,32 +145,39 @@ export class Rit {
   teken(cam, dt) {
     const { wereld: w, loop: L } = this,
       st = w.stellen,
-      soort = this.o.soort,
+      { type, n } = L.stel,
       plek = (s, u) => w.plek(s, u),
       in_ = this.zicht === 'raam' ? 1 : this.zicht === 'voorin' ? 0 : -1;
-    st.begin();
-    const bak = st.zet(soort, L.s, 1, plek, in_, L.deuren * this.kant());
-    if (this.tegen) st.zet(this.tegen.soort, this.tegen.s, -1, (s, u) => w.plek(s, u, this.tegen.v0));
+    st.begin(cam.position);
+    const bak = st.zet(type, n, L.s, 1, plek, {
+        sla: in_,
+        open: L.deuren * this.kant(),
+        regel: regelVan(...this.regel),
+      }),
+      q = this.tegen;
+    if (q) st.zet(q.type, q.n, q.s, -1, (s, u) => w.plek(s, u, q.v0), { regel: q.regel });
     st.klaar();
     st.binnen.visible = in_ === 1;
     st.cabine.visible = in_ === 0;
     if (bak) {
-      st.leg(in_ ? st.binnen : st.cabine, bak);
-      const ex = in_ ? COUPE.oog[0] : CABINE.oog[0] - 10.5 + SOORT[soort].bak / 2,
-        ey = in_ ? COUPE.oog[1] : CABINE.oog[1],
+      /* de cabine is gemaakt voor een bak van 21 meter, en de coupé voor een gewone vloer: ze schuiven mee met het type */
+      const model = in_ ? st.binnen : st.cabine,
+        dx = in_ ? 0 : bak.L / 2 - 10.5 - this.type.diep,
+        dy = in_ ? this.zitY : this.type.hoog,
+        ex = in_ ? COUPE.oog[0] + model.userData.dx : CABINE.oog[0] + dx,
+        ey = (in_ ? COUPE.oog[1] : CABINE.oog[1]) + dy,
         ez = in_ ? COUPE.oog[2] : CABINE.oog[2],
         c = Math.cos(bak.h),
         s = Math.sin(bak.h);
-      if (!in_) {
-        /* de cabine is gemaakt voor een bak van 21 meter; bij een langere schuift hij mee naar voren */ const d = SOORT[soort].bak / 2 - 10.5; // prettier-ignore
-        st.cabine.position.x += c * d;
-        st.cabine.position.z -= s * d;
-      }
+      st.leg(model, bak);
+      model.position.x += c * dx;
+      model.position.y += dy + Math.sin(bak.hel) * dx;
+      model.position.z -= s * dx;
       if (this.h0 != null) pl.yaw += hoek(bak.h - this.h0);
       this.h0 = bak.h;
       cam.position.set(bak.x + c * ex + s * ez, bak.y + ey + Math.sin(bak.hel) * ex, bak.z - s * ex + c * ez);
       cam.rotation.set(pl.pitch, pl.yaw, 0, 'YXZ');
-      w.dak = [bak.x, bak.z, bak.h, SOORT[soort].bak / 2, 1.5, bak.y + 3.9];
+      w.dak = [bak.x, bak.z, bak.h, bak.L / 2, 1.5, bak.y + 3.9 + Math.max(0, dy)];
     } else {
       const m = w.plek(L.s - 9, this.P),
         cp = Math.cos(pl.pitch),
@@ -203,20 +223,24 @@ export class Rit {
         v0 = spoor(s);
       this.tegenT = 6;
       if (v0 == null || s > w.baan.L - 100) return;
-      const n = Math.random(),
-        soort = n < 0.45 ? 'sprinter' : n < 0.85 ? 'intercity' : 'goederen';
+      const r = Math.random(),
+        type = r < 0.45 ? this.kanTegen[0] : r < 0.85 ? this.kanTegen[1] : 'goederen',
+        N = TYPE[type].n,
+        n = N[Math.floor(Math.random() * N.length)];
       this.tegen = {
-        soort,
+        type,
+        n,
         s,
         v0,
-        v: Math.min(SOORT[soort].top / 3.6, w.baan.mag(s)) * 0.85,
-        lang: SOORT[soort].bak * SOORT[soort].n,
+        v: Math.min(TYPE[type].top / 3.6, w.baan.mag(s)) * 0.85,
+        lang: lengte(type, n),
+        regel: type === 'goederen' ? 0 : regelVan(w.st[0].naam, stelnummer(type, s)),
       };
       return;
     }
     const q = this.tegen;
     q.s -= q.v * dt;
-    q.v += clamp(Math.min(SOORT[q.soort].top / 3.6, w.baan.mag(q.s)) * 0.85 - q.v, -0.7 * dt, 0.3 * dt);
+    q.v += clamp(Math.min(TYPE[q.type].top / 3.6, w.baan.mag(q.s)) * 0.85 - q.v, -0.7 * dt, 0.3 * dt);
     const v0 = spoor(q.s);
     if (v0 != null) q.v0 = v0;
     const langs = q.s < L.s + 8 && q.s + q.lang > L.s - L.lang;
@@ -233,7 +257,7 @@ export class Rit {
     this.belT -= dt;
     if (this.belT > 0) return;
     this.belT = 0.55;
-    const s = this.loop.s - (this.zicht === 'raam' ? SOORT[this.o.soort].bak * 1.5 : 10);
+    const s = this.loop.s - (this.zicht === 'raam' ? this.type.kop + this.type.mid / 2 : 10);
     for (const o of this.wereld.baan.overwegen)
       if (Math.abs(o - s) < 90) {
         sfx.overweg?.((1 - Math.abs(o - s) / 90) * (this.zicht === 'buiten' ? 1 : 0.5));
@@ -268,17 +292,17 @@ export class Rit {
     if (this.zicht === 'raam' && (this.schermT -= dt) < 0) {
       this.schermT = 0.5;
       const v = this.info;
-      v.vlak(0, 0, 640, 224, '#0c2f34');
-      v.vlak(0, 0, 640, 52, '#efe6cf');
-      v.tekst(`${this.o.lijn || SOORT[this.o.soort].naam} naar ${this.o.eind}`, 18, 37, 28, '#0c2f34', 480);
-      v.tekst(klok(this.nu), 622, 37, 30, '#0c2f34', 120, 'right', true);
+      v.vlak(0, 0, 640, 224, '#0a2a63');
+      v.vlak(0, 0, 640, 52, '#f4f6f8');
+      v.tekst(`${this.o.lijn || SOORT[this.o.soort].naam} naar ${this.o.eind}`, 18, 37, 28, '#0a2a63', 480);
+      v.tekst(klok(this.nu), 622, 37, 30, '#0a2a63', 120, 'right', true);
       const eerst = Math.max(0, L.bij >= 0 ? L.bij : L.volg);
       L.haltes.slice(eerst, eerst + 4).forEach((q, i) => {
         const y = 92 + i * 38;
-        v.tekst(klok(this.minuut + q.aan / 60), 18, y, i ? 24 : 29, i ? '#abbdc8' : '#fbf6e6', 110, 'left', true);
-        v.tekst(q.naam, 130, y, i ? 24 : 29, i ? '#abbdc8' : '#fbf6e6', 370);
+        v.tekst(klok(this.minuut + q.aan / 60), 18, y, i ? 24 : 29, i ? '#b9c9e4' : '#ffffff', 110, 'left', true);
+        v.tekst(q.naam, 130, y, i ? 24 : 29, i ? '#b9c9e4' : '#ffffff', 370);
       });
-      v.tekst(`${Math.round(L.v * 3.6)} km/u`, 622, 210, 24, '#abbdc8', 140, 'right', true);
+      v.tekst(`${Math.round(L.v * 3.6)} km/u`, 622, 210, 24, '#b9c9e4', 140, 'right', true);
       v.map.needsUpdate = true;
     }
     if (this.zicht !== 'voorin') return;

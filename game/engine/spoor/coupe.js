@@ -4,8 +4,8 @@ import * as T from 'three';
 import { GB } from '../bouw/geo.js';
 import { binnenStof } from './cabine.js';
 
-/** lengte, vloerhoogte, onder- en bovenkant van de ramen, afstand tussen de raamstijlen, halve breedte; oog: waar je zit */
-export const COUPE = { L: 21, vloer: 1.18, raam: [1.9, 3.0], stap: 2.1, half: 1.36, oog: [-1.22, 2.42, 0.66] };
+/** vloerhoogte, onder- en bovenkant van de ramen, afstand tussen de raamstijlen, halve breedte; oog: waar je zit */
+export const COUPE = { vloer: 1.18, raam: [1.9, 3.0], stap: 2.1, half: 1.36, oog: [-1.22, 2.42, 0.66] };
 const WAND = [0.55, 0.55, 0.52],
   LIJST = [0.05, 0.055, 0.06],
   HOUT = [0.3, 0.185, 0.095],
@@ -35,11 +35,13 @@ function bank(b, x, z, k, f) {
   b.col(GEEL).mat(0.35);
   b.at(x - k * 0.385, f + 1.31, g + Math.sign(z) * 0.06).rbox(0.04, 0.05, 0.13, 0.018, 2);
 }
-export function maakCoupe() {
+/** n: hoeveel ramen lang. In userData staan de lengte L en dx: zoveel verder naar voren dan bij tien ramen staat jouw bank */
+export function maakCoupe(n = 10) {
   const b = new GB(),
-    { L, vloer: f, raam, stap, half: w } = COUPE,
+    { vloer: f, raam, stap, half: w } = COUPE,
     [r0, r1] = raam,
-    n = Math.round(L / stap);
+    L = n * stap,
+    dx = -L / 2 + (2 * Math.floor((n - 1) / 4) + 0.5) * stap + 1.05;
   // ---- vloer met een loper, plafond en de lange lijnen
   b.col([0.075, 0.08, 0.085]).mat(0.9);
   b.at(0, f - 0.04, 0).box(L, 0.08, w * 2);
@@ -113,13 +115,13 @@ export function maakCoupe() {
   /* een krant en een beker op jouw tafeltje */ const y = f + 0.716,
     z = w - 0.33;
   b.col([0.72, 0.71, 0.67]).mat(0.95);
-  b.at(0.14, y + 0.004, z + 0.02, 0, 0.35).box(0.2, 0.008, 0.28);
+  b.at(dx + 0.14, y + 0.004, z + 0.02, 0, 0.35).box(0.2, 0.008, 0.28);
   b.col([0.16, 0.16, 0.16]);
-  b.at(0.09, y + 0.0085, z + 0.0, 0, 0.35).box(0.03, 0.001, 0.22);
+  b.at(dx + 0.09, y + 0.0085, z + 0.0, 0, 0.35).box(0.03, 0.001, 0.22);
   b.col([0.75, 0.74, 0.7]).mat(0.6);
-  b.at(-0.16, y + 0.05, z + 0.12).cyl(0.036, 0.028, 0.1, 18);
+  b.at(dx - 0.16, y + 0.05, z + 0.12).cyl(0.036, 0.028, 0.1, 18);
   b.col([0.2, 0.11, 0.05]);
-  b.at(-0.16, y + 0.102, z + 0.12).cyl(0.038, 0.038, 0.012, 18);
+  b.at(dx - 0.16, y + 0.102, z + 0.12).cyl(0.038, 0.038, 0.012, 18);
   // ---- kopwanden met een glazen deur
   for (const s of [1, -1]) {
     const x = (s * L) / 2;
@@ -138,5 +140,6 @@ export function maakCoupe() {
   const m = new T.Mesh(b.build(), binnenStof());
   m.castShadow = false;
   m.receiveShadow = true;
+  Object.assign(m.userData, { L, dx });
   return m;
 }

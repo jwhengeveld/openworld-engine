@@ -1,6 +1,8 @@
 // Waar je met de trein heen kunt: de lijst met bestemmingen vanaf een station, het kaartje met de route en de rit die erbij hoort.
 import { STAD } from '../../engine/kern/stad.js';
 import { laadSpoorkaart } from '../../engine/spoor/kaart.js';
+import { stelVan } from '../../engine/spoor/rooster.js';
+import { TYPE, typesVan } from '../../engine/spoor/soorten.js';
 
 export let kaart = null;
 export const laadKaart = () => laadSpoorkaart().then(k => (kaart = k));
@@ -47,9 +49,11 @@ export function ritVan(van, naar, soort, m) {
     r = n ? { ...n, vanaf: n.i } : g;
   const haltes = r.d.h.slice(r.vanaf, r.j + 1),
     weg = kaart.overHaltes(haltes);
-  return weg && { kaart, weg, haltes, soort: r.d.soort, lijn: SOORTNAAM[r.d.soort], eind: kaart.stations[r.d.h.at(-1)].n, min: r.min, dienst: r.d, vanaf: r.vanaf }; // prettier-ignore
+  return weg && { kaart, weg, haltes, soort: r.d.soort, lijn: SOORTNAAM[r.d.soort], eind: kaart.stations[r.d.h.at(-1)].n, min: r.min, stel: stelVan(kaart, r.d), dienst: r.d, vanaf: r.vanaf }; // prettier-ignore
 }
-const SOORTNAAM = { sprinter: 'Stoptrein', intercity: 'Intercity' };
+const SOORTNAAM = { sprinter: 'Sprinter', intercity: 'Intercity' };
+/** treintypes voor deze rit: wat er volgens de dienstregeling rijdt voorop, dan de andere die erbij passen */
+export const treintypes = r => (r ? [...new Set([r.stel.type, ...typesVan(TYPE[r.stel.type].soort)])] : []);
 /** vertrektijd: de eerste trein van deze dienst na minuut m */
 export function vertrek(rit, m) {
   const i = rit.vanaf;

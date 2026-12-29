@@ -1,5 +1,6 @@
 // Welke trein van het vertrekbord rijdt op welk spoor? Zo komt er in de stad een trein aan op de tijd die op het bord staat, en rijdt hij de goede kant op.
 // Zonder beeld, dus los te proeven. Coördinaten: x naar het oosten en y naar het noorden, in meters op de landkaart.
+import { stelVoor } from './soorten.js';
 
 /** de richting (eenheidsvector) waarin een trein het station uit rijdt, gemeten na een paar honderd meter */
 export function uitrichting(kaart, stuk) {
@@ -48,6 +49,9 @@ export function treinenLangs(kaart, i) {
   }
   return uit.sort((p, q) => p.m - q.m);
 }
+/** welk type trein rijdt deze dienst, en hoe lang is hij? */
+export const stelVan = (kaart, d) =>
+  (d.stel ||= stelVoor(d.soort, d.lijn, d.h.map(i => kaart.stations[i].n), d.van.length)); // prettier-ignore
 /** stations: [{ i }]; sporen: `treinen` uit world.json ({ r: x, y, hoogte…, p: perrons [naam, van, tot, …] }); rd: het midden van de stad.
  *  Geeft een Map van spoornummer naar zijn treinen (ov/trein.js: zetRooster), of null als er niets rijdt */
 export function roosterVan(kaart, stations, sporen, rd) {
@@ -96,7 +100,7 @@ export function roosterVan(kaart, stations, sporen, rd) {
       /* wie niet stopt neemt het liefst een spoor zonder perron */ if (q.door && K.some(o => o.j < 0)) K = K.filter(o => o.j < 0); // prettier-ignore
       if (!K.length) continue;
       const o = K[[...q.d.lijn].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % K.length];
-      uit.get(o.ti).push({ m: q.m, ic: q.d.soort === 'intercity', door: q.door, j: Math.max(0, o.j), s: o.s });
+      uit.get(o.ti).push({ m: q.m, ic: q.d.soort === 'intercity', stel: stelVan(kaart, q.d), naar: kaart.stations[q.d.h.at(-1)].n, door: q.door, j: Math.max(0, o.j), s: o.s }); // prettier-ignore
     }
   }
   return [...uit.values()].some(L => L.length) ? uit : null;

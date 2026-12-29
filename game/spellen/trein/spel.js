@@ -6,9 +6,9 @@ import { ui } from '../../engine/kern/melding.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { c3, setView } from '../../engine/beeld/view.js';
 import { Rit, klok, zichtNaam, ZICHT } from '../../engine/spoor/rit.js';
-import { SOORT } from '../../engine/spoor/soorten.js';
+import { SOORT, TYPE } from '../../engine/spoor/soorten.js';
 import { toonUitslag, sluitUitslag } from '../uitslag.js';
-import { kaart, laadKaart, hier, beginpunten, bestemmingen, ritVan, vertrek } from './reizen.js';
+import { kaart, laadKaart, hier, beginpunten, bestemmingen, ritVan, treintypes, vertrek } from './reizen.js';
 import { tekenNet } from './netkaart.js';
 import '../../engine/spoor/stad.js';
 import { aangekomen, gaNaar, kanNaar, vooruit } from './overstap.js';
@@ -153,7 +153,9 @@ function begin(w) {
     sleutel: `${kaart.stations[w.van].c}-${kaart.stations[w.naar].c}`,
   };
   setView('3d', true); /* eerst, want dit zet ook de blik */
-  rit.begin({ ...r, zelf: nu.zelf, minuut: m, eind: nu.naarNaam });
+  /* een ander type dan op deze lijn rijdt: dan de korte uitvoering */ const stel =
+    TYPE[w.type] && w.type !== r.stel.type ? { type: w.type, n: TYPE[w.type].n[0] } : r.stel;
+  rit.begin({ ...r, stel, zit: w.zit, zelf: nu.zelf, minuut: m, eind: nu.naarNaam });
   klaarT = 0;
   const L = rit.loop;
   ui.toast(
@@ -259,6 +261,24 @@ export default {
           t: SOORT[s].naam,
           sub: s === 'sprinter' ? 'stopt overal' : 'slaat kleine stations over',
         })),
+    },
+    {
+      sleutel: 'type',
+      naam: 'Welke trein',
+      onthoud: false,
+      toon: w => !!weg(w),
+      opties: w =>
+        treintypes(weg(w)).map((t, i) => ({ w: t, t: TYPE[t].naam, sub: i ? TYPE[t].sub : 'rijdt op deze lijn' })),
+    },
+    {
+      sleutel: 'zit',
+      naam: 'Zitten',
+      onthoud: false,
+      toon: w => w.rol === 'reiziger' && !!TYPE[w.type]?.zit,
+      opties: [
+        { w: 'boven', t: 'Boven' },
+        { w: 'beneden', t: 'Beneden' },
+      ],
     },
   ],
   record(w) {

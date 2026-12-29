@@ -209,7 +209,7 @@ function zuil(b, S, x, z, fx, fz) {
     A = (lx, ly, lz) => b.at(x + fx * lx - fz * lz, y + ly, z + fz * lx + fx * lz, 0, h, 0);
   b.col(STAAL).mat(0.4, 0.4);
   for (const e of [-1.5, 1.5]) A(e, 2.35, 0).box(0.16, 4.7, 0.16);
-  b.col([0.05, 0.23, 0.25]).mat(0.5);
+  b.col([0.01, 0.04, 0.15]).mat(0.5);
   A(0, 4.25, 0).box(3.9, 0.86, 0.16);
   b.col([0.04, 0.05, 0.055]);
   A(0, 2.55, 0).box(2.75, 1.5, 0.12);
@@ -259,9 +259,9 @@ function nummers(scene) {
           x = (i % 8) * 128,
           y = (i >> 3) * 64;
         vak.set(nr, [x, y]);
-        v.vlak(x, y, 128, 64, '#0d3b40');
+        v.vlak(x, y, 128, 64, '#0a2a63');
         v.tekst('spoor', x + 10, y + 26, 17, '#c9d9d6', 60);
-        v.tekst(nr, x + 116, y + 50, 50, '#fbf6e6', 60, 'right');
+        v.tekst(nr, x + 116, y + 50, 50, '#ffffff', 60, 'right');
       }
       const [x, y] = vak.get(nr),
         n = P.u.length;
@@ -299,17 +299,17 @@ function wijzers(S, scene) {
 function teken(S) {
   const v = S.vel,
     m = G.hour * 60;
-  v.vlak(0, 0, 768, 420, '#0c2f34');
-  v.vlak(0, 0, 768, 74, '#efe6cf');
-  v.tekst('Vertrek', 24, 52, 40, '#0c2f34', 300);
-  v.tekst(klok(m), 744, 52, 42, '#0c2f34', 200, 'right', true);
+  v.vlak(0, 0, 768, 420, '#0a2a63');
+  v.vlak(0, 0, 768, 74, '#f4f6f8');
+  v.tekst('Vertrek', 24, 52, 40, '#0a2a63', 300);
+  v.tekst(klok(m), 744, 52, 42, '#0a2a63', 200, 'right', true);
   const L = kaart.vertrekken(S.i, m, 7);
-  if (!L.length) v.tekst('Voorlopig rijdt hier geen trein', 24, 130, 34, '#fbf6e6', 720);
+  if (!L.length) v.tekst('Voorlopig rijdt hier geen trein', 24, 130, 34, '#ffffff', 720);
   L.forEach((q, i) => {
     const y = 122 + i * 44;
-    v.tekst(klok(q.m), 24, y, 32, '#fbf6e6', 110, 'left', true);
-    v.tekst(kaart.stations[q.naar].n, 160, y, 32, '#fbf6e6', 380);
-    v.tekst(q.d.soort === 'intercity' ? 'Intercity' : 'Stoptrein', 744, y, 26, '#abbdc8', 170, 'right');
+    v.tekst(klok(q.m), 24, y, 32, '#ffffff', 110, 'left', true);
+    v.tekst(kaart.stations[q.naar].n, 160, y, 32, '#ffffff', 380);
+    v.tekst(q.d.soort === 'intercity' ? 'Intercity' : 'Sprinter', 744, y, 26, '#b9c9e4', 170, 'right');
   });
   v.map.needsUpdate = true;
 }
@@ -317,10 +317,10 @@ function naambord(namen) {
   const n = namen.length,
     v = tekenvel(1024, 200 * n);
   namen.forEach((t, i) => {
-    v.vlak(0, i * 200, 1024, 200, '#0d3b40');
+    v.vlak(0, i * 200, 1024, 200, '#0a2a63');
     v.c.textBaseline = 'middle';
     v.tekst('Station', 512, i * 200 + 48, 48, '#c9d9d6', 900, 'center');
-    v.tekst(t, 512, i * 200 + 128, 96, '#fbf6e6', 960, 'center');
+    v.tekst(t, 512, i * 200 + 128, 96, '#ffffff', 960, 'center');
     v.c.textBaseline = 'alphabetic';
   });
   return v;
@@ -504,6 +504,6 @@ haak('ding', q => {
   if (!stations.length || q.mode !== 'walk' || !G.treinReis) return null;
   const o = perronBij(q);
   if (!o) return null;
-  const er = treinen.some(t => t.i === o.p.ti && Math.abs(t.v) < 0.2 && t.s > o.s - 4 && t.s - t.n * 22 < o.s + 4);
+  const er = treinen.some(t => t.i === o.p.ti && Math.abs(t.v) < 0.2 && t.s > o.s - 4 && t.s - t.lang < o.s + 4);
   return { t: 'ding', o: { go: () => G.treinReis(o.S.i) }, txt: er ? 'Instappen' : `Met de trein vanaf ${o.S.n}` };
 });

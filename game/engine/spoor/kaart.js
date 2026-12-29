@@ -17,8 +17,8 @@ const gewoon = s =>
     .toLowerCase()
     .normalize('NFD')
     .replace(/[^a-z0-9]/g, '');
-/** 'S81' is een stoptrein, 'IC25' een intercity */
-const soortVan = lijn => (/^(IC|EC|ICE|EUR|NJ|ES|RE)/i.test(lijn) ? 'intercity' : 'sprinter');
+/** 'S81' is een sprinter, 'IC25' een intercity */
+const soortVan = lijn => (/^(IC|Intercity|EC|EUR|NJ|Nightjet|ES|RE)/i.test(lijn) ? 'intercity' : 'sprinter');
 
 export class Spoorkaart {
   constructor(j) {

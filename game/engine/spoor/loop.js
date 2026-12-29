@@ -1,6 +1,6 @@
 // Een rit rekenen: waar de trein is, hoe hard hij rijdt, waar hij stopt en of hij op tijd is. Zonder beeld, dus los te proeven.
 import { Dienst } from '../ov/rijmodel.js';
-import { SOORT } from './soorten.js';
+import { TYPE, typesVan, lengte } from './soorten.js';
 
 /** gewoon remmen voor een station, en hoe hard een machinist hoogstens kan */
 const REM = 0.55,
@@ -10,13 +10,16 @@ const REM = 0.55,
 const klem = (x, a, b) => Math.max(a, Math.min(b, x));
 
 export class Loop {
-  /** baan: Baan; stations: de lijst uit strook.js (s, half, naam) in de volgorde van baan.stations; zelf: de speler rijdt */
-  constructor(baan, stations, soort, zelf = false) {
+  /** baan: Baan; stations: de lijst uit strook.js (s, half, naam) in de volgorde van baan.stations; zelf: de speler rijdt; stel: { type, n } uit soorten.js */
+  constructor(baan, stations, soort, zelf = false, stel = null) {
+    const type = stel?.type || typesVan(soort)[0],
+      n = stel?.n || TYPE[type].n[0];
     this.baan = baan;
-    this.soort = SOORT[soort];
+    this.stel = { type, n };
+    this.soort = TYPE[type];
     this.naam = soort;
     this.zelf = zelf;
-    this.lang = this.soort.bak * this.soort.n;
+    this.lang = lengte(type, n);
     /** waar de kop moet staan: het midden van de trein bij het midden van het perron, bij een kopstation voor het stootblok */
     this.haltes = [];
     baan.stations.forEach((q, i) => {
