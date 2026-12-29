@@ -5,9 +5,11 @@ De engine (`game/engine/`) is gedeeld. Elk spel staat in `game/spellen/<id>/` en
 | Map | Spel | Eigen bestanden |
 |---|---|---|
 | `vrij/` | Rondlopen | `sterren.js` |
+| `buiten/` | Buitenspelen | `veld.js`, `kind.js`, `tikkertje.js`, `verstoppertje.js`, `vlaggenroof.js`, `teksten.js` |
+| `rijles/` | Rijles | `rijles.js`, `route.js`, `beeld.js`, `scherm.js`, `teksten.js` |
 | `race/` | Straatrace | `race.js`, `racelijn.js`, `rakelings.js` |
 | `kart/` | Karten | `kart.js`, `kartbaan.js`, `kartrijden.js`, `kartmodel.js`, `karthud.js` |
-| `split/` | Samen op één scherm | `splitscreen.js` |
+| `split/` | Samen op één scherm (niet op een telefoon) | `splitscreen.js` |
 | `ov/` | Tram en bus | `ovsim.js` (voertuigen en cabines: `engine/ov/`) |
 | `politie/` | Politie | `politiedienst.js` |
 | `brandweer/` | Brandweer | `brandweer.js` |
@@ -19,7 +21,15 @@ De engine (`game/engine/`) is gedeeld. Elk spel staat in `game/spellen/<id>/` en
 | `zombie/` | Zombies | `zombies.js` |
 | `gta/` | Geheime modus | wapens en gezocht-systeem in `actie/` |
 
-Gedeeld tussen spellen: `deel.js` (tijd en afstand opschrijven, muzieklagen, politiekeuze), `actie/` (wapens, gevecht, politie die je zoekt), `uitslag.js`, `ui.js`, `game.js`, `klus.js`, `missies.js`, `stadextra.js`.
+Gedeeld tussen spellen: `deel.js` (tijd en afstand opschrijven, muzieklagen, politiekeuze), `actie/` (wapens, gevecht, politie die je zoekt), `uitslag.js`, `ui.js`, `game.js`, `klus.js`, `missies.js`, `stadextra.js`, `wijken.js` (verkeer dat voor een sirene opzij gaat), `meldingen.css` (vaste plek per soort melding).
+
+| Map | Wat |
+|---|---|
+| `start/` | het startscherm vóór elk spel (`start.js`, `start.css`) |
+| `kaart/` | de grote kaart, route en reizen (toets M) |
+| `groei/` | ervaring, prestaties, dagdoelen, beloningen en het logboek |
+| `opdrachten/` | de klussen die je van mensen en via de telefoon krijgt |
+| `praat/` | vaste figuren, gesprekken en wat voorbijgangers zeggen |
 
 ## Wat `spel.js` teruggeeft
 
@@ -48,6 +58,76 @@ export default {
 ```
 
 Alles behalve `id`, `naam`, `desc` en `start` is optioneel. Een spel wisselt naar zichzelf of een ander spel met `G.switchMode(id)`; doorschakelen zonder de wereld opnieuw klaar te zetten gaat met `G.naarSpel(id, opt)`.
+
+## Het startscherm: `instellingen`
+
+Elk spel begint met hetzelfde scherm (`start/start.js`). Je schrijft het niet zelf: je geeft een lijst keuzes op, en `start(w)` krijgt wat de speler koos. Tijd en weer komen er vanzelf bij (tenzij `vasteSfeer: true`). De laatste keuze wordt per spel en per stad onthouden.
+
+```js
+instellingen: [
+  { sleutel: 'rondes', naam: 'Aantal rondes', std: 3, opties: [1, 3, 5].map(n => ({ w: n, t: `${n}` })) },
+  { sleutel: 'route', naam: 'Route', rooster: true, opties: () => ROUTES.map(r => ({ w: r.id, t: r.naam, sub: r.uitleg })) },
+],
+start(w = {}) { beginRonde(w.route, w.rondes || 3); },
+```
+
+- Een optie: `{ w: waarde, t: tekst, sub, kleur, uit: 'waarom nog niet', kaart: { lijn, punten } }`. `rooster` zet ze in twee kolommen, `sfeer: true` zet de keuze bij de tweede stap, `onthoud: false` bewaart hem niet, `toon(w)` verbergt hem.
+- Op het spel zelf: `record(w)` (regel onder het plaatje), `extra()` (knoppen onderaan, `[[tekst, functie]]`), `terug` (tekst op de annuleerknop), `laad()` (belofte; daarna tekent het scherm opnieuw), `loopt: true` (de wereld staat niet stil).
+- `start()` zonder keuze mag zelf om het scherm vragen: `G.kiesSpel('mijnspel', () => G.switchMode('vrij'))`; de tweede parameter is wat "Annuleren" doet.
+- `eigenScherm: true` is de uitweg voor een spel dat zijn keuzescherm echt zelf tekent. Geen spel gebruikt het nu; doe je dat wel, zet dan ook `G.keuzeOpen` en `G.keuzeSpelen`, die de tests gebruiken om voorbij het scherm te komen.
+- `kanNiet: () => 'uitleg'` als het spel op dit toestel niet kan (zie `split/`).
+
+## Aanraakknop, kaart en meldingen
+
+```js
+knop: () => 'Toeter',                       // zo heet de grote aanraakknop nu
+reizen: 'Tijdens de race rijd je er zelf heen.',  // op de kaart niet meteen ergens heen
+reizen: () => bezig ? 'Eerst je rit afmaken.' : '', // of alleen soms niet
+```
+
+Zonder `reizen` kan de speler vanaf de grote kaart meteen naar een plek.
+
+## Uitslag en logboek
+
+Sluit een ronde af met `toonUitslag` uit `uitslag.js`; het logboek haakt daar vanzelf op in en zet eronder wat het opleverde. Extra gegevens geef je mee in `meta`:
+
+```js
+toonUitslag({ kop: 'Gewonnen', baan: 'Tikkertje', rijen: [{ naam: 'Jij', tijd: '1:30', ik: true }], knoppen: [['Nog een keer', opnieuw]], meta: { gewonnen: true } });
+```
+
+Een klus zonder uitslagscherm meldt zich met het venster-event `ng-gedaan`; dat geeft ervaring en de voorbijgangers reageren erop:
+
+```js
+dispatchEvent(new CustomEvent('ng-gedaan', { detail: { soort: 'opdracht', id: 'ijs', punten: 40, stad: STAD.id } }));
+```
+
+## Prestaties en dagdoelen toevoegen
+
+1. Tel wat er gebeurt: `tel('mijn_ronde')` (of `zet('mijn_record', punten)`) in `groei/volg.js`, in `uitslag()` bij jouw `G.gameMode`. Wat ervaring oplevert staat per teller in `groei/groei.js`.
+2. Prestatie in `groei/prestaties.js`: `P('mijn-eerste', 'Eerste keer', 'Speel een rondje.', 'mijn_ronde', 1, 1, { spel: 'mijnspel' })` (id, naam, wat je doet, teller, doel, rang 1–3).
+3. Dagdoel in `groei/dagen.js`, in `DAG`: `['mijnspel', 'mijn_ronde', 2, 'Speel 2 rondjes']`.
+
+## Gesprekken en opdrachten toevoegen
+
+Een gesprek komt onder een figuur in `praat/gesprekken.js` (`GESPREKKEN`); een nieuwe figuur ook in `FIGUREN`, met zijn standplaats in `praat/figuren.js` (`anker`).
+
+```js
+{ id: 'v5', k: { a: ['Beet!', ['Wat is het?', 'b'], ['Succes', null]], b: ['Een laars. Weer.', ['Dag', null]] } },
+```
+
+Een opdracht is een object in een bestand in `opdrachten/` (kijk naar `rennen.js`), dat je in `SOORTEN` in `opdrachten.js` opneemt:
+
+```js
+export const rondje = {
+  id: 'rondje', titel: 'Een blokje om', waar: 'huis', wie: ['De buurman'], knop: 'Ga lopen', wat: 'Loop naar de vlag.',
+  maak(o) { return { doel: adres(o.x, o.z, 60, 120) }; },   // wat er te doen is; null = nu niet
+  begin(j) { heen(j.d.doel); },
+  stap(j) { if (dicht(j.d.doel, 6)) klaar(j, 25, 'Mooi, je bent er.'); },
+  hud: j => ({ d: 'Loop naar de vlag', dist: ver(j.d.doel) }),
+};
+```
+
+Telefoonmissies en praatjes die bij één stad horen staan in de map van die stad (`game/steden/<stad>/`), niet in de engine.
 
 ## Eigen geluid en beelden
 

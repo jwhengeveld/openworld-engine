@@ -3,6 +3,7 @@
 #sloop-plus[hidden]{display:none}
 #sloop-plus b{display:block;font-size:42px;color:#ffd21f;font-variant-numeric:tabular-nums}
 #sloop-plus span{font-size:21px}
+#sloop-plus.aftel{top:34%}#sloop-plus.aftel b{font-size:110px}
 #sloop-plus.nu{animation:sloop-plus .18s ease-out}
 @keyframes sloop-plus{from{transform:translateX(-50%) scale(1.35)}}
 body.uitslag-open #sloop-plus{display:none}

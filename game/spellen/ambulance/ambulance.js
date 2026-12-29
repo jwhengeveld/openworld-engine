@@ -1,7 +1,8 @@
 // Ambulance: de patiënt ophalen en snel maar voorzichtig naar het ziekenhuis brengen.
 // Ambulance: de patiënt ophalen en snel maar voorzichtig naar het ziekenhuis brengen. Een dienst is vijf meldingen: A1 (spoed met sirene), A2 (spoed zonder) en B (besteld vervoer).
+import { stapWijken, vergeetWijken } from '../wijken.js';
 import { STAD, ZIJ } from '../../engine/kern/stad.js';
-import * as T from 'three';
+import * as T from 'three'; import { haak } from '../../engine/kern/haken.js';
 import { G, ground, tegelOp, collide, cls, plekken, CLS } from '../../engine/kern/core.js';
 import { cars, moving, makeCar, outfit, say } from '../../engine/leven/actors.js';
 import { nearest, navigate, CARS, streetAt, startWeg } from '../../engine/wereld/net.js';
@@ -143,27 +144,9 @@ function dispatchAmbu(u = VOLGORDE[ambuState.ritten.length % DIENST]) {
 export function wisselSirene() { if (!ambuState.active) return; ambuState.sirene = !ambuState.sirene; ui.toast(ambuState.sirene ? (ambuState.melding.u === 'A1' || ambuState.phase === 'wacht' ? 'Sirene en zwaailicht aan' : 'Sirene aan. Bij deze rit is dat niet nodig') : 'Sirene uit', 'sirene' + +ambuState.sirene); }
 /** de claxontoets in de ambulance schakelt de sirene */ export const sireneToets = () => inAmbulance() ? (wisselSirene(), true) : false;
 
-/* Met sirene en zwaailicht maakt het verkeer een vrije baan: wie voor je rijdt of je tegemoet komt schuift naar de eigen wegkant en remt af, kruisend verkeer wacht.
-   Het bijschuiven gaat met dezelfde zijwaartse stand waarmee auto's om een stilstaande heen rijden; pace0 onthoudt het eigen tempo */
-const opzij = new Map(); let baanGemeld = 0, gewaarschuwd = 0;
-function vrijeBaan(dt, w) {
-  if (w) { const co = Math.cos(w.h), si = -Math.sin(w.h), v = Math.abs(w.v || 0), ver = 38 + v * 2;
-    for (const c of moving) {
-      const dx = c.x - w.x, dz = c.z - w.z, voor = dx * co + dz * si; if (voor < -3 || voor > ver || c.state !== 'ai' || !c.R || Math.abs(c.y - w.y) > 2.5) continue;
-      const zij = dz * co - dx * si, mee = Math.cos(c.h - w.h); let m = null;
-      if (mee > .6 && Math.abs(zij) < 6) m = [voor < 24 ? .12 : .4, 1]; else if (mee < -.6 && Math.abs(zij) < 9) m = [.2, 1]; else if (Math.abs(mee) <= .6 && Math.abs(zij) > 3.5 && Math.abs(zij) < 22 && Math.cos(c.h) * -dx - Math.sin(c.h) * -dz > 0) m = [0, 0];
-      if (!m) continue;
-      const o = opzij.get(c) || opzij.set(c, { pace0: c.pace }).get(c); o.t = 1.2; o.kant = m[1]; c.pace = o.pace0 * m[0];
-    } }
-  for (const [c, o] of opzij) {
-    o.t -= dt; const aan = o.t > 0, wil = aan && o.kant ? -2.3 * ZIJ : 0;
-    if (!aan) c.pace = o.pace0;
-    if (c.R) { c.uitK = wil; c.uitS = c.R.s + 8; if (c.v < 2) { const d = wil - (c.uit || 0); c.uit = (c.uit || 0) + Math.sign(d) * Math.min(Math.abs(d), dt * .9); } }
-    if (!aan && (!c.uit || o.t < -4 || c.state !== 'ai')) { c.uitK = 0; opzij.delete(c); }
-  }
-  if (!baanGemeld && opzij.size > 1 && w && Math.abs(w.v || 0) > 6) { baanGemeld = 1; ui.toast('Het verkeer maakt een vrije baan', 'baan'); }
-}
-function baanDicht() { for (const [c, o] of opzij) { c.pace = o.pace0; c.uitK = 0; } opzij.clear(); }
+/* met sirene en zwaailicht maakt het verkeer een vrije baan (../wijken.js); een keer per dienst zeggen we dat erbij */
+let baanGemeld = 0, gewaarschuwd = 0;
+function vrijeBaan(dt, w) { if (stapWijken(dt, w) > 1 && !baanGemeld && Math.abs(w.v || 0) > 6) { baanGemeld = 1; ui.toast('Het verkeer maakt een vrije baan', 'baan'); } }
 
 export function startAmbulance() {
   stopAmbulance();
@@ -184,7 +167,7 @@ export function startAmbulance() {
 
 export function stopAmbulance() {
   if (ambuState.active) { sluitUitslag(); geenDoel(); G.sireneVol = 0; }
-  baanDicht(); ambuState.active = false; patient = omstander = bed = portier = null; zusters = []; ambuState.bezig = 0;
+  vergeetWijken(); ambuState.active = false; patient = omstander = bed = portier = null; zusters = []; ambuState.bezig = 0;
   for (const o of [ambuBeacon, ambuZone, brancard, bord]) if (o) o.visible = false;
   if (ambuCar) {
     if (pl.car === ambuCar) { ambuCar.driven = false; pl.car = null; pl.mode = 'walk'; pl.show = true; }
@@ -290,7 +273,7 @@ function voelRit(dt, w) {
   else if (ambuState.sirene && ambuState.melding.u === 'B') schok(dt * 2.5, 'De patiënt schrikt van de sirene');
 }
 const HOBBEL = new Set([CLS.grass, CLS.shrub, CLS.forest, CLS.yard, CLS.sand, CLS.bank]);
-{ const voor = G.onCrash; G.onCrash = v => { voor?.(v); if (ambuState.active && ambuState.phase === 'ziekenhuis' && !ambuState.bezig && pl.car === ambuCar && v > 2) schok(Math.min(22, 3 + v * .9), 'Botsing'); }; }
+haak('botsing', v => { if (ambuState.active && ambuState.phase === 'ziekenhuis' && !ambuState.bezig && pl.car === ambuCar && v > 2) schok(Math.min(22, 3 + v * .9), 'Botsing'); });
 
 export function updateAmbulance(dt) {
   if (!ambuState.active) return;
@@ -331,5 +314,5 @@ export function ambulanceMarkers() {
   return [{ x: ambuState.tx, z: ambuState.tz, r: 9.5, c: ambuState.phase === 'ziekenhuis' ? '#22c55e' : '#10b981', s: '#fff', tx: '+' }];
 }
 
-/* patiënt, omstander en verpleegkundigen tekenen mee met de rest van de mensen */ { const voor = G.tekenHulp; G.tekenHulp = (human, zetMens) => { voor?.(human, zetMens); if (ambuState.active) tekenAmbu(human, zetMens); }; }
+/* patiënt, omstander en verpleegkundigen tekenen mee met de rest van de mensen */ haak('figuren', (human, zetMens) => { if (ambuState.active) tekenAmbu(human, zetMens); });
 export function buildAmbulance(sc) { scene = sc; bouwDingen(); }

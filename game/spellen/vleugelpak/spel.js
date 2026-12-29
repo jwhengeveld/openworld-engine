@@ -1,5 +1,5 @@
 // Vleugelpak: je springt uit een helikopter boven de stad, zweeft rakelings over daken en bomen, trekt je parachute open en landt op een doel.
-import * as T from 'three';
+import * as T from 'three'; import { haak } from '../../engine/kern/haken.js';
 import { G, ground, cls, clamp, lerp, terrain, CLS, GEB, rand } from '../../engine/kern/core.js'; import { STAD, STAD_ID, sleutel } from '../../engine/kern/stad.js';
 import { pl } from '../../engine/speler/player.js'; import { input } from '../../engine/kern/input.js'; import { sfx } from '../../engine/geluid/audio.js'; import { speel } from '../../engine/geluid/klank.js';
 import { ui } from '../../engine/kern/melding.js'; import { setWeather, setSeason } from '../../engine/beeld/sky.js'; import { zetLive } from '../../engine/kern/live.js';
@@ -33,7 +33,7 @@ function openPlekken([nx, nz]) {
   return uit.length ? uit : [[nx, nz]];
 }
 const st = { aan: false, fase: 'uit', t: 0, ft: 0, plek: PLEKKEN[0], x: 0, y: 0, z: 0, psi: 0, gam: 0, V: 0, rol: 0, stuw: 0, af: 99, stuws: 3, punten: 0, reeks: 0, weg: 0, reeksPunten: 0, trap: 0, vh: 0, vy: 0, opent: 0, beeld: 0, fp: false, landing: 0, reden: '', soort: '', stuwVast: false, nr: 0, ster: 0, grond: 0, poorten: [], poort: 0, raak: 0, bonus: 0 };
-let grp = null, heli = null, doek = null, muts = null, scherm = null, ringen = [], bogen = [], rook = null, merk = null, warm = false, oud = null, snap = true;
+let grp = null, heli = null, doek = null, muts = null, scherm = null, ringen = [], bogen = [], rook = null, merk = null, warm = false, snap = true;
 const M = new T.Matrix4(), Q = new T.Quaternion(), Q0 = new T.Quaternion(), E = new T.Euler(), P = new T.Vector3(), X = new T.Vector3(), Y = new T.Vector3(), Z = new T.Vector3(), V1 = new T.Vector3(), V2 = new T.Vector3(), off = new T.Vector3(), kijk = new T.Vector3(), H = new T.Vector3();
 const aanraak = () => document.body.classList.contains('touch'), knop = () => aanraak() ? 'Actie' : 'E';
 const getal = n => Math.round(n).toLocaleString('nl-NL'), beste = p => { try { return +localStorage.getItem(sleutel('vleugelpak-' + p.id)) || 0; } catch { return 0; } };
@@ -44,20 +44,17 @@ function bouw(scene) {
   bogen = [0, 1, 2, 3].map(() => { const m = new T.Mesh(vorm, wit); m.userData = { oranje, wit }; m.visible = false; grp.add(m); return m; });
   rook = new Linten(scene, [[1, .35, .04], [.95, .95, .95]], { n: 90, stap: .05, breedte: t => .1 + Math.sqrt(t) * .9, dekking: .5 });
   // de speler tekent met de andere mensen mee, maar hier in een eigen houding
-  const voor = G.tekenHulp; G.tekenHulp = (human, zetMens) => { voor?.(human, zetMens); if (st.aan) tekenSpeler(zetMens); };
+  haak('figuren', (human, zetMens) => { if (st.aan) tekenSpeler(zetMens); }); haak('handen', handen, true);
 }
 
 function start(plek) {
   zetLive(false); setView('3d', true); G.hour = 13.2; setWeather('helder', true); setSeason('zomer', true);
-  if (!oud) oud = { step: G.planeStep, cam: G.planeCam, rook: G.togglePlaneSmoke, handen: G.wapenHanden };
-  G.planeStep = stap; G.planeCam = camera; G.togglePlaneSmoke = actie; G.wapenHanden = handen;
   st.aan = true; grp.visible = true; let id; try { id = localStorage.getItem(sleutel('vleugelpak')); } catch {}
   sprong(plek || PLEKKEN.find(p => p.id === id) || PLEKKEN[0]);
   if (!warm && G.tekenNu) { warm = true; for (const o of [heli, doek, muts, scherm, ...ringen, ...bogen]) o.visible = true; try { warmOp(grp, G.tekenNu); } catch {} zichtbaar(); toonBogen(); }
 }
 function stop() {
   if (!st.aan) return; st.aan = false; st.fase = 'uit'; st.nr++; grp.visible = false; rook?.wis(); if (merk) merk.hidden = true; sluitUitslag(); document.getElementById('fade')?.classList.remove('on');
-  if (oud) { G.planeStep = oud.step; G.planeCam = oud.cam; G.togglePlaneSmoke = oud.rook; G.wapenHanden = oud.handen; oud = null; }
   G.vlucht = null; pl.air = 0; if (pl.mode === 'plane') { const [x, z] = vrijePlek(pl.x, pl.z); Object.assign(pl, { mode: 'walk', show: true, fp: false, nitroOn: false, x, z, y: ground(x, z, terrain(x, z) + 2.5).h, vy: 0, v: 0, vx: 0, vz: 0 }); }
 }
 /** een nieuwe sprong: de helikopter hangt klaar en de stad eronder wordt geladen */
@@ -193,7 +190,7 @@ function zetScherm() {
 function ligStand(q) { const c = Math.cos(st.gam); Y.set(Math.cos(st.psi) * c, Math.sin(st.gam), -Math.sin(st.psi) * c); Z.set(Math.sin(st.psi), 0, Math.cos(st.psi)); X.crossVectors(Y, Z).normalize(); M.makeBasis(X, Y, Z); q.setFromRotationMatrix(M); return q.premultiply(Q0.setFromAxisAngle(Y, st.rol)); }
 function staStand(q, koers) { return q.setFromAxisAngle(V2.set(0, 1, 0), koers); }
 function handen() {
-  if (!st.aan) return oud?.handen?.() || null;
+  if (!st.aan) return null;
   if (inPak()) { const f = Math.sin(st.t * 19) * .012 * (st.V / 60); return { mik: 0, pitch: 0, R: { p: [.02, 1.1 + f, .66], f: [0, -.5, 1], d: [1, 0, 0], g: .2 }, L: { p: [.02, 1.1 - f, -.66], f: [0, -.5, -1], d: [1, 0, 0], g: .2 } }; }
   if (st.fase === 'scherm') return { mik: 0, pitch: 0, R: { p: [.14, 1.62, .34], f: [0, 1, 0], d: [1, 0, 0], g: .95 }, L: { p: [.14, 1.62, -.34], f: [0, 1, 0], d: [1, 0, 0], g: .95 } };
   if (st.fase === 'deur') return { mik: 0, pitch: 0, R: { p: [.3, 1.55, .3], f: [1, .6, 0], d: [0, 1, 0], g: .9 } };
@@ -256,6 +253,7 @@ function stand() {
 
 export default {
   reizen: 'Tijdens het springen kun je niet verplaatsen.', // op de kaart niet meteen ergens heen
+  regels: { toestel: { stap, camera, actie } },
   id: 'vleugelpak', css: true, naam: 'Vleugelpak', desc: 'Spring uit een helikopter, vlieg door de poortjes, scheer over daken en bomen, open je parachute en land op een doel.',
   instellingen: [{ sleutel: 'plek', naam: 'Waar spring je?', std: () => { try { return localStorage.getItem(sleutel('vleugelpak')); } catch { return ''; } }, opties: () => PLEKKEN.map(p => ({ w: p.id, t: p.naam, kaart: { punten: p.doelen || [p.naar] } })) }],
   record: w => { const p = PLEKKEN.find(q => q.id === w.plek), n = p ? beste(p) : 0; return n ? `Record hier: ${getal(n)} punten` : ''; },

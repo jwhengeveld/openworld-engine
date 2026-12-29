@@ -1,6 +1,6 @@
 // De grote kaart: altijd met M (of een tik op het kaartje) over het spel heen. Slepen en zoomen, lagen aan en uit, zoeken,
 // een route ergens heen of er meteen heen. Speel je alleen, dan staat het spel zolang stil; met anderen erbij loopt het door.
-import { G, GEB, rand, clamp } from '../../engine/kern/core.js';
+import { haak } from '../../engine/kern/haken.js'; import { G, GEB, rand, clamp } from '../../engine/kern/core.js';
 import { STAD, sleutel } from '../../engine/kern/stad.js';
 import { input } from '../../engine/kern/input.js';
 import { rol, uitlegToets } from '../../engine/kern/toetsen.js';
@@ -200,7 +200,7 @@ function toets(ev) {
   ev.stopImmediatePropagation(); // het spel krijgt niets te horen
   if (c === 'Tab' || c === 'Space') return;
   const stap = 90 / V.k;
-  if (c === 'KeyM') { if (!ev.repeat) sluit(); } else if (c === 'ArrowLeft' || c === 'KeyA') zet(V.x - stap, V.z); else if (c === 'ArrowRight' || c === 'KeyD') zet(V.x + stap, V.z); else if (c === 'ArrowUp' || c === 'KeyW') zet(V.x, V.z - stap); else if (c === 'ArrowDown' || c === 'KeyS') zet(V.x, V.z + stap);
+  if (c === 'KeyM' || c === 'KeyB' && samen()) { if (!ev.repeat) sluit(); } else if (c === 'ArrowLeft' || c === 'KeyA') zet(V.x - stap, V.z); else if (c === 'ArrowRight' || c === 'KeyD') zet(V.x + stap, V.z); else if (c === 'ArrowUp' || c === 'KeyW') zet(V.x, V.z - stap); else if (c === 'ArrowDown' || c === 'KeyS') zet(V.x, V.z + stap);
   else if (ev.key === '+' || ev.key === '=') zoomOm(1.35); else if (ev.key === '-') zoomOm(1 / 1.35); else if (c === 'Enter' && keus && !ev.target.closest?.('button')) doeRoute(); else if (ev.key === '/') { ev.preventDefault(); zoekveld.focus(); }
 }
 addEventListener('keydown', toets, true);
@@ -225,7 +225,7 @@ export function openKaart() {
   G.menuDicht?.(); keuzes(false);
   // met anderen erbij loopt het spel door
   const mp = G.mpApi?.getInfo?.(); pauze = !(mp?.connected && mp.count > 1);
-  oud = { toetsVoor: G.toetsVoor, input: input.enabled }; const slik = k => { if (k === 'KeyM' || k === 'Escape') sluit(); return true; }; oud.slik = slik; G.toetsVoor = slik;
+  oud = { input: input.enabled }; const slik = k => { if (k === 'KeyM' || k === 'Escape' || k === 'KeyB' && samen()) sluit(); return true; }; oud.toetsenLos = haak('toets', slik, true);
   open = true; G.kaartPauze = pauze; input.enabled = false; input.keep = true; document.exitPointerLock?.();
   e.hidden = false; document.body.classList.add('kaart-open');
   zoekveld.value = ''; treffers.replaceChildren(); keus = null; kruis = false; lagenvak.hidden = false; lijst = null;
@@ -239,15 +239,18 @@ export function openKaart() {
 }
 export function sluit() {
   if (!open) return; open = false; clearInterval(klok); onthouden = V.k;
-  G.kaartPauze = false; input.enabled = oud.input; if (G.toetsVoor === oud.slik) G.toetsVoor = oud.toetsVoor; input.keep = false;
+  G.kaartPauze = false; input.enabled = oud.input; oud.toetsenLos(); input.keep = false;
   zoekveld.blur(); e.hidden = true; document.body.classList.remove('kaart-open');
 }
 /** toets M, knop 8 van een controller en de knop Kaart */
 export function wisselKaart() {
   if (open) return sluit();
-  if (G.gameMode === 'split' && (G.splitCount || 1) > 1) return; // met meer op één toetsenbord is M de driftknop van speler twee
+  if (samen() && !document.body.classList.contains('touch')) return; // met meer op één toetsenbord is M de driftknop van speler twee; daar opent B de kaart
   openKaart();
 }
+/** met meer spelers op één scherm */
+const samen = () => G.gameMode === 'split' && (G.splitCount || 1) > 1;
+addEventListener('keydown', ev => { if (ev.code !== 'KeyB' || ev.repeat || open || !samen() || ev.target.closest?.('input,select')) return; setTimeout(openKaart); /* na deze aanslag, anders sluit dezelfde B hem weer */ });
 
 export function initKaart(bron) {
   B = bron; G.kaart = { open: openKaart, sluit, wissel: wisselKaart, isOpen: kaartOpen };

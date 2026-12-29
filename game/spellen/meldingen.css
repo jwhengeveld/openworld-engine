@@ -1,0 +1,14 @@
+/* Elk soort melding een eigen vaste plek, zodat ze niet over elkaar vallen (geladen door modes.js, na de gewone regels):
+   de telefoon rechts (op een aanraakscherm midden boven), niveau en prestatie rechts onder het geld (groei/groei.css), politieradio rechts onder de sterren,
+   gezondheid linksboven onder het kaartje op aanraken. */
+#phone{left:auto;right:24px;top:112px;bottom:auto;max-height:calc(100dvh - 130px);overflow:auto;box-sizing:border-box}
+body:has(#phone:not([hidden])) :is(#help,#pursuit){visibility:hidden}
+body:has(#phone:not([hidden])) #toast{visibility:hidden}
+.touch #phone{right:auto;left:50%;margin-left:calc(-1 * min(155px,50vw - 24px));top:8px;max-height:calc(100dvh - 16px);z-index:30}
+@media(max-height:520px){#phone{top:8px;max-height:calc(100dvh - 16px);border-width:3px;padding:10px 12px}#phone p{margin:4px 0 8px;font-size:13px}#phone .ph-h b{font-size:17px}#phone .ph-opts{gap:5px}#phone .ph-opts button{padding:6px 10px 4px}}
+body:has(#weapon-hud:not([hidden])) #radio{bottom:auto;top:200px}
+@media(min-height:521px){body.touch[data-mode] #hp-bar{left:16px;right:auto;top:200px;bottom:auto;margin:0;width:170px}}
+/* tijdens een race geen praatjes van voorbijgangers: de drift en de stand staan daar */
+body[data-hud=race] #bubbles{visibility:hidden}
+/* op een telefoon past de oproep niet naast de knoppen: die wachten tot je gekozen hebt */
+@media(max-height:520px){body.touch:has(#phone:not([hidden])) :is(#t-pad,#touch){visibility:hidden}}

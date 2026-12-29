@@ -6,6 +6,7 @@ const hex = c => '#' + c.map(v => Math.round(Math.pow(v, 1 / 2.2) * 255).toStrin
 
 export default {
   reizen: 'Tijdens het slopen rijd je er zelf heen.', // op de kaart niet meteen ergens heen
+  regels: { autoVast: true, nitroTempo: 1 },
   id: 'sloop', naam: 'Slopen', desc: 'Ram in twee minuten de tegenstanders in de prak en rijd alles omver. Hoe sneller achter elkaar, hoe meer punten.', css: true,
   bouw: buildSloop,
   instellingen: [
@@ -17,7 +18,7 @@ export default {
   stap: dt => updateSloopDerby(dt),
   stand() {
     const d = sloopDerby, uit = d.timeLeft <= 0, vast = d.active && pl.muur > 1.5;
-    return { groot: d.score, eenheid: 'punten', t: uit ? 'Tijd is om' : !d.loopt ? 'Geef gas' : d.combo > 1 ? `${d.combo} keer zoveel` : sloopRank(d.score), s: sloopTip(),
+    return { groot: d.score, eenheid: 'punten', t: uit ? 'Tijd is om' : d.aftel > 0 ? 'Klaar voor de start' : d.combo > 1 ? `${d.combo} keer zoveel` : sloopRank(d.score), s: sloopTip(),
       balk: d.active && d.combo > 1 ? { naam: 'Reeks', p: d.comboT / 4.5 } : null, toets: uit ? ['I', 'Nog een keer'] : vast ? ['K', 'Zet de auto recht'] : null, rechts: { groot: klok(Math.ceil(d.timeLeft)), s: d.best ? `Record ${d.best}` : '' } };
   },
   markers: sloopPunten,

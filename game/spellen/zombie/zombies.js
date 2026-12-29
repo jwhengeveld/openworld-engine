@@ -1,6 +1,6 @@
 // Zombie-overleven: mistige nacht, golven zombies met het gewone mensmodel (slepend, rennend of reusachtig), zaklamp, voorraadkisten.
 import { spotLamp } from '../../engine/beeld/licht.js';
-import * as T from 'three';
+import * as T from 'three'; import { haak } from '../../engine/kern/haken.js';
 import { G, ground, rayWalls, collide, clamp, lerp, angDiff } from '../../engine/kern/core.js';
 import { pl, enterCar } from '../../engine/speler/player.js';
 import { cars, makeCar } from '../../engine/leven/actors.js';
@@ -45,7 +45,7 @@ export function buildZombies(sc) {
   dingen = { kist: new Veel(kist(), pm, 4), verband: new Veel(verband(), pm, 10), lading: new Veel(lading(), pm, 3) };
   scene.add(ogen, ...Object.values(dingen));
   setZombieHitHandlers(hitZombiesRay, hitZombiesBlast);
-  G.tekenZombies = tekenZombies;
+  haak('figuren', () => tekenZombies());
   maakBogen(); maakPaneel();
 }
 const golfTal = w => 7 + w * 4, PAUZE = 18;

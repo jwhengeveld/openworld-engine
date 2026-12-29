@@ -2,11 +2,14 @@
 // hier wordt daar een scherm van gemaakt, de laatste keuze per spel en per stad onthouden en teruggegeven aan start() van het spel.
 //
 // instelling: { sleutel, naam, opties, std?, toon?(waarden), sfeer?, onthoud? }
-//   opties  lijst of functie(waarden) van { w: waarde, t: tekst, kleur?: '#rrggbb', uit?: waarom nog niet, kaart?: { lijn, punten } }
+//   opties  lijst of functie(waarden) van { w: waarde, t: tekst, sub?: tweede regel, kleur?: '#rrggbb', uit?: waarom nog niet, kaart?: { lijn, punten } }
+//   rooster zet de keuzes in twee kolommen onder elkaar (lijnen, lessen)
 //   std     waarde of functie: wat het spel zonder keuze ook zou doen. Zonder std de eerste mogelijkheid
 //   sfeer   hoort bij de tweede stap (tijd, weer, wie je bent); onthoud: false wordt niet bewaard
 // Een waarde '' betekent "laat zoals het spel het doet" en komt niet bij start() aan.
-import { G } from '../../engine/kern/core.js'; import { STAD_ID, sleutel } from '../../engine/kern/stad.js'; import { input } from '../../engine/kern/input.js'; import { sfx } from '../../engine/geluid/audio.js';
+// Op het spel zelf, allemaal optioneel: laad() (belofte; daarna tekent het scherm opnieuw), record(waarden) (regel onder het plaatje),
+// extra() (knoppen [[tekst, functie]] onderaan), terug (tekst op de annuleerknop), loopt (de wereld staat niet stil achter het scherm)
+import { haak } from '../../engine/kern/haken.js'; import { G } from '../../engine/kern/core.js'; import { STAD_ID, sleutel } from '../../engine/kern/stad.js'; import { input } from '../../engine/kern/input.js'; import { sfx } from '../../engine/geluid/audio.js';
 import { tekenKaartje } from '../ui.js';
 
 // ---- keuzes die meer spellen delen
@@ -28,9 +31,12 @@ function vul(items, keus) { const w = {}; for (const q of items) { if (q.toon &&
 const schoon = w => Object.fromEntries(Object.entries(w).filter(([, v]) => v !== ''));
 
 export const startOpen = () => !!open;
+/* voor de tests (NG.G.keuzeOpen() en NG.G.keuzeSpelen()): staat er een begin- of keuzescherm open, en begin met wat er gekozen staat */
+G.keuzeOpen = () => !!open;
+G.keuzeSpelen = () => { open?.speel(); };
 export function sluitStart() {
   if (!open) return; const o = open; open = null;
-  clearInterval(o.pad); if (G.toetsVoor === o.slik) G.toetsVoor = o.toetsVoor; input.enabled = o.input; G.startOpen = false;
+  clearInterval(o.pad); o.toetsenLos(); input.enabled = o.input; G.startOpen = false;
   o.e.close(); o.e.remove();
 }
 
@@ -40,13 +46,13 @@ export function toonStart(spel, { spelen, annuleer } = {}) {
   const items = [...(spel.instellingen || []), ...(spel.vasteSfeer ? [] : [UUR, WEER])], oud = lees(spel.id), w = vul(items, oud);
   // hooguit twee stappen: eerst het spel zelf, dan de sfeer. Is het samen weinig, dan alles op één scherm
   let paginas = [['Zo speel je', items.filter(q => !q.sfeer)], ['Tijd en weer', items.filter(q => q.sfeer)]].filter(p => p[1].length);
-  if (items.length <= 3) paginas = items.length ? [[paginas.length > 1 ? 'Zo speel je' : paginas[0][0], items]] : [];
+  if (items.length <= 3 && !items.some(q => q.rooster)) paginas = items.length ? [[paginas.length > 1 ? 'Zo speel je' : paginas[0][0], items]] : [];
   let nr = 0;
   const e = el('dialog'); e.id = 'startkeuze'; e.setAttribute('aria-label', `${spel.naam}: zo wil ik spelen`);
   const beeld = el('div', undefined, 'sk-beeld'), doek = el('canvas'), foto = el('img'), rec = el('p', undefined, 'sk-record'), dag = el('p', undefined, 'sk-dag'), info = el('div', undefined, 'sk-info');
   doek.width = 640; doek.height = 360; foto.alt = ''; beeld.append(doek, foto); info.append(beeld, el('h2', spel.naam), el('p', spel.desc, 'sk-uitleg'), rec, dag);
   const stap = el('p', undefined, 'sk-stap'), rijen = el('div', undefined, 'sk-rijen'), keus = el('div', undefined, 'sk-keus'); keus.append(stap, rijen);
-  const terug = el('button', '', 'sk-terug'), vorige = el('button', 'Zelfde als vorige keer', 'sk-vorige'), ga = el('button', '', 'sk-ga'), voet = el('div', undefined, 'sk-voet'); voet.append(terug, el('span'), vorige, ga);
+  const terug = el('button', '', 'sk-terug'), vorige = el('button', 'Zelfde als vorige keer', 'sk-vorige'), ga = el('button', '', 'sk-ga'), voet = el('div', undefined, 'sk-voet'); const meer = (spel.extra?.() || []).map(([t, f]) => { const b = el('button', t, 'sk-meer'); b.onclick = () => { sluitStart(); f(); }; return b; }); voet.append(terug, el('span'), ...meer, vorige, ga);
   const vlak = el('div', undefined, 'sk-vlak'); vlak.append(info, keus, voet); e.append(vlak); document.body.append(e);
 
   const kies = (q, v) => { w[q.sleutel] = v; for (const [k, x] of Object.entries(vul(items, w))) w[k] = x; teken([q.sleutel, v]); };
@@ -61,21 +67,26 @@ export function toonStart(spel, { spelen, annuleer } = {}) {
     foto.hidden = !plaat; doek.hidden = plaat; if (plaat) { const u = `tex/spel/${spel.id}-klein.webp`, v = `tex/spel/${spel.id}.webp`; if (!foto.getAttribute('src')) { foto.onerror = () => { foto.hidden = true; doek.hidden = false; tekenKaartje(doek); }; foto.src = innerHeight > 560 ? v : u; } } else beeld.hidden = !tekenKaartje(doek, kaart || {});
     let r = ''; try { r = spel.record?.(w) || ''; } catch {} rec.textContent = r; rec.hidden = !r;
   }
+  /** staat er onder nog meer? dan een streep, zodat je weet dat je kunt schuiven */
+  const schuifStreep = () => keus.classList.toggle('sk-door', keus.scrollHeight - keus.scrollTop - keus.clientHeight > 6);
+  keus.addEventListener('scroll', schuifStreep, { passive: true });
   function teken(focus) {
     const [naam, L] = paginas[nr] || ['', []];
     stap.textContent = paginas.length > 1 ? `Stap ${nr + 1} van ${paginas.length}: ${naam.toLowerCase()}` : naam; stap.hidden = !naam;
     rijen.replaceChildren(...L.filter(q => !q.toon || q.toon(w)).map(q => {
       const O = lijstVan(q, w), rij = el('div', undefined, 'sk-rij'), groep = el('div'); rij.dataset.k = q.sleutel; groep.setAttribute('role', 'radiogroup'); groep.setAttribute('aria-label', q.naam); rij.append(el('h3', q.naam), groep);
-      const knop = o => { const b = el('button'); b.setAttribute('role', 'radio'); const aan = o.w === w[q.sleutel]; b.setAttribute('aria-checked', aan); b.tabIndex = aan ? 0 : -1; b.dataset.w = o.w; if (o.kleur) { const i = el('i'); i.style.background = o.kleur; b.append(i); } b.append(o.t); if (o.uit) { b.disabled = true; b.append(el('small', o.uit)); } b.onclick = () => { kies(q, o.w); sfx.menu?.(); }; return b; };
-      if (O.length > 8) { // te veel om naast elkaar te zetten: bladeren
+      const knop = o => { const b = el('button'); b.setAttribute('role', 'radio'); const aan = o.w === w[q.sleutel]; b.setAttribute('aria-checked', aan); b.tabIndex = aan ? 0 : -1; b.dataset.w = o.w; if (o.kleur) { const i = el('i'); i.style.background = o.kleur; b.append(i); } const tekst = el('span', o.t); b.append(tekst); if (o.sub) tekst.append(el('small', o.sub)); if (o.uit) { b.disabled = true; tekst.append(el('small', o.uit)); } b.onclick = () => { kies(q, o.w); sfx.menu?.(); }; return b; };
+      if (q.rooster) groep.className = 'sk-rooster';
+      if (O.length > 8 && !q.rooster) { // te veel om naast elkaar te zetten: bladeren
         const i = Math.max(0, O.findIndex(o => o.w === w[q.sleutel])), blader = (d, t, label) => { const b = el('button', t, 'sk-blader'); b.tabIndex = -1; b.setAttribute('aria-label', label); b.onclick = () => { kies(q, buur(O, i, d).w); sfx.menu?.(); }; return b; };
         groep.className = 'sk-bladeren'; groep.append(blader(-1, '‹', 'Vorige'), knop(O[i]), blader(1, '›', 'Volgende'));
       } else groep.append(...O.map(knop));
       return rij;
     }));
-    const laatste = nr >= paginas.length - 1; ga.textContent = laatste ? 'Spelen' : 'Verder'; terug.textContent = nr ? 'Terug' : 'Annuleren';
+    const laatste = nr >= paginas.length - 1; ga.textContent = laatste ? 'Spelen' : 'Verder'; terug.textContent = nr ? 'Terug' : spel.terug || 'Annuleren';
     vorige.hidden = !(oud && nr === 0 && (paginas.length > 1 || JSON.stringify(schoon(vul(items, oud))) !== JSON.stringify(schoon(w))));
     toonBeeld();
+    schuifStreep();
     if (focus) rijen.querySelector(`[data-k="${focus[0]}"] [role=radio][aria-checked=true]`)?.focus();
   }
 
@@ -99,7 +110,7 @@ export function toonStart(spel, { spelen, annuleer } = {}) {
   e.addEventListener('cancel', ev => { ev.preventDefault(); achteruit(); });
 
   // zolang het scherm openstaat krijgt het spel geen toetsen (ook niet die een controller nadoet) en staat het stil
-  const slik = () => true; open = { e, slik, toetsVoor: G.toetsVoor, input: input.enabled, pad: 0 }; G.toetsVoor = slik; input.enabled = false; G.startOpen = !!G.speelt?.(); G.losMuis?.();
+  open = { e, toetsenLos: haak('toets', () => true, true), input: input.enabled, pad: 0 }; input.enabled = false; G.startOpen = !!G.speelt?.() && !spel.loopt; G.losMuis?.();
   // controller: knoppen werken bij het loslaten, zodat dezelfde druk niet ook het scherm erachter bedient
   let was = null;
   open.pad = setInterval(() => {
@@ -109,7 +120,9 @@ export function toonStart(spel, { spelen, annuleer } = {}) {
     if (oudP.a && !nu.a) bevestig(); else if (oudP.b && !nu.b) achteruit(); else if (oudP.s && !nu.s) speel({ ...w });
   }, 60);
 
-  e.showModal(); teken(); (vorige.hidden ? ga : vorige).focus();
+  open.speel = () => speel({ ...w });
+  e.showModal(); teken(); schuifStreep(); (vorige.hidden ? ga : vorige).focus();
+  spel.laad?.().then(() => { if (open?.e !== e) return; for (const [k, x] of Object.entries(vul(items, { ...oud, ...schoon(w) }))) w[k] = x; teken(); (vorige.hidden ? ga : vorige).focus(); }).catch(() => {});
   // wat er vandaag voor dit spel te doen is, uit het logboek; gaat daar iets mis, dan staat het er gewoon niet
   dag.hidden = true; import('../groei/groei.js').then(m => { const d = m.dag().doelen.find(q => q.spel === spel.id && !q.klaar); if (d) { dag.textContent = `Dagdoel: ${d.tekst}${d.doel > 1 && d.nu ? ` (${Math.floor(d.nu)} van ${d.doel})` : ''}`; dag.hidden = false; } }).catch(() => {});
 }

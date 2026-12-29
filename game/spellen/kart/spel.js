@@ -1,15 +1,27 @@
 // Karten: zes banen met voorwerpen, voor een tot vier spelers (kart.js, kartbaan.js, kartrijden.js, kartmodel.js, karthud.js).
 import { G } from '../../engine/kern/core.js'; import { applyHandlingPreset } from '../../engine/speler/player.js';
-import { buildKart, startKart, stopKart, kartMarkers, kartState, kartRonden, kartKeuzes } from './kart.js'; import { LAAG } from '../deel.js';
+import { buildKart, startKart, stopKart, kartMarkers, kartState, kartRonden, kartKeuzes, zetKart, nieuweBeker, record } from './kart.js'; import { LAAG, klok } from '../deel.js';
+import { BANEN, lijn } from './kartbaan.js'; import { KLASSEN } from './kartrijden.js'; import { padAan } from './karthud.js';
 import { STAD } from '../../engine/kern/stad.js'; import { telwoord } from '../deel.js';
 
+const kaartje = b => { const P = lijn(b).P.map(p => [p.x, p.z]); return { lijn: [...P, P[0]] }; };
+
 export default {
-  eigenScherm: true, // heeft zelf een keuzescherm
+  loopt: true, // achter het startscherm vliegt de camera over de baan
+  instellingen: [
+    { sleutel: 'baan', naam: 'Baan', rooster: true, std: () => kartState.baan, opties: () => BANEN.map(b => ({ w: b.id, t: b.naam, sub: `${(lijn(b).L / 1000).toFixed(1).replace('.', ',')} km, ${b.ronden} ronden`, kaart: kaartje(b) })) },
+    { sleutel: 'vorm', naam: 'Wat rijd je?', std: 'race', opties: () => [{ w: 'race', t: 'Losse race' }, { w: 'beker', t: `Beker: alle ${BANEN.length} banen` }] },
+    { sleutel: 'klas', naam: 'Snelheid', std: () => kartState.klas, opties: KLASSEN.map(k => ({ w: k.id, t: k.naam })) },
+    /* met z'n allen op een toetsenbord of met controllers, dus niet op een aanraakscherm zonder */
+    { sleutel: 'spelers', naam: 'Spelers', onthoud: false, toon: () => !document.body.classList.contains('touch') || padAan(), std: () => kartState.spelers || 1, opties: [1, 2, 3, 4].map(n => ({ w: n, t: String(n) })) },
+  ],
+  record: w => { const r = record(w.baan, w.klas); return r?.race ? `Jouw beste tijd: ${klok(r.race, true)}` : 'Hier heb je nog geen tijd staan'; },
   reizen: 'Op de kartbaan rijd je er zelf heen.', // op de kaart niet meteen ergens heen
+  regels: { autoVast: true },
   id: 'kart', heeft: 'kartbanen', geenBranden: true, naam: 'Karten', desc: `${telwoord(STAD.kartbanen?.length).replace(/^./, c => c.toUpperCase())} ${STAD.kartbanen?.length === 1 ? 'baan' : 'banen'} vol bochten om doorheen te driften, met voorwerpen om naar elkaar te gooien. Voor een tot vier spelers.`,
   bouw: buildKart, css: true, keuzes: kartKeuzes,
-  /** opt.spelers: zo veel spelers rijden mee (vanuit Samen op één scherm) */
-  start(opt) { applyHandlingPreset('supercar'); startKart(kartState.baan, opt?.spelers || 1); },
+  /** opt van het startscherm begint meteen; zonder baan (vanuit Samen op één scherm, met alleen spelers) eerst kiezen */
+  start(opt) { applyHandlingPreset('supercar'); zetKart(opt); kartState.beker = null; if (!opt?.baan) return void startKart(kartState.baan, opt?.spelers || 1); startKart(opt.vorm === 'beker' ? nieuweBeker() : kartState.baan, opt.spelers || 1, true); },
   stop: () => stopKart(false),
   markers: kartMarkers,
   actieE: () => true, actieF: () => true,

@@ -60,6 +60,7 @@ export function zoekRoute(meters, wens = {}) {
     const Q = vanaf.length > 8 ? vanaf : S, e = Q[Math.random() * Q.length | 0], d = e.o || Math.random() < .5 ? 1 : -1, q = rit(e, d, meters, wens.recht || 1.6); const T = tel(q.L);
     let s = -Math.max(0, meters - q.m) / 12 + Math.random() * 2; for (const k in T) { const w = wens[k] || 0; s += w * Math.min(T[k], k === 'bocht' ? 6 : 4); }
     if (wens.recht) s -= T.bocht * 2; if (!groot) s -= T.licht * 3; s += T.woon / q.L.length * 3; s -= q.L.reduce((a, [f]) => a + (f.k === 5 ? f.L : 0), 0) / q.m * 6; /* liever niet over woonerven: smal en vol geparkeerde auto's */
+    s -= q.L.reduce((a, [f]) => a + (f.k >= 4 && f.p.some(p => p[3] < 2.3) ? f.L : 0), 0) / q.m * 10; /* en niet door smalle doorgangen of hofjes */
     /* niet eindigen tussen de tramrails: daar kun je niet parkeren */ if (q.L.slice(-2).some(([f]) => f.p.some(p => spoorBij(p[0], p[1], p[2], 6)))) s -= 9;
     if (s > bs) { bs = s; beste = q; }
   }

@@ -8,10 +8,10 @@ import { toonUitslag, sluitUitslag } from '../uitslag.js';
 import { laadBorden, zoekRoute, volg, op, stadNaam } from './route.js';
 import { LESSEN, FOUT, KOPPEN, PRAAT, zegFout, zegGoed } from './teksten.js';
 import { bouwBeeld, toon, zetLbord, zetPijlen, zetStreep, zetVak, zetOversteker, stapMensen, mensen, zetKruiser, stapAuto, zetStil, wisAlles } from './beeld.js';
-import { maakBalk, zetBalk, wisBalk, toonLessen, toonRijbewijs, sluitMenu, menuOpen, wisScherm } from './scherm.js';
+import { maakBalk, zetBalk, wisBalk, toonRijbewijs, sluitMenu, menuOpen, wisScherm } from './scherm.js';
 
 export const rijState = { aan: false, fase: 'uit' }; const S = rijState;
-let oudRijden = null, oudToets = null, oudKlap = null, beurt = 0, pijlenAan = true;
+let oudRijden = null, afmelden = [], beurt = 0, pijlenAan = true;
 const lees = (n, d) => { try { return JSON.parse(localStorage.getItem(sleutel(n))) || d; } catch { return d; } }, bewaar = (n, v) => { try { localStorage.setItem(sleutel(n), JSON.stringify(v)); } catch {} };
 const rijbewijs = () => lees('rijbewijs', null), sterren = () => lees('rijles', {});
 
@@ -28,30 +28,38 @@ let gemeld = false;
 haak('stap', () => { if (!gemeld && !S.aan && G.gameMode === 'vrij' && pl.mode === 'car') { gemeld = true; if (rijbewijs()) ui.toast('Rijbewijs op zak. Instappen mag u nu helemaal zelf', 'rijbewijs'); } });
 
 export function bouwRijles(scene) { bouwBeeld(scene); }
-export function startRijles() {
+export function startRijles(les) {
   S.aan = true; S.fase = 'kies'; S.les = null; S.R = null; S.c = null;
   oudRijden = { ...handling }; applyHandlingPreset('realistisch');
-  oudToets = G.toetsVoor; G.toetsVoor = toets; oudKlap = G.onCrash; G.onCrash = v => { klap(v); oudKlap?.(v); };
-  toon(true); laadBorden(); kies();
+  afmelden = [haak('toets', toets, true), haak('botsing', klap, true)];
+  toon(true); laadBorden(); if (les) startLes(les); else kies();
 }
 export function stopRijles() {
-  if (!S.aan) return; S.aan = false; S.fase = 'uit'; beurt++; G.toetsVoor = oudToets; G.onCrash = oudKlap; if (oudRijden) setHandling(oudRijden);
+  if (!S.aan) return; S.aan = false; S.fase = 'uit'; beurt++; afmelden.forEach(f => f()); afmelden = []; if (oudRijden) setHandling(oudRijden);
   sluitUitslag(); wisScherm(); toon(false); if (S.c && S.c !== pl.car) cars.del(S.c); S.c = null; input.enabled = true;
 }
 function toets(k) {
-  if (!S.aan || ui.open) return !!oudToets?.(k);
+  if (!S.aan || ui.open) return false;
   if (k === 'KeyQ' || k === 'KeyB') return knipper(1), true; if (k === 'KeyE' || k === 'KeyL') return knipper(2), true;
   if (k === 'KeyK') return terug(), true;
-  return !!oudToets?.(k);
+  return false;
 }
 function knipper(n) { if (S.fase !== 'rit') return; S.knip = S.knip === n ? 0 : n; S.knipVrij = 0; sfx.ok?.(); }
 
 // ---- kiezen en beginnen
 function kies() {
-  S.fase = 'kies'; sluitUitslag(); wisBalk(); wisAlles(); S.R = null; input.enabled = false; G.losMuis?.(); const st = sterren(), pas = rijbewijs();
-  toonLessen(LESSEN.filter(l => !l.lichten || lights.cl.length).map(l => ({ titel: l.titel, kort: l.kort, examen: l.id === 'examen', sterren: l.id === 'examen' ? pas ? `Geslaagd met ${pas.punten} punten` : 'Nog niet gedaan' : st[l.id] ? '\u2605'.repeat(st[l.id]) + '\u2606'.repeat(3 - st[l.id]) : 'Nog niet gedaan', f: () => startLes(l.id) })),
-    [...(pas ? [['Rijbewijs bekijken', () => toonRijbewijs(pas, kies)]] : []), ['Terug naar rondlopen', () => { sluitMenu(); input.enabled = true; G.switchMode('vrij'); }]]);
+  S.fase = 'kies'; sluitUitslag(); sluitMenu(); wisBalk(); wisAlles(); S.R = null; input.enabled = true;
+  G.kiesSpel('rijles', () => G.switchMode('vrij'));
 }
+// ---- wat het startscherm van de rijles laat zien
+export function lessenKeuze() {
+  const st = sterren(), pas = rijbewijs();
+  return LESSEN.filter(l => !l.lichten || lights.cl.length).map(l => ({ w: l.id, t: l.titel, sub: l.id === 'examen' ? pas ? `Geslaagd met ${pas.punten} punten` : 'Alles door elkaar, met parkeren' : st[l.id] ? '\u2605'.repeat(st[l.id]) + '\u2606'.repeat(3 - st[l.id]) : l.kort }));
+}
+/** de eerste les die je nog niet deed, en daarna het examen */ export const volgendeLes = () => { const st = sterren(); return lessenKeuze().find(q => q.w !== 'examen' && !st[q.w])?.w || 'examen'; };
+export const pasRegel = () => { const p = rijbewijs(); return p ? `Rijbewijs behaald op ${p.datum}` : 'Nog geen rijbewijs'; };
+/** het rijbewijs laten zien, ook buiten de rijles (logboek) */
+export function bekijkRijbewijs(terug) { const p = rijbewijs(); if (p) toonRijbewijs(p, () => { sluitMenu(); terug?.(); }); return !!p; }
 export async function startLes(id) {
   const les = LESSEN.find(l => l.id === id); if (!les || !S.aan) return; const mijn = ++beurt; sluitMenu(); sluitUitslag(); wisAlles(); wisBalk(); S.fase = 'laden'; input.enabled = true;
   await laadBorden(); if (mijn !== beurt) return;

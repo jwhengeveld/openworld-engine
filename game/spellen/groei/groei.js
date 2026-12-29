@@ -7,7 +7,7 @@ import { dagdoelen, weekopdracht, vandaag, weekNr } from './dagen.js';
 
 /** ervaring per keer dat een teller omhoog gaat (afstand: per meter) */
 const XP = { plek: 30, ster: 20, kunst: 10, geheim: 40, pakket: 60, fietsrit: 40, klus: 50, missie: 50, taxi: 35, bezoek: 5,
-  race_klaar: 40, race_win: 40, race_podium: 15, race_record: 20, split_klaar: 30, kart_klaar: 40, kart_win: 40, kart_podium: 15, kart_beker: 100,
+  race_klaar: 40, race_win: 40, race_podium: 15, race_record: 20, split_klaar: 30, les_klaar: 40, les_foutloos: 25, rijbewijs: 150, examen_top: 50, buiten_potje: 30, buiten_win: 20, buiten_middag: 60, kart_klaar: 40, kart_win: 40, kart_podium: 15, kart_beker: 100,
   ov_rit: 60, ov_optijd: 50, halte: 4, pol_zaak: 30, pol_dienst: 50, brand_melding: 35, brand_dienst: 50, brand_perfect: 40, ambu_patient: 35, ambu_dienst: 50,
   ring: 4, ring_ronde: 60, landing: 30, landing_top: 30, foto_gemaakt: 8, drone_race: 40, sprong: 30, sprong_midden: 50, sloop_ronde: 40, zombie_golf_klaar: 15, gta_klus: 30,
   loop_m: .01, fiets_m: .005, auto_m: .002, zwem_m: .05, boot_m: .005, eend: 2, gans: 10, sterronde: 100 };

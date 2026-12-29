@@ -1,6 +1,6 @@
 // Buiten spelen: tikkertje, verstoppertje en vlaggenroof met de kinderen uit de buurt, op een plek die het spel zelf uit de kaart
-// haalt. Hier staan de keuzekaart, het veld, de kringen en vlaggen, en wat alle spelletjes delen.
-import * as T from 'three';
+// haalt. Hier staan de keuzes voor het startscherm, het veld, de kringen en vlaggen, en wat alle spelletjes delen.
+import * as T from 'three'; import { haak } from '../../engine/kern/haken.js';
 import { G, ground, clamp } from '../../engine/kern/core.js';
 import { sleutel } from '../../engine/kern/stad.js';
 import { setWeather } from '../../engine/beeld/sky.js';
@@ -9,11 +9,12 @@ import { input } from '../../engine/kern/input.js';
 import { ui } from '../../engine/kern/melding.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { pl, place, leave } from '../../engine/speler/player.js';
-import { cars, riders, say } from '../../engine/leven/actors.js';
-import { TYPES } from '../../engine/bouw/geo.js';
+import { say } from '../../engine/leven/actors.js';
+import { remVoor } from '../../engine/leven/bijsturen.js';
 import { kleed, gebaar } from '../../engine/leven/mensen.js';
 import { stroomKlaar } from '../../engine/wereld/world.js';
 import { toonUitslag, sluitUitslag } from '../uitslag.js';
+import { sluitStart } from '../start/start.js';
 import { LAAG } from '../deel.js';
 import { zoekPlekken, Veld, STRAAL } from './veld.js';
 import { maakKinderen, stapKind, roep } from './kind.js';
@@ -25,7 +26,7 @@ const SPELEN = { ...SOORTEN, verstop: 'Verstoppertje', vlag: 'Vlaggenroof', midd
 const UITLEG = { tik: 'Wie getikt is, is hem. Anderhalve minuut.', bevries: 'Wie getikt is staat stil, tot een vriend hem aantikt.', ketting: 'Wie getikt is, hoort bij de ketting. Wie blijft over?', verstop: 'Tellen, zoeken en afbuten. Of zelf een plek zoeken.', vlag: 'Twee ploegen. Haal de rode vlag naar de blauwe kant.', middag: 'Tikkertje, verstoppertje en vlaggenroof achter elkaar.' };
 const ROLLEN = { tik: ['Ik ren', 'Ik ben hem'], bevries: ['Ik ren', 'Ik ben hem'], ketting: ['Ik ren', 'Ik begin de ketting'], verstop: ['Ik zoek', 'Ik verstop me'] };
 const keus = { spel: 'tik', rol: 0, plek: 0 };
-let scene, plekken = null, paneel = null, donkerDiv = null, aan = false, ronde = null, gen = 0;
+let scene, plekken = null, donkerDiv = null, aan = false, ronde = null, gen = 0;
 
 // ---- wat er op het veld staat (een keer gemaakt, daarna alleen verplaatst)
 let ringen = [], pylonen = [], vlaggen = [], struiken = [], paal = null, kegelM = null, mat = {}, nRing = 0;
@@ -47,7 +48,7 @@ function bouw(sc) {
   const N = 20, vorm = new T.BufferGeometry(); vorm.setAttribute('position', new T.BufferAttribute(new Float32Array((N + 2) * 3), 3)); const ix = []; for (let i = 1; i <= N; i++) ix.push(0, i, i + 1); vorm.setIndex(ix);
   kegelM = mesh(vorm, m(0xffe27a, .26));
   // de kinderen tekenen mee met de rest van de mensen
-  const voor = G.tekenHulp; G.tekenHulp = (human, zetMens) => { voor?.(human, zetMens); if (aan && ronde?.kinderen) for (const k of ronde.kinderen) { const h = k.h; human(h, h.x, h.y, h.z, h.h, h.ph, 0, h.v); } };
+  haak('figuren', human => { if (aan && ronde?.kinderen) for (const k of ronde.kinderen) { const h = k.h; human(h, h.x, h.y, h.z, h.h, h.ph, 0, h.v); } });
 }
 function ring(h, kleur, r) { const q = ringen[nRing++]; if (!q) return; q.visible = true; q.material = mat[kleur]; q.position.set(h.x, (h.y ?? ground(h.x, h.z).h) + .06, h.z); q.scale.setScalar(r); }
 let kegelTik = 0;
@@ -65,29 +66,16 @@ function donker(zet, tekst, getal) {
 }
 function verberg() { for (const q of [...ringen, ...pylonen, ...vlaggen, ...struiken]) q.visible = false; if (paal) paal.visible = false; if (kegelM) kegelM.visible = false; nRing = 0; donker(false); }
 
-// ---- de keuzekaart
-const el = (tag, tekst, o = {}) => Object.assign(document.createElement(tag), { textContent: tekst ?? '', ...o });
+// ---- kiezen doe je op het startscherm (start/start.js)
 const record = k => { try { return +localStorage.getItem(sleutel('buiten-' + k)) || 0; } catch { return 0; } };
-function toonMenu(focus) {
-  stopRonde(); document.body.classList.add('buiten-kies'); input.enabled = false; G.losMuis?.();
-  if (!paneel) { paneel = el('section', '', { id: 'buiten-menu' }); paneel.setAttribute('aria-label', 'Buiten spelen'); (document.getElementById('hud') || document.body).append(paneel); }
-  const rij = (L, gekozen, kies) => { const d = el('div'); L.forEach((t, i) => { const b = el('button', t, { type: 'button' }); b.setAttribute('aria-pressed', i === gekozen); b.onclick = () => { kies(i); toonMenu(t); }; d.append(b); }); return d; };
-  const ids = Object.keys(SPELEN), rec = record(keus.spel + keus.rol);
-  const start = el('button', 'Naar buiten', { type: 'button', className: 'start' }); start.onclick = () => begin();
-  paneel.replaceChildren(el('h2', 'Buiten spelen'), el('p', UITLEG[keus.spel] + (rec ? ` Je record: ${rec} punten.` : '')),
-    el('h3', 'Wat gaan we spelen?'), rij(ids.map(i => SPELEN[i]), ids.indexOf(keus.spel), i => { keus.spel = ids[i]; keus.rol = 0; }),
-    ...(ROLLEN[keus.spel] ? [el('h3', 'Wie ben jij?'), rij(ROLLEN[keus.spel], keus.rol, i => { keus.rol = i; })] : []),
-    el('h3', 'Waar?'), rij(plekken.map(p => p.naam), keus.plek, i => { if (i !== keus.plek) { keus.plek = i; naarPlek(); } }),
-    start);
-  [...paneel.querySelectorAll('button')].find(b => focus ? b.textContent === focus : b === start)?.focus({ preventScroll: true });
-}
-function sluitMenu() { paneel?.remove(); paneel = null; document.body.classList.remove('buiten-kies'); input.enabled = true; }
+function toonMenu() { stopRonde(); G.kiesSpel('buiten', () => G.switchMode('vrij')); }
 function naarPlek() { const p = plekken[keus.plek]; place(p.x, p.z, pl.h); }
 
 // ---- een ronde
 function stopRonde() { gen++; ronde = null; verberg(); sluitUitslag(); pl.act = undefined; }
 async function begin(spel = keus.spel, middag = null) {
-  stopRonde(); sluitMenu();
+  stopRonde(); sluitStart(); // ook als de ronde van buitenaf begint
+
   if (spel === 'middag') { middag = { rij: ['tik', 'verstop', 'vlag'], i: 0, punten: [] }; spel = 'tik'; }
   const g = gen, plek = plekken[keus.plek], mijn = ronde = { spel, middag, laden: true, kinderen: null };
   if (pl.mode !== 'walk') leave(true);
@@ -129,14 +117,7 @@ function uitslag(r) {
   } else knoppen.push(['Nog een keer', () => begin(r.spel)]);
   if (ROLLEN[r.spel] && !m) knoppen.push([`Nu als: ${ROLLEN[r.spel][1 - keus.rol].toLowerCase()}`, () => { keus.rol = 1 - keus.rol; begin(r.spel); }]);
   knoppen.push(['Ander spel', () => toonMenu()]);
-  toonUitslag({ kop: u.kop, baan: `${SPELEN[r.spel]}, ${plekken[keus.plek].naam}`, rijen: u.rijen, tekst, knoppen });
-}
-
-// ---- veiligheid: wie op straat rijdt, stopt voor spelende kinderen
-function remVerkeer(dt, veld, mensen) {
-  const rem = (c, lang) => { const fx = Math.cos(c.h), fz = -Math.sin(c.h), ver = 6 + lang + (c.v || 0) ** 2 / 7; for (const p of mensen) { const dx = p.x - c.x, dz = p.z - c.z, f = dx * fx + dz * fz; if (f > -.5 && f < ver && Math.abs(dx * fz - dz * fx) < 2.6) { c.v = Math.max(0, c.v - 11 * dt); c.brake = true; return; } } };
-  cars.near(veld.cx, veld.cz, veld.R + 45, c => { if (c.state === 'ai' && c.v > 0) rem(c, TYPES[c.type].L / 2); });
-  for (const b of riders) if (Math.abs(b.x - veld.cx) < veld.R + 20 && Math.abs(b.z - veld.cz) < veld.R + 20 && b.v > 0) rem(b, 0);
+  toonUitslag({ kop: u.kop, baan: `${SPELEN[r.spel]}, ${plekken[keus.plek].naam}`, rijen: u.rijen, tekst, knoppen, meta: { spel: r.spel, gewonnen: !!u.gewonnen, middag: !!m && m.i >= m.rij.length } });
 }
 
 function stap(dt) {
@@ -162,20 +143,27 @@ function stap(dt) {
   r.vorig.x = pl.x; r.vorig.z = pl.z;
   if (paal.visible) ring(buut, 'geel', 1.6);
   for (let i = nRing; i < ringen.length; i++) ringen[i].visible = false;
-  remVerkeer(dt, veld, [pl, ...kinderen.map(k => k.h)]);
+  remVoor(dt, [pl, ...kinderen.map(k => k.h)], veld); // wie op straat rijdt, stopt voor spelende kinderen
 }
 
 export default {
   reizen: () => ronde ? 'Midden in een spelletje blijf je erbij.' : '', // op de kaart niet meteen ergens heen
   id: 'buiten', naam: 'Buitenspelen', desc: 'Tikkertje, verstoppertje en vlaggenroof met de kinderen uit de buurt, op een plein, veld of woonstraat in de stad.',
   css: true, bouw,
-  start() {
+  terug: 'Terug',
+  instellingen: [
+    { sleutel: 'spel', naam: 'Wat gaan we spelen?', rooster: true, std: () => keus.spel, opties: Object.entries(SPELEN).map(([w, t]) => ({ w, t, sub: UITLEG[w] })) },
+    { sleutel: 'rol', naam: 'Wie ben jij?', toon: w => !!ROLLEN[w.spel], opties: w => (ROLLEN[w.spel] || []).map((t, i) => ({ w: i, t })) },
+    { sleutel: 'plek', naam: 'Waar?', opties: () => (plekken ||= zoekPlekken()).map((p, i) => ({ w: i, t: p.naam, kaart: { punten: [[p.x, p.z]] } })) },
+  ],
+  record: w => { const r = record(w.spel + (w.rol || 0)); return r ? `Je record: ${r} punten` : ''; },
+  start(w) {
     aan = true; zetLive(false); G.hour = 15.5; setWeather('helder', true); G.crowd = .35;
-    plekken ||= zoekPlekken(); keus.plek = Math.min(keus.plek, plekken.length - 1);
+    plekken ||= zoekPlekken(); if (w?.spel) Object.assign(keus, { spel: w.spel, rol: w.rol || 0, plek: w.plek || 0 }); keus.plek = Math.min(keus.plek, plekken.length - 1);
     if (pl.mode !== 'walk') leave(true);
-    naarPlek(); toonMenu();
+    naarPlek(); if (w?.spel) begin(); else toonMenu();
   },
-  stop() { if (!aan) return; aan = false; stopRonde(); sluitMenu(); },
+  stop() { if (!aan) return; aan = false; stopRonde(); },
   stap,
   stand() {
     const r = ronde;
@@ -190,12 +178,10 @@ export default {
     const r = ronde; if (!r?.game) return plekken.map((p, i) => ({ x: p.x, z: p.z, r: i === keus.plek ? 7 : 5, c: i === keus.plek ? '#ff5722' : '#f4b91d', s: '#122', tx: String(i + 1) }));
     return [...(paal.visible ? [{ x: r.buut.x, z: r.buut.z, r: 6, c: '#f4b91d', s: '#122', tx: 'B' }] : []), ...r.game.markers()];
   },
-  actieE() { const r = ronde; if (!r?.game || r.uit) return false; r.game.actie(); return true; },
+  actieE() { const r = ronde; if (r?.laden) return true; /* tijdens een ronde blijft E van het spel: instappen kan niet */ if (!r?.game) return false; if (r.uit) return true; r.game.actie(); return true; },
   prompt() {
     const r = ronde; if (!r?.game || r.uit || pl.mode !== 'walk') return null;
-    const t = r.game.prompt(); if (t) return { t: 'buiten', txt: t };
-    let auto = false; cars.near(pl.x, pl.z, 3.3, c => { if (Math.hypot(c.x - pl.x, c.z - pl.z) < 3.3) auto = true; });
-    return auto ? { t: 'buiten', txt: 'Afblijven, die is van de buren' } : null;
+    /* leeg: tijdens een ronde ook geen 'Instappen' van de stad */ return { t: 'buiten', txt: r.game.prompt() || '' };
   },
   toetsH() { const r = ronde; if (!r?.kinderen) return false; say(pl, 'Hé!', 1.5); const k = r.kinderen.find(k => Math.hypot(k.h.x - pl.x, k.h.z - pl.z) < 9 && k.toestand !== 'verstopt'); if (k) gebaar(k.h, 'zwaai'); return true; },
   keuzes: () => [

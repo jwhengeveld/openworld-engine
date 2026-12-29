@@ -2,7 +2,7 @@
 // Het spel: zolang je gezocht wordt loopt je buit op (klussen.js geeft er meer). Schud je ze af, dan is hij binnen; word je gepakt of uitgeschakeld, dan is de ronde voorbij.
 import { STAD, sleutel } from '../../engine/kern/stad.js'; import { G, ground } from '../../engine/kern/core.js'; import { START, pl, leave, enterCar, place } from '../../engine/speler/player.js';
 import { cars, makeCar } from '../../engine/leven/actors.js'; import { ui } from '../../engine/kern/melding.js'; import { nearest, CARS } from '../../engine/wereld/net.js';
-import { sfx } from '../../engine/geluid/audio.js'; import { S as beurs, addMoney } from '../../engine/kern/voortgang.js';
+import { stelen } from '../actie/stelen.js'; import { sfx } from '../../engine/geluid/audio.js'; import { S as beurs, addMoney } from '../../engine/kern/voortgang.js';
 import { resetCombat, selectWeapon, combat } from '../actie/combat.js'; import { politieHaken, klimOp, wanted, zoektNog, zoek, resetPolitie } from '../actie/politie.js';
 import { toonUitslag, sluitUitslag } from '../uitslag.js'; import { politieKeus, klok } from '../deel.js';
 import { klussen, bouwKlussen, nieuwePunten, stopKlus, bijPunt, puntTekst, neemKlus, stapKlussen, klusRegel, klusPunten, dichtsteKlus } from './klussen.js'; import { zorgPlekken } from '../vrij/ontdek.js';
@@ -33,7 +33,8 @@ import { WEAPONS } from '../actie/wapens.js'; import { setPolitieEnabled } from 
 function sportauto() { if (gta.uit) return; if (pl.mode !== 'walk') leave(true); if (auto && !auto.driven) cars.del(auto); const q = nearest(pl.x, pl.z, CARS, 60), x = q?.x ?? pl.x, z = q?.z ?? pl.z; auto = makeCar({ type: 'mustang', col: [.78, .03, .03], x, z, y: ground(x, z, pl.y + 2).h, h: q?.h ?? pl.h, state: 'park', gestolen: true }); cars.add(auto); enterCar(auto); pl.fp = false; }
 
 export default {
-  id: 'gta', geheim: true, politie: true, hp: true, css: true, naam: `GTA ${STAD.naam}`, desc: 'De hele stad, zonder regels.',
+  regels: { autos: stelen },
+  id: 'gta', geheim: true, politie: true, hp: true, css: true, naam: `${STAD.naam} zonder regels`, desc: 'De hele stad, zonder regels.',
   bouw: bouwKlussen,
   instellingen: [
     { sleutel: 'begin', naam: 'Hoe begin je?', std: 'voet', opties: [{ w: 'voet', t: 'Te voet' }, { w: 'auto', t: 'In een sportauto' }] },

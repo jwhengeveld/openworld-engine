@@ -1,6 +1,7 @@
 // Slopen: twee minuten lang zo veel mogelijk omverrijden en de tegenstanders (rivalen.js) in de prak rammen; hoe sneller achter elkaar, hoe meer punten.
 // Punten komen alleen van wat de speler zelf raakt: elk ding telt één keer. Om de twintig seconden telt één soort dubbel.
 import { STAD, sleutel, leesOud } from '../../engine/kern/stad.js';
+import { haak } from '../../engine/kern/haken.js';
 import { G, ground, CLS } from '../../engine/kern/core.js';
 import { cars, makeCar } from '../../engine/leven/actors.js';
 import { startWeg, nearest, CARS } from '../../engine/wereld/net.js';
@@ -44,7 +45,7 @@ const DING = {
 const DUBBEL = ['lamp', 'bord', 'ram', 'boom', 'auto', 'vat', 'paaltje'];
 export const dubbelNu = () => DING[DUBBEL[(sloopDerby.ronde + Math.floor((DUUR - sloopDerby.timeLeft) / 20)) % DUBBEL.length]];
 
-let sloopCar = null, plus = null, plusT = 0, plusSom = 0, rijk = null, haak = false;
+let sloopCar = null, plus = null, plusT = 0, plusSom = 0, rijk = null, gemeld = false;
 
 // ---- waar valt veel te slopen? Eén keer uitzoeken aan de hand van de palen en borden die er echt staan, zodat het in elke stad werkt
 function zoekRijk() {
@@ -96,7 +97,7 @@ export function startSloopDerby() {
   haakIn();
   const d = sloopDerby;
   rijk ||= zoekRijk();
-  Object.assign(d, { klem: 0, active: true, loopt: false, timeLeft: DUUR, score: 0, combo: 1, comboT: 0, reeks: 1, autos: new Set(), n: {}, oud: d.best, vaart: 0, stil: 0, weg: 0, tel: 11, meld: 0 });
+  Object.assign(d, { klem: 0, active: true, loopt: false, timeLeft: DUUR, score: 0, combo: 1, comboT: 0, reeks: 1, autos: new Set(), n: {}, oud: d.best, vaart: 0, stil: 0, weg: 0, tel: 11, meld: 0, aftel: 3.2, roep: 4 });
   const q = rijk[d.ronde++ % rijk.length];
   place(q.x, q.z, q.h);
   zetWagen(q.x, q.z, q.h);
@@ -122,7 +123,7 @@ function toonPlus(tekst, punten) {
   plus.lastChild.textContent = punten ? tekst : '';
   plusT = 1.3;
   plus.hidden = false;
-  plus.classList.remove('nu'); void plus.offsetWidth; plus.classList.add('nu');
+  plus.classList.remove('nu', 'aftel'); void plus.offsetWidth; plus.classList.add('nu');
 }
 
 /** iets van een soort uit DING is stuk door de speler */
@@ -149,17 +150,15 @@ function raak(soort, extra = 0) {
 
 /** meeluisteren met wat de engine meldt. Wat verkeer of politie omrijdt komt hier niet langs */
 function haakIn() {
-  if (haak) return; haak = true;
-  const sloop = G.onSloop, boom = G.boomOm;
-  G.onSloop = (o, sp) => {
-    sloop?.(o, sp);
+  if (gemeld) return; gemeld = true;
+  haak('gesloopt', o => {
     if (G.gameMode !== 'sloop') return;
     const soort = o.breek?.soort;
     // een zware wagen verliest geen vaart: hiermee wordt vooraf opgeheven wat de botsing er zo meteen afhaalt
     if (WAGENS[sloopDerby.type].zwaar && pl.car === sloopCar) { const k = soort === 'lamp' || soort === 'verkeerslicht' ? .91 : .96; pl.vx /= k; pl.vz /= k; }
     raak(soort);
-  };
-  G.boomOm = (t, sp) => { boom?.(t, sp); if (G.gameMode === 'sloop' && Math.hypot(t.x - pl.x, t.z - pl.z) < 12) raak('boom'); };
+  });
+  haak('boomOm', t => { if (G.gameMode === 'sloop' && Math.hypot(t.x - pl.x, t.z - pl.z) < 12) raak('boom'); });
 }
 
 /** de dichtstbijzijnde plek waar nog wat te halen valt, gezien vanuit de rijrichting */
@@ -194,10 +193,18 @@ export function updateSloopDerby(dt) {
   const d = sloopDerby;
   if (plusT > 0 && (plusT -= dt) <= 0 && plus) plus.hidden = true;
   if (!d.active || pl.reis) return;
+  // eerst aftellen: iedereen staat stil tot "Start!", daarna loopt de klok meteen
+  if (d.aftel > 0) {
+    d.aftel -= dt; pl.vx = pl.vz = 0; pl.nitro = 0;
+    const n = Math.max(0, Math.ceil(d.aftel));
+    if (n < d.roep) { d.roep = n; toonPlus(n ? String(n) : 'Start!', 0); plus?.classList.add('aftel'); speel('tel', n ? .6 : .9, { p: n ? 1 : 1.5, wis: 0 }); }
+    if (d.aftel <= 0) d.loopt = true;
+    stapRivalen(dt, false, () => {});
+    return;
+  }
   pl.nitro = 1;
   const v = pl.mode === 'car' ? Math.hypot(pl.vx, pl.vz) : 0;
   d.vaart = Math.max(v, d.vaart - dt * 15); // hoe hard je net nog reed: stilstaand aangereden worden levert niets op
-  if (v > 1.5) d.loopt = true;
   // in het water of op een andere manier uit de wagen: na een tel sta je weer op de weg
   if (pl.mode !== 'car') {
     if ((d.weg += dt) > 1.5) { d.weg = 0; const q = nearest(pl.x, pl.z, CARS, 400) || startWeg(); place(q.x, q.z, q.h); zetWagen(q.x, q.z, q.h); ui.toast('Je wagen staat weer op de weg', 'sderby-weg'); }
@@ -242,10 +249,10 @@ export function buildSloop() {
   document.getElementById('hud')?.append(plus);
   G.onSloopBonus = () => raak('vat'); // een olievat dat de lucht in gaat (stadextra.js)
   // een geparkeerde of rijdende auto telt één keer; hoe harder de klap, hoe meer punten
-  G.onDeuk = (c, n) => {
+  haak('deuk', (c, n) => {
     const d = sloopDerby;
     if (G.gameMode !== 'sloop' || !d.active || !c || c === sloopCar || c.sderby || /* tegenstanders tellen apart */ d.autos.has(c) || d.vaart < 3 || Math.hypot(c.x - pl.x, c.z - pl.z) > 30) return;
     d.autos.add(c);
     raak('auto', Math.round(Math.min(1, n) * 20) * 10);
-  };
+  });
 }

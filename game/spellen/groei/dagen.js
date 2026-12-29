@@ -7,6 +7,8 @@ const DAG = [
   ['race', 'race_klaar', 1, 'Rijd een straatrace uit'], ['race', 'race_podium', 1, 'Haal het podium in een straatrace'],
   ['kart', 'kart_klaar', 1, 'Rijd een kartrace uit'], ['kart', 'kart_podium', 1, 'Haal het podium bij het karten'],
   ['ov', 'halte', 5, 'Bedien 5 haltes met tram of bus'], ['ov', 'ov_rit', 1, 'Rijd een lijn uit'],
+  ['rijles', 'les_klaar', 1, 'Rijd een rijles uit'], ['rijles', 'les_foutloos', 1, 'Rijd een les zonder fouten'],
+  ['buiten', 'buiten_potje', 2, 'Speel 2 spelletjes buiten'], ['buiten', 'buiten_win', 1, 'Win een spelletje buiten'],
   ['politie', 'pol_zaak', 2, 'Los 2 zaken op bij de politie'],
   ['brandweer', 'brand_melding', 2, 'Blus 2 branden'],
   ['ambulance', 'ambu_patient', 2, 'Breng 2 patiënten naar het ziekenhuis'],

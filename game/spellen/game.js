@@ -1,5 +1,5 @@
 // Wat er te doen is: plekken ontdekken, pakketten bezorgen, een fietsrit op tijd en de kunstroute. Voortgang blijft in deze browser.
-import { KLUS, klusBegin, klusStap, klusHud, klusEind } from './klus.js'; import { S as sv, save, addMoney, bewaarTik, fmt } from '../engine/kern/voortgang.js'; import { STAD } from '../engine/kern/stad.js'; import * as T from 'three';
+import { haak } from '../engine/kern/haken.js'; import { KLUS, klusBegin, klusStap, klusHud, klusEind } from './klus.js'; import { S as sv, save, addMoney, bewaarTik, fmt } from '../engine/kern/voortgang.js'; import { STAD } from '../engine/kern/stad.js'; import * as T from 'three';
 import { G, U, rand, ground, clamp, elk, perDing } from '../engine/kern/core.js'; import { pl, place } from '../engine/speler/player.js'; import { kleed, figuren, figInfo } from '../engine/leven/mensen.js'; import { nearest, navigate, CARS, BIKES, FEET, startWeg } from '../engine/wereld/net.js'; import { ui } from '../engine/kern/melding.js'; import { sfx } from '../engine/geluid/audio.js'; import { outfit } from '../engine/leven/actors.js'; import { inside } from '../engine/wereld/shops.js';
 
 // [id, naam, x (oost), z (zuid), straal, tekst]. Bouwjaar en hoogte komen uit de BAG en de 3D Basisvoorziening.
@@ -30,7 +30,7 @@ export function stopJob(msg) { const o = game.job; game.job = null; setWay(null)
 export function startKlus(id) { game.job = klusBegin(id); sfx.ok(); hud(); }
 function hud() { const j = game.job; if (!j) { ui.job(null); return; } if (j.k === 'klus') { ui.job(klusHud(j)); return; } const cur = j.L[j.i]; if (j.k === 'pak') ui.job({ t: `Pakket ${j.i + 1} van ${j.L.length}`, d: `${cur.s} ${cur.n}`, time: j.t, low: j.t < 20, dist: Math.hypot(cur.x - pl.x, cur.z - pl.z) }); else ui.job({ t: `${j.r.naam}, punt ${j.i + 1} van ${j.L.length}`, d: sv[j.r.id] ? `Jouw beste tijd: ${fmt(sv[j.r.id])}` : 'Zet een eerste tijd neer', time: j.t, up: true, dist: Math.hypot(cur.x - pl.x, cur.z - pl.z) }); }
 
-G.onCrash = v => { const j = game.job; if (j?.k === 'pak' && v > 6) { j.dmg += v / 60; } else if (j?.k === 'klus') j.w?.q.bots?.(j.w, v); };
+haak('botsing', v => { const j = game.job; if (j?.k === 'pak' && v > 6) { j.dmg += v / 60; } else if (j?.k === 'klus') j.w?.q.bots?.(j.w, v); });
 // ---- navigatie
 export function setWay(p) { game.way = p; game.route = null; rt = 0; ui.dest(p); } export function goTo(x, z, n) { setWay({ x, z, n }); } let rt = 0;
 G.routeNu = () => game.route;

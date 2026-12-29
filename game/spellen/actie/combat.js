@@ -1,6 +1,6 @@
 // Wapens, projectielen, explosies & HP voor GTA- en Zombie-modus.
 import { STAD } from '../../engine/kern/stad.js'; import { puntLamp } from '../../engine/beeld/licht.js';
-import * as T from 'three';
+import * as T from 'three'; import { haak } from '../../engine/kern/haken.js';
 import { G, ground, rayWalls, clamp, lerp } from '../../engine/kern/core.js';
 import { poles } from '../../engine/wereld/props.js';
 import { cars, bump } from '../../engine/leven/actors.js';
@@ -60,11 +60,11 @@ export function buildCombat(sc) {
   muzzleLight = puntLamp(0xffb84d, 16, 1.5);
   scene.add(muzzleLight);
   bouwWapens(sc);
-  G.tekenGevecht = () => tekenGevecht(G.R.cam);
+  haak('figuren', () => tekenGevecht(G.R.cam));
   G.padVuur = () => gewapend();
   G.raakAuto = raakAuto;
   G.combatAan = () => combat.enabled;
-  G.wapenHanden = () => (combat.enabled && !combat.uit && !combat.dead && pl.mode === 'walk' && !pl.swim && !pl.lift ? handen() : null);
+  haak('handen', () => (combat.enabled && !combat.uit && !combat.dead && pl.mode === 'walk' && !pl.swim && !pl.lift ? handen() : null));
   G.mikM = () => (gewapend() ? combat.mik : 0);
   G.mikRicht = () => gewapend() && (combat.mik > .05 || combat.schietT > 0);
   G.mikZoom = () => nu().zoom;

@@ -1,7 +1,7 @@
 // Het logboek: een tabblad in het menu met je niveau, wat er vandaag te doen is, je prestaties, wat je vrijspeelde, records en plekken.
 import { G } from '../../engine/kern/core.js'; import { STAD, STAD_ID, eigenSleutel, sleutel } from '../../engine/kern/stad.js'; import { haak } from '../../engine/kern/haken.js';
 import { S as sv, fmt } from '../../engine/kern/voortgang.js'; import { pl } from '../../engine/speler/player.js';
-import { menu } from '../ui.js'; import { PLACES, game, goTo } from '../game.js'; import { GAME_MODES } from '../modes.js'; import { streetRaces } from '../race/race.js'; import { BANEN } from '../kart/kartbaan.js'; import { KLASSEN } from '../kart/kartrijden.js';
+import { menu } from '../ui.js'; import { PLACES, game, goTo } from '../game.js'; import { GAME_MODES } from '../modes.js'; import { streetRaces } from '../race/race.js'; import { BANEN } from '../kart/kartbaan.js'; import { lessenKeuze, bekijkRijbewijs } from '../rijles/rijles.js'; import { KLASSEN } from '../kart/kartrijden.js';
 import { S, stad } from './opslag.js'; import { PRESTATIES } from './prestaties.js'; import { SOORTEN, BELONINGEN } from './beloningen.js';
 import { groei, niveau, dag, week, haalbaar, heeft, spellen } from './groei.js'; import { gekozen, kies } from './beloon.js'; import { el, balk } from './meld.js';
 
@@ -17,6 +17,7 @@ function kop() {
   const N = niveau(), k = el('header', undefined, 'gr-kop'), bord = el('div', undefined, 'gr-bord'); bord.append(el('b', gekozen('titel').naam), el('span', STAD.naam));
   const n = el('div', undefined, 'gr-niveau'); n.append(el('b', `Niveau ${N.n}`), balk(N.in / N.nodig), el('span', `${getal(N.in)} van ${getal(N.nodig)} ervaring`));
   const behaald = PRESTATIES.filter(p => S.prest[p.id]).length, andere = Object.keys(S.steden).length > 1;
+  if (lees(sleutel('rijbewijs'))) n.append(knop('Rijbewijs op zak: bekijken', () => { menu(false); bekijkRijbewijs(); }));
   n.append(el('span', `${getal(stad().xp)} verdiend in ${STAD.naam}${andere ? `, ${getal(N.xp)} in alle steden samen` : ''}. ${behaald} ${behaald === 1 ? 'prestatie' : 'prestaties'}.`));
   k.append(bord, n); return k;
 }
@@ -77,6 +78,9 @@ function records() {
   for (const r of streetRaces) rij('Straatrace', r.naam, sv.sr?.[r.id] && fmt(sv.sr[r.id]));
   for (const b of BANEN) for (const k of KLASSEN) { const q = json(eigenSleutel('ng-kart-', 'kart-') + `rec-${b.id}-${k.id}`); if (q?.race) rij('Karten', `${b.naam}, ${k.naam.toLowerCase()}`, fmt(q.race)); }
   const d = json(eigenSleutel('ng-diensten', 'diensten')) || {}; for (const [id, score] of Object.entries(d)) { const q = id.match(/^(tram|bus)(\w+?)([01ab])?$/); rij('Tram en bus', q ? `${q[1] === 'tram' ? 'Tram' : 'Bus'} ${q[2]}${/[1b]/.test(q[3]) ? ', terug' : ''}` : id, `${score} punten`); }
+  const rb = json(sleutel('rijbewijs')); rij('Rijles', 'Rijbewijs', rb && `${rb.datum}, ${rb.punten} punten`);
+  const st = json(sleutel('rijles')) || {}; for (const l of lessenKeuze()) rij('Rijles', l.t, st[l.w] && '\u2605'.repeat(st[l.w]) + '\u2606'.repeat(3 - st[l.w]));
+  for (const [k, n] of [['tik', 'Tikkertje'], ['bevries', 'Bevriestikkertje'], ['ketting', 'Kettingtikkertje'], ['verstop', 'Verstoppertje'], ['vlag', 'Vlaggenroof'], ['middag', 'Speelmiddag']]) { const v = Math.max(+lees(sleutel(`buiten-${k}0`)) || 0, +lees(sleutel(`buiten-${k}1`)) || 0); rij('Buitenspelen', n, v && `${getal(v)} punten`); }
   const pr = +lees(sleutel('politie-record')); rij('Politie', 'Beste dienst', pr && `€ ${getal(pr)}`);
   const br = +lees(sleutel('brandweer-cijfer')); rij('Brandweer', 'Beste cijfer', br && br.toFixed(1).replace('.', ','));
   const sl = +lees(sleutel('sloop-best')); rij('Slopen', 'Meeste punten', sl && getal(sl));

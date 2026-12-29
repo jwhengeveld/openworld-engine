@@ -8,6 +8,7 @@ const AUTOS = [['mustang', 'Mustang', '#e40'], ['tt', 'Audi TT', '#f5ab08'], ['m
 
 export default {
   reizen: 'In een race ga je er zelf heen.', // op de kaart niet meteen ergens heen
+  regels: { autoVast: true, nitroTempo: .12 },
   id: 'race', heeft: 'races', naam: 'Straatrace', desc: `Race bij avondzon over ${telwoord(STAD.races?.length)} ${STAD.races?.length === 1 ? 'circuit' : 'circuits'} tegen drie tegenstanders. Je beste rit rijdt als schim met je mee.`,
   instellingen: [
     { sleutel: 'baan', naam: 'Baan', opties: () => streetRaces.map(r => ({ w: r.id, t: r.naam, kaart: { lijn: r.P } })) },

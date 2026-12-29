@@ -3,7 +3,7 @@
 import { STAD_ID, eigenSleutel, sleutel } from '../../engine/kern/stad.js'; import { haak } from '../../engine/kern/haken.js';
 import { G, ground } from '../../engine/kern/core.js'; import { on } from '../../engine/kern/input.js'; import { pl } from '../../engine/speler/player.js'; import { S as sv } from '../../engine/kern/voortgang.js';
 import { ui } from '../../engine/kern/melding.js'; import { W, season } from '../../engine/beeld/sky.js'; import { birds, geese } from '../../engine/leven/life.js'; import { sloopStats } from '../../engine/effect/sloop.js';
-import { brandState, ambuState, dienstState, planeState, kartState, zombieState } from '../modes.js'; import { droneState } from '../drone/drone.js'; import { gta } from '../gta/spel.js'; import { BANEN } from '../kart/kartbaan.js';
+import { brandState, ambuState, dienstState, planeState, kartState, zombieState } from '../modes.js'; import { droneState } from '../drone/drone.js'; import { gta } from '../gta/spel.js'; import { BANEN } from '../kart/kartbaan.js'; import { lessenKeuze } from '../rijles/rijles.js';
 import { game, PLACES } from '../game.js';
 import { S, stad, bewaar } from './opslag.js'; import { groei, tel, zet, geefXP, gespeeld, dag, niveau, stil_ } from './groei.js';
 import { beloonStap } from './beloon.js'; import { uitslagBlok, nieuweDag, ingehaald } from './meld.js';
@@ -35,15 +35,26 @@ function haalIn() {
   if (b.xp) ingehaald(niveau().n, b.prest.length);
 }
 
+// ---- rijles en rijbewijs
+/** wat al in de rijles bewaard is: welke lessen af zijn en of het rijbewijs binnen is */
+function lesStand() { let p = null; try { p = localStorage.getItem(sleutel('rijbewijs')); } catch {} const L = lessenKeuze().filter(q => q.w !== 'examen'), st = (() => { try { return JSON.parse(localStorage.getItem(sleutel('rijles'))) || {}; } catch { return {}; } })(); if (p) zet('rijbewijs', 1); if (L.length && L.every(q => st[q.w])) zet('lessen_alle', 1); }
+function rijles(kop, baan) {
+  if (['Les gehad', 'Goed gedaan', 'Foutloos'].includes(kop)) { tel('les_klaar'); if (kop === 'Foutloos') { tel('les_foutloos'); if (baan.startsWith('Parkeren')) tel('park_foutloos'); } }
+  else if (kop === 'Geslaagd' && baan.startsWith('100 ')) tel('examen_top');
+  lesStand();
+}
+
 // ---- einde van een beurt
 const getal = t => +String(t ?? '').replace(/\D/g, '') || 0;
 /** info en paneel van uitslag.js; maakt de tellingen op en zet onder de uitslag wat het opleverde */
 function uitslag(info, paneel, knoppen) {
-  const { kop = '', baan = '', rijen = [], tekst = '' } = info, m = G.gameMode;
+  const { kop = '', baan = '', rijen = [], tekst = '', meta } = info, m = G.gameMode;
   if (kop === 'Controle' || kop === 'Alles wissen?') return; // een vraag, geen einde
   stap();
   if (m === 'race' && !info.kop) { const p = rijen.findIndex(r => r.ik) + 1; tel('race_klaar'); if (p === 1) tel('race_win'); if (p && p <= 3) tel('race_podium'); if (/sneller dan eerst/.test(tekst)) tel('race_record'); }
   else if (m === 'split') tel('split_klaar');
+  else if (m === 'rijles') rijles(kop, baan);
+  else if (m === 'buiten' && meta) { tel('buiten_potje'); if (meta.gewonnen) { tel('buiten_win'); tel('buiten_win_' + (meta.spel === 'verstop' || meta.spel === 'vlag' ? meta.spel : 'tik')); } if (meta.middag) tel('buiten_middag'); }
   else if (m === 'politie') tel('pol_dienst');
   else if (m === 'brandweer') { tel('brand_dienst'); const q = baan.match(/(\d+) van de (\d+)/); if (q && q[1] === q[2]) tel('brand_perfect'); }
   else if (m === 'ambulance') { tel('ambu_dienst'); if (kop === 'Topdienst') tel('ambu_top'); }
@@ -118,7 +129,7 @@ function rondkijken(m) {
 }
 
 export function startVolg() {
-  haalIn();
+  haalIn(); lesStand();
   haak('uitslag', uitslag); haak('uitslagOv', uitslagOv);
   // opdrachten en gesprekjes van anderen: { soort, id, punten, stad }
   addEventListener('ng-gedaan', e => {

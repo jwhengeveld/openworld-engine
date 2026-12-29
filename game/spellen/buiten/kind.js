@@ -1,5 +1,5 @@
 // De kinderen: eigen figuren (kindmodellen van de engine), rennen over het raster van het veld, worden moe en halen adem.
-// Tekenen gaat via de haak G.tekenHulp, zodat ze net als voorbijgangers opzij springen voor wat te hard aankomt.
+// Tekenen gaat via de haak 'figuren', zodat ze net als voorbijgangers opzij springen voor wat te hard aankomt.
 import { G, clamp, angDiff, collide } from '../../engine/kern/core.js';
 import { outfit, say } from '../../engine/leven/actors.js';
 import { gebaar, figuren } from '../../engine/leven/mensen.js';

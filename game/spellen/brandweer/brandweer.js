@@ -1,7 +1,7 @@
 // Brandweer: een dienst van zes meldingen. Vier branden die steeds lastiger worden en twee keer hulpverlening (hulpverlening.js); het water komt uit de tank en de brandkraan (water.js).
 // Alles wat beeld geeft (vuurlicht, container, richtring) wordt één keer in buildBrandweer gemaakt en daarna alleen verplaatst en aan of uit gezet.
 import { STAD } from '../../engine/kern/stad.js'; import { puntLamp } from '../../engine/beeld/licht.js';
-import * as T from 'three';
+import * as T from 'three'; import { haak } from '../../engine/kern/haken.js';
 import { G, ground, cls, clamp, muren, tegelOp } from '../../engine/kern/core.js'; import { CLS } from '../../engine/kern/staat.js';
 import { GB, propMat } from '../../engine/bouw/geo.js'; import { toonUitslag, sluitUitslag } from '../uitslag.js';
 import { cars, makeCar, outfit, say } from '../../engine/leven/actors.js';
@@ -12,7 +12,7 @@ import { ui } from '../../engine/kern/melding.js';
 import { sfx } from '../../engine/geluid/audio.js'; import { speel } from '../../engine/geluid/klank.js';
 import { puff } from '../../engine/effect/fx.js';
 import { setWeather } from '../../engine/beeld/sky.js'; import { sleutel } from '../../engine/kern/stad.js';
-import { water, buildWater, zetKraan, ruimWater, stapWater } from './water.js'; import { stapVerkeer, ruimVerkeer } from './verkeer.js';
+import { water, buildWater, zetKraan, ruimWater, stapWater } from './water.js'; import { stapWijken, vergeetWijken } from '../wijken.js';
 import { KLUSSEN, boomBij, buildKlus, zetKlus, stapKlus, ruimKlus, klusBlok } from './hulpverlening.js'; import { laadGeluiden } from './geluid.js';
 
 /** per melding van de dienst: wat er kan branden, hoeveel haarden en of het waait */
@@ -138,7 +138,7 @@ function kijkersBij(mx, mz, nx, nz) {
   const FIG = ['fa09', 'ma02', 'fa04', 'ma12'], ACT = ['foto', 'schouders', 'praat', 'bel'];
   for (let i = 0; i < 16 && kijkers.length < 4; i++) { const o = (i % 2 ? 1 : -1) * (4 + Math.floor(i / 2) * 1.6), v = 8 + (i % 3) * 1.4, x = mx + nx * v - nz * o, z = mz + nz * v + nx * o; if (goedePlek(x, z, { x: mx + nx * 1.5, z: mz + nz * 1.5 }, brandState.y)) kijkers.push(mens(FIG[kijkers.length], x, z, Math.atan2(z - mz, mx - x), ACT[kijkers.length])); }
 }
-/* de omstanders bij de brand tekenen mee met de rest van de mensen; een ander spel kan dezelfde haak ook gebruiken */ { const voor = G.tekenHulp; G.tekenHulp = (human, zetMens) => { voor?.(human, zetMens); if (brandState.active) for (const h of kijkers) human(h, h.x, h.y, h.z, h.h, h.ph += .02, 0, 0); }; }
+/* de omstanders bij de brand tekenen mee met de rest van de mensen */ haak('figuren', human => { if (brandState.active) for (const h of kijkers) human(h, h.x, h.y, h.z, h.h, h.ph += .02, 0, 0); });
 
 function ruimBrand() { ruimKlus(); ruimWater(); haarden = []; kijkers = []; if (fireGrp) fireGrp.visible = false; if (fireLight) fireLight.intensity = 0; if (bak) bak.visible = false; if (richt) richt.visible = false; if (brandAuto) { if (pl.car !== brandAuto) cars.del(brandAuto); brandAuto = null; } }
 
@@ -177,7 +177,7 @@ function sluitMelding(gered) {
 
 const RECORD = sleutel('brandweer-cijfer');
 function uitslag() {
-  brandState.klaar = true; ruimBrand(); ruimVerkeer(); const g = brandState.gered, n = DIENST.length, gem = brandState.som / Math.max(1, lijst.length);
+  brandState.klaar = true; ruimBrand(); vergeetWijken(); const g = brandState.gered, n = DIENST.length, gem = brandState.som / Math.max(1, lijst.length);
   let oud = 0; try { oud = +localStorage.getItem(RECORD) || 0; if (gem > oud + .05) localStorage.setItem(RECORD, gem.toFixed(2)); } catch {}
   speel(g === n ? (gem > oud + .05 && oud ? 'record' : 'gewonnen') : 'klaar', .8);
   toonUitslag({ kop: g === n ? 'Alles goed afgelopen' : 'Dienst voorbij', baan: `${g} van de ${n} meldingen op tijd, gemiddeld een ${komma(gem)}`, rijen: lijst,
@@ -216,7 +216,7 @@ export function startBrandweer() {
 export function stopBrandweer() {
   if (brandState.active) { sluitUitslag(); setWay(null); }
   if (brandState.active && weer && weer !== 'helder') setWeather('helder', true); weer = '';
-  brandState.active = false; zoek = null; ruimBrand(); ruimVerkeer();
+  brandState.active = false; zoek = null; ruimBrand(); vergeetWijken();
   brandState.spraying = false; brandState.sirene = false;
   if (fireCar) {
     if (pl.car === fireCar) { fireCar.driven = false; pl.car = null; pl.mode = 'walk'; pl.show = true; }
@@ -229,7 +229,7 @@ const aanraak = () => document.body.classList.contains('touch');
 export function updateBrandweer(dt, wantSpray = false) {
   if (!brandState.active || brandState.klaar) return;
   const opDak = pl.mode === 'car';
-  stapVerkeer(brandState.sirene && opDak && pl.car === fireCar ? fireCar : null, klusBlok());
+  stapWijken(dt, brandState.sirene && opDak && pl.car === fireCar ? fireCar : null, klusBlok());
   stapWater(dt, fireCar, brandState.spraying && !brandState.klus, opDak);
   if (brandState.sirene && opDak && pl.car === fireCar) G.sireneVol = .75;
   if (zoek) { const p = zoekStap(); if (p) meld(p); return; }

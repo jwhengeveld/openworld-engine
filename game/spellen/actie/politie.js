@@ -1,6 +1,6 @@
 // Politie & Need for Speed: Hot Pursuit achtervolgingssysteem (1–5 sterren, surveillances, interventie-eenheden, wegblokkades).
 import { STAD } from '../../engine/kern/stad.js'; import { puntLamp, spotLamp } from '../../engine/beeld/licht.js';
-import * as T from 'three';
+import * as T from 'three'; import { haak } from '../../engine/kern/haken.js';
 import { G, rand, ground, collide, rayWalls, clamp, lerp, angDiff } from '../../engine/kern/core.js';
 import { GB, propMat, TYPES } from '../../engine/bouw/geo.js';
 import { poles } from '../../engine/wereld/props.js';
@@ -61,7 +61,6 @@ export function setPolitieEnabled(on, toast = false) {
 export function buildPolitie(sc) {
   scene = sc;
   G.heatUp = heatUp;
-  G.neemPolitieAuto = neemPolitieAuto;
   G.setPolitieEnabled = setPolitieEnabled;
   if (G.politieEnabled === undefined) G.politieEnabled = false;
   lightB = puntLamp(0x1a66ff, 26, 1.5);
@@ -116,7 +115,7 @@ export function buildPolitie(sc) {
   heliG = hg;
   scene.add(hg);
 
-  G.onSloop = (o, sp) => {
+  haak('gesloopt', (o, sp) => {
     const k = o.breek?.soort === 'lamp' || o.breek?.soort === 'verkeerslicht' ? .48 : .28;
     heatUp(k, pick(MSG_SLOOP));
     if (S.sloop === undefined) S.sloop = 0;
@@ -124,7 +123,7 @@ export function buildPolitie(sc) {
     if (S.sloop === 3) G.nieuws?.(`Melding: verdachte rijdt lantaarnpalen omver in ${STAD.naam}.`);
     else if (S.sloop === 5) G.nieuws?.('Gemeentewerken vraagt extra palen aan: al 5 objecten gesloopt!');
     if (S.sloop >= 10) G.egg?.('sloper');
-  };
+  });
 }
 
 function updateStars() {

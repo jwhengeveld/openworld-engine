@@ -1,6 +1,7 @@
 // Waar de vaste figuren staan (uit de gegevens van de stad) en hoe ze getekend worden. Ze staan niet in de lijsten van de engine,
 // zodat ze niet weglopen of bij regen verdwijnen; tekenen gaat via de haak 'teken' in praat.js.
-import { G, ground, kaartKlas, collide, hash2, plekken, clamp } from '../../engine/kern/core.js';
+import { G, ground, kaartKlas, cls, tegelOp, CLS, collide, hash2, plekken, clamp } from '../../engine/kern/core.js';
+import { treeHash } from '../../engine/wereld/nature.js';
 import { STAD, STAD_ID } from '../../engine/kern/stad.js';
 import { nearest, FEET } from '../../engine/wereld/net.js';
 import { shops } from '../../engine/wereld/shops.js';
@@ -81,8 +82,33 @@ export function bouwFiguren() {
 /** pas zoeken als de speler in de buurt van de stad is (dan zijn markt, muren en hoogtes er) */
 export function zetFiguur(f, q = null) { const a = q || anker(f.id, f.i) || ergens(f.i); f.q = a; Object.assign(f.h, { x: a.x, z: a.z, h: a.h, y: a.y ?? ground(a.x, a.z).h }); f.gezet = !q ? false : true; return a; }
 export function inUren(def, uur) { const [a, b] = def.uren || [0, 24]; return a < b ? uur >= a && uur < b : uur >= a || uur < b; }
-/** vlak voor iemand staat: niet in een muur, en op de grond */
-function zakken(f) { const p = { x: f.h.x, z: f.h.z }; if (!f.q.vast) { collide(p, .4, ground(p.x, p.z).h); f.h.x = p.x; f.h.z = p.z; f.h.y = ground(p.x, p.z).h; } f.gezet = true; }
+/** kan hier iemand staan zonder in een struik, boom, muur of het water te verdwijnen? */
+function vrij(x, z) {
+  const c = cls(x, z); if (c === CLS.shrub || c === CLS.water || c === CLS.building) return false;
+  const S = tegelOp(x, z)?.struik || []; for (let i = 0; i < S.length; i += 5) if (Math.abs(S[i] - x) < 1.3 && Math.abs(S[i + 2] - z) < 1.3) return false;
+  let boom = false; treeHash.near(x, z, 2.2, t => { if (!t.kapot && Math.hypot(t.x - x, t.z - z) < 2.2) boom = true; });
+  if (boom) return false;
+  const p = { x, z }; collide(p, .5, ground(x, z).h); return Math.hypot(p.x - x, p.z - z) < .05;
+}
+/** de kant op waar binnen 2,5 meter water is, of null */
+function water(x, z) { for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283; for (const r of [1.2, 2, 2.5]) if (cls(x + Math.cos(a) * r, z + Math.sin(a) * r) === CLS.water) return kijk(x, z, x + Math.cos(a) * r, z + Math.sin(a) * r); } return null; }
+/** de dichtstbijzijnde vrije plek binnen 14 meter; wie aan het water hoort (nat) blijft daar */
+function vrijePlek(x, z, nat) {
+  for (const eis of nat ? [true, false] : [false]) for (let r = 0; r <= 14; r += .8) for (let k = 0, n = r ? Math.ceil(r * 5) : 1; k < n; k++) {
+    const a = k / n * 6.283, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r, w = eis ? water(X, Z) : null;
+    if ((!eis || w !== null) && vrij(X, Z)) return { x: X, z: Z, h: w };
+  }
+  return null;
+}
+/** vlak voor iemand staat: op een vrije plek en op de grond */
+function zakken(f) {
+  if (!f.q.vast) {
+    const p = vrijePlek(f.h.x, f.h.z, f.id === 'visser');
+    if (p) { f.h.x = p.x; f.h.z = p.z; if (p.h !== null) f.q = { ...f.q, h: p.h }, f.h.h = p.h; } else collide(f.h, .4, ground(f.h.x, f.h.z).h);
+    f.h.y = ground(f.h.x, f.h.z).h;
+  }
+  f.gezet = true;
+}
 
 /** elk beeld: zet, draai naar de speler en spring opzij voor wat te hard aankomt */
 export function stapFiguur(f, dt, zichtbaar) {

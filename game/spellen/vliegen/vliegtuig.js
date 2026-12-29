@@ -60,7 +60,7 @@ const record = () => { try { return +localStorage.getItem(VK + planeState.type) 
 const haal = type => { const k = toestel(type, G.q?.tex === 'laag' || G.mobile ? 1024 : 2048); k.userData.meters ||= cockpit(type, k); return k; }; let warm = false;
 /** alle drie de toestellen één keer klaarzetten bij het instappen, anders hapert het wisselen in de lucht */
 function voorbereiden() { if (warm || !G.tekenNu) return; warm = true; const L = Object.keys(PLANE_TYPES).map(haal).filter(k => k !== tuig); grp.add(...L); const alle = [...L, tuig].filter(Boolean); alle.forEach(k => k.userData.meters?.(true)); try { warmOp(grp, G.tekenNu); } finally { alle.forEach(k => k.userData.meters?.(false)); grp.remove(...L); } }
-export function buildPlane(sc) { scene = sc; bouwVeld(sc); G.planeStep = planeStep; G.planeCam = planeCam; }
+export function buildPlane(sc) { scene = sc; bouwVeld(sc); }
 function opbouwen() {
   if (grp) return; grp = new T.Group(); grp.visible = false; scene.add(grp);
   const vorm = new T.TorusGeometry(10, .42, 10, 48), rand_ = new T.TorusGeometry(10.55, .16, 6, 48), wit = new T.MeshStandardMaterial({ color: 0xffffff, roughness: .4 });

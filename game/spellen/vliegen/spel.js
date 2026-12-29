@@ -1,13 +1,14 @@
 // Vliegen: een ronde langs twaalf ringen met een sportvliegtuig, straaljager, dubbeldekker of helikopter (vliegtuig.js, toestel.js, cockpit.js).
 import { G } from '../../engine/kern/core.js'; import { pl } from '../../engine/speler/player.js'; import { setWeather, setSeason } from '../../engine/beeld/sky.js'; import { zetLive } from '../../engine/kern/live.js';
-import { buildPlane, startPlane, stopPlane, planeState, planeMarkers, togglePlaneSmoke, setPlaneType, planeHint, PLANE_TYPES, startLanding, stopLanding, lesStand, NIVEAUS, landOpen, landRecord } from './vliegtuig.js'; import { klok, LAAG } from '../deel.js';
+import { buildPlane, planeStep, planeCam, startPlane, stopPlane, planeState, planeMarkers, togglePlaneSmoke, setPlaneType, planeHint, PLANE_TYPES, startLanding, stopLanding, lesStand, NIVEAUS, landOpen, landRecord } from './vliegtuig.js'; import { klok, LAAG } from '../deel.js';
 import { eigenSleutel } from '../../engine/kern/stad.js';
 const beste = t => { try { return +localStorage.getItem(eigenSleutel('ng-vlucht-', 'vlucht-') + t) || 0; } catch { return 0; } };
 
 export default {
   reizen: 'Bij het vliegen vlieg je er zelf heen.', // op de kaart niet meteen ergens heen
   id: 'vliegen', css: true, heeft: 'ringen', naam: 'Vliegen', desc: 'Vlieg met een sportvliegtuig, straaljager, dubbeldekker of helikopter een ronde langs twaalf ringen. Of oefen landen op een grasbaan, ook met zijwind.',
-  bouw(scene) { buildPlane(scene); G.togglePlaneSmoke = togglePlaneSmoke; },
+  regels: { toestel: { stap: planeStep, camera: planeCam, actie: togglePlaneSmoke } },
+  bouw: buildPlane,
   instellingen: [
     { sleutel: 'toestel', naam: 'Toestel', std: () => planeState.type, opties: () => Object.values(PLANE_TYPES).map(p => ({ w: p.id, t: p.naam })) },
     { sleutel: 'opdracht', naam: 'Wat ga je doen?', std: 'ringen', opties: () => [{ w: 'ringen', t: 'Ronde langs de ringen' }, ...NIVEAUS.map((n, i) => ({ w: 'land' + i, t: `Landen, ${n.naam.toLowerCase()}`, uit: landOpen(i) ? undefined : 'eerst 60 punten' }))] }],

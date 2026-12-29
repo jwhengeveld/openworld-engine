@@ -1,4 +1,4 @@
-// Brandweer: met sirene naar de melding, blussen met het waterkanon, en hulpverlening (brandweer.js, hulpverlening.js, water.js, verkeer.js).
+// Brandweer: met sirene naar de melding, blussen met het waterkanon, en hulpverlening (brandweer.js, hulpverlening.js, water.js).
 import { G } from '../../engine/kern/core.js'; import { sleutel } from '../../engine/kern/stad.js'; import { setWeather } from '../../engine/beeld/sky.js'; import { zetLive } from '../../engine/kern/live.js';
 import { buildBrandweer, startBrandweer, stopBrandweer, updateBrandweer, brandweerMarkers, brandState, nieuweDienst, wagenTerug, wisselSirene, sireneToets, inWagen } from './brandweer.js'; import { plek, LAAG } from '../deel.js'; import { water } from './water.js';
 

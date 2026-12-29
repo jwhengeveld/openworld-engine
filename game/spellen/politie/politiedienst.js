@@ -1,11 +1,11 @@
 // Politiedienst: een dienst van vijf meldingen. Hier staan de dienst zelf en de achtervolging; de andere meldingen staan in opdrachten.js,
-// waar ze spelen in meldkamer.js en het verkeer dat opzij gaat in verkeer.js.
-import { STAD } from '../../engine/kern/stad.js'; import * as T from 'three';
+// waar ze spelen in meldkamer.js en het verkeer dat opzij gaat in ../wijken.js.
+import { STAD } from '../../engine/kern/stad.js'; import * as T from 'three'; import { haak } from '../../engine/kern/haken.js';
 import { G, CLS, ground, collide, clamp, angDiff } from '../../engine/kern/core.js';
 import { sleutel } from '../../engine/kern/stad.js'; import { speel } from '../../engine/geluid/klank.js'; import { toonUitslag, sluitUitslag } from '../uitslag.js'; import { klok } from '../deel.js';
 import { cars, moving, makeCar, bump, say, outfit } from '../../engine/leven/actors.js';
 import { SOORTEN, PRIO, aanrijtijd, kiesPlek, vergeetPlekken, wegBij } from './meldkamer.js';
-import { stapWijken, vergeetWijken } from './verkeer.js';
+import { stapWijken, vergeetWijken } from '../wijken.js';
 import { bouwOpdrachten, startOpdracht, stapOpdracht, naloopOpdracht, ruimOpdracht, doelOpdracht, terPlaatse, personenOpdracht, markersOpdracht, persoon } from './opdrachten.js';
 import { Route, nearest, CARS, nearSegs, streetAt, startWeg } from '../../engine/wereld/net.js';
 import { pl, enterCar } from '../../engine/speler/player.js';
@@ -129,7 +129,7 @@ export function buildPolitieDienst(sc) {
   bouwMat(); bouwOpdrachten(sc);
 }
 
-G.tekenDienst = human => { if (!dienstState.active) return; for (const c of [dienstState.crook, ...personenOpdracht()]) if (c && Math.hypot(c.x - G.eye.x, c.z - G.eye.z) < 160) human(c, c.x, c.y, c.z, c.h, c.ph, 0, c.v); };
+haak('figuren', human => { if (!dienstState.active) return; for (const c of [dienstState.crook, ...personenOpdracht()]) if (c && Math.hypot(c.x - G.eye.x, c.z - G.eye.z) < 160) human(c, c.x, c.y, c.z, c.h, c.ph, 0, c.v); });
 function cleanupSuspect() {
   if (dienstState.suspect) { cars.del(dienstState.suspect); dienstState.suspect = null; }
   if (dienstState.crook) dienstState.crook = null;

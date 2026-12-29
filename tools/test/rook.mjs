@@ -110,6 +110,12 @@ async function gas() {
   const [x, y, duw] = plek, tik = (type, ty) => stuur('Input.dispatchTouchEvent', { type, touchPoints: ty === undefined ? [] : [{ x, y: ty, id: 1 }] });
   await tik('touchStart', y); if (duw) await tik('touchMove', y - duw); return () => tik('touchEnd');
 }
+/** staat er een begin- of keuzescherm? Kies wat er gekozen staat, net zo lang tot het spel echt loopt (ov laadt eerst zijn diensten) */
+async function keuzes() {
+  await slaap(400);
+  for (let i = 0; i < 40 && await js(`!!NG.G.keuzeOpen?.()`); i++) { await js(`NG.G.keuzeSpelen(), 0`); await slaap(600); }
+  if (await js(`!!NG.G.keuzeOpen?.()`)) throw new Error('het keuzescherm gaat niet weg');
+}
 const menuDicht = () => js(`document.querySelector('#menu')?.hidden === false && NG.menu(false), 0`);
 async function beeld(naam) {
   if (!O.beeld) return; fs.mkdirSync(O.beeld, { recursive: true });
@@ -131,7 +137,8 @@ async function speel(id, soort) {
   nu = rij(id, soort === 'extra' ? { buitenMenu: true } : {}); rijen.push(nu);
   try {
     if (soort !== 'poort') await js(`NG.applyMode('vrij'), 0`);
-    const loopt = await begin(id, soort); if (loopt !== id) { nu.reden = loopt === 'vrij' || !loopt ? 'viel terug op vrij' : String(loopt); return; }
+    let loopt = await begin(id, soort); if (loopt === id) { await keuzes(); loopt = await js(`NG.G.gameMode`); }
+    if (loopt !== id) { nu.reden = loopt === 'vrij' || !loopt ? 'viel terug op vrij' : String(loopt); return; }
     await menuDicht(); await slaap(1200);
     const voor = await js(`[NG.G.frame || 0, NG.pl.x, NG.pl.z]`);
     const los = await gas();
