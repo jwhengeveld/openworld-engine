@@ -66,7 +66,7 @@ GitHub Pages geeft na een push nog hooguit tien minuten oude bestanden. Wie juis
 | Plek | Grenzen | Geschikt voor |
 |---|---|---|
 | GitHub Pages | site tot 1 GB; richtlijn 100 GB verkeer per maand | de eerste keus voor een stad |
-| jsDelivr | repository tot 150 MB, bestand tot 20 MB (hoger op aanvraag); geen grens aan verkeer | uitwijk, en eerste keus bij veel spelers. Wat er één keer staat blijft er staan |
+| jsDelivr | weigert in de praktijk een repository boven 50 MB (gemeten december 2026: losse bestanden van de engine gaven 403); geen grens aan verkeer | alleen voor een kleine stad. Voor de engine en voor Nieuwegein is dit geen bruikbare uitwijk |
 | raw.githubusercontent.com | bedoeld voor losse bestanden, vraagt bij drukte om rust | laatste uitwijk |
 
 Bronnen: [grenzen van GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits), [jsDelivr op GitHub](https://github.com/jsdelivr/jsdelivr#restrictions) (nagekeken in december 2026).

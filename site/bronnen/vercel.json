@@ -1,5 +1,5 @@
 {
-  "//": "Lichte starter op de eigen host: de zware bestanden komen van GitHub Pages, met jsDelivr als uitwijk. {versie} wordt de versie van de engine.",
+  "//": "Lichte starter op de eigen host: de zware bestanden komen van GitHub Pages, met GitHub zelf als uitwijk. {versie} wordt de versie van de engine.",
   "wacht": 6000,
   "startpagina": true,
   "reserve": false,
@@ -9,8 +9,8 @@
       "soort": "pages",
       "adres": "https://jwhengeveld.github.io/openworld-engine/spel/"
     },
-    "jsdelivr": {
-      "soort": "jsdelivr",
+    "github": {
+      "soort": "raw",
       "repo": "jwhengeveld/openworld-engine",
       "label": "v{versie}",
       "map": "game"
@@ -23,13 +23,13 @@
   },
   "standaard": [
     "pages",
-    "jsdelivr"
+    "github"
   ],
   "delen": {
     "steden/nieuwegein/": [
       "stad-nieuwegein",
       "pages",
-      "jsdelivr"
+      "github"
     ]
   },
   "vertrouwd": []

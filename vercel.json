@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "",
-  "buildCommand": "node tools/site.mjs",
+  "buildCommand": "node tools/site.mjs --licht vercel --uit dist",
   "outputDirectory": "dist",
   "trailingSlash": true,
   "regions": [

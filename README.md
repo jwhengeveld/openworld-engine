@@ -104,7 +104,7 @@ Een eigen release met alleen de steden en spellen die jij kiest maak je met `nod
 
 ## Goedkoop online zetten
 
-`node tools/site.mjs --licht <naam>` bouwt een lichte starter: jouw host levert alleen de code, de rest haalt elke speler zelf bij openbare bronnen zoals GitHub Pages en jsDelivr. Zie [docs/ENGINE.md](docs/ENGINE.md), "De lichte starter".
+`node tools/site.mjs --licht <naam>` bouwt een lichte starter: jouw host levert alleen de code, de rest haalt elke speler zelf bij openbare bronnen zoals GitHub Pages. Zie [docs/ENGINE.md](docs/ENGINE.md), "De lichte starter".
 
 ## Nieuwegein: wat echt is en wat niet
 
