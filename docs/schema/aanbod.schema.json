@@ -39,7 +39,8 @@
         "soort": {
           "enum": [
             "stad",
-            "spel"
+            "spel",
+            "uitbreiding"
           ],
           "description": "Wat het is. Een soort die het spel nog niet kent slaat het over; de rest van het bestand blijft werken"
         },

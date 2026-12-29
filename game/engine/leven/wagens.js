@@ -6,7 +6,7 @@ import { inSpiegel } from '../beeld/spiegel.js';
 import { mats } from './wagenlak.js';
 import { BEL } from './wagenbeeld.js';
 import { WAGENS, FIETSEN } from './wagenlijst.js';
-export { WAGENS, FIETSEN, kies } from './wagenlijst.js';
+export { WAGENS, FIETSEN, kies, rijdtMee } from './wagenlijst.js';
 export { busLijn } from './wagenbeeld.js';
 
 export const AS = [0, 1, 2, 3, 4, 5, 6];

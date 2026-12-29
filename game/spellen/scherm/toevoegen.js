@@ -31,6 +31,9 @@ export const SOORT = {
   get spel() {
     return tekst('pak.soort.spel');
   },
+  get uitbreiding() {
+    return tekst('pak.soort.uitbreiding');
+  },
   get bundel() {
     return tekst('pak.soort.bundel');
   },
@@ -173,7 +176,11 @@ async function bekijk(adres) {
         meld(tekst('pak.ophalen', { a, b }));
       });
       if (ik !== beurt) return;
-      meld(k.soort === 'stad' ? tekst('pak.inLijst', { naam: u.meta?.naam || s.naam }) : tekst('pak.toegevoegd'));
+      meld(
+        k.soort === 'stad'
+          ? tekst('pak.inLijst', { naam: u.meta?.naam || s.naam })
+          : tekst(k.soort === 'uitbreiding' ? 'pak.uitbreidingBij' : 'pak.toegevoegd')
+      );
       kaart.lastElementChild.replaceChildren(speelKnop(k));
       balk.hidden = true;
       dispatchEvent(new CustomEvent('ng-pakketten'));
@@ -213,7 +220,7 @@ async function vulLijsten() {
   // eerst wat de maker van het spel heeft goedgekeurd en hier nog niet staat; elke keer opnieuw, want er kan net iets bijgekomen zijn
   const open = openAanbod();
   open.then(a => {
-    const L = [...a.steden, ...a.spellen],
+    const L = [...a.steden, ...a.spellen, ...a.uitbreidingen],
       rij = el('ul', { className: 'pk-rij' });
     for (const q of L)
       rij.append(
@@ -228,6 +235,7 @@ async function vulLijsten() {
   for (const [soort, kop] of [
     ['stad', tekst('pak.steden')],
     ['spel', tekst('pak.spellenAnder')],
+    ['uitbreiding', tekst('pak.uitbreidingenAnder')],
   ]) {
     const uit = el('p', { className: 'pk-klein', textContent: tekst('pak.zoeken') }),
       rij = el('ul', { className: 'pk-rij' });
@@ -235,7 +243,7 @@ async function vulLijsten() {
     zoekPakketten(soort).then(async r => {
       // wat goedgekeurd is staat hierboven al
       const a = await open,
-        goed = new Set([...a.steden, ...a.spellen].map(q => q.pakket.toLowerCase()));
+        goed = new Set([...a.steden, ...a.spellen, ...a.uitbreidingen].map(q => q.pakket.toLowerCase()));
       r.lijst = r.lijst.filter(p => !goed.has(p.adres.toLowerCase()));
       uit.textContent = r.lijst.length
         ? r.oud

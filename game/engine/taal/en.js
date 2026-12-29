@@ -403,6 +403,9 @@ export default {
     letterWissen: 'Delete letter',
   },
   kijk: {
+    dezeUitbreiding: 'this extension',
+    uitbreidingCode: 'an extension lists at least one file in "code"',
+    uitbreidingSpel: 'an extension has no games of its own; make a game package for those',
     geenVolHash: '{wat} has no full checksum',
     geenHashBij: '{wat} has no checksum',
     traag: 'is taking too long',

@@ -289,13 +289,14 @@ export async function listAvailableCities() {
   try {
     if (typeof window !== 'undefined' && window.NG_DESKTOP?.listCities) {
       const list = await window.NG_DESKTOP.listCities();
-      for (const s of list || []) if (s?.id) byId.set(s.id, { ...byId.get(s.id), ...s, bronPakket: 'desktop' });
+      for (const s of list || [])
+        if (s?.id && (s.soort || 'stad') === 'stad') byId.set(s.id, { ...byId.get(s.id), ...s, bronPakket: 'desktop' });
     }
   } catch {}
   try {
     const idb = await cityPackList();
     for (const s of idb)
-      if (s?.id && s.soort !== 'spel') byId.set(s.id, { ...byId.get(s.id), ...s, bronPakket: 'pakket' });
+      if (s?.id && (s.soort || 'stad') === 'stad') byId.set(s.id, { ...byId.get(s.id), ...s, bronPakket: 'pakket' });
   } catch {}
   return [...byId.values()];
 }

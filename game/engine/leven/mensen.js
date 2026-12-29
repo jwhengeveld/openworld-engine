@@ -4,6 +4,7 @@ import * as T from 'three';
 import { G, clamp, lerp, angDiff, ground } from '../kern/core.js';
 import { contact } from '../beeld/contact.js';
 import { FIG, AV, seizoen, keuze, CL, pal, palT } from './mens/figuren.js';
+import { uiterlijk, beginOpsmuk, zetOpsmuk, eindOpsmuk } from './opsmuk.js';
 import {
   NB,
   sub,
@@ -128,6 +129,7 @@ function nieuw(h, x, z) {
   if (h.t1) st.t1 = h.t1;
   if (h.t2) st.t2 = h.t2;
   if (h.zomb) st.zo = 1 + h.nrz;
+  st.uit = uiterlijk(h, FIG[n], a);
   return (h.mn = st);
 }
 /** andere figuur of kleding kiezen */
@@ -266,6 +268,7 @@ export function beginMensen() {
   const c = G.R.cam;
   KM = (innerHeight * 0.5) / Math.tan((c.fov * PI) / 360) / (c.zoom || 1);
   for (const n in AV) for (const l of AV[n].L) l.n = 0;
+  beginOpsmuk();
 }
 /** o: { fiets, dist, stuur, helling, auto } */
 export function zetMens(h, x, y, z, a, pose, v, sc = 1, o = null) {
@@ -294,8 +297,9 @@ export function zetMens(h, x, y, z, a, pose, v, sc = 1, o = null) {
   st.laatst = frame;
   st.x = x;
   st.z = z;
+  // wie zit (in een auto, op een fiets) houdt zijn maat: anders past hij niet meer op de stoel
   const s = h.s > 5 ? h.s - 10 : h.s || 1,
-    S1 = (o?.auto ? clamp(s, 0.93, 1.01) : clamp(s, 0.9, 1.1)) * sc;
+    S1 = (o?.auto ? clamp(s, 0.93, 1.01) : clamp(s, 0.9, 1.1)) * sc * (o?.auto || o?.fiets ? 1 : st.uit?.maat || 1);
   h.mens = st;
   E.set(o?.helling || 0, a, o?.pitch || 0, 'YZX');
   QT.setFromEuler(E);
@@ -312,6 +316,7 @@ export function zetMens(h, x, y, z, a, pose, v, sc = 1, o = null) {
   if (px > 34 && !o?.auto && !o?.swim)
     o?.fiets ? contact(x, y, z, a, 0, 0.82, 0.13, 0.5) : contact(x, y, z, a, 0, 0.2, 0.21, 0.62 * Math.min(1, px / 80));
   const lg = G.qn === 'laag';
+  if (st.uit && !o?.auto) zetOpsmuk(h, st.uit.op);
   let l = px > (lg ? 460 : 230) ? 0 : px > (lg ? 120 : 62) ? 1 : 2;
   while (l < 3 && A.L[l].n >= A.L[l].cap) l++;
   if (l < 3) A.L[l].put(M, st);
@@ -601,6 +606,7 @@ export function palm(h, k, uit) {
 /** rondt het tekenen van mensen af en geeft ongebruikte plekken weer vrij */
 export function eindMensen() {
   for (const n in AV) for (const l of AV[n].L) l.end();
+  eindOpsmuk();
   palT.needsUpdate = true;
   if (frame % 20 === 0)
     for (const st of wie)

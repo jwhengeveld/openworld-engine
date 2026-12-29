@@ -1,8 +1,10 @@
-# Het aanbod: goedgekeurde steden en spellen
+# Het aanbod: goedgekeurde steden, spellen en uitbreidingen
+
+Engels: [en/CATALOGUE.md](en/CATALOGUE.md).
 
 `aanbod.json` in de hoofdmap is de lijst van steden en spellen die de maker van het spel heeft goedgekeurd. Het spel haalt die lijst zelf op en laat zien wat er nog niet op het apparaat staat. Kiest de speler iets, dan haalt het spel het pakket op, kijkt het na en bewaart het, precies zoals bij een pakket dat iemand zelf toevoegt ([STADSPAKKET.md](STADSPAKKET.md)).
 
-Het aanbod komt náást het vrije toevoegen. "Stad of spel van iemand anders toevoegen" met `eigenaar/naam` blijft werken zoals het was; daar is geen goedkeuring voor nodig.
+Het aanbod komt náást het vrije toevoegen. "Zelf toevoegen via GitHub" met `eigenaar/naam` blijft werken zoals het was; daar is geen goedkeuring voor nodig.
 
 ## Iets toevoegen of weghalen
 
@@ -29,7 +31,7 @@ Pas `aanbod.json` aan, leg vast en push naar `main`. Meer is er niet nodig: geen
 |---|---|
 | `formaat` | `1`. Verplicht |
 | `pakketten` | één lijst, hooguit 120 regels. De volgorde is de volgorde in het spel |
-| `soort` | `stad` of `spel`. Staat er nog geen spel in, dan zie je in het spel ook niets van spellen. Een soort die het spel niet kent slaat het over, de rest blijft werken: zo breekt een oudere app niet als er later een soort bijkomt |
+| `soort` | `stad`, `spel` of `uitbreiding`. Staat er nog geen spel in, dan zie je in het spel ook niets van spellen. Een soort die het spel niet kent slaat het over, de rest blijft werken: zo breekt een oudere app niet als er later een soort bijkomt |
 | `id` | dezelfde id als in `pack.json` van het pakket. Staat daar een andere, dan is de regel niet te kiezen |
 | `naam`, `regio`, `beschrijving` | gewone tekst. Het spel toont ze altijd als tekst, nooit als html; een regel met `<` of `>` valt weg |
 | `beschrijvingen` | de beschrijving in andere talen: `{ "en": "…" }` |
@@ -41,10 +43,9 @@ Het schema voor je editor staat in [`schema/aanbod.schema.json`](schema/aanbod.s
 
 ## Wat een speler ziet
 
-- **In de keuzelijst met steden** (startscherm en Instellingen) staat elke goedgekeurde stad die er nog niet is als "… ophalen…". Dat opent het venster met naam, maker, versie en grootte; pas na "Toevoegen" wordt er iets opgehaald.
-- **Bij Instellingen**, "Bijwerken of iets toevoegen", staat onder de pakketten die er al zijn wat er goedgekeurd is en nog niet op het apparaat staat, steden en spellen.
-- **In het venster "Stad of spel toevoegen"** staat het aanbod bovenaan, onder "Goedgekeurd door de maker van het spel", boven de lijsten van anderen.
-- **In de lichte Android-app** (zonder steden erin, zie [BOUWEN.md](BOUWEN.md)) is het aanbod het eerste scherm: kies een stad, bouw een eigen plaats, of voeg iets van iemand anders toe.
+- **In het beheerscherm** (Instellingen, of de stadsnaam op het startscherm) staat op de tab Steden, Spellen of Uitbreidingen wat goedgekeurd is en er nog niet is, met de grootte en "Ophalen". Pas na "Toevoegen" wordt er iets opgehaald.
+- **In het venster "Toevoegen via GitHub"** staat het aanbod bovenaan, boven de lijsten van anderen.
+- **In de lichte Android-app** (zonder steden erin, zie [BOUWEN.md](BOUWEN.md)) is de tab Steden van dit scherm het eerste wat je ziet: ophalen begint meteen en daarna start het spel in die stad.
 
 Een stad die al bij het spel hoort (`game/steden/steden.json`) of al is opgehaald, staat niet nog een keer in de lijst. Een opgehaalde stad werkt bij zoals elk pakket: staat er in haar `pack.json` een hoger nummer, dan biedt het spel de nieuwe versie aan.
 

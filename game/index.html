@@ -30,7 +30,7 @@
   </section>
   <section id="kies" aria-label="Kies een spel" data-verder="#play" inert data-tekst-attr="aria-label:pagina:kiesSpel">
     <div id="kies-beeld" aria-hidden="true"><i></i><i></i></div>
-    <div class="stad-bar"><span class="stad-knop"><p class="plaats">Nieuwegein</p><select id="stad-kies" data-eerst aria-label="Stad kiezen" hidden data-tekst-attr="aria-label:pagina:stadKiezen"></select></span><div class="taalkeuze" data-taalkeuze role="group" aria-label="Taal" data-tekst-attr="aria-label:pagina:taal"></div></div>
+    <div class="stad-bar"><span class="stad-knop"><p class="plaats">Nieuwegein</p><button type="button" id="stad-kies" data-eerst aria-label="Stad kiezen" data-tekst-attr="aria-label:pagina:stadKiezen"></button></span><div class="taalkeuze" data-taalkeuze role="group" aria-label="Taal" data-tekst-attr="aria-label:pagina:taal"></div></div>
     <div class="uitleg"><h2 id="m-naam"></h2><p id="m-desc"></p><button id="play" class="op-hoofd" disabled><b data-tekst="pagina:spelen">Spelen</b></button></div>
     <div class="opties">
       <fieldset id="sz"><legend data-tekst="pagina:tijdSeizoen">Tijd en seizoen</legend><label><input type="radio" name="sz" value="nu"><span data-tekst="pagina:nu">Nu</span></label><label><input type="radio" name="sz" value="lente"><span data-tekst="pagina:lente">Lente</span></label><label><input type="radio" name="sz" value="zomer"><span data-tekst="pagina:zomer">Zomer</span></label><label><input type="radio" name="sz" value="herfst"><span data-tekst="pagina:herfst">Herfst</span></label><label><input type="radio" name="sz" value="winter"><span data-tekst="pagina:winter">Winter</span></label></fieldset>
@@ -144,17 +144,14 @@
     <label class="chk" data-tekst="pagina:kinderslot"><input type="checkbox" id="s-kind" checked> Kinderslot: spellen met wapens blijven dicht</label>
     <label class="chk" data-tekst="pagina:politie"><input type="checkbox" id="s-politie"> Politie en achtervolgingen aan (bij straatraces)</label>
     <h3 data-tekst="pagina:uitbreidingen">Stad en uitbreidingen</h3>
-    <label id="s-stad-rij" hidden data-tekst="pagina:stad">Stad <select id="s-stad" data-eerst></select></label>
-    <details id="upd-box"><summary data-tekst="pagina:bijwerken">Bijwerken of iets toevoegen</summary>
+    <button type="button" id="s-stad" data-tekst="pagina:beheren">Steden, spellen en uitbreidingen beheren</button>
+    <details id="upd-box"><summary data-tekst="pagina:bijwerken">Bijwerken</summary>
       <p id="upd-ver"></p>
       <div class="upd-btns">
         <button type="button" id="upd-engine" data-tekst="pagina:nieuwSpel">Is er een nieuwere versie van het spel?</button>
         <button type="button" id="upd-stad" data-tekst="pagina:nieuwStad">Is er een nieuwere versie van de stad?</button>
         <button type="button" id="upd-apply" hidden data-tekst="pagina:nuBij">Nu bijwerken</button>
       </div>
-      <div class="upd-btns"><button type="button" id="upd-voeg" data-tekst="pagina:voegToe">Stad of spel van iemand anders toevoegen</button></div>
-      <div id="upd-lijst"></div>
-      <div class="upd-url"><input type="url" id="upd-mode-url" placeholder="Eenvoudig spel zonder code (json)" aria-label="Adres van een eenvoudig spel zonder code" data-tekst-attr="aria-label:pagina:jsonAdres;placeholder:pagina:jsonSpel"><button type="button" id="upd-mode-btn" data-tekst="pagina:ophalen">Ophalen</button></div>
       <p id="upd-msg" role="status"></p>
     </details>
     <h3 data-tekst="pagina:overig">Overig</h3>

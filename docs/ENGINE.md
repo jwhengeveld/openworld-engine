@@ -83,6 +83,7 @@ Haalt een apparaat het tijdens het spelen niet, dan stapt `zetTrap` in `spel.js`
 | `core.js` | Voordeur van de kern: geeft door wat bijna elk bestand nodig heeft. |
 | `geheugen.js` | Geeft werkgeheugen terug nadat modellen op de videokaart staan. |
 | `haken.js` | Haken: zo doen steden en spellen mee zonder dat de engine ze kent. |
+| `uitbreiding.js` | Wat een uitbreiding kan veranderen: mensen en verkeer (docs/UITBREIDINGEN.md). |
 | `input.js` | Toetsenbord, muis, controller en aanraking. |
 | `laden.js` | Bestanden binnenhalen: van internet, uit de opslag van de browser of uit een stadspakket, met de voortgang voor het laadscherm. |
 | `live.js` | De stand Nu: echte klok, zon, weer, dienstregeling en drukte. |
@@ -303,6 +304,7 @@ Haalt een apparaat het tijdens het spelen niet, dan stapt `zetTrap` in `spel.js`
 | `kleding.js` | Willekeurige kleren voor wie er op straat loopt, fietst of rijdt. |
 | `life.js` | Het leven op straat: dieren, boten, zittende mensen, marktlui en vliegtuigen plaatsen, bijwerken en tekenen. |
 | `mensen.js` | Mensen tekenen: figuur kiezen, houding bepalen en alles in een paar grote tekenopdrachten zetten. |
+| `opsmuk.js` | Wat een uitbreiding aan mensen verandert: hun maat en wat ze dragen. |
 | `schepen.js` | Binnenvaartschepen op het grote water. |
 | `tekenen.js` | Verkeer, fietsers en mensen elk beeld in de tekenlijsten zetten, met lampen, schaduwvlekken en tekstwolkjes. |
 | `verkeer.js` | Hoe het verkeer rijdt: volgen, remmen, voorrang, stoplichten, overwegen, en loskomen als het vastloopt. |

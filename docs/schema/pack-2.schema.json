@@ -22,6 +22,7 @@
       "enum": [
         "stad",
         "spel",
+        "uitbreiding",
         "bundel"
       ],
       "default": "stad",
@@ -279,7 +280,8 @@
           "soort": {
             "enum": [
               "stad",
-              "spel"
+              "spel",
+              "uitbreiding"
             ]
           },
           "naam": {
@@ -373,6 +375,24 @@
             "minItems": 1
           }
         }
+      }
+    }
+,
+    {
+      "if": {
+        "properties": {
+          "soort": {
+            "const": "uitbreiding"
+          }
+        },
+        "required": [
+          "soort"
+        ]
+      },
+      "then": {
+        "required": [
+          "code"
+        ]
       }
     }
   ],

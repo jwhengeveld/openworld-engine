@@ -12,8 +12,8 @@ export const AANBOD = [
 export const AANBODGRENS = { bytes: 65536, aantal: 120 };
 const SLEUTEL = 'opencity-aanbod',
   VERS = 10 * 60e3, // zo lang vragen we het niet opnieuw
-  /** de soorten die deze versie kent, met de lijst waar ze in komen. Een nieuwe soort (een uitbreiding) komt hier bij */
-  SOORTEN = { stad: 'steden', spel: 'spellen' };
+  /** de soorten die deze versie kent, met de lijst waar ze in komen */
+  SOORTEN = { stad: 'steden', spel: 'spellen', uitbreiding: 'uitbreidingen' };
 
 const kort = (t, n) => (typeof t === 'string' ? t.replace(/\p{C}/gu, '').trim().slice(0, n) : ''),
   perTaal = o =>
@@ -36,13 +36,13 @@ function pakketAdres(v) {
 }
 
 /**
- * Kijkt het ingelezen aanbod na. Geeft { steden, spellen, fouten, overgeslagen }; elk ding is { id, soort, naam, regio, beschrijving,
+ * Kijkt het ingelezen aanbod na. Geeft { steden, spellen, uitbreidingen, fouten, overgeslagen }; elk ding is { id, soort, naam, regio, beschrijving,
  * beschrijvingen, pakket }. Een regel die niet deugt valt weg (met een reden in `fouten`), de rest blijft bruikbaar. Een regel van een soort
  * die deze versie niet kent wordt overgeslagen zonder fout: zo breekt een ouder spel niet als er later een soort bijkomt. Deugt het geheel
  * niet, dan zijn beide lijsten leeg.
  */
 export function kijkAanbod(j) {
-  const uit = { steden: [], spellen: [], fouten: [], overgeslagen: 0 };
+  const uit = { steden: [], spellen: [], uitbreidingen: [], fouten: [], overgeslagen: 0 };
   if (!j || typeof j !== 'object' || Array.isArray(j) || j.formaat !== 1) return (uit.fouten.push('formaat'), uit);
   const L = j.pakketten ?? [],
     gezien = new Set();
@@ -140,8 +140,8 @@ async function haalTekst(adres) {
 }
 
 /**
- * Het aanbod van nu: { steden, spellen, oud, fout }. Lukt ophalen niet (geen net, een kapot bestand), dan komt het vorige antwoord terug met
- * `oud`, en is dat er niet, dan twee lege lijsten met `fout`. Gooit nooit: zonder aanbod werkt alles gewoon door.
+ * Het aanbod van nu: { steden, spellen, uitbreidingen, oud, fout }. Lukt ophalen niet (geen net, een kapot bestand), dan komt het vorige antwoord terug met
+ * `oud`, en is dat er niet, dan lege lijsten met `fout`. Gooit nooit: zonder aanbod werkt alles gewoon door.
  */
 export async function haalAanbod({
   adressen = aanbodAdressen(),
@@ -149,10 +149,12 @@ export async function haalAanbod({
   haal = haalTekst,
   nu = Date.now(),
 } = {}) {
-  if (aanbodUit()) return { steden: [], spellen: [] };
+  const leeg = { steden: [], spellen: [], uitbreidingen: [] },
+    uit = v => ({ steden: v.steden, spellen: v.spellen, uitbreidingen: v.uitbreidingen || [] });
+  if (aanbodUit()) return leeg;
   const oud = opslag.lees(),
     past = oud?.adres === adressen[0] && Array.isArray(oud.steden) && Array.isArray(oud.spellen);
-  if (past && nu - oud.t < VERS && nu >= oud.t) return { steden: oud.steden, spellen: oud.spellen };
+  if (past && nu - oud.t < VERS && nu >= oud.t) return uit(oud);
   // ?offline (toetsen): niets van het net, alleen wat er al bewaard was
   if (new URLSearchParams(globalThis.location?.search || '').has('offline')) adressen = [];
   for (const adres of adressen)
@@ -160,10 +162,10 @@ export async function haalAanbod({
       const k = kijkAanbod(JSON.parse(await haal(adres)));
       if (k.fouten.length) console.warn('[aanbod]', k.fouten.join('; '));
       if (k.fouten[0] === 'formaat') continue;
-      opslag.zet({ t: nu, adres: adressen[0], steden: k.steden, spellen: k.spellen });
-      return { steden: k.steden, spellen: k.spellen };
+      opslag.zet({ t: nu, adres: adressen[0], ...uit(k) });
+      return uit(k);
     } catch (e) {
       console.warn('[aanbod]', adres, e?.message || e);
     }
-  return past ? { steden: oud.steden, spellen: oud.spellen, oud: true } : { steden: [], spellen: [], fout: true };
+  return past ? { ...uit(oud), oud: true } : { ...leeg, fout: true };
 }

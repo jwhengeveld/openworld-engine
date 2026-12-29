@@ -115,7 +115,7 @@ test('nakijken: een vreemd geheel geeft twee lege lijsten', () => {
 
 test('een soort die deze versie niet kent wordt overgeslagen, de rest blijft werken', () => {
   const k = kijkAanbod(
-    aanbod([stad(), stad({ soort: 'uitbreiding', id: 'kabouters', naam: 'Kabouters' }), stad({ id: 'stad-twee' })])
+    aanbod([stad(), stad({ soort: 'voertuigset', id: 'kabouters', naam: 'Kabouters' }), stad({ id: 'stad-twee' })])
   );
   assert.deepEqual(k.fouten, [], 'geen fout: een ouder spel breekt niet op een nieuwe soort');
   assert.equal(k.overgeslagen, 1);
@@ -125,8 +125,13 @@ test('een soort die deze versie niet kent wordt overgeslagen, de rest blijft wer
   );
   assert.deepEqual(k.spellen, []);
   // ook als de regel van die soort velden heeft die wij niet kennen of missen
-  assert.equal(kijkAanbod(aanbod([{ soort: 'uitbreiding', iets: [1, 2] }, stad()])).steden.length, 1);
+  assert.equal(kijkAanbod(aanbod([{ soort: 'voertuigset', iets: [1, 2] }, stad()])).steden.length, 1);
   assert.equal(kijkAanbod(aanbod([stad({ soort: 'constructor' })])).steden.length, 0);
+});
+
+test('een uitbreiding in het aanbod komt in haar eigen lijst', () => {
+  const k = kijkAanbod(aanbod([stad({ soort: 'uitbreiding', id: 'kabouters', naam: 'Kabouters' })]));
+  assert.deepEqual([k.uitbreidingen.map(u => u.id), k.steden, k.overgeslagen], [['kabouters'], [], 0]);
 });
 
 test('wat er nog niet is', () => {
@@ -152,7 +157,7 @@ test('ophalen: eerste adres dat werkt, bewaren, en zonder net het vorige antwoor
     goed = JSON.stringify(aanbod());
   // zonder net en zonder iets bewaards: leeg, met `fout`, en geen uitzondering
   let r = await haalAanbod({ adressen, opslag, haal: haal([new Error('weg'), new Error('weg')]), nu: 1e6 });
-  assert.deepEqual(r, { steden: [], spellen: [], fout: true });
+  assert.deepEqual(r, { steden: [], spellen: [], uitbreidingen: [], fout: true });
   // het eerste adres is kapot (geen JSON), het tweede goed
   r = await haalAanbod({ adressen, opslag, haal: haal(['<html>', goed]), nu: 1e6 });
   assert.equal(r.steden[0].id, 'dorp');

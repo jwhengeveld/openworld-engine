@@ -34,6 +34,8 @@ export { setWeather, season } from '../engine/beeld/sky.js';
  * addSeg([x0, z0, x1, z1, onder, boven], t.k) hoort bij dat stuk kaart en gaat er vanzelf mee weg.
  */
 export const opPlek = (x, z, f) => void opTegel.push(t => tegelOp(x, z) === t && f(t));
+// ---- uitbreidingen: wat in elk spel en elke stad anders is (docs/UITBREIDINGEN.md)
+export { mensen, verkeer } from '../engine/kern/uitbreiding.js';
 // ---- dingen maken
 export { GB, Scatter, propMat } from '../engine/bouw/geo.js';
 export { laadGlb } from '../engine/bouw/glb.js';

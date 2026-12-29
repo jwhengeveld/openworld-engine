@@ -1,4 +1,4 @@
-// Bijwerken in de Android-app (Instellingen, Bijwerken of iets toevoegen): één lijst met het spel, de steden en wat de speler zelf toevoegde, met de
+// Bijwerken in de Android-app (Instellingen, Bijwerken): één lijst met het spel, de steden en wat de speler zelf toevoegde, met de
 // versie van nu en de nieuwe, de grootte en de voortgang. Het werk zelf doet engine/kern/bron/app.js.
 import { maakBijwerker, vindSchil } from '../../../engine/kern/bron/app.js';
 import { APPGRENS } from '../../../engine/kern/bron/appversie.js';
@@ -167,7 +167,13 @@ export async function initBijwerken({ vernieuw }) {
       if (!u.nieuw) continue;
       const p = { m, nieuw: u.versie };
       pakketten = [...pakketten.filter(q => q.m.id !== m.id), p];
-      if (m.id !== STAD_ID && m.soort !== 'spel' && !m.stempel && (m.bytes || 0) < APPGRENS.VANZELF && inMenu())
+      if (
+        m.id !== STAD_ID &&
+        (m.soort || 'stad') === 'stad' &&
+        !m.stempel &&
+        (m.bytes || 0) < APPGRENS.VANZELF &&
+        inMenu()
+      )
         await haalPakket(p);
     }
     pakketStand = '';
