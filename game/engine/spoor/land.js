@@ -31,6 +31,27 @@ const MUUR = [
     [0.06, 0.06, 0.066],
     [0.075, 0.068, 0.062],
     [0.15, 0.056, 0.034],
+  ],
+  KANTOOR = [
+    [0.5, 0.47, 0.41],
+    [0.34, 0.16, 0.105],
+    [0.42, 0.41, 0.39],
+    [0.56, 0.54, 0.49],
+    [0.27, 0.13, 0.09],
+    [0.4, 0.3, 0.2],
+    [0.2, 0.23, 0.24],
+  ],
+  PANEEL = [
+    [0.5, 0.51, 0.5],
+    [0.16, 0.22, 0.26],
+    [0.34, 0.35, 0.35],
+    [0.44, 0.4, 0.33],
+    [0.14, 0.2, 0.16],
+  ],
+  RANDJE = [
+    [0.6, 0.59, 0.56],
+    [0.12, 0.13, 0.14],
+    [0.3, 0.3, 0.3],
   ];
 
 /** afstand tot het spoor: `lijn` is een rij x, y, hoogte om de tien meter, met NaN waar de lijn het vak verlaat */
@@ -140,66 +161,215 @@ function fijn(p, l) {
   return u;
 }
 
-/** een huis: gevels met ramen, een zadeldak als het een rechthoek is, anders plat */
-function huis(V, e, d, h2) {
-  let r = dun(e.r[0].concat(e.r[0][0], e.r[0][1]), d < 200 ? 0.5 : 1.6, true);
-  r = r.slice(0, -2);
-  if (r.length < 6) return;
-  if (opp(r) < 0) {
-    const q = [];
-    for (let i = r.length - 2; i >= 0; i -= 2) q.push(r[i], r[i + 1]);
-    r = q;
+/** een ring afgeknipt op het vak, met een paar centimeter overlap tegen kieren */
+export function knipVak(r) {
+  const A = -0.05,
+    B = VAK + 0.05;
+  for (const [k, g, om] of [
+    [0, A, 1],
+    [0, B, -1],
+    [1, A, 1],
+    [1, B, -1],
+  ]) {
+    // prettier-ignore
+    let buiten = false;
+    for (let i = k; i < r.length && !buiten; i += 2) buiten = (r[i] - g) * om < 0;
+    if (!buiten) continue;
+    const uit = [];
+    for (let i = 0, n = r.length, j = n - 2; i < n; j = i, i += 2) {
+      const a = (r[j + k] - g) * om,
+        b = (r[i + k] - g) * om;
+      if (a < 0 !== b < 0) {
+        const t = a / (a - b),
+          p = [r[j] + (r[i] - r[j]) * t, r[j + 1] + (r[i + 1] - r[j + 1]) * t];
+        p[k] = g;
+        uit.push(...p);
+      }
+      if (b >= 0) uit.push(r[i], r[i + 1]);
+    }
+    r = uit;
   }
-  const A = opp(r);
+  return r;
+}
+/** een muur van a naar b, van de grond tot hoogte t. De ramen passen er altijd heel in: vak = breedte van een raam met muur, laag = hoogte van een verdieping */
+function muurvlak(V, a, b, t, vak = 2.6, laag = 2.85, y0 = -0.4) {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]),
+    u = l < vak * 0.55 ? 0.3 : Math.max(1, Math.round(l / vak)) * vak,
+    v = Math.max(1, Math.round(t / laag)) * laag;
+  V.vier([a[0], y0, -a[1]], [b[0], y0, -b[1]], [b[0], t, -b[1]], [a[0], t, -a[1]], [[0, y0], [u, y0], [u, v], [0, v]]); // prettier-ignore
+}
+/** hoe ver kun je vanaf (x, y) in richting (ux, uy) voor je de rand van de veelhoek tegenkomt */
+function straal(R, x, y, ux, uy) {
+  let d = 1e9;
+  for (const r of R)
+    for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
+      const ex = r[i] - r[j],
+        ey = r[i + 1] - r[j + 1],
+        D = ux * ey - uy * ex;
+      if (Math.abs(D) < 1e-9) continue;
+      const t = ((r[j] - x) * ey - (r[j + 1] - y) * ex) / D,
+        s = ((r[j] - x) * uy - (r[j + 1] - y) * ux) / D;
+      if (t > 0.3 && t < d && s >= 0 && s <= 1) d = t;
+    }
+  return d;
+}
+/** een blok in de binnenstad: op de kaart één vlak, in het echt een rij panden met elk een eigen gevel en dak */
+function stadsblok(V, R, d, h2) {
+  let z = h2 * 1e4;
+  const kans = () => (z = (z * 16807 + 11) % 2147483647) / 2147483647,
+    dichtbij = d < 260;
+  for (let i = 0; i < 5; i++) kans();
+  V.kleur([0.17, 0.165, 0.16], S.effen).plat(driehoeken(R), 5.6);
+  for (const r of R)
+    for (let i = 0, n = r.length; i < n; i += 2) {
+      const a = [r[i], r[i + 1]],
+        dx = r[(i + 2) % n] - a[0],
+        dy = r[(i + 3) % n] - a[1],
+        l = Math.hypot(dx, dy);
+      if (l < 3.2) {
+        V.kleur([0.2, 0.17, 0.15], S.effen);
+        muurvlak(V, a, [r[(i + 2) % n], r[(i + 3) % n]], 5.6);
+        continue;
+      }
+      const ux = dx / l,
+        uy = dy / l,
+        m = Math.max(1, Math.round(l / (dichtbij ? 6 + kans() * 4 : 13)));
+      for (let q = 0; q < m; q++) {
+        const s0 = (l * q) / m,
+          s1 = (l * (q + 1)) / m,
+          sm = (s0 + s1) / 2,
+          D = Math.min(9.5, straal(R, a[0] + ux * sm - uy * 0.05, a[1] + uy * sm + ux * 0.05, -uy, ux) * 0.5);
+        if (D < 1.5) {
+          V.kleur([0.2, 0.17, 0.15], S.effen);
+          muurvlak(V, [a[0] + ux * s0, a[1] + uy * s0], [a[0] + ux * s1, a[1] + uy * s1], 5.6);
+          continue;
+        }
+        const lagen = 2 + ((kans() * 2.4) | 0) + (kans() < 0.15 ? 1 : 0),
+          goot = lagen * 2.85 + 0.5 + kans() * 0.5,
+          nok = goot + Math.min(4.2, D * (0.36 + kans() * 0.2)),
+          muur = MUUR[(kans() * MUUR.length) | 0].map(c => c * (0.85 + kans() * 0.3)),
+          dak = DAK[(kans() * DAK.length) | 0],
+          plat = kans() < 0.22,
+          P = (s, w, h) => [a[0] + ux * s - uy * w, h, -(a[1] + uy * s + ux * w)],
+          K = (s, w) => [a[0] + ux * s - uy * w, a[1] + uy * s + ux * w],
+          sch = Math.hypot(D / 2, nok - goot);
+        V.kleur(muur, S.gevel - 0.38 + kans() * 0.76);
+        muurvlak(V, K(s0, 0), K(s1, 0), goot);
+        if (dichtbij) {
+          muurvlak(V, K(s1, D), K(s0, D), goot);
+          V.kleur(muur, S.effen);
+          V.vier(P(s1, 0, 4), P(s1, D, 4), P(s1, D, goot), P(s1, 0, goot)).vier(P(s0, D, 4), P(s0, 0, 4), P(s0, 0, goot), P(s0, D, goot)); // prettier-ignore
+          if (!plat) V.drie(P(s1, 0, goot), P(s1, D, goot), P(s1, D / 2, nok)).drie(P(s0, D, goot), P(s0, 0, goot), P(s0, D / 2, nok)); // prettier-ignore
+        }
+        if (plat) {
+          V.kleur([0.2, 0.195, 0.19], S.effen).vier(P(s0, 0, goot), P(s1, 0, goot), P(s1, D, goot), P(s0, D, goot));
+          V.kleur([0.6, 0.58, 0.53], S.effen).vier(P(s0, -0.18, goot - 0.35), P(s1, -0.18, goot - 0.35), P(s1, -0.18, goot + 0.1), P(s0, -0.18, goot + 0.1)); // prettier-ignore
+          V.vier(P(s0, -0.18, goot + 0.1), P(s1, -0.18, goot + 0.1), P(s1, 0.1, goot + 0.1), P(s0, 0.1, goot + 0.1));
+          continue;
+        }
+        const w = s1 - s0,
+          uv = [[0, 0], [w, 0], [w, sch], [0, sch]]; // prettier-ignore
+        V.kleur(dak, S.dak).vier(P(s0, -0.25, goot - 0.1), P(s1, -0.25, goot - 0.1), P(s1, D / 2, nok), P(s0, D / 2, nok), uv); // prettier-ignore
+        V.vier(P(s1, D, goot), P(s0, D, goot), P(s0, D / 2, nok), P(s1, D / 2, nok), uv);
+      }
+    }
+}
+/** kantoor, winkelcentrum, bedrijfshal of flat: gevels met ramen, een dakrand en wat er op zo'n plat dak staat */
+function grootgebouw(V, e, R, B, A, d, h2) {
+  const k = n => (h2 * 7919 * (n + 1)) % 1,
+    hal = !e.hoog && A > 1500 && k(1) < 0.42,
+    flat = e.hoog && k(1) < 0.5,
+    laag = flat ? 2.85 : 3.5,
+    muur = (hal ? PANEEL : KANTOOR)[(k(2) * (hal ? PANEEL : KANTOOR).length) | 0],
+    lagen = Math.max(1, Math.round((e.h || (e.hoog ? Math.min(62, 15 + h2 * 22 + (A < 900 ? 12 : 0)) : hal ? 7 + h2 * 3 : 7 + h2 * 9)) / laag)), // prettier-ignore
+    goot = lagen * laag + 0.4,
+    pui = hal ? 3.5 : goot;
+  for (const r of R)
+    for (let i = 0, n = r.length; i < n; i += 2) {
+      const a = [r[i], r[i + 1]],
+        b = [r[(i + 2) % n], r[(i + 3) % n]];
+      V.kleur(muur, flat ? S.gevel - 0.1 + k(3) * 0.3 : S.kantoor - 0.3 + k(3) * 0.6);
+      muurvlak(V, a, b, pui, flat ? 2.6 : 3.6, laag);
+      if (hal) muurvlak(V.kleur(PANEEL[(k(4) * PANEEL.length) | 0], S.metaal), a, b, goot, 3.6, laag, pui);
+      if (d > 420) continue;
+      /* dakrand, een handbreed voor de gevel */ const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
+        nx = ((b[1] - a[1]) / l) * 0.15,
+        ny = (-(b[0] - a[0]) / l) * 0.15,
+        P = (p, m, h) => [p[0] + nx * m, h, -(p[1] + ny * m)];
+      V.kleur(RANDJE[(k(5) * RANDJE.length) | 0], S.effen);
+      V.vier(P(a, 1, goot - 0.3), P(b, 1, goot - 0.3), P(b, 1, goot + 0.35), P(a, 1, goot + 0.35));
+      V.vier(P(a, 1, goot + 0.35), P(b, 1, goot + 0.35), P(b, -1, goot + 0.35), P(a, -1, goot + 0.35));
+      V.vier(P(b, -1, goot), P(a, -1, goot), P(a, -1, goot + 0.35), P(b, -1, goot + 0.35));
+    }
+  V.kleur(k(6) < 0.6 ? [0.3, 0.29, 0.27] : [0.15, 0.15, 0.155], S.effen).plat(driehoeken(R), goot);
+  if (d > 420 || !B) return;
+  const h = Math.atan2(B.u[1], B.u[0]),
+    n = Math.min(7, 1 + ((A / 700) | 0));
+  for (let i = 0; i < n; i++) {
+    const s = B.L * ((i + 0.5) / n),
+      t = B.B * (0.3 + 0.4 * k(8 + i)),
+      x = B.c[0] + B.u[0] * s + B.v[0] * t,
+      y = B.c[1] + B.u[1] * s + B.v[1] * t,
+      groot = i === (n >> 1),
+      l = groot ? 4.5 : 2.2,
+      vrij = [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([p, q]) => binnen(R, x + p * l, y + q * l)); // prettier-ignore
+    if (!vrij) continue;
+    if (groot) V.kleur([0.36, 0.37, 0.37], S.metaal).doos(x, goot, -y, 5, 2.4, 3.2, h);
+    else if (i & 1) V.kleur([0.5, 0.52, 0.52], S.metaal).doos(x, goot, -y, 1.8, 1, 1.4, h);
+    else V.kleur([0.5, 0.56, 0.58], S.glas).doos(x, goot, -y, 2.6, 0.5, 1.3, h);
+  }
+}
+/** een huis: gevels met ramen, een zadeldak als het een rechthoek is, anders plat */
+function huis(V, e, d, h2, licht) {
+  const R = [];
+  for (const [i, q] of e.r.entries()) {
+    let r = dun(q.concat(q[0], q[1]), d < 200 ? 0.5 : 1.6, true).slice(0, -2);
+    if (r.length < 6) {
+      if (!i) return;
+      continue;
+    }
+    /* buitenrand tegen de klok in, binnenplaatsen met de klok mee: dan wijzen alle gevels naar buiten */
+    if (opp(r) < 0 === !i) r = Array.from({ length: r.length }, (_, j) => r[r.length - 2 - (j & ~1) + (j & 1)]);
+    if (!i || -opp(r) > 12) R.push(r);
+  }
+  const r = R[0],
+    A = opp(r);
   if (A < 9) return;
   const B = rechthoek(r),
     recht = B && B.L * B.B < A * 1.22,
     kas = e.t === 'kas',
     zadel = !kas && !e.hoog && recht && B.B < 15 && B.B > 3 && (!e.h || e.h < 13),
-    muur = kas ? [0.42, 0.5, 0.5] : MUUR[(h2 * MUUR.length) | 0],
+    kerk = e.t === 'kerk';
+  if (!kas && !zadel && !kerk && (e.hoog || A > 480)) {
+    /* veel hoeken en niet hoog: dat zijn panden aan elkaar */
+    if (!e.hoog && !recht && r.length >= 16 && !licht) stadsblok(V, R, d, h2);
+    else grootgebouw(V, e, R, B, A, d, h2);
+    return;
+  }
+  const muur = kas ? [0.42, 0.5, 0.5] : MUUR[(h2 * MUUR.length) | 0],
     goot = kas
       ? 4
       : e.h
         ? zadel
           ? Math.max(2.4, e.h - B.B * 0.4)
           : e.h
-        : e.hoog
-          ? Math.min(62, 15 + h2 * 22 + (A < 900 ? 12 : 0))
-          : zadel
-            ? A < 45
-              ? 2.3
-              : A > 320
-                ? 3.4 + h2 * 1.2
-                : 3 + ((h2 * 7) % 1) * 2.6
-            : A > 1500
-              ? 7 + h2 * 5
-              : A < 40
-                ? 2.6
-                : 3.4 + h2 * 3.4;
-  const vlak = !kas && (A < 45 || (A > 1500 && !e.hoog)) ? S.effen : S.gevel;
-  V.kleur(
-    vlak === S.effen && A > 1500 ? [0.3 + h2 * 0.2, 0.32 + h2 * 0.18, 0.33 + h2 * 0.16] : muur,
-    kas ? S.glas : vlak
-  );
-  const n = r.length;
-  for (let i = 0; i < n; i += 2) {
-    const j = (i + 2) % n,
-      a = [r[i], r[i + 1]],
-      b = [r[j], r[j + 1]],
-      l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    V.vier(
-      [a[0], -0.4, -a[1]],
-      [b[0], -0.4, -b[1]],
-      [b[0], goot, -b[1]],
-      [a[0], goot, -a[1]],
-      [
-        [0, -0.4],
-        [l, -0.4],
-        [l, goot],
-        [0, goot],
-      ]
-    );
-  }
+        : zadel
+          ? A < 45
+            ? 2.3
+            : A > 320
+              ? 3.4 + h2 * 1.2
+              : 3 + ((h2 * 7) % 1) * 2.6
+          : A < 40
+            ? 2.6
+            : 3.4 + h2 * 3.4;
+  V.kleur(muur, kas ? S.glas : A < 45 ? S.effen : S.gevel - 0.2 + ((h2 * 31) % 1) * 0.4);
+  for (const q of R)
+    for (let i = 0, n = q.length; i < n; i += 2) {
+      const a = [q[i], q[i + 1]],
+        b = [q[(i + 2) % n], q[(i + 3) % n]];
+      if (kas) muurvlak(V, a, b, goot, 1.6, 1.1);
+      else muurvlak(V, a, b, goot);
+    }
   const dak = kas ? [0.5, 0.58, 0.58] : DAK[((h2 * 97) % 1) * DAK.length | 0]; // prettier-ignore
   if (zadel || (kas && B)) {
     const { c, u, v, L } = B,
@@ -224,10 +394,10 @@ function huis(V, e, d, h2) {
       V.kleur(muur, S.effen).doos(p[0], goot + b * 0.2, -p[1], 0.7, b * 0.32, 0.6, Math.atan2(u[1], u[0]));
     }
   } else {
-    V.kleur([0.13, 0.13, 0.135], S.effen).plat(driehoeken([r]), goot);
+    V.kleur([0.17, 0.168, 0.165], S.effen).plat(driehoeken(R), goot);
     if (d < 300 && A > 200) {
       const [x, y] = zwaar(r);
-      if (binnen([r], x, y)) V.kleur([0.34, 0.34, 0.34], S.effen).doos(x, goot, -y, 3.2, 1.6, 2.6, h2 * 3);
+      if (binnen(R, x, y)) V.kleur([0.34, 0.34, 0.34], S.effen).doos(x, goot, -y, 3.2, 1.2, 2.6, h2 * 3);
     }
   }
   if (e.t === 'kerk' && B) {
@@ -313,8 +483,12 @@ function viaduct(V, w, z, einden) {
   }
 }
 
-/** F: het vak (bronnen.js); lijn: het spoor erdoorheen; o: { ver: tot hoe ver van het spoor, licht: telefoonstand, vakken: deling } */
-export function maakLand(F, lijn, { ver = 1e9, licht = false, deel = 4, zaad = 1, vrij = [] } = {}) {
+/** F: het vak (bronnen.js); lijn: het spoor erdoorheen; o: { ver: tot hoe ver van het spoor, licht: telefoonstand, vakken: deling, vrij: plekken voor het station, bak: vierhoeken waar het spoor de grond in gaat, stad: middens van grote stations } */
+export function maakLand(
+  F,
+  lijn,
+  { ver = 1e9, licht = false, deel = 4, zaad = 1, vrij = [], bak = [], stad = [] } = {}
+) {
   const spoor = new Spoor(lijn),
     R = toeval(zaad),
     V = Array.from({ length: deel * deel }, () => new Vel()),
@@ -342,31 +516,62 @@ export function maakLand(F, lijn, { ver = 1e9, licht = false, deel = 4, zaad = 1
   };
   const isLoof = () => [0, 1, 3, 6, 1, 3][(R() * 6) | 0];
   // ---- grond
-  const laagje = [0, 0.05, 0.1];
-  let uitNr = 0;
-  for (const e of F.vlak) {
-    const [x0, y0, x1, y1] = doos(e.r.slice(0, 1)),
+  const laagje = [0, 0.05, 0.1],
+    lagen = []; /* wat er al ligt: { d: doos, r, t, los, n: laag, f: tint } */
+  /* groot onderop. In de kaart liggen vlakken soms over elkaar heen (weiland in een natuurgebied): dezelfde soort krijgt dan dezelfde tint en
+     een andere soort komt er een laagje boven, anders flikkeren ze */
+  const vlakken = F.vlak
+    /* de kaart geeft per vak een brede rand van de buren mee: afknippen, anders ligt alles daar dubbel */
+    .map(e => ({ ...e, r: e.r.map(r => knipVak(r)).filter(r => r.length > 5) }))
+    .filter(e => e.r.length && Math.abs(opp(e.r[0])) > 0.5)
+    .map(e => [Math.abs(opp(e.r[0])), e])
+    .sort((a, b) => (a[1].los || 0) - (b[1].los || 0) || b[0] - a[0]);
+  const opVorig = (e, t, D) => {
+    const q = { d: D, r: e.r, t, los: e.los, n: 0, f: 0.86 + R() * 0.3 };
+    let zelfde = null;
+    /* ligt er een hoekpunt van a in b? hooguit een paar dozijn proberen */ const over = (a, b) => {
+      const r = a.r[0],
+        st = 2 * Math.max(1, Math.floor(r.length / 60)),
+        [x0, y0, x1, y1] = b.d;
+      for (let i = 0; i < r.length; i += st)
+        if (r[i] > x0 && r[i] < x1 && r[i + 1] > y0 && r[i + 1] < y1 && binnen(b.r, r[i], r[i + 1])) return true;
+      return false;
+    };
+    for (const o of lagen) {
+      if (o.los !== e.los || o.d[0] >= D[2] || o.d[2] <= D[0] || o.d[1] >= D[3] || o.d[3] <= D[1]) continue;
+      if (!over(q, o) && !over(o, q)) continue;
+      if (o.t === t && !zelfde) q.f = (zelfde = o).f;
+      q.n = Math.max(q.n, o.n + (o.t === t && o.f === q.f ? 0 : 1));
+    }
+    lagen.push(q);
+    return q;
+  };
+  for (const [, e] of vlakken) {
+    const D = doos(e.r.slice(0, 1)),
+      [x0, y0, x1, y1] = D,
       mx = (x0 + x1) / 2,
       my = (y0 + y1) / 2,
       dd = Math.max(0, spoor.bij(mx, my, 900).d - Math.hypot(x1 - x0, y1 - y0) / 2);
     if (dd > ver) continue;
     const v = cel(mx, my),
       t = KLEUR[e.t] ? e.t : 'gras',
-      f = 0.86 + R() * 0.3,
+      { f, n: diepte } = opVorig(e, t, D),
       soort = STOF[t] ?? S.gras,
       T = driehoeken(e.r.map(r => dun(r.concat(r[0], r[1]), dd < 250 ? 0.4 : 1.5, true).slice(0, -2)).filter(r => r.length > 5)); // prettier-ignore
-    let kl = KLEUR[t].map(c => c * (t === 'weg' || t === 'water' ? 1 : f));
+    /* rond een groot station is het tussen de gebouwen bestraat, daarbuiten zijn het tuinen */
+    const plein = (t === 'stad' || t === 'gras') && stad.some(([x, y, r]) => Math.hypot(x - mx, y - my) < (t === 'stad' ? r : r * 0.35)); // prettier-ignore
+    let kl = (plein ? [0.19, 0.182, 0.17] : KLEUR[t]).map(c => c * (t === 'weg' || t === 'water' ? 1 : f));
     if (t === 'akker' && R() < 0.45) kl = [0.085 * f, 0.115 * f, 0.036 * f]; // al iets groens op
     let uv;
     if (t === 'akker') {
       const b = rechthoek(e.r[0]);
       if (b) uv = (x, y) => [x * b.v[0] + y * b.v[1], x * b.u[0] + y * b.u[1]];
     }
-    v.kleur(kl, soort).plat(
+    v.kleur(kl, plein ? S.effen : soort).plat(
       T,
-      (t === 'water' ? -0.35 : 0) + (laagje[e.los] || 0) + (t === 'water' ? 0 : (uitNr = (uitNr + 1) % 4) * 0.012),
+      (t === 'water' ? -0.35 : 0) + (laagje[e.los] || 0) + (t === 'water' ? 0 : Math.min(3, diepte) * 0.018),
       uv
-    ); /* vlakken die elkaar raken net niet even hoog, anders flikkeren ze */
+    );
     const A = Math.abs(opp(e.r[0]));
     if (t === 'bos' || t === 'boomgaard') {
       const st = t === 'bos' ? (licht ? 12 : 7.5) : 5;
@@ -423,11 +628,11 @@ export function maakLand(F, lijn, { ver = 1e9, licht = false, deel = 4, zaad = 1
       overweg.push(kruis.x, kruis.y, Math.atan2(w.p[i + 1] - w.p[i - 1], w.p[i] - w.p[i - 2]), w.b);
     }
     if (w.laag < 0 || d > Math.min(ver, 500)) continue;
-    if (w.teken) lint(v.kleur(KLEUR.weg, S.weg), fijn(w.p, 40), w.b, (x, y) => til(x, y) + 0.03);
+    if (w.teken) lint(v.kleur(KLEUR.weg, S.weg), fijn(w.p, 40), w.b, (x, y) => til(x, y) + 0.065);
     if (w.groot && d < 350) {
       v.kleur([0.62, 0.62, 0.6], S.effen);
       const q = fijn(w.p, 9);
-      for (let i = 2; i < q.length; i += 4) lint(v, [(q[i - 2] * 2 + q[i]) / 3, (q[i - 1] * 2 + q[i + 1]) / 3, q[i], q[i + 1]], 0.16, (x, y) => til(x, y) + 0.05); // prettier-ignore
+      for (let i = 2; i < q.length; i += 4) lint(v, [(q[i - 2] * 2 + q[i]) / 3, (q[i - 1] * 2 + q[i + 1]) / 3, q[i], q[i + 1]], 0.16, (x, y) => til(x, y) + 0.085); // prettier-ignore
     }
     if (!w.fiets && d < 220 && R() < 0.35 && !licht) {
       const q = fijn(w.p, 14);
@@ -448,12 +653,17 @@ export function maakLand(F, lijn, { ver = 1e9, licht = false, deel = 4, zaad = 1
       B = doos(e.r.slice(0, 1)),
       half = Math.hypot(B[2] - B[0], B[3] - B[1]) / 2;
     if (d > ver || (d > 500 && A < 60) || (d > 700 && A < 130)) continue;
-    /* een gebouw over het spoor heen kan niet: dan rijdt de trein door de gevel */ if (d - half < 7) {
+    /* een gebouw over het spoor heen kan niet: dan rijdt de trein door de gevel. Boven een tunnel wel */
+    const o = d < half + 30 ? spoor.bij(x, y, half + 31).i : -1;
+    if (d - half < 7 && !(o >= 0 && lijn[o + 2] < -7.2 && lijn[o + 5] < -7.2)) {
       let m = 1e9;
       const r = fijn(e.r[0].concat(e.r[0][0], e.r[0][1]), 6);
       for (let i = 0; i < r.length; i += 2) m = Math.min(m, spoor.bij(r[i], r[i + 1], 30).d);
       if (m < 6.2 || d < 4) continue;
     }
+    /* het echte station staat ook op de kaart, maar dat bouwt stationsbouw.js */
+    if (e.t === 'station' && bezet(x, y, 120)) continue;
+    if (e.r[0].length > 8 && vrij.some(q => binnen(e.r, q.x - Math.sin(q.h) * ((q.a + q.b) / 2), q.y + Math.cos(q.h) * ((q.a + q.b) / 2)))) continue; // prettier-ignore
     if (bezet(x, y, 4) || (vrij.length && fijn(e.r[0], 5).some((_, i, r) => i % 2 === 0 && bezet(r[i], r[i + 1]))))
       continue;
     if (e.t === 'turbine' || e.t === 'molen') {
@@ -471,7 +681,7 @@ export function maakLand(F, lijn, { ver = 1e9, licht = false, deel = 4, zaad = 1
       }
       continue;
     }
-    huis(cel(x, y), e, d, R());
+    huis(cel(x, y), e, d, R(), licht);
   }
   // ---- bomen, heggen, geluidsschermen, hoogspanning
   for (let i = 0; i < F.boom.length; i += 2) {
@@ -546,7 +756,7 @@ export function maakLand(F, lijn, { ver = 1e9, licht = false, deel = 4, zaad = 1
     for (let i = 0; i + 3 < l.length; i += 3) {
       if (Number.isNaN(l[i]) || Number.isNaN(l[i + 3])) continue;
       if (--aan < -14 * R() - 6) aan = (R() * 26) | 0;
-      if (aan < 0 || l[i + 2] > 3) continue;
+      if (aan < 0 || l[i + 2] > 3 || l[i + 2] < 0.6) continue;
       const dx = l[i + 3] - l[i],
         dy = l[i + 4] - l[i + 1],
         q = Math.hypot(dx, dy) || 1,
@@ -560,6 +770,7 @@ export function maakLand(F, lijn, { ver = 1e9, licht = false, deel = 4, zaad = 1
       }
     }
   }
+  if (bak.length) V.forEach(v => v.uitsnijden(bak));
   return {
     vel: V.map(v => (v.i.length ? v.klaar() : null)),
     bomen: new Float32Array(bomen),

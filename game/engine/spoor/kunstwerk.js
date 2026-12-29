@@ -91,8 +91,80 @@ export function brugdeel(V, q, a, b, op, licht) {
     }
   });
 }
-/** een tunnel: twee wanden, een dak met lampen, en gras eroverheen */
+/** wanden van de open bak waarin het spoor naar een tunnel afdaalt, van a tot b; op(s).w = [links, rechts] */
+export function bakdeel(V, a, b, op) {
+  for (let s = a; s < b - 0.01; s += 10) {
+    const A = op(s),
+      B = op(Math.min(b, s + 10)),
+      R = 1.05;
+    V.kleur([0.2, 0.185, 0.17], S.effen);
+    V.vier(A.D(A.w[1], A.z - 0.27), B.D(B.w[1], B.z - 0.27), B.D(B.w[0], B.z - 0.27), A.D(A.w[0], A.z - 0.27));
+    V.kleur(BETON, S.effen);
+    for (const [k, i] of [
+      [1, 0],
+      [-1, 1],
+    ]) {
+      const F = (p, q, r, t) => (k > 0 ? V.vier(q, p, t, r) : V.vier(p, q, r, t)),
+        [u, w] = [A.w[i], B.w[i]];
+      F(B.D(w, B.z - 0.8), A.D(u, A.z - 0.8), A.D(u, R), B.D(w, R));
+      F(A.D(u + k * 0.35, -0.4), B.D(w + k * 0.35, -0.4), B.D(w + k * 0.35, R), A.D(u + k * 0.35, R));
+      F(B.D(w, R), A.D(u, R), A.D(u + k * 0.35, R), B.D(w + k * 0.35, R));
+    }
+  }
+}
+/** een tunnel onder de grond: vloer, twee wanden, een plafond met lampen, en een betonnen rand boven de mond */
+function dieptunnel(V, q, a, b, op, licht) {
+  const H = 6.6;
+  for (let s = a; s < b - 0.01; s += 10) {
+    const e = Math.min(b, s + 10),
+      A = op(s),
+      B = op(e);
+    V.kleur([0.17, 0.16, 0.15], S.effen);
+    V.vier(A.D(A.w[1], A.z - 0.27), B.D(B.w[1], B.z - 0.27), B.D(B.w[0], B.z - 0.27), A.D(A.w[0], A.z - 0.27));
+    /* bij een perron lichte tegels op de wand, met een gekleurde band */
+    const st = A.st || B.st,
+      band = (y0, y1, kl) => {
+        V.kleur(kl, S.effen);
+        V.vier(B.D(B.w[1], B.z + y0), A.D(A.w[1], A.z + y0), A.D(A.w[1], A.z + y1), B.D(B.w[1], B.z + y1));
+        V.vier(A.D(A.w[0], A.z + y0), B.D(B.w[0], B.z + y0), B.D(B.w[0], B.z + y1), A.D(A.w[0], A.z + y1));
+      };
+    if (st) {
+      band(-0.8, 3.6, [0.52, 0.51, 0.47]);
+      band(3.6, 4.1, [0.05, 0.22, 0.22]);
+      band(4.1, H, [0.42, 0.415, 0.39]);
+    } else band(-0.8, H, [0.24, 0.238, 0.23]);
+    V.kleur(st ? [0.4, 0.4, 0.38] : [0.2, 0.2, 0.195], S.effen);
+    V.vier(B.D(B.w[1], B.z + H), A.D(A.w[1], A.z + H), A.D(A.w[0], A.z + H), B.D(B.w[0], B.z + H));
+    const nr = Math.floor(s / 10),
+      lamp = (v, y, l, br) => {
+        const m = V.aantal,
+          [x, , z] = A.D(v, 0);
+        V.kleur([1, 0.9, 0.74], S.licht).doos(x, A.z + y, z, l, 0.1, br, A.p.h, true);
+        for (let i = m; i < V.aantal; i++) V.s[i * 3 + 1] = st ? 1.9 : 2.2;
+      };
+    if (st) for (const v of st) lamp(v, H - 0.16, 5, 0.3);
+    else if (nr % (licht ? 4 : 2) === 0) for (const k of [0, 1]) lamp(A.w[k] + (k ? 0.1 : -0.1), 3.6, 1.3, 0.12);
+  }
+  for (const [s, k] of [
+    [q.a, -1],
+    [q.b, 1],
+  ]) {
+    if (s < a - 0.01 || s > b + 0.01) continue;
+    const Q = op(s),
+      [l, r] = Q.w,
+      F = (y0, y1, u, om) => {
+        const L = [Q.D(l, y0, u), Q.D(r, y0, u), Q.D(r, y1, u), Q.D(l, y1, u)];
+        V.kleur(BETON, S.effen).vier(...(k < 0 !== om ? L.reverse() : L));
+      };
+    F(Q.z + H, 1.05, 0, false);
+    F(-0.4, 1.05, -k * 0.4, true);
+    const T = [Q.D(l, 1.05), Q.D(r, 1.05), Q.D(r, 1.05, -k * 0.4), Q.D(l, 1.05, -k * 0.4)];
+    V.vier(...(k < 0 ? T : T.reverse()));
+  }
+}
+/** een korte onderdoorgang: twee wanden, een dak met lampen, en gras eroverheen. Een lange tunnel ligt onder de grond */
 export function tunneldeel(V, q, a, b, op, licht) {
+  if (q.diep) return dieptunnel(V, q, a, b, op, licht);
   if (q.b - q.a < 25) return;
   for (let s = a; s < b - 0.01; s += 20) {
     const e = Math.min(b, s + 20),

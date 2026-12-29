@@ -19,7 +19,8 @@ export function gebouwplek(q, sp) {
     k = E[0] || E[1] ? (E[1] <= -E[0] ? 1 : -1) : q.over || q.kant > 0 ? 1 : -1,
     rand = k > 0 ? Math.max(0, ...sp) : Math.min(0, ...sp),
     perron = q.kant === k && !q.eiland ? 5 : q.over && k > 0 ? 4.6 : 0;
-  if (q.onder) return { k, v0: 27, lang, diep, hoog, plein: 24 }; /* naast de dijk die over de tunnel ligt */
+  /* boven een tunnel is de grond vrij: het gebouw staat meteen naast de trappen */ if (q.onder)
+    return { k, v0: 9, lang, diep, hoog, plein: 24 };
   return {
     k,
     v0: Math.max(Math.abs(rand) + RAND + perron + 1.4, Math.abs(E[k > 0 ? 1 : 0]) + 1.6),
@@ -114,6 +115,24 @@ function trapgat(V, P, v, u) {
   B(8, 0, 2.3, 0.25, 2.1, LICHT, S.metaal, 2.9);
   B(8, 0, 0.12, 2.9, 2, STAAL, S.metaal);
 }
+/** van een perron in een tunnel naar de straat: een trap, een lift en een glazen huisje erboven */
+function uitgang(V, P, v, licht) {
+  const h = P.p.h,
+    y0 = P.z + HOOG,
+    n = licht ? 8 : 24,
+    l = 13,
+    d = (u, dv, y, a, hg, b, kl, soort) => V.kleur(kl, soort).doos(...P.D(v + dv, y, u), a, hg, b, h, true);
+  for (let i = 0; i < n; i++) d(-8 + ((i + 0.5) * l) / n, -0.2, y0 + ((5.9 - 0.3) * (i + 0.4)) / n - 0.1, l / n + 0.02, 0.22, 1.9, [0.32, 0.32, 0.31], S.effen); // prettier-ignore
+  for (const e of [-1.2, 0.8]) {
+    V.kleur(STAAL, S.metaal).staaf(P.D(v + e, y0 + 1, -8), P.D(v + e, y0 + 6.6, 5), 0.04);
+    V.staaf(P.D(v + e, y0, -8), P.D(v + e, y0 + 5.6, 5), 0.08);
+  }
+  d(8.5, 0, y0, 2.1, 5.84, 1.9, RUIT, S.glas);
+  d(4, 0, 0.05, 15, 2.8, 3.4, RUIT, S.glas);
+  d(4, 0, 2.85, 16, 0.25, 4.2, LICHT, S.metaal);
+  for (const u of [-3.4, 1.5, 6.5, 11.4])
+    for (const e of [-1.74, 1.74]) d(u, e, 0.05, 0.14, 2.8, 0.14, STAAL, S.metaal);
+}
 /** loopbrug over het spoor, met een trap en een lift naar elk perron */
 function loopbrug(V, P, vs, u, licht) {
   const y = P.z + 7.9,
@@ -157,7 +176,13 @@ export function stationsgebouw(V, q, op, borden, licht, tunnel) {
   const plek = gebouwplek(q, P.sp),
     R = new Raam(V, P, plek);
   if (tunnel) {
-    /* onder de grond: boven staat alleen het gebouw met zijn plein */ HAL[st.hal]?.(R, q, borden);
+    /* onder de grond: boven staan het gebouw met zijn plein en de glazen uitgangen van de trappen */ HAL[st.hal]?.(
+      R,
+      q,
+      borden
+    );
+    const vs = perronmiddens(q, P);
+    for (const v of vs) uitgang(V, P, v, licht);
     return plein(R, q, licht);
   }
   if (P.z > 4 && st.hal) {

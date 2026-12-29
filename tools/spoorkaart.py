@@ -23,6 +23,9 @@ VRAGEN = {
     'perron_osm.json': f'[out:json][timeout:180];{GEBIED}(way(area.a)[railway=platform];rel(area.a)[railway=platform];);out body geom qt;',
 }
 
+# hier kan de trein alleen komen door onderweg te keren: { (van, naar): (code, naam) van de plek waar hij omdraait }
+KEREN = {p: ('blauwkapel', 'Utrecht Blauwkapel') for p in (('uto', 'utm'), ('utm', 'uto'))}
+
 
 def ophalen(map_):
     for naam, q in VRAGEN.items():
@@ -241,10 +244,33 @@ class Net:
 
     def route(self, A, B):
         """snelste weg van station A naar B zonder te keren: [(stuk, richting)]"""
-        g = lambda s: [i for i in self.st[s] if i in self.goed]
-        return self.zoek(g(A), g(B)) or self.zoek(self.st[A], self.st[B])
+        return self.zoek(self.goede(A), self.goede(B)) or self.zoek(self.st[A], self.st[B])
 
-    def zoek(self, A, B):
+    def keerroute(self, A, B, code, lang=230):
+        """als het zonder keren niet gaat: één keer keren op een lang genoeg stuk; `code` wordt de plek waar de trein omdraait"""
+        L = self.zoek(self.goede(A), self.goede(B), lang)
+        i = next((i for i in range(1, len(L or ())) if L[i][0] == L[i - 1][0]), None)
+        if i is None:
+            return None
+        # niet helemaal tot het eind van dat stuk: zover voorbij de wissel dat de hele trein erachter past
+        k, r = L[i]
+        N, P, _, v, t, s = self.stuk[k]
+        N, P = (N, P) if r < 0 else (N[::-1], P[::-1])
+        n, d = 1, math.dist(P[0], P[1])
+        while d < lang:
+            d += math.dist(P[n], P[n + 1])
+            n += 1
+        knoop, m = f'{code}|0', len(self.stuk)
+        self.stuk.append((N[:n] + [knoop], P[:n + 1], d, v, t, s))
+        self.P[knoop] = P[n]
+        self.goed.add(knoop)
+        return L[:i - 1] + [(m, 1), (m, -1)] + L[i + 1:]
+
+    def goede(self, s):
+        return [i for i in self.st[s] if i in self.goed]
+
+    def zoek(self, A, B, keer=0):
+        """keer: op een stuk van minstens zoveel meter mag de trein omdraaien, dat telt als tien minuten extra"""
         H, best, uit = [], {}, {}
         self.kost = {}
         for i in A:
@@ -264,6 +290,10 @@ class Net:
                 return L[::-1]
             P = self.stuk[k][1]
             a, b = (P[-2], P[-1]) if r > 0 else (P[1], P[0])
+            if keer and self.stuk[k][2] >= keer and (k, -r) not in best and c + 1000 < self.kost.get((k, -r), 9e9):
+                self.kost[k, -r] = c + 1000
+                uit[k, -r] = (k, r)
+                heapq.heappush(H, (c + 1000, k, -r, self.stuk[k][0][0 if r > 0 else -1]))
             for k2, r2, j2, c2 in self.van[j]:
                 if (k2, r2) in best or k2 == k:
                     continue
@@ -321,10 +351,20 @@ def bouw(map_, zip_, dag):
     afst = lambda q: math.dist(S[q[0]][1:], S[q[1]][1:])
     for a, b in sorted(paren, key=afst):
         R = net.route(a, b)
+        L = sum(net.stuk[k][2] for k, _ in R or ())
+        if (not R or L > afst((a, b)) * 2.5 + 3000) and (a, b) in KEREN:
+            c, n = KEREN[a, b]
+            if (b, a) in langs:   # terug over precies hetzelfde spoor
+                langs[a, b] = langs[b, a][::-1]
+                continue
+            R = net.keerroute(a, b, c)
+            if R:
+                x, y = net.P[f'{c}|0']
+                S[c] = (n, x, y)
+                L = sum(net.stuk[k][2] for k, _ in R)
         if not R:
             mis.append((a, b, paren[a, b]))
             continue
-        L = sum(net.stuk[k][2] for k, _ in R)
         if L > afst((a, b)) * 2.5 + 3000:
             mis.append((a, b, paren[a, b], round(L), round(afst((a, b)))))
             continue
@@ -431,7 +471,7 @@ def bouw(map_, zip_, dag):
                     if len(R) > 1:
                         sp.append(delta(dun(R, .5)))
                     R = []
-        uit_s.append({'c': c, 'n': n, 'x': round(x), 'y': round(y), 't': tel[c], 'p': [[r, int(v), delta(g)] for r, v, g in perron[c]], 's': sp})
+        uit_s.append({'c': c, 'n': n, 'x': round(x), 'y': round(y), 't': tel[c], 'p': [[r, int(v), delta(g)] for r, v, g in perron[c]], 's': sp, **({'k': 1} if c in {v[0] for v in KEREN.values()} else {})})
     # ---- dienstregeling: zelfde soort en zelfde haltes samen, met alle vertrektijden van die dag
     L = collections.defaultdict(list)
     for soort, h in D['ritten']:

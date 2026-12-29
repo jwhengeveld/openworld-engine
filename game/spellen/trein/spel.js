@@ -37,11 +37,11 @@ if (net) {
     if (!window.ready || !window.NG) return;
     clearInterval(t);
     const s = kaart?.stations.find(q => q.c === net.c);
-    G.hour = net.uur ?? G.hour;
     window.NG.selectMode('vrij');
     window.NG.start();
     setTimeout(() => {
       setView('3d', true);
+      /* pas nu: bij het begin zet het spel de klok zelf */ G.hour = net.uur ?? G.hour;
       if (s) G.stationPlek(s.i, true);
       ui.toast(`Welkom in ${net.n}`, 'aan');
     }, 400);

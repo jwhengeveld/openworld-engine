@@ -6,7 +6,10 @@ const STAP = 10,
   LAAG = 0.9,
   VIADUCT = 6.4,
   RIVIER = 8.6,
-  HELLING = 0.012;
+  HELLING = 0.012,
+  /** zo diep ligt het spoor in een tunnel, en hoe steil het daarheen gaat (echte treintunnels: 2,5%) */
+  DIEP = -7.6,
+  STEIL = 0.026;
 const trap = u => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 
 /** voortschrijdend gemiddelde over n stappen aan weerszijden; de einden blijven liggen */
@@ -161,7 +164,46 @@ export class Baan {
     for (let i = H.length - 2; i >= 0; i--)
       dichtbij[i] = Math.min(dichtbij[i], dichtbij[i + 1] + this.s[i + 1] - this.s[i]);
     for (let i = 0; i < H.length; i++) H[i] = Math.min(H[i], LAAG + HELLING * Math.max(0, dichtbij[i] - 30));
+    // ---- een lange tunnel gaat onder de grond door. De helling begint pas na het laatste station, de laatste overweg of brug ervoor; is het spoor bij de mond nog niet diep genoeg, dan begint het dak later
+    const laagst = new Float64Array(X.length).fill(1e9),
+      aanloop = z => (z - DIEP) / STEIL + 110,
+      vast = [
+        ...this.stations.map(o => [o.s - 130, o.s + 130, 0, o.s]),
+        ...this.overwegen.map(o => [o - 40, o + 40, 0]),
+        ...this.bruggen.filter(o => !o.tunnel && o.b - o.a >= 60).map(o => [o.a, o.b, H[this.nr((o.a + o.b) / 2)]]),
+      ];
+    for (const q of this.bruggen) {
+      if (!q.tunnel || q.b - q.a < 250) continue;
+      let { a, b } = q;
+      const M = (a + b) / 2;
+      for (const [v, t, z, st] of vast) {
+        if (st > q.a - 60 && st < q.b + 60) continue;
+        if ((v + t) / 2 < M) a = Math.max(a, t + aanloop(z || LAAG));
+        else b = Math.min(b, v - aanloop(z || LAAG));
+      }
+      if (b - a < 200 || vast.some(([, , , st]) => st > q.a - 60 && st < q.b + 60 && (st < a - 60 || st > b + 60)))
+        continue;
+      Object.assign(q, { a, b, diep: true });
+      for (let i = 0; i < H.length; i++) laagst[i] = Math.min(laagst[i], DIEP + STEIL * Math.max(0, a - 25 - this.s[i], this.s[i] - b - 25)); // prettier-ignore
+    }
+    for (let i = 0; i < H.length; i++) H[i] = Math.min(H[i], laagst[i]);
     this.h = vlak(H, 6, 2);
+    /** waar het spoor onder het maaiveld ligt en er geen dak boven zit: { a, b }, een open bak met wanden */
+    this.bakken = [];
+    for (let i = 0; i < H.length; i++) {
+      if (this.h[i] >= 0.5) continue;
+      let j = i;
+      while (j + 1 < H.length && this.h[j + 1] < 0.5) j++;
+      let van = Math.floor(this.s[i] / 20) * 20;
+      const tot = Math.ceil(this.s[j] / 20) * 20;
+      for (const q of this.bruggen.filter(q => q.diep && q.b > van && q.a < tot)) {
+        if (q.a > van) this.bakken.push({ a: van, b: q.a });
+        van = Math.max(van, q.b);
+      }
+      if (tot > van) this.bakken.push({ a: van, b: tot });
+      i = j;
+    }
+    this.bruggen = this.bruggen.filter(q => q.diep || !q.tunnel || !this.bak((q.a + q.b) / 2));
     // ---- toegestane snelheid: het bord langs de lijn, en in krappe bogen minder
     this.v = new Float64Array(X.length).fill(80 / 3.6);
     for (const [a, b, v] of V) for (let i = Math.ceil(a); i <= b && i < X.length; i++) this.v[i] = v;
@@ -255,6 +297,10 @@ export class Baan {
   sporen(s) {
     for (const q of this.naast) if (s >= q.a && s < q.b) return q;
     return { l: 0, r: 0 };
+  }
+  /** de open bak waar het spoor op s in ligt, of null */
+  bak(s) {
+    return this.bakken.find(q => s >= q.a && s <= q.b) || null;
   }
   brug(s) {
     return this.bruggen.find(q => s >= q.a && s <= q.b) || null;

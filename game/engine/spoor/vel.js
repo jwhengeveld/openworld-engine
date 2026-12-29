@@ -1,4 +1,5 @@
 // Een stapel driehoeken in wording: plek, normaal, kleur en soort per hoekpunt. Zonder three.js, zodat ook de hulpdraad ermee kan bouwen.
+// Bij gevels zegt de breuk erachter (soort - 0,4 tot soort + 0,4) welke vorm de ramen hebben: 6.3 is dus ook een gevel.
 // De soort zegt het materiaal (stof.js) wat het moet tekenen; de twee getallen erachter zijn meters langs het vlak.
 
 export const S = {
@@ -14,6 +15,7 @@ export const S = {
   glas: 9,
   metaal: 10,
   licht: 11,
+  kantoor: 12,
 };
 export class Vel {
   constructor() {
@@ -132,6 +134,83 @@ export class Vel {
       this.s.push(o.s[i], o.s[i + 1], o.s[i + 2]);
     }
     for (const k of o.i) this.i.push(k + b);
+    return this;
+  }
+  /** haalt alles wat plat op het land ligt weg binnen de vierhoeken Q ([[x, y]…] met y naar het noorden, tegen de klok in): daar gaat het spoor de grond in */
+  uitsnijden(Q, tot = 1.2) {
+    if (!Q.length) return this;
+    const D = Q.map(q => [0, 1].flatMap(k => [Math.min(...q.map(p => p[k])), Math.max(...q.map(p => p[k]))])),
+      X = Math.min(...D.map(d => d[0])),
+      X1 = Math.max(...D.map(d => d[1])),
+      Y = Math.min(...D.map(d => d[2])),
+      Y1 = Math.max(...D.map(d => d[3])),
+      { p, n, c, s } = this,
+      uit = [],
+      rij = i => [p[i * 3], p[i * 3 + 1], -p[i * 3 + 2], n[i * 3], n[i * 3 + 1], n[i * 3 + 2], c[i * 3], c[i * 3 + 1], c[i * 3 + 2], s[i * 3], s[i * 3 + 1], s[i * 3 + 2]]; // prettier-ignore
+    for (let i = 0; i < this.i.length; i += 3) {
+      const t = this.i.slice(i, i + 3),
+        xs = t.map(k => p[k * 3]),
+        ys = t.map(k => -p[k * 3 + 2]),
+        a = Math.min(...xs),
+        b = Math.max(...xs),
+        e = Math.min(...ys),
+        f = Math.max(...ys);
+      if (a > X1 || b < X || e > Y1 || f < Y || t.some(k => p[k * 3 + 1] > tot || n[k * 3 + 1] < 0.5)) {
+        uit.push(...t);
+        continue;
+      }
+      let V = [t.map(rij)],
+        raak = false;
+      Q.forEach((q, j) => {
+        const d = D[j];
+        if (a > d[1] || b < d[0] || e > d[3] || f < d[2]) return;
+        const over = [];
+        for (const heel of V) {
+          const los = [];
+          let stuk = heel;
+          for (let k = 0; k < 4 && stuk.length > 2; k++) {
+            const [g, h] = [q[k], q[(k + 1) % 4]],
+              w = r => (h[0] - g[0]) * (r[2] - g[1]) - (h[1] - g[1]) * (r[0] - g[0]),
+              bin = [],
+              bui = [];
+            stuk.forEach((r, m) => {
+              const o = stuk[(m + 1) % stuk.length],
+                wr = w(r),
+                wo = w(o);
+              (wr >= 0 ? bin : bui).push(r);
+              if (wr >= 0 !== wo >= 0) {
+                const u = wr / (wr - wo),
+                  z = r.map((v, l) => (l === 9 ? v : v + (o[l] - v) * u));
+                bin.push(z);
+                bui.push(z);
+              }
+            });
+            if (bui.length > 2) los.push(bui);
+            stuk = bin;
+          }
+          if (stuk.length > 2) {
+            raak = true;
+            over.push(...los);
+          } else over.push(heel);
+        }
+        V = over;
+      });
+      if (!raak) {
+        uit.push(...t);
+        continue;
+      }
+      for (const stuk of V) {
+        const o = this.aantal;
+        for (const r of stuk) {
+          p.push(r[0], r[1], -r[2]);
+          n.push(r[3], r[4], r[5]);
+          c.push(r[6], r[7], r[8]);
+          s.push(r[9], r[10], r[11]);
+        }
+        for (let k = 2; k < stuk.length; k++) uit.push(o, o + k - 1, o + k);
+      }
+    }
+    this.i = uit;
     return this;
   }
   /** als getallenrijen, klaar voor de videokaart of om door te sturen */

@@ -1,7 +1,7 @@
 // De spoorlijn zelf, in stukken van honderdtwintig meter: ballast, rails, dijk, bovenleiding, borden, overwegen en perrons.
 // De maten staan dwars op het spoor: v is meters naar links van de as van het eigen spoor, z de hoogte van de railkop boven het land.
 import { Vel, S } from './vel.js';
-import { brugdeel, tunneldeel } from './kunstwerk.js';
+import { bakdeel, brugdeel, tunneldeel } from './kunstwerk.js';
 import { perrondeel } from './perronbouw.js';
 import { stationsgebouw } from './stationsbouw.js';
 
@@ -85,6 +85,20 @@ export class Sporen {
   }
 }
 
+/** hoe breed een tunnel of open bak op s is: [links, rechts] van het eigen spoor; bij een station past het perron erin */
+export function wanden(sporen, s, sp = sporen.op(s)) {
+  let l = Math.max(...sp) + 3.4,
+    r = Math.min(...sp) - 3.4;
+  for (const q of sporen.st) {
+    const f = trap((q.half + 34 - Math.abs(s - q.s)) / 26);
+    if (!q.onder || f <= 0) continue;
+    const tot = RAND + (q.eiland ? PERRON + 0.4 : 5.2);
+    if (q.kant > 0) l = Math.max(l, l + (tot - l) * f);
+    else r = Math.min(r, r + (-tot - r) * f);
+    if (q.over) l = Math.max(l, Math.max(...sp) + 3.4 + (RAND + 4.8 - 3.4) * f);
+  }
+  return [l, r];
+}
 /** een ding langs het spoor zet zijn hoekpunten via deze helper: (v dwars, y hoogte) op plek p */
 export const dwars = (p, x0, y0) => {
   const c = Math.cos(p.h),
@@ -139,7 +153,8 @@ export function bouwStuk(n, o) {
       B = P[i + 1],
       mid = (A.s + B.s) / 2,
       brug = baan.brug(mid),
-      hol = brug && !brug.tunnel;
+      hol = brug && !brug.tunnel,
+      /* onder het maaiveld zit er geen talud naast maar een wand (kunstwerk.js) */ diep = brug?.diep || baan.bak(mid);
     // ---- bed: onder elk spoor bielzen, ertussen ballast
     for (let j = 0; j < A.sp.length; j++) {
       const va = A.sp[j],
@@ -164,7 +179,7 @@ export function bouwStuk(n, o) {
       V.kleur(BALLAST, S.effen);
       V.vier(A.D(Ra, A.z - 0.26), B.D(Rb, B.z - 0.26), B.D(Lb, B.z - 0.26), A.D(La, A.z - 0.26), [[A.s, Ra], [B.s, Rb], [B.s, Lb], [A.s, La]]); // prettier-ignore
     }
-    if (hol) continue;
+    if (hol || diep) continue;
     // ---- dijk: talud van gras aan weerskanten
     for (const k of [1, -1]) {
       const pa = profiel(A, k),
@@ -176,9 +191,22 @@ export function bouwStuk(n, o) {
     }
   }
   const op = s => {
-    const p = baan.op(s);
-    return { p, D: dwars(p, x0, y0), sp: sporen.op(s), z: p.z };
+    const p = baan.op(s),
+      sp = sporen.op(s),
+      q = sporen.st.find(q => q.onder && Math.abs(s - q.s) < q.half + 6);
+    return {
+      p,
+      D: dwars(p, x0, y0),
+      sp,
+      z: p.z,
+      get w() {
+        return wanden(sporen, s, sp);
+      },
+      /* middens van de perrons, voor de lampen aan het plafond */
+      st: q && [q.kant * (RAND + (q.eiland ? 3 : 2.5)), ...(q.over ? [Math.max(...sp) + RAND + 2.3] : [])],
+    };
   };
+  for (const q of baan.bakken) if (q.b > a && q.a < b) bakdeel(V, Math.max(a, q.a), Math.min(b, q.b), op);
   // ---- bovenleiding: portalen om de zestig meter, met een draagkabel en een rijdraad per spoor
   const draad = s => !baan.kaal.some(q => s > q.a && s < q.b);
   elke(a, b, 60, s => {
@@ -248,8 +276,9 @@ export function bouwStuk(n, o) {
       (q.tunnel ? tunneldeel : brugdeel)(V, q, Math.max(a, q.a), Math.min(b, q.b), op, licht);
     }
   for (const q of sporen.st)
-    if (q.s + q.half + 12 > a && q.s - q.half - 12 < b) perrondeel(V, q, a, b, op, borden, licht);
-  for (const q of sporen.st) if (q.s >= a && q.s < b) stationsgebouw(V, q, op, borden, licht, baan.brug(q.s)?.tunnel);
+    if (!q.keerpunt && q.s + q.half + 12 > a && q.s - q.half - 12 < b) perrondeel(V, q, a, b, op, borden, licht);
+  for (const q of sporen.st)
+    if (!q.keerpunt && q.s >= a && q.s < b) stationsgebouw(V, q, op, borden, licht, baan.brug(q.s)?.tunnel);
   return { vel: V, borden, x0, y0 };
 }
 /** een mast die op een perron zou staan schuift naar het midden ervan */

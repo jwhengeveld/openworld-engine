@@ -58,6 +58,10 @@ export class Spoorkaart {
     }
     return u;
   }
+  /** geen station maar een plek onderweg waar de trein omdraait (Blauwkapel, op weg naar Utrecht Maliebaan): zonder perron en geen bestemming */
+  keerpunt(i) {
+    return !!this.stations[i].ruw.k;
+  }
   /** perrons ({ spoor, vlak, p }) en sporen (rijen punten) op het station zelf */
   emplacement(i) {
     const s = this.stations[i];
@@ -70,6 +74,7 @@ export class Spoorkaart {
     let b = null,
       d = max;
     for (const s of this.stations) {
+      if (s.ruw.k) continue;
       const q = Math.hypot(s.x - x, s.y - y);
       if (q < d) {
         d = q;
@@ -81,6 +86,7 @@ export class Spoorkaart {
   /** alle stations binnen `max` meter, dichtbij eerst */
   rond(x, y, max) {
     return this.stations
+      .filter(s => !s.ruw.k)
       .map(s => ({ s, d: Math.hypot(s.x - x, s.y - y) }))
       .filter(q => q.d < max)
       .sort((a, b) => a.d - b.d);

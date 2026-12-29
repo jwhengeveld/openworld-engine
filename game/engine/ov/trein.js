@@ -8,22 +8,28 @@ import { live, stand } from '../kern/live.js';
 import { cars, bump } from '../leven/actors.js';
 import { sfx } from '../geluid/audio.js';
 import { ui } from '../kern/melding.js';
+import { STAD } from '../kern/stad.js';
 const WAGEN = 22,
   DRAAI = 7.4,
   MAX = 8,
   AANTAL = { S: 4, IC: 6 };
+/** hoogte van een perron boven het spoor uit de kaart: 76 cm boven de staven, die er zelf een handbreed bovenuit steken */
+export const PERRONHOOG = 0.84;
 /** de treinen die nu op de kaart zijn: { i spoor, s kop, v, n wagens } */ export const treinen = [];
 let sporen = [],
   over = [],
   M = null,
-  eigen = [];
+  eigen = [],
+  rooster = null;
 // ================= model: een bak van 22 meter, met of zonder kop
-function bak(kop) {
+function bak(kop, ic) {
   const b = new GB(),
     L = WAGEN,
     w = 1.42,
-    GEEL = [0.8, 0.52, 0.03],
-    BLAUW = [0.025, 0.06, 0.2],
+    /* eigen kleuren, dezelfde als de treinen van de rit (spoor/stel.js) */ ROMP = ic
+      ? [0.022, 0.085, 0.062]
+      : [0.62, 0.64, 0.63],
+    BAND = ic ? [0.62, 0.55, 0.4] : [0.012, 0.16, 0.19],
     GRIJS = [0.5, 0.52, 0.54],
     D = [0.012, 0.014, 0.018],
     einde = kop ? L / 2 - 2.6 : L / 2 - 0.25;
@@ -50,7 +56,7 @@ function bak(kop) {
         : []),
     ].map(q => sec(...q)),
     spiegel = R.map(r => r.map(q => [q[0], q[1], -q[2]]));
-  b.col(GEEL).mat(0.32);
+  b.col(ROMP).mat(0.32);
   b.at().grid(R, false);
   b.grid(spiegel, true);
   for (const s of kop ? [-1] : [1, -1]) {
@@ -61,7 +67,7 @@ function bak(kop) {
   if (kop) {
     b.col(D).mat(0.08);
     b.at(L / 2 - 0.78, 2.62, 0, 0, 0, 0.7).box(0.1, 1.15, 2.1);
-    b.col(GEEL).mat(0.32);
+    b.col(BAND).mat(0.32);
     b.at(L / 2 - 0.1, 1.45, 0).box(0.16, 1.0, 1.66);
     b.col([0.1, 0.1, 0.11]).mat(0.6);
     b.at(L / 2 - 0.06, 0.92, 0).box(0.5, 0.32, 1.7);
@@ -71,12 +77,12 @@ function bak(kop) {
     }
     b.at(L / 2 - 0.34, 3.02, 0).box(0.1, 0.1, 0.26);
   }
-  // raamband met verlichte ruiten, deuren en een blauwe streep
+  // raamband met verlichte ruiten, deuren en een gekleurde band
   const x0 = -L / 2 + 0.7,
     x1 = einde - 0.3,
     deur = kop ? [-5.2, 3.4] : [-5.2, 5.2];
   for (const s of [1, -1]) {
-    b.col(BLAUW).mat(0.3);
+    b.col(BAND).mat(0.3);
     b.at((x0 + x1) / 2, 1.28, s * w * 1.004).box(x1 - x0, 0.26, 0.02);
     b.col(D).mat(0.12);
     b.at((x0 + x1) / 2, 2.55, s * w * 1.012).box(x1 - x0, 0.92, 0.02);
@@ -153,6 +159,7 @@ export function buildTreinen(scene, W) {
   sporen = [];
   over = [];
   eigen = [];
+  rooster = null;
   treinen.length = 0;
   if (!W.treinen?.length) return;
   for (const [i, q] of W.treinen.entries()) {
@@ -177,29 +184,73 @@ export function buildTreinen(scene, W) {
       })
     )
       continue;
-    const lang = t.n * WAGEN,
-      H = [0, ...t.st.map(q => Math.min((q[1] + q[2]) / 2 + lang / 2, t.L)), t.L + lang + 20],
-      V = [];
-    let u = 0;
-    for (let j = 1; j < H.length; j++) {
-      const d = H[j] - H[j - 1],
-        ta = 14,
-        duur = Math.max(d / 24 + ta, ta * 2.2);
-      V.push({ van: u, duur, s: H[j - 1], d, ta });
-      u += duur + (j < H.length - 1 ? 28 : 0);
-    }
-    eigen.push({ t, V, duur: u, elke: Math.max(210, u + 50), fase: eigen.length * 97 });
+    const e = rijplan(t, t.n);
+    eigen.push({ t, ...e, elke: Math.max(210, e.duur + 50), fase: eigen.length * 97 });
   }
   overwegen(scene, W.overwegen || []);
   borden(scene);
   const m = propMat();
-  M = [true, false].map(k => {
-    const v = new Veel(bak(k), m, k ? MAX * 2 : MAX * 6, { vorig: true });
+  M = [[true], [false], [true, true], [false, true]].map(([k, ic]) => {
+    const v = new Veel(bak(k, ic), m, k ? MAX * 2 : MAX * 5, { vorig: true });
     v.castShadow = v.receiveShadow = true;
     scene.add(v);
     return v;
   });
 }
+/** wanneer een trein van n bakken waar is: stukken { van, duur, s, d, ta }, met een stop bij elk perron of in één keer door */
+function rijplan(t, n, stopt = true) {
+  const lang = n * WAGEN,
+    H = [0, ...(stopt ? t.st.map(q => Math.min((q[1] + q[2]) / 2 + lang / 2, t.L)) : []), t.L + lang + 20],
+    V = [];
+  let u = 0;
+  for (let j = 1; j < H.length; j++) {
+    const d = H[j] - H[j - 1],
+      ta = stopt ? 14 : 0.5,
+      duur = Math.max(d / 24 + ta, ta * 2.2);
+    V.push({ van: u, duur, s: H[j - 1], d, ta });
+    u += duur + (j < H.length - 1 ? STILTE : 0);
+  }
+  return { V, duur: u, n };
+}
+/** De treinen van de vertrekborden (spoor/stad.js): per spoor een rij { m: minuut van de dag, ic, door: rijdt zonder stoppen voorbij, j: hoeveelste perron op dit spoor }.
+ *  Een trein vertrekt op de minuut van het bord, maar rijdt en stopt in gewone seconden. Loopt de speelklok harder, dan zouden er treinen over elkaar heen rijden: dan komt niet elke trein. */
+export function zetRooster(per) {
+  rooster = { per, tempo: 0, tijd: null };
+}
+const STILTE = 28,
+  TUSSEN = 80;
+/** welke treinen passen er achter elkaar op één spoor? `tempo` is hoeveel speelseconden er in een echte seconde gaan */
+export function kiesTreinen(L, tempo) {
+  const uit = [],
+    r = (TUSSEN * tempo) / 60;
+  /* eerst wie hier stopt, dan pas wie voorbijrijdt */ for (const door of [false, true])
+    for (const q of L) {
+      if (!!q.door !== door) continue;
+      if (uit.every(o => Math.abs(((((o.m - q.m) % 1440) + 2160) % 1440) - 720) >= r)) uit.push(q);
+    }
+  return uit.sort((a, b) => a.m - b.m);
+}
+/** loopt mee met de klok van het spel, maar zonder de schokjes van een klok die op hele seconden springt */
+function klokBij(dt) {
+  const R = rooster,
+    nu = G.hour * 60;
+  if (R.tijd == null) R.tijd = R.vorig = nu;
+  const stap = nu - R.vorig,
+    /* 60: gewoon spel, 6: in een wedstrijd, 1: echte tijd */ meet = dt > 0 ? (stap * 60) / dt : 0;
+  R.vorig = nu;
+  const tempo = live.aan ? 1 : [60, 6, 1].find(t => Math.abs(meet / t - 1) < 0.2) || R.tempo || 60;
+  if (tempo !== R.tempo) {
+    R.tempo = tempo;
+    R.gekozen = new Map([...R.per].map(([i, L]) => [i, kiesTreinen(L, tempo)]));
+  }
+  R.tijd += (dt * tempo) / 60;
+  /* staat de klok stil, dan rijden de treinen gewoon door */ if (stap && Math.abs(nu - R.tijd) > tempo / 60) R.tijd = nu; // prettier-ignore
+}
+/** seconden na het begin van het rijplan */
+const seconden = (q, P) => {
+  const d = ((((rooster.tijd - q.m) % 1440) + 2160) % 1440) - 720;
+  return P.nul + (d * 60) / rooster.tempo;
+};
 /** plek van een trein zonder dienstregeling, u seconden na het begin */
 const eigenS = (e, u) => {
   for (const q of e.V) {
@@ -239,7 +290,7 @@ function borden(scene) {
   tx.anisotropy = 8;
   const teken = () => {
     namen.forEach((n, i) => {
-      g.fillStyle = '#17305c';
+      g.fillStyle = '#0d3b40';
       g.fillRect(0, i * 128, 1024, 128);
       g.fillStyle = '#fff';
       g.font = '700 72px Overpass,Arial';
@@ -270,10 +321,11 @@ function borden(scene) {
         fz = (B.z - A.z) / l,
         x = O.x - fz * w * kant,
         zz = O.z + fx * w * kant,
-        y = O.y + 0.35;
+        /* waar geen spoorkaart is bouwt spoor/stad.js geen perron: dan zit het al in de grond */ y =
+          O.y + (STAD.rd && t.soort !== 'metro' ? PERRONHOOG : 0.35);
       b.col([0.2, 0.21, 0.22]).mat(0.4, 0.6);
       for (const e of [-1, 1]) b.at(x + fx * e, y + 1.45, zz + fz * e).cyl(0.04, 0.04, 2.9, 8);
-      b.col([0.05, 0.1, 0.24]).mat(0.5);
+      b.col([0.05, 0.23, 0.25]).mat(0.5);
       b.at(x, y + 2.65, zz, 0, Math.atan2(-fz, fx), 0).box(2.3, 0.34, 0.06);
       for (const f of [1, -1]) {
         const k = vp.length / 3,
@@ -433,8 +485,18 @@ function bijwerken() {
       stand(q, straks);
       gauw.push({ i: k[0], r, s0: k[1], n: wagens(r), tot: straks.d - k[1] });
     }
-  } else
+  }
+  if (!gauw.length && (rooster || !live.aan || !live.haltes.length))
     for (const e of eigen) {
+      if (rooster?.gekozen) {
+        for (const q of rooster.gekozen.get(e.t.i) || []) {
+          const n = q.ic ? AANTAL.IC : AANTAL.S,
+            P = (e[n + (q.door ? 'door' : '') + (q.j || 0)] ||= beginplan(e.t, n, q)),
+            u = seconden(q, P);
+          if (u > -17 && u < P.duur) gauw.push({ i: e.t.i, e: P, q, n: P.n, ic: q.ic, tot: eigenS(P, u + 17)[0] });
+        }
+        continue;
+      }
       const u = (G.time + e.fase) % e.elke;
       gauw.push({ i: e.t.i, e, n: e.t.n, tot: eigenS(e, u + 17)[0] });
     }
@@ -448,13 +510,22 @@ function bijwerken() {
         }
   }
 }
+/** het rijplan met erbij hoeveel seconden na het begin de trein van perron j vertrekt (of er voorbijkomt) */
+function beginplan(t, n, q) {
+  const st = t.st[q.j || 0];
+  /* niet langer dan het perron */ if (st && !q.door)
+    n = Math.max(2, Math.min(n, Math.floor((st[2] - st[1] + 12) / WAGEN)));
+  const P = rijplan(t, n, !q.door);
+  P.nul = q.door ? P.V[0].duur * ((q.s ?? t.L / 2) / P.V[0].d) : (P.V[(q.j || 0) + 1]?.van ?? 0);
+  return P;
+}
 const PL = [0, 0];
 function plaats(g) {
   if (g.r) {
     stand(g.r);
     PL[0] = g.r.d - g.s0;
     PL[1] = g.r.tempo;
-  } else [PL[0], PL[1]] = eigenS(g.e, (G.time + g.e.fase) % g.e.elke);
+  } else [PL[0], PL[1]] = eigenS(g.e, g.q ? seconden(g.q, g.e) : (G.time + g.e.fase) % g.e.elke);
   return PL;
 }
 /** voor de kaart: het midden van elke trein die nu op het spoor staat */
@@ -468,6 +539,7 @@ export const treinPlekken = () =>
 /** bepaalt waar de treinen nu rijden en laat bellen en geluiden horen */
 export function updateTreinen(dt, pl) {
   if (!sporen.length || !M) return;
+  if (rooster) klokBij(dt);
   if ((tik -= dt) < 0) {
     tik = 0.5;
     bijwerken();
@@ -484,7 +556,7 @@ export function updateTreinen(dt, pl) {
       treinen.some(o => o.i === g.i && s < o.s + lang && s > o.s - o.n * WAGEN)
     )
       continue;
-    treinen.push({ i: g.i, s, v, n: g.n, r: g.r });
+    treinen.push({ i: g.i, s, v, n: g.n, r: g.r, ic: g.ic ?? g.r?.p.L[1] === 'IC' });
   }
   toet -= dt;
   for (const q of treinen) {
@@ -564,8 +636,7 @@ export function updateTreinen(dt, pl) {
 /** zet elke wagon op zijn plek op het spoor, buiten tunnels en kaartrand */
 export function drawTreinen() {
   if (!M) return;
-  let a = 0,
-    b = 0;
+  const N = [0, 0, 0, 0];
   for (const q of treinen) {
     const t = sporen[q.i];
     for (let k = 0; k < q.n; k++) {
@@ -576,8 +647,9 @@ export function drawTreinen() {
       const om = k && k === q.n - 1 ? Math.PI : 0,
         h = Math.atan2(-(A.z - B.z), A.x - B.x),
         kop = !k || !!om,
-        v = M[kop ? 0 : 1],
-        i = kop ? a++ : b++;
+        w = (kop ? 0 : 1) + (q.ic ? 2 : 0),
+        v = M[w],
+        i = N[w]++;
       if (i >= v.cap) continue;
       E.set(0, h + om, Math.atan2(A.y - B.y, DRAAI * 2) * (om ? -1 : 1), 'YZX');
       Q.setFromEuler(E);
@@ -586,6 +658,5 @@ export function drawTreinen() {
       v.leg(i, M4);
     }
   }
-  M[0].klaar(Math.min(a, M[0].cap));
-  M[1].klaar(Math.min(b, M[1].cap));
+  M.forEach((v, w) => v.klaar(Math.min(N[w], v.cap)));
 }

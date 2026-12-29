@@ -3,9 +3,10 @@
 import { driehoeken, opp } from '../maak/meetkunde.js';
 import { S } from './vel.js';
 
-const VER = 330 /* zo ver naar weerskanten van het midden */,
-  BAK = 20,
-  HOOG = 0.76,
+/** zo ver naar weerskanten van het midden, en de lengte van een vak in `breed` */
+export const VER = 330,
+  BAK = 20;
+const HOOG = 0.76,
   RUIM = 2.1;
 const BALLAST = [0.2, 0.185, 0.17],
   TEGEL = [0.27, 0.265, 0.255],

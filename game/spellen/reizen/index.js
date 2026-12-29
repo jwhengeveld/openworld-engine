@@ -33,7 +33,7 @@ function schrijfOp() {
     Object.values(L).reduce((a, q) => a + q.length, 0)
   );
   const T = [...new Set(spoorLijnen().map(q => 'tram' + q.n))];
-  if (T.length > 1 && T.every(q => s.includes(q))) zet('mee_alle_trams', 1);
+  if (T.length && T.every(q => s.includes(q))) zet('mee_alle_trams', 1);
   bewaar();
 }
 /** een hele lijn: ingestapt bij de eerste halte, gebleven tot de laatste */

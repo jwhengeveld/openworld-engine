@@ -96,3 +96,16 @@ test('elke dienst heeft een weg over het net', () => {
     assert.equal(r.via.length, r.stukken.length + 1);
   }
 });
+test('Utrecht Maliebaan is te bereiken: de trein keert onderweg om', () => {
+  const D = K.diensten.filter(d => d.h.includes(st('Utrecht Maliebaan')));
+  assert.ok(D.length >= 2);
+  for (const d of D) {
+    const r = K.overHaltes(d.h),
+      k = r.via.filter(i => K.keerpunt(i));
+    assert.equal(k.length, 1);
+    assert.ok(r.m > 8000 && r.m < 10000, `${r.m} m`);
+    assert.ok(!d.h.some(i => K.keerpunt(i)), 'het keerpunt is geen halte');
+  }
+  const m = K.stations[st('Utrecht Maliebaan')];
+  assert.ok(!K.rond(m.x, m.y, 5000).some(q => K.keerpunt(q.s.i)));
+});

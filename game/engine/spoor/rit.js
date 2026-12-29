@@ -172,6 +172,13 @@ export class Rit {
       this.h0 = m.h;
       cam.position.set(m.x + Math.sin(pl.yaw) * cp * R, Math.max(w.grond + 1.6, m.y + 3 - Math.sin(pl.pitch) * R), m.z + Math.cos(pl.yaw) * cp * R); // prettier-ignore
       cam.rotation.set(pl.pitch, pl.yaw, 0, 'YXZ');
+      /* onder de grond kijk je vanaf het pad naast het spoor naar de kop van de trein */
+      if (w.baan.brug(L.s + 14)?.diep || w.baan.brug(L.s - 8)?.diep) {
+        const a = w.plek(L.s + 15, this.P, -2.3);
+        cam.position.set(a.x, a.y + 2.5, a.z);
+        const b = w.plek(L.s - 5, this.P);
+        cam.lookAt(b.x, b.y + 1.9, b.z);
+      }
       w.dak = null;
     }
     const p = w.plek(L.s, this.Q);
@@ -253,7 +260,9 @@ export class Rit {
         this.gezegd = { t, tot: G.time + 6 };
       },
       eind = L.volg === L.haltes.length - 1;
-    if (rest < 900 && L.v > 4)
+    if (rest < 900 && L.v > 4 && this.o.kaart.keerpunt(h.st))
+      zeg('b' + L.volg, 'Deze trein keert hier om en rijdt daarna verder.');
+    else if (rest < 900 && L.v > 4)
       zeg('b' + L.volg, eind ? `We naderen ${h.naam}. Dit is het eindpunt van deze trein.` : `We naderen ${h.naam}.`);
     else if (rest > 1600 && L.v > 14)
       zeg('a' + L.volg, `Volgend station: ${h.naam}. Deze trein rijdt naar ${this.o.eind}.`);

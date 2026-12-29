@@ -2,7 +2,7 @@
 // Dit draait op de hoofddraad voordat het spel geladen is; het werk zelf gebeurt in werker.js.
 import { cityPackGet } from '../kern/cache.js';
 import { zoek } from './zoeken.js';
-/** hoger maken als de bouw verandert: dan worden bewaarde plekken bij ?plek= opnieuw gemaakt */ const VERSIE = 8;
+/** hoger maken als de bouw verandert: dan worden bewaarde plekken bij ?plek= opnieuw gemaakt */ const VERSIE = 9;
 const $ = i => document.getElementById(i),
   kap = (v, a, b) => Math.max(a, Math.min(b, v));
 /** ?plek= uit het adres, of null */

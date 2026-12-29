@@ -7,14 +7,14 @@ import { platGeo, plat, SRT } from '../wereld/groen/bladeren.js';
 import { daken } from '../beeld/regen.js';
 import { VAK, vakVan, hoekVan } from './bronnen.js';
 import { Baan } from './baan.js';
-import { Sporen, STUK, dwars } from './strook.js';
+import { Sporen, STUK, dwars, wanden } from './strook.js';
 import { spoorStof, vorm } from './stof.js';
 import { Stellen } from './stel.js';
 import { Dingen } from './dingen.js';
 import { Borden } from './borden.js';
 import { stationsoort, spoornummer } from './stationsoort.js';
 import { gebouwplek } from './stationsbouw.js';
-import { breedte, meetEmplacement } from './emplacement.js';
+import { BAK, VER, breedte, meetEmplacement } from './emplacement.js';
 
 /** plek van de ritwereld: zo ver naast de stad dat je er niets meer van ziet */
 const DX = 16000,
@@ -134,26 +134,48 @@ export class RitWereld {
         half: Math.min(170, Math.max(70, soort.lang / 2)),
         soort,
         nr,
+        keerpunt: kaart.keerpunt(q.i),
       };
     });
     this.sporen = new Sporen(baan, st);
     /* de andere sporen en perrons van elk station, van de kaart; onder de grond niet */ st.forEach((q, i) => {
       q.onder = !!baan.brug(q.s)?.tunnel;
-      if (!q.onder) q.plan = meetEmplacement(kaart.emplacement(baan.stations[i].i), baan, q.s, this.sporen, q);
+      if (!q.onder && !q.keerpunt)
+        q.plan = meetEmplacement(kaart.emplacement(baan.stations[i].i), baan, q.s, this.sporen, q);
     });
     this.st = st;
     this.borden.teken([...new Set(st.map(q => q.naam))], baan.borden.map(b => String(b.v / 10))); // prettier-ignore
     /* ruimte voor het stationsgebouw en het plein: daar komen geen huizen of bomen uit de kaart */ this.vrij =
       st.flatMap(q => {
+        if (q.keerpunt) return [];
         const p = baan.op(q.s),
           g = gebouwplek(q, this.sporen.op(q.s)),
-          v = g.v0 + g.diep + g.plein,
+          v = g.v0 + g.diep + g.plein + (q.groot >= 230 ? 14 : 0),
           E = breedte(q.plan, 90),
           o = { x: p.x, y: p.y, h: p.h };
         return [
           { ...o, lang: Math.max(18, g.lang + 14) + 4, a: g.k > 0 ? g.v0 - 2 : -v, b: g.k > 0 ? v : 2 - g.v0 },
-          { ...o, lang: Math.min(q.half, 90) * 2, a: E[0], b: E[1] },
+          ...(q.onder ? [] : [{ ...o, lang: Math.min(q.half, 90) * 2, a: E[0], b: E[1] }]),
+          /* en ook niets op de andere sporen en perrons, tot aan het eind van het emplacement */
+          ...(q.plan?.breed || []).flatMap(([a, b], i) => {
+            const t = q.s - VER + i * BAK;
+            if ((a > -3 && b < 3) || t < 0 || t > baan.L) return [];
+            const z = baan.op(t);
+            return [{ x: z.x, y: z.y, h: z.h, lang: BAK + 4, a: a - 2, b: b + 2 }];
+          }),
         ];
+      });
+    /* waar het spoor naar een tunnel afdaalt moet het land weg: vierhoeken van tien meter lang */ this.bak =
+      baan.bakken.flatMap(({ a, b }) => {
+        const L = [];
+        for (let s = a; s < b - 0.01; s += 10) {
+          const P = [s, Math.min(b, s + 10)].map(t => {
+            const p = baan.op(t);
+            return wanden(this.sporen, t).map(v => [p.x - Math.sin(p.h) * v, p.y + Math.cos(p.h) * v]);
+          });
+          L.push([P[0][1], P[1][1], P[1][0], P[0][0]]);
+        }
+        return L;
       });
     this.w[1].postMessage({
       wat: 'lijn',
@@ -247,6 +269,20 @@ export class RitWereld {
       .map(q => ({ ...q, x: q.x - x0, y: q.y - y0 }))
       .filter(q => q.x > -300 && q.y > -300 && q.x < VAK + 300 && q.y < VAK + 300);
   }
+  bakIn(k, r) {
+    const [x0, y0] = hoekVan(k, r);
+    return this.bak
+      .filter(q => q[0][0] > x0 - 400 && q[0][1] > y0 - 400 && q[0][0] < x0 + VAK + 400 && q[0][1] < y0 + VAK + 400)
+      .map(q => q.map(([x, y]) => [x - x0, y - y0]));
+  }
+  /** de grote stations in de buurt van een vak: daar is de grond bestraat */
+  stadIn(k, r) {
+    const [x0, y0] = hoekVan(k, r);
+    return this.st
+      .filter(q => q.groot >= 230)
+      .map(q => ({ ...this.baan.op(q.s), r: q.groot >= 480 ? 650 : 380 }))
+      .map(p => [p.x - x0, p.y - y0, p.r]);
+  }
   haalVak(q) {
     const v = { k: q.k, r: q.r, ms: null, t: performance.now(), ronde: this.ronde },
       naam = q.k + ',' + q.r;
@@ -256,6 +292,8 @@ export class RitWereld {
         licht: this.licht,
         deel: this.licht ? 2 : 4,
         vrij: this.vrijIn(q.k, q.r),
+        bak: this.bakIn(q.k, q.r),
+        stad: this.stadIn(q.k, q.r),
       },
       neem = m => {
         if (v.weg || v.ronde !== this.ronde || !m.land) return;
@@ -401,8 +439,11 @@ export class RitWereld {
       Z = Math.round((this.midden[1] - p.y) / 1000) * 1000;
     if (this.verWas !== X + ',' + Z) {
       this.verWas = X + ',' + Z;
-      this.ver.position.set(DX + X, HOOG - 3.4, Z);
+      this.ver.position.set(DX + X, this.ver.position.y, Z);
     }
+    /* het verre weiland zakt als er een tunnel aankomt, anders ligt het dwars door de buis */
+    const diep = this.baan.bakken.some(q => q.a < s + 2600 && q.b > s - 900) || this.baan.bruggen.some(q => q.diep && q.a < s + 2600 && q.b > s - 900); // prettier-ignore
+    this.ver.position.y += (HOOG - (diep ? 9.6 : 3.4) - this.ver.position.y) * Math.min(1, dt * 2);
   }
   bijwerken(s) {
     const N = this.nodig(s),

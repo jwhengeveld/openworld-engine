@@ -24,6 +24,7 @@ const K = new Spoorkaart(JSON.parse(readFileSync(new URL('../../../game/data/spo
 test('de soorten passen bij de grootte', () => {
   const T = {};
   for (let i = 0; i < K.stations.length; i++) {
+    if (K.keerpunt(i)) continue;
     const s = stationsoort(K, i);
     (T[s.maat] ||= []).push(K.stations[i].n);
     assert.ok(s.lang > 40 && s.lang < 1000, `${K.stations[i].n}: perron van ${s.lang} m`);

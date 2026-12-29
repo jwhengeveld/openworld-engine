@@ -1,22 +1,23 @@
 // Het station in de stad: perrons waar je op kunt lopen, kappen, lampen, vertrekborden en een zuil met de naam en een klok aan de straatkant.
 // Het spoor, de treinen, de naamborden en de overwegen staan er al (ov/trein.js); dit bouwt eromheen wat er nog mist, op de echte plek.
 import * as T from 'three';
-import { G, ground, overdekt } from '../kern/core.js';
+import { G, ground, overdekt, cls } from '../kern/core.js';
 import { haak } from '../kern/haken.js';
 import { STAD } from '../kern/stad.js';
 import { GB, propMat } from '../bouw/geo.js';
 import { nearest, CARS } from '../wereld/net.js';
 import { pl, place } from '../speler/player.js';
-import { treinen } from '../ov/trein.js';
+import { treinen, zetRooster, PERRONHOOG } from '../ov/trein.js';
 import { tekenvel } from '../ov/meters.js';
 import { laadSpoorkaart } from './kaart.js';
 import { klok } from './rit.js';
+import { roosterVan } from './rooster.js';
 import { spoornummer, stationsoort } from './stationsoort.js';
 
 /** hoogte van het perron boven de spoorstaven: de bankjes en naamborden van ov/trein.js staan hierop */
-const HOOG = 0.42,
+const HOOG = PERRONHOOG,
   STAP = 4,
-  HELLING = 7;
+  HELLING = 9;
 const TEGEL = [0.3, 0.295, 0.285],
   RAND = [0.5, 0.5, 0.48],
   STAAL = [0.13, 0.17, 0.18];
@@ -112,6 +113,44 @@ function vloer(b, op, a, e, k, w0, w1) {
   plat(a - HELLING, a, laag, 0);
   stuk(e, e + HELLING, 0, laag);
   plat(e, e + HELLING, 0, laag);
+}
+/** een trapje van de straat naar het perron, op s meter langs het spoor: vijf treden van drie meter breed met een leuning */
+function trapje(b, op, s, k, w1) {
+  const D = 1.7,
+    m = op(s, k * (w1 + D / 2)),
+    v = op(s, k * (w1 + D + 0.4)),
+    g = ground(v.x, v.z).h,
+    hg = m.y + HOOG - g;
+  /* niet in het water, in een gebouw of naar een plek die veel lager ligt */
+  if (hg < 0.3 || hg > 1.5 || cls(v.x, v.z) === 17 || cls(v.x, v.z) === 18 || overdekt(v.x, v.z, v.y + 1)) return false;
+  /* de as van dit vlak loopt van de straat naar het perron toe */
+  G.plats.push({
+    x: m.x,
+    z: m.z,
+    c: m.dz * k,
+    s: -m.dx * k,
+    l: D / 2 + 0.05,
+    w: 1.5,
+    h: g,
+    sl: hg,
+    r2: (D / 2 + 1.6) ** 2,
+  });
+  const h = Math.atan2(-m.dz, m.dx),
+    n = 5;
+  b.col([0.44, 0.44, 0.42]).mat(0.8);
+  for (let i = 0; i < n; i++) {
+    const q = op(s, k * (w1 + ((n - 1 - i + 0.5) * D) / n)),
+      y = (hg * (i + 1)) / n;
+    b.at(q.x, g + y / 2 - 0.15, q.z, 0, h, 0).box(3, y + 0.3, D / n + 0.01);
+  }
+  b.col(STAAL).mat(0.45, 0.5);
+  for (const u of [-1.5, 1.5]) {
+    const p = op(s + u, k * (w1 + 0.05)),
+      q = op(s + u, k * (w1 + D));
+    b.at().bar(p.x, p.y + HOOG + 0.95, p.z, q.x, g + 1.05, q.z, 0.03);
+    b.bar(p.x, p.y + HOOG, p.z, p.x, p.y + HOOG + 0.95, p.z, 0.03).bar(q.x, g, q.z, q.x, g + 1.05, q.z, 0.03);
+  }
+  return true;
 }
 /** kap met palen en lampen boven het midden van het perron */
 function kap(b, licht, op, a, e, v, br) {
@@ -330,6 +369,7 @@ async function bouw(scene, W) {
       const dicht = [...S.plekken].some(q => Math.hypot(q.mx - m.x, q.mz - m.z) < 2.5 && q.zelfde === k + ':' + ti);
       if (dicht) continue;
       vloer(b, op, a, e, k, w0, over ? (w0 + w1) / 2 + 0.05 : w1);
+      if (!over) for (const u of [0.5, 0.18, 0.82]) trapje(b, op, a + (e - a) * u, k, w1);
       const c = op((a + e) / 2, k * (w0 + 1.5), HOOG);
       S.plekken.push({ x: c.x, y: c.y, z: c.z, h: Math.atan2(-c.dz, c.dx), mx: m.x, mz: m.z, over, k, w0, w1, a, e, op, ti, breed: w1 - w0, zelfde: k + ':' + ti }); // prettier-ignore
       const nr = spoornummer(kaart, s.s.i, STAD.rd[0] + c.x, STAD.rd[1] - c.z),
@@ -354,6 +394,8 @@ async function bouw(scene, W) {
     }
   }
   if (!stations.length) return;
+  /* de treinen die je ziet zijn die van het bord */ const R = roosterVan(kaart, stations, W.treinen, STAD.rd);
+  if (R) zetRooster(R);
   const namen = naambord(stations.map(s => s.n)),
     NP = { v: [], u: [], i: [] };
   stations.forEach((S, i) => {

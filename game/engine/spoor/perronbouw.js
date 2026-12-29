@@ -20,7 +20,7 @@ export function vloer(V, A, B, v, k, b, tweeranden) {
   if (tweeranden) vlak(w - k * half, w, half, 0);
   V.kleur([0.33, 0.33, 0.32], S.effen);
   F(A.D(v, y(A)), B.D(v, y(B)), B.D(v, B.z - 0.8), A.D(v, A.z - 0.8));
-  const diep = Q => (tweeranden ? Q.z - 0.8 : -0.3);
+  const diep = Q => (tweeranden ? Q.z - 0.8 : Math.min(-0.3, Q.z - 0.8));
   F(A.D(w, diep(A)), B.D(w, diep(B)), B.D(w, y(B)), A.D(w, y(A)));
 }
 /** kopse kant van een perron op Q, met een hellinkje naar beneden */
@@ -109,15 +109,15 @@ export function perrondeel(V, q, a, b, op, borden, licht) {
         const P = Q(s);
         kop(V, P, r.v(P), r.k, r.b, k);
       }
-    /* onder een grote kap (stationsbouw.js) is geen perronkap nodig */ const m = q.soort?.kap
-        ? 0
-        : Math.min(q.soort?.dak ?? 18, q.half * 0.8),
+    /* onder een grote kap (stationsbouw.js) is geen perronkap nodig */ const m =
+        q.onder || q.soort?.kap ? 0 : Math.min(q.soort?.dak ?? 18, q.half * 0.8),
       mv = P => r.v(P) + r.k * r.b * 0.5;
     const P0 = Q(q.s),
       v0 = mv(P0);
     if (m) kap(V, s => Q(s), q.s - m, q.s + m, v0, r.b * 0.86, a, b, licht);
     for (let s = s0 + 14; s < s1; s += 28) {
       if (s < a || s >= b || Math.abs(s - q.s) < m) continue;
+      /* onder de grond hangen de lampen aan het plafond (kunstwerk.js) */ if (q.onder) break;
       const P = Q(s),
         [x, , z] = P.D(mv(P), 0),
         y = P.z + HOOG;

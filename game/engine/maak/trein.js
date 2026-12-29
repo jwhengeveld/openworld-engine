@@ -5,6 +5,8 @@ import { vul, strook } from './meetkunde.js';
 const INSTAP = 1.72,
   STAP = 5,
   af = v => Math.round(v * 100) / 100;
+/** halve breedte van het grind: twee sporen naast elkaar (4,2 meter) liggen dan samen in één bed */
+const BED = 2.6;
 const sleutel = (x, y) => Math.round(x * 5) + '_' + Math.round(y * 5);
 
 /** knipt het spoor op de punten waar wissels en aansluitingen liggen: [{ p: [x, y, …], a, b, hoofd }] */
@@ -283,8 +285,9 @@ function overwegen(K, treinen) {
 export function grind(K, osm, kaart, rd) {
   const { V } = K,
     perron = new Uint8Array(K.kl.length),
-    nieuw = new Uint8Array(K.kl.length) /* hier kwam het grind pas net */,
     mag = new Set([5, 10, 11, 12, 13, 14, 15, 16, 20, 22, 23]);
+  /* het bed is breder dan de rails, maar perrontegels naast het spoor blijven tegels */ const naastSpoor = k =>
+    mag.has(k) && k !== 20;
   for (const { p } of perronsHier(kaart, rd, (x, y) => x > V.x && x < V.x + V.w && -y > V.z && -y < V.z + V.h))
     vul(perron, K.W2, K.H2, V.x, -V.z, 0.5, [p], 1);
   K.perron = perron;
@@ -302,9 +305,13 @@ export function grind(K, osm, kaart, rd) {
     for (let i = 1; i < P.length; i++) {
       const [a, b] = [P[i - 1], P[i]],
         l = Math.hypot(b[0] - a[0], b[1] - a[1]),
-        n = Math.ceil(l / 0.4);
-      for (let k = 0; k <= n && l > 0; k++)
-        for (let v = -1.7; v < 1.8; v += 0.4) {
+        n = Math.ceil(l / 0.3);
+      /* fijner dan het raster van een halve meter, ook schuin: anders blijven er losse tegels tussen de rails over */ for (
+        let k = 0;
+        k <= n && l > 0;
+        k++
+      )
+        for (let v = -BED + 0.1; v < BED; v += 0.3) {
           const x = a[0] + ((b[0] - a[0]) * k) / n - ((b[1] - a[1]) / l) * v,
             y = a[1] + ((b[1] - a[1]) * k) / n + ((b[0] - a[0]) / l) * v,
             c = ((x - V.x) * 2) | 0,
@@ -312,16 +319,16 @@ export function grind(K, osm, kaart, rd) {
           if (x < V.x || y > -V.z || c >= K.W2 || r >= K.H2) continue;
           const q = r * K.W2 + c;
           if (K.top?.[q]) {
-            if (K.top[q] !== 19 && (brug || mag.has(K.top[q]))) K.top[q] = nieuw[q] = 19;
-          } else if (mag.has(K.kl[q])) K.kl[q] = nieuw[q] = 19;
+            if (K.top[q] !== 19 && (Math.abs(v) < 1.8 ? brug || mag.has(K.top[q]) : naastSpoor(K.top[q]))) K.top[q] = 19; // prettier-ignore
+          } else if (mag.has(K.kl[q]) && (Math.abs(v) < 1.8 || naastSpoor(K.kl[q]))) K.kl[q] = 19;
         }
     }
-    /* de grond wordt per vlak getekend: leg er een strook grind bij waar hierboven grind is gekomen */ if (!K.vl)
+    /* de grond wordt per vlak getekend: leg er overal een strook grind op, dan is het bed één kleur */ if (!K.vl)
       continue;
     let R = [];
     const af = () => {
         const D = R.filter((_, i) => i < 2 || i >= R.length - 2 || (i >> 1) % 6 === 0);
-        if (R.length >= 4) for (const S of strook(D, 1.8)) K.vl.push({ R: S, k: 19, n: dekt, vast: 1 });
+        if (R.length >= 4) for (const S of strook(D, BED)) K.vl.push({ R: S, k: 19, n: dekt, vast: 1 });
         R = [];
       },
       op = [];
@@ -337,10 +344,11 @@ export function grind(K, osm, kaart, rd) {
         r = ((-V.z - y) * 2) | 0,
         q = r * K.W2 + c,
         in_ = x >= V.x && y <= -V.z && c < K.W2 && r < K.H2,
-        n = in_ && K.top?.[q] ? 1 : 0;
-      if (!in_ || !nieuw[q] || n !== dekt) af();
+        n = in_ && K.top?.[q] ? 1 : 0,
+        hier = in_ && (n ? K.top : K.kl)[q] === 19;
+      if (!hier || n !== dekt) af();
       dekt = n;
-      if (in_ && nieuw[q]) R.push(x, y);
+      if (hier) R.push(x, y);
     }
     af();
   }
