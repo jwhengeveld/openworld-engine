@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Bouwt de publieke site in dist/: de startpagina (/ en /en/), het spel (/spel/) en de zip (/download/nieuwegein.zip). Alleen Node 22 of nieuwer, geen pakketten.
+// Bouwt de publieke site in dist/: de startpagina's (/ en /en/, en die van de andere steden op /<stad>/ en /<stad>/en/), het spel (/spel/) en de zip (/download/nieuwegein.zip). Alleen Node 22 of nieuwer, geen pakketten.
 // node tools/site.mjs            bouwen (een paar seconden)
 // node tools/site.mjs --kijk 8300   bouwen en daarna dist bekijken op http://localhost:8300, met de koppen uit vercel.json
 // node tools/site.mjs --licht vercel   de lichte starter: de zware bestanden komen uit openbare bronnen (site/bronnen/vercel.json of pages.json, of een eigen bestand)
@@ -12,8 +12,11 @@ import { basename, dirname, extname, join, posix, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import zlib from 'node:zlib';
-import { nl, en } from '../site/teksten.mjs';
+import { TALEN, tekst } from '../site/teksten.mjs';
 import { icoon, pagina, weg } from '../site/pagina.mjs';
+import { STADSITES, STARTER } from '../site/steden.mjs';
+import { BELEID } from '../game/engine/kern/bron/nakijken.js';
+import { onlineVersie } from '../android/lijst.mjs';
 import { klein } from './licht/klein.mjs';
 import { leesInstelling, maakLicht, maakSw, stadVanBuiten } from './licht.mjs';
 
@@ -154,6 +157,8 @@ async function bouw() {
   if (!paden.includes('index.html')) throw new Error('game/index.html ontbreekt');
   const VERSIE = JSON.parse(await readFile(join(SPEL, 'engine/versie.json'), 'utf8')).versie,
     I = LICHT && (await leesInstelling(LICHT, VERSIE));
+  if (I?.pakketcode && !BELEID.includes(I.pakketcode))
+    throw new Error(`"pakketcode" in de instelling is ${BELEID.join(', ')}, niet "${I.pakketcode}"`);
   const spel = await samen(paden, async p => ({ pad: p, data: await readFile(join(SPEL, p)) }), 16);
   if (I && optie('stad-map')) {
     const { stad: nieuw, bestanden } = await stadVanBuiten(resolve(optie('stad-map')), I, VERSIE, STEDEN),
@@ -180,13 +185,14 @@ async function bouw() {
   const terug =
     I && !I.startpagina
       ? ''
-      : `<a id="naar-start" href="../" style="position:fixed;z-index:5;top:max(14px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));display:none;align-items:center;min-height:44px;padding:0 16px;border-radius:6px;background:rgba(6,28,72,.86);color:#fff;font-weight:700;text-decoration:none">Over dit spel en de maker</a>\n<style>body.start #naar-start{display:flex!important}</style>\n`;
+      : `<a id="naar-start" href="../" style="position:fixed;z-index:5;top:max(14px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));display:none;align-items:center;min-height:44px;padding:0 16px;border-radius:6px;background:rgba(6,28,72,.86);color:#fff;font-weight:700;text-decoration:none">${TALEN[0].spel.terug}</a>\n<style>body.start #naar-start{display:flex!important}</style>\n`;
+  const { TALEN: ENGINETALEN } = await import(pathToFileURL(join(SITE, 'engine/teksten.mjs')).href);
   // bij de voorpagina van de engine is dat de plek om een andere stad te kiezen: ook het menu in het spel wijst daarheen
   const terugNaar =
     I?.startpagina === 'engine'
       ? terug
           .replace('href="../"', 'href="../#steden"')
-          .replace(/>[^<]*<\/a>/, '>Andere stad of plaats</a>')
+          .replace(/>[^<]*<\/a>/, `>${ENGINETALEN[0].terug}</a>`)
           .replace(/^/, '<meta name="stadkeuze" content="../#steden">\n')
       : terug;
   // alle onderdelen van het spel meteen aankondigen: anders ontdekt de browser ze pas laag voor laag, met elke keer een ronde over het net
@@ -210,8 +216,11 @@ async function bouw() {
       }
     }
   };
-  const stad = JSON.parse(await readFile(join(SPEL, 'steden', STAD, 'stad.json'), 'utf8'));
-  for (const p of ['main.js', 'spel.js', `steden/${STAD}/${stad.code || 'stad.js'}`]) volg(p);
+  const stad = JSON.parse(await readFile(join(SPEL, 'steden', STAD, 'stad.json'), 'utf8')),
+    stadsCode = [stad.code || 'stad.js', (stad.spellen || []).map(s => s.ingang)]
+      .flat(2)
+      .map(p => `steden/${STAD}/${p}`);
+  for (const p of ['main.js', 'spel.js', ...stadsCode]) volg(p);
   const licht = I && maakLicht(spel, I, VERSIE, STAD),
     gegevens = licht
       ? `<link rel="preload" as="fetch" crossorigin href="steden/${STAD}/stad.json">\n`
@@ -220,6 +229,8 @@ async function bouw() {
     (licht?.vooraf || '') +
     (STAD === 'nieuwegein' ? '' : `<meta name="stad" content="${STAD}">\n`) +
     `<meta name="steden" content="${STEDEN.join(',')}">\n` +
+    (I?.pakketcode ? `<meta name="pakketcode" content="${I.pakketcode}">\n` : '') +
+    (I?.pakketlijst === 'uit' ? '<meta name="pakketlijst" content="uit">\n' : '') +
     [...delen].map(p => `<link rel="modulepreload" href="${p}">\n`).join('') +
     gegevens;
   const metSite = h =>
@@ -238,10 +249,14 @@ async function bouw() {
     mkdir(join(UIT, 'spel', d), { recursive: true })
   );
   await samen(online, s => writeFile(join(UIT, 'spel', s.pad), s.data), 16);
+  // staat alles hier zelf (pages), dan ook de lijst waarmee de Android-app zich bijwerkt; op de lichte host hoort die niet
+  if (I?.reserve) {
+    const staat = new Map(online.map(s => [s.pad, s.data]));
+    for (const b of onlineVersie(spel, p => staat.get(p))) await zet(b.pad, b.data);
+  }
   if (licht) {
     const code = new Set();
-    for (const p of ['main.js', 'spel.js', `steden/${STAD}/${stad.code || 'stad.js'}`, `steden/${STAD}/${stad.hal}`])
-      volg(p, [METEEN, LATER], code);
+    for (const p of ['main.js', 'spel.js', ...stadsCode, `steden/${STAD}/${stad.hal}`]) volg(p, [METEEN, LATER], code);
     // een stad maken kan toch alleen met verbinding: die code hoeft niet mee, tenzij het spel haar bij het begin al invoert
     for (const p of code) if (p.startsWith('engine/maak/') && !delen.has(p)) code.delete(p);
     await zet('spel/sw.js', await maakSw(online, code, STAD));
@@ -265,12 +280,11 @@ async function bouw() {
     };
   });
   if (I && I.startpagina === 'engine') {
-    // de voorpagina van de engine zelf: uitleg, de uitgewerkte steden, een eigen plaats en waar de code staat
+    // de voorpagina van de engine zelf: uitleg, de uitgewerkte steden, een eigen plaats en waar de code staat, in elke taal een eigen pagina
     const { pagina: voor, BIJLAGEN } = await import(pathToFileURL(join(SITE, 'engine/pagina.mjs')).href);
-    await zet(
-      'index.html',
-      voor({ steden: JSON.parse(await readFile(join(SPEL, 'steden/steden.json'), 'utf8')).steden, versie: VERSIE })
-    );
+    const { steden } = JSON.parse(await readFile(join(SPEL, 'steden/steden.json'), 'utf8'));
+    for (const [i, q] of ENGINETALEN.entries())
+      await zet(`${i ? q.taal + '/' : ''}index.html`, voor({ steden, versie: VERSIE }, q));
     for (const b of BIJLAGEN) await zet('start/' + b, await readFile(join(SITE, 'engine', b)));
     await zet('icoon.svg', icoon());
   } else if (I && !I.startpagina)
@@ -318,32 +332,59 @@ async function bouw() {
       .replace(/\/\*[\s\S]*?\*\/\n?/g, '')
   );
   await leg('pagina.js', await readFile(join(SITE, 'pagina.js')));
-  const plan = JSON.parse(await readFile(join(WORTEL, 'tools/beelden.json'), 'utf8')).beelden,
-    maten = Object.fromEntries(plan.map(b => [b.naam, b.maat]));
-  const toneel = plan.filter(b => b.nl && vast.has(`beeld/${b.naam}-1920.webp`));
-  for (const b of plan)
-    if (b.nl && !toneel.includes(b)) console.warn(`let op: geen beeld voor "${b.naam}", het filmblok slaat hem over`);
-  const x = t => ({
-    basis: BASIS,
-    vast: n => {
-      if (!vast.has(n)) throw new Error('ontbreekt in site/: ' + n);
-      return vast.get(n);
-    },
-    maten,
-    toneel,
-    offline: OFFLINE,
-    jaar: new Date().getFullYear(),
-    groot: { start: mb(start, t.taal), spel: mb(totaal, t.taal), zip: mb(zipMaat, t.taal) },
-  });
-  await zet('index.html', metZip(pagina(nl, x(nl))));
-  await zet('en/index.html', metZip(pagina(en, x(en))));
-  await zet('404.html', weg(nl, x(nl)));
-  await zet('icoon.svg', icoon());
+  const plan = JSON.parse(await readFile(join(WORTEL, 'tools/beelden.json'), 'utf8')),
+    maten = Object.fromEntries([...plan.beelden, ...plan.ijsselstein].map(b => [b.naam, b.maat])),
+    /** het adres van een taal onder een map: de eerste taal op de map zelf, de andere in een eigen map */
+    taalPad = (map, taal) => (taal === TALEN[0].taal ? map : `${map}${taal}/`);
+  /** wat de sjablonen over een stad moeten weten; het adres van de eerste stad is te wisselen met SITE_ADRES */
+  const x = (S, t) => {
+    const B = STADSITES.find(q => q.id === S.buur),
+      alle = S.id === 'nieuwegein' ? plan.beelden : plan[S.id],
+      toneel = alle.filter(b => b.nl && vast.has(`beeld/${b.naam}-1920.webp`));
+    for (const b of alle)
+      if (b.nl && !toneel.includes(b)) console.warn(`let op: geen beeld voor "${b.naam}", het filmblok slaat hem over`);
+    return {
+      basis: S === STADSITES[0] ? BASIS : S.adres,
+      pad: taalPad(S.map, t.taal),
+      talen: TALEN.map(q => ({ ...q, pad: taalPad(S.map, q.taal) })),
+      spel: S.spel,
+      deel: S.deel,
+      icoon: S.icoon,
+      buur: { ...B, adres: B.adres + taalPad('/', t.taal), spel: B.adres + '/spel/' },
+      starter: taalPad(STARTER, t.taal),
+      vast: n => {
+        if (!vast.has(n)) throw new Error('ontbreekt in site/: ' + n);
+        return vast.get(n);
+      },
+      maten,
+      toneel,
+      offline: OFFLINE,
+      jaar: new Date().getFullYear(),
+      groot: { start: mb(start, t.taal), zip: mb(zipMaat, t.taal) },
+    };
+  };
+  for (const S of STADSITES) {
+    for (const { taal } of TALEN) {
+      const t = tekst(taal, S.id);
+      await zet(taalPad(S.map, taal) + 'index.html', metZip(pagina(t, x(S, t))));
+    }
+    await zet(S.icoon, icoon(false, S.id));
+  }
+  const thuis = STADSITES[0],
+    alleTalen = TALEN.map(({ taal }) => tekst(taal, thuis.id));
+  await zet('404.html', weg(alleTalen, x(thuis, alleTalen[0])));
   for (const p of await lijst(join(SITE, 'icoon'))) await zet(p, await readFile(join(SITE, 'icoon', p)));
   await zet('robots.txt', `User-agent: *\nAllow: /\nSitemap: ${BASIS}/sitemap.xml\n`);
+  // elke pagina met haar andere taal erbij; de andere steden staan er met hun eigen adres in
+  const plekken = STADSITES.flatMap(S => {
+    const basis = S === thuis ? BASIS : S.adres,
+      talen = TALEN.map(({ taal }) => [taal, basis + taalPad(S.map, taal)]),
+      naast = talen.map(([taal, u]) => `<xhtml:link rel="alternate" hreflang="${taal}" href="${u}"/>`).join('');
+    return [...talen.map(([, u]) => `<url><loc>${u}</loc>${naast}</url>`), `<url><loc>${basis}/spel/</loc></url>`];
+  });
   await zet(
     'sitemap.xml',
-    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/en/', '/spel/'].map(p => `<url><loc>${BASIS}${p}</loc></url>`).join('')}</urlset>\n`
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${plekken.join('')}</urlset>\n`
   );
 
   const alles = await lijst(UIT),

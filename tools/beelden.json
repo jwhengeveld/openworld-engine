@@ -1,5 +1,5 @@
 {
-  "uitleg": "Alle spelbeelden van de startpagina: camerapunt, onderschrift en volgorde. Opnieuw maken in twee regels: zie de kop van site/maak/beelden.py. Een stap is javascript in het spel (NG): v(x, z, hoogte, naar x, naar z, op hoogte, uur) voor een vrije camera, k(stand, x, z, uur) voor bovenaf en miniatuur. Een beeld met een onderschrift komt vanzelf in het filmblok; de tekst na alt is voor wie het beeld niet ziet.",
+  "uitleg": "Alle spelbeelden van de startpagina: camerapunt, onderschrift en volgorde. Opnieuw maken in twee regels: zie de kop van site/maak/beelden.py. Een stap is javascript in het spel (NG): v(x, z, hoogte, naar x, naar z, op hoogte, uur) voor een vrije camera, k(stand, x, z, uur) voor bovenaf en miniatuur. Een beeld met een onderschrift komt vanzelf in het filmblok; de tekst na alt is voor wie het beeld niet ziet. De beelden van IJsselstein (onder ijsselstein) hebben een vaste stand: van en naar zijn [x, hoogte boven de grond, z].",
   "zoek": "q=hoog&gl",
   "begin": "NG.setView('3d', 1); NG.setSeason('zomer', 1); NG.setWeather('helder', 1); NG.G.wet = 0;",
   "beelden": [
@@ -24,5 +24,14 @@
     { "naam": "miniatuur", "maat": [1920, 1080], "rondes": 8, "stap": "k('iso', -158, -50, 15)",
       "nl": { "onder": "Dezelfde Markt als miniatuur. Dat is toets 3.", "alt": "De Markt als miniatuur, schuin van boven" },
       "en": { "onder": "The same square as a miniature. That is key 3.", "alt": "The market square as a miniature, seen at an angle" } }
+  ],
+  "ijsselstein": [
+    {"naam": "ij-opening", "maat": [1920, 1080], "stand": {"van": [62, 24, 345], "naar": [-12, 10, 240], "uur": 18.4, "hoek": 55}, "nl": {"onder": "De oude stad met molen De Windotter.", "alt": "IJsselstein vanuit de lucht: de gracht, molen De Windotter en de spits van de basiliek"}, "en": {"onder": "The old town with windmill De Windotter.", "alt": "IJsselstein from the air: the canal, windmill De Windotter and the spire of the basilica"}},
+    {"naam": "ij-poort", "maat": [1920, 1080], "stand": {"van": [312, 13, -116], "naar": [284, 5, -66], "uur": 9.4, "hoek": 58}, "nl": {"onder": "De IJsselpoort, aan de weg naar Utrecht.", "alt": "De twee torentjes van de IJsselpoort aan de gracht"}, "en": {"onder": "The IJsselpoort, on the road to Utrecht.", "alt": "The two turrets of the IJsselpoort beside the canal"}},
+    {"naam": "ij-kerk", "maat": [1920, 1080], "stand": {"van": [60, 24, -185], "naar": [140, 18, -108], "uur": 10.5, "hoek": 46}, "nl": {"onder": "De Oude Sint-Nicolaaskerk. De toren is van 1535.", "alt": "De toren van de Oude Sint-Nicolaaskerk boven de daken"}, "en": {"onder": "The Oude Sint-Nicolaaskerk. The tower dates from 1535.", "alt": "The tower of the Oude Sint-Nicolaaskerk above the roofs"}},
+    {"naam": "ij-basiliek", "maat": [1920, 1080], "stand": {"van": [-262, 22, 218], "naar": [-172, 20, 143], "uur": 17.6, "hoek": 52}, "nl": {"onder": "De Sint-Nicolaasbasiliek, aan de rand van de binnenstad.", "alt": "De basiliek met haar hoge spits achter een rij bomen"}, "en": {"onder": "The Sint-Nicolaasbasiliek, on the edge of the centre.", "alt": "The basilica and its tall spire behind a row of trees"}},
+    {"naam": "ij-herfst", "maat": [1920, 1080], "stand": {"van": [44, 12, 330], "naar": [0, 10, 262], "uur": 16.6, "hoek": 56, "seizoen": "herfst"}, "nl": {"onder": "De Windotter in de herfst. Het seizoen kies je zelf.", "alt": "Molen De Windotter tussen herfstbomen aan het water"}, "en": {"onder": "De Windotter in autumn. You choose the season.", "alt": "Windmill De Windotter among autumn trees by the water"}},
+    {"naam": "ij-mast", "maat": [1920, 1080], "stand": {"van": [600, 10, 880], "naar": [742, 66, 1122], "uur": 18.5, "hoek": 70}, "nl": {"onder": "De Gerbrandytoren, ruim 366 meter hoog.", "alt": "De Gerbrandytoren steekt hoog boven de bomen uit"}, "en": {"onder": "The Gerbrandytoren, over 366 metres tall.", "alt": "The Gerbrandytoren rising high above the trees"}},
+    {"naam": "ij-winter", "maat": [1920, 1080], "stand": {"van": [62, 26, 352], "naar": [-14, 14, 240], "uur": 16.3, "hoek": 55, "seizoen": "winter"}, "nl": {"onder": "Een winteravond boven de oude stad.", "alt": "De oude stad van IJsselstein in de sneeuw, vlak na zonsondergang"}, "en": {"onder": "A winter evening above the old town.", "alt": "The old town of IJsselstein in the snow, just after sunset"}}
   ]
 }

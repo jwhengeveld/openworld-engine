@@ -20,7 +20,29 @@
           "value": "ijsselstein.jwh.app"
         }
       ],
-      "destination": "/spel/",
+      "destination": "/ijsselstein/",
+      "permanent": false
+    },
+    {
+      "source": "/en",
+      "has": [
+        {
+          "type": "host",
+          "value": "ijsselstein.jwh.app"
+        }
+      ],
+      "destination": "/ijsselstein/en/",
+      "permanent": false
+    },
+    {
+      "source": "/en/",
+      "has": [
+        {
+          "type": "host",
+          "value": "ijsselstein.jwh.app"
+        }
+      ],
+      "destination": "/ijsselstein/en/",
       "permanent": false
     }
   ],

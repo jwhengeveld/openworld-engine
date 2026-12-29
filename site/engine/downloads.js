@@ -31,13 +31,17 @@ export function kiesApparaat({ userAgent = '', maxTouchPoints = 0 } = {}) {
   return 'web';
 }
 
-/** "versie 2.4.0, 333 MB, 29 december 2026" */
-export const omschrijving = (release, b) =>
+/** "versie 2.4.0, 333 MB, 29 december 2026"; T = de teksten van de pagina (teksten.mjs, `script`) */
+export const omschrijving = (release, b, T, taal) =>
   [
-    `versie ${String(release.tag_name || '').replace(/^v/, '')}`,
-    `${b.grootte < 9.95e6 ? (b.grootte / 1e6).toLocaleString('nl', { maximumFractionDigits: 1 }) : Math.round(b.grootte / 1e6)} MB`,
+    T.versie.replace('{n}', String(release.tag_name || '').replace(/^v/, '')),
+    `${b.grootte < 9.95e6 ? (b.grootte / 1e6).toLocaleString(taal, { maximumFractionDigits: 1 }) : Math.round(b.grootte / 1e6)} MB`,
     release.published_at &&
-      new Date(release.published_at).toLocaleDateString('nl', { day: 'numeric', month: 'long', year: 'numeric' }),
+      new Date(release.published_at).toLocaleDateString(taal === 'en' ? 'en-GB' : taal, {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      }),
   ]
     .filter(Boolean)
     .join(', ');
@@ -66,7 +70,7 @@ async function nieuwste() {
 }
 
 /** zet de passende keuze voorop en daarna de directe links; `lijst` is de <ul> met de keuzes */
-export async function zetDownloads(lijst) {
+export async function zetDownloads(lijst, T, taal) {
   const mijn = lijst.querySelector(`[data-platform="${kiesApparaat(navigator)}"]`);
   if (mijn) {
     lijst.prepend(mijn);
@@ -79,6 +83,6 @@ export async function zetDownloads(lijst) {
     const b = B[a.dataset.bestand],
       stand = lijst.querySelector(`[data-stand="${a.dataset.bestand}"]`);
     if (b) a.href = b.adres;
-    stand.textContent = b ? omschrijving(release, b) : 'nog niet beschikbaar voor deze versie';
+    stand.textContent = b ? omschrijving(release, b, T, taal) : T.ontbreekt;
   }
 }

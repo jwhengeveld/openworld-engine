@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { kiesApparaat, kiesBestanden, omschrijving } from '../../../site/engine/downloads.js';
+import { TALEN } from '../../../site/engine/teksten.mjs';
 
 const maak = L => ({
   tag_name: 'v2.4.0',
@@ -47,9 +48,11 @@ test('andere namen en ontbrekende bestanden', () => {
   );
 });
 test('versie, grootte en datum', () => {
-  const R = maak(ALLES);
-  assert.equal(omschrijving(R, kiesBestanden(R).mac), 'versie 2.4.0, 333 MB, 29 december 2026');
-  assert.match(omschrijving(R, { grootte: 6507423 }), /6,5 MB/);
+  const R = maak(ALLES),
+    [nl, en] = TALEN.map(t => t.script);
+  assert.equal(omschrijving(R, kiesBestanden(R).mac, nl, 'nl'), 'versie 2.4.0, 333 MB, 29 december 2026');
+  assert.equal(omschrijving(R, kiesBestanden(R).mac, en, 'en'), 'version 2.4.0, 333 MB, 29 December 2026');
+  assert.match(omschrijving(R, { grootte: 6507423 }, nl, 'nl'), /6,5 MB/);
 });
 test('het apparaat van de bezoeker', () => {
   const ua = (userAgent, maxTouchPoints = 0) => kiesApparaat({ userAgent, maxTouchPoints });
