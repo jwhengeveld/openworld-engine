@@ -3,50 +3,50 @@
   "naam": "Nieuwegein",
   "regio": "",
   "bron": "nl",
-  "versie": "2.0.4",
+  "versie": "2.0.5",
   "engineMin": "2.0.0",
   "aantalBestanden": 704,
-  "totaalBytes": 98270295,
+  "totaalBytes": 98408520,
   "bestanden": [
     {
       "pad": "bakens.js",
-      "grootte": 29014,
-      "hash": "694b3e7bda7b146b"
+      "grootte": 34578,
+      "hash": "fe1db473322badaf"
     },
     {
       "pad": "buurt.js",
-      "grootte": 19140,
-      "hash": "0e4f76e0334ccda3"
+      "grootte": 20677,
+      "hash": "be7d8ddd04e77689"
     },
     {
       "pad": "dak.js",
-      "grootte": 4463,
-      "hash": "1d5c25f54e58800d"
+      "grootte": 4658,
+      "hash": "6de4b79e09bf9efc"
     },
     {
       "pad": "fort.js",
-      "grootte": 54679,
-      "hash": "eebcc4757acd5f00"
+      "grootte": 64727,
+      "hash": "f57969b64f431c0a"
     },
     {
       "pad": "fun.js",
-      "grootte": 35073,
-      "hash": "3739e93486c9820a"
+      "grootte": 40674,
+      "hash": "3a2f083be7d39825"
     },
     {
       "pad": "garage.js",
-      "grootte": 23199,
-      "hash": "0b6e20620c2b6dd9"
+      "grootte": 25211,
+      "hash": "b6735a812f47a967"
     },
     {
       "pad": "gasten.js",
-      "grootte": 34232,
-      "hash": "828d6171dce66f6e"
+      "grootte": 40880,
+      "hash": "fba0f19328c72969"
     },
     {
       "pad": "grappen.js",
-      "grootte": 149933,
-      "hash": "afa02364b2e740f9"
+      "grootte": 189232,
+      "hash": "4dfe6eed9bc8ba90"
     },
     {
       "pad": "grens.json",
@@ -55,38 +55,38 @@
     },
     {
       "pad": "hal.js",
-      "grootte": 12320,
-      "hash": "4f9e55325e869cee"
+      "grootte": 14696,
+      "hash": "01da28c229205cf9"
     },
     {
       "pad": "inrichting.js",
-      "grootte": 143958,
-      "hash": "077d498683dd276d"
+      "grootte": 183136,
+      "hash": "0dbd460c3c6591bf"
     },
     {
       "pad": "lantaarnstede.js",
-      "grootte": 10761,
-      "hash": "9b4f75c2654125f3"
+      "grootte": 12198,
+      "hash": "51910334379b0c09"
     },
     {
       "pad": "lift.js",
-      "grootte": 20044,
-      "hash": "820eb080b17a8e63"
+      "grootte": 22789,
+      "hash": "9109184df17a1959"
     },
     {
       "pad": "molen.js",
-      "grootte": 20701,
-      "hash": "0272663419942901"
+      "grootte": 23583,
+      "hash": "91bc3224d69407a0"
     },
     {
       "pad": "omroep.js",
-      "grootte": 4721,
-      "hash": "837310c5089e8b42"
+      "grootte": 4944,
+      "hash": "af8fd4ae97b2f5dd"
     },
     {
       "pad": "plaza.js",
-      "grootte": 70337,
-      "hash": "21b0f9479900df08"
+      "grootte": 88600,
+      "hash": "f1a520c831b1df74"
     },
     {
       "pad": "plein.js",
@@ -95,13 +95,13 @@
     },
     {
       "pad": "stad.js",
-      "grootte": 1774,
-      "hash": "a22cf056c0d62d63"
+      "grootte": 1808,
+      "hash": "5dc58d80a0b283e9"
     },
     {
       "pad": "stad.json",
-      "grootte": 37271,
-      "hash": "ed93f36fa7694f64"
+      "grootte": 37454,
+      "hash": "e1ca6ac8c7752de6"
     },
     {
       "pad": "data/basis.bin",

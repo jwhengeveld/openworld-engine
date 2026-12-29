@@ -15,7 +15,7 @@ import {
 export const ENGINE_INFO = {
   engine: 'open-city-engine',
   naam: 'Openworld Engine',
-  versie: '2.2.0',
+  versie: '2.3.0',
   apiVersie: 2,
   minStadVersie: 1,
   tegelVersie: 1,
