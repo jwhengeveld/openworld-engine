@@ -1,8 +1,9 @@
 // Rondlopen: het vrije spel. Loop, fiets of rijd door de stad, zoek de gouden sterren (sterren.js) en neem opdrachten aan (../missies.js).
 import { STAD } from '../../engine/kern/stad.js'; import { telwoord } from '../deel.js'; import { pl, leave, place, applyHandlingPreset } from '../../engine/speler/player.js'; import { ui } from '../../engine/kern/melding.js';
-import { nearest } from '../../engine/wereld/net.js'; import { S } from '../../engine/kern/voortgang.js'; import { PLACES, game, goTo, setWay } from '../game.js'; import { zorgPlekken } from './ontdek.js';
+import { nearest, CARS } from '../../engine/wereld/net.js'; import { S } from '../../engine/kern/voortgang.js'; import { PLACES, game, goTo, setWay } from '../game.js'; import { zorgPlekken } from './ontdek.js';
 import { buildSterren, startVrijStars, stopVrijStars, updateVrijStars, vrijMarkers, vrijState, richting, wijsWeg, wijst, wijsAf, volgendeRonde, opnieuwZoeken, waarheen } from './sterren.js';
 import { activeMissie, triggerMissie, stopMissie } from '../missies.js';
+import { bouwOpdrachten, startOpdrachten, stopOpdrachten, stapOpdrachten, wijsOpdracht, opdrachtMarkers, toonLogboek } from '../opdrachten/opdrachten.js'; import { stopJob } from '../game.js';
 
 const gevonden = () => PLACES.filter(p => S.found.includes(p[0])), onbekend = () => PLACES.filter(p => !S.found.includes(p[0]));
 const afstand = p => Math.hypot(p[2] - pl.x, p[3] - pl.z);
@@ -22,17 +23,27 @@ function plekKeuzes() {
 }
 /** staat er niets bij de sterren, dan de dichtstbijzijnde plek die je nog niet kent */
 function plekRegel() { const p = onbekend().sort((a, b) => afstand(a) - afstand(b))[0]; return p ? `Nieuwe plek: ${waarheen(p[2], p[3])}` : ''; }
+import { WIE } from '../start/start.js'; import { cars, makeCar } from '../../engine/leven/actors.js'; import { G, ground as grond } from '../../engine/kern/core.js'; import { enterCar as instappen } from '../../engine/speler/player.js';
+import { BELONINGEN } from '../groei/beloningen.js'; import { gekozen, kies as trekAan } from '../groei/beloon.js'; import { heeft as vrijgespeeld } from '../groei/groei.js';
+const hex = c => c ? '#' + c.map(v => Math.round(Math.pow(v, 1 / 2.2) * 255).toString(16).padStart(2, '0')).join('') : undefined, lakken = () => BELONINGEN.lak.filter(b => !b.prest && !b.bij || vrijgespeeld(b));
+/** op het startscherm voor de auto gekozen: een gewone auto op de weg naast je */
+function eigenAuto() { const q = nearest(pl.x, pl.z, CARS, 60), x = q?.x ?? pl.x, z = q?.z ?? pl.z, b = gekozen('lak'), c = makeCar({ type: 'mini21', col: b.kleur ? [...b.kleur] : [.04, .18, .55], x, z, y: grond(x, z, pl.y + 2).h, h: q?.h ?? pl.h, state: 'park', gestolen: true }); cars.add(c); instappen(c); pl.fp = false; }
 
 export default {
-  id: 'vrij', naam: 'Rondlopen', desc: `Loop, fiets of rijd door heel ${STAD.naam}. ${STAD.sterren?.length ? `Zoek de ${telwoord(STAD.sterren.length)} gouden sterren, ontdek` : 'Ontdek'}${STAD.plekken?.length ? ' bekende plekken' : ' de stad'} of neem onderweg een opdracht aan.`,
-  css: true, bouw: buildSterren,
-  start() {
-    if (pl.mode === 'tram' || pl.mode === 'plane') leave(true); applyHandlingPreset('standaard'); startVrijStars(); lijst = false; zorgPlekken();
+  id: 'vrij', naam: 'Rondlopen', desc: `Loop, fiets of rijd door heel ${STAD.naam}. ${STAD.sterren?.length ? `Zoek de ${telwoord(STAD.sterren.length)} gouden sterren, ontdek` : 'Ontdek'}${STAD.plekken?.length ? ' bekende plekken' : ' de stad'} of help wie een uitroepteken boven zijn hoofd heeft.`,
+  css: true, bouw(scene) { buildSterren(scene); bouwOpdrachten(scene); },
+  instellingen: [
+    { sleutel: 'begin', naam: 'Hoe begin je?', std: 'voet', onthoud: false, opties: [{ w: 'voet', t: 'Te voet' }, { w: 'auto', t: 'Met een auto' }] },
+    { sleutel: 'beeld', naam: 'Kijken', std: () => G.set.view || 'top', onthoud: false, opties: [{ w: 'top', t: 'Bovenaf' }, { w: '3d', t: 'Op straat' }, { w: 'iso', t: 'Miniatuur' }] },
+    { sleutel: 'lak', naam: 'Lak voor je auto', std: () => gekozen('lak').id, onthoud: false, toon: () => lakken().length > 1, opties: () => lakken().map(b => ({ w: b.id, t: b.naam, kleur: hex(b.kleur) })) },
+    WIE],
+  start(w = {}) {
+    if (pl.mode === 'tram' || pl.mode === 'plane') leave(true); applyHandlingPreset('standaard'); if (w.lak) trekAan('lak', w.lak); if (w.begin === 'auto' && pl.mode === 'walk') eigenAuto(); startVrijStars(); lijst = false; zorgPlekken(); startOpdrachten();
     if (vrijState.total) ui.toast(vrijState.found && !vrijState.klaar ? `Je hebt ${vrijState.found} van ${vrijState.total} sterren. Zoek verder` : 'Zoek de gouden sterren en ontdek nieuwe plekken. Linksboven zie je waar ze liggen', 'mode');
   },
-  stop() { stopVrijStars(); if (activeMissie()) stopMissie(); },
-  stap: dt => updateVrijStars(dt),
-  markers: vrijMarkers,
+  stop() { stopVrijStars(); if (activeMissie()) stopMissie(); stopOpdrachten(); },
+  stap: dt => { updateVrijStars(dt); stapOpdrachten(dt); },
+  markers: () => [...vrijMarkers(), ...opdrachtMarkers()],
   stand() {
     const n = PLACES.length, rij = n ? [['Plekken', `${gevonden().length} van ${n}`]] : undefined;
     if (!vrijState.total) return n ? { groot: gevonden().length, eenheid: `van ${n} plekken`, s: plekRegel() } : null;
@@ -44,6 +55,11 @@ export default {
       { t: 'Ronde opnieuw beginnen', f: () => opnieuwZoeken() },
     ] },
     ...plekKeuzes(),
-    { kop: 'Opdrachten', opties: [activeMissie() ? { t: 'Opdracht stoppen', f: () => stopMissie('Opdracht gestopt') } : { t: 'Neem een opdracht aan', f: () => triggerMissie() }] },
+    { kop: 'Opdrachten', opties: [
+      ...(activeMissie() ? [{ t: 'Opdracht stoppen', f: () => stopMissie('Opdracht gestopt') }]
+        : game.job ? [{ t: 'Opdracht stoppen', f: () => stopJob('Opdracht gestopt') }]
+          : [{ t: 'Wijs de weg naar een opdracht', f: () => wijsOpdracht() }, { t: 'Laat de telefoon rinkelen', f: () => triggerMissie() }]),
+      { t: 'Logboek', f: () => toonLogboek() },
+    ] },
   ],
 };

@@ -5,7 +5,8 @@ import { STAD } from '../../engine/kern/stad.js'; import { telwoord } from '../d
 
 export default {
   id: 'drone', css: true, bouw: bouwRace, naam: 'Fotodrone', desc: `Zweef boven de stad, leg ${STAD.fotoplekken?.length ? `${telwoord(STAD.fotoplekken.length)} bekende plekken` : 'de mooiste plekken'} vast en vlieg de poortjesrace.`,
-  start() { zetLive(false); G.hour = 18.4; setWeather('helder', true); startDrone(); },
+  instellingen: [{ sleutel: 'opdracht', naam: 'Wat ga je doen?', std: 'foto', opties: [{ w: 'foto', t: 'Foto’s maken' }, { w: 'race', t: 'Poortjesrace' }] }],
+  start(w = {}) { zetLive(false); G.hour = 18.4; setWeather('helder', true); startDrone(); if (w.opdracht === 'race') startRace(); },
   stop: stopDrone,
   markers: droneMarkers,
   stand: () => droneStand(),

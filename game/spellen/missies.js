@@ -8,10 +8,13 @@ import { ui } from '../engine/kern/melding.js';
 import { sfx } from '../engine/geluid/audio.js';
 import { heatUp, wanted, setPolitieEnabled, isPolitieEnabled } from './actie/politie.js';
 import { sloopStats } from '../engine/effect/sloop.js';
+import EIGEN_NG from './opdrachten/nieuwegein.js';
+import { belAanbod, neemTelefoon } from './opdrachten/opdrachten.js';
+import { gedaan } from './opdrachten/basis.js';
 
 const $ = i => document.getElementById(i);
 
-export const MISSIES = STAD.missies || [];
+export const MISSIES = [...(STAD.missies || []), ...(STAD.id === 'nieuwegein' ? EIGEN_NG : [])];
 
 function genereerDynamischeMissies() {
   const pts = [];
@@ -80,39 +83,14 @@ function zorgMissies() {
   return MISSIES;
 }
 
-// ---- opdrachten in de buurt: steeds andere plekken van de stad, dicht bij waar je nu bent
-const KLUSJES = [
-  { beller: 'Bakkerij', naam: 'Warme broodjes', lijn: (a, b) => `De broodjes staan klaar bij ${a}. Breng ze naar ${b} zolang ze warm zijn.`, keus: ['Rustig aan', 'Zo warm mogelijk'] },
-  { beller: 'Koerier', naam: 'Pakket met haast', lijn: (a, b) => `Er ligt een pakket bij ${a}. Het moet naar ${b}.`, keus: ['Netjes brengen', 'Vol gas'] },
-  { beller: 'Buurvrouw', naam: 'Even ophalen', lijn: (a, b) => `Ik sta bij ${a} en moet naar ${b}. Kom je me halen?`, keus: ['Rustig rijden', 'Ik ben al laat'] },
-  { beller: 'Sportclub', naam: 'Vergeten tas', lijn: (a, b, c) => `De tas met shirts ligt nog bij ${a}. Haal onderweg de ballen op bij ${c} en breng alles naar ${b}.`, keus: ['Voor de warming-up', 'Voor de aftrap'], tussen: true },
-  { beller: 'Bloemist', naam: 'Twee boeketten', lijn: (a, b, c) => `Haal de bloemen op bij ${a}. Eén boeket moet naar ${c}, het andere naar ${b}.`, keus: ['Voorzichtig', 'Voor sluitingstijd'], tussen: true },
-  { beller: 'Fotograaf', naam: 'Camera kwijt', lijn: (a, b) => `Mijn camera ligt nog bij ${a}. Ik sta nu bij ${b} en de zon gaat bijna onder.`, keus: ['Ik kom eraan', 'Nu meteen'] },
-];
-const NIET = ['garage', 'fietspomp', 'toren', 'windmolens', 'galecopperbrug'];
-let klusNr = Math.floor(Math.random() * KLUSJES.length), verhaal = 0, beurt = 0;
+// ---- wie er belt: in het vrije spel om en om een klus uit de buurt (opdrachten/) en een van de verhalen
+let verhaal = 0, beurt = 0;
 const opWeg = p => { const q = nearest(p[0], p[1], CARS, 160); return q ? [Math.round(q.x), Math.round(q.z), p[2]] : p; };
-function inDeBuurt() {
-  const P = (STAD.plekken || []).filter(p => typeof p[2] === 'number' && !NIET.includes(p[0])).map(p => [p[2], p[3], p[1]]);
-  const kies = (x, z, min, max, niet) => {
-    const rest = P.filter(p => !niet.includes(p)), ver = p => Math.hypot(p[0] - x, p[1] - z);
-    const goed = rest.filter(p => ver(p) >= min && ver(p) <= max);
-    return goed.length ? goed[Math.floor(Math.random() * goed.length)] : rest.sort((a, b) => Math.abs(ver(a) - min) - Math.abs(ver(b) - min))[0];
-  };
-  if (P.length < 3) return null;
-  const k = KLUSJES[klusNr++ % KLUSJES.length];
-  const a = kies(pl.x, pl.z, 100, 700, []), b = kies(a[0], a[1], 450, 1500, [a]), c = k.tussen ? kies((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0, 700, [a, b]) : null;
-  return {
-    id: `buurt-${klusNr}`, beller: k.beller, naam: k.naam, lijn: k.lijn(a[2], b[2], c?.[2]),
-    pickup: a, deliver: b, ...(c ? { mid: c } : {}),
-    opties: [{ label: k.keus[0], heat: 0 }, { label: k.keus[1], heat: 0, snel: true }],
-  };
-}
-/** de volgende opdracht: om en om eentje in de buurt en een van de vaste verhalen van de stad */
+/** de volgende oproep */
 function volgende() {
   const L = zorgMissies();
-  if (beurt++ % 2 === 0) { const m = inDeBuurt(); if (m) return m; }
-  return L[verhaal++ % L.length];
+  if (beurt++ % 2 === 0 && G.gameMode === 'vrij') { const m = belAanbod(); if (m) return m; }
+  return reken(L[verhaal++ % L.length]);
 }
 
 /** punten op de weg, en tijd en loon naar de echte afstand: de klok loopt pas na het ophalen */
@@ -181,7 +159,7 @@ export function activeMissie() {
 export function triggerMissie(id) {
   if (state !== 'IDLE' && state !== 'DONE') return false;
   if (game.job) { ui.toast('Rond eerst je andere opdracht af', 'missie'); return false; }
-  const m = reken((id ? zorgMissies().find(x => x.id === id) : null) || volgende());
+  const vast = id ? zorgMissies().find(x => x.id === id) : null, m = vast ? reken(vast) : volgende();
   cur = m;
   opt = null;
   state = 'RINGING';
@@ -194,6 +172,11 @@ export function triggerMissie(id) {
 
 export function chooseMissie(idx) {
   if (state !== 'RINGING' || !cur) return false;
+  if (cur.opd) { // een klus uit de buurt: daarna loopt hij als gewone opdracht
+    const m = cur; hidePhone(); state = 'IDLE'; cur = null; sfx.ok?.();
+    if (!neemTelefoon(m, idx)) autoRingT = 4;
+    return true;
+  }
   const chosen = cur.opties[idx] || cur.opties[0];
   opt = chosen;
   timer = chosen.time;
@@ -222,6 +205,7 @@ function finishMissie(ok, why) {
     addMoney(opt.pay);
     S.missies = (S.missies || 0) + 1;
     save();
+    gedaan('telefoonrit', cur.id, opt.pay);
     G.big?.('Gelukt', `${cur.naam}. € ${opt.pay} erbij`, 'win');
     G.slowMo?.(.46, .75);
     sfx.win?.();

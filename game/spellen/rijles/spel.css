@@ -1,0 +1,45 @@
+/* rijles: balk onderin, lesmenu en rijbewijs. Uitstappen, nitro en drift horen niet bij de les */
+body[data-mode=rijles] :is(#prompt,#t-act,#t-nit,#t-hb,#t-aim,#t-fire){display:none!important}
+#rl-balk{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:stretch;gap:8px;width:min(720px,calc(100vw - 560px));min-width:420px;pointer-events:auto;z-index:25}
+#rl-balk .rl-midden{flex:1;display:flex;align-items:center;gap:12px;background:rgba(13,18,22,.86);color:#fff;border-radius:6px;padding:9px 14px 9px 10px;min-height:66px}
+#rl-balk .rl-bord{flex:none;width:54px;height:54px;border-radius:50%;background:#fff;color:#111;border:7px solid #c8102e;display:grid;place-items:center;font:800 21px/1 Overpass,Arial;box-sizing:border-box}
+#rl-balk .rl-bord.hard{background:#ffd21f}
+#rl-balk .rl-praat{flex:1;min-width:0;line-height:1.3}
+#rl-balk small{display:block;font-size:12px;color:#b9c4cc}
+#rl-balk .rl-zegt{margin:1px 0 0;font-size:17px;font-weight:600}
+#rl-balk .rl-weg{display:block;font-size:14px;color:#9fd0ff}
+#rl-balk .rl-knip{flex:none;width:66px;border:2px solid rgba(255,255,255,.8);border-radius:6px;background:rgba(13,18,22,.7);color:#fff;font-size:26px;touch-action:none;cursor:pointer}
+#rl-balk .rl-knip.aan{background:#e8a400;color:#111;border-color:#e8a400}
+#rl-balk .rl-knip.aan.uit{background:rgba(13,18,22,.7);color:#e8a400}
+#rl-menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;padding:16px;background:rgba(10,15,20,.72);color:#fff;overflow:auto;pointer-events:auto;z-index:40;text-align:center;box-sizing:border-box}
+#rl-menu h2{margin:0;font-size:34px}
+#rl-menu>p{margin:0;max-width:560px}
+#rl-menu button{font:inherit;cursor:pointer;border-radius:6px;border:0;background:#fff;color:#14213d;padding:10px 16px;min-height:44px}
+#rl-menu .rl-rooster{display:grid;grid-template-columns:repeat(3,minmax(0,250px));gap:10px}
+#rl-menu .rl-rooster button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:12px 14px}
+#rl-menu .rl-rooster strong{font-size:18px}
+#rl-menu .rl-rooster span{font-size:14px;color:#46536b;line-height:1.3}
+#rl-menu .rl-rooster em{font-style:normal;font-size:14px;font-weight:700;color:#0a4fa3;margin-top:auto}
+#rl-menu .rl-rooster .rl-examen{grid-column:1/-1;background:#14213d;color:#fff;border:2px solid #fff}
+#rl-menu .rl-examen span{color:#cfd8e3}#rl-menu .rl-examen em{color:#9fd0ff}
+#rl-menu .rl-onder{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#rl-menu .rl-pas{width:min(420px,100%);background:#fff;color:#14213d;border-radius:12px;overflow:hidden;text-align:left}
+#rl-menu .rl-pas header{background:#14213d;color:#fff;font-size:26px;font-weight:800;padding:10px 18px}
+#rl-menu .rl-pas dl{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:14px 18px}
+#rl-menu .rl-pas dt{color:#5b6880}#rl-menu .rl-pas dd{margin:0;font-weight:700}
+#rl-menu .rl-pas p{margin:0 18px 14px;font-size:13px;color:#5b6880}
+body.rl-kiest :is(#help,#t-pad,#touch,#speed,#toast){display:none!important}
+/* aanraken: tussen de stuurstick links en de pedalen rechts */
+.touch #rl-balk{left:188px;right:266px;transform:none;width:auto;min-width:0;bottom:max(14px,env(safe-area-inset-bottom))}
+.touch #rl-balk .rl-knip{width:72px;min-height:72px}
+body.touch[data-mode=rijles] #speed{display:none}
+@media(max-width:1100px){#rl-balk{width:auto;min-width:0;left:250px;right:270px;transform:none}#rl-balk .rl-zegt{font-size:15px}}
+@media(max-width:1000px),(max-height:520px){
+  .touch #rl-balk{left:150px;right:290px;bottom:6px;gap:5px}
+  .touch #rl-balk .rl-knip{width:50px;min-height:56px;font-size:20px}
+  .touch #rl-balk .rl-midden{gap:8px;padding:5px 8px;min-height:0}
+  .touch #rl-balk .rl-bord{width:40px;height:40px;border-width:5px;font-size:16px}
+  .touch #rl-balk small{display:none}.touch #rl-balk .rl-zegt{font-size:12.5px}.touch #rl-balk .rl-weg{font-size:12px}
+  #rl-menu{justify-content:flex-start;gap:8px;padding:10px}#rl-menu h2{font-size:24px}
+  #rl-menu .rl-rooster{gap:6px}#rl-menu .rl-rooster button{padding:7px 9px}#rl-menu .rl-rooster span{font-size:12px}#rl-menu .rl-rooster strong{font-size:14px}
+}

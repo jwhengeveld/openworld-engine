@@ -1,11 +1,14 @@
 // Zombies: golf na golf overleven in een donkere, verlaten stad (zombies.js; de wapens staan in ../actie/combat.js). Alleen voor volwassenen, achter de poort.
 import { G } from '../../engine/kern/core.js'; import { pl, leave } from '../../engine/speler/player.js'; import { ruimVerkeer } from '../../engine/leven/actors.js'; import { setWeather } from '../../engine/beeld/sky.js'; import { zetLive } from '../../engine/kern/live.js';
 import { resetCombat, selectWeapon } from '../actie/combat.js'; import { buildZombies, startZombies, stopZombies, updateZombies, zombieState, zombieMarkers, spawnZombieCar, zombieDruk, gegrepen, kistWaar, kies } from './zombies.js'; import { LAAG, dicht } from '../deel.js';
+import { WEAPONS } from '../actie/wapens.js'; import { WIE } from '../start/start.js';
 
 export default {
   id: 'zombie', hp: true, merk: '18+', css: true, naam: 'Zombies', desc: 'Overleef golf na golf in een donkere, verlaten stad. Alleen voor volwassenen.',
   bouw: buildZombies,
-  start() { if (pl.mode === 'tram' || pl.mode === 'plane') leave(true); zetLive(false); G.hour = 23.6; setWeather('mist', true); G.crowd = 0; G.geenBurgers = true; ruimVerkeer(); G.leegOV?.(); resetCombat(true); selectWeapon(1); startZombies(); },
+  vasteSfeer: true /* het is hier altijd nacht */, instellingen: [{ sleutel: 'wapen', naam: 'Waarmee begin je?', std: 1, opties: () => WEAPONS.map((q, i) => ({ w: i, t: q.naam })) }, WIE],
+  record: () => zombieState.bestWave ? `Beste golf: ${zombieState.bestWave}` : '',
+  start(w = {}) { if (pl.mode === 'tram' || pl.mode === 'plane') leave(true); zetLive(false); G.hour = 23.6; setWeather('mist', true); G.crowd = 0; G.geenBurgers = true; ruimVerkeer(); G.leegOV?.(); resetCombat(true); selectWeapon(w.wapen ?? 1); startZombies(); },
   stop: stopZombies,
   stap: (dt, cam) => updateZombies(dt, cam),
   markers: zombieMarkers,

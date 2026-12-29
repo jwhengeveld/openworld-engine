@@ -1,10 +1,12 @@
 // Ambulance: de patiënt ophalen en snel maar voorzichtig naar het ziekenhuis brengen (ambulance.js).
 import { G } from '../../engine/kern/core.js'; import { setWeather } from '../../engine/beeld/sky.js'; import { zetLive } from '../../engine/kern/live.js';
 import { buildAmbulance, startAmbulance, stopAmbulance, updateAmbulance, ambulanceActionE, ambulancePrompt, ambulanceMarkers, ambuState, andereMelding, nieuweDienst, wisselSirene, sireneToets, inAmbulance, DIENST } from './ambulance.js'; import { klok, plek, ver, LAAG } from '../deel.js';
+import { WIE } from '../start/start.js';
 
 export default {
   id: 'ambulance', heeft: 'ziekenhuis', naam: 'Ambulance', desc: 'Een dienst van vijf meldingen. Rijd met sirene door het verkeer, help ter plekke en breng de patiënt rustig naar het ziekenhuis.',
   bouw: buildAmbulance,
+  instellingen: [WIE],
   start() { zetLive(false); G.hour = 11.5; setWeather('wolken', true); startAmbulance(); },
   stop: stopAmbulance,
   stap: dt => updateAmbulance(dt),

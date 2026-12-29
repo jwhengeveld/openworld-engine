@@ -1,0 +1,17 @@
+/* Buiten spelen: de keuzekaart links, en het donker waarin je telt */
+#buiten-menu{position:fixed;left:0;top:0;bottom:0;width:min(430px,100vw);box-sizing:border-box;padding:22px 24px 18px;overflow:auto;background:#0a2a63;color:#fff;font:500 15px/1.4 Overpass,Arial,sans-serif;pointer-events:auto;touch-action:pan-y;z-index:24;box-shadow:8px 0 30px rgba(0,0,0,.35)}
+#buiten-menu h2{margin:0 0 4px;font-size:30px;line-height:1.05}
+#buiten-menu h3{margin:14px 0 6px;font-size:16px}
+#buiten-menu p{margin:0;opacity:.85}
+#buiten-menu div{display:flex;flex-wrap:wrap;gap:6px}
+#buiten-menu button{min-height:44px;padding:.4em .85em .3em;border:0;border-radius:5px;background:#17458f;color:#fff;font:inherit;font-size:15px;cursor:pointer}
+#buiten-menu button:hover{background:#2158ae}
+#buiten-menu button:focus-visible{outline:3px solid #fff;outline-offset:1px}
+#buiten-menu [aria-pressed=true]{background:#fff;color:#0b3f9e}
+#buiten-menu .start{margin-top:16px;width:100%;min-height:52px;background:#ff5722;font-size:21px;font-weight:800}
+#buiten-menu .start:hover{background:#ff6f43}
+@media(max-height:620px){#buiten-menu{width:min(560px,100vw);padding:10px 16px}#buiten-menu h2{font-size:22px}#buiten-menu h3{margin:7px 0 4px;font-size:14px}#buiten-menu button{min-height:38px;font-size:14px}#buiten-menu .start{min-height:44px;margin-top:8px}}
+body.buiten-kies :is(#help,#prompt,#t-pad,#big-txt){visibility:hidden}
+#buiten-donker{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#05070c;color:#fff;font:600 22px/1.3 Overpass,Arial,sans-serif;text-align:center;pointer-events:none;z-index:15}
+#buiten-donker b{font-size:120px;line-height:1;font-variant-numeric:tabular-nums}
+#buiten-donker[hidden]{display:none}

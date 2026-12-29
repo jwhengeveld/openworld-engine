@@ -1,14 +1,19 @@
 // Politie: een dienst van vijf meldingen: controle, diefstal, vermiste, aanrijding en achtervolging (politiedienst.js, opdrachten.js).
-import { G } from '../../engine/kern/core.js'; import { pl, applyHandlingPreset } from '../../engine/speler/player.js'; import { setWeather } from '../../engine/beeld/sky.js'; import { zetLive } from '../../engine/kern/live.js';
+import { G } from '../../engine/kern/core.js'; import { sleutel } from '../../engine/kern/stad.js'; import { pl, applyHandlingPreset } from '../../engine/speler/player.js'; import { setWeather } from '../../engine/beeld/sky.js'; import { zetLive } from '../../engine/kern/live.js';
 import { buildPolitieDienst, startPolitieDienst, stopPolitieDienst, updatePolitieDienst, dienstState, politieDienstMarkers, tryArrestCrook, politiePrompt, dropSpikeStrip, spikeState, switchPoliceVehicle, roepHalt, MELDINGEN } from './politiedienst.js'; import { plek, LAAG, klok } from '../deel.js';
 import { actieOpdracht, promptOpdracht, standOpdracht } from './opdrachten.js'; import { PRIO } from './meldkamer.js';
 const inDienstwagen = () => pl.mode === 'car' && pl.car?.kit === 'balk';
+import { WIE } from '../start/start.js';
 const hoofd = t => t ? t[0].toUpperCase() + t.slice(1) : '';
 
 export default {
   id: 'politie', heeft: 'boeven', css: true, naam: 'Politie', desc: 'Een dienst van vijf meldingen: controle, vermiste, aanrijding, dief en achtervolging.',
   bouw: buildPolitieDienst,
-  start() { zetLive(false); G.hour = 14.5; setWeather('helder', true); applyHandlingPreset('supercar'); startPolitieDienst(); },
+  instellingen: [
+    { sleutel: 'dienst', naam: 'Soort dienst', std: () => dienstState.type, opties: [{ w: 'gemengd', t: 'Alles door elkaar' }, { w: 'jacht', t: 'Alleen achtervolgingen' }] },
+    { sleutel: 'wagen', naam: 'Wagen', std: 'gran', opties: [{ w: 'gran', t: 'Surveillancewagen' }, { w: 'sprinter', t: 'Bus' }] }, WIE],
+  record: () => { let n = 0; try { n = +localStorage.getItem(sleutel('politie-record')) || 0; } catch {} return n ? `Beste dienst: € ${n}` : ''; },
+  start(w = {}) { zetLive(false); G.hour = 14.5; setWeather('helder', true); applyHandlingPreset('supercar'); if (w.dienst) dienstState.type = w.dienst; startPolitieDienst(); if (w.wagen === 'sprinter') switchPoliceVehicle('sprinter'); },
   stop: stopPolitieDienst,
   // de vuurknop op het aanraakscherm is hier "Halt" (een tik op F loopt via actieF; de wachttijd vangt het dubbele op)
   stap(dt, cam, vuur) { updatePolitieDienst(dt); if (vuur && !this.vuurde && pl.mode === 'walk') roepHalt(); this.vuurde = vuur; },

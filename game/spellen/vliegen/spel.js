@@ -1,11 +1,17 @@
 // Vliegen: een ronde langs twaalf ringen met een sportvliegtuig, straaljager, dubbeldekker of helikopter (vliegtuig.js, toestel.js, cockpit.js).
 import { G } from '../../engine/kern/core.js'; import { pl } from '../../engine/speler/player.js'; import { setWeather, setSeason } from '../../engine/beeld/sky.js'; import { zetLive } from '../../engine/kern/live.js';
 import { buildPlane, startPlane, stopPlane, planeState, planeMarkers, togglePlaneSmoke, setPlaneType, planeHint, PLANE_TYPES, startLanding, stopLanding, lesStand, NIVEAUS, landOpen, landRecord } from './vliegtuig.js'; import { klok, LAAG } from '../deel.js';
+import { eigenSleutel } from '../../engine/kern/stad.js';
+const beste = t => { try { return +localStorage.getItem(eigenSleutel('ng-vlucht-', 'vlucht-') + t) || 0; } catch { return 0; } };
 
 export default {
   id: 'vliegen', css: true, heeft: 'ringen', naam: 'Vliegen', desc: 'Vlieg met een sportvliegtuig, straaljager, dubbeldekker of helikopter een ronde langs twaalf ringen. Of oefen landen op een grasbaan, ook met zijwind.',
   bouw(scene) { buildPlane(scene); G.togglePlaneSmoke = togglePlaneSmoke; },
-  start() { zetLive(false); G.hour = 13.0; setWeather('helder', true); setSeason('zomer', true); startPlane(planeState.type); },
+  instellingen: [
+    { sleutel: 'toestel', naam: 'Toestel', std: () => planeState.type, opties: () => Object.values(PLANE_TYPES).map(p => ({ w: p.id, t: p.naam })) },
+    { sleutel: 'opdracht', naam: 'Wat ga je doen?', std: 'ringen', opties: () => [{ w: 'ringen', t: 'Ronde langs de ringen' }, ...NIVEAUS.map((n, i) => ({ w: 'land' + i, t: `Landen, ${n.naam.toLowerCase()}`, uit: landOpen(i) ? undefined : 'eerst 60 punten' }))] }],
+  record: w => { if (w.opdracht !== 'ringen') { const n = landRecord(+w.opdracht.slice(4)); return n ? `Beste landing: ${n} punten` : ''; } const t = beste(w.toestel); return t ? `Record met dit toestel: ${klok(t, 1)}` : ''; },
+  start(w = {}) { zetLive(false); G.hour = 13.0; setWeather('helder', true); setSeason('zomer', true); startPlane(w.toestel || planeState.type); if (w.opdracht?.startsWith('land')) startLanding(+w.opdracht.slice(4)); },
   stop: stopPlane,
   markers: planeMarkers,
   stand: () => planeState.les ? (l => ({ icoon: 'vliegen', groot: planeState.alt, eenheid: 'meter hoog', t: planeHint(), s: `Landen, ${l.wind}`, rechts: l.rechts }))(lesStand()) : ({ icoon: 'vliegen', groot: planeState.ringsHit, eenheid: `van ${planeState.ringsTotal} ringen`, s: planeHint(), rechts: { groot: klok(planeState.tijd), s: planeState.best ? `Record ${klok(planeState.best, 1)}` : planeState.ringsHit ? '' : 'De tijd loopt vanaf de eerste ring' } }),

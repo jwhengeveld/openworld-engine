@@ -7,3 +7,22 @@ body.touch.binnen[data-mode=ov] #prompt{top:34%}
 body.touch[data-mode=ov]:has(#keuze:not([hidden])) #t-pad{display:none}
 /* de knop onder de melding, niet erdoorheen */
 @media(min-height:521px){body.rijdt.binnen #prompt{top:31%}body.touch.binnen[data-mode=ov] #prompt{top:38%}}
+/* de vraag om door te rijden naar de stad ernaast: een kaartje zoals de rituitslag */
+#ov-grens{position:absolute;z-index:23;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,calc(100vw - 32px));box-sizing:border-box;padding:18px 20px 20px;background:#fffef8;color:#14202b;text-shadow:none;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.35);text-align:center;pointer-events:auto}
+#ov-grens h3{margin:0 0 6px;font-size:24px}#ov-grens p{margin:0 0 16px;font-size:16px}
+#ov-grens button{display:block;width:100%;min-height:48px;margin-top:8px;font:inherit;font-weight:700;font-size:17px;border-radius:4px;border:2px solid #14202b;background:transparent;color:#14202b;cursor:pointer}
+#ov-grens button.start{background:#14202b;color:#fffef8}
+/* eerst je dienst kiezen: een rustig kaartje met de lijnen van deze stad */
+#ov-kies{position:absolute;z-index:23;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);box-sizing:border-box;display:flex;flex-direction:column;padding:16px 20px 18px;background:#fffef8;color:#14202b;text-shadow:none;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.35);pointer-events:auto;overflow:auto}
+#ov-kies h2{margin:0 0 4px;font-size:24px}#ov-kies h3{margin:10px 0 6px;font-size:14px;font-weight:700;color:#55646f}#ov-kies p{margin:0;font-size:14px;color:#55646f;grid-column:1/-1}
+#ov-kies button,#ov-kies select{font:inherit;font-size:16px;color:#14202b;background:#fff;border:1px solid #b6bfc6;border-radius:4px;min-height:44px;padding:6px 10px;cursor:pointer;text-shadow:none}
+#ov-kies select{width:100%;flex:none}
+#ov-kies .lijnen{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-height:max(150px,34dvh);overflow:auto;flex:none;padding:2px}
+#ov-kies .lijnen button{display:flex;align-items:center;gap:10px;text-align:left}#ov-kies .lijnen b{flex:none;min-width:38px;padding:4px 0;border-radius:3px;background:#ffd640;text-align:center;font-size:17px}#ov-kies .lijnen span{font-size:13px;line-height:1.25}
+#ov-kies .kant{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:none}
+#ov-kies button[aria-pressed=true]{border-color:#14202b;background:#14202b;color:#fffef8}#ov-kies button[aria-pressed=true] b{color:#14202b}
+#ov-kies button:focus-visible{outline:2px solid #2b6cb0;outline-offset:1px}
+#ov-kies .knoppen{display:flex;gap:8px;margin-top:14px;flex:none}#ov-kies .knoppen button{min-height:50px}#ov-kies .knoppen .start{flex:1;background:#14202b;border-color:#14202b;color:#fffef8;font-weight:700;font-size:18px}#ov-kies .knoppen .start:disabled{opacity:.35;cursor:default}
+body.ov-kiest :is(#help,#prompt,#t-pad,#touch,#speed){display:none!important}
+@media(max-height:520px){#ov-kies{padding:10px 14px}#ov-kies h2{font-size:19px}#ov-kies h3{margin:6px 0 4px}#ov-kies .lijnen{max-height:110px}}
+body:has(#ov-grens) #prompt{display:none!important}

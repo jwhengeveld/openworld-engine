@@ -12,12 +12,13 @@ import { WAPENICOON } from './actie/wapens.js';
 import { buildCombat, resetCombat, combat, WEAPONS, selectWeapon, updateCombat, stapBranden, gewapend } from './actie/combat.js';
 import { sfx } from '../engine/geluid/audio.js';
 import { ui } from '../engine/kern/melding.js'; import { help } from './ui.js'; import { toonStand, zetStijl, keuzes } from '../engine/scherm/hud.js'; import { spelTegel, toonSpel, bedienKeuze } from '../engine/scherm/start.js';
+import { toonStart, sluitStart } from './start/start.js';
 import { view } from '../engine/beeld/view.js'; import { maakFoto } from './drone/drone.js'; import { klok, LAAG } from './deel.js';
 import vrij from './vrij/spel.js'; import race from './race/spel.js'; import kart from './kart/spel.js'; import split from './split/spel.js'; import ov from './ov/spel.js'; import politie from './politie/spel.js'; import brandweer from './brandweer/spel.js';
-import ambulance from './ambulance/spel.js'; import vliegen from './vliegen/spel.js'; import drone from './drone/spel.js'; import sloop from './sloop/spel.js'; import zombie from './zombie/spel.js'; import gta from './gta/spel.js'; import vleugelpak from './vleugelpak/spel.js';
+import buiten from './buiten/spel.js'; import ambulance from './ambulance/spel.js'; import vliegen from './vliegen/spel.js'; import drone from './drone/spel.js'; import sloop from './sloop/spel.js'; import zombie from './zombie/spel.js'; import gta from './gta/spel.js'; import vleugelpak from './vleugelpak/spel.js'; import rijles from './rijles/spel.js';
 
 /** alle spellen, in de volgorde van het menu. Een nieuw spel: een map met spel.js erbij en hier één regel */
-const SPELLEN = [vrij, race, kart, split, ov, politie, brandweer, ambulance, vliegen, drone, vleugelpak, sloop, zombie, gta], SPEL = Object.fromEntries(SPELLEN.map(s => [s.id, s]));
+const SPELLEN = [vrij, buiten, race, kart, split, ov, rijles, politie, brandweer, ambulance, vliegen, drone, vleugelpak, sloop, zombie, gta], SPEL = Object.fromEntries(SPELLEN.map(s => [s.id, s]));
 /** heeft: zonder dit lijstje in stad.json kan een stad het spel niet aan en blijft het uit het menu; geheim: staat niet in het menu */
 const ALLE = SPELLEN.filter(s => !s.geheim);
 export const GAME_MODES = [];
@@ -206,7 +207,7 @@ let open = false;
 const bestaat = id => GAME_MODES.some(m => m.id === id) || (open && id === GEHEIM.id);
 const VOLWASSEN = 'zombie', onthoud = id => { if (id === GEHEIM.id || id === VOLWASSEN) return; try { localStorage.setItem(sleutel('mode'), id); } catch {} };
 /** controleert een ingetikte code; geeft true als de geheime modus daarmee opent */
-export function geheimeCode(t) { let h = 2166136261; for (const c of String(t).toLowerCase().replace(/[^a-z]/g, '')) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; if (h !== HASH) return false; open = true; if (G.speelt?.()) applyMode(GEHEIM.id); else selectMode(GEHEIM.id); return true; }
+export function geheimeCode(t) { let h = 2166136261; for (const c of String(t).toLowerCase().replace(/[^a-z]/g, '')) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; if (h !== HASH) return false; open = true; if (!G.speelt?.()) selectMode(GEHEIM.id); /* via het invulveld eerst het startscherm; wie de code uit een script aanroept start meteen */ else if (globalThis.event?.type === 'submit') kiesSpel(GEHEIM.id); else applyMode(GEHEIM.id); return true; }
 
 try {
   const pm = new URLSearchParams(location.search).get('mode');
@@ -219,6 +220,14 @@ try {
 const mag = id => id === VOLWASSEN ? poortOpen() : id !== GEHEIM.id || open;
 for (const s of [SPEL[VOLWASSEN], GEHEIM]) { const f = s.start; s.start = function (...a) { if (mag(s.id)) return f.apply(this, a); }; } /* ook wie het spel zelf in handen heeft, zoals NG.modes */
 
+/** wat op het startscherm in het lijnbord gekozen is, tot de vlucht naar de stad klaar is */ let wacht = null, door = false;
+/** een spel kiezen zoals een speler dat doet: eerst het startscherm. applyMode start zonder scherm */
+export function kiesSpel(id = chosen) {
+  if (!bestaat(id)) return; if (id === VOLWASSEN && !mag(id)) return void vraagPoort(() => kiesSpel(id));
+  const s = SPEL[id], speelt = !!G.speelt?.();
+  if (!s || s.eigenScherm) { if (speelt) return void applyMode(id); selectMode(id); door = true; return void $('play').click(); } // karten, rijles en dergelijke hebben hun eigen keuzescherm
+  toonStart(s, { spelen: w => { if (speelt) return void applyMode(id, w); wacht = { id, w }; door = true; $('play').click(); } });
+}
 export const selectedModeId = () => chosen;
 export const activeModeId = () => active;
 
@@ -251,18 +260,23 @@ export function buildModes(scene) {
   G.verversModi = verversModi;
   zetModiVervers(verversModi);
   modeScene = scene;
+  G.kiesSpel = kiesSpel; /** hoe de knop voor de hoofdactie op dit moment heet */ G.spelKnop = () => nu()?.knop?.();
+  // "Spelen" in het lijnbord opent eerst het startscherm (ook met Enter, een tik op de gekozen tegel en de controller: die klikken allemaal op die knop)
+  document.addEventListener('click', e => { if (door || !document.body.classList.contains('start') || !e.target.closest?.('#play') || !SPEL[chosen] || SPEL[chosen].eigenScherm) return; e.stopImmediatePropagation(); kiesSpel(chosen); }, true);
 
   tekenModiKnoppen();
   laadGeinstalleerdeModi().then(() => verversModi()).catch(() => {});
 }
 
 /** opruimen gaat in een vaste volgorde: eerst wat de speler zelf uit zijn toestel haalt, dan uitstappen, dan de rest. Elk spel ruimt zijn eigen spullen op, ook als het niet liep */
-const EERST = ['zombie', 'vliegen', 'drone', 'vleugelpak'], DAN = ['politie', 'sloop', 'ov', 'race', 'brandweer', 'ambulance', 'vrij', 'kart', 'split'];
+const EERST = ['zombie', 'vliegen', 'drone', 'vleugelpak'], DAN = ['buiten', 'politie', 'sloop', 'ov', 'race', 'brandweer', 'ambulance', 'vrij', 'kart', 'split', 'rijles'];
 function stopAlles() { for (const k of EERST) SPEL[k]?.stop?.(); if (pl.mode !== 'walk') leave(true); for (const k of DAN) SPEL[k]?.stop?.(); for (const s of SPELLEN) if (!EERST.includes(s.id) && !DAN.includes(s.id)) s.stop?.(); }
 
-export function applyMode(id = chosen) {
+/** tijd, weer en figuur van het startscherm: gelden ook als je datzelfde spel opnieuw begint */ let sfeer = null;
+export function applyMode(id = chosen, w) {
   if (!bestaat(id)) id = 'vrij';
-  if (id === VOLWASSEN && !mag(id)) return void vraagPoort(() => applyMode(id));
+  if (id === VOLWASSEN && !mag(id)) return void vraagPoort(() => applyMode(id, w));
+  sluitStart(); if (!w && wacht?.id === id) w = wacht.w; wacht = null;
   const was = active; chosen = active = id;
   onthoud(id);
   G.gameMode = id; if (id !== 'vrij') { const c = $('card'); if (c) c.hidden = true; }
@@ -285,7 +299,7 @@ export function applyMode(id = chosen) {
   pl.fp = false;
   pl.pose = 0; pl.vis = 0; pl.lean = 0; pl.show = true; dienstKleding(id);
 
-  if (s) s.start();
+  if (s) s.start(w);
   else {
     const ext = vindExtraModus(id);
     if (ext) {
@@ -294,6 +308,10 @@ export function applyMode(id = chosen) {
       else jsonRunner.start(ext);
     }
   }
+
+  if (w) sfeer = { id, uur: w.uur, weer: w.weer, wie: w.wie }; else if (sfeer && (sfeer.id !== id || was !== id)) sfeer = null;
+  if (sfeer) { if (sfeer.uur != null) { zetLive(false); G.hour = sfeer.uur; } if (sfeer.weer) setWeather(sfeer.weer, true); if (sfeer.wie) G.speelAls?.(sfeer.wie); }
+  if (w?.beeld) { G.set.view = w.beeld; G.kijkBij?.(id); }
 
   const sg = $('sign');
   if (sg && !s?.eigenBord) sg.textContent = streetAt(pl.x, pl.z);
@@ -371,7 +389,7 @@ function standNu() { const s = nu(); if (s) return s.stand?.() ?? null; if (G._a
 function renderModeHud() { toonStand(standNu()); }
 /** de keuzes bij dit spel: voor de la (toets I) en het menu */
 /** in elke auto kun je jezelf terug op de weg zetten, ook zonder toetsenbord */ const metAuto = L => G.pl?.mode === 'car' && G.rechtzetten && !L.some(g => g.opties?.some(o => o.t === 'Auto rechtzetten')) ? [...L, { kop: 'Auto', opties: [{ t: 'Auto rechtzetten', f: () => G.rechtzetten() }] }] : L;
-G.keuzes = () => { const s = nu(); if (s) return metAuto(s.keuzes?.() || []); if (G._actieveExtModus) return [{ kop: G._actieveExtModus.naam, opties: [{ t: 'Opnieuw beginnen', f: () => applyMode(active) }] }]; return []; };
+G.keuzes = () => { const s = nu(); if (s) return [...metAuto(s.keuzes?.() || []), ...(s.eigenScherm ? [] : [{ kop: 'Startscherm', opties: [{ t: 'Opnieuw instellen', f: () => kiesSpel(active) }] }])]; if (G._actieveExtModus) return [{ kop: G._actieveExtModus.naam, opties: [{ t: 'Opnieuw beginnen', f: () => applyMode(active) }] }]; return []; };
 /** toets X: alleen als het spel er iets mee doet (bij de politie een spijkermat) */
 export function modeToetsX() { return !!nu()?.toetsX?.(); }
 

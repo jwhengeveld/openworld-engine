@@ -256,7 +256,9 @@ function stand() {
 
 export default {
   id: 'vleugelpak', css: true, naam: 'Vleugelpak', desc: 'Spring uit een helikopter, vlieg door de poortjes, scheer over daken en bomen, open je parachute en land op een doel.',
-  bouw, start: () => start(), stop, actieE: () => st.aan && (actie(), true),
+  instellingen: [{ sleutel: 'plek', naam: 'Waar spring je?', std: () => { try { return localStorage.getItem(sleutel('vleugelpak')); } catch { return ''; } }, opties: () => PLEKKEN.map(p => ({ w: p.id, t: p.naam, kaart: { punten: p.doelen || [p.naar] } })) }],
+  record: w => { const p = PLEKKEN.find(q => q.id === w.plek), n = p ? beste(p) : 0; return n ? `Record hier: ${getal(n)} punten` : ''; },
+  bouw, start: w => start(PLEKKEN.find(p => p.id === w?.plek)), stop, actieE: () => st.aan && (actie(), true),
   stand, markers: () => st.aan ? (st.plek.doelen || []).map(([x, z]) => ({ x, z, r: 7, c: '#ff7a1a', s: '#7a3a00', tx: '' })) : [],
   keuzes: () => [{ kop: 'Sprongplek', opties: PLEKKEN.map(p => ({ t: p.naam, aan: p === st.plek, f: () => sprong(p) })) }],
   hulp: m => m !== 'plane' ? null : [['Sturen', '← →'], ['Duiken of optrekken', '↓ ↑'], ['Springen, parachute', 'E'], ['Stuw', 'Shift'], ['Beeld', 'V']],

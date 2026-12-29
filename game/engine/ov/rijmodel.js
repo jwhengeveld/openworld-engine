@@ -22,14 +22,15 @@ export const VROEG = 30, LAAT = 120;
 const deel = (a, b) => b ? a / b : 0;
 /** Een dienst langs haltes [{ n, aan, af }] met tijden in seconden vanaf het begin. zie() kijkt elk beeld mee. */
 export class Dienst {
-  constructor(haltes) { this.h = haltes; Object.assign(this, { volg: 0, bij: -1, weg: -1, open: false, gedaan: 0, voorbij: 0, gemeten: 0, optijd: 0, ruw: 0, remt: false, rijd: 0, hard: 0, slip: 0, buiten: 0, laat: 0, klaar: false, laatst: 0 }); }
+  constructor(haltes) { this.h = haltes; Object.assign(this, { volg: 0, bij: -1, weg: -1, open: false, gedaan: 0, voorbij: 0, gemeten: 0, optijd: 0, ruw: 0, remt: false, rijd: 0, hard: 0, slip: 0, buiten: 0, laat: 0, klaar: false, laatst: 0, naast: [], sein: 0, meet: null }); }
+  /** vertrokken terwijl het sein nog op stop stond */ rood() { this.sein++; }
   oordeel(t, plan, vanaf) { const na = t - plan; this.buiten = clamp(this.buiten, 0, Math.max(0, na)); this.laat = na - this.buiten; this.gemeten++; if (this.laat >= vanaf && this.laat <= LAAT) this.optijd++; }
   /** halte zonder in- of uitstappers: voorbijrijden mag */
   sla(i) { if (i >= this.volg) this.volg = i + 1; }
   zie(dt, t, k) { if (this.klaar) return; const n = this.h.length; if (k.vast) this.buiten += dt; if (k.ruw && !this.remt && !k.vast && k.v > .2) this.ruw++; this.remt = k.ruw; if (k.v > .2) { this.rijd += dt; if (k.hard) this.hard += dt; if (k.slip) this.slip += dt; }
     const bij = k.halte < n ? k.halte : -1; if (bij !== this.bij) { if (this.open && this.bij > this.weg && this.bij < n - 1) { this.oordeel(t, this.h[this.bij].af, -VROEG); this.weg = this.bij; } this.bij = bij; this.open = false; }
-    if (bij < 0 || this.open || !k.deuren) return; this.open = true; if (bij < this.volg) return; this.voorbij += bij - this.volg; this.volg = bij + 1; this.gedaan++; if (bij !== n - 1) return; this.oordeel(t, this.h[bij].aan, -Infinity); this.klaar = true; }
+    if (bij < 0 || this.open || !k.deuren) return; this.open = true; if (bij < this.volg) return; this.voorbij += bij - this.volg; this.volg = bij + 1; this.gedaan++; const m = this.meet?.(); if (m != null) this.naast.push(m); /* hoe ver van de streep */ if (bij !== n - 1) return; this.oordeel(t, this.h[bij].aan, -Infinity); this.klaar = true; }
   /** hoeveel seconden achter op de dienstregeling, nu */
   achter(t) { const h = this.h[Math.min(this.bij >= 0 ? this.bij : this.volg, this.h.length - 1)]; return this.bij >= 0 ? Math.max(0, t - h.af) || Math.min(0, t - h.aan) : t - h.aan; }
-  uitslag() { const st = this.gedaan + this.voorbij, op = deel(this.optijd, this.gemeten), de = deel(this.gedaan, st), zacht = st ? clamp(1 - (this.ruw * 1.5 + this.slip * .2) / st, 0, 1) : 0, snel = this.rijd ? clamp(1 - 2 * this.hard / this.rijd, 0, 1) : 0; return { score: Math.round(40 * op + 25 * zacht + 20 * de + 15 * snel), optijd: [this.optijd, this.gemeten], haltes: [this.gedaan, st], zacht: Math.round(100 * zacht), snel: Math.round(100 * snel) }; }
+  uitslag() { const st = this.gedaan + this.voorbij, op = deel(this.optijd, this.gemeten), de = deel(this.gedaan, st), zacht = st ? clamp(1 - (this.ruw * 1.5 + this.slip * .2) / st, 0, 1) : 0, snel = this.rijd ? clamp(1 - 2 * this.hard / this.rijd, 0, 1) : 0, n = this.naast.length, gem = deel(this.naast.reduce((a, b) => a + b, 0), n), net = n ? clamp(1 - (gem - .8) / 5, 0, 1) : 0; return { meer: [...(n ? [['Naast de halteplek', `${gem.toFixed(1).replace('.', ',')} m gemiddeld`]] : []), ...(this.sein ? [['Door het stopsein', `${this.sein} keer`]] : [])], score: Math.round(clamp(35 * op + 20 * zacht + 15 * de + 10 * snel + 20 * net - 5 * this.sein, 0, 100)), optijd: [this.optijd, this.gemeten], haltes: [this.gedaan, st], zacht: Math.round(100 * zacht), snel: Math.round(100 * snel) }; }
 }

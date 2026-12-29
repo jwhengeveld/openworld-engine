@@ -14,7 +14,7 @@ Kaartgegevens (steden/<id>/data)
 - Drukte per buurt (drukte.png): (c) CBS, vierkantstatistieken 100 m via PDOK, CC BY 4.0, bewerkt tot een raster van inwoners per hectare.
 - Soorten en kleuren auto's: RDW Open Data, Gekentekende voertuigen, CC0 (landelijke cijfers, in de engine verwerkt).
 - Kunstwerken en monumenten (kunst.json): Wikidata, CC0.
-- Dienstregeling: OVapi en Stichting OpenGeo (open data). Matrixborden en metingen: Nationaal Dataportaal Wegverkeer (NDW, CC0). Weer: Buienradar.nl.
+- Tram- en treinsporen, perrons en overwegen: (c) OpenStreetMap-bijdragers, ODbL. Lijnen, haltes en dienstregeling: OVapi en Stichting OpenGeo (open data, http://gtfs.ovapi.nl). Matrixborden en metingen: Nationaal Dataportaal Wegverkeer (NDW, CC0). Weer: Buienradar.nl.
 - Winkels en hun plek: Cityplaza, openingstijden.nl en Overture Maps.
 - Een stad die in de browser wordt gemaakt (engine/maak): in Nederland BGT, 3D Basisvoorziening, AHN, luchtfoto en NWB via PDOK (licenties als hierboven; NWB: Rijkswaterstaat, CC0); overal (c) OpenStreetMap-bijdragers, ODbL, via Overpass en Nominatim; hoogte buiten Nederland: Terrain Tiles (Mapzen, met gegevens van onder meer SRTM, EU-DEM en GMTED; bronnen op https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 
@@ -294,7 +294,7 @@ SOFTWARE.
 
 ------------------------------------------
 
-ede-in-3d (verrekijker met kompas en herkenning van plekken; springen naar een wijk)
+ede-in-3d (verrekijker met kompas en herkenning van plekken; springen naar een wijk; de aanpak om busroutes op de rijbaan te leggen in tools/bronnen/ov_wegen.py en treinwagens op twee draaistellen in engine/ov/trein.js)
 https://github.com/rolandsmeenk/ede-in-3d
 
 MIT License
