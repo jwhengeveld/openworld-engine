@@ -94,6 +94,38 @@ const helpRegels = () => {
     ['Uitstappen', 'E'],
   ];
 };
+/** onderaan altijd het beeld: 1 2 3 kiest op straat, bovenaf of miniatuur (de gekozen is gemarkeerd), en daaronder wat je binnen dat beeld nog kunt */
+const BEELDEN = [
+  ['3d', 'Op straat'],
+  ['top', 'Bovenaf'],
+  ['iso', 'Miniatuur'],
+];
+function beeldRegels(e, m) {
+  if (G.gameMode === 'drone' || pl.mode === 'drone') return;
+  const nu = G.kijkNu || '3d',
+    heeft = k => m.some(r => r[1].split(' ').includes(k));
+  const rij = el('div', { className: 'beeld' }, BEELDEN.find(b => b[0] === nu)[1]);
+  BEELDEN.forEach(([n], i) => {
+    const k = el('kbd', { textContent: String(i + 1) });
+    if (n === nu) k.className = 'aan';
+    rij.append(k);
+  });
+  e.append(rij);
+  if (nu !== '3d')
+    e.append(
+      el(
+        'div',
+        {},
+        'Draaien',
+        el('kbd', { textContent: uitlegToets('Z') }),
+        el('kbd', { textContent: uitlegToets('X') })
+      )
+    );
+  else if (!heeft('V'))
+    e.append(
+      el('div', {}, pl.fp ? 'Van buiten kijken' : 'Uit eigen ogen', el('kbd', { textContent: uitlegToets('V') }))
+    );
+}
 export const help = (t = 14) => {
   const m = helpRegels(),
     e = $('help');
@@ -111,6 +143,7 @@ export const help = (t = 14) => {
           .map(q => (q === 'of' ? el('i', { textContent: 'of' }) : el('kbd', { textContent: uitlegToets(q) })))
       )
     );
+  beeldRegels(e, m);
   helpK = helpStand();
   clearTimeout(help.t);
   e.style.opacity = 1;
@@ -127,7 +160,8 @@ const helpStand = () =>
     G.gameMode,
     G.combatAan?.(),
     G.keuzes?.().length,
-    (G.kijkNu || '3d') === '3d',
+    G.kijkNu || '3d',
+    !!pl.fp,
     G.kartActive,
     G.dienstFase?.(),
     pl.car?.bel,
