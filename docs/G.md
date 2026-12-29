@@ -54,7 +54,7 @@ Hieronder staan alle 222 namen. Haakjes betekenen dat het een functie is. Paden 
 | `kijkNu` | Huidige kijkstand: 3d, top of iso | `beeld/view` | `beeld/kijker`, `spellen/scherm/uitleg` |
 | `shake()` | Laat het beeld schudden met een sterkte van 0 tot 1 | `speler/camera` | `effect/knal`, `effect/sloop`, `spellen/actie/combat` en 7 meer |
 | `viewDrag()` | Gebruikt muisbeweging om platte kijkstanden te draaien; geeft de rest terug | `spel.js` | `speler/player` |
-| `viewYaw` | Draaihoek van het beeld in radialen | `beeld/view` | `effect/fx`, `geluid/akoestiek`, `geluid/voorbij` en 5 meer |
+| `viewYaw` | Draaihoek van het beeld in radialen | `beeld/view` | `effect/fx`, `geluid/akoestiek`, `geluid/omgevingsklank` en 6 meer |
 | `vr` | Kijkafstand in de platte standen; 0 in 3D | `beeld/view` | `beeld/render`, `leven/aanvoer`, `leven/life` en 4 meer |
 | `w3` | Aandeel van de 3D-stand in het beeld, van 0 tot 1 | `beeld/view` | `beeld/oog`, `beeld/render`, `beeld/sky` en 10 meer |
 | `wi` | Aandeel van de schuine stand (iso) in het beeld, van 0 tot 1 | `beeld/view` | `beeld/render`, `leven/tekenen`, `spellen/praat/praat` en 1 meer |
@@ -77,7 +77,7 @@ Hieronder staan alle 222 namen. Haakjes betekenen dat het een functie is. Paden 
 | `nabij` | Afstand in m waarbinnen de volledige tegels van de wereld geladen worden | `beeld/render` | `wereld/stroom` |
 | `oog` | Op 0 zet de automatische aanpassing van de belichting uit | gereedschap of test | `beeld/oog` |
 | `oogNu` | 1 laat de belichting meteen wennen, zoals na een sprong | `beeld/oog` | `beeld/oog` |
-| `portalEye` | Kijkpunt voor een losse winkelkamer die achter de deur getekend wordt | `wereld/binnen` | `beeld/spiegel`, `leven/mensen` |
+| `portalEye` | Kijkpunt voor een losse winkelkamer die achter de deur getekend wordt | `wereld/binnen` | `beeld/spiegel`, `geluid/omgevingsklank`, `leven/mensen` |
 | `q` | Instellingen van de gekozen kwaliteit, zoals zichtafstand en simpel tekenen | `beeld/render` | `beeld/afstand`, `beeld/licht`, `beeld/mat` en 17 meer |
 | `qn` | Naam van de gekozen kwaliteit: laag, middel, hoog of ultra | `beeld/render` | `beeld/spiegel`, `bouw/logo`, `bouw/modellen` en 15 meer |
 | `R` | De tekenmachine met renderer, scène en camera | `spel.js` | `effect/fx`, `effect/knal`, `leven/mensen` en 14 meer |
@@ -294,6 +294,7 @@ Hieronder staan alle 222 namen. Haakjes betekenen dat het een functie is. Paden 
 
 | Naam | Wat | Zet het | Leest het |
 |---|---|---|---|
+| `bewaarNu()` | Bewaart meteen waar de speler is | `spel.js` | `spellen/bewaar/scherm` |
 | `cacheHits` | Aantal bestanden en tegels dat uit de bewaarde cache kwam | `kern/laden`, `wereld/werkers` | `spel.js` |
 | `set` | Instellingen van de speler, zoals volume, gevoeligheid, weer en drukte | `spellen/scherm/menu` | `geluid/audio`, `geluid/installatie`, `geluid/klank` en 19 meer |
 | `stats` | Bewaarde voortgang van de speler, zoals geld, kilometers en vondsten | `kern/voortgang` | `speler/autorijden` |

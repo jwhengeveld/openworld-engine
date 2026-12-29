@@ -71,7 +71,7 @@ export default {
     return r?.race ? `Jouw beste tijd: ${klok(r.race, true)}` : 'Hier heb je nog geen tijd staan';
   },
   reizen: 'Op de kartbaan rijd je er zelf heen.', // op de kaart niet meteen ergens heen
-  regels: { autoVast: true, hud: 'race' },
+  regels: { autoVast: true, hud: 'race', deuren: false, spul: false },
   tekening: 'M3 15h2l2-4h7l2 4h5v3h-2M8 18h7M7 16a2 2 0 1 0 .1 0M17 16a2 2 0 1 0 .1 0M11 11V7h3',
   id: 'kart',
   heeft: 'kartbanen',

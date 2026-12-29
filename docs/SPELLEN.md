@@ -29,6 +29,7 @@ Handige bouwstenen: `nearest(x, z, FEET)` geeft een plek op een pad of weg, `gro
 | `kart/` | Karten | `kart.js`, `kartbaan.js`, `kartrijden.js`, `kartmodel.js`, `karthud.js` |
 | `split/` | Samen op één scherm (niet op een telefoon) | `splitscreen.js` |
 | `ov/` | Tram en bus | `ovsim.js` (voertuigen en cabines: `engine/ov/`) |
+| `trein/` | Trein: zelf rijden of meerijden tussen twee stations | `reizen.js` (waarheen), `netkaart.js` (het kaartje), `scherm.js`, `overstap.js` (uitstappen in een andere stad); treinen en land: `engine/spoor/` |
 | `politie/` | Politie | `politiedienst.js` |
 | `brandweer/` | Brandweer | `brandweer.js` |
 | `ambulance/` | Ambulance | `ambulance.js` |
@@ -46,12 +47,14 @@ Gedeeld tussen spellen: `deel.js` (tijd en afstand opschrijven, muzieklagen, pol
 | Map | Wat |
 |---|---|
 | `start/` | het startscherm vóór elk spel (`start.js`, `start.css`) |
+| `bewaar/` | waar je was: vanzelf bewaren, verdergaan, en de voortgang als bestand |
 | `scherm/` | het scherm tijdens het spelen: kaartje, menu, uitleg, praatwolkjes, wapen en stand (`ui.js` is de voordeur) |
 | `extra/` | dingen om te vinden in de stad: taxi, vuurwerk, vaten, garage, driften, nieuws (`stadextra.js` is de voordeur) |
 | `kaart/` | de grote kaart, route en reizen (toets M) |
 | `groei/` | ervaring, prestaties, dagdoelen, beloningen en het logboek |
 | `opdrachten/` | de klussen die je van mensen en via de telefoon krijgt |
 | `praat/` | vaste figuren, gesprekken en wat voorbijgangers zeggen |
+| `grap/` | dingen om te lezen, reacties op wat je doet, geheimen en kleine berichten |
 
 ## Wat `spel.js` teruggeeft
 
@@ -93,6 +96,7 @@ De engine kent je spel niet. Moet ze zich anders gedragen, dan zeg je dat met `r
 | `hud` | `'bord'` (verkeersborden) of `'race'` (schuine letters) |
 | `droneVast`, `cabineKnop`, `ritOpnieuw` | voor drone- en tramspellen |
 | `autos` | wie auto's anders laat meenemen dan door in te stappen |
+| `deuren` | `false`: niet aanbellen en niet naar binnen bij huizen |
 | `toestel`, `besturing` | een eigen vliegtuig of voertuig, met eigen `stap` en `camera` |
 
 ```js
@@ -130,6 +134,27 @@ reizen: () => bezig ? 'Eerst je rit afmaken.' : '', // of alleen soms niet
 ```
 
 Zonder `reizen` kan de speler vanaf de grote kaart meteen naar een plek.
+
+## Verdergaan waar je was: `bewaar` en `hervat`
+
+Waar de speler is, wordt vanzelf bewaard (`bewaar/`), per stad: spel, plek, kijkrichting, te voet of welk voertuig, uur en weer. Op het beginscherm staat dan "Verder waar je was". Een spel zonder `hervat` opent daar gewoon zijn startscherm; dat past het best bij korte rondes. Wil je halverwege verder kunnen, geef dan deze twee mee:
+
+```js
+bewaar: hier => (S.ronde ? { ronde: S.ronde, punten: S.punten } : null),
+async hervat(o, zetNeer) {
+  if (!RONDES[o.ronde]) return false; // bestaat niet meer: de speler krijgt het startscherm
+  if (!(await zetNeer())) return false; // terug op de bewaarde plek, in hetzelfde voertuig
+  begin(o.ronde, o.punten);
+},
+```
+
+- `bewaar(hier)` loopt om de vijf seconden en bij het sluiten: houd het klein en snel. Geef gewone gegevens (JSON, hooguit 20.000 tekens), `null` tussen twee rondes, of `undefined` als het nu even niet kan (de vorige stand blijft dan staan). `hier` is `null` in een val, onder water, in de lucht of in een winkel.
+- `hervat(o, zetNeer)` komt vlak na `start({ verder: true })`. Zet in `start` dan alles klaar, maar vraag niets en begin geen ronde. `zetNeer()` is niet verplicht: een spel met een eigen route kiest zelf de plek.
+- Kijk `o` na: het kan van een oudere versie zijn. `false` of een fout brengt de speler naar het startscherm.
+- Geef niets twee keer uit: wat al is uitbetaald hoort niet in de stand.
+- `hervatTekst(o)` (mag weg) is wat er op de knop staat in plaats van de straat.
+
+Andere gegevens bewaar je onder `sleutel('mijnspel')` met `schrijf` en `lees` uit `engine/kern/bewaren.js`. Namen die met de stad beginnen gaan vanzelf mee in "Voortgang bewaren als bestand". Zelf proberen: `?verder` in het adres slaat de knop over. `NG.bewaarNu()` bewaart meteen.
 
 ## Uitslag en logboek
 
@@ -185,6 +210,10 @@ speel('fluit', .8);
 
 Beelden net zo: `new URL('./tex/bord.webp', import.meta.url).href`. Eigen opmaak: `spel.css` in de map en `css: true` in `spel.js`. De muziek zelf (`game/snd/muziek.json`) is gedeeld.
 
+## Knoppen en vlakken in de stijl van het spel
+
+Je hoeft niets te doen: een gewone `<button>`, `<input>` of `<select>` ziet er meteen goed uit. Voor de rest zijn er klassen: `op-hoofd` voor de ene gele hoofdknop, `op-plaat` voor tekst over het beeld, `op-paneel` voor een dicht vlak, `op-balk` voor voortgang en `op-venster` voor een vraag. Schrijf je toch een `spel.css`, gebruik dan de vaste namen (`var(--diep)`, `var(--geel)`, `var(--l3)`, `var(--rond)`) in plaats van eigen kleuren en maten. De hele lijst staat in [ENGINE.md](ENGINE.md#schermen-en-opmaak).
+
 ## Een spel in meerdere bestanden: `bezorgen/`
 
 `spel.js` is alleen de ingang: het beschrijft het spel en geeft elke aanroep (`stap`, `stand`, `markers`, `toets`, `hulp`) door aan de dienst die draait. Elke dienst staat in een eigen bestand met dezelfde namen (`begin`, `stap`, `klaar`, `eind`), de gedeelde stand en het afrekenen in `basis.js`, het zoeken van adressen in `adressen.js`, wat je in de wereld ziet in `beeld.js` en de eigen vakken op het scherm in `scherm.js`. `begin()` geeft `true`, of een zin als er in deze stad te weinig adressen zijn.
@@ -192,3 +221,44 @@ Beelden net zo: `new URL('./tex/bord.webp', import.meta.url).href`. Eigen opmaak
 ## Een nieuw spel
 
 Maak `game/spellen/<id>/spel.js`, en voeg het in `lijst.js` toe aan de invoer en aan `SPELLEN`. Meer is niet nodig.
+
+## Meer doen met de stad: `omgeving/`
+
+`game/spellen/omgeving/` geeft de vaste dingen in de stad een handeling (toets E en de aanraakknop): bankje, prullenbak, lantaarnpaal, oversteekknop, halte, brievenbus, glasbak, verdeelkast, kunstwerk, vlaggenmast, schommel, glijbaan, wipkip, hond, eenden, duiven, keilen, vissen, waterkant, sneeuwpop (winter) en zandkasteel (lente en zomer). Alleen te voet in vrij rondlopen. Een nieuwe handeling meld je in een eigen bestand aan met `soort()` uit `basis.js`; de zinnen staan in `teksten.js` (minstens acht per lijst).
+
+Elke handeling roept `roep('daad', wat, ding)` aan. Waarden van `wat`: `zit`, `duifbezoek`, `buur`, `muntje`, `bakkijken`, `lamp`, `stoplicht`, `halte`, `brievenbus`, `container`, `kast`, `kunst`, `vlag`, `schommel`, `wip`, `glij`, `hond`, `eend`, `duif`, `keil`, `keilmeester`, `vis`, `vangst`, `waterkant`, `sneeuwpop`, `zandkasteel`. `ding` is per plek hetzelfde voorwerp (een bankje, een lamp), dus te tellen.
+
+## Meerijden met bus en tram: `reizen/`
+
+`game/spellen/reizen/` is wat de reiziger ziet: het lijnkaartje met de stopknop (toets H), medereizigers die iets zeggen, en de tellers voor het logboek. Het instappen en rijden zelf doet de engine (`engine/ov/`, zie ENGINE.md), dus het werkt in elk spel waar je vrij rondloopt.
+
+- **Zin erbij**: `teksten.js`, een lijst per aanleiding. Hooguit 75 tekens, 60 tot 80 regels in totaal; `{halte}` wordt ingevuld. De toets `tools/test/los/reizen.test.mjs` let erop.
+- **Aanleiding erbij**: een lijst in `teksten.js` en een `zeg('naam', { … })` in `praatjes.js`.
+- **Zelf iets doen met een rit**: `haak('reis', (wat, reis) => …)`.
+- **Tellers**: `mee_rit`, `mee_m` (meters), `mee_heel` (van de eerste tot de laatste halte), `mee_lijnen` (in hoeveel verschillende lijnen) en `mee_alle_trams` (1 als je in alle tramlijnen van de stad zat).
+
+Voor een bijrijder of ander gepraat in een spel gebruik je dezelfde wachtrij: `engine/kern/praatrij.js`. Eén rij per stem of per spel; geef dringende zinnen een hoger `belang` en een korte `houdbaar`.
+
+## Leesteksten, reacties en geheimen: `grap/`
+
+`game/spellen/grap/` werkt in elke stad: briefjes op lantaarnpalen, bordjes bij voordeuren, krijtborden, plaatjes op bankjes, verbodsborden, mededelingen bij haltes en kleine plaquettes. De plek volgt uit de kaart en blijft altijd hetzelfde. Alleen in vrij rondlopen.
+
+- **Tekst erbij**: zet een regel in het goede bestand in `grap/teksten/` (een bestand per soort). `{stad}` en `{straat}` worden ingevuld. Houd het onder de 115 tekens; de toets `tools/test/los/grap.test.mjs` let op lengte, dubbele en lege regels.
+- **Voorbijgangers**: `teksten/straat.js`. `GEDAAN` is wat jij net deed (`kliko`, `stoeprijden`, `uitwater`), `ERBIJ` vult de lijsten van `praat/teksten.js` aan. Een nieuwe reden: een lijst in `GEDAAN` en `reageer('naam')` op de plek waar het gebeurt.
+- **Geheim erbij**: een regel in `teksten/geheimen.js` (`id`, `naam`, `tip`, `zin`, `euro`) en een functie met dezelfde id in `toetsen.js`, of `teken['id'] = true` bij een gebeurtenis. Het staat dan vanzelf in het logboek, met de tip erbij.
+- **Alleen voor één stad**: vul in `steden/<stad>/fun.js` de lijsten `EIGEN_GEHEIM` en `EIGEN_TEKST` uit `grap/eigen.js`.
+- **Nieuws**: `teksten/nieuws.js`. `NIEUWS` komt af en toe langs, `ANDERS` geeft vaste berichten andere woorden.
+
+Er wordt geluisterd naar `roep('spul', soort, wat, voorwerp)`, `roep('daad', wat, ding)`, `gesloopt` en `botsing`. Ontbreken die, dan blijven alleen de reacties daarop uit.
+
+In een gesprek (`praat/`) kun je ook `m.betaal(euro)` gebruiken (geeft `false` als er te weinig geld is), `m.extra('vaart')` voor een minuut sneller rennen, en `{hint}` in de tekst voor de tip van een geheim dat nog niet gevonden is.
+
+## Een vriend uitdagen: `race/uitdaging.js`
+
+Op de uitslag van een straatrace ("Daag iemand uit" of "Daag terug uit") en op het startscherm (je beste tijd op de gekozen baan) maak je een link: `?stad=<id>&mode=race#u=<rit>`. Wat achter `#` staat gaat niet naar een server. Wie de link opent komt op het startscherm van de race en rijdt tegen de oranje auto met jouw naam; bovenin staat het verschil.
+
+- `uitdaagcode.js` (geen scherm, getest in `tools/test/los/uitdaging.test.mjs`): `verpak(u)` en `pakUit(code)`. In de link staan stad, baan, auto, naam, tijd, baanlengte, tussentijden en de rit (punten op de grond in halve meters, als tweede verschillen, samengeperst, met controlesom). `pakUit` geeft `null` bij alles wat niet klopt.
+- Een rit die niet in de link past (of niet compleet bewaard is) gaat als alleen tijden mee: dan verschil per tussenpunt. Gemiddeld sneller dan 85 m/s telt als onmogelijk: wel te zien, niets eraan verbonden.
+- Wie wint van een geldige uitdaging: `window`-gebeurtenis `ng-uitdaging` met `{ stad, baan, verschil }` (voor een prestatie).
+- Niet in een stad die in de browser is gemaakt: een ander heeft die niet.
+- De kartbaan heeft dit nog niet. Daar is eerst een opname van de beste rit nodig (`kart.js` bewaart nu alleen tijden); daarna kan `uitdaagcode.js` ongewijzigd mee (`baan`, `auto` = klasse) en is er een tweede kartmodel voor de schim nodig.

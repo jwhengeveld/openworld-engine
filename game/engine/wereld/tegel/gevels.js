@@ -229,13 +229,14 @@ export function zijgevel(t) {
   J.set([b, a, d, b, d, c], ix.length);
   t.pand.ix = J;
 }
-/** gevelvlakken (13 getallen) en dakdriehoeken (15 getallen) voor de aangebouwde details, zie detail.js */
+/** gevelvlakken (13 getallen) en dakdriehoeken (15 getallen) voor de aangebouwde details, zie detail.js. t.voet: per gevelvlak waar de onderrand begint en eindigt, voor deuren.js */
 export function gevels(t) {
   const { ix, v } = t.pand,
     S = new Int16Array(v),
     B = new Int8Array(v),
     U = new Uint8Array(v),
     g = [],
+    voet = [],
     d = [];
   for (let i = 0; i < ix.length; i += 3) {
     const a = ix[i],
@@ -270,6 +271,7 @@ export function gevels(t) {
         u = S[p * 12 + 6] / 100,
         l = Math.hypot(tx, tz);
       if (l < 0.7 || l > 1.3) continue;
+      voet.push(u, u + du);
       g.push(
         x0 - tx * u,
         S[p * 12 + 2] / 100 - (S[p * 12 + 7] / 100 - 1),
@@ -299,4 +301,5 @@ export function gevels(t) {
   }
   t.gevel = new Float32Array(g);
   t.dak = new Float32Array(d);
+  t.voet = voet;
 }

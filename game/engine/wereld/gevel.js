@@ -1,7 +1,7 @@
 // Gevels dichtbij: kozijnen, balkons, dakranden en schoorstenen als echte vormen.
 // Draait in de hulpdraad (tegelwerk.js), dus zonder three.js. De maten zijn die van de gevelshader in gevelstijl.js.
 import { inGat, BINNENGEVEL, PANDGAT, HOLTE } from '../kern/stad.js';
-import { h11, ANT, plant, STY, DOEK, WIT, ZINK, pick, Bk } from './gevelbouw.js';
+import { h11, ANT, plant, STY, DOEK, WIT, ZINK, pick, Bk, losseDeur } from './gevelbouw.js';
 import { daken, dakRGB, meng, glad, roofCell, dakenOpnieuw } from './geveldak.js';
 export { h11 } from './gevelbouw.js';
 
@@ -132,6 +132,30 @@ function bovenbouw(b, w, S) {
       if (h11(q) < 0.3) plant(b, a + 0.35, y, D - 0.35, q, 1.3);
     }
 }
+/** wat er om een losse deur heen zit: kozijn, stoepje, mat, luifel en lamp. De deur zelf tekent de gevelshader (vlag 128) */
+function deurwerk(b, w, d, g) {
+  const { s, H, sd, bk } = w,
+    voor = w.fl % 4 === 1 || s > 3,
+    k = h11(sd * 13.7 + bk * 3.1 + w.W),
+    a = d.c - d.b / 2,
+    z = d.c + d.b / 2,
+    h = s === 12 ? 2.95 : s <= 3 ? 2.46 : s === 8 ? 2.12 : 2.42;
+  if (s === 9 || h > H - 0.1) return;
+  // het kozijn steekt een stukje voor de muur uit
+  if (s !== 12)
+    b.col(s <= 3 ? (k < 0.5 ? WIT : ANT) : ANT, 0.45)
+      .box(a - 0.09, a - 0.02, g, h, -0.02, 0.05)
+      .box(z + 0.02, z + 0.09, g, h, -0.02, 0.05)
+      .box(a - 0.09, z + 0.09, h, h + 0.07, -0.02, 0.06);
+  b.col([0.36, 0.35, 0.33], 0.8).box(a - 0.15, z + 0.15, g - 0.05, g + 0.045, 0, s <= 3 ? 0.42 : 0.7);
+  b.col([0.05, 0.045, 0.04], 0.98).box(d.c - 0.38, d.c + 0.38, g + 0.045, g + 0.065, 0.06, 0.4);
+  if (s === 7 || s === 12 || !voor) return;
+  if (!(s === 4 && w.fl % 4 === 1 && H > 4.5) && H > h + 0.35)
+    b.col(k < 0.4 ? WIT : ANT, 0.5).box(a - 0.25, z + 0.25, h + 0.1, h + 0.22, 0, s <= 3 ? 0.75 : s === 8 ? 0.7 : 1.3);
+  b.col([0.05, 0.05, 0.05], 0.4).box(z + 0.16, z + 0.28, 1.92, 2.12, 0, 0.11);
+  b.col([1, 0.72, 0.38], 0.5, 0, 1).box(z + 0.18, z + 0.26, 1.86, 1.94, 0.02, 0.1);
+  if (s <= 3) b.col([0.03, 0.05, 0.14], 0.3).box(z + 0.14, z + 0.3, 1.56, 1.72, 0, 0.02);
+}
 function facade(b, w) {
   const { s, W, H, fl, sd, bk } = w;
   if (
@@ -183,6 +207,14 @@ function facade(b, w) {
   if (side < 1 || W < 1.35 || s === 9) {
     return;
   }
+  const fGrond = u => {
+    const g = grond(w.x + w.tx * u + w.nx * 0.6, w.z + w.tz * u + w.nz * 0.6) - w.y;
+    return Math.abs(g) < 0.8 ? g : 0;
+  };
+  const los = fl & 128 ? losseDeur(W, s, (fl >> 8) & 15) : null;
+  if (los) deurwerk(b, w, los, fGrond(los.c));
+  /** de kolom waar de losse deur zit heeft beneden geen raam */
+  const bijDeur = (fi, cx) => los && !fi && s !== 8 && Math.abs(cx - los.c) < 0.1;
   const isBay = !top && side === 1 && s <= 3 && W > 3.2 && !gable;
   const dw = 1.02;
   if (gable && s <= 3) {
@@ -199,7 +231,7 @@ function facade(b, w) {
           u1 = cx + ww / 2,
           v0 = fi * fh + sl,
           v1 = v0 + wh;
-        if (v1 > H - 0.1) continue;
+        if (v1 > H - 0.1 || bijDeur(fi, cx)) continue;
         b.col(s === 0 || s === 2 ? [0.34, 0.33, 0.31] : s === 1 ? [0.16, 0.08, 0.06] : ANT, 0.6).box(
           u0 - 0.07,
           u1 + 0.07,
@@ -234,10 +266,6 @@ function facade(b, w) {
     }
     return;
   }
-  const fGrond = u => {
-    const g = grond(w.x + w.tx * u + w.nx * 0.6, w.z + w.tz * u + w.nz * 0.6) - w.y;
-    return Math.abs(g) < 0.8 ? g : 0;
-  };
   if (isBay) {
     const nH = W > 8.2 ? Math.max(1, Math.floor(W / 5.4 + 0.35)) : 1,
       hw = W / nH;
@@ -377,6 +405,7 @@ function facade(b, w) {
         wh = S[3],
         sl = S[4],
         cx = marg + (ci + 0.5) * cw;
+      if (bijDeur(fi, cx)) continue;
       if (s === 6 || s === 11) ww = cw - (s === 11 ? 0.12 : 0.08);
       if (s === 1) {
         if (side > 1 && fi < 1) {

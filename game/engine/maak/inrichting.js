@@ -1,4 +1,5 @@
 // Wegennet, bomen, straatmeubilair, hekken en geparkeerde auto's. Wat de kaart kent staat op zijn echte plek; lantaarns en straatnaamborden komen zo nodig volgens vaste regels langs de weg (als in tools/aanvullen.py).
+import { RAILHOOG } from './trein.js';
 import { vul, strook, rechthoek, binnen, zwaar, glad, opp } from './meetkunde.js';
 import { streep } from './grond.js';
 export const SOORT = {
@@ -667,7 +668,7 @@ export function geparkeerd(K, los, r) {
       ]) {
         const X = x + c * u - s * v,
           Y = y + s * u + c * v;
-        if (K.wie(X, Y) || [0, 17, 18].includes(K.op(X, Y)) || K.opTop(X, Y)) return;
+        if (K.wie(X, Y) || [0, 17, 18, 19, 20].includes(K.op(X, Y)) || K.opTop(X, Y)) return;
       }
       if (K.baan(x, y)) return;
       const k = Math.floor(x / 5) * 4000 + Math.floor(y / 5);
@@ -734,7 +735,8 @@ export function lijnen(K, los, r) {
       const q = langste(verdeel(o.p, 4.5), in_);
       if (!q || q.length < 6) continue;
       const z = [];
-      for (let i = 0; i < q.length; i += 2) z.push(zOp(K, q[i], q[i + 1], !!t.bridge));
+      for (let i = 0; i < q.length; i += 2)
+        z.push(zOp(K, q[i], q[i + 1], !!t.bridge) + (t.railway === 'rail' ? RAILHOOG : 0));
       for (let k = 0; k < 4; k++) for (let i = 1; i < z.length - 1; i++) z[i] = (z[i - 1] + 2 * z[i] + z[i + 1]) / 4;
       rails.push(z.flatMap((h, i) => [af(q[i * 2]), af(q[i * 2 + 1]), af(h)]));
     } else if (/^(river|canal)$/.test(t.waterway || '') && !t.tunnel) {

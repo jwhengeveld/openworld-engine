@@ -33,6 +33,7 @@ import {
   toonLogboek,
 } from '../opdrachten/opdrachten.js';
 import { stopJob } from '../game.js';
+import { kleed } from '../../engine/leven/mensen.js';
 
 const gevonden = () => PLACES.filter(p => S.found.includes(p[0])),
   onbekend = () => PLACES.filter(p => !S.found.includes(p[0]));
@@ -174,13 +175,27 @@ export default {
     lijst = false;
     zorgPlekken();
     startOpdrachten();
-    if (vrijState.total)
+    if (vrijState.total && !w.verder)
       ui.toast(
         vrijState.found && !vrijState.klaar
           ? `Je hebt ${vrijState.found} van ${vrijState.total} sterren. Zoek verder`
           : 'Zoek de gouden sterren en ontdek nieuwe plekken. Linksboven zie je waar ze liggen',
         'mode'
       );
+  },
+  /** `hier` is null in een val, in het water of in een winkel: dan blijft de vorige stand staan */
+  bewaar: hier =>
+    hier
+      ? {
+          weg: game.way && !game.job ? [Math.round(game.way.x), Math.round(game.way.z)] : null,
+          kleren: pl.t1 && pl.t2 ? [pl.t1, pl.t2] : null,
+        }
+      : undefined,
+  async hervat(o, zetNeer) {
+    const kleur = k => Array.isArray(k) && k.length >= 3 && k.length <= 4 && k.every(Number.isFinite);
+    if (Array.isArray(o.kleren) && o.kleren.every(kleur)) kleed(pl, pl.fig, ...o.kleren.slice(0, 2));
+    if (!(await zetNeer())) return false;
+    if (Array.isArray(o.weg) && o.weg.length === 2 && o.weg.every(Number.isFinite)) goTo(...o.weg, 1);
   },
   stop() {
     stopVrijStars();

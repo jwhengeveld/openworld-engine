@@ -69,6 +69,8 @@ Voor twee bij twee kilometer duurde dat hier krap vier minuten. `game/steden/ijs
 
 De pijplijn gebruikt Nederlandse open data (BGT, BAG, AHN, 3D Basisvoorziening, luchtfoto's, NDW, CBS) en OpenStreetMap via Overture. Buiten Nederland ontbreken de BGT en de 3D Basisvoorziening; in `tools/bronnen/` staan losse hulpstukken voor andere bronnen, maar een stad buiten Nederland bouwen kan nog niet. `game/steden/kaal/` is de kleinste stad die werkt; ze leent de kaart van Nieuwegein.
 
+**Van een ander.** Een stad kan in een eigen repository staan. Vul bij Instellingen, "Bijwerken of iets toevoegen" het adres in (`eigenaar/naam`); het spel laadt dan alleen gegevens, nooit code. Zelf een stad uitgeven: [docs/STADSPAKKET.md](docs/STADSPAKKET.md).
+
 ## Een eigen spel
 
 Een spel is een map `game/spellen/<id>/` met een `spel.js` die `start`, `stop`, `stap`, `stand` en `keuzes` uitvoert, plus één regel in `game/spellen/lijst.js`. Een spel vraagt de stad om wat het nodig heeft (een circuit, haltes, een ziekenhuis) en werkt daardoor in elke stad die dat heeft. Een klein spel kan ook één json-bestand zijn, zonder code. Uitleg en voorbeelden: [docs/SPELLEN.md](docs/SPELLEN.md).
@@ -97,6 +99,12 @@ Code of modellen van anderen neem je alleen over met een vrije licentie (MIT, Ap
 ## Versies bouwen
 
 `node tools/compileer.mjs <browser|mac|win|android|switch>` maakt een versie; `status` laat zien wat er op deze computer kan.
+
+Een eigen release met alleen de steden en spellen die jij kiest maak je met `node tools/bouwer/start.mjs`; zie [docs/BOUWEN.md](docs/BOUWEN.md).
+
+## Goedkoop online zetten
+
+`node tools/site.mjs --licht <naam>` bouwt een lichte starter: jouw host levert alleen de code, de rest haalt elke speler zelf bij openbare bronnen zoals GitHub Pages en jsDelivr. Zie [docs/ENGINE.md](docs/ENGINE.md), "De lichte starter".
 
 ## Nieuwegein: wat echt is en wat niet
 

@@ -3,6 +3,7 @@
 import { G, clamp } from '../kern/core.js';
 let ac = null,
   uit = null,
+  stad = null,
   bank = null,
   plek = null,
   schuif = 0,
@@ -23,11 +24,19 @@ const decode = (b, licht) => {
     } catch {}
   return ac.decodeAudioData(b);
 };
-/** start eenmalig het geluid en laadt de korte geluiden en muziekgegevens */
-export async function initKlank(ctx, bus) {
+/** seintjes van het spel zelf: die klinken overal hetzelfde. Al het andere gaat langs de bus van de stad en krijgt de echo en galm van de plek */
+const SEIN = new Set(
+  'goed fout tel start gewonnen verloren ronde klaar record golf rust blij gekregen munt kies terug rol knop lading1 lading2 lading3'.split(
+    ' '
+  )
+);
+const naarWaar = naam => (SEIN.has(naam) ? uit : stad);
+/** start eenmalig het geluid en laadt de korte geluiden en muziekgegevens; bus = rechtstreeks naar buiten, wereld = met de klank van de plek */
+export async function initKlank(ctx, bus, wereld = bus) {
   if (ac) return;
   ac = ctx;
   uit = bus;
+  stad = wereld;
   mbus = ac.createGain();
   mbus.gain.value = 0;
   mbus.connect(uit);
@@ -95,13 +104,13 @@ function speelEigen(E, naam, v, { p, wis, pan, dl, bus, duik, min }) {
     q.pan.value = clamp(pan, -1, 1);
     e = e.connect(q);
   }
-  e.connect(bus || uit);
+  e.connect(bus || naarWaar(naam));
   s.start(n + dl);
   if (duik) duikT = Math.max(duikT, duik);
   return true;
 }
-/** speelt een opname; p = snelheid, pan = links/rechts, dl = later, bus = waarheen, duik = muziek even zachter. Geeft false als de opname er (nog) niet is */
-export function speel(naam, v = 1, { p = 1, wis = 0.06, pan = 0, dl = 0, bus = uit, duik = 0, min = 0.035 } = {}) {
+/** speelt een opname; p = snelheid, pan = links/rechts, dl = later, bus = waarheen (leeg = vanzelf goed), duik = muziek even zachter. Geeft false als de opname er (nog) niet is */
+export function speel(naam, v = 1, { p = 1, wis = 0.06, pan = 0, dl = 0, bus = null, duik = 0, min = 0.035 } = {}) {
   const E = eigen.get(naam);
   if (E) return speelEigen(E, naam, v, { p, wis, pan, dl, bus, duik, min });
   const L = plek?.[naam];
@@ -124,7 +133,7 @@ export function speel(naam, v = 1, { p = 1, wis = 0.06, pan = 0, dl = 0, bus = u
     q.pan.value = clamp(pan, -1, 1);
     e = e.connect(q);
   }
-  e.connect(bus || uit);
+  e.connect(bus || naarWaar(naam));
   s.start(n + dl, Math.max(0, L[i][0] + schuif), L[i][1]);
   if (duik) duikT = Math.max(duikT, duik);
   return true;
@@ -142,7 +151,7 @@ export function lus(naam, v, p = 1) {
     s.loopStart = a + schuif + 0.004;
     s.loopEnd = a + schuif + d - 0.004;
     g.gain.value = 0;
-    s.connect(g).connect(uit);
+    s.connect(g).connect(stad);
     s.start(0, s.loopStart);
     stem.set(naam, (q = { s, g }));
   }

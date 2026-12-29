@@ -28,6 +28,24 @@ export const STY = [
   [3.7, 2.4, 2.2, 1.9, 0.95],
   [9, 4.2, 1.5, 5.5, 2],
 ];
+/** Losse deur in een gevel zonder rijtjesstramien. k = 0 tot en met 15 kiest de plek; geeft het midden c en de breedte b. Zelfde regel als deurM() in gevelstijl.js. */
+export function losseDeur(W, s, k) {
+  if (s === 8 || s === 9) return { c: W < 2.4 ? W / 2 : 0.9 + ((W - 1.8) * k) / 15, b: 1 };
+  const ssp = STY[s] ? STY[s][1] : 3,
+    m = W < ssp * 1.4 ? 0.1 : 0.35,
+    nc = Math.max(1, Math.floor((W - 2 * m) / ssp + 0.35)),
+    cw = (W - 2 * m) / nc;
+  return {
+    c: m + (Math.floor((k / 15) * (nc - 1) + 0.5) + 0.5) * cw,
+    b: s <= 3 ? Math.min(1.02, cw - 0.2) : Math.min(s < 6 ? cw - 0.3 : cw - 0.12, 1.9),
+  };
+}
+/** de deur die een schuur aan de straat al heeft: een garagedeur of een houten deur. Zelfde regel als in de gevelshader */
+export function schuurDeur(W, sd) {
+  const hs = h11(sd * 2.31 + 0.7);
+  if (W > 4.2 || (W > 3 && hs < 0.35)) return { c: W / 2, b: W - 0.5, garage: true };
+  return { c: hs < 0.5 ? 0.81 : W - 0.81, b: 0.92, garage: false };
+}
 // ---- snelle bouwer: blokken in een eigen assenstelsel
 /** snelle bouwer van blokken en vlakken in een eigen assenstelsel */
 export class Bk {

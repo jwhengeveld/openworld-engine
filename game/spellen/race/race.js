@@ -22,6 +22,7 @@ import { maakLijn, vasteLijn, volgPunt, denk, hoogteLijn } from './racelijn.js';
 import { LIJNEN } from './lijnen.js';
 import { saveRaceGhost, loadRaceGhost } from '../../engine/samen/records.js';
 import { input } from '../../engine/kern/input.js';
+import { bouwUitdaging, startDuel, stapDuel, stopDuel, eindDuel, naUitslag } from './uitdaging.js';
 
 export const streetRaces = [];
 let scene = null,
@@ -30,11 +31,11 @@ let gateCur = null,
   gateNext = null,
   ghostMesh = null;
 
-function maakGhost() {
+function maakGhost(kleur = 0xdfe8f4, lijnKleur = 0xffffff) {
   // de schim van je beste rit: een doorschijnende auto in zijaanzicht uitgetrokken, met wielen
   const g = new T.Group(),
-    mat = new T.MeshBasicMaterial({ color: 0xdfe8f4, transparent: true, opacity: 0.34, depthWrite: false }),
-    rand = new T.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 });
+    mat = new T.MeshBasicMaterial({ color: kleur, transparent: true, opacity: 0.34, depthWrite: false }),
+    rand = new T.LineBasicMaterial({ color: lijnKleur, transparent: true, opacity: 0.75 });
   const vorm = (P, breed) => {
     const q = new T.ExtrudeGeometry(new T.Shape(P.map(p => new T.Vector2(...p))), {
       depth: breed,
@@ -237,6 +238,7 @@ function bouwRoute(def) {
     P,
     C,
     len: total * def.rondes,
+    wegLen: total * def.rondes, // blijft gelijk; len wordt bij de start die van de rijlijn (voor de uitdaglink)
     x: P[0][0],
     z: P[0][1],
     h0,
@@ -373,6 +375,7 @@ export function buildRaces(sc) {
   ghostMesh = maakGhost();
   maakBord(gateCur);
   scene.add(gateCur, gateNext, ghostMesh);
+  bouwUitdaging(scene, streetRaces, maakGhost(0xff9a3c, 0xffc58a));
 
   streetRaces.length = 0;
   for (const d of DEFS) {
@@ -428,6 +431,7 @@ export function stopStreetRace(msg) {
   gateCur.visible = false;
   gateNext.visible = false;
   if (ghostMesh) ghostMesh.visible = false;
+  stopDuel();
   ui.job(null);
   if (msg) ui.toast(msg);
 }
@@ -579,6 +583,7 @@ export function startStreetRace(id) {
   loadRaceGhost(race.id).then(g => {
     if (active?.r.id === race.id && g?.samples?.length > 2) active.ghost = g.samples;
   });
+  startDuel(active);
   toonBorden(race);
   updateGates();
   return true;
@@ -866,6 +871,7 @@ export function updateRaces(dt) {
         pl.car.h = pl.h;
         cars.move(pl.car);
       }
+      stapDuel(a, dt, 0);
       ui.job(raceHud());
       return;
     }
@@ -934,6 +940,7 @@ export function updateRaces(dt) {
   stapPlek(a, dt);
   stapKoers(a, dt, cur);
   stapVast(a, dt);
+  stapDuel(a, dt, voorOp(a));
 
   // Hot Pursuit: keihard straatracen kan politie wekken
   a.copT -= dt;
@@ -980,6 +987,16 @@ export function updateRaces(dt) {
       } else {
         // FINISH!
         const pos = spelerPositie(a);
+        a.rec.push([+a.t.toFixed(2), +pl.x.toFixed(2), +pl.y.toFixed(2), +pl.z.toFixed(2), +pl.h.toFixed(3)]); // de rit loopt tot de streep
+        const duel = eindDuel(a),
+          rit = {
+            baan: a.r.id,
+            auto: pl.car?.type || 'mustang',
+            tijd: Math.round(a.t * 10) / 10,
+            len: Math.round(a.r.wegLen),
+            tussen: a.tussen,
+            samples: a.rec,
+          };
         const extra = Math.min(a.rakel, 15) * 3,
           prijs = (a.r.prijs[pos - 1] || 10) + extra;
         S.sr ||= {};
@@ -988,6 +1005,7 @@ export function updateRaces(dt) {
         if (rec) {
           S.sr[a.r.id] = Math.round(a.t * 10) / 10;
           (S.srt ||= {})[a.r.id] = a.tussen;
+          (S.sra ||= {})[a.r.id] = pl.car?.type;
           saveRaceGhost(a.r.id, a.t, a.rec);
         }
         save();
@@ -1008,7 +1026,7 @@ export function updateRaces(dt) {
           volgende = streetRaces[(nr + 1) % streetRaces.length];
         stopStreetRace();
         setTimeout(() => {
-          if (!active && G.gameMode === 'race')
+          if (!active && G.gameMode === 'race') {
             toonUitslag({
               baan: a.r.naam,
               rijen,
@@ -1019,6 +1037,8 @@ export function updateRaces(dt) {
                 ['Vrij rondrijden'],
               ],
             });
+            naUitslag(duel, rit);
+          }
         }, 900);
         if (G.gameMode !== 'race') G.big?.(`${pos}e plaats`, `${fmt(a.t)}, € ${prijs} erbij`, 'win');
         return;

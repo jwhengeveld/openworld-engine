@@ -1,0 +1,20 @@
+/* verdergaan op het beginscherm, en het venster bij voortgang terugzetten: zelfde vlak en knoppen als het startscherm */
+#verder-rij{display:flex;flex-wrap:wrap;align-items:stretch;gap:12px}
+#verder{position:relative;isolation:isolate;min-height:64px;padding:.5em 2.6em .4em 1.1em;background:none;color:var(--inkt);text-align:left;text-shadow:none}#verder::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--geel);clip-path:polygon(0 0,calc(100% - 22px) 0,100% 50%,calc(100% - 22px) 100%,0 100%)}#verder:hover::before{background:var(--geel-op)}
+#verder b{display:block;font-size:26px;line-height:1.1;font-weight:800}#verder small{display:block;margin-top:3px;max-width:34em;font-size:15px;line-height:1.25;font-weight:600}
+#verder-rij #play{min-width:150px;padding-right:1.1em;text-align:center;background:var(--vlak);color:#fff}#verder-rij #play::before{display:none}#verder-rij #play:hover{background:var(--vlak-op)}
+#verder:focus-visible,#verder-rij #play:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#bewaar{width:min(760px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);overflow:hidden;padding:20px 22px 18px;border:0;border-radius:7px;background:var(--diep);color:#fff;box-shadow:var(--sch-los)}
+#bewaar[open]{display:flex;flex-direction:column}#bewaar>*{flex:none}#bewaar .bw-twee{flex:0 1 auto;min-height:0;overflow:auto}
+#bewaar::backdrop{background:var(--waas)}
+#bewaar h2{margin:0 0 10px;font-size:28px;line-height:1.1;font-weight:800}#bewaar h3{margin:0 0 8px;font-size:17px;line-height:1.25}#bewaar p{margin:12px 0 0;font-size:15px;line-height:1.4;color:var(--zacht)}#bewaar p:empty{display:none}
+.bw-twee{display:grid;grid-template-columns:1fr 1fr;gap:16px 28px}.bw-twee ul{margin:0}.bw-twee li{margin:0 0 8px}.bw-twee li b,.bw-twee li span{display:block;font-size:15px;line-height:1.35}.bw-twee li span{color:var(--zacht)}.bw-twee section+section{padding-left:28px;border-left:1px solid var(--lijn)}
+#bewaar textarea{width:100%;margin-top:12px;font:14px/1.35 monospace}
+.bw-voet{display:flex;padding:0 4px 4px 0;justify-content:flex-end;gap:14px;margin-top:18px}.bw-voet button{min-height:48px}
+.bw-terug{background:none;color:#fff;text-decoration:underline;text-underline-offset:4px}.bw-terug:hover{background:rgba(255,255,255,.12)}.bw-ga{min-width:180px;background:var(--geel);color:var(--inkt);font-size:20px;font-weight:800}.bw-ga:hover{background:var(--geel-op)}
+#s-voortgang .bw-regel{min-height:1.4em;font-weight:600}
+@media(max-width:1000px),(max-height:560px){#verder{min-height:52px}#verder b{font-size:20px}#verder small{font-size:13px}#verder-rij{flex-wrap:nowrap;gap:8px}#verder-rij #play{min-width:110px;min-height:52px}}
+@media(max-width:700px){#verder-rij{flex-wrap:wrap}#verder{width:100%}.bw-twee{grid-template-columns:1fr}.bw-twee section+section{padding:14px 0 0;border-left:0;border-top:1px solid var(--lijn)}}
+@media(max-height:560px){#bewaar{padding:12px 16px}#bewaar h2{font-size:22px;margin-bottom:6px}#bewaar p{margin-top:8px;font-size:14px}.bw-voet{margin-top:10px}.bw-voet button{min-height:42px}}
+/* telefoon liggend: een lange plaatsnaam loopt door op een tweede regel, zodat de uitleg ernaast ruimte houdt */
+@media(min-width:701px) and (max-height:560px){#verder small{max-width:250px}}

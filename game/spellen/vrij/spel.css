@@ -1,25 +1,23 @@
-/* op een aanraakscherm iets hoger, zodat de knoppen van de telefoon niet onder de stuurknop vallen */
-.touch #phone { top: 140px; }
 /* opdrachten (../opdrachten/beeld.js): briefje, keuzevraag, wijzer, flits en logboek */
-#opd-brief,#opd-vraag,#opd-boek{position:absolute;left:50%;transform:translateX(-50%);box-sizing:border-box;background:#10161c;border:1px solid #2b343d;border-radius:10px;color:#f4f6f8;text-align:left;text-shadow:none;pointer-events:auto;touch-action:manipulation;z-index:23}
+#opd-brief,#opd-vraag,#opd-boek{position:absolute;left:50%;transform:translateX(-50%);box-sizing:border-box;background:var(--plaat);border-radius:var(--rond);color:#f4f6f8;text-align:left;text-shadow:none;pointer-events:auto;touch-action:manipulation;z-index:23}
 #opd-brief{left:auto;right:14px;transform:none;bottom:16px;width:min(360px,calc(100vw - 40px));padding:12px 16px;font:inherit;cursor:pointer}
 .touch #opd-brief{bottom:auto;top:118px;width:min(320px,40vw)}
 .touch[data-mode=vrij] #job{margin-top:34px}
-#opd-brief small,#opd-vraag small{display:block;font-size:14px;font-weight:700;color:#f6b24a}
+#opd-brief small,#opd-vraag small{display:block;font-size:14px;font-weight:700;color:var(--geel)}
 #opd-brief p,#opd-vraag p{margin:4px 0 0;font-size:17px;line-height:1.35;font-weight:400}
 #opd-brief b{display:block;margin-top:6px;font-size:14px;font-weight:600;color:#9fd8b0}
 #opd-vraag{bottom:18%;width:min(440px,calc(100vw - 40px));padding:14px 16px}
 #opd-vraag div{display:grid;gap:7px;margin-top:10px}
-#opd-vraag button,#opd-boek button{display:flex;gap:10px;align-items:center;padding:10px 12px;font:600 16px/1.2 inherit;font-family:inherit;text-align:left;color:#10161c;background:#eef1f4;border:0;border-radius:6px;cursor:pointer}
-#opd-vraag kbd{font-size:14px;padding:2px 7px;background:#10161c;color:#fff;border-radius:4px}
+#opd-vraag button,#opd-boek button{display:flex;gap:10px;align-items:center;padding:10px 12px;font:600 16px/1.2 inherit;font-family:inherit;text-align:left;color:#fff;background:var(--vlak);border-radius:var(--rond);cursor:pointer}
+
 .touch #opd-vraag kbd{display:none}
 #opd-wijzer{position:absolute;left:50%;top:74px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none;z-index:5}
-#opd-wijzer i{width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:26px solid #f08a0c;transform-origin:50% 60%;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+#opd-wijzer i{width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:26px solid #f08a0c;transform-origin:50% 60%;}
 #opd-wijzer span{font-size:14px;font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8)}
 .photo #opd-wijzer,.photo #opd-brief,.paused #opd-wijzer,.paused #opd-brief,.paused #opd-vraag{display:none}
 #opd-flits{position:absolute;inset:0;background:#fff;pointer-events:none;z-index:30;animation:opd-flits .45s ease-out forwards}@keyframes opd-flits{from{opacity:.95}to{opacity:0}}
 #opd-boek{top:12%;width:min(440px,calc(100vw - 40px));max-height:72%;display:flex;flex-direction:column;gap:8px;padding:16px;z-index:40}
 #opd-boek[hidden],#opd-wijzer[hidden],#opd-vraag[hidden],#opd-brief[hidden]{display:none}
 #opd-boek h3{margin:0;font-size:18px}#opd-boek ul{margin:0;padding:0;list-style:none;overflow:auto}
-#opd-boek li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid #2b343d;font-size:15px}#opd-boek button{justify-content:center}
+#opd-boek li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--lijn);font-size:15px}#opd-boek button{justify-content:center}
 @media(max-height:520px){#opd-brief{top:12%}.touch #opd-brief{top:96px}#opd-brief p{font-size:15px}#opd-vraag{bottom:6%}#opd-wijzer{top:52px}}

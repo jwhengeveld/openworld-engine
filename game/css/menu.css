@@ -1,0 +1,59 @@
+/* Het menu: links (op een klein scherm bovenaan) de wegwijzers naar elk onderdeel, ernaast het onderdeel zelf. */
+#menu{position:fixed;inset:0;z-index:28;display:grid;grid-template-columns:270px minmax(0,1fr);grid-template-rows:minmax(0,1fr);background:var(--diep);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);user-select:text;-webkit-user-select:text;touch-action:auto}
+#menu nav{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E");display:flex;flex-direction:column;min-height:0;padding:var(--a5) 0;overflow:hidden auto;background:var(--nacht)}
+#menu nav button{display:flex;align-items:center;gap:14px;flex:none;width:100%;min-height:50px;padding:.2em 34px 0 24px;border-radius:0;background:none;color:#fff;font-size:19px;font-weight:600;text-align:left;outline-offset:-3px}#menu nav button:hover{background:var(--vlak)}
+#menu nav .on{background:#fff!important;color:var(--blue);font-weight:800;clip-path:polygon(0 0,calc(100% - 20px) 0,100% 50%,calc(100% - 20px) 100%,0 100%)}
+/* pictogrammen in een lijnstijl, in de kleur van de letters */
+#menu nav button:not(#back)::before{content:"";flex:none;width:24px;height:24px;margin-top:-.2em;background:currentColor;-webkit-mask:var(--i) center/24px no-repeat;mask:var(--i) center/24px no-repeat}
+#menu nav [data-t=kaart]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14'/%3E%3C/svg%3E")}
+#menu nav [data-t=modus]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'/%3E%3C/svg%3E")}
+#menu nav [data-t=doen]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6l2 2 3-4M3 13l2 2 3-4M3 20l2 2 3-4M11 6h10M11 13h10M11 20h10'/%3E%3C/svg%3E")}
+#menu nav [data-t=logboek]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h13v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 3v18M11 8h5M11 12h5'/%3E%3C/svg%3E")}
+#menu nav [data-t=stel]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h11M18 6h3M3 12h3M10 12h11M3 18h9M16 18h5M14 4v4h4V4zM6 10v4h4v-4zM12 16v4h4v-4z'/%3E%3C/svg%3E")}
+#menu nav [data-t=toets]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6h20v12H2zM6 10h0M10 10h0M14 10h0M18 10h0M7 14h10'/%3E%3C/svg%3E")}
+#menu nav [data-t=over]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7h0'/%3E%3C/svg%3E")}
+#menu nav #nav-mp{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM2 20c0-4 2-6 6-6s6 2 6 6M16 6a2.5 2.5 0 1 1 0 5M17 14c3 0 5 2 5 6'/%3E%3C/svg%3E")}
+/* de enige gele knop: terug naar het spel, altijd in beeld */
+#menu nav #back{position:sticky;bottom:0;width:auto;min-height:56px;margin:auto 18px 0 24px;padding:.2em 30px 0 16px;color:var(--inkt);font-size:18px;font-weight:800;outline-offset:3px}
+
+/* ---- het onderdeel */
+.tab{display:none;grid-column:2;grid-row:1;min-height:0;overflow:auto;padding:30px var(--a6) 48px;scrollbar-width:thin;scrollbar-color:var(--vlak) transparent}.tab.on{display:block}
+.tab h2{margin:0 0 var(--a4);font-size:var(--l6);line-height:1.1;font-weight:800}.tab h3{margin:28px 0 var(--a2);font-size:var(--l4);line-height:1.2;font-weight:700}.tab p{max-width:66ch;margin:.3em 0 .8em}
+#menu-modes{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;max-width:1240px;margin:0 0 32px}.kz{max-width:900px}
+#menu-modes .spel{position:relative;display:block;min-height:0;padding:0;overflow:hidden;background:var(--vlak);color:#fff;text-align:left}#menu-modes .spel svg{display:none}#menu-modes .spel img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;background:var(--nacht)}
+#menu-modes .spel b{display:flex;align-items:center;min-height:42px;padding:.3em 12px .1em;font-size:var(--l3);line-height:1.1}#menu-modes .spel em{position:absolute;right:6px;top:6px}
+#menu-modes .spel:hover{background:var(--vlak-op)}#menu-modes .spel[aria-checked=true]{background:#fff;color:var(--blue);box-shadow:0 0 0 4px #fff}
+
+/* te doen: een vertrekstaat, per regel wat het is, hoe ver je bent en de knop */
+.do{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));column-gap:48px;max-width:1240px;margin-bottom:var(--a6)}
+.do section{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr;gap:2px var(--a5);align-items:start;padding:14px 0 12px;border-top:1px solid var(--lijn)}
+.do h3{margin:0;font-size:var(--l4)}.do b{justify-self:end;font-size:var(--l4);line-height:1.2;font-weight:800;color:var(--geel);font-variant-numeric:tabular-nums}.do p{grid-column:1;margin:0;font-size:var(--l2);line-height:1.4;color:var(--zacht)}.do button{grid-column:2;grid-row:2;justify-self:end;margin-top:4px;font-size:var(--l2)}
+.eggs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:0 28px;max-width:1240px;margin:0;padding:0;list-style:none}.eggs li{display:grid;align-content:start;padding:9px 0 7px;border-top:1px solid var(--lijn)}.eggs b{font-size:var(--l3);color:var(--zacht)}.eggs span{font-size:var(--l2);line-height:1.35;color:var(--zacht)}.eggs .ok b{color:var(--geel)}.eggs .ok span{color:#fff}
+
+/* instellingen: twee kolommen, elke regel naam links en bediening rechts */
+.stel-vak{columns:2 440px;column-gap:56px;max-width:1240px}.stel-vak>*{break-inside:avoid}.stel-vak h3{break-after:avoid;margin:0;padding:26px 0 8px;border-bottom:var(--lijndik) solid #fff}.stel-vak>h3:first-child{padding-top:0}
+#t-stel :is(.stel-vak>label,.beeld){position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,250px);align-items:center;gap:4px var(--a4);min-height:54px;padding:4px 0;border-bottom:1px solid var(--lijn)}#t-stel label[hidden]{display:none}
+#t-stel .stel-vak>.chk{grid-template-columns:minmax(0,1fr) auto;cursor:pointer}#t-stel .chk input{order:2}#t-stel output{position:absolute;left:calc(100% - 330px);font-weight:700;font-variant-numeric:tabular-nums}
+#styles,.knoprij{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}#styles button,.knoprij button{padding-inline:.7em;font-size:var(--l2)}.beeld{grid-template-columns:auto minmax(0,1fr)!important}
+#s-live{margin:10px 0;font-size:var(--l2);line-height:1.45;color:var(--zacht)}#t-stel .stel-vak>button,#s-voortgang button{margin:10px 6px 0 0;font-size:var(--l2)}#s-voortgang p{font-size:var(--l2);line-height:1.4;color:var(--zacht);margin:10px 0 2px}#s-reset{background:var(--fout)}#s-reset:hover{background:#d8463b}
+#s-code{padding:10px 0;border-bottom:1px solid var(--lijn)}#s-code label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:var(--a4)}#s-code{display:flex;align-items:center;gap:var(--a2)}#s-code label{flex:1}#s-code-in{width:100%;text-transform:uppercase}
+#desk-box{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:var(--a4);padding-top:14px;border-top:1px solid var(--lijn)}#desk-ver{margin:0;width:100%;font-size:var(--l1);color:var(--zacht)}
+#upd-box summary{display:flex;align-items:center;min-height:54px;cursor:pointer;text-decoration:underline;text-underline-offset:4px}#upd-ver{margin:0 0 8px;font-size:var(--l2);color:var(--zacht)}
+.upd-btns,.upd-url{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}.upd-btns button,.upd-url button{font-size:var(--l2)}.upd-url input{flex:1 1 210px;font-size:var(--l2)}#upd-lijst>*{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:var(--l2)}#upd-msg{margin:4px 0 0;min-height:1.2em;font-size:var(--l2);color:var(--geel)}
+
+/* besturing: toets en uitleg, in twee kolommen als het past */
+#keys{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:0 18px;align-items:stretch;max-width:1240px;margin:0}#keys :is(dt,dd){display:flex;align-items:center;gap:5px;margin:0;padding:8px 0;border-top:1px solid var(--lijn);font-size:var(--l3);line-height:1.3}#keys dt{white-space:nowrap}#keys dd:nth-of-type(odd){margin-right:22px}
+.eigen-toetsen{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,auto);gap:0 var(--a4);align-items:center;max-width:596px;margin:10px 0 14px}.eigen-toetsen>*{margin:5px 0}.eigen-toetsen button.wacht{background:var(--geel);color:var(--inkt)}
+#t-over h3+p{margin-top:0}
+
+/* ---- kleiner scherm: wegwijzers bovenaan op een regel, de gele knop blijft rechts staan */
+@media(max-width:1240px){#menu{grid-template-columns:232px minmax(0,1fr)}#menu nav button{padding-left:20px;font-size:18px}#menu nav #back{margin:auto 14px 0 16px;font-size:16px}.tab{padding:24px 26px 40px}#menu-modes{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}}
+@media(max-width:1000px){#keys{grid-template-columns:auto minmax(0,1fr)}}
+@media(max-width:900px),(max-height:560px){
+#menu{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.tab{grid-column:1;grid-row:2;padding:14px 16px 28px}.tab h2{font-size:var(--l5);margin-bottom:10px}
+#menu nav{flex-direction:row;align-items:center;gap:2px;padding:0 0 0 8px;overflow:auto hidden;scrollbar-width:none}#menu nav::-webkit-scrollbar{display:none}
+#menu nav button{width:auto;min-height:48px;padding:.2em 9px 0;font-size:15px}#menu nav button:not(#back)::before{display:none}#menu nav .on{clip-path:none}
+#menu nav #back{position:sticky;right:0;bottom:auto;min-height:48px;margin:0 0 0 auto;padding:.2em 28px 0 14px;font-size:16px;background:var(--nacht);outline-offset:-3px}#back span{display:none}
+#menu-modes{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}#menu-modes .spel b{min-height:36px;font-size:15px}.do{column-gap:32px;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))}.stel-vak{columns:2 340px;column-gap:32px}#t-stel :is(.stel-vak>label,.beeld){grid-template-columns:minmax(0,1fr) minmax(0,190px)}#t-stel select{font-size:14px;padding-right:2em}#t-stel output{left:calc(100% - 250px)}}
+@media(max-width:620px){#keys dt{flex-wrap:wrap;max-width:110px}.beeld{grid-template-columns:minmax(0,1fr)!important}#styles,.knoprij{justify-content:flex-start}}
+@media(max-width:600px){#t-stel output{position:static;margin-left:8px}}

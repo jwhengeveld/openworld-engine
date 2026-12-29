@@ -2,21 +2,33 @@
 // Bouwt de publieke site in dist/: de startpagina (/ en /en/), het spel (/spel/) en de zip (/download/nieuwegein.zip). Alleen Node 22 of nieuwer, geen pakketten.
 // node tools/site.mjs            bouwen (een paar seconden)
 // node tools/site.mjs --kijk 8300   bouwen en daarna dist bekijken op http://localhost:8300, met de koppen uit vercel.json
+// node tools/site.mjs --licht vercel   de lichte starter: de zware bestanden komen uit openbare bronnen (site/bronnen/vercel.json of pages.json, of een eigen bestand)
+//      [--uit <map>] waar het komt te staan (dist, of work/licht-<naam> bij --licht)   [--stad-map <map>] een stad uit een andere repository erbij
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { existsSync } from 'node:fs';
 import { mkdir, open, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
-import { dirname, extname, join, posix } from 'node:path';
+import { basename, dirname, extname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import zlib from 'node:zlib';
 import { nl, en } from '../site/teksten.mjs';
 import { icoon, pagina, weg } from '../site/pagina.mjs';
+import { klein } from './licht/klein.mjs';
+import { leesInstelling, maakLicht, maakSw, stadVanBuiten } from './licht.mjs';
 
 const WORTEL = join(dirname(fileURLToPath(import.meta.url)), '..'),
   SPEL = join(WORTEL, 'game'),
-  SITE = join(WORTEL, 'site'),
-  UIT = join(WORTEL, 'dist');
+  SITE = join(WORTEL, 'site');
+const optie = n => {
+  const i = process.argv.indexOf('--' + n);
+  return i > 0 ? process.argv[i + 1] || '' : null;
+};
+const LICHT = optie('licht'),
+  UIT = resolve(WORTEL, optie('uit') || (LICHT ? `work/licht-${basename(LICHT, '.json')}` : 'dist'));
+if (!UIT.startsWith(resolve(WORTEL, 'work') + '/') && UIT !== join(WORTEL, 'dist') && existsSync(UIT))
+  throw new Error(`${UIT} bestaat al; kies een nieuwe map`); // hij wordt eerst leeggemaakt
+if (LICHT === '') throw new Error('geef aan welke instelling: --licht vercel of --licht pages');
 const BASIS = process.env.SITE_ADRES || 'https://nieuwegein.jwh.app',
   t0 = performance.now();
 /** de stad waarmee het spel op de site begint; de teksten van de startpagina en de naam van de zip blijven die uit site/ */
@@ -140,50 +152,97 @@ async function bouw() {
   if (!js.some(t => t.includes('bouw/bibliotheek.js') || t.includes('./bibliotheek.js')))
     paden = paden.filter(p => !/^(data|tex)\/bibliotheek\//.test(p));
   if (!paden.includes('index.html')) throw new Error('game/index.html ontbreekt');
-  const spel = await samen(paden, async p => ({ pad: p, data: await readFile(join(SPEL, p)) }), 16),
-    totaal = spel.reduce((n, s) => n + s.data.length, 0);
+  const VERSIE = JSON.parse(await readFile(join(SPEL, 'engine/versie.json'), 'utf8')).versie,
+    I = LICHT && (await leesInstelling(LICHT, VERSIE));
+  const spel = await samen(paden, async p => ({ pad: p, data: await readFile(join(SPEL, p)) }), 16);
+  if (I && optie('stad-map')) {
+    const { stad: nieuw, bestanden } = await stadVanBuiten(resolve(optie('stad-map')), I, VERSIE, STEDEN),
+      index = spel.find(s => s.pad === 'steden/steden.json'),
+      j = JSON.parse(index.data);
+    j.steden.push({
+      id: nieuw.id,
+      naam: nieuw.naam,
+      regio: nieuw.regio,
+      bron: 'extern',
+      versie: nieuw.versie,
+      beschrijving: nieuw.beschrijving,
+    });
+    index.data = Buffer.from(JSON.stringify(j, null, 2));
+    spel.push(...bestanden);
+    STEDEN.push(nieuw.id);
+  }
+  const totaal = spel.reduce((n, s) => n + s.data.length, 0);
   const kern = spel.find(s => s.pad === 'engine/kern/laden.js')?.data.toString() || '',
     start = +(/\bprog\s*=\s*\{[^}]*\btotal:\s*([\d.]+(?:e\d+)?)/.exec(kern)?.[1] || 0) || totaal; // hoeveel het spel bij het starten laadt, staat in het spel zelf
   const OFFLINE = existsSync(join(SITE, 'sw.js')),
     kopregels = `<link rel="icon" href="../icoon.svg" type="image/svg+xml">\n<link rel="apple-touch-icon" href="../icoon-180.png">\n<meta name="theme-color" content="#0b3f9e">\n${OFFLINE ? '<link rel="manifest" href="manifest.webmanifest">\n' : ''}<link rel="canonical" href="${BASIS}/spel/">\n`;
   // op de site krijgt het beginscherm van het spel een link terug naar de startpagina; in de zip niet
-  const terug = `<a id="naar-start" href="../" style="position:fixed;z-index:5;top:max(14px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));display:none;align-items:center;min-height:44px;padding:0 16px;border-radius:6px;background:rgba(6,28,72,.86);color:#fff;font-weight:700;text-decoration:none">Over dit spel en de maker</a>\n<style>body.start #naar-start{display:flex!important}</style>\n`;
+  const terug =
+    I && !I.startpagina
+      ? ''
+      : `<a id="naar-start" href="../" style="position:fixed;z-index:5;top:max(14px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));display:none;align-items:center;min-height:44px;padding:0 16px;border-radius:6px;background:rgba(6,28,72,.86);color:#fff;font-weight:700;text-decoration:none">Over dit spel en de maker</a>\n<style>body.start #naar-start{display:flex!important}</style>\n`;
   // alle onderdelen van het spel meteen aankondigen: anders ontdekt de browser ze pas laag voor laag, met elke keer een ronde over het net
   const JS = new Map(spel.filter(s => s.pad.endsWith('.js')).map(s => [s.pad, s.data.toString()])),
     kaart = JSON.parse(
       /<script type="importmap">([\s\S]*?)<\/script>/.exec(spel.find(s => s.pad === 'index.html').data.toString())[1]
     ).imports,
-    delen = new Set();
-  const volg = p => {
-    if (delen.has(p) || !JS.has(p)) return;
-    delen.add(p);
-    for (const [, n] of JS.get(p).matchAll(
-      /(?:^|[\n;}\s])(?:import|export)\s*(?:[\w$*{][^'"()]*?from\s*)?['"]([^'"]+)['"]/g
-    )) {
-      if (n.startsWith('.')) volg(posix.join(posix.dirname(p), n));
+    delen = new Set(),
+    METEEN = /(?:^|[\n;}\s])(?:import|export)\s*(?:[\w$*{][^'"()]*?from\s*)?['"]([^'"]+)['"]/g,
+    LATER = /\b(?:import|URL)\(\s*['"]([^'"]+\.js)['"]/g; // import('...') en new Worker(new URL('...'))
+  const volg = (p, soorten = [METEEN], delen_ = delen) => {
+    if (delen_.has(p) || !JS.has(p)) return;
+    delen_.add(p);
+    for (const [, n] of soorten.flatMap(s => [...JS.get(p).matchAll(s)])) {
+      if (n.startsWith('.')) volg(posix.join(posix.dirname(p), n), soorten, delen_);
       else {
         const k = Object.keys(kaart)
           .filter(k => n === k || (k.endsWith('/') && n.startsWith(k)))
           .sort((a, b) => b.length - a.length)[0];
-        if (k) volg(posix.normalize(kaart[k] + n.slice(k.length)));
+        if (k) volg(posix.normalize(kaart[k] + n.slice(k.length)), soorten, delen_);
       }
     }
   };
   const stad = JSON.parse(await readFile(join(SPEL, 'steden', STAD, 'stad.json'), 'utf8'));
   for (const p of ['main.js', 'spel.js', `steden/${STAD}/${stad.code || 'stad.js'}`]) volg(p);
+  const licht = I && maakLicht(spel, I, VERSIE, STAD),
+    gegevens = licht
+      ? `<link rel="preload" as="fetch" crossorigin href="steden/${STAD}/stad.json">\n`
+      : `<link rel="preload" as="fetch" crossorigin href="steden/${STAD}/stad.json">\n<link rel="preload" as="fetch" crossorigin href="${stad.data || `steden/${STAD}/data/`}world.json">\n`;
   const vooraf =
+    (licht?.vooraf || '') +
     (STAD === 'nieuwegein' ? '' : `<meta name="stad" content="${STAD}">\n`) +
     `<meta name="steden" content="${STEDEN.join(',')}">\n` +
     [...delen].map(p => `<link rel="modulepreload" href="${p}">\n`).join('') +
-    `<link rel="preload" as="fetch" crossorigin href="steden/${STAD}/stad.json">\n<link rel="preload" as="fetch" crossorigin href="${stad.data || `steden/${STAD}/data/`}world.json">\n`;
+    gegevens;
   const metSite = h =>
     h.replace(/<\/head>/i, () => kopregels + vooraf + '</head>').replace(/(<body[^>]*>)/i, (_, b) => b + '\n' + terug);
-  await samen([...new Set(spel.map(s => posix.dirname(s.pad)))], d => mkdir(join(UIT, 'spel', d), { recursive: true }));
-  await samen(
-    spel,
-    s => writeFile(join(UIT, 'spel', s.pad), s.pad === 'index.html' ? metSite(s.data.toString()) : s.data),
-    16
+  // in de lichte starter gaat het commentaar uit de code: dat scheelt een kwart van wat een speler van de eigen host haalt
+  const online = (licht?.bestanden || spel).map(s =>
+    s.pad === 'index.html'
+      ? { pad: s.pad, data: Buffer.from(metSite(s.data.toString())) }
+      : licht && s.pad.endsWith('.js')
+        ? { pad: s.pad, data: Buffer.from(klein(s.data.toString(), s.pad)) }
+        : s
   );
+  await samen([...new Set(online.map(s => posix.dirname(s.pad)))], d =>
+    mkdir(join(UIT, 'spel', d), { recursive: true })
+  );
+  await samen(online, s => writeFile(join(UIT, 'spel', s.pad), s.data), 16);
+  if (licht) {
+    const code = new Set();
+    for (const p of ['main.js', 'spel.js', `steden/${STAD}/${stad.code || 'stad.js'}`, `steden/${STAD}/${stad.hal}`])
+      volg(p, [METEEN, LATER], code);
+    // een stad maken kan toch alleen met verbinding: die code hoeft niet mee, tenzij het spel haar bij het begin al invoert
+    for (const p of code) if (p.startsWith('engine/maak/') && !delen.has(p)) code.delete(p);
+    await zet('spel/sw.js', await maakSw(online, code, STAD));
+    if (!I.startpagina) await zet('.nojekyll', '');
+    console.log(
+      `starter: ${online.length} bestanden, ${mb(
+        online.reduce((n, s) => n + s.data.length, 0),
+        'nl'
+      )} op de eigen host; ${mb(licht.elders, 'nl')} ${I.reserve ? 'gaat langs' : 'komt uit'} de bronnen`
+    );
+  } else await zet('spel/sw.js', await readFile(join(WORTEL, 'tools/licht/sw-weg.js')));
 
   // ---- de zip: het spel zoals het is, met de startbestanden
   const pakket = await samen(await lijst(join(SITE, 'pakket')), async p => {
@@ -195,6 +254,11 @@ async function bouw() {
       modus: /\.(command|sh|pl)$/.test(p) ? 0o755 : 0o644,
     };
   });
+  if (I && !I.startpagina)
+    await zet(
+      'index.html',
+      `<!DOCTYPE html>\n<html lang="nl"><meta charset="utf-8"><title>Openworld Engine</title><meta http-equiv="refresh" content="0;url=spel/"><a href="spel/">Naar het spel</a></html>\n`
+    );
   const zipMaat = await zip(
     join(UIT, 'download/nieuwegein.zip'),
     [
@@ -212,6 +276,10 @@ async function bouw() {
     ],
     new Date()
   );
+
+  if (I && !I.startpagina) return console.log(`${UIT} klaar; zip ${mb(zipMaat, 'nl')}`);
+  if (I?.zip) await rm(join(UIT, 'download'), { recursive: true }); // zip van elders: alleen de grootte was nodig
+  const metZip = h => (I?.zip ? h.replaceAll('/download/nieuwegein.zip', I.zip) : h);
 
   // ---- onderdelen van de pagina, met een kenmerk in de naam zodat de browser ze lang mag bewaren
   const vast = new Map(),
@@ -248,8 +316,8 @@ async function bouw() {
     jaar: new Date().getFullYear(),
     groot: { start: mb(start, t.taal), spel: mb(totaal, t.taal), zip: mb(zipMaat, t.taal) },
   });
-  await zet('index.html', pagina(nl, x(nl)));
-  await zet('en/index.html', pagina(en, x(en)));
+  await zet('index.html', metZip(pagina(nl, x(nl))));
+  await zet('en/index.html', metZip(pagina(en, x(en))));
   await zet('404.html', weg(nl, x(nl)));
   await zet('icoon.svg', icoon());
   for (const p of await lijst(join(SITE, 'icoon'))) await zet(p, await readFile(join(SITE, 'icoon', p)));

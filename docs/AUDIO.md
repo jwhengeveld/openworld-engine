@@ -17,3 +17,18 @@
 **Opnieuw maken.** `KENNEY="/pad/naar/Kenney/Audio" python3 tools/klank/effecten.py` en `python3 tools/klank/muziek.py`.
 
 **Een geluid erbij.** Voeg in `effecten.py` een `leg('naam', …)` toe, maak het bestand opnieuw en roep `speel('naam', sterkte)` aan. Leg dezelfde naam meerdere keren vast voor afwisseling. Geef lussen (motor, nitro) altijd een sterkte 0 als ze stoppen.
+
+## De plek klinkt mee
+
+Alles wat in de stad klinkt krijgt vanzelf de echo en galm van de plek waar de speler staat: droog in het open veld, kort en strak in een straat of steeg, lang onder een viaduct of in een garage, zacht in een winkel of huis.
+
+- **Meten** (`engine/geluid/omgevingsklank.js`): hooguit vier keer per seconde 24 stralen van 60 m met `rayWalls`, twee per beeld. Op een telefoon 8 stralen van 40 m. Wie stilstaat wordt eens per twee seconden gemeten.
+- **Rekenen** (`engine/geluid/ruimte.js`): vier echo's (noord, oost, zuid, west) en een voor het dak, met vertraging = 2 x afstand / 343. De galm is een mengsel van drie bakken: kort (straat), lang (onder een dak) en kamer. De som van alle sterktes heeft een vaste bovengrens. Op een telefoon is er één korte galmbak; vanaf `G.zuinig` 2 blijft daar alleen de echo over.
+- **Rustig**: sterktes glijden; een echo die ver moet verspringen wordt eerst stil.
+- **Binnen** (`inside.on`): de straat gaat door een filter, dus dof en zachter, en de galm wordt die van een kamer.
+
+**De bussen.** `wereld`: alles in de stad, met echo en galm. `fx`: geluid dat blijft doorklinken op straat, gaat langs de muur naar `wereld`. `lucht`: regen, wind en stadsruis, wel door de muur, zonder echo. `dak`: wat al binnen is (de hal). `out`: muziek, radio en bediening, altijd droog.
+
+**Een nieuw geluid** hoeft niets te doen: `speel()`, `tone()` en `burst()` gaan vanzelf naar `wereld`. Is het een seintje van het spel zelf, zet de naam dan in `SEIN` (`klank.js`) of in de lijst onderaan `effecten.js`. Los geluid van buiten speel je met `opStraat(() => ...)`, dan klinkt het binnen dof.
+
+**Uitzetten of uitlezen.** `omgeving.aan = false` (`omgevingsklank.js`) zet alles droog en stopt het meten; `omgeving.ruimte` en `omgeving.klank` tonen wat er gemeten en ingesteld is.

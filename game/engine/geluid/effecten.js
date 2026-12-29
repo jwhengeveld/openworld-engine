@@ -2,8 +2,8 @@
 import { G, lerp, clamp } from '../kern/core.js';
 import { speel } from './klank.js';
 import { railBel } from '../ov/railklank.js';
-import { ac, out, nb, sqG } from './installatie.js';
-import { doel, zaal, inHal } from './binnenklank.js';
+import { ac, wereld, nb, sqG } from './installatie.js';
+import { doel, zaal, inHal, zonderKlank } from './binnenklank.js';
 import { GRAS } from './audio.js';
 
 let lastOptrekT = 0;
@@ -19,7 +19,7 @@ export const tone = (f, t, v, type = 'sine', f2 = f, dl = 0) => {
   g.gain.setValueAtTime(0, n);
   g.gain.linearRampToValueAtTime(v, n + 0.006);
   g.gain.exponentialRampToValueAtTime(0.0001, n + t);
-  o.connect(g).connect(doel || out);
+  o.connect(g).connect(doel || wereld);
   o.start(n);
   o.stop(n + t + 0.05);
 };
@@ -38,7 +38,7 @@ export const burst = (f, t, v, type = 'bandpass', q = 1, dl = 0) => {
   g.gain.exponentialRampToValueAtTime(0.0001, n + t);
   s.connect(fl)
     .connect(g)
-    .connect(doel || out);
+    .connect(doel || wereld);
   s.start(n, Math.random());
   s.stop(n + t + 0.05);
 };
@@ -255,7 +255,7 @@ const adem = (
     o.start(n);
     o.stop(n + t + 0.06);
   }
-  fl.connect(g).connect(doel || out);
+  fl.connect(g).connect(doel || wereld);
   tr.start(n);
   tr.stop(n + t + 0.06);
 };
@@ -587,7 +587,9 @@ Object.assign(sfx, {
     g.gain.linearRampToValueAtTime(v, n + T * 0.25);
     g.gain.setValueAtTime(v, n + T * 0.55);
     g.gain.exponentialRampToValueAtTime(0.0001, n + T);
-    lp.connect(pn).connect(g).connect(out);
+    lp.connect(pn)
+      .connect(g)
+      .connect(doel || wereld);
     const F = [
       [520, 5, 1],
       [980 + Math.random() * 350, 7, 0.55],
@@ -876,3 +878,11 @@ for (const k in OPNAME)
     speel(n === 1 ? 'grendel' : 'klik', 0.3);
   };
 }
+// ---------- seintjes van het spel zelf horen niet bij de plek waar je staat
+for (const k of 'ok bad tick knop menu win klaar record verloren klaroen golf rust countdown checkpoint munt gekregen kartlading tik'.split(
+  ' '
+))
+  if (sfx[k]) {
+    const oud = sfx[k];
+    sfx[k] = (...a) => zonderKlank(() => oud.call(sfx, ...a));
+  }

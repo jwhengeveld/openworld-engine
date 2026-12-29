@@ -10,6 +10,7 @@ export const SOORTEN = {
   ongeval: { prio: 1, tempo: 12, extra: 18, titel: 'Aanrijding' },
   diefstal: { prio: 2, tempo: 10, extra: 25, titel: 'Winkeldiefstal' },
   zoek: { prio: 2, tempo: 10, extra: 25, titel: 'Vermist' },
+  huis: { prio: 2, tempo: 10, extra: 45, titel: 'Verdachte in een woning' },
   controle: { prio: 3, tempo: 8, extra: 35, titel: 'Verkeerscontrole' },
 };
 export const PRIO = ['', 'Spoed', 'Vlot', 'Rustig'];
@@ -22,6 +23,7 @@ const WENS = {
   ongeval: ['kruising'],
   diefstal: ['winkel', 'bekend'],
   zoek: ['park', 'water', 'bekend'],
+  huis: ['weg', 'kruising'],
   controle: ['kruising', 'weg'],
 };
 

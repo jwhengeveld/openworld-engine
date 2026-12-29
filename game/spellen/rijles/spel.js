@@ -6,6 +6,8 @@ import {
   bouwRijles,
   startRijles,
   stopRijles,
+  bewaarRijles,
+  hervatRijles,
   stapRijles,
   standRijles,
   keuzesRijles,
@@ -44,8 +46,10 @@ export default {
     G.hour = 10.5;
     setWeather('helder', true);
     setSeason('zomer', true);
-    startRijles(w?.les);
+    startRijles(w?.les, w?.verder);
   },
+  bewaar: bewaarRijles,
+  hervat: hervatRijles,
   stop: stopRijles,
   stap: stapRijles,
   actieE: () => true /* uitstappen kan niet midden in de les */,

@@ -25,7 +25,7 @@ const TE_KLEIN =
 export default {
   kanNiet: () => (telefoon() ? TE_KLEIN : ''),
   reizen: 'Bij tikkertje rijd je er zelf heen.', // op de kaart niet meteen ergens heen
-  regels: { autoVast: true, hud: 'race' },
+  regels: { autoVast: true, hud: 'race', spul: false },
   tekening: 'M3 5h18v14H3zM12 5v14M7 12h1M16 12h1',
   id: 'split',
   css: true,

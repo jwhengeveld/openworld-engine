@@ -1,0 +1,23 @@
+// Kleine plaquettes op een stenen paaltje langs paden en pleinen. Verzonnen wetenswaardigheden, dus nooit een echt jaartal van een echt gebouw of een echte naam. Hooguit 130 tekens.
+export const PLAQUETTE = [
+  'Op deze plek gebeurde niets. Wij vonden dat het ook eens gezegd moest worden.',
+  'Hier stond ooit een ander paaltje.',
+  'Dit is precies het midden van iets. Waarvan, wordt nog gemeten.',
+  'Hier schuilden twee onbekenden voor dezelfde bui. Ze sturen elkaar nog kaartjes.',
+  'Deze steen is onthuld door de plaatsvervangend loco-assistent. Het regende.',
+  'Van hieruit kon je vroeger de overkant zien. Nu ook.',
+  'Kunstwerk zonder titel. Zonder kunstwerk ook, het is nog niet klaar.',
+  'Hier werd het laatste rolletje drop eerlijk gedeeld.',
+  'Op deze tegel stond een burgemeester te twijfelen over een lintje.',
+  'Deze plaquette is de kleinste van de straat. De andere is weg.',
+  'Hier keerde een postkoets om, omdat het paard iets vergeten was.',
+  'Ter herinnering. Waaraan stond op de achterkant.',
+  'Laagste punt van deze stoep. Klimmers kunnen hier uitrusten.',
+  'Hier begon een lange wandeling, die twee straten verder eindigde bij een ijsje.',
+  'De eerste kuil van deze weg is in 1 dag gedicht. De tweede is er nog.',
+  'Beschermd uitzicht. Graag niet voor gaan staan.',
+  'Aan de boom die hier had moeten komen.',
+  'Hier zijn de steentjes in de linkerhoek met de hand gelegd. Rechts was het vrijdagmiddag.',
+  'Officieel stiltemonument. Bij de opening speelde de fanfare.',
+  'Hier verloor een kind een ballon en leerde de hele straat wat hoog is.',
+];

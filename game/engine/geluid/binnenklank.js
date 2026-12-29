@@ -1,16 +1,28 @@
 // Hoe het binnen klinkt: galm van de ruimte en een muziekje in de winkel.
 import { lerp, G, clamp } from '../kern/core.js';
-import { ac, fx, loop } from './installatie.js';
+import { ac, dak, fx, loop, out } from './installatie.js';
+import { inside } from '../wereld/shops.js';
 import { tone, burst, sfx } from './effecten.js';
 
 export let doel, zaal, pratG, rolG, dakG, liftG;
 /** geluid dat door de hal galmt */
 export const inHal = f => {
   if (!zaal) return;
-  doel = zaal;
-  f();
-  doel = null;
+  naarBus(inside.on ? doel : zaal, f); /* in een winkel of huis galmt de kamer zelf, zie omgevingsklank.js */
 };
+const naarBus = (bus, f) => {
+  const oud = doel;
+  doel = bus;
+  try {
+    f();
+  } finally {
+    doel = oud;
+  }
+};
+/** geluid van de bediening: zonder echo en galm */
+export const zonderKlank = f => naarBus(out, f);
+/** los geluid van buiten: gaat met de straat mee, dus dof als je binnen bent */
+export const opStraat = f => naarBus(fx, f);
 /** de klank van de overdekte gangen: galm, geroezemoes, roltrap, regen op glas */
 export function binnenklank() {
   zaal = ac.createGain();
@@ -31,11 +43,11 @@ export function binnenklank() {
     dr = ac.createGain();
   na.gain.value = 0.55;
   dr.gain.value = 0.7;
-  zaal.connect(k).connect(na).connect(fx);
-  zaal.connect(dr).connect(fx);
+  zaal.connect(k).connect(na).connect(dak);
+  zaal.connect(dr).connect(dak);
   [rolG] = loop('lowpass', 150, 1.2, zaal);
-  [dakG] = loop('lowpass', 640, 0.5);
-  [liftG] = loop('lowpass', 105, 3);
+  [dakG] = loop('lowpass', 640, 0.5, dak);
+  [liftG] = loop('lowpass', 105, 3, dak);
   try {
     // geroezemoes: een stuk of twintig stemmen die net niet te verstaan zijn
     const D = 11,

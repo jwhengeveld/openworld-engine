@@ -1,5 +1,6 @@
 // Tuinen: voortuin, achtertuin en hekken bij de woningen.
 import { h11 } from '../gevel.js';
+import { losseDeur } from '../gevelbouw.js';
 import { HEKWEG, inGat } from '../../kern/stad.js';
 import { DIK } from '../tegel.js';
 import { opPerron } from './spoor.js';
@@ -58,7 +59,8 @@ export function voortuinen(t) {
     const id = Math.round(x0 * 4) + ',' + Math.round(z0 * 4) + ',' + Math.round(W * 4);
     if (gehad.has(id)) continue;
     gehad.add(id);
-    const nH = W > 8.2 ? Math.max(1, Math.floor(W / 5.4 + 0.35)) : 1,
+    const los = fl & 128 ? losseDeur(W, s, (fl >> 8) & 15) : null,
+      nH = los ? 1 : W > 8.2 ? Math.max(1, Math.floor(W / 5.4 + 0.35)) : 1,
       hw = W / nH,
       hs = h11(sd * 2.31 + 0.7),
       P = (u, d) => [x0 + tx * u + nx * d, z0 + tz * u + nz * d],
@@ -79,7 +81,7 @@ export function voortuinen(t) {
     for (let hi = 0; hi < nH; hi++) {
       const b0 = hi * hw,
         doorL = (hi + (hs >= 0.5 ? 1 : 0)) % 2 === 0,
-        dx = b0 + (doorL ? 0.48 : hw - 1.5),
+        dx = los ? los.c - 0.51 : b0 + (doorL ? 0.48 : hw - 1.5),
         q = sd * 3.7 + hi * 13.1 + bk,
         r = h11(q),
         e = Math.min(diep(b0 + hw * 0.22), diep(b0 + hw * 0.5), diep(b0 + hw * 0.78));

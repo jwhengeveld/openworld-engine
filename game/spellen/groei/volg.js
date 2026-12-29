@@ -5,6 +5,7 @@ import { haak } from '../../engine/kern/haken.js';
 import { G, ground } from '../../engine/kern/core.js';
 import { on } from '../../engine/kern/input.js';
 import { pl } from '../../engine/speler/player.js';
+import { inside } from '../../engine/wereld/binnen.js';
 import { S as sv } from '../../engine/kern/voortgang.js';
 import { ui } from '../../engine/kern/melding.js';
 import { W, season } from '../../engine/beeld/sky.js';
@@ -314,7 +315,8 @@ function beweeg(dt, m) {
       if (G.hour < 5) tel('nacht_m', d);
       if (regen) tel(season.wit ? 'sneeuw_m' : 'regen_m', d);
     }
-    if (pl.y > 20) zet('hoog', Math.floor(pl.y));
+    // binnenruimtes staan hoog boven de stad: dat telt niet als klimmen
+    if (pl.y > 20 && !inside.on) zet('hoog', Math.floor(pl.y));
   } else if (pl.mode === 'bike') tel('fiets_m', d);
   else if (pl.mode === 'car') {
     tel('auto_m', d);
@@ -363,6 +365,8 @@ export function startVolg() {
   haak('uitslag', uitslag);
   haak('uitslagOv', uitslagOv);
   // opdrachten en gesprekjes van anderen: { soort, id, punten, stad }
+  // een vriend verslagen op zijn eigen rit (alleen bij een geldige winst, zie race/uitdaging.js)
+  addEventListener('ng-uitdaging', () => tel('uitdaging_win'));
   addEventListener('ng-gedaan', e => {
     const { soort = '', punten } = e.detail || {},
       praat = /praat|gesprek|babbel|dialoog/i.test(soort);

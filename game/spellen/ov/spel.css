@@ -8,8 +8,8 @@ body.touch[data-mode=ov]:has(#keuze:not([hidden])) #t-pad{display:none}
 /* de knop onder de melding, niet erdoorheen */
 @media(min-height:521px){body.rijdt.binnen #prompt{top:31%}body.touch.binnen[data-mode=ov] #prompt{top:38%}}
 /* de vraag om door te rijden naar de stad ernaast: een kaartje zoals de rituitslag */
-#ov-grens{position:absolute;z-index:23;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,calc(100vw - 32px));box-sizing:border-box;padding:18px 20px 20px;background:#fffef8;color:#14202b;text-shadow:none;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.35);text-align:center;pointer-events:auto}
+#ov-grens{position:absolute;z-index:23;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,calc(100vw - 32px));box-sizing:border-box;padding:18px 20px 20px;background:var(--papier);color:#14202b;text-shadow:none;border-radius:var(--rond);box-shadow:0 8px 30px rgba(0,0,0,.35);text-align:center;pointer-events:auto}
 #ov-grens h3{margin:0 0 6px;font-size:24px}#ov-grens p{margin:0 0 16px;font-size:16px}
-#ov-grens button{display:block;width:100%;min-height:48px;margin-top:8px;font:inherit;font-weight:700;font-size:17px;border-radius:4px;border:2px solid #14202b;background:transparent;color:#14202b;cursor:pointer}
-#ov-grens button.start{background:#14202b;color:#fffef8}
+#ov-grens button{display:block;width:100%;min-height:48px;margin-top:8px;background:#e3e7ee;color:#14202b}
+#ov-grens button.start{background:var(--blue);color:#fff}
 body:has(#ov-grens) #prompt{display:none!important}

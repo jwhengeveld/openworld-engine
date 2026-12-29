@@ -4,7 +4,7 @@
 #praat small{color:#fff;font-size:14px;font-weight:600;text-shadow:0 1px 3px #000}
 #praat p{margin:0;background:#fff;color:#16222c;font-size:16px;font-weight:600;line-height:1.3;padding:.55em .9em;border-radius:10px;text-align:center}
 #praat div{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
-#praat button{min-height:46px;padding:8px 18px;border:2px solid #fff;border-radius:8px;background:rgba(13,18,22,.86);color:#fff;font:600 16px/1.2 var(--letter,Overpass,Arial,sans-serif);cursor:pointer;touch-action:manipulation}
+#praat button{min-height:46px;padding:8px 18px 5px;border:2px solid #fff;border-radius:var(--rond);background:var(--plaat);color:#fff;font:600 16px/1.2 var(--letter,Overpass,Arial,sans-serif);cursor:pointer;touch-action:manipulation}
 #praat button:hover,#praat button:focus-visible{background:#fff;color:#16222c}
 #praat button kbd{margin-right:9px;padding:0;background:none;box-shadow:none;border:0;font:700 12px var(--letter,Overpass,Arial,sans-serif);opacity:.65;color:inherit}
 .touch #praat kbd{display:none}

@@ -164,17 +164,23 @@ export function camera(dt, cam) {
     py = ty - snp * D;
   let f = 1;
   if (inside.on) {
+    const van = toL(pl.x, pl.z);
     for (let t = 1; t > 0.1; t -= 0.05) {
       const [a, b] = toL(lerp(pl.x, px, t), lerp(pl.z, pz, t)),
         yy = lerp(ty, py, t) - pl.y;
       f = t;
+      if (inside.zicht) {
+        if (yy > 0.3 && inside.zicht(a, b, yy, van)) break;
+        f = 0; // geen plek achter de speler: kijk dan door zijn ogen
+        continue;
+      }
       if (Math.abs(a) < inside.W / 2 - 0.25 && b > 0.25 && b < inside.D - 0.25 && yy < 2.95 && yy > 0.3) break;
     }
   } else {
     f = rayWalls(pl.x, ty, pl.z, px, py, pz);
     if (pb) f = onderPlafond(ty, px, py, pz, f);
   }
-  f = Math.max(0.12, f * 0.92 - 0.02 + (f >= 1 ? 0.1 : 0));
+  f = Math.max(inside.zicht ? 0 : 0.12, f * 0.92 - 0.02 + (f >= 1 ? 0.1 : 0));
   f = Math.min(1, f);
   camD = f < camD ? f : lerp(camD, f, 1 - Math.exp(-dt * 4));
   if (!camInit) camD = f;

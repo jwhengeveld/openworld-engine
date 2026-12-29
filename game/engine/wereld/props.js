@@ -5,6 +5,8 @@ import { G, U, patch, Hash, hash2, cls, ground, plekken, elk, bordNr, addSeg, Ve
 import { GB, Scatter, propMat, bikeGeo } from '../bouw/geo.js';
 import { opTegel, afTegel, opGat } from './world.js';
 export const poles = new Hash(10);
+/** de speelrekken: wat er staat, zodat een spel er een kan overnemen */
+export const speel = { sc: null };
 /** zet straatmeubilair, lantaarns, hekken, naamborden en spoor in de stad */
 export async function buildProps(scene, W) {
   opGat.push((x0, x1, z0, z1) => {
@@ -245,7 +247,7 @@ export async function buildProps(scene, W) {
         poles.add({ x, z, y, r: 1.1 });
       }
     });
-    new Scatter(scene, b.build(), L, { R: 160, cap: 60 });
+    speel.sc = new Scatter(scene, b.build(), L, { R: 160, cap: 60 });
   }
   b = new GB().col([0.18, 0.3, 0.28]).mat(0.35, 0.8);
   b.at(0, 0.4, 0).box(0.9, 0.8, 0.9);

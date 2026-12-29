@@ -1,7 +1,7 @@
 /* het bordje boven de volgende ring, en de pijl aan de rand als je hem niet ziet */
 #vl-doel{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}
 #vl-doel[hidden]{display:none}
-#vl-doel b{position:absolute;left:0;bottom:0;transform:translateX(-50%);white-space:nowrap;padding:.3em .6em .15em;border-radius:4px;background:#0b3f9e;color:#fff;font:700 17px/1.2 Overpass,Arial,sans-serif;font-variant-numeric:tabular-nums}
+#vl-doel b{position:absolute;left:0;bottom:0;transform:translateX(-50%);white-space:nowrap;padding:.3em .6em .15em;border-radius:4px;background:var(--blue);color:#fff;font:700 17px/1.2 Overpass,Arial,sans-serif;font-variant-numeric:tabular-nums}
 #vl-doel i{display:none;position:absolute;left:-15px;top:6px;width:30px;height:30px;background:#ff7a1a;clip-path:polygon(100% 50%,10% 0,32% 50%,10% 100%)}
 #vl-doel.rand i{display:block}
 /* in de cockpit staan snelheid, hoogte en gas op het instrumentenbord zelf */
@@ -10,7 +10,7 @@ body.vl-cockpit :is(#speed,#vlucht .hoog,#vlucht .gas){display:none}
 body.touch[data-mode=vliegen] #vlucht .hoog{right:calc(50% + 104px);bottom:30px;transform:none}
 body.touch[data-mode=vliegen] #vlucht .gas{right:auto;left:calc(50% + 104px)}
 /* liggende telefoon: daar staat de meter krap tegen de knoppen, dus er los boven */
-@media(max-height:520px){body.touch[data-mode=vliegen] #vlucht .gas{left:auto;right:28px;bottom:168px;height:94px}}
+@media(max-height:520px){body.touch[data-mode=vliegen] #vlucht .gas{left:auto;right:28px;bottom:168px;height:74px}}
 body.touch[data-mode=vliegen] :is(#t-act,#t-horn){display:none}
 /* het wijkbord onder het kompas in plaats van eroverheen */
 body[data-mode=vliegen] #wijk{top:84px}body[data-mode=vliegen] #wijk:not(.on){transform:translate(-50%,-260%)}

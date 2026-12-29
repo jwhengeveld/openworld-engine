@@ -5,6 +5,8 @@
 //   node tools/compileer.mjs doctor
 //   node tools/compileer.mjs test [stad] [--gl] [--tablet] [--alle] [--beeld <map>] [--json]   (statische controles en de rooktest)
 //   node tools/compileer.mjs pack <stad>
+//   node tools/compileer.mjs uitgeven <stad> <map> [--zonder-code]   (de stad als losse map voor een eigen repository, zie docs/STADSPAKKET.md)
+//   node tools/compileer.mjs nakijken <map>   (klopt een stadspakket: lijst, paden, controlegetallen)
 //   node tools/compileer.mjs browser [--stad <id>]
 //   node tools/compileer.mjs mac
 //   node tools/compileer.mjs win
@@ -14,6 +16,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { geefUit } from './uitgeven.mjs';
+import { inhoudFout, kijkLijst, schoneStad } from '../game/engine/kern/bron/nakijken.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -104,6 +108,36 @@ function cmdPack(stadId) {
   } else {
     console.log(`[pack] Switch-export overgeslagen voor ${id} (geen net.bin/basis.bin in ${dataDir}).`);
   }
+}
+
+function cmdUitgeven(id, naar, vlaggen) {
+  const u = geefUit({ id, naar, wortel: ROOT, code: !vlaggen.includes('--zonder-code') });
+  console.log(
+    `Uitgegeven: ${u.uit} (${u.aantal} bestanden, ${(u.totaal / 1e6).toFixed(1)} MB, code: ${u.code.length || 'geen'})`
+  );
+}
+
+/** kijkt een stadspakket op schijf na zoals het spel dat doet met een stad van een ander */
+async function cmdNakijken(map) {
+  if (!map) throw new Error('Geef de map van het pakket op: node tools/compileer.mjs nakijken <map>');
+  const engine = readJson(path.join(GAME_DIR, 'engine', 'versie.json')).versie,
+    k = kijkLijst(readJson(path.join(map, 'pack.json')), { engine }),
+    fouten = [...k.fouten];
+  if (!fouten.length)
+    for (const b of k.bestanden) {
+      const p = path.join(map, b.pad),
+        f = fs.existsSync(p) ? await inhoudFout(b, new Uint8Array(fs.readFileSync(p))) : `${b.pad} ontbreekt`;
+      if (f) fouten.push(f);
+    }
+  if (!fouten.length) fouten.push(...schoneStad(readJson(path.join(map, 'stad.json')), k.stad.id).fouten);
+  for (const t of k.let) console.log(`  let op: ${t}`);
+  for (const f of fouten) console.error(`  [FOUT] ${f}`);
+  console.log(
+    fouten.length
+      ? `${fouten.length} fout(en)`
+      : `Goed: ${k.stad.naam} v${k.stad.versie}, ${k.bestanden.length} bestanden`
+  );
+  process.exitCode = fouten.length ? 1 : 0;
 }
 
 function cmdBrowser(stadId) {
@@ -280,6 +314,8 @@ try {
   else if (cmd === 'doctor') cmdDoctor();
   else if (cmd === 'test') cmdTest(args.slice(1));
   else if (cmd === 'pack') cmdPack(args[1] || stadFlag);
+  else if (cmd === 'uitgeven') cmdUitgeven(args[1], args[2], args.slice(3));
+  else if (cmd === 'nakijken') await cmdNakijken(args[1]);
   else if (cmd === 'browser') cmdBrowser(stadFlag);
   else if (cmd === 'mac' || cmd === 'win') cmdDesktop(cmd);
   else if (cmd === 'android') cmdAndroid();
@@ -287,7 +323,7 @@ try {
   else {
     console.error(`Onbekend commando: ${cmd}`);
     console.error(
-      'Gebruik: status | doctor | test [stad] | pack <stad> | browser [--stad <id>] | mac | win | android | switch [--stad <id>]'
+      'Gebruik: status | doctor | test [stad] | pack <stad> | uitgeven <stad> <map> | nakijken <map> | browser [--stad <id>] | mac | win | android | switch [--stad <id>]'
     );
     process.exit(1);
   }

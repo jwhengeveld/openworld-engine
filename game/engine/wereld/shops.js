@@ -5,6 +5,7 @@ import { GB } from '../bouw/geo.js';
 import { opTegel, afTegel } from './world.js';
 import { inSpiegel, inVloer } from '../beeld/spiegel.js';
 import { buildInside } from './binnen.js';
+import { meldWoningen } from './woning/woning.js';
 import { nabij, stoep } from './stoep.js';
 import { WK, laadLogos, logoVel, heeftLogo, Letters } from '../bouw/logo.js';
 import { lin, LAK, BAK, SPUL, Bak } from './pui/bak.js';
@@ -288,6 +289,7 @@ export async function buildShops(sc, uni) {
     }
   });
   buildInside(scene, uni);
+  meldWoningen();
   G.shops = shops;
 }
 /** muur langs een pui; met open = true blijft de deuropening vrij (als de zaak erachter echt is ingericht) */

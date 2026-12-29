@@ -12,7 +12,7 @@ import { addMoney } from '../../engine/kern/voortgang.js';
 import { ui } from '../../engine/kern/melding.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { toonUitslag, sluitUitslag } from '../uitslag.js';
-import { laadBorden, zoekRoute, volg, op, stadNaam } from './route.js';
+import { laadBorden, zoekRoute, herRoute, volg, op, stadNaam } from './route.js';
 import { LESSEN, FOUT, KOPPEN, PRAAT, zegFout, zegGoed } from './teksten.js';
 import {
   bouwBeeld,
@@ -90,7 +90,7 @@ haak('stap', () => {
 export function bouwRijles(scene) {
   bouwBeeld(scene);
 }
-export function startRijles(les) {
+export function startRijles(les, verder) {
   S.aan = true;
   S.fase = 'kies';
   S.les = null;
@@ -102,7 +102,7 @@ export function startRijles(les) {
   toon(true);
   laadBorden();
   if (les) startLes(les);
-  else kies();
+  else if (!verder) kies();
 }
 export function stopRijles() {
   if (!S.aan) return;
@@ -179,9 +179,10 @@ export function bekijkRijbewijs(terug) {
     });
   return !!p;
 }
-export async function startLes(id) {
+/** `her`: een bewaarde les (bewaarRijles), dan op dezelfde route vanaf dezelfde plek. Geeft false als dat niet meer kan */
+export async function startLes(id, her) {
   const les = LESSEN.find(l => l.id === id);
-  if (!les || !S.aan) return;
+  if (!les || !S.aan) return false;
   const mijn = ++beurt;
   sluitMenu();
   sluitUitslag();
@@ -191,14 +192,15 @@ export async function startLes(id) {
   input.enabled = true;
   await laadBorden();
   if (mijn !== beurt) return;
-  const R = zoekRoute(les.m, les.wens);
+  const R = her ? herRoute(her.route, les.m) : zoekRoute(les.m, les.wens);
+  if (her && !(R && her.s < R.lengte)) return false;
   if (!R) {
     ui.toast('Hier vind ik geen geschikte weg voor deze les');
     return kies();
   }
   if (pl.mode !== 'walk') leave(true);
   if (S.c) cars.del(S.c);
-  const p = op(R, 5),
+  const p = op(R, her ? Math.max(5, her.s) : 5),
     h = Math.atan2(-p.dz, p.dx);
   place(p.lx, p.lz, h);
   for (let i = moving.length - 1; i >= 0; i--)
@@ -256,10 +258,45 @@ export async function startLes(id) {
   if (id === 'park')
     S.vakken = [maakVak(R, Math.min(65, R.lengte * 0.35), false), maakVak(R, Math.min(140, R.lengte * 0.75), true)];
   if (id === 'examen') S.vakken = [maakVak(R, R.lengte - 14, false)];
+  if (her) haalTerug(her);
   S.vak = S.vakken[0] || null;
   if (S.vak) zetVak(S.vak);
   maakBalk(knipper);
 }
+/** wat er al gebeurd was in een bewaarde les; wat achter je ligt telt niet nog eens */
+function haalTerug(o) {
+  const heel = (v, max) => Math.max(0, Math.min(max, Math.round(+v) || 0)),
+    fouten = Array.isArray(o.fouten) ? o.fouten.filter(k => Object.hasOwn(FOUT, k)).slice(0, 200) : [];
+  Object.assign(S, {
+    s: S.p.s,
+    punten: Math.max(0, 100 - fouten.reduce((a, k) => a + FOUT[k].min, 0)),
+    fouten,
+    erg: fouten.filter(k => FOUT[k].erg).length,
+    goed: Object.fromEntries(Object.keys(KOPPEN).flatMap(k => (o.goed?.[k] > 0 ? [[k, heel(o.goed[k], 999)]] : []))),
+    zeg: 'Waar waren we gebleven? Hier. Rijd maar weer rustig weg.',
+    zegT: 7,
+  });
+  const af = S.s + 2.5;
+  for (const k of S.R.kruis) if (Math.min(k.lijn ?? k.s, k.s) < af) k.klaar = 1;
+  for (const k of [...S.R.lichten, ...S.R.zebras]) if (k.s < af) k.klaar = 1;
+  S.strepen = S.strepen.filter(q => q.s > af);
+  S.vakken = S.vakken.slice(S.vakken.length - Math.max(0, Math.min(S.vakken.length, o.vakken | 0)));
+}
+/** de les van dit moment, om later verder te gaan; null tussen twee lessen, undefined als het even niet kan */
+export function bewaarRijles() {
+  if (!S.aan) return null;
+  if (S.fase !== 'rit') return S.fase === 'laden' ? undefined : null;
+  if (S.klaar) return undefined;
+  return {
+    les: S.les.id,
+    route: S.R.L.map(([e, d]) => [e.i, d]),
+    s: Math.round(S.s * 10) / 10,
+    fouten: S.fouten,
+    goed: S.goed,
+    vakken: S.vakken.length,
+  };
+}
+export const hervatRijles = o => (Number.isFinite(o.s) && o.s >= 0 ? startLes(o.les, o) : false);
 /** een parkeervak rechts langs de weg */
 /** hoe ver uit het midden een vak kan liggen: de echte stoeprand telt, niet alleen de wegbreedte */
 function vakOpzij(p) {

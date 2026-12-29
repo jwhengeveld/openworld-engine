@@ -11,6 +11,35 @@ const HALTES = [
   [STAD.ov ? 'Trams, auto’s en mensen' : 'Auto’s en mensen', 0.12],
   ['Beeld klaarzetten', 0.12],
 ];
+/** wat er onder de balk staat als het langer duurt: om de beurt met de uitleg. Kort, en in elke stad waar */
+const WEETJES = [
+  'Tip: een lantaarnpaal waar een briefje op hangt, kun je lezen. De paal zelf ook, maar daar staat minder op.',
+  'Tip: bij het water loopt het pad altijd net iets eerder af dan je denkt.',
+  'De duiven worden neergezet. Dat duurt even, ze lopen steeds weg.',
+  'Tip: met H groet je mensen. Met H in de auto ook, maar dat vatten ze anders op.',
+  'Alle stoeptegels liggen erin. Eentje wiebelt. Dat hoort zo.',
+  'Tip: wie stilstaat, hoort meer.',
+  'De bakker is al wakker. De rest van de stad nog niet.',
+  'Tip: in je logboek staat bij elk geheim een aanwijzing. Bij sommige zelfs een duidelijke.',
+  'De bankjes worden drooggeveegd. Voor zover het lukt.',
+  'Tip: aanbellen mag. Wat er daarna gebeurt is voor eigen rekening.',
+  'Er wordt nog één boom rechtgezet. Hij staat nu goed scheef.',
+  'Tip: ga eens zitten. De stad gaat gewoon door.',
+  'De eenden zijn geteld. Het waren er eerst meer, toen minder, toen hetzelfde.',
+  'Tip: ook een brug heeft een onderkant.',
+  'De wind wordt aangezet. Hou je pet vast.',
+  'Tip: een kliko valt makkelijker om dan hij overeind komt.',
+  'De brievenbussen krijgen een laatste poetsbeurt. Niemand gaat het zien.',
+  'Tip: haast helpt niet. Een snelle auto wel, maar dan zie je minder.',
+  'Mensen kiezen hun jas uit. Eén twijfelt nog.',
+  'Bijna. Dit zeiden we net ook, maar toen was het minder waar.',
+];
+/** de zoveelste acht tellen: uitleg, weetje, uitleg, ander weetje */
+const eerstWeetje = (Math.random() * WEETJES.length) | 0;
+const hoeRegel = (uitleg, s) => {
+  const k = Math.floor(s / 7);
+  return k % 2 ? WEETJES[(eerstWeetje + (k >> 1)) % WEETJES.length] : uitleg;
+};
 let nu = 0,
   binnen = 0,
   hoog = 0,
@@ -67,11 +96,12 @@ function toon() {
     sec = rest / Math.max(vaart, 1);
   const wat = $('l-wat'),
     hoe = $('l-hoe');
+  let uitleg;
   if (nu === 0 && rest > 5e5) {
     wat.textContent = `Nog ${mb(rest)} MB ophalen`;
-    hoe.textContent =
+    uitleg =
       net < 2e6 && got > 6e6
-        ? 'De stad staat al op je computer en wordt uitgepakt.'
+        ? 'De stad staat al op je apparaat en wordt uitgepakt.'
         : `${mb(got)} van ${mb(totaal)} MB is binnen${s > 3 && sec > 4 ? `, nog ongeveer ${sec > 90 ? Math.round(sec / 60) + ' minuten' : Math.ceil(sec / 5) * 5 + ' seconden'}` : ''}. Dit hoeft alleen de eerste keer.`;
   } else {
     wat.textContent = [
@@ -81,11 +111,12 @@ function toon() {
       (STAD.ov ? 'Trams, auto’s en mensen' : 'Auto’s en mensen') + ' op weg sturen',
       'Beeld klaarzetten',
     ][nu];
-    hoe.textContent =
+    uitleg =
       nu < 4
-        ? 'Alles is opgehaald. Je computer bouwt nu de stad op.'
+        ? 'Alles is opgehaald. Je apparaat bouwt nu de stad op.'
         : 'Je videokaart bereidt het beeld voor, zodat het straks soepel loopt.';
   }
+  hoe.textContent = hoeRegel(uitleg, s);
 }
 /** alles staat klaar: het lijnbord maakt plaats voor de spelkeuze */
 export function toonKeuze() {
@@ -131,15 +162,14 @@ if (!STAD.ov) for (const e of document.querySelectorAll('[data-ov]')) e.remove()
 // Anders krijgt elk spel een effen vlak met zijn eigen lijntekening (`tekening` in spel.js), en achter de keuze zie je de stad zelf.
 const FOTOS = heeftLaag('spelfotos'),
   LOPER = 'M12 4.5a1.6 1.6 0 1 0 .1 0M13 9l-2 5 3 2 1 5M11 14l-3 7M12 9l-4 2v3M13 9l2 3 3 1';
-const plaatje = m =>
-  FOTOS
-    ? `tex/spel/${m.id}-klein.webp`
-    : 'data:image/svg+xml,' +
-      encodeURIComponent(
-        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#24466b"/><path transform="translate(103 33) scale(4.75)" d="${m.tekening || LOPER}" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`
-      );
+const getekend = m =>
+    'data:image/svg+xml,' +
+    encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#17458f"/><path transform="translate(103 33) scale(4.75)" d="${m.tekening || LOPER}" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+    ),
+  plaatje = m => (FOTOS ? `tex/spel/${m.id}-klein.webp` : getekend(m));
 if (!FOTOS) document.body.classList.add('eigen-beeld');
-/** een spel als filmbeeld met zijn naam eronder */
+/** een spel met zijn lijntekening (het bord op het beginscherm) en zijn beeld (de tegels in het menu); de opmaak toont er een van */
 export function spelTegel(m, aan, f) {
   const b = document.createElement('button');
   b.type = 'button';
@@ -148,7 +178,13 @@ export function spelTegel(m, aan, f) {
   b.title = m.desc;
   b.setAttribute('role', 'radio');
   b.setAttribute('aria-checked', aan ? 'true' : 'false');
-  b.innerHTML = `<img src="${plaatje(m)}" alt="" width="320" height="180" loading="lazy" decoding="async"><b></b>`;
+  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg><img src="${plaatje(m)}" alt="" width="320" height="180" loading="lazy" decoding="async"><b></b>`;
+  b.querySelector('path').setAttribute('d', m.tekening || LOPER);
+  // heeft dit ene spel nog geen foto, dan de lijntekening
+  b.querySelector('img').onerror = e => {
+    e.target.onerror = null;
+    e.target.src = getekend(m);
+  };
   b.querySelector('b').textContent = m.naam;
   if (m.merk) {
     const e = document.createElement('em');
@@ -167,19 +203,24 @@ export function toonSpel(m) {
     return void $('modes')
       .querySelector(`[data-id="${m.id}"]`)
       ?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
-  const u = `tex/spel/${m.id}.webp`,
-    im = new Image();
-  im.src = u;
-  im.decode()
-    .then(() => {
+  const toon = u => {
       if ($('m-naam').textContent !== m.naam) return;
       const L = $('kies-beeld').children;
       laag ^= 1;
-      L[laag].style.backgroundImage = `url(${u})`;
+      L[laag].style.backgroundImage = `url("${u}")`;
+      // een tekening past in zijn geheel, op haar eigen blauw
+      L[laag].style.backgroundSize = u.startsWith('data:') ? 'contain' : '';
+      L[laag].style.backgroundColor = u.startsWith('data:') ? '#17458f' : '';
       L[laag].className = 'aan';
       L[laag ^ 1].className = '';
-    })
-    .catch(() => {});
+    },
+    u = `tex/spel/${m.id}.webp`,
+    im = new Image();
+  im.src = u;
+  im.decode().then(
+    () => toon(u),
+    () => toon(getekend(m))
+  );
   $('modes')
     .querySelector(`[data-id="${m.id}"]`)
     ?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
@@ -197,9 +238,9 @@ export function bedienKeuze(ids, gekozen, kies) {
     };
   addEventListener('keydown', e => {
     if (!open() || e.target.closest?.('fieldset')) return;
-    if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') {
+    if (/^Arrow(Right|Left|Down|Up)$/.test(e.code) && e.target.tagName !== 'SELECT') {
       e.preventDefault();
-      stap(e.code === 'ArrowRight' ? 1 : -1);
+      stap(/Right|Down/.test(e.code) ? 1 : -1);
     } else if (e.code === 'Enter' && e.target.id !== 'intro-fs') {
       e.preventDefault();
       $('play').click();
@@ -211,7 +252,13 @@ export function bedienKeuze(ids, gekozen, kies) {
     if (!open()) return;
     const g = [...(navigator.getGamepads?.() || [])].find(Boolean);
     if (!g) return;
-    const x = g.buttons[15]?.pressed || g.axes[0] > 0.6 ? 1 : g.buttons[14]?.pressed || g.axes[0] < -0.6 ? -1 : 0,
+    const p = i => g.buttons[i]?.pressed,
+      x =
+        p(15) || p(13) || g.axes[0] > 0.6 || g.axes[1] > 0.6
+          ? 1
+          : p(14) || p(12) || g.axes[0] < -0.6 || g.axes[1] < -0.6
+            ? -1
+            : 0,
       a = g.buttons[0]?.pressed ? 2 : 0;
     if ((x || a) && !vast) x ? stap(x) : $('play').click();
     vast = x || a;

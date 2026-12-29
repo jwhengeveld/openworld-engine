@@ -462,6 +462,57 @@ export const busStaat = {
   knop: null,
   bord: { lijn: '–', naar: 'Geen dienst', haltes: [], klok: '', verschil: '' },
 };
+/** de binnenkant om bus c zetten, met deuren en schermen; c mag ook een losse plek zijn: { x, y, z, h, pitch, roll } */
+function zetBak(c, dt, s, v, stuur) {
+  open = clamp(open + clamp(s.open - open, -dt * 1.1, dt * 1.1), 0, 1);
+  B.kap.position.set(c.x, c.y, c.z);
+  B.kap.rotation.set(clamp(c.roll || 0, -0.06, 0.06), c.h, clamp(c.pitch || 0, -0.12, 0.12), 'YZX');
+  B.knop.get('stuur').rotation.set(-0.92, 0, stuur * 5.5);
+  for (const m of B.blad) m.rotation.y = -m.userData.r * open * 1.42;
+  B.wis(dt, s.wis || G.rain > 0.08);
+  B.klok.teken({
+    v,
+    lim: s.lim,
+    open: open > 0.05,
+    vast: s.vast,
+    gang: v < -0.4 ? 'ACHTERUIT' : 'VOORUIT',
+    alarm: s.alarm,
+    stop: s.stop,
+  });
+  B.boord.teken(s.bord);
+}
+const zorgBak = () => {
+  if (B) return;
+  initCabine();
+  B = bouw();
+  G.R.scene.add(B.kap);
+};
+let mee = false;
+/** de binnenkant voor wie als reiziger meerijdt (busreis.js): zet hem om plek c en geeft de groep waar je in zit; zonder c gaat hij weg */
+export function meeBak(c, dt, s, v = 0, stuur = 0) {
+  if (!c) {
+    if (mee) {
+      mee = false;
+      gebruik(null);
+      B.kap.visible = false;
+    }
+    return null;
+  }
+  zorgBak();
+  if (!mee) open = s.open;
+  mee = true;
+  gebruik(B, () => {});
+  B.kap.visible = B.groep.visible = true;
+  zetBak(c, dt, s, v, stuur);
+  B.kap.updateMatrixWorld();
+  return B.groep;
+}
+/** vast bouwen als er een bus aankomt, dan hapert het instappen niet; daarna staat hij uit tot je erin zit */
+export function bouwBak() {
+  if (B) return;
+  zorgBak();
+  B.kap.visible = false;
+}
 G.busBinnen = false;
 /** uit de bus: ook aan te roepen bij het wisselen van spel, want een spel met een eigen camera vraagt busCam niet meer op */
 G.busUit = () => {
@@ -479,11 +530,7 @@ G.busCam = (dt, cam, setFov) => {
     return false;
   }
   const c = pl.car;
-  if (!B) {
-    initCabine();
-    B = bouw();
-    G.R.scene.add(B.kap);
-  }
+  zorgBak();
   if (bus !== c) {
     bus = c;
     zicht = pl.fp ? 0 : 3;
@@ -497,24 +544,8 @@ G.busCam = (dt, cam, setFov) => {
   B.kap.visible = in_;
   gebruik(in_ ? B : null, n => busStaat.knop?.(n));
   if (in_) B.groep.visible = true;
-  open = clamp(open + clamp(busStaat.open - open, -dt * 1.1, dt * 1.1), 0, 1);
-  if (in_) {
-    B.kap.position.set(c.x, c.y, c.z);
-    B.kap.rotation.set(clamp(c.roll || 0, -0.06, 0.06), c.h, clamp(c.pitch || 0, -0.12, 0.12), 'YZX');
-    B.knop.get('stuur').rotation.set(-0.92, 0, (pl.steer || 0) * 5.5);
-    for (const m of B.blad) m.rotation.y = -m.userData.r * open * 1.42;
-    B.wis(dt, busStaat.wis || G.rain > 0.08);
-    B.klok.teken({
-      v: pl.v,
-      lim: busStaat.lim,
-      open: open > 0.05,
-      vast: busStaat.vast,
-      gang: pl.v < -0.4 ? 'ACHTERUIT' : 'VOORUIT',
-      alarm: busStaat.alarm,
-      stop: busStaat.stop,
-    });
-    B.boord.teken(busStaat.bord);
-  }
+  if (in_) zetBak(c, dt, busStaat, pl.v, pl.steer || 0);
+  else open = clamp(open + clamp(busStaat.open - open, -dt * 1.1, dt * 1.1), 0, 1);
   if (k === 'cabine' || k === 'reiziger') {
     B.kap.updateMatrixWorld();
     const q = STOEL[13];

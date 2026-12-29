@@ -1,5 +1,6 @@
 // Gegevens van de gekozen stad: steden/<id>/stad.json. main.js zet ze klaar vóór het spel geladen wordt, want het venster
 // van de kaart wordt in de shaders gebakken. De hulpdraad (tegelwerk.js) krijgt wat hij nodig heeft mee in zijn naam.
+import { metBron } from './bron/bronnen.js';
 export const STAD = globalThis.STAD || JSON.parse(globalThis.name || '{}');
 export const STAD_ID = STAD.id || 'nieuwegein';
 // zonder "plek" (zon, weer, rijrichting) volgt ze uit de oorsprong in Rijksdriehoek; zonder die ook: midden van Nederland
@@ -64,7 +65,7 @@ export function leesOud(naam, oudNaam) {
 /** kaartbestanden van deze stad (grond, gebouwen, wegennet). Modellen, mensen en texturen zijn van alle steden en staan in game/data en game/tex */
 export const stadsbestand = n => {
   if (STAD.basisUrl) return (STAD.basisUrl.endsWith('/') ? STAD.basisUrl : STAD.basisUrl + '/') + n;
-  return (STAD.data || `steden/${STAD_ID}/data/`) + n;
+  return metBron((STAD.data || `steden/${STAD_ID}/data/`) + n);
 };
 
 /** heeft de stad dit extra bestand (stad.json, lagen: 'borden', 'drukte', 'kleurkaarten')? Het spel haalt alleen op wat daar staat */

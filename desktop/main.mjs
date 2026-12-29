@@ -12,6 +12,7 @@ import { initUpdater } from './updater.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const isDev = !app.isPackaged;
+const NAAM = app.getName(); // productName uit package.json
 const GAME_DIR = isDev ? path.resolve(__dirname, '..', 'game') : path.join(process.resourcesPath, 'game');
 const LIVE_API_ORIGIN = 'https://nieuwegein.jwh.app';
 const STATE_FILE = () => path.join(app.getPath('userData'), 'window-state.json');
@@ -20,7 +21,11 @@ const MODES_DIR = () => path.join(app.getPath('userData'), 'modes');
 const validCityId = id => typeof id === 'string' && /^[a-z0-9-]+$/.test(id);
 
 function readJsonSafe(p, fallback = null) {
-  try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return fallback; }
+  try {
+    return JSON.parse(fs.readFileSync(p, 'utf8'));
+  } catch {
+    return fallback;
+  }
 }
 
 function getEngineInfo() {
@@ -77,15 +82,25 @@ async function fetchBuffer(url) {
 }
 
 const EIGEN_BRON = 'https://nieuwegein.jwh.app/'; // alleen van hier nemen we ook code mee; van andere bronnen alleen gegevens
-const klopt = (buf, item) => { const h = item?.sha256 || item?.hash; return !h || createHash('sha256').update(buf).digest('hex').startsWith(String(h).toLowerCase()); };
+/** klopt het bestand met het controlegetal uit de lijst? Van een vreemde bron moet dat getal er zijn (minstens 16 tekens) */
+const klopt = (buf, item, eigen) => {
+  const h = String(item?.sha256 || item?.hash || '').toLowerCase();
+  if (!h) return eigen;
+  if (!/^[0-9a-f]{16,64}$/.test(h)) return false;
+  if (item?.grootte != null && Number(item.grootte) !== buf.length) return false;
+  return createHash('sha256').update(buf).digest('hex').startsWith(h);
+};
 
 async function installCityPack(manifestUrl) {
   const url = String(manifestUrl || '').trim();
   if (!/^https?:\/\//i.test(url)) throw new Error('Ongeldige pakket-URL (alleen http/https toegestaan)');
   const manifest = JSON.parse((await fetchBuffer(url)).toString('utf8'));
-  const id = String(manifest.id || '').toLowerCase().trim();
+  const id = String(manifest.id || '')
+    .toLowerCase()
+    .trim();
   if (!validCityId(id)) throw new Error('Ongeldige stad-id in pack.json');
-  const eigen = url.startsWith(EIGEN_BRON), bundel = readJsonSafe(path.join(GAME_DIR, 'steden', 'steden.json'), {});
+  const eigen = url.startsWith(EIGEN_BRON),
+    bundel = readJsonSafe(path.join(GAME_DIR, 'steden', 'steden.json'), {});
   if (!eigen && (bundel.steden || []).some(s => s.id === id)) throw new Error('Deze stad hoort al bij het spel');
   const basis = url.replace(/[^/]*$/, '');
   const bestanden = Array.isArray(manifest.bestanden) ? manifest.bestanden : [{ pad: 'stad.json' }];
@@ -104,7 +119,7 @@ async function installCityPack(manifestUrl) {
       if (!dest.startsWith(tmpDir + path.sep)) continue;
       if (!eigen && /\.m?js$/i.test(norm)) continue;
       const buf = await fetchBuffer(basis + norm);
-      if (!klopt(buf, item)) throw new Error(`${norm} is beschadigd binnengekomen`);
+      if (!klopt(buf, item, eigen)) throw new Error(`${norm} is beschadigd binnengekomen`);
       await fsp.mkdir(path.dirname(dest), { recursive: true });
       await fsp.writeFile(dest, buf);
       count++;
@@ -112,7 +127,13 @@ async function installCityPack(manifestUrl) {
     if (!fs.existsSync(path.join(tmpDir, 'stad.json'))) {
       throw new Error('stad.json ontbreekt in stadspakket');
     }
-    if (!eigen) { const f = path.join(tmpDir, 'stad.json'), stad = JSON.parse(await fsp.readFile(f, 'utf8')); delete stad.code; delete stad.hal; await fsp.writeFile(f, JSON.stringify(stad)); }
+    if (!eigen) {
+      const f = path.join(tmpDir, 'stad.json'),
+        stad = JSON.parse(await fsp.readFile(f, 'utf8'));
+      delete stad.code;
+      delete stad.hal;
+      await fsp.writeFile(f, JSON.stringify(stad));
+    }
     await fsp.writeFile(path.join(tmpDir, 'pack.json'), JSON.stringify({ ...manifest, updateUrl: url }, null, 2));
     await fsp.rm(targetDir, { recursive: true, force: true });
     await fsp.rename(tmpDir, targetDir);
@@ -158,7 +179,9 @@ async function installModePack(manifestUrl) {
   const url = String(manifestUrl || '').trim();
   if (!/^https?:\/\//i.test(url)) throw new Error('Ongeldige spelmodus-URL (alleen http/https toegestaan)');
   const def = JSON.parse((await fetchBuffer(url)).toString('utf8'));
-  const id = String(def.id || '').toLowerCase().trim();
+  const id = String(def.id || '')
+    .toLowerCase()
+    .trim();
   if (!validCityId(id)) throw new Error('Ongeldig spelmodus-id');
   const targetDir = path.join(MODES_DIR(), id);
   await fsp.mkdir(targetDir, { recursive: true });
@@ -176,7 +199,8 @@ async function deleteModePack(id) {
 }
 
 // Chromium switches vóór app.whenReady() voor maximale GPU/CPU-doorvoer
-app.commandLine.appendSwitch('enable-unsafe-webgpu');
+// Geen 'enable-unsafe-webgpu': WebGPU staat op Mac en Windows al aan, en met die vlag tekent de app de stad
+// bijna zwart (duizenden fouten van de videokaart; gezien in 2.3.0 op een Mac met Apple-chip).
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 app.commandLine.appendSwitch('enable-gpu-rasterization');
 app.commandLine.appendSwitch('enable-zero-copy');
@@ -218,7 +242,10 @@ let cacheBytes = 0;
 
 function cachePut(key, buf) {
   if (buf.length > 4 * 1024 * 1024) return;
-  if (CACHE.has(key)) { cacheBytes -= CACHE.get(key).length; CACHE.delete(key); }
+  if (CACHE.has(key)) {
+    cacheBytes -= CACHE.get(key).length;
+    CACHE.delete(key);
+  }
   while (cacheBytes + buf.length > MAX_CACHE_BYTES && CACHE.size > 0) {
     const oldest = CACHE.keys().next().value;
     cacheBytes -= CACHE.get(oldest).length;
@@ -230,15 +257,26 @@ function cachePut(key, buf) {
 
 function proxyApi(req, res) {
   const target = new URL(req.url, LIVE_API_ORIGIN);
-  const pReq = https.request(target, { method: req.method, timeout: 5000, headers: { 'User-Agent': `NieuwegeinDesktop/${app.getVersion()}` } }, pRes => {
-    res.writeHead(pRes.statusCode || 502, {
-      'Content-Type': pRes.headers['content-type'] || 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store',
-    });
-    pRes.pipe(res);
+  const pReq = https.request(
+    target,
+    { method: req.method, timeout: 5000, headers: { 'User-Agent': `NieuwegeinDesktop/${app.getVersion()}` } },
+    pRes => {
+      res.writeHead(pRes.statusCode || 502, {
+        'Content-Type': pRes.headers['content-type'] || 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+      });
+      pRes.pipe(res);
+    }
+  );
+  pReq.on('timeout', () => {
+    pReq.destroy();
+    if (!res.headersSent) res.writeHead(504, { 'Content-Type': 'application/json' });
+    res.end('{"offline":true}');
   });
-  pReq.on('timeout', () => { pReq.destroy(); if (!res.headersSent) res.writeHead(504, { 'Content-Type': 'application/json' }); res.end('{"offline":true}'); });
-  pReq.on('error', () => { if (!res.headersSent) res.writeHead(503, { 'Content-Type': 'application/json' }); res.end('{"offline":true}'); });
+  pReq.on('error', () => {
+    if (!res.headersSent) res.writeHead(503, { 'Content-Type': 'application/json' });
+    res.end('{"offline":true}');
+  });
   pReq.end();
 }
 
@@ -287,7 +325,10 @@ function startAssetServer() {
             filePath = modePath;
           }
         }
-        if (!filePath.startsWith(GAME_DIR) && !filePath.startsWith(CITIES_DIR()) && !filePath.startsWith(MODES_DIR())) { res.writeHead(403); return res.end(); }
+        if (!filePath.startsWith(GAME_DIR) && !filePath.startsWith(CITIES_DIR()) && !filePath.startsWith(MODES_DIR())) {
+          res.writeHead(403);
+          return res.end();
+        }
 
         const ext = path.extname(filePath).toLowerCase();
         const noCache = ext === '.html' || /(?:steden|versie|pack)\.json$/i.test(filePath);
@@ -300,13 +341,17 @@ function startAssetServer() {
 
         if (!noCache && CACHE.has(filePath)) {
           const buf = CACHE.get(filePath);
-          CACHE.delete(filePath); CACHE.set(filePath, buf);
+          CACHE.delete(filePath);
+          CACHE.set(filePath, buf);
           res.writeHead(200, { ...headers, 'Content-Length': buf.length });
           return res.end(req.method === 'HEAD' ? undefined : buf);
         }
 
         const st = await fsp.stat(filePath).catch(() => null);
-        if (!st || !st.isFile()) { res.writeHead(404); return res.end('Not found'); }
+        if (!st || !st.isFile()) {
+          res.writeHead(404);
+          return res.end('Not found');
+        }
         if (st.size <= 2 * 1024 * 1024) {
           const buf = await fsp.readFile(filePath);
           if (!noCache) cachePut(filePath, buf);
@@ -317,7 +362,8 @@ function startAssetServer() {
         if (req.method === 'HEAD') return res.end();
         fs.createReadStream(filePath).pipe(res);
       } catch (e) {
-        res.writeHead(500); res.end(String(e));
+        res.writeHead(500);
+        res.end(String(e));
       }
     });
     server.keepAliveTimeout = 60000;
@@ -357,7 +403,7 @@ async function createWindow(port) {
     minWidth: 960,
     minHeight: 600,
     backgroundColor: '#0b1424',
-    title: 'Nieuwegein',
+    title: NAAM,
     icon: path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     show: false,
     autoHideMenuBar: true,
@@ -383,7 +429,11 @@ async function createWindow(port) {
   });
 
   win.webContents.on('before-input-event', (event, input) => {
-    if (input.type === 'keyDown' && (input.key === 'F11' || (process.platform === 'darwin' && input.meta && input.control && input.key.toLowerCase() === 'f'))) {
+    if (
+      input.type === 'keyDown' &&
+      (input.key === 'F11' ||
+        (process.platform === 'darwin' && input.meta && input.control && input.key.toLowerCase() === 'f'))
+    ) {
       win.setFullScreen(!win.isFullScreen());
       event.preventDefault();
     }
@@ -397,6 +447,24 @@ async function createWindow(port) {
     });
   }
 
+  // --proef-verslag: wacht tot het spel echt klaarstaat, zegt welke spellen en steden erin zitten en stopt (voor tools/bouwer)
+  if (process.argv.includes('--proef-verslag')) {
+    win.webContents.once('did-finish-load', async () => {
+      const verslag = await win.webContents
+        .executeJavaScript(
+          `(async () => {
+        for (let i = 0; i < 300 && !window.ready && !window.ngErr; i++) await new Promise(r => setTimeout(r, 500));
+        const L = await (await fetch('steden/steden.json')).json();
+        return { klaar: !!window.ready, fout: window.ngErr || null, titel: document.title,
+          spellen: (window.NG?.modes || []).map(m => m.id), steden: L.steden.map(s => s.id) };
+      })()`
+        )
+        .catch(e => ({ klaar: false, fout: String(e) }));
+      console.log('PROEF_VERSLAG ' + JSON.stringify(verslag));
+      app.quit();
+    });
+  }
+
   await win.loadURL(`http://127.0.0.1:${port}/index.html`);
   mainWin = win;
   return win;
@@ -405,16 +473,20 @@ async function createWindow(port) {
 function buildMenu(updater) {
   const isMac = process.platform === 'darwin';
   const template = [
-    ...(isMac ? [{
-      label: 'Nieuwegein',
-      submenu: [
-        { role: 'about', label: 'Over Nieuwegein' },
-        { label: 'Op updates controleren...', click: () => updater?.check(true) },
-        { type: 'separator' },
-        { role: 'hide', label: 'Verberg' },
-        { role: 'quit', label: 'Stop Nieuwegein' },
-      ],
-    }] : []),
+    ...(isMac
+      ? [
+          {
+            label: NAAM,
+            submenu: [
+              { role: 'about', label: `Over ${NAAM}` },
+              { label: 'Op updates controleren...', click: () => updater?.check(true) },
+              { type: 'separator' },
+              { role: 'hide', label: 'Verberg' },
+              { role: 'quit', label: `Stop ${NAAM}` },
+            ],
+          },
+        ]
+      : []),
     {
       label: 'Beeld',
       submenu: [
@@ -423,13 +495,17 @@ function buildMenu(updater) {
         ...(isDev ? [{ role: 'toggleDevTools', label: 'Ontwikkeltools' }] : []),
       ],
     },
-    ...(isMac ? [] : [{
-      label: 'Help',
-      submenu: [
-        { label: 'Op updates controleren...', click: () => updater?.check(true) },
-        { label: 'Website openen', click: () => shell.openExternal(LIVE_API_ORIGIN) },
-      ],
-    }]),
+    ...(isMac
+      ? []
+      : [
+          {
+            label: 'Help',
+            submenu: [
+              { label: 'Op updates controleren...', click: () => updater?.check(true) },
+              { label: 'Website openen', click: () => shell.openExternal(LIVE_API_ORIGIN) },
+            ],
+          },
+        ]),
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
@@ -438,39 +514,47 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (mainWin) { if (mainWin.isMinimized()) mainWin.restore(); mainWin.focus(); }
+    if (mainWin) {
+      if (mainWin.isMinimized()) mainWin.restore();
+      mainWin.focus();
+    }
   });
 
-  app.whenReady().then(async () => {
-    assetServer = await startAssetServer();
-    const { port } = assetServer.address();
-    const win = await createWindow(port);
-    const updater = initUpdater(win, { isDev });
-    buildMenu(updater);
+  app
+    .whenReady()
+    .then(async () => {
+      assetServer = await startAssetServer();
+      const { port } = assetServer.address();
+      const win = await createWindow(port);
+      const updater = initUpdater(win, { isDev });
+      buildMenu(updater);
 
-    ipcMain.handle('ng:check-updates', () => updater.check(true));
-    ipcMain.handle('ng:install-update', () => updater.install());
-    ipcMain.handle('ng:toggle-fullscreen', () => { if (!win.isDestroyed()) win.setFullScreen(!win.isFullScreen()); });
-    ipcMain.handle('ng:quit', () => app.quit());
-    ipcMain.handle('ng:list-cities', () => listAllCities().steden);
-    ipcMain.handle('ng:install-city-pack', (_ev, url) => installCityPack(url));
-    ipcMain.handle('ng:delete-city-pack', (_ev, id) => deleteCityPack(id));
-    ipcMain.handle('ng:open-cities-folder', async () => {
-      await fsp.mkdir(CITIES_DIR(), { recursive: true });
-      return shell.openPath(CITIES_DIR());
-    });
-    ipcMain.handle('ng:list-modes', () => listAllModes());
-    ipcMain.handle('ng:install-mode-pack', (_ev, url) => installModePack(url));
-    ipcMain.handle('ng:delete-mode-pack', (_ev, id) => deleteModePack(id));
-    ipcMain.handle('ng:get-engine-info', () => getEngineInfo());
+      ipcMain.handle('ng:check-updates', () => updater.check(true));
+      ipcMain.handle('ng:install-update', () => updater.install());
+      ipcMain.handle('ng:toggle-fullscreen', () => {
+        if (!win.isDestroyed()) win.setFullScreen(!win.isFullScreen());
+      });
+      ipcMain.handle('ng:quit', () => app.quit());
+      ipcMain.handle('ng:list-cities', () => listAllCities().steden);
+      ipcMain.handle('ng:install-city-pack', (_ev, url) => installCityPack(url));
+      ipcMain.handle('ng:delete-city-pack', (_ev, id) => deleteCityPack(id));
+      ipcMain.handle('ng:open-cities-folder', async () => {
+        await fsp.mkdir(CITIES_DIR(), { recursive: true });
+        return shell.openPath(CITIES_DIR());
+      });
+      ipcMain.handle('ng:list-modes', () => listAllModes());
+      ipcMain.handle('ng:install-mode-pack', (_ev, url) => installModePack(url));
+      ipcMain.handle('ng:delete-mode-pack', (_ev, id) => deleteModePack(id));
+      ipcMain.handle('ng:get-engine-info', () => getEngineInfo());
 
-    app.on('activate', async () => {
-      if (BrowserWindow.getAllWindows().length === 0) await createWindow(port);
+      app.on('activate', async () => {
+        if (BrowserWindow.getAllWindows().length === 0) await createWindow(port);
+      });
+    })
+    .catch(err => {
+      console.error('Failed to start Nieuwegein desktop:', err);
+      app.quit();
     });
-  }).catch(err => {
-    console.error('Failed to start Nieuwegein desktop:', err);
-    app.quit();
-  });
 
   app.on('window-all-closed', () => {
     if (assetServer) assetServer.close();

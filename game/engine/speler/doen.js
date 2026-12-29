@@ -14,11 +14,14 @@ import { bootThing, leaveBoot } from './boot.js';
 import { pl } from './player.js';
 import { camOpnieuw, cp } from './camera.js';
 import { solids, carCircles } from './vast.js';
+import { handDing, pakDing } from '../leven/spul/spul.js';
 
 /** zegt wat de speler hier met E kan doen, of null */
 export function nearThing() {
   // wat kan ik hier doen?
   if (inside.on) {
+    const q = eerste('binnen', pl);
+    if (q) return q.t ? q : null;
     const [a, b] = toL(pl.x, pl.z),
       S = inside.S;
     if (b < 1.5 && Math.abs(a) < 1.6) return { t: 'buiten', txt: 'Naar buiten' };
@@ -27,13 +30,13 @@ export function nearThing() {
     return null;
   }
   if (pl.mode === 'tram') return tramThing();
-  if (pl.mode === 'drone' || pl.mode === 'plane') return null;
+  if (pl.mode === 'drone' || pl.mode === 'plane' || pl.mode === 'trein') return null;
   if (pl.mode === 'boat') return Math.abs(pl.v) < 8 ? { t: 'uit', txt: 'Van boord', soft: true } : null;
   if (pl.mode === 'car' && regels.autoVast) return null;
   if (pl.mode !== 'walk')
     return Math.abs(pl.v) < 6 ? { t: 'uit', txt: pl.mode === 'car' ? 'Uitstappen' : 'Afstappen', soft: true } : null;
   {
-    const q = tramThing() || eerste('ding', pl) || glasliftThing(pl) || bootThing(pl);
+    const q = handDing(pl) || tramThing() || eerste('ding', pl) || glasliftThing(pl) || bootThing(pl);
     if (q) return q;
   }
   for (const o of things)
@@ -43,6 +46,10 @@ export function nearThing() {
       (!o.on || o.on())
     )
       return { t: 'ding', o, txt: o.txt() };
+  {
+    const q = pakDing(pl);
+    if (q) return q;
+  }
   {
     const S = nearShop(pl.x, pl.z, pl.y);
     if (S) return { t: 'winkel', o: S, txt: `${S.name} binnengaan` };

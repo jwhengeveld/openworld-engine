@@ -3,6 +3,7 @@ import { haak } from '../../engine/kern/haken.js';
 import { bouwOud, draaiMolen } from './oud.js';
 import { bouwZender, stapZender } from './zender.js';
 import './praatjes.js';
+import './fun.js';
 haak('bouwLaat', sc => {
   bouwOud(sc);
   bouwZender(sc);

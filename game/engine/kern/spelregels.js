@@ -21,6 +21,10 @@ const GEWOON = {
   autos: null,
   /** een toestel om mee te vliegen (pl.mode 'plane'): { stap(dt), camera(dt, cam, zetFov), actie() }; actie hoort bij de spatiebalk */
   toestel: null,
+  /** liggen er losse voorwerpen in de stad die je kunt schoppen en oppakken? */
+  spul: true,
+  /** kun je bij huizen aanbellen en naar binnen? */
+  deuren: true,
   /** eigen besturing en camera voor een voertuig: { stap(dt), camera(dt, cam, zetFov), dicht: Set van toetsen die niets mogen doen, motor: soort motorgeluid } */
   besturing: null,
 };

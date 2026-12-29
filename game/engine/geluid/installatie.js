@@ -6,6 +6,7 @@ import { initKlank, lus } from './klank.js';
 import { maakRail } from '../ov/railklank.js';
 import { attach } from './radio.js';
 import { binnenklank } from './binnenklank.js';
+import { maakOmgeving } from './omgevingsklank.js';
 
 export let klinkG,
   klinkF,
@@ -15,6 +16,9 @@ export let klinkG,
   ac,
   out,
   fx,
+  wereld,
+  lucht,
+  dak,
   nb,
   eng,
   eg,
@@ -107,20 +111,37 @@ export function initAudio() {
   lim.attack.value = 0.002;
   lim.release.value = 0.06;
   out.connect(cp1).connect(lim).connect(ac.destination);
+  /* alles in de stad loopt langs wereld: droog door naar out, en van daaruit ook de echo en de galm van de plek in. Muziek, radio en bediening gaan rechtstreeks naar out */
+  wereld = ac.createGain();
+  wereld.connect(out);
+  /* alles wat blijft doorklinken loopt langs een van deze drie, zodat het in het menu dicht kan: fx = de straat, lucht = regen, wind en stadsruis (zonder echo), dak = wat al binnen is */
   fx = ac.createGain();
-  /* alles wat blijft doorklinken loopt hierlangs, zodat het in het menu dicht kan */ fx.connect(out);
+  lucht = ac.createGain();
+  dak = ac.createGain();
+  dak.connect(out);
+  /* de muur tussen buiten en de luisteraar; buiten staat hij wagenwijd open */
+  const muur = (van, naar) => {
+    const f = ac.createBiquadFilter(),
+      g = ac.createGain();
+    f.type = 'lowpass';
+    f.frequency.value = 18000;
+    f.Q.value = -3;
+    van.connect(f).connect(g).connect(naar);
+    return [f, g];
+  };
+  maakOmgeving(ac, wereld, out, muur(fx, wereld), muur(lucht, out));
   nb = noise();
   attach(ac, out, nb, (n, t) => G.radioTxt?.(n, t));
   maakMotor(ac, fx);
   maakRail(ac, fx);
   maakVoorbij(ac, fx, nb);
-  initKlank(ac, out);
+  initKlank(ac, out, wereld);
   [klinkG, klinkF] = loop('bandpass', 90, 2.2);
   [bandG, bandF] = loop('bandpass', 1500, 9);
   [gierG] = loop('highpass', 2600, 0.6);
-  [rainG] = loop('highpass', 1800);
-  [windG] = loop('bandpass', 380, 0.5);
-  [humG] = loop('lowpass', 210);
+  [rainG] = loop('highpass', 1800, 0.7, lucht);
+  [windG] = loop('bandpass', 380, 0.5, lucht);
+  [humG] = loop('lowpass', 210, 0.7, lucht);
   [roadG] = loop('lowpass', 700);
   [tyreG, tyreF] = loop('bandpass', 950, 5);
   [sqG] = loop('bandpass', 3100, 22);
@@ -199,7 +220,7 @@ export function initAudio() {
 /** in het menu: motor, sirene, regen en ander doorlopend geluid dicht; muziek en menutikken blijven. Na het sluiten zet updateAudio de rest weer goed */
 export function demp(aan) {
   if (!fx) return;
-  fx.gain.setTargetAtTime(aan ? 0 : 1, ac.currentTime, 0.05);
+  for (const g of [fx, lucht, dak]) g.gain.setTargetAtTime(aan ? 0 : 1, ac.currentTime, 0.05);
   if (aan) lus('nitrolus', 0);
 }
 /** een browser start geluid pas na een tik of toets, en iOS kan het onderbreken: bij elke aanraking opnieuw proberen zolang het niet loopt */

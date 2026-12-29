@@ -31,10 +31,11 @@ import { ui } from '../../engine/kern/melding.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { setSign, trams, MODS } from '../../engine/ov/tram.js';
 import { season, setWeather, daken } from '../../engine/beeld/sky.js';
-import { navigate } from '../../engine/wereld/net.js';
+import { navigate, streetAt } from '../../engine/wereld/net.js';
 import { treeHash } from '../../engine/wereld/nature.js';
 import { puff, splash } from '../../engine/effect/fx.js';
 import { tune, station } from '../../engine/geluid/radio.js';
+import { EIGEN_GEHEIM, EIGEN_TEKST } from '../../spellen/grap/eigen.js';
 import { bouwGrappen, updateGrappen, drawGrappen } from './grappen.js';
 import { heatUp as polHeatUp, wanted as polWanted } from '../../spellen/actie/politie.js';
 const $ = i => document.getElementById(i),
@@ -1240,3 +1241,64 @@ export function drawFun(put) {
     if (thief.d) put.bird('meeuw', pl.x + k * 12 + 1.5, y + 0.7, pl.z + k * 7, -0.5, G.time * 12);
   }
 }
+
+// ---- geheimen en leesteksten die alleen hier kloppen; de rest zit in elke stad (spellen/grap)
+const inStraat = (...n) => n.indexOf(streetAt(pl.x, pl.z)),
+  dichtBij = (id, r) => {
+    const p = PLACES.find(q => q[0] === id);
+    return !!p && Math.hypot(p[2] - pl.x, p[3] - pl.z) < r;
+  },
+  /** alle straten van een rijtje binnen zoveel tellen */
+  rondje = (straten, tellen) => (c, m) => {
+    const i = inStraat(...straten);
+    if (i >= 0) m[i] = G.time;
+    return straten.every((_, k) => m[k] && G.time - m[k] < tellen);
+  };
+EIGEN_GEHEIM.push(
+  {
+    id: 'ng-kwartet',
+    naam: 'Kwartet',
+    tip: 'Loop of rijd binnen vijf minuten door de Fagotlaan, de Tubalaan, de Paukenlaan en Triangel',
+    zin: 'Vier instrumenten en niemand die speelde. Toch mooi.',
+    euro: 12,
+    toets: rondje(['Fagotlaan', 'Tubalaan', 'Paukenlaan', 'Triangel'], 300),
+  },
+  {
+    id: 'ng-munt',
+    naam: 'Klinkende straten',
+    tip: 'In Batau-Noord klinken drie straten naar geld: Dukatenburg, Souvereinburg en Penningburg',
+    zin: 'Er lag op straat ook echt iets. Een dukaat was het niet.',
+    euro: 3,
+    toets: rondje(['Dukatenburg', 'Souvereinburg', 'Penningburg'], 300),
+  },
+  {
+    id: 'ng-hoogzand',
+    naam: 'Toch even gekeken',
+    tip: 'Hoogzandveld is niet hoog en er ligt geen zand. Spring er vijf keer om het zeker te weten',
+    zin: 'Nog steeds niet hoog. Je hebt het nu zelf gemeten.',
+    euro: 5,
+    toets(c, m) {
+      if (!dichtBij('hoogzandveld', 130)) return false;
+      m.n = (m.n || 0) + c.sprongen;
+      return m.n >= 5;
+    },
+  },
+  {
+    id: 'ng-overkant',
+    naam: 'Zwaaien naar Vianen',
+    tip: 'Aan de Lekboulevard kijk je zo naar de overkant. Neem er een halve minuut voor',
+    zin: 'Er zwaaide iemand terug. Of er hing een was.',
+    euro: 6,
+    toets: c => pl.mode === 'walk' && dichtBij('lek', 140) && c.stil > 25,
+  }
+);
+EIGEN_TEKST.push(
+  ['park', 'verboden', ['Let op, ganzen', 'De ganzen zijn van het park. Het park is van de ganzen.']],
+  ['molen', 'plaquette', 'De molen draait met zijn staart naar de wind. Doe dat zelf ook eens. Rustig.'],
+  ['tramcentrum', 'briefje', 'Lijn 20 of 21? Kies de mooiste. Ze vertrekken allebei zonder u.'],
+  ['fort', 'plaquette', 'De vijand kwam nooit. Hij schijnt nog wel te hebben gebeld.'],
+  ['plofsluis', 'verboden', ['Niet op drukken', 'Er is geen knop. Wij zeggen het voor de zekerheid.']],
+  ['zuid', 'briefje', 'Eindpunt. Verder dan dit is lopen, en dan is het al snel de Lek.'],
+  ['oudesluis', 'plaquette', 'Hier wachtten schippers op hun beurt. Eentje had het naar zijn zin en deed alsof.'],
+  ['hoogzandveld', 'verboden', ['Bergschoenen', 'zijn in Hoogzandveld niet verplicht.']]
+);

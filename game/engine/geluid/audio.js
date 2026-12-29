@@ -40,7 +40,8 @@ import {
   jetRoarF,
 } from './installatie.js';
 import { sfx, tone } from './effecten.js';
-import { dakG, binnen } from './binnenklank.js';
+import { dakG, binnen, opStraat } from './binnenklank.js';
+import { stapOmgeving } from './omgevingsklank.js';
 export { initAudio, demp } from './installatie.js';
 export { sfx } from './effecten.js';
 
@@ -73,17 +74,18 @@ export function speak(t) {
   } catch {}
 }
 const dv = o => akoestiek(o.x, o.y ?? 1.2, o.z, { refDist: 16, maxDist: 65 }).gain;
-G.honk = o => sfx.horn(dv(o));
+G.honk = o => opStraat(() => sfx.horn(dv(o)));
 G.bell = o => {
-  if (dv(o) > 0.2) sfx.bell();
+  if (dv(o) > 0.2) opStraat(() => sfx.bell());
 };
 G.tramBell = t => {
   const v = dv(t.m[1]);
-  if (v > 0.02) sfx.tram(v);
+  if (v > 0.02) opStraat(() => sfx.tram(v));
 };
 /** stemt elk beeld motor, wind, regen en stadsgeluid af op de situatie */
 export function updateAudio(dt, pl, W) {
   if (!ac) return;
+  stapOmgeving(dt, pl);
   playRadio(dt, pl.mode === 'car' && !muziekAan());
   const k = Math.min(1, dt * 6),
     S = (g, v) => {

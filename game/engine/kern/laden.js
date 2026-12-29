@@ -61,10 +61,11 @@ async function haal(url, priority = 'auto') {
   const o = await haalNet(
     url,
     { priority },
-    n => {
+    (n, bewaard) => {
+      if (bewaard) G.cacheHits = (G.cacheHits || 0) + 1;
       if (!prog.eind) {
         prog.got += n;
-        prog.net += n;
+        if (!bewaard) prog.net += n;
       }
     },
     30000

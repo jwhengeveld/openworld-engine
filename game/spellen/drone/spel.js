@@ -23,7 +23,7 @@ import { telwoord } from '../deel.js';
 
 export default {
   reizen: 'Met de fotodrone vlieg je er zelf heen.', // op de kaart niet meteen ergens heen
-  regels: { droneVast: true },
+  regels: { droneVast: true, deuren: false, spul: false },
   tekening: 'M9 10h6v4H9zM9 10L5 7M15 10l4-3M9 14l-4 3M15 14l4 3M2 7h6M16 7h6M2 17h6M16 17h6',
   id: 'drone',
   css: true,

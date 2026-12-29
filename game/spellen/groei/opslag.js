@@ -1,6 +1,7 @@
 // De stand van het logboek, op dit apparaat. Eén blok voor alle steden (prestaties en beloningen gaan mee, ervaring telt per stad en in totaal).
 // Een reservekopie vangt een beschadigde stand op; onbekende velden blijven staan, zodat een nieuwe versie niets weggooit.
 import { STAD_ID } from '../../engine/kern/stad.js';
+import { schrijf as zetOpslag } from '../../engine/kern/bewaren.js';
 
 const SLEUTEL = 'openworld-groei',
   RESERVE = SLEUTEL + '-reserve';
@@ -44,9 +45,7 @@ function schrijf() {
   wacht = 0;
   if (!vuil) return;
   vuil = false;
-  try {
-    localStorage.setItem(SLEUTEL, JSON.stringify(S));
-  } catch {}
+  zetOpslag(SLEUTEL, JSON.stringify(S));
 }
 addEventListener('pagehide', schrijf);
 /** bij 'Voortgang wissen': deze stad gaat weg; was het de enige, dan alles */

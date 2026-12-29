@@ -19,6 +19,10 @@ import { bouwTaxi, stapTaxi } from './extra/taxi.js';
 import { bouwVaten, stapVaten } from './extra/vaten.js';
 import { lakKleur, vastTik } from './extra/garage.js';
 import { stapDrift } from './extra/drift.js';
+import { bouwGrap, stapGrap } from './grap/grap.js';
+import { bouwSpul } from './spul/index.js';
+import { bouwOmgeving } from './omgeving/index.js';
+import { bouwReizen } from './reizen/index.js';
 export { postNieuws } from './extra/nieuws.js';
 export { LOOKS, volgendeLook, lakKleur, autoHerstel } from './extra/garage.js';
 export { activeTaxi, startTaxi, stopTaxi } from './extra/taxi.js';
@@ -229,6 +233,10 @@ export function buildStadExtra(sc) {
   bouwSpuiterij(sc);
   bouwTaxi(sc);
   bouwVaten(sc);
+  bouwSpul(sc);
+  bouwOmgeving(sc);
+  bouwReizen();
+  bouwGrap(sc);
 }
 
 /** elk beeld: lekke brandkranen spuiten, en gooien je omhoog */
@@ -325,4 +333,5 @@ export function updateStadExtra(dt) {
   stapSpuiterij(dt);
   stapTaxi(dt);
   stapDrift(dt);
+  stapGrap(dt);
 }

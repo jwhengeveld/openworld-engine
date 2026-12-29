@@ -1,5 +1,6 @@
 // Verkeer dat langs je rijdt: banden en motor van de auto's om je heen, met richting, afstand en het zakken van de toon als een auto voorbij is.
 import { G, clamp, lerp } from '../kern/core.js';
+import { straatOor } from './omgevingsklank.js';
 const N = 4,
   VER = 48,
   STIL = new Set(['tesla', 'tram']);
@@ -38,14 +39,15 @@ export function stapVoorbij(dt, pl, rijdend, demp = 0) {
   if (!S || !rijdend) return;
   const k = Math.min(1, dt * 7),
     hoog = pl.mode === 'plane' || pl.mode === 'drone';
+  const oor = straatOor(0) || pl; /* in een losse kamer luister je bij de pui */
   if ((zoek -= dt) < 0) {
     zoek = 0.25;
     const L = [];
     if (!hoog)
       for (const c of rijdend) {
         if (c === pl.car || Math.abs(c.v) < 1.2) continue;
-        const d = Math.hypot(c.x - pl.x, c.z - pl.z);
-        if (d < VER && Math.abs(c.y - pl.y) < 14) L.push([d, c]);
+        const d = Math.hypot(c.x - oor.x, c.z - oor.z);
+        if (d < VER && Math.abs(c.y - oor.y) < 14) L.push([d, c]);
       }
     L.sort((a, b) => a[0] - b[0]);
     const top = L.slice(0, N).map(q => q[1]);
@@ -70,8 +72,8 @@ export function stapVoorbij(dt, pl, rijdend, demp = 0) {
       dx = 0,
       dz = 0;
     if (c) {
-      dx = c.x - pl.x;
-      dz = c.z - pl.z;
+      dx = c.x - oor.x;
+      dz = c.z - oor.z;
       d = Math.hypot(dx, dz);
       v = Math.abs(c.v || 0);
       if (hoog || d > VER + 10) s.weg = true;

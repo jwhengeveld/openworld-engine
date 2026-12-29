@@ -5,6 +5,7 @@ import { ground, G } from '../engine/kern/core.js';
 import { shops } from '../engine/wereld/shops.js';
 import { nearest, streetAt, CARS } from '../engine/wereld/net.js';
 import { pl } from '../engine/speler/player.js';
+import { reis } from '../engine/ov/reis.js';
 import { S, save, addMoney } from '../engine/kern/voortgang.js';
 import { goTo, setWay, game } from './game.js';
 import { ui } from '../engine/kern/melding.js';
@@ -296,6 +297,7 @@ export function updateMissies(dt) {
     if (
       (vrij || (G.gameMode === 'gta' && !autoDone && rijdt)) &&
       !game.job &&
+      !reis.aan && // wie in de bus of tram zit, kan toch niets aannemen
       G.speelt?.() !== false &&
       !document.body.classList.contains('uitslag-open')
     ) {

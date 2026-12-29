@@ -40,7 +40,7 @@ export default {
   heeft: 'ringen',
   naam: 'Vliegen',
   desc: 'Vlieg met een sportvliegtuig, straaljager, dubbeldekker of helikopter een ronde langs twaalf ringen. Of oefen landen op een grasbaan, ook met zijwind.',
-  regels: { toestel: { stap: planeStep, camera: planeCam, actie: togglePlaneSmoke } },
+  regels: { toestel: { stap: planeStep, camera: planeCam, actie: togglePlaneSmoke }, deuren: false, spul: false },
   bouw: buildPlane,
   instellingen: [
     {

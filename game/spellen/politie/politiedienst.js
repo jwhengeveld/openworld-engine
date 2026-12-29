@@ -346,7 +346,7 @@ function weerGezien(s, dist, dt) {
 function maakPlan() {
   if (dienstState.type === 'jacht') return Array(MELDINGEN).fill('vlucht');
   const [a, b] = door(['controle', 'diefstal']);
-  return [a, 'vlucht', ...door([b, 'zoek', 'ongeval'])];
+  return [a, 'vlucht', ...door(['huis', ...door([b, 'zoek', 'ongeval']).slice(0, 2)])];
 }
 /** wat de opdrachten van de dienst nodig hebben */
 const DIENST = {
@@ -401,13 +401,14 @@ function volgende() {
     d = Math.hypot(doel.x - pl.x, doel.z - pl.z);
   m.rest = aanrijtijd(soort, d);
   dienstState.dist = Math.round(d);
-  dienstState.plekNaam = p.naam;
+  const naam = doel.naam || p.naam; // een huis noemt zijn eigen straat
+  dienstState.plekNaam = naam;
   dienstState.streetName = streetAt(doel.x, doel.z) || STAD.naam;
   goTo(doel.x, doel.z, 1);
   if (m.prio === 1) sfx.alarm?.();
   speel('knop', 1);
   ui.toast(
-    `Melding ${dienstState.nr} van ${MELDINGEN}, ${PRIO[m.prio].toLowerCase()}: ${dienstState.caseTitle.toLowerCase()}${p.naam ? ' ' + p.naam : ''}`,
+    `Melding ${dienstState.nr} van ${MELDINGEN}, ${PRIO[m.prio].toLowerCase()}: ${dienstState.caseTitle.toLowerCase()}${naam ? ' ' + naam : ''}`,
     '112'
   );
 }

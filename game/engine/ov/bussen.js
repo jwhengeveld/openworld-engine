@@ -92,35 +92,45 @@ export const KL = {
   'Bravo (Arriva)': [0.2, 0.05, 0.28],
   RRReis: [0.42, 0.02, 0.2],
 };
-/** hoe hard de bus nu mag: het tempo van de echte rit, met stops bij de echte haltes */
+/** een rit zonder klok: hij rijdt gewoon zijn lijn, in het tempo van de weg (losbus.js, en wie blijft zitten als de stand Nu uitgaat) */
+export const losRit = (p, d) => ({ p, d, los: true, tempo: 9, v: 0 });
+/** hoe hard de bus nu mag: het tempo van de echte rit, met stops bij de echte haltes. c.mee: de speler zit erin (busreis.js) */
 export function busTempo(c, vt, dt) {
   const r = c.rit,
     R = c.R,
     p = r.p;
-  if (!live.aan) {
+  if (!live.aan && !r.los) {
     c.rit = null;
     r.car = null;
     return vt;
   }
-  stand(r);
+  if (!r.los) stand(r);
   const D = R.meter(R.s),
-    e = r.d - D;
+    e = r.los ? 0 : r.d - D;
+  if (r.los) Object.assign(r, { d: D, x: c.x, z: c.z });
   c.D = D;
   if (R.end && R.s > R.p.at(-1).s - 5) return 0;
   if (c.halt >= 0) {
-    const w = totVertrek(r, c.halt);
+    const w = r.los ? 0 : totVertrek(r, c.halt);
     c.deur -= dt;
-    if (c.deur > 0 || (w > 0.5 && w < 300 && c.halt < p.d.length - 1)) return 0;
+    c.sta = (c.sta || 0) + dt;
+    /* met de speler aan boord wacht hij niet minutenlang op de klok */ if (
+      c.deur > 0 ||
+      (w > 0.5 && w < 300 && c.halt < p.d.length - 1 && !(c.mee && c.sta > 20))
+    )
+      return 0;
     c.gehad = c.halt;
     c.halt = -1;
   }
-  let v = clamp(r.tempo + e * 0.25, e < -25 ? 1 : 4, vt * (e > 40 ? 1.35 : 1.1)),
+  let v = r.los ? vt : clamp(r.tempo + e * 0.25, e < -25 ? 1 : 4, vt * (e > 40 ? 1.35 : 1.1)),
     m = c.gehad + 1;
+  if (c.mee) v = Math.max(v, vt * 0.85);
   while (m < p.d.length && p.d[m] < D - 9) m++;
-  if (m < p.d.length && p.h[m] >= 0) {
+  if (m < p.d.length && p.h[m] >= 0 && !(c.mee && c.mee.voorbij(m, p.d[m] - D))) {
     const s = p.d[m] - D;
     if (s < 0.9) {
       c.halt = m;
+      c.sta = 0;
       c.deur = e > 60 ? 4 : 8;
       return 0;
     }
@@ -153,10 +163,10 @@ export function updateBussen(dt, cx, cz) {
             `Dit is de echte lijn ${r.p.L[1]} naar ${r.p.naar}${r.wagen ? ` (bus ${r.wagen})` : ''}. De reizigers appen al met de klantenservice`
           );
         }
-      } else if (Math.abs(r.d - (c.D ?? r.d)) > 500 && Math.hypot(c.x - cx, c.z - cz) > 200) weg(c);
+      } else if (!c.mee && Math.abs(r.d - (c.D ?? r.d)) > 500 && Math.hypot(c.x - cx, c.z - cz) > 200) weg(c);
       continue;
     }
-    if (pl.car && pl.car.van === r) continue;
+    if ((pl.car && pl.car.van === r) || r.over) continue;
     const d = Math.hypot(r.x - cx, r.z - cz);
     if (d > 285 || r.d < r.p.d[0] - 1 || (live.klaar && verst && d < 105 && !r.stil)) continue;
     const R = new LijnRoute(r, r.d),
@@ -167,33 +177,47 @@ export function updateBussen(dt, cx, cz) {
       if (o.state !== 'park' && Math.hypot(o.x - q.x, o.z - q.z) < 13) ok = false;
     });
     if (!ok) continue;
-    const c2 = makeCar({
-      type: 'bus',
-      col: KL[r.p.L[3]] || KL['U-OV'],
-      state: 'ai',
-      R,
-      v: r.tempo,
-      x: q.x,
-      y: q.y,
-      z: q.z,
-      h: Math.atan2(-q.dz, q.dx),
-      look: 0,
-      wait: 0,
-      pace: 1,
-      rit: r,
-      halt: -1,
-      gehad: -1,
-      deur: 0,
-    });
-    c2.id = busLijn(`${r.p.L[1]}  ${r.p.naar}`);
-    while (c2.gehad + 1 < r.p.d.length && r.p.d[c2.gehad + 1] < r.d - 2) c2.gehad++;
-    carKit(c2);
-    c2.wb = 2.8;
-    cars.add(c2);
-    moving.push(c2);
-    r.car = c2;
+    zetBus(r, R, q);
   }
   verst = live.klaar;
+}
+/** zet een bus op straat voor rit r, op plek q van zijn route R */
+export function zetBus(r, R, q = R.at(R.s, {})) {
+  const c = makeCar({
+    type: 'bus',
+    col: KL[r.p.L[3]] || KL['U-OV'],
+    state: 'ai',
+    R,
+    v: r.tempo,
+    x: q.x,
+    y: q.y,
+    z: q.z,
+    h: Math.atan2(-q.dz, q.dx),
+    look: 0,
+    wait: 0,
+    pace: 1,
+    rit: r,
+    halt: -1,
+    gehad: -1,
+    deur: 0,
+  });
+  c.id = busLijn(`${r.p.L[1]}  ${r.p.naar}`);
+  while (c.gehad + 1 < r.p.d.length && r.p.d[c.gehad + 1] < r.d - 2) c.gehad++;
+  carKit(c);
+  c.wb = 2.8;
+  cars.add(c);
+  moving.push(c);
+  r.car = c;
+  return c;
+}
+/** maakt de bus los van de klok: hij rijdt zijn lijn af, en de echte rit krijgt geen tweede bus */
+export function losVanKlok(c) {
+  const r = c.rit;
+  if (!r || r.los) return;
+  r.car = null;
+  r.over = true;
+  c.rit = c.R.r = losRit(r.p, c.D ?? r.d);
+  c.rit.car = c;
 }
 const weg = c => {
   const i = moving.indexOf(c);
@@ -208,6 +232,11 @@ bijLive(aan => {
   if (!aan)
     for (const c of [...moving])
       if (c.rit) {
+        if (c.mee) {
+          losVanKlok(c);
+          continue;
+        }
+        if (c.rit.los) continue;
         c.rit = null;
         if (Math.hypot(c.x - pl.x, c.z - pl.z) > 60) weg(c);
       }

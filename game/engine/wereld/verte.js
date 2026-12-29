@@ -137,7 +137,8 @@ export async function verreStad(blokken, x, z, stap) {
   G.ver = [];
   for (const [, a, b] of L) {
     try {
-      const v = await haal(`ver_${a}_${b}`, 'ver'),
+      // één herkansing: anders ontbreekt dit stuk horizon de hele sessie na één haperende vraag
+      const v = await haal(`ver_${a}_${b}`, 'ver').catch(() => haal(`ver_${a}_${b}`, 'ver')),
         g = woorden(v.v, v.ix, [
           ['position', 3],
           ['normal', 3],

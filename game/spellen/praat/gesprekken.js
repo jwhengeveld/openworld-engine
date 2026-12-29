@@ -3,6 +3,9 @@
 // Het begint bij a; een antwoord zonder volgende knoop (null) sluit af; een knoop zonder antwoorden sluit af na "Tot ziens".
 // m = het geheugen van praat.js: m.keer (keren dat je deze figuur sprak), m.zet(naam, waarde), m.weet(naam), m.geef(euro), m.verzoek(soort).
 // {stad}, {straat} en {naam} worden ingevuld. Elke keer komt het eerste gesprek dat je nog niet had en waarvan `als` klopt; daarna om de beurt.
+import { BUURT } from './buurt.js';
+import { BUURTPRAAT } from './buurtpraat.js';
+import { MEER } from './meerpraat.js';
 export const FIGUREN = {
   koopman: { naam: 'de marktkoopman', uren: [8, 19], fig: 'ma07', zwaai: 'Kom kijken! Kom ruiken!' },
   bakker: { naam: 'de bakker', uren: [6, 18], fig: 'fa04', zwaai: 'Ruik je dat? Kom eens!' },
@@ -29,6 +32,7 @@ export const FIGUREN = {
   },
   toerist: { naam: 'de toerist', uren: [9, 20], fig: 'fa06', zwaai: 'Excuse me! O nee, ik ben gewoon Nederlands.' },
   nachtbraker: { naam: 'de nachtbraker', uren: [22, 5], fig: 'ma06', zwaai: 'Sst. De sterren luisteren.' },
+  ...BUURT,
 };
 
 export const GESPREKKEN = {
@@ -564,6 +568,8 @@ export const GESPREKKEN = {
     },
   ],
 };
+
+for (const [id, L] of Object.entries({ ...BUURTPRAAT, ...MEER })) (GESPREKKEN[id] ||= []).push(...L);
 
 /** bij het praatje van de wachter: hoe was je rit? comfort 0..1 uit het ov-spel */
 export const OVOORDEEL = c =>

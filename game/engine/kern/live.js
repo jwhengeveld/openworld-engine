@@ -639,7 +639,9 @@ export function liveTekst() {
       vers('ov', 240)
         ? `${live.v} trams en bussen met hun echte plek`
         : n
-          ? 'Trams en bussen volgens de dienstregeling'
+          ? STAD.ovTijden === 'geschat'
+            ? 'Trams en bussen met geschatte tijden'
+            : 'Trams en bussen volgens de dienstregeling'
           : 'Nu rijdt er geen tram of bus'
     );
   if (vers('weer', 1800)) L.push('gemeten weer');

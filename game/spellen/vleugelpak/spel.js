@@ -1047,7 +1047,7 @@ function stand() {
 
 export default {
   reizen: 'Tijdens het springen kun je niet verplaatsen.', // op de kaart niet meteen ergens heen
-  regels: { toestel: { stap, camera, actie } },
+  regels: { toestel: { stap, camera, actie }, deuren: false, spul: false },
   tekening: 'M12 6a1.5 1.5 0 1 0 .1 0M12 9v7M12 10L2 15l10-1 10 1zM12 16l-3 5M12 16l3 5',
   id: 'vleugelpak',
   css: true,

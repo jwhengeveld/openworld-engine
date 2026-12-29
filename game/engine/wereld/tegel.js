@@ -4,6 +4,7 @@ import { vlak16, vlak8, Pak } from './tegel/pak.js';
 import { trapgevels, zijgevel, gevels } from './tegel/gevels.js';
 import { bijPerron, zonderPerronmuur, zonderEigen, spoorbed, zonderMuur } from './tegel/spoor.js';
 import { voortuinen, hekGeo, achtertuin } from './tegel/tuinen.js';
+import { deuren } from './tegel/deuren.js';
 export { vlak16, vlak24, vlak8, rij, uitpak, gLay, gSc, Pak } from './tegel/pak.js';
 
 /** geeft aan of punt x, z in een gebied met een eigen pand ligt */
@@ -93,7 +94,11 @@ export function tegelUit(buf) {
   t.hoogte = p.getallen('hoogte', 127 * 127);
   if (p.heeft('dek')) t.dek = p.getallen('dek', 252 * 252);
   spoorbed(t);
-  if (t.gevel) voortuinen(t);
+  if (t.gevel) {
+    deuren(t, t.voet);
+    delete t.voet;
+    voortuinen(t);
+  }
   if (t.hek) t.hekG = hekGeo(t.hek);
   return t;
 }
@@ -110,6 +115,7 @@ export const buffers = t =>
     t.hek?.buffer,
     t.struik?.buffer,
     t.gevel?.buffer,
+    t.deur?.buffer,
     t.dak?.buffer,
     t.hekG?.p.buffer,
     t.hekG?.n.buffer,

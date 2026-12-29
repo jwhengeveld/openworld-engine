@@ -36,6 +36,8 @@ const helpRegels = () => {
             ['Lopen', '← ↑ ↓ →'],
             ['Rennen', 'Shift'],
             ['Instappen, winkel in', 'E'],
+            ['Oppakken, neerzetten, gooien', 'E'],
+            ['Schoppen', 'F'],
             ['Man of vrouw', 'Y'],
           ];
   if (m === 'plane')
@@ -67,6 +69,7 @@ const helpRegels = () => {
         ]
       : [
           ['Zitten, uitstappen', 'E'],
+          ['Stop', 'H'],
           ['Van buiten kijken', 'V'],
         ];
   if (m === 'bike')

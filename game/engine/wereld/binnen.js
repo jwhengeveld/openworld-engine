@@ -8,6 +8,8 @@ import { logoVel } from '../bouw/logo.js';
 import { etiketten, drukwerk } from './kamer/drukwerk.js';
 import { maakGeo } from './kamer/vormen.js';
 import { bouwKamer } from './kamer/bouwen.js';
+import { celBij } from './woning/omtrek.js';
+import { houdBinnen, kruist, totLijn } from './woning/lopen.js';
 export { kleed } from './kamer/vormen.js';
 
 export const inside = { S: null, on: false, box: [], npc: [], W: 9, D: 11 };
@@ -21,7 +23,9 @@ let grp,
   schaduw,
   druk,
   portalCam,
-  portalTel = 0;
+  portalTel = 0,
+  staat = null,
+  kijkAchter = false;
 const Y0 = 400;
 
 // ---- materiaal: eigen licht, zodat het binnen altijd warm en helder is, wat voor weer het buiten ook is. Alle kamers delen een shader; maten en kleuren staan per voorwerp in userData.
@@ -256,24 +260,35 @@ export const toW = (a, b) => {
   const S = inside.S;
   return [S.x + S.tx * a - S.nx * b, S.z + S.tz * a - S.nz * b];
 };
-/** rekent wereld x, z om naar plek langs en achter de winkelpui */
-export const toL = (x, z) => {
-  const S = inside.S,
-    dx = x - S.x,
+const vanaf = (S, x, z) => {
+  const dx = x - S.x,
     dz = z - S.z;
   return [dx * S.tx + dz * S.tz, -(dx * S.nx + dz * S.nz)];
 };
+/** rekent wereld x, z om naar plek langs en achter de winkelpui */
+export const toL = (x, z) => vanaf(inside.S, x, z);
+/** Door welke gevel kijk je naar buiten? Een woning (inside.huis) heeft ook ramen aan de achterkant: dan telt de kant waar de camera heen kijkt */
+function uitzicht(cam) {
+  const S = inside.S;
+  if (!inside.huis) return S;
+  if (cam.matrixWorld) {
+    const e = cam.matrixWorld.elements,
+      v = -(e[8] * S.nx + e[10] * S.nz);
+    if (Math.abs(v) > 0.12) kijkAchter = v < 0;
+  }
+  return kijkAchter ? inside.huis.achterkant : S;
+}
 const pM = new T.Matrix4(),
   pE = new T.Vector3();
 /** rendert de echte 3D-straat buiten via een off-axis frustum op de etalageruit van de losse winkel */
 export function updateBinnenUit(R, cam, force = false) {
   if (!inside.on || !inside.S || !rt || !R) return;
   if (!force && ++portalTel & 1) return;
-  const S = inside.S,
+  const S = uitzicht(cam),
     W = inside.W,
     r_ = R.r;
   portalCam ||= new T.PerspectiveCamera(62, 2, 0.2, 2600);
-  const [ex, ez] = toL(cam.position.x, cam.position.z);
+  const [ex, ez] = vanaf(S, cam.position.x, cam.position.z);
   const ey = clamp(cam.position.y - Y0, 0.6, 2.75);
   const ezC = Math.max(0.3, ez),
     d = ezC + 0.18;
@@ -321,17 +336,10 @@ export function updateBinnenUit(R, cam, force = false) {
   }
   grp.visible = prevVis;
 }
-/** bouwt de losse winkelkamer voor pui S en geeft de vloerhoogte terug */
-export function enterShop(S, R, outfit) {
-  const doos = G.doos,
-    big = !doos && ['super', 'warenhuis', 'gym', 'boeken'].includes(S.kind),
-    W = big ? 14 : 8.5,
-    D = big ? 17 : 11;
-  Object.assign(inside, { S, on: true, W, D, box: [], npc: [] });
-  G.portalEye = { x: S.x, y: S.y + 1.6, z: S.z };
-  const K = { S, W, D, da: 0, dw: 1.5, op: [-W / 2, W / 2], hg: 2.95, echt: false, licht: G.mobile || G.q?.laag };
-  for (const _ of bouwKamer(K));
-  kamerPui(K);
+/** zet kamer K klaar op hoogte Y0, achter gevel S; wat er stond wordt opgeruimd */
+function zetKamer(K, S) {
+  if (staat === K) return;
+  staat = K;
   while (grp.children.length) {
     const m = grp.children[0];
     m.geometry.dispose();
@@ -347,6 +355,56 @@ export function enterShop(S, R, outfit) {
     m.frustumCulled = false;
     grp.add(m);
   }
+}
+/** Zet een woning alvast klaar terwijl de speler nog voor de deur wacht, zodat de tekenkaart alles kent voor hij binnenstapt. Met null gaat hij weer uit beeld */
+export function zetKlaar(w) {
+  if (inside.on) return;
+  if (w) zetKamer(w.K, w.S);
+  grp.visible = !!w;
+}
+/** Een woning in: K, S, P en veld uit woning/bouwen.js, bij = [a, b] waar je binnenkomt, deur = de deur (van buiten) waardoor je kwam. Geeft de vloerhoogte terug */
+export function enterHuis({ K, S, P, veld }, R, bij, deur) {
+  const n = P.D,
+    wand = [...P.buiten, ...P.muren];
+  Object.assign(inside, { S, on: true, W: P.W, D: P.D, box: [], npc: [], till: null, uit: deur, flip: 0 });
+  inside.huis = {
+    P,
+    veld,
+    wand,
+    vakken: K.box,
+    goed: [...bij],
+    achterkant: { x: S.x - S.nx * n, z: S.z - S.nz * n, y: S.y, tx: -S.tx, tz: -S.tz, nx: -S.nx, nz: -S.nz },
+  };
+  /** kan de camera op plek (a, b) staan, h meter boven de vloer, zonder dat er een muur tussen hem en de speler zit? */
+  inside.zicht = (a, b, h, van) => {
+    const c = celBij(P.R, a, b);
+    return (
+      h < 2.55 &&
+      c >= 0 &&
+      P.R.cel[c] === 1 &&
+      !wand.some(m => kruist(van[0], van[1], a, b, m) || totLijn(a, b, m)[0] < 0.16)
+    );
+  };
+  G.portalEye = { x: deur.x, y: deur.y + 1.6, z: deur.z }; // hier hoor je de straat
+  kijkAchter = false;
+  zetKamer(K, S);
+  binnenLicht();
+  grp.visible = true;
+  updateBinnenUit(R, { position: pE.set(S.x - S.nx * 1.7, Y0 + 1.64, S.z - S.nz * 1.7) }, true);
+  return Y0;
+}
+/** bouwt de losse winkelkamer voor pui S en geeft de vloerhoogte terug */
+export function enterShop(S, R, outfit) {
+  const doos = G.doos,
+    big = !doos && ['super', 'warenhuis', 'gym', 'boeken'].includes(S.kind),
+    W = big ? 14 : 8.5,
+    D = big ? 17 : 11;
+  Object.assign(inside, { S, on: true, W, D, box: [], npc: [], huis: null, zicht: null, uit: null });
+  G.portalEye = { x: S.x, y: S.y + 1.6, z: S.z };
+  const K = { S, W, D, da: 0, dw: 1.5, op: [-W / 2, W / 2], hg: 2.95, echt: false, licht: G.mobile || G.q?.laag };
+  for (const _ of bouwKamer(K));
+  kamerPui(K);
+  zetKamer(K, S);
   binnenLicht();
   grp.visible = true;
   // Direct eerste live portal-frame renderen
@@ -424,11 +482,20 @@ export function exitShop() {
   inside.on = false;
   grp.visible = false;
   G.portalEye = null;
-  return inside.S;
+  const S = inside.uit || inside.S;
+  inside.huis = inside.zicht = inside.uit = null;
+  inside.W = inside.D = 0;
+  return S;
 }
 /** botsing binnen de losse kamer */
 export function inCollide(p, r = 0.3) {
   let [a, b] = toL(p.x, p.z);
+  if (inside.huis) {
+    const q = inside.huis;
+    q.goed = houdBinnen(q.P.R, q.wand, q.vakken, [a, b], q.goed);
+    [p.x, p.z] = toW(...q.goed);
+    return;
+  }
   const w = inside.W / 2 - r - 0.05;
   a = clamp(a, -w, w);
   b = clamp(b, r + 0.15, inside.D - r - 0.05);

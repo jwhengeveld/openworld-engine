@@ -1,0 +1,21 @@
+// Mededelingen in de abri bij een halte. Aanvullen: hooguit 140 tekens.
+export const HALTE = [
+  'Deze halte vervalt niet. Wij wilden dat ook eens melden.',
+  'De rit van 08.12 vertrekt vandaag om 08.12. Onze excuses voor de verrassing.',
+  'Gewijzigde dienstregeling: alles is hetzelfde gebleven, maar in een ander lettertype.',
+  'Gevonden voorwerpen: 41 paraplu’s. Het regende bij niemand op de terugweg.',
+  'Wacht hier. U deed het al goed.',
+  'Bent u te laat? Dan bent u ruim op tijd voor de volgende.',
+  'Instappen aan de voorkant. Uitstappen aan de kant waar u nog niet bent.',
+  'Zwaaien naar de bestuurder mag. Hij zwaait terug als hij een hand over heeft.',
+  'Wegens het succes van vorige week rijden wij opnieuw.',
+  'Deze bank is ontworpen om net niet lekker te zitten. Dank voor uw medewerking.',
+  'Verloren: het geduld van een heer met een bruine tas. Tegen beloning terug te bezorgen.',
+  'Wilt u uw voeten van de bank halen? U bent thuis ook streng.',
+  'Vertraging gemeld. De melding zelf kwam op tijd.',
+  'Er zijn op dit moment geen storingen. Wij zoeken uit hoe dat kan.',
+  'Bij drukte graag doorlopen naar achteren. Achterin is het ook druk, maar anders.',
+  'Tip: wie net om de hoek gaat kijken, mist hem.',
+  'De conducteur van de week is Wim. Volgende week weer iemand anders, maar Wim deed het goed.',
+  'Eten in het voertuig is niet toegestaan. Vooral niet als het lekker ruikt en u niet deelt.',
+];

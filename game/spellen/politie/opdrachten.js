@@ -3,7 +3,7 @@ import * as T from 'three';
 import { G, ground, collide, clamp, angDiff } from '../../engine/kern/core.js';
 import { ZIJ } from '../../engine/kern/stad.js';
 import { cars, makeCar, say, outfit, carOff } from '../../engine/leven/actors.js';
-import { Route, CARS } from '../../engine/wereld/net.js';
+import { Route, CARS, streetAt } from '../../engine/wereld/net.js';
 import { pl } from '../../engine/speler/player.js';
 import { ui } from '../../engine/kern/melding.js';
 import { speel } from '../../engine/geluid/klank.js';
@@ -11,6 +11,8 @@ import { sfx } from '../../engine/geluid/audio.js';
 import { puff } from '../../engine/effect/fx.js';
 import { toonUitslag } from '../uitslag.js';
 import { wegBij, staPlek } from './meldkamer.js';
+import { deuren } from '../../engine/wereld/deuren.js';
+import { zetInHuis, kanIn, inHuis } from '../../engine/wereld/woning/woning.js';
 
 const kies = a => a[(Math.random() * a.length) | 0],
   door = a => [...a].sort(() => Math.random() - 0.5);
@@ -76,6 +78,7 @@ function vrijmaken(x, z, r) {
 
 export function ruimOpdracht() {
   if (O) for (const c of O.autos || []) wegAuto(c);
+  O?.gast?.klaar();
   for (const m of [...pionnen, ...ringen]) m.visible = false;
   O = null;
 }
@@ -417,8 +420,74 @@ function stapOngeval(dt) {
 }
 const spot = () => O.spots.findIndex(s => !s.vol && Math.hypot(s.x - pl.x, s.z - pl.z) < 2.6);
 
+// ---------- verdachte in een woning: aanbellen, naar binnen en hem vinden. Hij gaat rustig mee
+const SMOES = [
+  'Goed dan. Ik zat hier toch niet lekker.',
+  'Hoe wist je dat ik achter de plant stond?',
+  'Ik ga mee. Mag ik eerst mijn thee op?',
+  'Ik woon hier. Nou ja, sinds vanmiddag.',
+  'Oké, oké. Dit was geen goede schuilplek.',
+];
+function startHuis(plek) {
+  const mag = d => d.kant === 'voor' && d.open && kanIn(d),
+    ver = d => Math.hypot(d.x - pl.x, d.z - pl.z) > 60;
+  // liefst bij de plek van de melding; is de stad daar nog niet geladen, dan een huis dichterbij
+  const L = deuren(plek.x, plek.z, 120, mag).filter(ver),
+    d = kies(L.length ? L.slice(0, 25) : deuren(pl.x, pl.z, 350, mag).filter(ver));
+  if (!d) return false;
+  const dief = persoon(d),
+    straat = streetAt(d.x, d.z);
+  O = {
+    soort: 'huis',
+    deur: d,
+    x: d.x + d.nx,
+    y: d.y,
+    z: d.z + d.nz,
+    dief,
+    t: 0,
+    zei: 0,
+    binnen: false,
+    naam: straat && `aan ${straat}`,
+  };
+  O.gast = zetInHuis(d, dief, {
+    tekst: 'Aanhouden',
+    binnen() {
+      if (!O || O.dief !== dief) return;
+      if (!O.binnen) ui.toast('Hij is hier ergens. Kijk in alle kamers', 'huis');
+      O.binnen = true;
+    },
+    aangesproken() {
+      if (!O || O.dief !== dief || O.mee) return;
+      O.mee = 1.8;
+      say(dief, kies(SMOES), 4);
+      sfx.piep?.();
+    },
+  });
+  return true;
+}
+function stapHuis(dt) {
+  O.t += dt;
+  if (O.mee) {
+    // even laten uitpraten, dan is de zaak rond
+    if ((O.mee -= dt) <= 0)
+      ctx.klaar(true, 'rustig aangehouden in de woning', Math.round(clamp((200 - O.t) * 0.6, 0, 90)));
+    return;
+  }
+  if (!O.zei && afstand(O) < 30) {
+    O.zei = 1;
+    ui.toast('Hij zit in dit huis. Bel aan bij de voordeur', 'huis');
+  }
+  if (O.t > 360) ctx.klaar(false, 'door collega’s aangehouden');
+}
+
 // ---------- wat de dienst van buiten aanroept
-const START = { controle: startControle, diefstal: startDiefstal, zoek: startZoek, ongeval: startOngeval };
+const START = {
+  controle: startControle,
+  diefstal: startDiefstal,
+  zoek: startZoek,
+  ongeval: startOngeval,
+  huis: startHuis,
+};
 export function startOpdracht(soort, plek, dienst) {
   ruimOpdracht();
   ctx = dienst;
@@ -426,7 +495,10 @@ export function startOpdracht(soort, plek, dienst) {
 }
 export function stapOpdracht(dt, sirene) {
   if (!O) return;
-  ({ controle: stapControle, diefstal: stapDiefstal, zoek: stapZoek, ongeval: stapOngeval })[O.soort](dt, sirene);
+  ({ controle: stapControle, diefstal: stapDiefstal, zoek: stapZoek, ongeval: stapOngeval, huis: stapHuis })[O.soort](
+    dt,
+    sirene
+  );
 }
 
 /** na het besluit rijdt de gecontroleerde auto weer weg */
@@ -518,6 +590,13 @@ export function standOpdracht() {
   if (O.soort === 'ongeval') {
     const n = O.spots.filter(s => s.vol).length;
     return { s: `Pionnen ${n} van 3`, toets: afstand(O) < 35 ? ['E', uit ? 'Stap uit' : 'Pion neerzetten'] : null };
+  }
+  if (O.soort === 'huis') {
+    const in_ = inHuis() === O.deur.gebouw;
+    return {
+      s: in_ ? 'Zoek in alle kamers' : 'Hij zit binnen',
+      toets: in_ ? ['E', 'Aanhouden'] : afstand(O) < 35 ? ['E', uit ? 'Stap uit' : 'Aanbellen'] : null,
+    };
   }
   return { toets: afstand(O.dief) < 90 ? ['H', 'Sirene uit is stiller'] : null };
 }

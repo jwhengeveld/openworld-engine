@@ -459,6 +459,66 @@ export async function osm(P, V, alles, sec = 40) {
   }
   return L;
 }
+/** de lijnen van bus en tram door het gebied (van langeafstandsbussen niet), met hun haltes. De wegen zelf zitten al in het antwoord van `osm` */
+export async function ovKaart(P, V, sec = 20) {
+  const b = hoeken(P, V)
+      .map(v => v.toFixed(6))
+      .join(','),
+    L = await overpass(
+      `[out:json][timeout:${sec - 4}];rel[type=route][route~"^(bus|tram|light_rail|trolleybus|subway|ferry)$"]["service"!~"^(long_distance|international|school|tourism)$"]["network"!~"flix",i]["operator"!~"flix",i](${b})->.r;.r out body;rel(br.r)[type=route_master];out body;node(r.r)(${b});out body;way(r.r:"platform","platform_entry_only","platform_exit_only")(${b});out tags center;`,
+      sec
+    );
+  for (const e of L) {
+    for (const k in e.tags) if (/[<>]/.test(e.tags[k])) e.tags[k] = e.tags[k].replace(/[<>]/g, '');
+    const c = e.center || e;
+    if (c.lat !== undefined) [e.la, e.lo] = [c.lat, c.lon];
+  }
+  return L;
+}
+/** Vertrektijden rond de stad uit Transitous (gemeenschapsdienst, vrij voor open en niet-commerciële projecten die zuinig vragen; voorwaarden: transitous.org/api, bronnen: transitous.org/sources).
+ *  Vier vragen per stad, alleen bij het bouwen: van elk dagdeel (ov/tijden.js) een uur, alle haltes in één keer. Geeft [{ deel, id, lijn, tram, naar, t, la, lo }]; t in seconden na middernacht, plaatselijke tijd */
+export async function vertrektijden(P, V, delen, sec = 9) {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() + ((9 - d.getUTCDay()) % 7 || 7)); // de eerstvolgende dinsdag
+  const [la, lo] = P.van(V.x + V.w / 2, -V.z - V.h / 2),
+    straal = Math.round(Math.hypot(V.w, V.h) / 2),
+    uit = [];
+  let zone = null,
+    schuif = Math.round(lo / 15) * 60;
+  const vraag = async (dd, i) => {
+    const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - (dd.dag === 'z' ? 2 : 0), dd.vraag, -schuif)); // prettier-ignore
+    const j = JSON.parse(
+      await tekst(
+        `https://api.transitous.org/api/v1/stoptimes?center=${la.toFixed(5)},${lo.toFixed(5)}&radius=${straal}&exactRadius=true&time=${t.toISOString().slice(0, 19)}Z&n=1&window=3600&mode=BUS,TRAM&withAlerts=false`,
+        { keer: 1, sec }
+      )
+    );
+    for (const q of j.stopTimes || []) {
+      const p = q.place,
+        ms = Date.parse(p.scheduledDeparture || p.scheduledArrival);
+      if (!ms || q.cancelled || q.tripCancelled) continue;
+      if (!zone) {
+        zone = p.tz || 'UTC';
+        schuif = verschil(zone, ms);
+      }
+      const l = new Date(ms + schuif * 6e4);
+      uit.push({ deel: i, id: q.tripId, lijn: q.routeShortName, tram: q.mode === 'TRAM', naar: String(q.headsign || '').replace(/[<>]/g, ''), t: l.getUTCHours() * 3600 + l.getUTCMinutes() * 60, la: p.lat, lo: p.lon }); // prettier-ignore
+    }
+  };
+  await vraag(delen[0], 0); // hieruit volgt de tijdzone; antwoordt hij niet, dan de rest ook niet vragen
+  if (uit.length) await Promise.all(delen.slice(1).map((dd, i) => vraag(dd, i + 1).catch(() => {})));
+  return uit;
+}
+/** minuten die de klok in deze tijdzone voorloopt op UTC */
+const verschil = (zone, ms) => {
+  try {
+    const q = {};
+    for (const p of new Intl.DateTimeFormat('en-GB', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(ms)) q[p.type] = +p.value; // prettier-ignore
+    return Math.round((Date.UTC(q.year, q.month - 1, q.day, q.hour, q.minute) - ms) / 6e4);
+  } catch {
+    return 0;
+  }
+};
 const lijn = (P, g) => {
   const u = [];
   for (const q of g) if (q) u.push(...P.naar(q.lat, q.lon));

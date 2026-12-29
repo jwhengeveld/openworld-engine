@@ -1,28 +1,28 @@
 /* bezorgen: een knop onderin, de bestellingen rechts en de kaart voor de pakketronde */
-#bz-knop{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;min-width:170px;min-height:56px;justify-content:center;padding:.4em 1.1em .25em;border:2px solid rgba(255,255,255,.75);border-radius:8px;background:rgba(13,18,22,.86);color:#fff;font:800 22px/1 Overpass,Arial;pointer-events:auto;touch-action:none;cursor:pointer;z-index:26}
-#bz-knop.klaar{border-color:#38d068;background:#14532d}
+#bz-knop{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;min-width:170px;min-height:56px;justify-content:center;padding:.4em 1.1em .25em;border:2px solid rgba(255,255,255,.75);border-radius:var(--rond);background:var(--plaat);color:#fff;font:800 22px/1 Overpass,Arial;pointer-events:auto;touch-action:none;cursor:pointer;z-index:26}
+#bz-knop.klaar{border-color:#4bc979;background:var(--goed)}
 #bz-knop kbd{font:700 13px/1 Overpass,Arial;padding:5px 7px 3px;border-radius:4px;background:#fff;color:#111}
 #bz-bod{position:absolute;right:16px;top:136px;width:270px;display:flex;flex-direction:column;gap:8px;pointer-events:auto;z-index:24;text-shadow:none}
-#bz-bod button{position:relative;display:block;width:100%;text-align:left;margin:0;padding:8px 10px 11px 44px;min-height:66px;border:0;border-left:5px solid #8a96a8;border-radius:5px;background:rgba(13,18,22,.86);color:#fff;font:600 14px/1.3 Overpass,Arial;overflow:hidden;cursor:pointer;touch-action:none}
-#bz-bod button.aan{border-left-color:#c8561a;background:rgba(10,36,72,.92);cursor:default}
+#bz-bod button{position:relative;display:block;width:100%;text-align:left;margin:0;padding:8px 10px 11px 44px;min-height:66px;border:0;border-left:5px solid #8a96a8;border-radius:var(--rond);background:var(--plaat);color:#fff;font:600 14px/1.3 Overpass,Arial;overflow:hidden;cursor:pointer;touch-action:none}
+#bz-bod button.aan{border-left-color:#c8561a;background:var(--blue);cursor:default}
 #bz-bod kbd{position:absolute;left:10px;top:10px;width:24px;height:24px;display:grid;place-items:center;border-radius:4px;background:#fff;color:#111;font:800 14px/1 Overpass,Arial}
 #bz-bod button.aan kbd{visibility:hidden}
 #bz-bod b{display:block;font-size:16px}#bz-bod span,#bz-bod small{display:block;font-size:13px}#bz-bod small{color:#b9c4cc}
-#bz-bod u{position:absolute;left:0;bottom:0;height:4px;width:100%;background:#38d068;transform-origin:left}
-#bz-plan{position:fixed;inset:0;display:flex;align-items:safe center;justify-content:safe center;padding:16px;background:rgba(4,12,26,.62);overflow:auto;pointer-events:auto;z-index:40;box-sizing:border-box;text-shadow:none}
-#bz-plan .bz-vel{display:flex;gap:16px;padding:16px;background:#fff;color:#0c2448;border-radius:10px;max-width:100%}
-#bz-plan canvas{width:min(640px,calc(100vh - 68px),54vw);aspect-ratio:1;align-self:center;border-radius:6px;touch-action:none;cursor:pointer}
+#bz-bod u{position:absolute;left:0;bottom:0;height:4px;width:100%;background:#4bc979;transform-origin:left}
+#bz-plan{position:fixed;inset:0;display:flex;align-items:safe center;justify-content:safe center;padding:16px;background:var(--waas);overflow:auto;pointer-events:auto;z-index:40;box-sizing:border-box;text-shadow:none}
+#bz-plan .bz-vel{display:flex;gap:16px;padding:16px;background:#fff;color:var(--diep);border-radius:10px;max-width:100%}
+#bz-plan canvas{width:min(640px,calc(100vh - 68px),54vw);aspect-ratio:1;align-self:center;border-radius:var(--rond);touch-action:none;cursor:pointer}
 #bz-plan .bz-zij{width:310px;display:flex;flex-direction:column;gap:8px}
 #bz-plan h2{margin:0;font-size:24px}#bz-plan p{margin:0;font-size:14px;line-height:1.4}#bz-plan .bz-som{font-weight:800;font-size:17px}
 #bz-plan ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
-#bz-plan li button{display:grid;grid-template-columns:24px 1fr 24px;gap:8px;align-items:center;width:100%;margin:0;min-height:40px;padding:5px 8px;text-align:left;border:2px solid #d4dae4;border-radius:5px;background:#fff;color:#0c2448;font:600 14px/1.2 Overpass,Arial;cursor:pointer}
-#bz-plan li button[aria-pressed=true]{border-color:#0c2448;background:#eef2f8}
+#bz-plan li button{display:grid;grid-template-columns:24px 1fr 24px;gap:8px;align-items:center;width:100%;margin:0;min-height:40px;padding:5px 8px;text-align:left;border:2px solid #d4dae4;border-radius:var(--rond);background:#fff;color:var(--diep);font:600 14px/1.2 Overpass,Arial;cursor:pointer}
+#bz-plan li button[aria-pressed=true]{border-color:var(--diep);background:#eef2f8}
 #bz-plan li strong{text-align:right;font-size:17px}
 #bz-plan .bz-rij{display:flex;gap:6px;margin-top:auto;flex-wrap:wrap}
-#bz-plan .bz-rij button{margin:0;min-height:44px;padding:.4em .8em .25em;border:2px solid #0c2448;border-radius:5px;background:#fff;color:#0c2448;font:800 15px/1 Overpass,Arial;cursor:pointer}
-#bz-plan .bz-rij .bz-ga{background:#0c2448;color:#fff;flex:1}
+#bz-plan .bz-rij button{margin:0;min-height:44px;padding:.4em .8em .25em;border:2px solid var(--diep);border-radius:var(--rond);background:#fff;color:var(--diep);font:800 15px/1 Overpass,Arial;cursor:pointer}
+#bz-plan .bz-rij .bz-ga{background:var(--diep);color:#fff;flex:1}
 #bz-plan button:disabled{opacity:.4;cursor:default}
-#bz-plan button:focus-visible,#bz-bod button:focus-visible,#bz-knop:focus-visible{outline:3px solid #e8a400;outline-offset:2px}
+#bz-plan button:focus-visible,#bz-bod button:focus-visible,#bz-knop:focus-visible{outline:3px solid var(--geel);outline-offset:2px}
 body.bz-fiets #prompt{display:none!important}
 /* de toetsen staan al op de bestellingen zelf; de toetsenhulp zou eronder liggen */
 body.bz-eten #help{display:none!important}

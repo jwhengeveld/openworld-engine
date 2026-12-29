@@ -72,7 +72,7 @@ export const ROLLEN = [
   ['ShiftLeft', 'Rennen, nitro'],
   ['Space', 'Springen, driften, noodrem'],
   ['KeyE', 'In- en uitstappen, winkel in, deuren'],
-  ['KeyF', 'Voorwerp, water, foto of schieten'],
+  ['KeyF', 'Schoppen, voorwerp, water, foto of schieten'],
   ['KeyH', 'Claxon, sirene, bel'],
   ['KeyV', 'Van buiten of uit eigen ogen'],
   ['KeyK', 'Terug op de weg'],

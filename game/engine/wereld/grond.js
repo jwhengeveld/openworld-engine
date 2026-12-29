@@ -69,9 +69,10 @@ const pandEenvoudig = () => ({
   fColor:
     gatCode(PANDGAT) +
     /* glsl */ ` gEm=vec3(0.); gGl=0.; gR=.85; ver(diffuseColor.rgb);
- if(vK<.5){ float u=vU.x/100.,v=vU.y/100.-1.,W=vU.z/100.,fl=vS.y,side=mod(fl,4.); int s=int(vS.x+.5); if(gGl<.5)diffuseColor.rgb*=mix(1.,lum(texture(tA,vec3(vec2(u,-v)/vec2(1.76,.96),Swall<9.5?9.:8.)).rgb)/.2,.75);
+ if(vK<.5){ float u=vU.x/100.,v=vU.y/100.-1.,W=vU.z/100.,fl=vS.y,side=mod(fl,4.); int s=int(mod(vS.x,16.)+.5); if(gGl<.5)diffuseColor.rgb*=mix(1.,lum(texture(tA,vec3(vec2(u,-v)/vec2(1.76,.96),Swall<9.5?9.:8.)).rgb)/.2,.75);
   // voordeuren van rijtjeshuizen, op dezelfde plek als in het volle beeld
-  if(s<=3&&side>.5&&side<1.5&&W>3.2&&v<2.5&&v>0.&&mod(floor(fl/8.),2.)<.5&&mod(floor(fl/16.),2.)<.5){ float hs=h11(vS.z*2.31+.7),nH=W>8.2?max(1.,floor(W/5.4+.35)):1.,hw=W/nH,hi=min(nH-1.,floor(u/hw)),lu=u-hi*hw,dx=mod(hi+step(.5,hs),2.)<.5?.48:hw-1.5; float dl=lu-dx; if(dl>-.09&&dl<1.11){ float d=h11(vS.z+hi*7.); diffuseColor.rgb=dl<0.||dl>1.02||v>2.06?vec3(.5,.49,.46):d<.3?vec3(.05,.12,.08):d<.55?vec3(.06,.09,.17):d<.8?vec3(.17,.08,.04):vec3(.42,.41,.38); gGl=v>2.14&&dl>0.&&dl<1.02||v>1.3&&v<1.85&&abs(dl-.51)<.18?.8:0.; diffuseColor.rgb*=1.-.8*gGl; } } }
+  if(s<=3&&side>.5&&side<1.5&&W>3.2&&v<2.5&&v>0.&&mod(floor(fl/8.),2.)<.5&&mod(floor(fl/16.),2.)<.5){ float hs=h11(vS.z*2.31+.7),nH=W>8.2?max(1.,floor(W/5.4+.35)):1.,hw=W/nH,hi=min(nH-1.,floor(u/hw)),lu=u-hi*hw,dx=mod(hi+step(.5,hs),2.)<.5?.48:hw-1.5; float dl=lu-dx; if(dl>-.09&&dl<1.11){ float d=h11(vS.z+hi*7.); diffuseColor.rgb=dl<0.||dl>1.02||v>2.06?vec3(.5,.49,.46):d<.3?vec3(.05,.12,.08):d<.55?vec3(.06,.09,.17):d<.8?vec3(.17,.08,.04):vec3(.42,.41,.38); gGl=v>2.14&&dl>0.&&dl<1.02||v>1.3&&v<1.85&&abs(dl-.51)<.18?.8:0.; diffuseColor.rgb*=1.-.8*gGl; } }
+  if(fl>127.5&&v>0.&&v<2.42){ vec3 dm=deurM(s,W,Ssp,floor(vS.x/16.)); float z=abs(u-dm.x),hw=dm.y*.5; if(z<hw+.08){ float d=h11(vS.z+7.); bool glas=s>3&&s!=8&&s!=9&&s!=12; diffuseColor.rgb=z>hw||v>2.3?vec3(.30,.30,.29):glas?vec3(.02,.026,.03):d<.3?vec3(.05,.12,.08):d<.55?vec3(.06,.09,.17):d<.8?vec3(.17,.08,.04):vec3(.42,.41,.38); gGl=z<hw&&(glas&&v>.25&&v<2.3||s<9&&v>1.3&&v<1.85&&z<.18)?.7:0.; if(glas)gEm+=vec3(1.,.82,.58)*uNight*.4*gGl; } } }
  else diffuseColor.rgb*=.75+.25*lum(texture(tA,vec3(vU.xy/vec2(120.,-136.),vK>1.5?12.:13.)).rgb)/.2;`,
   fRough: 'roughnessFactor=gR;',
   fNormal: 'normal=normalize((viewMatrix*vec4(normalize(vGN)*(dot(vGN,cameraPosition-vW)<0.?-1.:1.),0.)).xyz);',

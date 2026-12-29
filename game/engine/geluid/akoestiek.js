@@ -1,5 +1,6 @@
 // Ruimtelijke akoestiek (afstand, pan, vertraging, luchtdemping, gebouw-occlusie via rayWalls).
 import { G, clamp, rayWalls } from '../kern/core.js';
+import { straatOor } from './omgevingsklank.js';
 
 const GELUID_SNELHEID = 343; // m/s
 
@@ -8,7 +9,7 @@ const GELUID_SNELHEID = 343; // m/s
  * @returns {{ d: number, pan: number, dl: number, gain: number, lpf: number, occl: number }}
  */
 export function akoestiek(x, y, z, opt = {}) {
-  const ref = G.eye || G.pl || { x: 0, y: 1.7, z: 0 };
+  const ref = straatOor(y) || G.eye || G.pl || { x: 0, y: 1.7, z: 0 };
   const refDist = opt.refDist ?? 10;
   const maxDist = opt.maxDist ?? 260;
   const dx = x - ref.x,

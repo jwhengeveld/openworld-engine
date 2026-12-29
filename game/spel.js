@@ -178,11 +178,13 @@ import {
   grantKartItem,
 } from './spellen/modes.js';
 import { selectWeapon, cycleWeapon, herlaad } from './spellen/actie/combat.js';
+import { toonVerder, hervatNu, bewaarNu } from './spellen/bewaar/bewaar.js';
 const $ = i => document.getElementById(i),
   P = new URLSearchParams(location.search);
 loadSet();
 G.pl = pl;
 G.GAME_MODES = GAME_MODES;
+G.bewaarNu = bewaarNu;
 /* alleen bestaande kwaliteiten: een verzonnen ?q= liet het starten crashen */ const kwaliteit = n =>
     Object.hasOwn(QUALITY, n),
   qn = [P.get('q'), G.set.q].find(kwaliteit) || 'middel';
@@ -476,6 +478,7 @@ async function boot() {
   if (!kapot && (!G.debug || P.has('mp') || P.has('room'))) network.connectAuto().catch(() => {});
   window.NG = {
     terug,
+    bewaarNu,
     vrij,
     live,
     bordInfo,
@@ -608,7 +611,10 @@ async function boot() {
     last = performance.now();
     requestAnimationFrame(loop);
     if (kapot) kapot();
-    else toonKeuze();
+    else {
+      toonKeuze();
+      toonVerder(start);
+    }
     verreStad(W.ver, pl.x, pl.z, () => new Promise(r => setTimeout(r, 120)));
   }
 }
@@ -684,7 +690,7 @@ function begin() {
     try {
       cv.requestPointerLock?.()?.catch?.(() => {});
     } catch {}
-  applyMode(selectedModeId());
+  if (!hervatNu()) applyMode(selectedModeId());
   help(18);
 }
 G.radioTxt = (n, t) => {

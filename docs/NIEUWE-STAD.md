@@ -27,10 +27,28 @@ In Nederland komen de gegevens uit de BGT, de 3D Basisvoorziening, het AHN, de l
 
 Het werk gebeurt in een hulpdraad (`game/engine/maak/`), die dezelfde bestanden schrijft als `tools/maak_stad.py`. De stad blijft in de browser bewaard: de tweede keer start hij meteen. De laatste acht plekken blijven staan. Verander je de bouw, verhoog dan `VERSIE` in `game/engine/maak/live.js`; bewaarde plekken worden dan opnieuw gemaakt.
 
-Een live stad heeft geen openbaar vervoer, winkels of eigen plekken. Wil je die wel, gebruik dan het script.
+Een live stad heeft geen winkels of eigen plekken. Wil je die wel, gebruik dan het script. Treinen zijn er wel: ligt er spoor, dan rijden er treinen met overwegen, en in Nederland komt er een station op de echte plek, met perrons en vertrekborden.
+
+**Bus en tram** komen er vanzelf bij als er minstens één lijn met twee haltes op de kaart ligt (in een dorp is één halte en de rit tot de rand genoeg); dan staat Tram en bus in het menu. Zo gaat het (`game/engine/maak/ov.js`):
+
+- **Lijnen en haltes** komen uit OpenStreetMap, met één vraag voor de rechthoek van de stad. De wegen van een lijn worden achter elkaar gelegd, een gat gaat over het wegennet, en op de rand wordt de lijn geknipt. Een bus die doorrijdt krijgt daar de halte "Richting" met zijn eindbestemming.
+- **Tijden** komen uit Transitous, met vier vragen per stad (overdag, ochtendspits, avond en zondag, steeds één uur). Dat uur wordt herhaald in zijn dagdeel. Tijdens het spelen wordt er niets meer gevraagd. Vraag deze dienst niet vaker dan nodig: hij is van vrijwilligers en alleen voor open, niet-commerciële projecten (voorwaarden: https://transitous.org/api/).
+- **Geschat** zijn de tijden als Transitous niet antwoordt of een lijn niet kent, zoals nachtbussen: uit afstand, toegestane snelheid en halteertijd. In `stad.json` staat dan `ovTijden: 'geschat'` of `'deels'`, anders `'echt'`.
+- **Wat afvalt** staat met de reden in de uitvoer van de bouw (`ov.weg`): te weinig haltes op de kaart, geen lijnnummer, niet op het wegennet. Metro en veerpont doen nog niet mee.
+- Antwoordt OpenStreetMap niet, dan komt de stad er zonder bus en tram, en wordt hij later nog eens geprobeerd.
 
 De kaartgegevens van OpenStreetMap komen van gedeelde, gratis servers (Overpass en Nominatim). Voor een site met veel spelers is een eigen server of tussenopslag nodig; de adressen staan bovenin `game/engine/maak/bronnen.js`.
-Een stad die nog niet gemaakt is, wordt bij de speler in de browser opgebouwd uit open data. Er hoeft niets geïnstalleerd of klaargezet te worden. Het resultaat is eenvoudiger dan een stad uit het script. Wat er precies in zit, wordt hier nog beschreven.
+### Gemeten
+
+Op één Mac met een snelle verbinding, 29 december 2026, in een lege browser (niets bewaard):
+
+| Plek | Maat | Klaar om te spelen |
+|---|---|---|
+| Zutphen | 1 × 1 km | 15 s |
+| Leeuwarden | 2 × 2 km | 43 s |
+| Gent (België, alleen OpenStreetMap) | 1,5 × 1,5 km | 20 s |
+
+Op een tragere computer of verbinding duurt het langer; op een telefoon is niet gemeten.
 
 ---
 

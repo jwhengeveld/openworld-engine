@@ -1,7 +1,7 @@
 /* Elk soort melding een eigen vaste plek, zodat ze niet over elkaar vallen (geladen door modes.js, na de gewone regels):
    de telefoon rechts (op een aanraakscherm midden boven), niveau en prestatie rechts onder het geld (groei/groei.css), politieradio rechts onder de sterren,
    gezondheid linksboven onder het kaartje op aanraken. */
-#phone{left:auto;right:24px;top:112px;bottom:auto;max-height:calc(100dvh - 130px);overflow:auto;box-sizing:border-box}
+#phone{left:auto;right:24px;top:150px;bottom:auto;max-height:calc(100dvh - 168px);overflow:auto;box-sizing:border-box}
 body:has(#phone:not([hidden])) :is(#help,#pursuit){visibility:hidden}
 body:has(#phone:not([hidden])) #toast{visibility:hidden}
 .touch #phone{right:auto;left:50%;margin-left:calc(-1 * min(155px,50vw - 24px));top:8px;max-height:calc(100dvh - 16px);z-index:30}

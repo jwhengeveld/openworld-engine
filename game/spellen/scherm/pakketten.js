@@ -10,10 +10,13 @@ import {
   removeCityPack,
   listAvailableCities,
 } from '../../engine/kern/updates.js';
+import { opslagStand, wisOpgehaald } from '../../engine/kern/cache.js';
 import { installeerModusPakket, alleExtraModi, verwijderModus, zetModiVervers } from '../../engine/kern/modi.js';
 import { ui } from '../../engine/kern/melding.js';
 import { G } from '../../engine/kern/core.js';
 import { $, el } from './basis.js';
+
+const mb = n => `${(n / 1e6).toLocaleString('nl', { maximumFractionDigits: n < 1e7 ? 1 : 0 })} MB`;
 
 /** steden en losse spellen kiezen, erbij zetten, bijwerken en weer weghalen */
 export function initPakketten() {
@@ -77,7 +80,9 @@ export function initPakketten() {
           el(
             'div',
             { className: 'upd-item' },
-            el('span', { textContent: `Stad: ${c.naam || c.id} (v${c.versie || '1.0.0'})` }),
+            el('span', {
+              textContent: `Stad: ${c.naam || c.id} (v${c.versie || '1.0.0'}${c.bytes ? `, ${mb(c.bytes)}` : ''})`,
+            }),
             del
           )
         );
@@ -107,9 +112,31 @@ export function initPakketten() {
         )
       );
     }
+    const o = await opslagStand().catch(() => null);
+    if (o?.aantal) {
+      const wis = el('button', { type: 'button', textContent: 'Wissen' });
+      wis.onclick = async () => {
+        wis.disabled = true;
+        await wisOpgehaald();
+        await renderInstalledLists();
+        ui.toast('Gewist. Je voortgang en toegevoegde steden blijven staan');
+      };
+      rows.push(
+        el(
+          'div',
+          { className: 'upd-item' },
+          el('span', {
+            textContent: `Op dit apparaat bewaard: ${o.aantal} bestanden${o.bytes ? `, ongeveer ${mb(o.bytes)}` : ''}`,
+          }),
+          wis
+        )
+      );
+    }
     uLijst.replaceChildren(...rows);
   };
   renderInstalledLists();
+  // tijdens het spelen komt er steeds iets bij: tel opnieuw als iemand kijkt
+  $('upd-box')?.addEventListener('toggle', e => e.target.open && renderInstalledLists());
   const prevVervers = G.verversModi;
   if (typeof prevVervers === 'function') {
     const both = () => {
@@ -166,6 +193,8 @@ export function initPakketten() {
       uStad.disabled = false;
     };
   if (uBtn && uUrl) {
+    uUrl.type = 'text'; // eigenaar/naam@label mag ook
+    uUrl.placeholder = 'Adres van een stad, of eigenaar/naam op GitHub';
     uUrl.onkeydown = e => e.stopPropagation();
     uBtn.onclick = async () => {
       const url = uUrl.value.trim();
@@ -176,7 +205,10 @@ export function initPakketten() {
         const res = await installCityPack(url, (a, b, f) => {
           if (uMsg) uMsg.textContent = `Pakket laden (${a}/${b}): ${f}`;
         });
-        if (uMsg) uMsg.textContent = `Stad ${res.id} geïnstalleerd!`;
+        if (uMsg)
+          uMsg.textContent = [`${res.meta?.naam || res.id} staat in de lijst met steden.`, ...(res.let || [])].join(
+            ' '
+          );
         await populateCities();
         await renderInstalledLists();
         ui.toast(`Stadspakket ${res.id} staat klaar`);

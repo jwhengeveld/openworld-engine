@@ -6,6 +6,7 @@ import race from './race/spel.js';
 import kart from './kart/spel.js';
 import split from './split/spel.js';
 import ov from './ov/spel.js';
+import trein from './trein/spel.js';
 import politie from './politie/spel.js';
 import brandweer from './brandweer/spel.js';
 import buiten from './buiten/spel.js';
@@ -30,6 +31,7 @@ export const SPELLEN = [
     kart,
     split,
     ov,
+    trein,
     rijles,
     bezorgen,
     politie,

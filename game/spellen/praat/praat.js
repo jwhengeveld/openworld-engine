@@ -90,7 +90,9 @@ export const vul = (t, extra = {}) =>
           ? straat() || 'deze straat'
           : k === 'ovoordeel'
             ? OVOORDEEL(mem.ov?.c ?? 0.8)
-            : m)
+            : k === 'hint'
+              ? G.aanwijzing?.() || 'Kijk eens omhoog'
+              : m)
   );
 
 // ---- het gespreksvenster: de ballon staat boven wie praat, de antwoorden onderin
@@ -188,6 +190,19 @@ function geheugen(id) {
       addMoney(e);
       sfx.ok();
       ui.toast(`+€ ${e}`, 'praatgeld' + e);
+    },
+    betaal: e => {
+      if (S.euro < e) {
+        ui.toast('Je hebt geen geld bij je. Het wordt opgeschreven, zonder rente', 'praatpof');
+        return false;
+      }
+      addMoney(-e);
+      return true;
+    },
+    extra: wat => {
+      if (wat !== 'vaart') return;
+      pl.boost = Math.max(pl.boost || 0, 60);
+      ui.toast('Je benen hebben er zin in. Een minuut extra snel rennen', 'praatvaart');
     },
     verzoek: s =>
       verzoek(

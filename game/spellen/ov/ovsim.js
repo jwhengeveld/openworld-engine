@@ -274,9 +274,9 @@ function trajecten(l) {
   for (const p of patronen()) {
     if (p.L[1] !== l) continue;
     const n = p.h.filter(i => i >= 0).length;
-    if (n < 8) continue;
+    if (n < (STAD.live ? 2 : 8)) continue; // een live stad is klein: een lijn heeft er maar een paar haltes
     const q = opKaart(p);
-    if (q.length < 6) continue;
+    if (q.length < (STAD.live ? 2 : 6)) continue;
     const a = q[0],
       z = q.at(-1),
       H = live.haltes,
@@ -300,6 +300,21 @@ export function beginHaltes(sh = ovState.shift, terug = ovState.terug) {
     tr = L[terug ? L.length - 1 : 0];
   return tr ? tr.q.slice(0, -1).map(k => kortNaam(live.haltes[tr.p.h[k]])) : [];
 }
+/** waar je nu in je dienst bent, om later verder te gaan: lijn, richting en de volgende halte; null als je niet rijdt */
+export function ovPlek() {
+  const terug = !!ovState.terug,
+    lijn = ovState.shift.id,
+    t = pl.mode === 'tram' && pl.tram?.drv ? pl.tram : null;
+  if (!ovState.active || ovState.klaar) return null;
+  if (t) {
+    const halte = t.st.indexOf(t.at || t.nextStop);
+    return halte < 0 || t.dienst?.klaar ? null : { lijn, terug, halte };
+  }
+  if (!D || D.klaar) return null;
+  const L = heenTerug(ovState.shift.lijn),
+    halte = L[terug ? L.length - 1 : 0]?.q.indexOf(D.st[D.i]?.k) ?? -1;
+  return halte < 0 ? null : { lijn, terug, halte };
+}
 const kortNaam = h => h.n.replace(/^[^,]+, /, ''),
   GEKEND = new Map(),
   heenTerug = l => {
@@ -312,7 +327,9 @@ const kortNaam = h => h.n.replace(/^[^,]+, /, ''),
 const aanraak = () => document.body.classList.contains('touch');
 /** haltes op de kaart, ruim binnen de rand en langs een weg waar de bus kan komen */
 const opKaart = p =>
-  p.h.map((i, k) => (i >= 0 && rand(live.haltes[i].x, live.haltes[i].z) > 120 ? k : -1)).filter(k => k >= 0);
+  p.h
+    .map((i, k) => (i >= 0 && rand(live.haltes[i].x, live.haltes[i].z) > (STAD.live ? 45 : 120) ? k : -1))
+    .filter(k => k >= 0);
 /** uit de andere stad met de tram: op hetzelfde spoor, een stukje de stad in, met dezelfde vaart */
 async function tramAankomst(a, n) {
   await 0;

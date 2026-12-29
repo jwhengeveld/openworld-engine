@@ -4,6 +4,7 @@ import { pl, place } from '../../engine/speler/player.js';
 import { input } from '../../engine/kern/input.js';
 import { haak } from '../../engine/kern/haken.js';
 import { zetLive } from '../../engine/kern/live.js';
+import { addMoney } from '../../engine/kern/voortgang.js';
 import { setWeather, setSeason } from '../../engine/beeld/sky.js';
 import { ui } from '../../engine/kern/melding.js';
 import { nearest, FEET } from '../../engine/wereld/net.js';
@@ -128,7 +129,28 @@ export default {
       B.dienst !== 'pakket'
     );
     document.body.classList.toggle('bz-eten', B.dienst === 'maaltijd');
-    begin();
+    if (!w?.verder) begin();
+  },
+  /** een halve ronde is niet terug te halen (de straat en de klok zijn weg): je krijgt wat je al verdiend had, en dezelfde dienst begint opnieuw */
+  bewaar: () =>
+    B.aan && B.fase !== 'klaar'
+      ? {
+          keus: { dienst: B.dienst, lengte: B.lengte, fiets: B.voer, scooter: B.voer },
+          verdiend: B.fase === 'laden' ? 0 : Math.round(B.verdiend),
+        }
+      : null,
+  hervatTekst: o =>
+    `een nieuwe ronde met ${{ krant: 'kranten', pakket: 'pakketten', maaltijd: 'eten' }[o.keus?.dienst] || 'de fiets'}`,
+  hervat({ keus, verdiend }) {
+    if (!VOLGORDE.includes(keus?.dienst) || !open(keus.dienst)) return false;
+    this.stop();
+    this.start({ ...keus, lengte: LENGTES.includes(keus.lengte) ? keus.lengte : 'gewoon' });
+    const euro = Math.min(200, Math.max(0, Math.round(+verdiend) || 0));
+    if (euro) addMoney(euro);
+    ui.toast(
+      `${euro ? `Je vorige ronde is afgerekend: € ${euro}. ` : ''}${DIENSTNAAM[keus.dienst]} begint opnieuw`,
+      'bz-verder'
+    );
   },
   stop() {
     if (!B.aan) return;

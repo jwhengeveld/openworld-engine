@@ -1,34 +1,31 @@
 /* de grote kaart: de kaart links, een rustig blauw paneel rechts, zoals het menu */
-#kaartscherm{position:fixed;inset:0;z-index:27;display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:minmax(0,1fr);background:#0c2448;color:#fff;touch-action:manipulation;-webkit-user-select:none;user-select:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#kaartscherm{position:fixed;inset:0;z-index:27;display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:minmax(0,1fr);background:var(--diep);color:#fff;touch-action:manipulation;-webkit-user-select:none;user-select:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 body.kaart-open :is(#hud,#touch,#t-pad){visibility:hidden}
 .ks-vak{position:relative;min-width:0;min-height:0}.ks-vak canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none;background:#dde2d6}.ks-vak canvas:active{cursor:grabbing}
-#kaartscherm button{font:600 16px/1.15 Overpass,Arial,sans-serif;border:0;border-radius:5px;background:#17458f;color:#fff;min-height:42px;padding:.45em .85em .3em;cursor:pointer;touch-action:manipulation}
-#kaartscherm button:hover{background:#2158ae}#kaartscherm button:focus-visible,#kaartscherm input:focus-visible{outline:3px solid var(--geel);outline-offset:2px}
 .ks-zoom{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:6px}
-#kaartscherm .ks-zoom button{width:50px;min-height:46px;padding:.2em 0 0;background:#fff;color:#0b3f9e;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,.3)}.ks-zoom button:nth-child(-n+2){font-size:24px!important}
+.ks-zoom button{width:52px;min-height:48px;padding:.2em 0 0;background:var(--blue);box-shadow:0 0 0 2px #fff}.ks-zoom button:nth-child(-n+2){font-size:24px}
 #kaartscherm aside{min-height:0;overflow:auto;padding:14px 16px 20px;overscroll-behavior:contain}
-#kaartscherm header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}#kaartscherm h2{margin:0;font-size:26px;line-height:1;font-weight:800}
-#kaartscherm input{width:100%;min-height:44px;padding:0 12px;border:0;border-radius:6px;background:#fff;color:#0c2350;font:500 16px Overpass,Arial,sans-serif;-webkit-user-select:text;user-select:text}
+#kaartscherm header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}#kaartscherm h2{margin:0;font-size:var(--l5);line-height:1;font-weight:800}
+#kaartscherm input{width:100%}
 .ks-treffers{list-style:none;margin:8px 0 0;padding:0}.ks-treffers li{margin-bottom:5px;font-size:15px}
-#kaartscherm .ks-treffers button{display:block;width:100%;text-align:left}.ks-treffers small{display:block;font-weight:400;font-size:13px;color:#c9d8f0}
-.ks-keus{position:relative;margin-top:12px;padding:12px;border-radius:8px;background:#fff;color:#0c2350}.ks-keus h3{margin:0;padding-right:40px;font-size:20px;line-height:1.15}.ks-keus p{margin:5px 0 10px;font-size:14px;line-height:1.35}.ks-keus p:last-child{margin-bottom:0}
-.ks-doe{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:6px}.ks-doe button{flex:1 1 130px}.ks-reden{color:#5a6a86}
+#kaartscherm .ks-treffers button{display:block;width:100%;text-align:left}.ks-treffers small{display:block;font-weight:400;font-size:13px;color:var(--zacht)}
+.ks-keus{position:relative;margin-top:12px;padding:14px;border-radius:var(--rond);background:#fff;color:#0c2350}.ks-keus h3{margin:0;padding-right:40px;font-size:20px;line-height:1.15}.ks-keus p{margin:5px 0 10px;font-size:14px;line-height:1.35}.ks-keus p:last-child{margin-bottom:0}
+.ks-doe{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:6px}.ks-doe button{flex:1 1 130px}.ks-reden{color:var(--zacht-licht)}
 #kaartscherm .ks-keus .ks-eerst{background:var(--geel);color:var(--inkt);font-weight:800}
-#kaartscherm .ks-keus .ks-weg{position:absolute;right:4px;top:4px;min-height:36px;width:36px;padding:0;background:none;color:#0c2350;font-size:24px}
-#kaartscherm h4{margin:14px 0 6px;font-size:14px;font-weight:600;color:#c9d8f0}
+#kaartscherm .ks-keus .ks-weg{position:absolute;right:4px;top:4px;width:44px;padding:0;background:none;color:#0c2350;font-size:24px}
+#kaartscherm h4{margin:14px 0 6px;font-size:14px;font-weight:600;color:var(--zacht)}
 .ks-lagen,.ks-chips{display:flex;flex-wrap:wrap;gap:6px}.ks-lagen h4{flex-basis:100%;margin-bottom:0!important}
-#kaartscherm .ks-lagen button,#kaartscherm .ks-chips button{min-height:36px;font-size:14px}
-#kaartscherm .ks-lagen button[aria-pressed=true]{background:#fff;color:var(--blue)}#kaartscherm .ks-lagen button[aria-pressed=false]{background:#14304f;color:#9fb0c8}
+.ks-lagen button,.ks-chips button{min-height:40px;padding-inline:.8em;font-size:var(--l2)}.ks-lagen button[aria-pressed=false]{background:var(--nacht);color:var(--zacht)}.touch :is(.ks-lagen,.ks-chips) button{min-height:var(--raak)}
 /* smal staand: kaart boven, paneel onder */
 @media(max-width:700px) and (orientation:portrait){#kaartscherm{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,3fr) minmax(0,2fr)}}
 /* telefoon liggend: smaller paneel */
-@media(max-height:520px){#kaartscherm{grid-template-columns:minmax(0,1fr) 280px}#kaartscherm aside{padding:8px 10px 14px}#kaartscherm h2{font-size:20px}#kaartscherm header{margin-bottom:6px}#kaartscherm header button{min-height:34px}#kaartscherm input{min-height:38px}.ks-zoom{flex-direction:row;right:8px;bottom:8px}#kaartscherm .ks-zoom button{width:44px;min-height:40px}.ks-keus{margin-top:8px;padding:9px}.ks-keus h3{font-size:17px}}
+@media(max-height:520px){#kaartscherm{grid-template-columns:minmax(0,1fr) 280px}#kaartscherm aside{padding:8px 10px 14px}#kaartscherm h2{font-size:20px}#kaartscherm header{margin-bottom:6px}.ks-zoom{flex-direction:row;right:8px;bottom:8px}.ks-zoom button{width:46px;min-height:var(--raak)}.ks-keus{margin-top:8px;padding:9px}.ks-keus h3{font-size:17px}}
 /* het kaartje in beeld is een knop */
 #kaartje{pointer-events:auto;cursor:pointer;touch-action:manipulation}
 /* wijzer naar je eigen bestemming */
-#route-wijzer{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:center;gap:9px;max-width:min(420px,44vw);padding:5px 6px 5px 12px;border-radius:999px;background:rgba(13,18,22,.74);color:#fff;font-size:16px;line-height:1.2;white-space:nowrap;pointer-events:auto;z-index:3}
+#route-wijzer{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:center;gap:9px;max-width:min(420px,44vw);padding:3px 3px 3px 12px;border-radius:var(--rond);background:var(--plaat);text-shadow:none;color:#fff;font-size:16px;line-height:1.2;white-space:nowrap;pointer-events:auto;z-index:3}
 #route-wijzer svg{width:22px;height:22px;flex:none;fill:#c9a2ff}#route-wijzer b{padding-top:2px}#route-wijzer span{overflow:hidden;text-overflow:ellipsis;padding-top:2px;opacity:.85}
-#route-wijzer button{flex:none;width:30px;height:30px;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;font-size:20px;line-height:1;cursor:pointer;touch-action:manipulation}
+#route-wijzer button{flex:none;width:44px;height:44px;padding:0;background:none;color:#fff;font-size:20px;line-height:1;cursor:pointer;touch-action:manipulation}
 @media(max-width:1000px){#route-wijzer span{display:none}}
 body.rijdt #route-wijzer{top:auto;bottom:180px}
 .photo #route-wijzer{display:none}

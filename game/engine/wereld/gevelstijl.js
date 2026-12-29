@@ -6,6 +6,8 @@ export const STIJL = /* glsl */ `float Sfh,Ssp,Sww,Swh,Ssill,Swall,Sframe; vec4 
 void sty(int s){ // maten per bouwstijl: verdiepingshoogte, raamafstand, raambreedte, raamhoogte, borstwering, materiaal, kozijnkleur
  if(s==0){ Sa=vec4(3.1,2.1,1.0,1.75); Sb=vec3(.75,9.,.95); } else if(s==1){ Sa=vec4(2.75,2.75,2.05,1.32); Sb=vec3(.90,9.,.90); } else if(s==2){ Sa=vec4(2.8,2.3,1.25,1.5); Sb=vec3(.85,9.,.92); } else if(s==3){ Sa=vec4(3.,2.2,1.25,2.2); Sb=vec3(.35,9.,.10); } else if(s==4){ Sa=vec4(2.8,3.4,2.7,1.55); Sb=vec3(.85,8.,.85); } else if(s==5){ Sa=vec4(3.,3.0,1.9,2.35); Sb=vec3(.25,9.,.12); } else if(s==6){ Sa=vec4(3.5,1.8,1.62,1.95); Sb=vec3(.95,8.,.30); } else if(s==7){ Sa=vec4(4.,3.6,3.2,2.9); Sb=vec3(.35,9.,.12); } else if(s==8){ Sa=vec4(4.5,6.,2.4,1.1); Sb=vec3(2.4,10.,.2); } else if(s==9){ Sa=vec4(2.6,3.,.0,.0); Sb=vec3(1.,11.,.9); } else if(s==10){ Sa=vec4(4.,1.5,1.44,3.55); Sb=vec3(.2,8.,.35); } else if(s==11){ Sa=vec4(3.7,2.4,2.2,1.9); Sb=vec3(.95,8.,.8); } else if(s==12){ Sa=vec4(9.,4.2,1.5,5.5); Sb=vec3(2.,9.,.6); } else { Sa=vec4(3.5,3.,1.6,1.6); Sb=vec3(1.,9.,.3); }
  Sfh=Sa.x;Ssp=Sa.y;Sww=Sa.z;Swh=Sa.w;Ssill=Sb.x;Swall=Sb.y;Sframe=Sb.z; }
+// losse deur (vlag 128): midden, breedte en breedte van zijn vak; zelfde regel als losseDeur() in gevelbouw.js. Eerst sty(s)
+vec3 deurM(int s,float W,float st,float k){ if(s==8||s==9)return vec3(W<2.4?W*.5:.9+(W-1.8)*k/15.,1.,0.); float m=W<st*1.4?.1:.35,nc=max(1.,floor((W-2.*m)/st+.35)),cw=(W-2.*m)/nc; return vec3(m+(floor(k/15.*(nc-1.)+.5)+.5)*cw,s<=3?min(1.02,cw-.2):min(s<6?cw-.3:cw-.12,1.9),cw); }
 // dakpannen naar de luchtfoto: rood pas als het dak daar echt rood is, anders bruin of antraciet
 vec3 panKleur(float w){ return mix(mix(vec3(.046,.045,.047),vec3(.098,.062,.048),smoothstep(1.08,1.26,w)),vec3(.255,.088,.044),smoothstep(1.42,1.62,w)); }
 // de gemeten gevelkleur is een gemiddelde per buurt; lichte buurten (stuc, gele en witte steen) worden daardoor te flets
@@ -38,7 +40,7 @@ vec3 room(vec3 rd,vec2 p,vec2 sz,float id,float det,out float lit,out float lamp
  lit=step(.58,h11(id*11.3)+.25*(step(.85,h11(id*4.1+floor(uTime/90.+h11(id)*7.)))-.5)*step(.8,h11(id*2.3))); return c;}
 void facade(inout vec3 col){
  vec3 N=normalize(vGN); vec3 V=normalize(cameraPosition-vW); if(dot(N,V)<0.)N=-N; vec3 Up=vec3(0,1,0),Tg=normalize(cross(Up,N)); 
- float u=vU.x/100.,v=vU.y/100.-1.,W=vU.z/100.,H=vU.w/100.; int s=int(vS.x+.5); float fl=vS.y,sd=vS.z,bk=vS.w; float side=mod(fl,4.); bool top=mod(floor(fl/8.),2.)>.5,gable=mod(floor(fl/16.),2.)>.5,hoog=mod(floor(fl/64.),2.)>.5; /* hoog: bovenbouw boven een plint die wel ramen heeft (tools/dichtmuren.py) */
+ float u=vU.x/100.,v=vU.y/100.-1.,W=vU.z/100.,H=vU.w/100.; int s=int(mod(vS.x,16.)+.5); float fl=vS.y,sd=vS.z,bk=vS.w; float side=mod(fl,4.); bool top=mod(floor(fl/8.),2.)>.5,gable=mod(floor(fl/16.),2.)>.5,hoog=mod(floor(fl/64.),2.)>.5; /* hoog: bovenbouw boven een plint die wel ramen heeft (tools/dichtmuren.py) */
  sty(s); float hb=h11(bk*1.37+.3),hs=h11(sd*2.31+.7); float dist=length(vW-uCam)+uIso*22.; float px=max(fwidth(u),fwidth(v))+1e-4;
  vec3 rd=-vec3(dot(V,Tg),dot(V,Up),-dot(V,N)); rd.z=max(rd.z,.02); // z = naar binnen
  // --- wandmateriaal (aangestuurd door echte gevelkleuren en -materialen per straat uit uGevel & uGevelMat)
@@ -126,7 +128,9 @@ void facade(inout vec3 col){
      }
    }
  }
- if(s==9&&side<1.5&&side>.5){ // garagedeur voor brede garages; losse houten bergingdeur voor voortuinbergingen
+ // losse deur in een gevel zonder rijtjesstramien: bij woningen dezelfde voordeur, anders een glazen, stalen of houten deur
+ vec3 dm=vec3(0.); bool pui=false; if(fl>127.5&&!top){ dm=deurM(s,W,Ssp,floor(vS.x/16.)); float z=abs(u-dm.x); if(fi<.5&&z<dm.z*.5)win=false; if(s<=3){ if(z<dm.y*.5+.09&&v<2.54){ win=false; door=true; dw=dm.y; dx=dm.x-dw*.5; lu=u; hi=0.; } } else pui=v>0.&&z<dm.y*.5+.06&&v<(s==12?2.1+sqrt(max(0.,1.-z*z))*.85:s==8?2.12:s==9?2.05:2.42); }
+ if(s==9&&side<1.5&&side>.5&&!pui){ // garagedeur voor brede garages; losse houten bergingdeur voor voortuinbergingen
    if(v>H-.22&&v<H+.02){ col=hs<.5?vec3(.05,.055,.06):vec3(.16,.155,.145); gR=.45; nt=vec3(0.,0.,1.); }
    else if((W>4.2||(W>3.0&&hs<.35))&&v<2.12&&v>.03&&u>.25&&u<W-.25){
      float r0=fract(v/.42); vec3 gc=hs<.5?vec3(.55,.54,.51):h11(sd*4.)<.5?vec3(.08,.16,.10):vec3(.10,.13,.22); col=gc*(.9+.2*vn(vec2(u,v)*2.)); col*=smoothstep(0.,.05,r0)*.35+.65; nt=vec3(0.,(r0<.07?.5:0.),1.); gR=.42;
@@ -145,7 +149,16 @@ void facade(inout vec3 col){
  if(s==12){ float ax=abs(x-cw*.5)/(ww*.5); float topc=sl+wh-ww*.5; if(vf>topc&&length(vec2((x-cw*.5),vf-topc))>ww*.5)win=false; }
  if(laag&&!door&&fi>nF-1.5&&v<H){ float kl=min(1.,(rL-.24)/(sl+wh)); sl*=kl; wh*=kl; }
  float x0=(cw-ww)*.5; vec2 q=vec2(x-x0,vf-sl); // positie in raamopening
- if(door){
+ if(pui){ float z=u-dm.x,az=abs(z),hw_=dm.y*.5; nt=vec3(0.,0.,1.); gR=.42; gMet=0.; gGl=0.;
+   if(s==9){ float pl=fract((z+.5)/.11); col=(hs<.35?vec3(.055,.115,.072):hs<.68?vec3(.045,.050,.056):vec3(.18,.11,.062))*(.84+.16*smoothstep(.0,.08,pl)); if(az>hw_-.05||v>1.98)col=vec3(.54,.53,.50); else if(abs(z-.33)<.035&&abs(v-.98)<.05){ col=vec3(.58,.60,.62); gMet=.9; gR=.28; } }
+   else if(s==8){ col=hs<.4?vec3(.06,.10,.17):hs<.7?vec3(.30,.31,.32):vec3(.05,.13,.09); col*=.94+.1*vn(vec2(u*2.,v*3.)); if(az>hw_-.05||v>2.05){ col=vec3(.10,.105,.11); } else if(az<.19&&abs(v-1.52)<.22){ col=vec3(.02,.028,.034); gR=.06; gGl=.5; gEm+=vec3(1.,.82,.55)*uNight*.35; } else if(abs(z-.33)<.07&&abs(v-1.02)<.02){ col=vec3(.62,.64,.66); gMet=1.; gR=.25; } }
+   else if(s==12){ float pl=fract(z/.14); col=vec3(.105,.058,.032)*(.8+.3*smoothstep(.0,.09,pl))*(.85+.3*vn(vec2(u*9.,v*1.4))); if(az<.018)col*=.25; if(abs(fract(v/.95)-.55)<.035&&az<hw_-.1){ col=vec3(.03); gR=.5; } if(az>hw_-.03)col=vec3(.34,.33,.31); }
+   else { bool mid=dm.y>1.35; vec3 kz=s==4&&hb>.5?vec3(.56,.55,.51):vec3(.05,.055,.06); // glazen toegangsdeur met een hal erachter
+     float ed=min(hw_-az,min(v-.05,2.36-v)); if(ed<.055||abs(v-2.08)<.03||(mid&&az<.04)){ col=kz; }
+     else if(v<.24){ col=vec3(.34,.35,.36); gMet=.7; gR=.4; }
+     else { col=mix(vec3(.030,.036,.040),vec3(.10,.095,.085),smoothstep(1.1,.2,v)*.5); gR=.05; gGl=.6; gEm+=(vec3(.10,.095,.085)*uSunCol*.05+vec3(1.,.82,.58)*uNight*.55)*(.55+.45*smoothstep(0.,2.,v)); }
+     float gz=mid?abs(az-.11):abs(z-hw_+.17); if(gz<.018&&v>.85&&v<1.45){ col=vec3(.60,.62,.64); gMet=1.; gR=.25; gGl=0.; gEm=vec3(0.); } } }
+ else if(door){
    vec2 dl=vec2(lu-dx,v);
    if(dl.y<.06){ col=vec3(.24,.24,.23); gR=.55; nt=vec3(0.,.35,1.); }
    else if(dl.x<.0||dl.x>dw||dl.y>2.46||(dl.y>2.06&&dl.y<2.14)){ col=fc*(.92+.1*vn(dl*6.)); gR=.42; nt=vec3(0.,0.,1.); }
@@ -213,6 +226,7 @@ void facade(inout vec3 col){
   // raamdorpel en rollaag/latei boven alle woonramen
   if(q.y<0.&&q.y>-.075&&q.x>-.06&&q.x<ww+.06&&s!=10&&s!=6){ col=(s==0||s==2)?vec3(.34,.33,.31):vec3(.20,.11,.08); gR=.6; nt=vec3(0,.35,1); } if(q.y<-.075&&q.y>-.16&&q.x>-.04&&q.x<ww+.04)col*=.62;
   if(s<=3&&q.y>wh&&q.y<wh+.20&&q.x>-.08&&q.x<ww+.08){ if(s==0||s==2){ float rk=fract(q.x/.062); col*=.76+.34*step(.14,rk); } else { col=mix(col,vec3(.42,.41,.38),.55); gR=.72; } } }
+ if((s==4||s==5)&&dm.y>0.){ vec2 bp=vec2(u-dm.x-dm.y*.5-.21,v-1.42); if(abs(bp.x)<.09&&abs(bp.y)<.24){ col=vec3(.42,.43,.44); gMet=.8; gR=.35; gGl=0.; gEm=vec3(0.); nt=vec3(0.,0.,1.); vec2 kn=fract(bp/vec2(.06,.055))-.5; if(bp.y<.11&&length(kn)<.26){ col=vec3(.08); gMet=0.; } } } // bellenbord
  // --- extra's per stijl
  if(s==1&&side>.5&&!top&&!gable&&W>2.6&&fi>.5&&v<nF*Sfh){ // Nieuwegeinse jaren-70/80 borstwerings- en rabatpanelen (uitgelijnd op huisstramien)
    float pan=isBay?step(vf,sl-.02)*step(.04,vf)*step(.28,lu)*step(lu,hw-.28):step(vf,sl-.02)*step(.04,vf)*step(.18,x)*step(x,cw-.18);
@@ -229,7 +243,7 @@ void facade(inout vec3 col){
 // ================= DAKEN: pannen, bitumen, grind, sedum en staal, met de kleur uit de luchtfoto
 export const DAK = /* glsl */ `
 vec3 dk(float c){ return pow(vec3(floor(c/2048.)/31.,floor(mod(c,2048.)/32.)/63.,mod(c,32.)/31.),vec3(2.2)); }
-void roof(inout vec3 col){ vec3 p=dk(vY); float u=vU.x/100.,v=vU.y/100.,W=vU.z/100.,H=vU.w/100.,hel=vS.y/3.,hb=h11(vS.w*1.37+.3),hs=h11(vS.z*2.31+.7); vec3 N=normalize(vGN); if(N.y<0.)N=-N; float dist=length(vW-uCam)+uIso*22.; vec3 a,n; float r; int s=int(vS.x+.5); float gl=lum(p);
+void roof(inout vec3 col){ vec3 p=dk(vY); float u=vU.x/100.,v=vU.y/100.,W=vU.z/100.,H=vU.w/100.,hel=vS.y/3.,hb=h11(vS.w*1.37+.3),hs=h11(vS.z*2.31+.7); vec3 N=normalize(vGN); if(N.y<0.)N=-N; float dist=length(vW-uCam)+uIso*22.; vec3 a,n; float r; int s=int(mod(vS.x,16.)+.5); float gl=lum(p);
  if(vK>1.5&&!(s>5&&hel<24.)&&hel>9.){ // dakpannen, rijen evenwijdig aan de goot
   vec2 h=normalize(vec2(N.x,N.z)+1e-5); vec3 Tg=vec3(-h.y,0.,h.x),D=normalize(cross(N,Tg)); if(D.y>0.)D=-D; vec2 q=vec2(u,-v); lay(12.,q/vec2(1.2,1.36),a,n,r); float pan=smoothstep(140.,20.,dist); float wm=p.r/max(p.b,.01); vec4 gmr=texture2D(uGevelMat,${inVak('vW.xz')}); vec3 tc=panKleur(wm); tc=mix(tc,p*.62,.18); float ti=h21(floor(q/vec2(.30,.34))); col=tc*(lum(a)/.21)*(.80+.40*ti*pan);
   col*=mix(1.,.55,smoothstep(.80,.92,h21(floor(q/vec2(.30,.34))+7.))*.7*pan); float fijn=smoothstep(.075,.022,max(fwidth(u),fwidth(v))); float rij=fract(q.y/.34),kol=fract(q.x/.30); col*=1.-.42*fijn*smoothstep(.22,.0,rij); col*=1.+.16*fijn*smoothstep(.72,.98,rij); col*=1.+.13*fijn*sin(kol*6.283); /* golfpannen: schaduw onder elke rij, licht op de bol */ col*=.86+.24*fbm(vec2(u*1.3+hs*40.,v*.35)); float moss=smoothstep(.55,.80,fbm(vW.xz*.6+vS.w))*smoothstep(.3,-.9,N.z); col=mix(col,vec3(.075,.095,.035)*(.6+lum(a)*2.),moss*.55); gR=r; float rd=H-v; // nokvorst en onderste rij
@@ -247,7 +261,7 @@ void roof(inout vec3 col){ vec3 p=dk(vY); float u=vU.x/100.,v=vU.y/100.,W=vU.z/1
 export const VER = /* glsl */ `
 vec3 dk(float c){ return pow(vec3(floor(c/2048.)/31.,floor(mod(c,2048.)/32.)/63.,mod(c,32.)/31.),vec3(2.2)); }
 float blok(float x,float b,float w){ float p=max(w,1e-4); return clamp((b*.5-abs(x))/p+.5,0.,1.); } // vlakje met breedte b, gemiddeld over w
-void ver(inout vec3 col){ int s=int(vS.x+.5); float hb=h11(vS.w*1.37+.3),hs=h11(vS.z*2.31+.7); vec4 gmv=texture2D(uGevelMat,${inVak('vW.xz')}); if(vK>.5){ vec3 p=dk(vY); float gl=lum(p),v=vU.y/100.,H=vU.w/100.; col=p*mix(.72,.55,smoothstep(.2,.6,gl)); if(vK>1.5){ float wm=p.r/max(p.b,.01); vec3 tc=panKleur(wm); col=mix(tc,p*.62,.18); col*=.9+.2*h21(floor(vec2(vU.x,vU.y)/vec2(140.,68.))); } col*=.88+.22*fbm(vU.xy*.004+hs*9.); col*=mix(1.,.7,uWet); gR=mix(.88,.5,uWet); return; }
+void ver(inout vec3 col){ int s=int(mod(vS.x,16.)+.5); float hb=h11(vS.w*1.37+.3),hs=h11(vS.z*2.31+.7); vec4 gmv=texture2D(uGevelMat,${inVak('vW.xz')}); if(vK>.5){ vec3 p=dk(vY); float gl=lum(p),v=vU.y/100.,H=vU.w/100.; col=p*mix(.72,.55,smoothstep(.2,.6,gl)); if(vK>1.5){ float wm=p.r/max(p.b,.01); vec3 tc=panKleur(wm); col=mix(tc,p*.62,.18); col*=.9+.2*h21(floor(vec2(vU.x,vU.y)/vec2(140.,68.))); } col*=.88+.22*fbm(vU.xy*.004+hs*9.); col*=mix(1.,.7,uWet); gR=mix(.88,.5,uWet); return; }
  float u=vU.x/100.,v=vU.y/100.-1.,W=vU.z/100.,H=vU.w/100.,fl=vS.y,sd=vS.z,side=mod(fl,4.); bool top=mod(floor(fl/8.),2.)>.5,gable=mod(floor(fl/16.),2.)>.5,hoog=mod(floor(fl/64.),2.)>.5; /* hoog: bovenbouw boven een plint die wel ramen heeft (tools/dichtmuren.py) */ sty(s); vec3 wc=brickCol(hb,vY,s); vec4 gv=gevelK(texture2D(uGevel,${inVak('vW.xz')})); if(s==4)wc=mix(vec3(.55,.54,.51),wc,.55); if(s==5&&hb<.38)wc=vec3(.60,.58,.54); if(s==6&&hb>=.45)wc=hb<.75?vec3(.36,.35,.33):vec3(.17,.17,.18); if(s==7&&hb<.6)wc=vec3(.42,.33,.24); if(s==8)wc=hb<.45?vec3(.46,.47,.48):hb<.75?vec3(.13,.15,.19):vec3(.52,.51,.47); if(s==9&&hs>=.45)wc=vec3(.18,.13,.09); if(s==10)wc=vec3(.10,.12,.14); if(s==11)wc=hb<.5?vec3(.56,.55,.52):vec3(.40,.38,.35); if(top&&H<3.4&&s<=3)wc=hs<.6?vec3(.58,.57,.54):vec3(.16,.15,.14); if(gv.a>.05&&(s<=8||s==12)&&!(top&&H<3.4))wc=mix(wc,clamp(gv.rgb*(.95+.10*hb),vec3(.035),vec3(.88)),smoothstep(.12,.52,gv.a)*.90); col=wc*(.80+.28*fbm(vec2(u*.5+sd,v*.4)));
- float px=max(fwidth(u),fwidth(v)); float nF=max(1.,floor((H+.45)/Sfh)),rL=H-nF*Sfh; if(s<=5&&!top&&rL>1.45){ nF+=1.; if(v>(nF-1.)*Sfh){ float kl=min(1.,(rL-.24)/(Ssill+Swh)); Ssill*=kl; Swh*=kl; } } float fi=floor(v/Sfh),vf=v-fi*Sfh,marg=W<Ssp*1.4?.1:.35,nc=max(1.,floor((W-2.*marg)/Ssp+.35)),cw=(W-2.*marg)/nc,ci=floor((u-marg)/cw),x=u-marg-(ci+.5)*cw; float ww=min(Sww,cw-.28); if(s==6||s==10||s==11)ww=cw-.1; float wn=(side>.5&&W>1.35&&v>0.&&v<nF*Sfh&&ci>=0.&&ci<nc&&Sww>.1&&(!top||hoog&&fi*Sfh>4.6)&&!gable&&s!=9)?1.:0.; float m=wn*blok(x,ww,px)*blok(vf-Ssill-Swh*.5,Swh,px); float kz=wn*blok(x,ww+.16,px)*blok(vf-Ssill-Swh*.5,Swh+.16,px); col=mix(col,vec3(Sframe*.5),clamp(kz-m,0.,1.)*.8); float cid=ci+fi*17.+sd*131.; float hc=h11(cid*.731); col=mix(col,vec3(.018,.021,.024)+vec3(.09)*step(.7,hc),m); gGl=m; gR=mix(.86,.10,m); float on=step(.58,h11(cid*11.3))*smoothstep(.25,.7,uNight+h11(cid*4.4)*.35-.12); if(s==7&&fi<.5)on=max(on,smoothstep(.01,.3,uNight)); gEm+=mix(vec3(1.,.70,.40),vec3(1.,.90,.74),h11(cid*6.1))*on*m*.55; if(mod(floor(fl/32.),2.)<.5){ if(v>H-.16&&s!=9&&!gable)col=mix(col,vec3(.42),.6); col*=mix(.8,1.,smoothstep(0.,.8,H-v)); } col*=mix(1.,.8,uWet); }
+ float px=max(fwidth(u),fwidth(v)); float nF=max(1.,floor((H+.45)/Sfh)),rL=H-nF*Sfh; if(s<=5&&!top&&rL>1.45){ nF+=1.; if(v>(nF-1.)*Sfh){ float kl=min(1.,(rL-.24)/(Ssill+Swh)); Ssill*=kl; Swh*=kl; } } float fi=floor(v/Sfh),vf=v-fi*Sfh,marg=W<Ssp*1.4?.1:.35,nc=max(1.,floor((W-2.*marg)/Ssp+.35)),cw=(W-2.*marg)/nc,ci=floor((u-marg)/cw),x=u-marg-(ci+.5)*cw; float ww=min(Sww,cw-.28); if(s==6||s==10||s==11)ww=cw-.1; float wn=(side>.5&&W>1.35&&v>0.&&v<nF*Sfh&&ci>=0.&&ci<nc&&Sww>.1&&(!top||hoog&&fi*Sfh>4.6)&&!gable&&s!=9)?1.:0.; if(fl>127.5&&fi<.5){ vec3 dm=deurM(s,W,Ssp,floor(vS.x/16.)); wn*=step(dm.z*.5,abs(u-dm.x)); } float m=wn*blok(x,ww,px)*blok(vf-Ssill-Swh*.5,Swh,px); float kz=wn*blok(x,ww+.16,px)*blok(vf-Ssill-Swh*.5,Swh+.16,px); col=mix(col,vec3(Sframe*.5),clamp(kz-m,0.,1.)*.8); float cid=ci+fi*17.+sd*131.; float hc=h11(cid*.731); col=mix(col,vec3(.018,.021,.024)+vec3(.09)*step(.7,hc),m); gGl=m; gR=mix(.86,.10,m); float on=step(.58,h11(cid*11.3))*smoothstep(.25,.7,uNight+h11(cid*4.4)*.35-.12); if(s==7&&fi<.5)on=max(on,smoothstep(.01,.3,uNight)); gEm+=mix(vec3(1.,.70,.40),vec3(1.,.90,.74),h11(cid*6.1))*on*m*.55; if(mod(floor(fl/32.),2.)<.5){ if(v>H-.16&&s!=9&&!gable)col=mix(col,vec3(.42),.6); col*=mix(.8,1.,smoothstep(0.,.8,H-v)); } col*=mix(1.,.8,uWet); }
 `;

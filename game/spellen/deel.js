@@ -19,6 +19,9 @@
     'vijftien',
   ][n] || String(n);
 import { G } from '../engine/kern/core.js';
+import { IN_APP } from '../engine/kern/cache.js';
+import { ENGINE_INFO } from '../engine/kern/updates.js';
+import { STAD, STAD_ID } from '../engine/kern/stad.js';
 import { setPolitieEnabled } from './actie/politie.js';
 /** 83 → 1:23; met d erbij ook tienden */ export const klok = (t, d) => {
   const v = Math.max(0, t);
@@ -42,3 +45,29 @@ export const politieKeus = () => ({
     { t: 'Uit', aan: !G.politieEnabled, blijf: 1, f: () => setPolitieEnabled(false, true) },
   ],
 });
+/** een link naar dit spel in deze stad. In een app geldt het openbare adres (zoals bij de uitnodiging voor samen spelen).
+    Wat achter # staat gaat nooit naar een server */
+export function spelLink(spel, na) {
+  const u = new URL((IN_APP && (STAD.adres || ENGINE_INFO.adres)) || location.href);
+  u.search = '';
+  u.hash = na;
+  if (!(IN_APP && STAD.adres)) u.searchParams.set('stad', STAD_ID);
+  u.searchParams.set('mode', spel);
+  return u.href;
+}
+/** delen met het venster van het apparaat, en anders kopiëren. Geeft 'gedeeld', 'gekopieerd', 'gestopt' of '' (lukte niet) */
+export async function deelLink(url, tekst) {
+  if (navigator.share)
+    try {
+      await navigator.share({ text: tekst, url });
+      return 'gedeeld';
+    } catch (e) {
+      if (e?.name === 'AbortError') return 'gestopt';
+    }
+  try {
+    await navigator.clipboard.writeText(url);
+    return 'gekopieerd';
+  } catch {
+    return '';
+  }
+}

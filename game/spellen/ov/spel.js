@@ -3,7 +3,7 @@ import { G } from '../../engine/kern/core.js';
 import { pl } from '../../engine/speler/player.js';
 import { tramAct } from '../../engine/ov/tram.js';
 import { ui } from '../../engine/kern/melding.js';
-import { setWeather, setSeason } from '../../engine/beeld/sky.js';
+import { W, setWeather, setSeason } from '../../engine/beeld/sky.js';
 import { zetLive } from '../../engine/kern/live.js';
 import {
   buildOvSim,
@@ -16,13 +16,14 @@ import {
   ovState,
   skipOvStop,
   stopDienst,
+  ovPlek,
   richtingen,
   beginHaltes,
   OV_SHIFTS,
   zetShifts,
 } from './ovsim.js';
 import { aankomst, aangekomen } from '../../engine/ov/grens.js';
-import { STAD_ID } from '../../engine/kern/stad.js';
+import { STAD, STAD_ID } from '../../engine/kern/stad.js';
 
 /** uit de cabine kan alleen als de tram stilstaat met de deuren dicht */
 const verlaatCabine = () => {
@@ -78,10 +79,11 @@ export default {
   eigenBord: true,
   css: true,
   naam: 'Tram en bus',
-  desc: `Rijd ${STAD_ID === 'nieuwegein' ? 'tramlijn 20 of 21 of een van de vijf buslijnen' : 'een tram of bus'}, met echte haltes en rijtijden. Kom op tijd en rem zacht, want je reizigers staan.`,
+  desc: `Rijd ${STAD_ID === 'nieuwegein' ? 'tramlijn 20 of 21 of een van de vijf buslijnen' : 'een tram of bus'}, met echte haltes${STAD.ovTijden === 'geschat' ? ' en geschatte rijtijden' : STAD.ovTijden === 'deels' ? '. Sommige rijtijden zijn geschat' : ' en rijtijden'}. Kom op tijd en rem zacht, want je reizigers staan.`,
   bouw: buildOvSim,
   start(w) {
     zetLive(false);
+    if (w?.verder) return void stopOvSim(); // hervat volgt meteen
     if (w?.lijn)
       Object.assign(ovState, {
         terug: !!w.richting,
@@ -110,6 +112,23 @@ export default {
   },
   stop() {
     stopOvSim();
+  },
+  /** je begint weer bij de halte waar je naartoe reed of stond; wat je verdiende had je al */
+  bewaar: () => (ovState.laadt ? undefined : ovPlek()),
+  async hervat(o) {
+    await zetShifts();
+    if (!dienst(o.lijn) || G.gameMode !== 'ov') return false;
+    const terug = !!o.terug,
+      n = beginHaltes(dienst(o.lijn), terug).length;
+    if (!n) return false;
+    Object.assign(ovState, {
+      gekozen: o.lijn,
+      terug,
+      halte: Math.max(0, Math.min(n - 1, o.halte | 0)),
+      uur: G.hour,
+      weer: W.name,
+    });
+    startOvSim(o.lijn);
   },
   stap: dt => updateOvSim(dt),
   actieE: () => ovDoorAction(),

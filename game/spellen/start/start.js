@@ -149,8 +149,6 @@ export function toonStart(spel, { spelen, annuleer } = {}) {
     rec = el('p', undefined, 'sk-record'),
     dag = el('p', undefined, 'sk-dag'),
     info = el('div', undefined, 'sk-info');
-  doek.width = 640;
-  doek.height = 360;
   foto.alt = '';
   beeld.append(doek, foto);
   info.append(beeld, el('h2', spel.naam), el('p', spel.desc, 'sk-uitleg'), rec, dag);
@@ -158,9 +156,9 @@ export function toonStart(spel, { spelen, annuleer } = {}) {
     rijen = el('div', undefined, 'sk-rijen'),
     keus = el('div', undefined, 'sk-keus');
   keus.append(stap, rijen);
-  const terug = el('button', '', 'sk-terug'),
+  const terug = el('button', '', 'sk-terug op-rustig'),
     vorige = el('button', 'Zelfde als vorige keer', 'sk-vorige'),
-    ga = el('button', '', 'sk-ga'),
+    ga = el('button', '', 'sk-ga op-hoofd'),
     voet = el('div', undefined, 'sk-voet');
   const meer = (spel.extra?.() || []).map(([t, f]) => {
     const b = el('button', t, 'sk-meer');
@@ -212,6 +210,14 @@ export function toonStart(spel, { spelen, annuleer } = {}) {
   terug.onclick = achteruit;
   vorige.onclick = () => speel(vul(items, oud));
 
+  /** het kaartje precies zo groot als zijn vak, dan valt er niets van de baan buiten beeld */
+  let nuKaart = null;
+  const kaartje = k => {
+    doek.width = beeld.clientWidth || 640;
+    doek.height = beeld.clientHeight || 360;
+    return tekenKaartje(doek, k);
+  };
+  new ResizeObserver(() => doek.hidden || beeld.hidden || !nuKaart || kaartje(nuKaart)).observe(beeld);
   /** plaatje: de baan of plek op de kaart, anders het beeld van het spel, anders de stad */
   function toonBeeld() {
     const kaart = items.map(q => lijstVan(q, w).find(o => o.w === w[q.sleutel])?.kaart).find(Boolean),
@@ -225,11 +231,11 @@ export function toonStart(spel, { spelen, annuleer } = {}) {
         foto.onerror = () => {
           foto.hidden = true;
           doek.hidden = false;
-          tekenKaartje(doek);
+          kaartje((nuKaart = {}));
         };
         foto.src = innerHeight > 560 ? v : u;
       }
-    } else beeld.hidden = !tekenKaartje(doek, kaart || {});
+    } else beeld.hidden = !kaartje((nuKaart = kaart || {}));
     let r = '';
     try {
       r = spel.record?.(w) || '';

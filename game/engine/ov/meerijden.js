@@ -11,6 +11,12 @@ import { cab } from './cabine.js';
 import { maakRij } from './rijmodel.js';
 import { trams, aanraak, pick, stapTram } from './tram.js';
 import { DOORS, SEATS, info, LEN, MODS, U0 } from './tramvorm.js';
+import { isBus, busThing, busIn, busBinnen, busDoe, busStap, busCam, busUit } from './busreis.js';
+import { reis, beginReis, keerReis, haltReis, wegReis, eindReis } from './reis.js';
+import { NR, side } from './rijlijn.js';
+import { slotHalte } from './tramdienst.js';
+import { PERRON } from './tramvorm.js';
+import { roep } from '../kern/haken.js';
 import { inTram, doorPos, nearDoor, openDoors, busy } from './tramreizigers.js';
 import {
   inZone,
@@ -31,6 +37,7 @@ export function tramThing() {
   // wat kan de speler nu met E?
   if (pl.mode === 'tram') {
     const t = pl.tram;
+    if (isBus(t)) return busBinnen();
     if (t.drv) {
       if (inZone(t)) return { t: 'deur', txt: 'Deuren openen' };
       if (t.at) return { t: 'deur', txt: 'Deuren sluiten' };
@@ -43,7 +50,14 @@ export function tramThing() {
     const k = nearDoor(pl.tu);
     if (t.open > 0.8 && Math.abs(DOORS[k] - pl.tu) < 1.1 && !pl.sit)
       return { t: 'uit', txt: `Uitstappen bij ${t.at?.n || 'de halte'}` };
-    if (pl.sit) return { t: 'staan', txt: 'Opstaan' };
+    /* aan een halte kun je er altijd uit, waar je ook zit of staat */ if (
+      t.open > 0.8 &&
+      t.at &&
+      (pl.sit || pl.tu > 3.3)
+    )
+      return { t: 'uit', txt: `Uitstappen bij ${t.at.n}` };
+    /* soft: alleen in beeld als hij stilstaat, onderweg is het uitzicht belangrijker */ if (pl.sit)
+      return { t: 'staan', txt: 'Opstaan', soft: true };
     if (pl.tu < 3.3) return { t: 'cab', txt: 'De cabine in: zelf rijden' };
     const s = seatNear(t);
     if (s >= 0) return { t: 'zit', o: s, txt: 'Gaan zitten' };
@@ -64,7 +78,7 @@ export function tramThing() {
           return { t: 'tram', o: t, k, txt: `Tram naar ${t.dest} instappen` };
       }
   }
-  return null;
+  return busThing();
 }
 const seatNear = t => {
   let b = -1,
@@ -81,6 +95,8 @@ const seatNear = t => {
 };
 /** voert de gekozen tramactie uit, zoals instappen, uitstappen of de cabine gebruiken */
 export function tramAct(n) {
+  if (n.t === 'tram' && n.o.type === 'bus') return busIn(n);
+  if (isBus(pl.tram)) return busDoe(n);
   const t = n.o?.m ? n.o : pl.tram;
   switch (n.t) {
     case 'tram':
@@ -107,6 +123,7 @@ export function tramAct(n) {
       );
       sfx.piep?.();
       G.ev?.('tram');
+      stapIn(t);
       return true;
     case 'cab':
       if (pl.mode !== 'tram') {
@@ -138,11 +155,13 @@ export function tramAct(n) {
           ? 'Jij rijdt! Gas is rijden, Rem is remmen. Je kunt de knoppen op de tafel ook aantikken'
           : 'Jij rijdt! W is rijden, S is remmen. Alles op de tafel werkt ook met de muis, V wisselt van standpunt'
       );
+      eindReis();
       G.ev?.('bestuurder');
       return true;
     case 'cabuit':
       release(t);
       Object.assign(pl, { tu: 3.4, tw: 0, tr0: 0 });
+      stapIn(t);
       ui.toast('De bestuurder neemt het weer over, zichtbaar opgelucht');
       return true;
     case 'zit':
@@ -200,28 +219,113 @@ const stand = t => {
     pl.tr0 = 0;
   }
 };
-/** zet de speler bij de dichtstbijzijnde deur buiten de tram */
-export function exitTram() {
-  const t = pl.tram;
+// ================= de rit van de reiziger (reis.js): wat het lijnkaartje en de stopknop nodig hebben
+const zicht_ = t => {
+  const nx = t.at || t.st.find(q => q.s > t.s + 4),
+    i = nx ? t.st.indexOf(nx) : t.st.length - 1;
+  return { st: t.st.map(q => q.n), i, naar: t.dest, lijn: NR[t.k] };
+};
+function stapIn(t) {
+  beginReis({ soort: 'tram', wagen: t, kleur: [1, 0.72, 0], ...zicht_(t) });
+  Object.assign(t, { rk: t.k, ra: t.at, rg: null, ru: 0 });
+  reis.staat = !!t.at;
+}
+/** na elke stap van de tram: welke halte, hoe ver, en aan het eindpunt eruit. Geeft true als de speler is uitgestapt */
+function stapMee(t, dt) {
+  if (!reis.aan || reis.wagen !== t) stapIn(t);
+  if (t.uit) {
+    exitTram(true);
+    return true;
+  }
+  reis.v = t.v;
+  reis.m += t.v * dt;
+  reis.laat = t.rit?.v || 0;
+  if (t.ru > 0 && t.open > 0.9 && (t.ru -= dt) <= 0) {
+    ui.toast('Eindpunt. Iedereen stapt uit, ook wie net zo lekker zat');
+    exitTram();
+    return true;
+  }
+  if (t.rk !== t.k) {
+    t.rk = t.k;
+    t.rg = null;
+    t.ra = t.at;
+    if (!(t.ru > 0)) {
+      keerReis(zicht_(t));
+      reis.staat = !!t.at;
+    }
+    return false;
+  }
+  if (t.at !== t.ra && !(t.ru > 0)) {
+    t.ra = t.at;
+    if (t.at) {
+      haltReis(t.st.indexOf(t.at));
+      if (t.at.eind || (t.rit && slotHalte(t.rit, t.at))) t.ru = 3;
+    } else wegReis(zicht_(t).i);
+  }
+  if (t.at) {
+    /* wie op stop drukte krijgt de tijd om op te staan */ if (
+      reis.stop &&
+      t.opening &&
+      t.dwell < 3 &&
+      reis.wachtT < 12
+    ) {
+      t.dwell = 3;
+      reis.wachtT += dt;
+    }
+    return false;
+  }
+  /* vlak na het wegrijden wijst nextStop nog naar de halte achter je */ const nx = t.st.find(q => q.s > t.s + 4),
+    i = nx ? t.st.indexOf(nx) : -1;
+  if (i < 0) return false;
+  if (i !== reis.i) reis.i = i;
+  const a = i ? t.st[i - 1].s : 0;
+  reis.f = clamp((t.s - a) / Math.max(1, nx.s - a), 0, 1);
+  if (t.gong === nx && t.rg !== nx) {
+    t.rg = nx;
+    roep('reis', 'nader', reis);
+  }
+  const s = `${nx.n}: de tram stopt`;
+  if (reis.stop && t.info !== s) info(t, s);
+  return false;
+}
+/** het perron van de laatste halte: daar sta je als de tram er niet meer is of nog rijdt */
+function laatstePerron(t) {
+  const st = t.st.filter(q => q.s <= t.s + 2).at(-1) || t.st[0];
+  if (!st) return null;
+  const o = side(t, clamp(st.s - 14, st.a + 3, st.b - 3), st.kant * (st.w0 + 1.3));
+  return { x: o.x, y: o.y + PERRON, z: o.z, h: o.h };
+}
+/** zet de speler bij de dichtstbijzijnde deur buiten de tram, op het perron. laatste: bij de vorige halte, want de tram is er niet meer */
+export function exitTram(laatste = false) {
+  if (isBus(pl.tram)) return busUit(true);
+  const t = pl.tram,
+    reed = !t.drv && !t.at;
   stand(t);
   if (t.drv) release(t);
-  let q = doorPos(t, nearDoor(pl.tu), 2.3 * (t.at ? t.kant : 1));
+  t.ru = 0;
+  let q =
+    ((laatste === true || reed) && laatstePerron(t)) || doorPos(t, nearDoor(pl.tu, t, t.at), 2.3 * (t.at ? t.kant : 1));
   const g = ground(q.x, q.z, q.y + 0.8);
   Object.assign(pl, {
     x: q.x,
     z: q.z,
     y: g.h,
+    mode: 'walk',
+    show: true,
     tram: null,
     pose: 0,
     fp: false,
     h: q.h - (Math.PI / 2) * (t.at ? t.kant : 1),
   });
+  /* met je gezicht naar het voertuig: je ziet het wegrijden, en de camera staat er niet middenin */ pl.h += Math.PI;
   pl.yaw = pl.h - Math.PI / 2;
   sfx.door();
+  eindReis(reis.i === reis.st.length - 1);
 }
 export const O = {};
 /** laat de tram een stap rijden en houdt de speler erin zittend, lopend of besturend */
 export function tramStep(dt) {
+  if (isBus(pl.tram)) return busStap(dt);
   const t = pl.tram;
   /* eerst de tram, dan pas camera en tafel: andersom loopt de bak een beeld voor en trillen de stijlen */ if (
     !G.geenBurgers &&
@@ -239,6 +343,7 @@ export function tramStep(dt) {
     pl.vz = -Math.sin(O.h) * t.v;
     return;
   }
+  if (stapMee(t, dt)) return;
   pl.vx = pl.vz = 0;
   if (pl.sit) {
     if (Math.hypot(input.x, input.y) > 0.5) {
@@ -277,6 +382,7 @@ export function tramStep(dt) {
 }
 /** zet de camera in of bij de tram en houdt de cabine en het geluid bij */
 export function tramCam(dt, cam, setFov) {
+  if (isBus(pl.tram)) return busCam(dt, cam, setFov);
   const t = pl.tram;
   let i = 0;
   const u = pl.sit ? pl.sit.u : t.drv ? 1.6 : pl.tu;

@@ -1,0 +1,31 @@
+/* het lijnkaartje en de stopknop van wie meerijdt met bus of tram */
+#reis{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:3;display:flex;align-items:stretch;gap:12px;width:min(640px,calc(100vw - 32px));box-sizing:border-box;zoom:var(--tekst,1);padding:10px 10px 10px 14px;background:var(--papier);color:var(--inkt);text-shadow:none;border-radius:var(--rond);pointer-events:auto}
+#reis[hidden]{display:none}
+#reis .rz-info{flex:1;min-width:0}
+#reis .rz-kop{display:flex;align-items:baseline;gap:8px;margin:0;font-size:16px;line-height:1.2;white-space:nowrap}
+#reis .rz-lijn{flex:none;min-width:30px;padding:.28em .4em .1em;border-radius:4px;text-align:center;font-size:17px;font-weight:800}
+#reis .rz-naar{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#reis .rz-wat{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+#reis.stopt .rz-wat{color:var(--fout)}
+#reis .rz-baan{position:relative;display:flex;margin:11px 0 0;padding:0;list-style:none}
+#reis .rz-baan::before{content:"";position:absolute;left:calc(50%/var(--n,5));right:calc(50%/var(--n,5));top:6px;height:4px;background:var(--inkt)}
+#reis li{position:relative;flex:1 1 0;min-width:0;text-align:center;font-size:13px;line-height:1.2}
+#reis li s{display:block;width:10px;height:10px;margin:0 auto 5px;border:3px solid var(--inkt);border-radius:50%;background:var(--papier);text-decoration:none}
+#reis li span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;hyphens:auto;overflow-wrap:break-word;letter-spacing:-.01em;padding:0 4px}
+#reis li.was{color:#6b7680}
+#reis li.was s{background:var(--inkt)}
+#reis li.nu{font-weight:700}
+#reis .rz-baan>i{position:absolute;top:-1px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--fout);box-shadow:0 0 0 2px var(--papier);transition:left .3s linear}
+#reis .rz-stop{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:76px;min-height:56px;margin:0;padding:6px 10px;font:inherit;font-size:19px;font-weight:800;line-height:1;color:#fff;background:var(--fout);border:0;border-radius:var(--rond);cursor:pointer;touch-action:manipulation}
+#reis .rz-stop kbd{font-size:13px;font-weight:700;color:var(--inkt);background:var(--papier);border-radius:3px;padding:.25em .5em .1em}
+#reis.stopt .rz-stop{background:var(--geel);color:var(--inkt)}
+#reis .rz-stop:disabled{opacity:.45;cursor:default}
+body.touch #reis .rz-stop kbd{display:none}
+/* je rijdt niet zelf: geen gas, rem, noodrem of snelheidsmeter */
+body.reist #t-gas,body.reist #t-brake,body.reist #t-hb,body.reist #speed{display:none!important}
+body.reist:not(.touch) #prompt{bottom:148px}
+/* op een laag scherm (telefoon): alleen lijn, volgende halte en de knop, onderin tussen de duimen */
+@media(max-height:520px){#reis{left:152px;right:308px;transform:none;width:auto;max-width:400px;bottom:8px;padding:6px 6px 6px 10px;gap:8px}#reis .rz-kop{font-size:14px;flex-wrap:wrap}#reis .rz-naar{display:none}#reis .rz-wat{margin-left:0}#reis .rz-baan{margin-top:7px}#reis li{font-size:0}#reis li s{margin-bottom:0}#reis .rz-stop{min-width:64px;font-size:17px}}
+/* smalle tablet: tussen de stuurstick en de knoppen; staand scherm: erboven */
+@media(min-height:521px) and (max-width:1240px) and (orientation:landscape){.touch #reis{left:190px;right:282px;transform:none;width:auto}}
+@media(orientation:portrait){.touch #reis{bottom:250px;width:calc(100vw - 24px)}}

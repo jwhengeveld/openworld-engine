@@ -9,8 +9,16 @@ import {
   cityPackList,
   cityPackDelete,
   cityPackWissel,
+  cityPackGet,
   haalNet,
+  IN_APP,
 } from './cache.js';
+import { leesAdres } from './bron/adres.js';
+import { GRENZEN, kijkLijst, inhoudFout, schoneStad } from './bron/nakijken.js';
+
+// de lichte starter haalt de zware bestanden uit openbare bronnen; dat moet geregeld zijn voordat het spel iets ophaalt
+const instelling = globalThis.document?.querySelector?.('meta[name=bronnen]')?.content;
+if (typeof instelling === 'string' && instelling && !IN_APP) await (await import('./bron/begin.js')).begin(instelling);
 
 export const ENGINE_INFO = {
   engine: 'open-city-engine',
@@ -56,24 +64,13 @@ export function vergelijkVersie(a, b) {
   return 0;
 }
 
-/** klopt het bestand met de pakketlijst? Daarin staan de eerste 16 tekens van de SHA-256 (hash) of de hele (sha256) */
-async function verifySha256(bytes, expectedHex) {
-  if (!expectedHex || typeof expectedHex !== 'string') return true;
-  if (!globalThis.crypto?.subtle?.digest) return true;
-  const hash = await globalThis.crypto.subtle.digest('SHA-256', bytes);
-  const got = [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join('');
-  if (!got.startsWith(expectedHex.trim().toLowerCase())) {
-    throw new Error('een bestand is beschadigd binnengekomen');
-  }
-  return true;
-}
-
 /** Pas een engine-update toe: op Desktop via electron-updater, in de browser door de engine-cache te legen en te herladen. */
 export async function applyEngineUpdate() {
   if (typeof window !== 'undefined' && window.NG_DESKTOP?.installUpdate) {
     return window.NG_DESKTOP.installUpdate();
   }
   await cacheClearEngine();
+  if (instelling && !IN_APP) await (await import('./bron/begin.js')).nieuweStarter();
   if (typeof location !== 'undefined') {
     const u = new URL(location.href);
     u.searchParams.set('_u', String(Date.now()));
@@ -127,7 +124,10 @@ export async function checkEngineUpdate(manifestUrl = 'engine/versie.json') {
 export async function checkCityUpdate(stad = globalThis.STAD) {
   const id = stad?.id || 'nieuwegein';
   const huidig = stad?.versie || '1.0.0';
-  const url = stad?.updateUrl || `steden/${id}/pack.json`;
+  const url =
+    stad?.updateUrl ||
+    (stad?._uitPakket && (await cityPackList()).find(s => s.id === id)?.updateUrl) ||
+    `steden/${id}/pack.json`;
   try {
     const sep = url.includes('?') ? '&' : '?';
     const r = await fetch(`${url}${sep}t=${Date.now()}`, { cache: 'no-store' });
@@ -157,47 +157,99 @@ export async function checkCityUpdate(stad = globalThis.STAD) {
   }
 }
 
+/** haalt pack.json op bij de eerste plek die hem heeft; geeft { lijst, bases } met die plek voorop */
+async function haalLijst(bases) {
+  let fout;
+  for (const [i, basis] of bases.entries())
+    try {
+      const b = await haalNet(basis + 'pack.json', { ...BUITEN, cache: 'no-store' }, grens(GRENZEN.lijst), 20000);
+      return { lijst: JSON.parse(new TextDecoder().decode(b)), bases: [basis, ...bases.filter((_, k) => k !== i)] };
+    } catch (e) {
+      fout ||= e;
+    }
+  throw new Error(`daar staat geen stadspakket (${fout?.message || 'geen pack.json'})`);
+}
+/** naar een vreemde bron gaat niets mee behalve de vraag om het bestand */
+const BUITEN = { credentials: 'omit', referrerPolicy: 'no-referrer' };
+/** telt mee tijdens het ophalen en breekt af zodra er meer binnenkomt dan mag */
+const grens = max => {
+  let n = 0;
+  return k => {
+    if ((n += k) > max) throw new Error('groter dan de lijst zegt');
+  };
+};
+
 /**
- * Installeer of update een extern stadspakket (pack.json) onafhankelijk van de engine.
- * Op Mac/Windows wordt het weggeschreven naar userData/cities/<id>/ via IPC.
- * In Browser/Android wordt het opgeslagen in IndexedDB (citypacks).
+ * Een stad van een ander erbij zetten of bijwerken. `invoer` is het adres van een pack.json (of stad.json, of de map), of een repository als
+ * eigenaar/naam@label. Alleen gegevens gaan mee, nooit code, en elk bestand wordt nagekeken (bron/nakijken.js). Wat bij de vorige versie al
+ * op het apparaat stond wordt niet opnieuw opgehaald. Op Mac en Windows doet de app het zelf en schrijft hem naar userData/cities/<id>/.
  */
-export async function installCityPack(manifestUrl, onProgress) {
-  const url = String(manifestUrl || '').trim();
-  if (!url) throw new Error('Geen pakket-URL opgegeven');
+export async function installCityPack(invoer, onProgress) {
+  const plekken = leesAdres(invoer);
   if (typeof window !== 'undefined' && window.NG_DESKTOP?.installCityPack) {
-    return window.NG_DESKTOP.installCityPack(url);
+    let fout;
+    for (const b of plekken)
+      try {
+        return await window.NG_DESKTOP.installCityPack(b + 'pack.json');
+      } catch (e) {
+        fout ||= e;
+      }
+    throw fout;
   }
-  const r = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout?.(30000) });
-  if (!r.ok) throw new Error(`Kan manifest niet ophalen (${r.status})`);
-  const manifest = await r.json();
-  const id = String(manifest.id || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9-]/g, '');
-  if (!id) throw new Error('Ongeldige stad-id in pack.json');
-  if ((await gebundeld()).some(s => s.id === id)) throw new Error(`${manifest.naam || id} hoort al bij het spel`);
-  if (manifest.engineMin && vergelijkVersie(manifest.engineMin, ENGINE_INFO.versie) > 0)
-    throw new Error(`Deze stad heeft engine v${manifest.engineMin} nodig`);
-  const basis = url.replace(/[^/]*$/, '');
-  const bestanden = Array.isArray(manifest.bestanden) ? manifest.bestanden : [{ pad: 'stad.json' }];
+  const { lijst, bases } = await haalLijst(plekken),
+    info = await laadEngineInfo(),
+    k = kijkLijst(lijst, { engine: info.versie, bezet: (await gebundeld()).map(s => s.id) });
+  if (k.fouten.length) throw new Error(k.fouten.slice(0, 3).join('; '));
+  const { id } = k.stad,
+    updateUrl = bases[0] + 'pack.json',
+    oud = (await cityPackList()).find(s => s.id === id);
+  if (oud && !bases.some(b => b + 'pack.json' === oud.updateUrl))
+    throw new Error(`er staat al een stad "${id}" van een ander adres; haal die eerst weg`);
 
   // eerst alles apart binnenhalen, dan pas in één keer wisselen: valt het net halverwege uit, dan blijft de oude stad werken
-  let gedaan = 0;
-  const klaarzet = `${id}~nieuw`;
+  const klaarzet = `${id}~nieuw`,
+    rij = [...k.bestanden],
+    vol = () => new Error('er is te weinig opslagruimte in de browser');
+  let gedaan = 0,
+    opgehaald = 0,
+    stop = false;
+  const haal = async b => {
+    let fout;
+    for (const basis of bases)
+      try {
+        // niet uit de tussenopslag van de browser: daar kan nog tien minuten het bestand van de vorige versie in staan
+        const buf = await haalNet(basis + b.pad, { ...BUITEN, cache: 'no-store' }, grens(b.grootte), 30000);
+        opgehaald += buf.length;
+        const f = await inhoudFout(b, buf);
+        if (f) throw new Error(f);
+        return buf;
+      } catch (e) {
+        fout = e;
+      }
+    throw fout;
+  };
+  const werk = async () => {
+    for (let b; !stop && (b = rij.shift());) {
+      let buf = b.pad !== 'stad.json' && oud?.hashes?.[b.pad] === b.hash ? await cityPackGet(id, b.pad) : null;
+      if (!buf) {
+        buf = await haal(b);
+        if (b.pad === 'stad.json') {
+          const s = schoneStad(JSON.parse(new TextDecoder().decode(buf)), id);
+          if (s.fouten.length) throw new Error(s.fouten.join('; '));
+          buf = new TextEncoder().encode(JSON.stringify({ ...s.stad, versie: k.stad.versie }));
+        }
+      }
+      if (!(await cityPackPut(klaarzet, b.pad, buf))) throw vol();
+      gedaan++;
+      onProgress?.(gedaan, k.bestanden.length, b.pad);
+    }
+  };
   await cityPackDelete(klaarzet);
   try {
-    for (const item of bestanden) {
-      const pad = typeof item === 'string' ? item : item?.pad;
-      if (!pad || pad.includes('..') || /\.m?js$/i.test(pad)) continue; // code van buiten draaien we niet
-      const buf = await haalNet(basis + pad, { cache: 'no-store' }, null, 30000).catch(() => {
-        throw new Error(`${pad} ontbreekt in het pakket`);
-      });
-      await verifySha256(buf, item.sha256 || item.hash);
-      if (!(await cityPackPut(klaarzet, pad, buf))) throw new Error('er is te weinig opslagruimte in de browser');
-      gedaan++;
-      onProgress?.(gedaan, bestanden.length, pad);
-    }
-    if (!(await cityPackWissel(klaarzet, id))) throw new Error('er is te weinig opslagruimte in de browser');
+    const uit = await Promise.allSettled(Array.from({ length: 6 }, () => werk().finally(() => (stop = true))));
+    const mis = uit.find(u => u.status === 'rejected');
+    if (mis) throw mis.reason;
+    if (!(await cityPackWissel(klaarzet, id))) throw vol();
   } catch (e) {
     await cityPackDelete(klaarzet);
     throw e;
@@ -205,17 +257,21 @@ export async function installCityPack(manifestUrl, onProgress) {
   await cacheClearCity(id); // tegels van de vorige versie
   const meta = {
     id,
-    naam: manifest.naam || id,
-    regio: manifest.regio || '',
-    bron: manifest.bron || 'extern',
-    versie: manifest.versie || '1.0.0',
-    beschrijving: manifest.beschrijving || '',
-    updateUrl: url,
+    naam: k.stad.naam,
+    regio: k.stad.regio,
+    bron: 'extern',
+    versie: k.stad.versie,
+    beschrijving: k.stad.beschrijving,
+    maker: k.stad.maker,
+    licentie: k.stad.licentie,
+    updateUrl,
     extern: true,
     bestandenAantal: gedaan,
+    bytes: k.totaal,
+    hashes: Object.fromEntries(k.bestanden.map(b => [b.pad, b.hash])),
   };
   await cityPackMetaPut(id, meta);
-  return { ok: true, id, meta };
+  return { ok: true, id, meta, opgehaald, let: k.let };
 }
 
 /** verwijdert een gedownload stadspakket, via de desktopapp of de browseropslag */

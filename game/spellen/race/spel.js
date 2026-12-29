@@ -14,6 +14,7 @@ import { telwoord } from '../deel.js';
 import { S as beurs } from '../../engine/kern/voortgang.js';
 import { setPolitieEnabled } from '../actie/politie.js';
 import { politie } from '../start/start.js';
+import { leesAdres, opStartscherm, daagUitMetBeste } from './uitdaging.js';
 const AUTOS = [
   ['mustang', 'Mustang', '#e40'],
   ['tt', 'Audi TT', '#f5ab08'],
@@ -24,7 +25,7 @@ const AUTOS = [
 
 export default {
   reizen: 'In een race ga je er zelf heen.', // op de kaart niet meteen ergens heen
-  regels: { autoVast: true, nitroTempo: 0.12, hud: 'race' },
+  regels: { autoVast: true, nitroTempo: 0.12, hud: 'race', deuren: false, spul: false },
   tekening: 'M6 21V3M6 4h13l-3 4 3 4H6',
   id: 'race',
   heeft: 'races',
@@ -39,7 +40,12 @@ export default {
     { sleutel: 'auto', naam: 'Auto', std: 'mustang', opties: AUTOS.map(([w, t, kleur]) => ({ w, t, kleur })) },
     politie(() => (G.set.politie === false ? 'uit' : 'aan')),
   ],
+  bouw() {
+    leesAdres(AUTOS.map(a => a[0]));
+  },
+  extra: () => (Object.keys(beurs.sr || {}).length ? [['Daag iemand uit', daagUitMetBeste]] : []),
   record: w => {
+    opStartscherm(w);
     const t = beurs.sr?.[w.baan];
     return t ? `Je beste rit hier: ${klok(t, true)}` : 'Hier heb je nog geen tijd staan';
   },

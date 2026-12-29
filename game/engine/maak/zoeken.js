@@ -65,12 +65,15 @@ export async function zoek(vraag) {
   }
   return uit.slice(0, 7);
 }
-/** hoe heet het hier? */
+/** hoe heet het hier? Net over de grens gaf de Nederlandse zoeker de dichtstbijzijnde Nederlandse plaats: vandaar de grens van 3 km */
 export async function naamVan(la, lo) {
   if (la > 50.7 && la < 53.6 && lo > 3.3 && lo < 7.25)
     try {
-      const d = (await json(`${LS}reverse?lat=${la}&lon=${lo}&rows=1&type=woonplaats&fl=woonplaatsnaam,provincienaam`))
-        .response.docs[0];
+      const d = (
+        await json(
+          `${LS}reverse?lat=${la}&lon=${lo}&rows=1&type=woonplaats&fl=woonplaatsnaam,provincienaam&distance=3000`
+        )
+      ).response.docs[0];
       if (d?.woonplaatsnaam) return { naam: d.woonplaatsnaam, regio: d.provincienaam || 'Nederland' };
     } catch {}
   try {

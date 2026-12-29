@@ -2,7 +2,7 @@
 // Dit draait op de hoofddraad voordat het spel geladen is; het werk zelf gebeurt in werker.js.
 import { cityPackGet } from '../kern/cache.js';
 import { zoek } from './zoeken.js';
-/** hoger maken als de bouw verandert: dan worden bewaarde plekken bij ?plek= opnieuw gemaakt */ const VERSIE = 2;
+/** hoger maken als de bouw verandert: dan worden bewaarde plekken bij ?plek= opnieuw gemaakt */ const VERSIE = 8;
 const $ = i => document.getElementById(i),
   kap = (v, a, b) => Math.max(a, Math.min(b, v));
 /** ?plek= uit het adres, of null */
@@ -111,16 +111,29 @@ export function bronnen(stad) {
   const p = [...document.querySelectorAll('#t-over p')],
     i = p.findIndex(q => /^Wegen, stoepen, water/.test(q.textContent)),
     b = p.find(q => /^Kadaster en PDOK/.test(q.textContent)),
-    nl = stad.bron === 'nl';
+    nl = stad.bron === 'nl',
+    /* bus en tram: zeggen waar de lijnen vandaan komen, en wat er geschat is */ ov = {
+      echt: ' De lijnen en haltes van bus en tram komen uit OpenStreetMap, de vertrektijden uit Transitous.',
+      deels:
+        ' De lijnen en haltes van bus en tram komen uit OpenStreetMap, de vertrektijden uit Transitous. Van sommige lijnen, zoals nachtbussen, zijn de rijtijden geschat.',
+      geschat: ' De lijnen en haltes van bus en tram komen uit OpenStreetMap. De rijtijden zijn geschat.',
+    }[stad.ovTijden],
+    tijden =
+      stad.ovTijden && stad.ovTijden !== 'geschat'
+        ? ' Vertrektijden: Transitous, uit <a href="https://transitous.org/sources/" target="_blank" rel="noopener">deze dienstregelingen</a>.'
+        : '';
   if (i >= 0) {
     p[i].textContent = nl
       ? 'Deze stad is in je eigen browser gemaakt van open kaartgegevens: wegen, stoepen, water en groen (BGT), de vorm, hoogte en het bouwjaar van gebouwen (3D Basisvoorziening en BAG), hoogteverschillen en bomen (AHN), kleuren van daken en straten (luchtfoto), en straatnamen, wegennet en adressen (OpenStreetMap).'
       : 'Deze stad is in je eigen browser gemaakt van OpenStreetMap: straten, gebouwen, water, groen en adressen. Hoogteverschillen komen uit Terrain Tiles. Staat er geen hoogte of dakvorm bij een gebouw, dan is die geschat; ook de kleuren zijn ingevuld.';
+    if (ov) p[i].textContent += ov;
   }
   if (b)
-    b.innerHTML = nl
-      ? 'Kadaster en PDOK: BGT, BAG en 3D Basisvoorziening. Het Waterschapshuis: AHN. Luchtfoto: Beeldmateriaal Nederland via PDOK, CC BY 4.0. <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-bijdragers</a>, ODbL. Zoeken: Locatieserver van PDOK en Nominatim.'
-      : '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-bijdragers</a>, ODbL, opgehaald via Overpass. Hoogte: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a> van Mapzen en Tilezen, met onder meer SRTM en EU-DEM. Zoeken: Nominatim.';
+    b.innerHTML =
+      (nl
+        ? 'Kadaster en PDOK: BGT, BAG en 3D Basisvoorziening. Het Waterschapshuis: AHN. Luchtfoto: Beeldmateriaal Nederland via PDOK, CC BY 4.0. <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-bijdragers</a>, ODbL. Zoeken: Locatieserver van PDOK en Nominatim.'
+        : '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-bijdragers</a>, ODbL, opgehaald via Overpass. Hoogte: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a> van Mapzen en Tilezen, met onder meer SRTM en EU-DEM. Zoeken: Nominatim.') +
+      tijden;
 }
 /** venster om een andere plek te kiezen */
 export function kiesPlek() {
@@ -170,4 +183,23 @@ export function kiesPlek() {
   }
   d.showModal();
   $('plek-in').focus();
+}
+/** een plek alvast maken terwijl er nog gespeeld wordt, zonder scherm; belofte met true als hij klaarstaat */
+export async function bouwStil(o) {
+  if (!o || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return false;
+  try {
+    if (await cityPackGet(o.id, 'stad.json')) return true;
+  } catch {}
+  return new Promise(ok => {
+    const w = new Worker(new URL('./werker.js', import.meta.url), { type: 'module' }),
+      uit = v => {
+        clearTimeout(t);
+        w.terminate();
+        ok(v);
+      },
+      t = setTimeout(() => uit(false), 240e3);
+    w.onmessage = ({ data: d }) => (d.klaar || d.fout) && uit(!!d.klaar);
+    w.onerror = () => uit(false);
+    w.postMessage({ ...o, versie: VERSIE });
+  });
 }

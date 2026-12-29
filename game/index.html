@@ -5,8 +5,13 @@
 <title>Nieuwegein, open wereld</title>
 <meta name="description" content="Nieuwegein op ware grootte als openwereldspel in de browser. Loop, fiets, rijd auto en bestuur de tram.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="engine/scherm/opmaak/waarden.css">
+<link rel="stylesheet" href="engine/scherm/opmaak/bouwstenen.css">
 <link rel="stylesheet" href="css/game.css">
 <link rel="stylesheet" href="css/hud.css">
+<link rel="stylesheet" href="css/begin.css">
+<link rel="stylesheet" href="css/menu.css">
+<link rel="stylesheet" href="css/uitslag.css">
 <script type="importmap">{"imports":{"three":"./engine/beeld/drie.js","three/webgpu":"./vendor/three.webgpu.js","three/tsl":"./vendor/three.tsl.js","three/addons/":"./vendor/addons/","trystero/mqtt":"./vendor/trystero-mqtt.js"}}</script>
 </head>
 <body class="start">
@@ -25,11 +30,11 @@
   <section id="kies" aria-label="Kies een spel" inert>
     <div id="kies-beeld" aria-hidden="true"><i></i><i></i></div>
     <div class="stad-bar"><p class="plaats">Nieuwegein</p><select id="stad-kies" aria-label="Stad kiezen" hidden></select></div>
-    <div class="uitleg"><h2 id="m-naam"></h2><p id="m-desc"></p><button id="play" disabled><b>Spelen</b></button></div>
+    <div class="uitleg"><h2 id="m-naam"></h2><p id="m-desc"></p><button id="play" class="op-hoofd" disabled><b>Spelen</b></button></div>
     <div class="opties">
       <fieldset id="sz"><legend>Tijd en seizoen</legend><label><input type="radio" name="sz" value="nu"><span>Nu</span></label><label><input type="radio" name="sz" value="lente"><span>Lente</span></label><label><input type="radio" name="sz" value="zomer"><span>Zomer</span></label><label><input type="radio" name="sz" value="herfst"><span>Herfst</span></label><label><input type="radio" name="sz" value="winter"><span>Winter</span></label></fieldset>
       <fieldset id="q"><legend>Beeldkwaliteit</legend><label><input type="radio" name="q" id="q-laag" value="laag"><span>Laag</span></label><label><input type="radio" name="q" id="q-middel" value="middel"><span>Middel</span></label><label><input type="radio" name="q" id="q-hoog" value="hoog"><span>Hoog</span></label><label><input type="radio" name="q" id="q-ultra" value="ultra"><span>Ultra</span></label></fieldset>
-      <button type="button" id="intro-fs">Volledig scherm</button>
+      <button type="button" id="intro-fs" class="op-rustig">Volledig scherm</button>
     </div>
     <div id="modes" role="radiogroup" aria-label="Kies een spel"></div>
   </section>
@@ -58,7 +63,7 @@
     <p id="mp-status">Je speelt alleen</p>
     <label>Jouw naam<input type="text" id="mp-name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Jouw naam"></label>
     <p>Zet je samen spelen aan, dan zien anderen in deze stad je figuur en je naam. Je verbindt rechtstreeks met hun apparaat.</p>
-    <button type="button" id="mp-invite" class="mp-pri">Uitnodigingslink kopiëren</button>
+    <button type="button" id="mp-invite" class="mp-pri op-hoofd">Uitnodigingslink kopiëren</button>
     <div class="mp-row"><input type="text" id="mp-code" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Kamercode"><button type="button" id="mp-join">Naar kamer</button></div>
     <div class="mp-f"><button type="button" id="mp-pub">Open kamer</button><button type="button" id="mp-toggle">Verbinding uit</button></div>
   </aside>
@@ -103,11 +108,12 @@
 <div id="touch" aria-label="Aanraakbesturing"><button type="button" id="t-gas" data-k="gas" data-hold="1" class="t-pri" hidden>Gas</button><button type="button" id="t-brake" data-k="brake" data-hold="1" hidden>Rem</button><button type="button" id="t-act" data-k="KeyE" class="t-act">Actie</button><button type="button" id="t-hb" data-k="hb" data-hold="1">Spring</button><button type="button" id="t-aim" data-k="aim" data-hold="1" hidden>Richt</button><button type="button" id="t-fire" data-k="fire" data-hold="1" class="t-fire" hidden>Vuur</button><button type="button" id="t-nit" data-k="ShiftLeft" data-hold="1">Ren</button><button type="button" id="t-horn" data-k="KeyH">Claxon</button><button type="button" id="t-cam" data-k="KeyV">Beeld</button><button type="button" id="t-map" data-k="KeyM">Kaart</button><button type="button" id="t-keus" data-k="KeyI">Keuzes</button><button type="button" id="t-menu" data-k="Escape">Menu</button></div>
 
 <section id="menu" hidden aria-label="Menu">
-  <nav><button data-t="kaart">Kaart</button><button data-t="modus">Spel kiezen</button><button data-t="doen">Te doen</button><button data-t="stel">Instellingen</button><button data-t="toets">Besturing</button><button data-t="over">Over</button><button id="nav-mp" type="button">Samen spelen</button><button id="back">Terug naar het spel</button></nav>
+  <nav><button data-t="kaart">Kaart</button><button data-t="modus">Spel kiezen</button><button data-t="doen">Te doen</button><button data-t="stel">Instellingen</button><button data-t="toets">Besturing</button><button data-t="over">Over</button><button id="nav-mp" type="button">Samen spelen</button><button id="back" class="op-hoofd"><b>Terug<span> naar het spel</span></b></button></nav>
   <div class="tab" id="t-modus"><h2>Kies een spel</h2><div id="menu-modes"></div><div id="kz-kop"><h2>Keuzes bij dit spel</h2><p>Tijdens het spelen open je deze met de toets I.</p><div id="menu-keuze" class="kz"></div></div></div>
   <div class="tab" id="t-doen"></div>
   <div class="tab" id="t-stel">
     <h2>Instellingen</h2>
+    <div class="stel-vak">
     <h3>Stad</h3>
     <p id="s-live" hidden></p>
     <label>Tijd van de dag <output id="o-hour"></output><input type="range" id="s-hour" min="0" max="24" step=".1"></label>
@@ -150,6 +156,7 @@
     <form id="s-code"><label>Code <input id="s-code-in" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button>Invoeren</button></form>
     <button id="s-full">Volledig scherm</button> <button id="s-tuner" type="button">Voertuig-tuner (F4)</button> <button id="s-reset">Voortgang wissen</button>
     <div id="desk-box" hidden><p id="desk-ver"></p><button type="button" id="desk-check">Op updates controleren</button> <button type="button" id="desk-quit">Spel afsluiten</button></div>
+    </div>
   </div>
   <div class="tab" id="t-toets"><h2>Besturing</h2><dl id="keys"></dl><h3>Eigen toetsen</h3><p>Klik op een toets en druk op de toets die je liever gebruikt. De twee ruilen dan van plek. De pijltjes blijven altijd sturen.</p><div id="eigen-toetsen"></div></div>
   <div class="tab" id="t-over">
@@ -169,14 +176,14 @@
     <p>Voertuigen en bomen: bewerkt naar modellen van CARLA (CARLA-team, CC BY 4.0). Mensen en hun bewegingen: Microsoft Rocketbox (© 2020 Microsoft, MIT). Waren op de markt en in winkels: eigen modellen en scans uit de YCB Object and Model Set (CC BY 4.0) en Google Scanned Objects (Google Research, CC BY 4.0). Spelmechanieken mede geïnspireerd op open-source projecten: Sketchbook / SketchbookAI, Fable_GTA, pmndrs/racing-game, Yuka, gta7, OpenCity, donmutti/city, three-pinata, three.quarks, Tone.js, Theatre.js, camera-controls, Turf.js, ngraph.path, XState, Ink, Leva, detect-gpu, r3f-perf, gamecontroller.js, GSAP/Motion en Dexie.js. Techniek: WebGPU, three.js en meshoptimizer (MIT), lettertypen Overpass, Caveat Brush en Sofia Sans Extra Condensed (SIL OFL) en letters op puien uit lettertypen van Google Fonts (SIL OFL en Apache 2.0). Methode: <a href="https://april-zhu.com/pocketcity">Pocket City</a>. Dit is geen uitgave van de gemeente <span data-stad>Nieuwegein</span>.</p>
   </div>
 </section>
-<dialog id="poort" aria-labelledby="poort-kop"><form id="poort-form" novalidate>
+<dialog id="poort" class="op-venster" aria-labelledby="poort-kop"><form id="poort-form" novalidate>
   <h2 id="poort-kop">Alleen voor volwassenen</h2>
   <p>In de zombiemodus wordt geschoten en is het griezelig. Je moet 18 jaar of ouder zijn.</p>
   <fieldset id="poort-vak"><div class="poort-rij" role="group" aria-label="Geboortedatum"><label>Dag <input id="poort-d" inputmode="numeric" maxlength="2" autocomplete="off"></label><label>Maand <input id="poort-m" inputmode="numeric" maxlength="2" autocomplete="off"></label><label>Geboortejaar <input id="poort-j" inputmode="numeric" maxlength="4" autocomplete="off"></label></div>
   <label class="poort-reken"><span id="poort-som"></span> <input id="poort-uit" inputmode="numeric" maxlength="5" autocomplete="off" aria-label="Uitkomst van de keersom"></label></fieldset>
   <p id="poort-fout" role="alert"></p>
   <p class="klein">We bewaren je geboortedatum niet.</p>
-  <div class="poort-knop"><button type="button" id="poort-terug">Terug</button><button class="go">Openen</button></div>
+  <div class="op-voet"><button type="button" id="poort-terug" class="op-rustig">Terug</button><button class="go op-hoofd">Openen</button></div>
 </form></dialog>
 <script type="module" src="main.js"></script>
 </body>

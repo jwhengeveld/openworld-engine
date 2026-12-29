@@ -202,6 +202,21 @@ export function zoekRoute(meters, wens = {}) {
   return beste && maak(beste.L, meters);
 }
 
+/** een bewaarde route weer opbouwen uit [wegnummer, richting]; null als de wegen niet meer op elkaar aansluiten */
+export function herRoute(rij, meters) {
+  if (!Array.isArray(rij) || !rij.length || rij.length > 400) return null;
+  const L = [];
+  for (const q of rij) {
+    const e = net.E[q?.[0]],
+      d = q?.[1] === -1 ? -1 : 1,
+      v = L[L.length - 1];
+    if (!e || !RIJWEG(e.k) || (e.o && d < 0) || (v && !net.out[knoop(...v)].some(([f, g]) => f === e && g === d)))
+      return null;
+    L.push([e, d]);
+  }
+  return maak(L, meters);
+}
+
 /** van een rij wegen een route: punten om de twee meter (hart van de weg), de eigen rijstrook, en wat er per meter gebeurt */
 function maak(L, meters) {
   const P = [];

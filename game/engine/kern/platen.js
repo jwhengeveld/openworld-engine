@@ -62,7 +62,13 @@ export async function textureArray(names, size, linear) {
     c = new OffscreenCanvas(size, size),
     g = c.getContext('2d', { willReadFrequently: true });
   const ims = await Promise.all(
-    names.map(n => image(`tex/${n}.jpg`, G.q?.simpel && { resizeWidth: size, resizeHeight: size }))
+    names.map(n => {
+      const o = G.q?.simpel && { resizeWidth: size, resizeHeight: size };
+      // een telefoon haalt de kleine variant op (tools/klein.mjs); ontbreekt die, dan de volle
+      return size <= 512
+        ? image(`tex/klein/${n}.jpg`, o).catch(() => image(`tex/${n}.jpg`, o))
+        : image(`tex/${n}.jpg`, o);
+    })
   );
   ims.forEach((im, i) => {
     g.drawImage(im, 0, 0, size, size);

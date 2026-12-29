@@ -1,6 +1,8 @@
 // Offline IndexedDB-cache voor Openworld Engine:
 // Gescheiden namespaces voor 'engine:*' en 'city:<id>@<versie>:*', zodat de engine en stadspakketten
 // volledig los van elkaar geüpdatet en geleegd kunnen worden (geïnspireerd op Dexie.js).
+import { uitBron, haalUitBron, zorgVoorBronnen, lijsten } from './bron/bronnen.js';
+
 const DB_NAME = 'nieuwegein-cache'; // de naam blijft zoals hij was: hier staan de race-ghosts van spelers in
 const DB_VER = 3;
 let engineVer = '2.3.0';
@@ -82,6 +84,11 @@ export const geenPagina = b => {
 
 /** ophalen van het net. Blijft het `stil` ms stil (geen antwoord of geen volgende brok), dan opgeven: een kaal fetch kan eeuwig blijven hangen */
 export async function haalNet(url, opties = {}, tel, stil = 20000) {
+  if (uitBron(url) || url.endsWith('?bron')) {
+    await zorgVoorBronnen(url, bronOpslag);
+    const b = await haalUitBron(url, tel);
+    if (b) return b;
+  }
   const af = new AbortController();
   let klok;
   const wek = () => {
@@ -113,12 +120,44 @@ export async function haalNet(url, opties = {}, tel, stil = 20000) {
     return uit;
   } finally {
     clearTimeout(klok);
+    af.abort(); // na een fout halverwege loopt de rest anders nog door
   }
 }
 
+/** bewaarde bestanden uit een bron (bron/bronnen.js), elk met zijn controlegetal: na een nieuwe versie blijft staan wat hetzelfde is */
+export const bronOpslag = {
+  async lees(pad, hash) {
+    const db = await openDb();
+    if (!db) return null;
+    return new Promise(res => {
+      try {
+        const req = db
+          .transaction('bin', 'readonly')
+          .objectStore('bin')
+          .get('bron:' + pad);
+        req.onsuccess = () => res(req.result?.h === hash && req.result.v ? new Uint8Array(req.result.v) : null);
+        req.onerror = () => res(null);
+      } catch {
+        res(null);
+      }
+    });
+  },
+  zet(pad, hash, b) {
+    const v = b.slice().buffer;
+    openDb().then(db => {
+      try {
+        const tx = db?.transaction('bin', 'readwrite');
+        tx?.objectStore('bin').put({ k: 'bron:' + pad, ns: 'bron', h: hash, v, t: Date.now() });
+      } catch {
+        /* vol of gesloten: dan komt het de volgende keer weer van het net */
+      }
+    });
+  },
+};
+
 /** haalt een bestand uit de offline cache, of null als het er niet is */
 export async function cacheGet(key) {
-  if (overslaan(key) || ingebouwd(key)) return null;
+  if (overslaan(key) || ingebouwd(key) || uitBron(key)) return null;
   const db = await openDb();
   if (!db) return null;
   const k = cacheKey(key);
@@ -156,7 +195,7 @@ export async function cacheDel(key) {
 
 /** bewaart een kopie van een bestand in de offline cache */
 export function cachePut(key, data) {
-  if (overslaan(key) || ingebouwd(key)) return;
+  if (overslaan(key) || ingebouwd(key) || uitBron(key)) return;
   // meteen kopiëren: daarna mag wie het ophaalde er zelf in werken
   const buf = data instanceof Uint8Array ? data.slice().buffer : data instanceof ArrayBuffer ? data.slice(0) : null;
   if (!buf) return;
@@ -174,7 +213,7 @@ export function cachePut(key, data) {
   });
 }
 
-async function clearByPrefix(storeName, prefix, behalve = null) {
+async function clearByPrefix(storeName, prefix, behalve = null, blijft = null) {
   const db = await openDb();
   if (!db) return 0;
   return new Promise(res => {
@@ -186,7 +225,11 @@ async function clearByPrefix(storeName, prefix, behalve = null) {
       cur.onsuccess = () => {
         const c = cur.result;
         if (!c) return;
-        if (String(c.key).startsWith(prefix) && !(behalve && String(c.key).startsWith(behalve))) {
+        if (
+          String(c.key).startsWith(prefix) &&
+          !(behalve && String(c.key).startsWith(behalve)) &&
+          !blijft?.(String(c.key))
+        ) {
           st.delete(c.key);
           n++;
         }
@@ -213,7 +256,42 @@ export const cacheOpruimen = async () => {
   /* wat een oudere app bewaarde is nu overbodig */ if (ns !== 'engine' && !globalThis.STAD?._viaUrl)
     await clearByPrefix('bin', ns.split('@')[0] + '@', ns + ':');
   await clearByPrefix('bin', 'engine@', `engine@${engineVer}:`);
+  // uit de bronnen: weg wat in geen lijst meer staat. Van een stad waarvan de lijst nu niet geladen is blijft alles staan
+  const L = await lijsten();
+  if (!L.length && document.querySelector('meta[name=bronnen]')) return; // bronnen.json kwam niet binnen: niets weggooien
+  const thuis = k => {
+    const pad = k.slice(5);
+    if (L.some(d => d.lijst === pad)) return true;
+    const d = L.filter(q => pad.startsWith(q.pad)).sort((a, b) => b.pad.length - a.pad.length)[0];
+    return !!d && !/^bron\//.test(pad) && (!d.regels || Object.hasOwn(d.regels, pad.slice(d.pad.length)));
+  };
+  await clearByPrefix('bin', 'bron:', null, thuis);
 };
+
+/** wat er aan opgehaalde bestanden op dit apparaat staat: { aantal, bytes } (bytes is een schatting van de browser, of null) */
+export async function opslagStand() {
+  const db = await openDb(),
+    n = naam =>
+      new Promise(res => {
+        try {
+          const req = db.transaction(naam, 'readonly').objectStore(naam).count();
+          req.onsuccess = () => res(req.result);
+          req.onerror = () => res(0);
+        } catch {
+          res(0);
+        }
+      });
+  const aantal = db ? (await n('bin')) + (await n('citypacks')) : 0;
+  const s = await globalThis.navigator?.storage?.estimate?.().catch(() => null);
+  return { aantal, bytes: s?.usage ?? null };
+}
+
+/** gooit de opgehaalde bestanden weg; voortgang, schimmen en toegevoegde steden blijven staan */
+export async function wisOpgehaald() {
+  await clearByPrefix('bin', '');
+  for (const k of (await globalThis.caches?.keys?.().catch(() => [])) || [])
+    if (k.startsWith('starter-')) await caches.delete(k);
+}
 
 /** Verwijder alleen gecachete engine-bestanden (stadstegels blijven intact). */
 export const cacheClearEngine = () => clearByPrefix('bin', 'engine');

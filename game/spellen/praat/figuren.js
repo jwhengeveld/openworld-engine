@@ -9,6 +9,7 @@ import { stalls, seated } from '../../engine/leven/life.js';
 import { outfit, drawHuman } from '../../engine/leven/actors.js';
 import { START, pl } from '../../engine/speler/player.js';
 import { FIGUREN } from './gesprekken.js';
+import { BUURT } from './buurt.js';
 
 export const figuren = [];
 /** vaste getallen per stad, zodat iedereen elke keer op dezelfde plek staat */
@@ -96,14 +97,41 @@ export function winkelBij(kinds, x = START[0], z = START[1], opzij = 1.3) {
     : null;
 }
 /** als er niets passends is: ergens op de stoep in de buurt van het begin, per figuur een andere kant op */
-function ergens(i) {
-  for (let t = 0; t < 8; t++) {
+function ergens(i, vrijVan = () => true) {
+  for (let t = 0; t < 14; t++) {
     const a = (i * 2.4 + t * 0.8 + lot(i, 2) * 2) % 6.283,
       r = 28 + i * 9 + t * 7,
       q = stoep(START[0] + Math.cos(a) * r, START[1] + Math.sin(a) * r, 40);
-    if (q) return q;
+    if (q && vrijVan(q)) return q;
   }
   return { x: START[0] + 8 + i * 2, z: START[1] + 4, h: 0 };
+}
+
+/** vlak naast een lantaarnpaal, op [a, b] meter van het begin */
+function bijLamp(a, b) {
+  const L = plekken('lamp');
+  let beste = null,
+    laagst = 2;
+  for (let i = 0; i < L.length; i += 5) {
+    const d = Math.hypot(L[i] - START[0], L[i + 2] - START[1]),
+      k = lot(i / 5, 11);
+    if (d > a && d < b && k < laagst) {
+      laagst = k;
+      beste = { x: L[i] + 1.1, z: L[i + 2] + 0.6 };
+    }
+  }
+  return beste ? { ...beste, h: kijk(beste.x, beste.z, beste.x - 1.1, beste.z - 0.6) } : null;
+}
+/** het dichtstbijzijnde parkeervak, aan de rand ervan */
+function parkeerplek() {
+  for (let r = 50; r < 420; r += 7)
+    for (let k = 0; k < 28; k++) {
+      const a = (k / 28) * 6.283 + lot(8, 1) * 6,
+        x = START[0] + Math.cos(a) * r,
+        z = START[1] + Math.sin(a) * r;
+      if (kaartKlas(x, z) === CLS.parking) return stoep(x, z, 14) || { x, z, h: a };
+    }
+  return null;
 }
 
 function anker(id, i) {
@@ -162,6 +190,20 @@ function anker(id, i) {
     return q;
   }
   if (id === 'toerist') return stoep(START[0] + 30, START[1] - 24, 80);
+  if (id === 'dichter') {
+    // zit op een bankje, net als mevrouw Bakema, maar verderop
+    const L = bankjes(),
+      b = L[Math.min(L.length - 1, 9)];
+    return b && L.length > 3
+      ? { x: b.x + Math.sin(b.h) * 0.35, z: b.z + Math.cos(b.h) * 0.35, h: b.h, y: b.y - 0.4, vast: true }
+      : null;
+  }
+  if (id === 'teller') return bijLamp(50, 190);
+  if (id === 'plekhouder') return parkeerplek();
+  if (id === 'gids') {
+    const p = (STAD.plekken || []).filter(q => ligt({ x: q[2], z: q[3] }, ...START) > 40)[0];
+    return p ? stoep(p[2], p[3], 80) : null;
+  }
   return null;
 }
 /** een stoepplek op [a, b] meter van de speler of het begin (voor wie verdwaald is) */
@@ -192,7 +234,10 @@ export function bouwFiguren() {
 }
 /** pas zoeken als de speler in de buurt van de stad is (dan zijn markt, muren en hoogtes er) */
 export function zetFiguur(f, q = null) {
-  const a = q || anker(f.id, f.i) || ergens(f.i);
+  // niet met zijn tweeën op dezelfde stoep: wie later komt, zoekt een andere plek
+  const alleen = p => !figuren.some(o => o !== f && o.q && !o.def.vogel && Math.hypot(o.q.x - p.x, o.q.z - p.z) < 16);
+  let a = q || anker(f.id, f.i);
+  if (!a || (!q && f.id in BUURT && !a.vast && !alleen(a))) a = ergens(f.i, alleen);
   f.q = a;
   Object.assign(f.h, { x: a.x, z: a.z, h: a.h, y: a.y ?? ground(a.x, a.z).h });
   f.gezet = !q ? false : true;

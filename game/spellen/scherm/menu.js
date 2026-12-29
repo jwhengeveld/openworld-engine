@@ -27,6 +27,7 @@ import { help } from './uitleg.js';
 import { initRijgedrag } from './rijgedrag.js';
 import { initSamen } from './samen.js';
 import { initPakketten } from './pakketten.js';
+import { initBewaar } from '../bewaar/scherm.js';
 
 export let open = false;
 // ---- menu
@@ -482,6 +483,7 @@ export function initUI(onQ, W0) {
     hourOut();
     nuUit();
   };
+  initBewaar($('s-reset'));
   let rs = 0;
   $('s-reset').onclick = e => {
     if (!rs) {

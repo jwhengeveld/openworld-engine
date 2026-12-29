@@ -2,6 +2,7 @@
 import { G } from './staat.js';
 import { STAD } from './stad.js';
 import { ui } from './melding.js';
+import { schrijf } from './bewaren.js';
 const KEY = STAD.id || 'nieuwegein',
   LEEG = () => ({
     found: [],
@@ -46,10 +47,10 @@ G.stats = sv;
 let dirty = 0;
 /** bewaart de voortgang van de speler in de browseropslag */
 export const save = () => {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(sv));
-  } catch {}
+  schrijf(KEY, JSON.stringify(sv));
 };
+/* wie het spel sluit verliest ook de laatste seconden niet; een tweede tabblad dat nog op het beginscherm staat schrijft niets */
+addEventListener('pagehide', () => G.speelt?.() && save());
 /** zet de voortgang terug op leeg en verwijdert de reservekopie */
 export const reset = () => {
   Object.assign(sv, LEEG());

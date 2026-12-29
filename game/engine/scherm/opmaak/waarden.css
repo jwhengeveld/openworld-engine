@@ -1,0 +1,32 @@
+/* Vaste waarden van alle schermen: kleuren, letters, afstanden, rondingen, lijnen, schaduw en tijd. Gebruik deze namen en verzin geen eigen kleur of maat (docs/ENGINE.md, Schermen en opmaak). */
+:root{
+  color-scheme:dark;
+  /* kleuren van de bewegwijzering */
+  --blue:#0b3f9e;        /* het bord zelf: straatnaam, plaatsnaam, knop die je nu kunt indrukken */
+  --diep:#0a2a63;        /* het vlak van een scherm of paneel */
+  --nacht:#071d47;       /* een tint donkerder: balk, rand, achter een lijst */
+  --vlak:#17458f;        /* gewone knop op een donker vlak */
+  --vlak-op:#2158ae;     /* dezelfde knop met de muis erop */
+  --geel:#f4b91d;        /* de ene hoofdactie van een scherm, en wat vol raakt */
+  --geel-op:#ffcb3a;
+  --inkt:#0d1216;        /* letters op geel en op wit */
+  --white:#fff;
+  --zacht:#c9d8f0;       /* tweede regel op donker */
+  --zacht-licht:#4a5b78; /* tweede regel op wit */
+  --papier:#fffef8;      /* kaartje, bon, velletje */
+  --lijn:rgba(255,255,255,.24);
+  --goed:#1c8248;--fout:#c22f25;--let-op:#ff9d7e;
+  --plaat:rgba(8,26,61,.86); /* vlak achter letters over het spelbeeld: effen, geen vervaging */
+  --waas:rgba(4,12,26,.66);  /* het spel achter een venster */
+  /* letters: een vaste reeks, van bijschrift tot titel */
+  --letters:Overpass,"Highway Gothic","Arial Narrow",Arial,sans-serif;
+  --l1:13px;--l2:15px;--l3:17px;--l4:20px;--l5:26px;--l6:36px;--l7:clamp(38px,7.6vh,72px);
+  /* afstanden */
+  --a1:4px;--a2:8px;--a3:12px;--a4:16px;--a5:24px;--a6:40px;
+  /* vorm */
+  --rond:5px;--raak:44px;--lijndik:2px;
+  --sch-los:0 8px 26px rgba(0,0,0,.36);
+  --sch:0 1px 3px rgba(0,0,0,.75);
+  /* tijd */
+  --vlug:.14s;--rustig:.3s;
+}

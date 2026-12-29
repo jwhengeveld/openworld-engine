@@ -1,9 +1,26 @@
 // Een hele stad van niets tot spelbestanden. Draait in de hulpdraad (werker.js), maar kent zelf geen browser: plaatjes en opslag komen van buiten.
-import { plaats, naarRd, inNederland, bgt, ahn, luchtfoto, gebouwen3d, nwb, osm, terrarium } from './bronnen.js';
+import {
+  plaats,
+  naarRd,
+  inNederland,
+  bgt,
+  ahn,
+  luchtfoto,
+  gebouwen3d,
+  nwb,
+  osm,
+  terrarium,
+  ovKaart,
+  vertrektijden,
+} from './bronnen.js';
 import { toeval, zwaar, rang, Raster } from './meetkunde.js';
 import { klassen, hoogtes, kleurVlakken, grondTegel } from './grond.js';
 import { vanBgt, vanOsm, pandenNl, pandenOsm, zee } from './vlakken.js';
 import { panden } from './panden.js';
+import { treinen, grind, perrongrond } from './trein.js';
+import { laadSpoorkaart } from '../spoor/kaart.js';
+import { openbaarVervoer, straatspoor } from './ov.js';
+import { DAGDELEN } from './ov/tijden.js';
 import { wegen, strepen, dingen, groen, hekken, geparkeerd, lijnen } from './inrichting.js';
 import { plekken } from './plekken.js';
 import { verdeelTegels, tegelBestand, basis, water, verte, geparkeerdBestand, net, hemel, verf } from './bestanden.js';
@@ -46,6 +63,7 @@ export async function bouw({ id, la, lo, m, naam, regio, versie = 1 }, h) {
       hoogte: 'Hoogte van de grond ophalen',
       foto: 'Kleuren ophalen',
       wegen: nl ? 'Wegen en bomen ophalen' : 'Straten en gebouwen ophalen',
+      ov: 'Bus en tram ophalen',
     };
   const bron = (n, p, nodig) => {
       const t = Date.now();
@@ -53,7 +71,7 @@ export async function bouw({ id, la, lo, m, naam, regio, versie = 1 }, h) {
         v => {
           tijd['haal ' + n] = Date.now() - t;
           const q = deel(n, 1),
-            open = Object.keys(wat).find(k => (nl || k === 'wegen' || k === 'hoogte') && !(bij[k] >= 1));
+            open = Object.keys(wat).find(k => (nl || k === 'wegen' || k === 'hoogte' || k === 'ov') && !(bij[k] >= 1));
           h.stap(wat[open || n], q * 0.55);
           return v;
         },
@@ -66,7 +84,11 @@ export async function bouw({ id, la, lo, m, naam, regio, versie = 1 }, h) {
         }
       );
     },
-    tel = n => v => h.stap(wat[n], deel(n, v) * 0.55);
+    tel = n => v => h.stap(wat[n], deel(n, v) * 0.55),
+    /** bus en tram, zodra de wegen er zijn: twee grote vragen tegelijk weigert de kaartserver soms */ vervoer = L =>
+      L?.some(e => e.type === 'way' && e.nodes && e.id)
+        ? Promise.all([bron('ov', ovKaart(P, V)), vertrektijden(P, V, DAGDELEN).catch(() => null)])
+        : null;
   h.stap(nl ? wat.kaart : wat.wegen, 0.01);
   let B = null,
     G3 = null,
@@ -74,7 +96,8 @@ export async function bouw({ id, la, lo, m, naam, regio, versie = 1 }, h) {
     dsm = null,
     foto = null,
     O = null,
-    terr = null;
+    terr = null,
+    OV = null;
   if (nl) {
     const half = v => {
         deel('hoogte', 0.5);
@@ -96,7 +119,10 @@ export async function bouw({ id, la, lo, m, naam, regio, versie = 1 }, h) {
         bron(
           'wegen',
           osm(P, V, false, 28).catch(() => nwb(rd, V))
-        ),
+        ).then(L => {
+          OV = vervoer(L);
+          return L;
+        }),
       ]);
     B = eerst[0];
     G3 = eerst[1];
@@ -112,9 +138,22 @@ export async function bouw({ id, la, lo, m, naam, regio, versie = 1 }, h) {
     }
   }
   if (!B) {
-    [O, terr] = await Promise.all([bron('wegen', osm(P, V, true, 55), true), bron('hoogte', terrarium(P, V))]);
+    [O, terr] = await Promise.all([
+      bron('wegen', osm(P, V, true, 55), true).then(L => {
+        OV ??= vervoer(L);
+        return L;
+      }),
+      bron('hoogte', terrarium(P, V)),
+    ]);
     if (!O.some(e => e.tags?.highway)) throw Error('hier zijn geen straten');
   }
+  // is de rest er al, dan hooguit 12 tellen op bus en tram wachten; daarna komt de stad er zonder
+  OV = await Promise.race([OV, new Promise(r => setTimeout(r, 12e3, 'laat'))]);
+  if (OV === 'laat') {
+    OV = null;
+    if (!mist.includes('ov')) mist.push('ov');
+  }
+  for (const e of O) if (/^(busway|bus_guideway)$/.test(e.tags?.highway)) e.tags.highway = 'service'; // een vrije busbaan hoort bij de weg
   meet('ophalen');
   // ---- grond
   h.stap('De grond neerleggen', 0.56);
@@ -175,8 +214,11 @@ export async function bouw({ id, la, lo, m, naam, regio, versie = 1 }, h) {
     PD = pandenOsm(K, O, V);
   }
   klassen(K);
+  const spoor = rd && O.some(e => e.tags?.railway === 'rail' && e.p) ? await laadSpoorkaart().catch(() => null) : null;
+  grind(K, O, spoor, rd);
   meet('vlakken');
   hoogtes(K, D, S, PAD);
+  perrongrond(K, O);
   K.hoog = (x, y, k) => (k === 17 ? K.peil.op(x, y) : K.land.op(x, y));
   if (S) {
     const A = new Raster(S, n, n, V.x - PAD, -V.z + PAD, 1);
@@ -211,6 +253,15 @@ export async function bouw({ id, la, lo, m, naam, regio, versie = 1 }, h) {
   dingen(K, los, r);
   hekken(K, los);
   geparkeerd(K, los, r);
+  let ov = null;
+  if (OV?.[0])
+    try {
+      ov = openbaarVervoer(K, O, ...OV, naam, P.naar);
+      if (ov.abri.length) (K.ding.abri ??= []).push(...ov.abri);
+    } catch (e) {
+      h.meld?.('bus en tram: ' + (e.stack || e)); // zonder bus en tram is het nog steeds een stad
+    }
+  meet('bus en tram');
   meet('wegen en spullen');
   h.stap('Bomen planten', 0.8);
   groen(K, los, r);
@@ -243,8 +294,14 @@ export async function bouw({ id, la, lo, m, naam, regio, versie = 1 }, h) {
     await zet(`data/ver_${a}_${b}.bin`, q);
   }
   await zet('data/parked.bin', geparkeerdBestand(K));
-  const L = lijnen(K, los, r),
-    [nb, wj] = net(K, L, ver);
+  const L = lijnen(K, los, r);
+  straatspoor(K, L.rails);
+  const [nb, wj] = net(K, L, ver);
+  if (L.rails.length) Object.assign(wj, treinen(K, los.osm, L.rails, spoor, rd));
+  if (ov?.ov) {
+    Object.assign(wj, { lijnen: ov.lijnen, haltes: ov.haltes });
+    await zet('data/ov.json', json(ov.ov));
+  }
   await zet('data/net.bin', nb);
   await zet('data/world.json', json(wj));
   await zet('data/winkels.json', json({ merken: {}, puien: [], gangen: {}, vloer: [], eigen: [], leeg: {} }));
@@ -279,6 +336,10 @@ export async function bouw({ id, la, lo, m, naam, regio, versie = 1 }, h) {
       ),
       dichtheid: Math.round(aantal / ((m * m) / 1e6)),
       lagen: [],
+      ...(ov?.ov
+        ? { ov: true, ovTijden: ov.ov.geschat ? (ov.verslag.echteTijden ? 'deels' : 'geschat') : 'echt' }
+        : {}),
+      ...(ov?.bussen.length ? { bussen: ov.bussen } : {}),
       ...(K.basis ? { nul: K.basis } : {}),
       mist,
     };
@@ -289,6 +350,7 @@ export async function bouw({ id, la, lo, m, naam, regio, versie = 1 }, h) {
     tijd,
     mist,
     bytes,
+    ov: ov?.verslag,
     aantal: {
       panden: aantal,
       bomen: K.boom.length,

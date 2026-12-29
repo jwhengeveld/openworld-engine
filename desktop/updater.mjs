@@ -1,10 +1,14 @@
 // Automatische updates via GitHub Releases (electron-updater).
 import { createRequire } from 'node:module';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 const require = createRequire(import.meta.url);
 const { autoUpdater } = require('electron-updater');
 
 export function initUpdater(win, { isDev } = {}) {
   let manual = false;
+  // een release met een eigen keuze uit spellen en steden (tools/bouwer) heeft geen updatebron: anders verving de volledige release hem
+  isDev ||= !existsSync(join(process.resourcesPath, 'app-update.yml'));
   const send = payload => {
     if (!win.isDestroyed()) win.webContents.send('ng:update-status', { ...payload, manual });
   };

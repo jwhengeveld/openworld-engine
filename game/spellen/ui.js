@@ -137,7 +137,7 @@ export function updateUI(dt, cam) {
   }
   if (st < 0) {
     st = 0.4;
-    set($('sign'), pl.mode === 'tram' ? 'Tram' : streetAt(px, pz));
+    set($('sign'), pl.mode === 'tram' ? (pl.tram?.bus ? 'Bus' : 'Tram') : streetAt(px, pz));
     checkWijk(px, pz);
     const h = G.hour;
     set($('clock'), `${String(h | 0).padStart(2, '0')}:${String(((((h % 1) * 60) / 5) * 5) | 0).padStart(2, '0')}`);
@@ -253,11 +253,13 @@ export function updateUI(dt, cam) {
         ? G.spelSirene?.() || pl.car?.bel === 9 || pl.car?.kit === 'balk'
           ? 'Sirene'
           : 'Claxon'
-        : pl.mode === 'bike' || pl.mode === 'tram'
-          ? 'Bel'
-          : pl.mode === 'walk'
-            ? 'Groet'
-            : 'Claxon'
+        : document.body.classList.contains('reist')
+          ? 'Stop'
+          : pl.mode === 'bike' || pl.mode === 'tram'
+            ? 'Bel'
+            : pl.mode === 'walk'
+              ? 'Groet'
+              : 'Claxon'
     );
 }
 let UT = 0;
