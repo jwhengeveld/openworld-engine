@@ -16,6 +16,7 @@ const KLEUR = {
     [0.05, 0.25, 0.38],
     [0.55, 0.1, 0.04],
   ],
+  ambu: [[0.86, 0.66, 0.012]],
   t221: [
     [0.03, 0.22, 0.34],
     [0.38, 0.03, 0.03],
@@ -69,13 +70,7 @@ export const maakBestuurder = c => {
   const isPol = c.state === 'cop' || c.bel === 9 || c.kit === 'balk';
   if (isPol) return maakAgent();
   const rol =
-    c.type === 'bus'
-      ? 'chauffeur'
-      : c.type === 'brand'
-        ? 'brandweer'
-        : c.type === 'sprinter' && c.bel === 8
-          ? 'arts'
-          : undefined;
+    c.type === 'bus' ? 'chauffeur' : c.type === 'brand' ? 'brandweer' : c.type === 'ambu' ? 'arts' : undefined;
   return { ...outfit(), ...(rol ? { rol } : {}) };
 };
 /** maakt een auto met soort, kleur, plek en bestuurder volgens de opties o */
@@ -108,7 +103,9 @@ export function makeCar(o) {
               ? ((i * 97) % 8) | 0
               : type === 'brand'
                 ? 0
-                : -1,
+                : type === 'ambu'
+                  ? 8
+                  : -1,
       },
       o
     );

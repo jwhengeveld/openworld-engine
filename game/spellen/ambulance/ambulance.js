@@ -4,7 +4,7 @@ import { stapWijken, vergeetWijken } from '../wijken.js';
 import { STAD, ZIJ } from '../../engine/kern/stad.js';
 import * as T from 'three';
 import { haak } from '../../engine/kern/haken.js';
-import { G, ground, tegelOp, collide, cls, plekken, CLS } from '../../engine/kern/core.js';
+import { G, clamp, ground, tegelOp, collide, cls, plekken, CLS } from '../../engine/kern/core.js';
 import { cars, moving, makeCar, outfit, say } from '../../engine/leven/actors.js';
 import { nearest, navigate, CARS, streetAt, startWeg } from '../../engine/wereld/net.js';
 import { pl, enterCar, applyHandlingPreset } from '../../engine/speler/player.js';
@@ -16,6 +16,7 @@ import { speel } from '../../engine/geluid/klank.js';
 import { sparks } from '../../engine/effect/fx.js';
 import { toonUitslag, sluitUitslag } from '../uitslag.js';
 import { klok } from '../deel.js';
+import { ACHTER, maakBrancard, nieuwBed, schuif, toonBed } from './brancard.js';
 
 /** wat er aan de hand kan zijn. u = urgentie, waar = het soort plek in de stad, teer: schokken tellen zwaarder, au = wat de patiënt zegt */
 const MELDINGEN = [
@@ -262,7 +263,6 @@ const mens = (fig, x, z, h, act, o) => ({
   ph: 0,
   v: 0,
   s: 1,
-  sc: 1,
   act,
   ...o,
 });
@@ -339,20 +339,8 @@ function bouwDingen() {
     new T.RingGeometry(4.3, 4.7, 40).rotateX(-Math.PI / 2),
     new T.MeshBasicMaterial({ color: 0x22ee77, side: T.DoubleSide, transparent: true, opacity: 0.6, depthWrite: false })
   );
-  brancard = new T.Group();
-  const staal = mat(0x8d949c, { metalness: 0.6, roughness: 0.4 }),
-    wit = mat(0xe9ecef),
-    geel = mat(0xe0a100),
-    zwart = mat(0x17181a);
-  blok(brancard, geel, 2, 0.1, 0.66, 0, 0.66, 0);
-  blok(brancard, wit, 1.9, 0.1, 0.58, 0, 0.75, 0);
-  blok(brancard, wit, 0.34, 0.1, 0.44, -0.76, 0.83, 0);
-  for (const x of [-0.72, 0.72])
-    for (const z of [-0.26, 0.26]) {
-      blok(brancard, staal, 0.05, 0.54, 0.05, x, 0.36, z);
-      blok(brancard, zwart, 0.18, 0.18, 0.08, x, 0.09, z);
-    }
-  for (const z of [-0.26, 0.26]) blok(brancard, staal, 1.5, 0.04, 0.04, 0, 0.26, z);
+  brancard = maakBrancard();
+  const staal = mat(0x8d949c, { metalness: 0.6, roughness: 0.4 });
   // het bord bij de spoedingang: blauw met een H, en een vak op de grond
   const c = document.createElement('canvas');
   c.width = 512;
@@ -496,7 +484,7 @@ function tekenAmbu(human, zetMens) {
   for (let t = 0.05; t < 1; t += 0.05) {
     const dx = ax + (bx - ax) * t - w.x,
       dz = az + (bz - az) * t - w.z;
-    if (Math.abs(dx * c - dz * s) < 3.3 && Math.abs(dx * s + dz * c) < 1.45) return true;
+    if (Math.abs(dx * c - dz * s) < 3.65 && Math.abs(dx * s + dz * c) < 1.5) return true;
   }
   return false;
 }
@@ -506,7 +494,7 @@ function tekenAmbu(human, zetMens) {
     s = Math.sin(w.h);
   let b = null,
     bd = 1e9;
-  for (const u of [-4, 4])
+  for (const u of [-4.5, 4.5])
     for (const v of [-2.1, 2.1]) {
       const px = w.x + c * u + s * v,
         pz = w.z - s * u + c * v,
@@ -531,6 +519,7 @@ function rol(w, x, z, dt) {
     bed.x += Math.cos(h) * s;
     bed.z -= Math.sin(h) * s;
     bed.y = ground(bed.x, bed.z, bed.y + 1).h;
+    bed.dy = 0;
   }
   zusters.forEach((q, i) => {
     const e = i ? -1.35 : 1.35,
@@ -655,10 +644,7 @@ export function startAmbulance() {
   opDeWeg();
   const q = startWeg();
   ambuCar = makeCar({
-    type: 'sprinter',
-    bel: 8,
-    kit: 'balk',
-    col: [0.86, 0.58, 0.01],
+    type: 'ambu',
     nood: 1,
     x: q.x,
     z: q.z,
@@ -728,6 +714,7 @@ function helpen(w) {
     c = Math.cos(w.h),
     s = Math.sin(w.h);
   ambuState.bezig = 0.01;
+  ambuState.uit = 0;
   ambuState.stap = op ? 0 : 2;
   ambuState.kniel = ZORG.length * 1.6;
   ambuState.zorg = op ? 'Brancard halen' : 'Naar de spoedpost';
@@ -737,7 +724,7 @@ function helpen(w) {
     ambuState.opTijd = ambuState.timeLeft > 0;
     ambuState.aanrij = ambuState.norm - ambuState.timeLeft;
   } else if (portier) say(portier, 'Wij nemen het over', 4);
-  bed = { x: w.x - c * 4.4, z: w.z + s * 4.4, y: w.y || ground(w.x, w.z, 2.5).h, h: w.h };
+  bed = nieuwBed(w);
   zusters = [0, 1].map(i =>
     mens(i ? 'farts' : 'fa15', bed.x, bed.z, w.h, null, { t1: [0.75, 0.62, 0.02, 0.95], t2: [0.02, 0.05, 0.16, 0.95] })
   );
@@ -745,8 +732,13 @@ function helpen(w) {
     patient = mens(ambuState.melding.fig, bed.x, bed.z, w.h, null, { lig: 1 });
     patient.op = 1;
   }
-  rol(w, bed.x, bed.z, 0);
-  brancard.visible = true;
+  // ze staan klaar naast de achterdeuren
+  zusters.forEach((q, i) => {
+    const v = i ? 1 : -1;
+    q.x = w.x - c * 4.9 + s * v;
+    q.z = w.z + s * 4.9 + c * v;
+    q.y = ground(q.x, q.z, (w.y || 0) + 1).h;
+  });
   if (omstander) {
     omstander.act = 'praat';
     say(omstander, 'Hier, kom maar', 3);
@@ -767,7 +759,7 @@ function verzorg(dt, w) {
     ambuState.bezig = 0;
     zusters = [];
     bed = null;
-    brancard.visible = false;
+    ambuCar.leeg = brancard.visible = false;
     if (ambuState.phase === 'ziekenhuis') patient = null;
     else if (patient) {
       patient.op = patient.weg = 0;
@@ -777,8 +769,14 @@ function verzorg(dt, w) {
   ambuState.bezig += dt;
   const c = Math.cos(w.h),
     s = Math.sin(w.h),
-    laat = ambuState.bezig > 18;
-  if (ambuState.stap === 0) {
+    laat = ambuState.bezig > 21;
+  if (!ambuState.uit) {
+    // eerst gaan de achterdeuren open, dan rolt de brancard naar buiten
+    if (ambuCar.deur >= 0.85) {
+      ambuCar.leeg = brancard.visible = true;
+      if (schuif(bed, w, -1, dt)) ambuState.uit = 1;
+    }
+  } else if (ambuState.stap === 0) {
     // naast de patiënt gaan staan, aan de kant van de wagen
     const zij = Math.sin(patient.h) * (w.x - patient.x) + Math.cos(patient.h) * (w.z - patient.z) > 0 ? 1.05 : -1.05;
     if (rol(w, patient.x + Math.sin(patient.h) * zij, patient.z + Math.cos(patient.h) * zij, dt) <= 0.15 || laat) {
@@ -813,8 +811,9 @@ function verzorg(dt, w) {
     }
   } else {
     const op = ambuState.phase === 'ophalen',
-      d = rol(w, op ? w.x - c * 4.4 : SEH.dx, op ? w.z + s * 4.4 : SEH.dz, dt);
-    if (d <= 0.15 || laat) {
+      d = bed.in > 0 ? 0 : rol(w, op ? w.x - c * ACHTER : SEH.dx, op ? w.z + s * ACHTER : SEH.dz, dt);
+    if ((d <= 0.15 || laat) && (!op || schuif(bed, w, 1, dt))) {
+      ambuCar.leeg = false;
       ambuState.bezig = 0;
       zusters = [];
       bed = null;
@@ -826,8 +825,7 @@ function verzorg(dt, w) {
     }
   }
   if (bed) {
-    brancard.position.set(bed.x, bed.y, bed.z);
-    brancard.rotation.y = bed.h;
+    toonBed(brancard, bed);
   }
 }
 
@@ -902,7 +900,7 @@ function overdragen(waarom) {
   patient = omstander = bed = portier = null;
   zusters = [];
   ambuState.bezig = 0;
-  brancard.visible = false;
+  brancard.visible = ambuCar.leeg = false;
   noteer(0, 0);
   speel('rust', 0.9);
   ui.toast(`${waarom} Een andere ambulance neemt het over, het komt goed met de patiënt`, 'ambufail');
@@ -952,7 +950,10 @@ export function updateAmbulance(dt) {
   zetZichtbaar();
   const rijdt = inAmbulance(),
     aan = ambuState.sirene && ambuState.phase !== 'uitslag';
-  if (ambuCar) ambuCar.nood = aan || ambuState.bezig ? 1 : 0;
+  if (ambuCar) {
+    ambuCar.nood = aan || ambuState.bezig ? 1 : 0;
+    ambuCar.deur = clamp((ambuCar.deur || 0) + (ambuState.bezig ? dt : -dt) / 0.7, 0, 1); // de achterdeuren
+  }
   G.sireneVol = aan && rijdt ? 0.6 : 0;
   vrijeBaan(dt, aan && rijdt ? pl : null);
   if (ambuState.phase === 'uitslag') return;

@@ -13,10 +13,15 @@ export const AS = [0, 1, 2, 3, 4, 5, 6];
 let wit;
 /** geeft de gedeelde textuur van één pixel, eenmalig gemaakt */
 export const WIT = () => (wit ??= px(0, 0, 0, 0, true));
+const PL = {};
+/** de texturen van een model; wagens met dezelfde platen delen ze */
+const platen = (n, maat) => (PL[n] ??= maps('w_' + n, maat));
 /** laadt één model; geeft { h, geo:{0,1,2,g}, a, g } */
 export async function wagen(n) {
   const { h, m } = await ngm('w_' + n),
-    t = h.tex ? await maps('w_' + n, h.tex) : { C: px(255, 255, 255, 255, true), N: px(128, 128, 128, 0) };
+    t = h.tex
+      ? { ...(await platen(WAGENS[n]?.tex || n, h.tex)) }
+      : { C: px(255, 255, 255, 255, true), N: px(128, 128, 128, 0) };
   Object.assign(t, BEL[n]?.());
   return { h, geo: m, ...mats(h, t, !heeftLampen(m[0])) };
 }

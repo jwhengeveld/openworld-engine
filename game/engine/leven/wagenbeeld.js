@@ -2,6 +2,7 @@
 import { STAD } from '../kern/stad.js';
 import * as T from 'three';
 import { G } from '../kern/core.js';
+import { ambuBeeld } from './ambulak.js';
 
 // ---- belettering: verzonnen bedrijven, plus politie en ambulance
 const doek = (w, h) => {
@@ -363,6 +364,7 @@ function vanBeeld() {
 }
 let vb;
 export const BEL = {
+  ambu: () => ({ L: ambuBeeld() }),
   hgv: () => ({ L: truckBeeld(), ras: [2, 4, 0.5, 0.25] }),
   bus: () => ({ L: busBeeld(), ras: [2, 32, 0.5, 0.0625] }),
   sprinter: () => ({ L: (vb ??= vanBeeld()), ras: [2, 5, 0.5, 0.2], bel: [-2.85, 0.52, 1.7, 1.92] }),

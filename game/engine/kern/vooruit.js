@@ -21,6 +21,6 @@ export const haalVooruit = () =>
     ...W.map(n => d('w_' + n)),
     d('beweeg'),
     ...EERST.map(n => d('m_' + n)),
-    ...W.filter(n => !KAAL.has(n)).flatMap(n => drie('w_' + n)),
+    ...[...new Set(W.map(n => WAGENS[n]?.tex || n))].filter(n => !KAAL.has(n)).flatMap(n => drie('w_' + n)), // sommige wagens delen hun platen
     ...EERST.flatMap(n => drie('m_' + n)),
   ]);

@@ -17,6 +17,7 @@ export const WAGENS = {
   patrol: { n: 'Nissan Patrol', k: 'suv', deel: 1.6, oog: [0.02, 1.48, -0.38] },
   tt: { n: 'Audi TT', k: 'hatch', deel: 1.6 },
   sprinter: { n: 'Mercedes Sprinter', k: 'van', deel: 7, oog: [0.9, 1.82, -0.46] },
+  ambu: { n: 'Ambulance', k: 'van', deel: 0, oog: [1.38, 1.82, -0.46], tex: 'sprinter' }, // zelfde platen als de bestelbus
   t221: { n: 'Volkswagen T1', k: 'van', deel: 0.3, oog: [0.98, 1.59, -0.4] },
   t2: { n: 'Volkswagen T2', k: 'van', deel: 0.3, oog: [0.95, 1.64, -0.42] },
   isetta: { n: 'BMW Isetta', k: 'hatch', deel: 0.3, oog: [-0.28, 1.1, -0.22] },

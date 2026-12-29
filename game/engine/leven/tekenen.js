@@ -7,12 +7,14 @@ import { beginContact, contact, eindContact } from '../beeld/contact.js';
 import { season, droogte } from '../beeld/sky.js';
 import { beginMensen, zetMens, eindMensen } from './mensen.js';
 import { WAGENS, beginVloot, zetWagen, eindVloot } from './wagens.js';
+import { bouwZwaailicht, beginZwaai, telZwaai, eindZwaai } from './zwaailicht.js';
 import { puff } from '../effect/fx.js';
 import { inside } from '../wereld/shops.js';
 import { drawBird, drawCarKit, drawLife, flushLife, clearKits, drawKit } from './life.js';
 import { drawTrams } from '../ov/tram.js';
 import { drawTreinen } from '../ov/trein.js';
-import { lights, phase } from '../wereld/net.js';
+import { lights, phase, buildLights } from '../wereld/net.js';
+import { opVak } from '../wereld/vakken.js';
 import { cars, people, riders, cx, cz, fx, fz } from './actors.js';
 import { maakAgent, maakBestuurder, loose } from './autos.js';
 
@@ -53,6 +55,15 @@ const licht = (vk, fk, uniforms, o) =>
 /** de lichtvlek voor de koplampen, de lampen van de verkeerslichten (lampen: waar ze hangen) en de fietslampjes */
 export function bouwLampen(scene, lampen) {
   LT = lampen;
+  bouwZwaailicht(scene);
+  opVak.push((v, P) => {
+    if (v.lichten || !P.heeft('i_verkeerslicht')) return;
+    v.lichten = true; // die paar kruispunten blijven, ook als het vak weg is
+    const q = P.punten('i_verkeerslicht'),
+      Q = new Float32Array((q.length / 4) * 5);
+    for (let i = 0, o = 0; i < q.length; i += 4, o += 5) Q.set([q[i], q[i + 2], q[i + 1], q[i + 3], 1], o);
+    LT.push(...buildLights(Q));
+  });
   const c = document.createElement('canvas');
   c.width = 128;
   c.height = 64;
@@ -114,6 +125,7 @@ export function drawActors(pl) {
   clearKits();
   beginVloot();
   beginContact();
+  beginZwaai();
   beams.n = 0;
   fietslicht.n = 0;
   near.length = 0;
@@ -139,6 +151,7 @@ export function drawActors(pl) {
       });
   near.sort((a, b) => a._d - b._d);
   for (const c of near) {
+    telZwaai(c, c._d);
     const behind = !G.kijkers && !c.driven && c._d > 22 && (c.x - cx) * fx + (c.z - cz) * fz < -10;
     E.set(c.roll, c.h, c.pitch, 'YZX');
     Q.setFromEuler(E);
@@ -157,7 +170,7 @@ export function drawActors(pl) {
             c.id * 0.998 + 0.001,
             clamp(c.steer, -0.7, 0.7) + (los ? -10 : c.brake ? 10 : 0),
             (c.nood && !los ? 8 : 0) || (c.state === 'wreck' ? 3 : los ? 0 : c.lt),
-            c.bel,
+            c.deur || c.leeg ? 8 + (c.deur || 0) * 0.9 + (c.leeg ? 2 : 0) : c.bel,
             behind ? 1.2 : Math.max(4.3, t.L),
             c
           );
@@ -251,6 +264,7 @@ export function drawActors(pl) {
   eindMensen();
   eindVloot();
   eindContact();
+  eindZwaai();
   bulbs.n = 0;
   for (const l of LT) {
     if (Math.abs(l.x - cx) > 160 || Math.abs(l.z - cz) > 160 || bulbs.n >= 200) continue;

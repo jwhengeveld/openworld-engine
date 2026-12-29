@@ -113,7 +113,7 @@ const BLAUW = { t1: [0.008, 0.022, 0.068, 0.96], t2: [0.007, 0.016, 0.045, 0.96]
   DIENST = {
     politie: { man: 'mboa', vrouw: 'fboa', ...BLAUW, pet: true },
     brandweer: { man: 'mbrand', vrouw: 'mbrand' },
-    ambulance: { man: 'mboa', vrouw: 'fboa', t1: [0.62, 0.56, 0.03, 0.93], t2: [0.012, 0.03, 0.085, 0.95] },
+    ambulance: { man: 'ma06', vrouw: 'fa15', t1: [0.62, 0.56, 0.03, 0.93], t2: [0.012, 0.03, 0.085, 0.95] },
   };
 let eigen = null,
   dienst = null;
