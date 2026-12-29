@@ -38,7 +38,7 @@ function bouw(sc) {
   for (let i = 0; i < 18; i++) mesh(rg, mat.wit, ringen);
   const kg = new T.ConeGeometry(.13, .34, 10).translate(0, .17, 0), oranje = new T.MeshLambertMaterial({ color: 0xe8641c });
   for (let i = 0; i < 24; i++) mesh(kg, oranje, pylonen);
-  const staak = new T.CylinderGeometry(.045, .045, 2.2, 8).translate(0, 1.1, 0), doek = new T.PlaneGeometry(.8, .5).translate(.42, 1.9, 0), hout = new T.MeshLambertMaterial({ color: 0x8a6a42 });
+  const staak = new T.CylinderGeometry(.03, .03, 1.9, 8).translate(0, .95, 0), doek = new T.PlaneGeometry(.5, .32).translate(.27, 1.72, 0), hout = new T.MeshLambertMaterial({ color: 0x8a6a42 });
   const vlagDoek = c => new T.MeshBasicMaterial({ color: c, side: T.DoubleSide }); // ook in de schaduw meteen herkenbaar
   for (const c of [0x1f62c8, 0xc8221a]) { const g = new T.Group(); g.add(new T.Mesh(staak, hout), new T.Mesh(doek, vlagDoek(c))); g.visible = false; scene.add(g); vlaggen.push(g); }
   paal = new T.Group(); paal.add(new T.Mesh(staak, hout), new T.Mesh(doek, vlagDoek(0xf4b91d))); paal.visible = false; scene.add(paal);
@@ -110,7 +110,7 @@ async function begin(spel = keus.spel, middag = null) {
     struik: (x, z) => { const q = struiken[mijn.nStruik]; if (!q || !veld.struik(x, z)) return; mijn.nStruik++; q.position.set(x, veld.hoogte(x, z), z); q.visible = true; },
     verf: L => L.forEach(([k, c]) => { kleed(k.h, k.h.fig, [...c, .92]); k.kleur = c; }),
     vlag: (i, p, gedragen) => { const q = vlaggen[i]; q.visible = true; q.position.set(p.x, (p.y ?? veld.hoogte(p.x, p.z)) + (gedragen ? .55 : 0), p.z); q.rotation.y = gedragen ? (p.h || 0) + Math.PI : Math.sin(G.time * 1.3 + i) * .15; q.scale.setScalar(gedragen ? .7 : 1); },
-    einde: u => { mijn.uit = u; mijn.wacht = 2.6; },
+    einde: u => { if (mijn.uit) return; mijn.uit = u; mijn.wacht = 2.6; },
   };
   mijn.game = spel === 'verstop' ? verstoppertje(ctx, (middag ? 0 : keus.rol) ? 'verstop' : 'zoek') : spel === 'vlag' ? vlaggenroof(ctx) : tikkertje(ctx, spel, !middag && !!keus.rol);
   paal.position.set(buut.x, buut.y, buut.z); paal.visible = spel !== 'vlag';
@@ -166,6 +166,7 @@ function stap(dt) {
 }
 
 export default {
+  reizen: () => ronde ? 'Midden in een spelletje blijf je erbij.' : '', // op de kaart niet meteen ergens heen
   id: 'buiten', naam: 'Buitenspelen', desc: 'Tikkertje, verstoppertje en vlaggenroof met de kinderen uit de buurt, op een plein, veld of woonstraat in de stad.',
   css: true, bouw,
   start() {
