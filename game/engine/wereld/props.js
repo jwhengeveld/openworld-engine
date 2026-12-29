@@ -1,6 +1,7 @@
 // Straatmeubilair op de echte plekken uit de BGT; hekken, hagen, naamborden en de lantaarn-lichtkaart.
-import { STAD, wijkvak } from '../kern/stad.js'; import * as T from 'three'; import { G, U, patch, Hash, hash2, cls, terrain, ground, plekken, elk, bordNr, addSeg, Veel } from '../kern/core.js'; import { GB, Scatter, propMat, bikeGeo } from '../bouw/geo.js'; import { opTegel, afTegel, opGat } from './world.js';
+import { STAD, wijkvak } from '../kern/stad.js'; import * as T from 'three'; import { G, U, patch, Hash, hash2, cls, ground, plekken, elk, bordNr, addSeg, Veel } from '../kern/core.js'; import { GB, Scatter, propMat, bikeGeo } from '../bouw/geo.js'; import { opTegel, afTegel, opGat } from './world.js';
 export const poles = new Hash(10);
+/** zet straatmeubilair, lantaarns, hekken, naamborden en spoor in de stad */
 export async function buildProps(scene, W) {
   opGat.push((x0, x1, z0, z1) => { const L = []; poles.near((x0 + x1) / 2, (z0 + z1) / 2, 180, o => { if (o.x >= x0 && o.x < x1 && o.z >= z0 && o.z < z1) L.push(o); }); for (const o of L) poles.del(o); return () => { for (const o of L) poles.add(o); }; }); // wie een paal niet ziet, botst er ook niet tegen
   const put = (n, g, o) => new Scatter(scene, g, plekken(n), o), pole = (n, r) => elk(n, (x, y, z) => poles.add({ x, z, y, r }));
@@ -48,7 +49,7 @@ export async function buildProps(scene, W) {
   // fietsenrek met geparkeerde fietsen
   b = new GB().col([.5, .51, .52]).mat(.35, .8); b.bar(-.35, 0, 0, -.35, .75, 0, .024, 8).bar(.35, 0, 0, .35, .75, 0, .024, 8).bar(-.35, .75, 0, .35, .75, 0, .024, 8); put('fietsenrek', b.build(), { R: 110, cap: 260 }); pole('fietsenrek', .48);
   const bk = [], BC = [[.03, .03, .035], [.03, .03, .035], [.05, .06, .08], [.30, .31, .32], [.03, .08, .20], [.28, .03, .03], [.04, .14, .10], [.55, .56, .56]]; elk('fietsenrek', (x, y, z, h, i) => { for (const s of [-1, 1]) if (hash2(i, s + 9) < .52) bk.push([x - Math.sin(h) * .16 * s, y, z - Math.cos(h) * .16 * s, h + (hash2(i, s) < .5 ? Math.PI : 0) + (hash2(i, s + 3) - .5) * .1, 1, BC[hash2(i, s + 20) * BC.length | 0]]); });
-  const bmat = patch(new T.MeshStandardMaterial({ vertexColors: true }), { key: 'bikep', vHead: 'attribute vec3 aRM; varying vec3 vRM;', vBegin: 'vRM=aRM;', fHead: 'varying vec3 vRM;', fRough: 'roughnessFactor=vRM.x;', fEmis: 'metalnessFactor=vRM.y; totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,.7);' }); G.bikeStatic = bmat; G.bikeScatter = new Scatter(scene, bikeGeo(false), bk, { R: 80, cap: 240, mat: bmat, kleur: true });
+  const bmat = patch(new T.MeshStandardMaterial({ vertexColors: true }), { key: 'bikep', vHead: 'attribute vec3 aRM; varying vec3 vRM;', vBegin: 'vRM=aRM;', fHead: 'varying vec3 vRM;', fRough: 'roughnessFactor=vRM.x;', fEmis: 'metalnessFactor=vRM.y; totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,.7);' }); G.bikeScatter = new Scatter(scene, bikeGeo(false), bk, { R: 80, cap: 240, mat: bmat, kleur: true });
   hekken(scene); naamborden(scene, W.bordnamen); spoor(scene, W.rails); lampen(lampPoles);
 }
 /** lichtkaart: een venster van 640 m rond de speler met de gloed van lantaarns en winkels, 1 m per beeldpunt */
@@ -64,6 +65,7 @@ function lampen(lampPoles) {
   lt = new T.CanvasTexture(lc); lt.flipY = false; lt.colorSpace = T.NoColorSpace; lt.generateMipmaps = false; lt.minFilter = T.LinearFilter; U.uLampMap.value = lt; G.lampVlek = w;
 }
 function lampVenster(x, z) { if (!G.lampVuil && Math.abs(x - lx) < 60 && Math.abs(z - lz) < 60) return; G.lampVuil = 0; lx = Math.round(x); lz = Math.round(z); lg.globalCompositeOperation = 'source-over'; lg.fillStyle = '#000'; lg.fillRect(0, 0, LN, LN); lg.globalCompositeOperation = 'lighter'; const h = LN / 2, q = G.lampVlek; for (let i = Math.floor((lx - h - 16) / LC); i <= Math.floor((lx + h + 16) / LC); i++) for (let j = Math.floor((lz - h - 16) / LC); j <= Math.floor((lz + h + 16) / LC); j++) for (const [a, b, k, uit] of lcel.get(i * 1000 + j) || []) { if (uit) continue; const u = a - lx + h, v = b - lz + h; if (k) { lg.globalAlpha = k * .5; lg.drawImage(q, u - 10, v - 10); lg.globalAlpha = 1; } else lg.drawImage(vlek, u - 16, v - 16); } lt.needsUpdate = true; U.uLampR.value.set(lx, lz, LN, 0); }
+/** verschuift lampen, borden en spoor mee met de plek x, z */
 export function updateProps(x, z) { lampVenster(x, z); bordVenster(x, z); spoorVenster(x, z); }
 
 // ---- hekken en hagen, per tegel; de geometrie komt kant en klaar uit de hulpdraad (tegel.js)

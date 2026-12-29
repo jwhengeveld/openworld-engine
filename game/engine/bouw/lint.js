@@ -3,6 +3,7 @@
 import * as T from 'three';
 let rand;
 const zacht = () => { if (rand) return rand; const c = document.createElement('canvas'); c.width = 64; c.height = 4; const g = c.getContext('2d'), l = g.createLinearGradient(0, 0, 64, 0); l.addColorStop(0, '#fff0'); l.addColorStop(.3, '#fffb'); l.addColorStop(.5, '#fff'); l.addColorStop(.7, '#fffb'); l.addColorStop(1, '#fff0'); g.fillStyle = l; g.fillRect(0, 0, 64, 4); rand = new T.CanvasTexture(c); rand.colorSpace = T.SRGBColorSpace; return rand; };
+/** rookslierten in de lucht: per lint een ring van punten die na verloop verdwijnen */
 export class Linten {
   /** kleuren: per lint [r, g, b]; n punten met `stap` seconden ertussen; breedte(leeftijd) in meters; dekking 0..1 */
   constructor(scene, kleuren, { n = 90, stap = .08, breedte = t => .3 + Math.sqrt(t) * .9, dekking = .8, wind = [.9, -.15, .5] } = {}) {

@@ -1,4 +1,4 @@
-// Vloeiende 60 FPS multiplayer-spelers met echte CARLA-auto's, fietsers, lopende avatars en GTA-naamlabels.
+// Vloeiende 60 FPS multiplayer-spelers met echte CARLA-auto's, fietsers, lopende mensen en naambordjes.
 import * as T from 'three';
 import { angDiff, clamp } from '../kern/core.js';
 import { STAD } from '../kern/stad.js';
@@ -20,6 +20,7 @@ function kleur(c, terugval) {
   return Array.isArray(c) && c.length === 3 && c.every(Number.isFinite) ? c.map(v => clamp(v, 0, 1)) : terugval;
 }
 
+/** controleert de ontvangen gegevens van een andere speler en vult veilige standaardwaarden in */
 export function schoonMeta(meta) {
   const m = meta && typeof meta === 'object' ? meta : {};
   const carType = tekst(m.carType, ''), fig = tekst(m.fig, ''), color = tekst(m.color, ''), mode = tekst(m.mode, ''), kit = tekst(m.kit, '');
@@ -62,7 +63,7 @@ function createNameLabel(name, color = '#38bdf8') {
   canvas.height = 128;
   const ctx = canvas.getContext('2d');
 
-  // GTA-stijl donkere pill-achtergrond met subtiele rand
+  // donker, rond naambordje met een dun randje
   ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
   ctx.beginPath();
   ctx.roundRect(24, 24, 464, 80, 40);
@@ -274,7 +275,7 @@ export class RemotePlayersManager {
   }
 
   /**
-   * Posities & namen voor de GTA-minimap en grote kaart.
+   * Posities & namen voor het kaartje en de grote kaart.
    */
   getMinimapMarkers() {
     const out = [];

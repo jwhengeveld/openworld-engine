@@ -1,6 +1,6 @@
 // Beelden en gedenktekens uit data/kunst.json (Wikidata): een sokkel met een eenvoudige vorm en de naam op een plaatje. De vorm
 // zegt alleen wat voor soort ding er staat; hoe het er echt uitziet weten we niet.
-import * as T from 'three'; import { heeftLaag } from '../kern/stad.js'; import { G, ground, collide, tegelOp, json, patch, TG } from '../kern/core.js'; import { opTegel, afTegel } from './world.js'; import { GB, Scatter } from '../bouw/geo.js'; import { poles } from './props.js';
+import * as T from 'three'; import { heeftLaag } from '../kern/stad.js'; import { ground, collide, tegelOp, json, patch, TG } from '../kern/core.js'; import { opTegel, afTegel } from './world.js'; import { GB, Scatter } from '../bouw/geo.js'; import { poles } from './props.js';
 const DATA = heeftLaag('kunst') ? json('kunst').catch(() => null) : null;
 const BREED = 320, HOOG = 80, KOL = 4;
 
@@ -15,6 +15,7 @@ function vormen() {
   return [f, z, v, w].map(b => b.build());
 }
 
+/** plaatst beelden en gedenktekens met naamplaatjes uit de kunstgegevens */
 export async function buildKunst(scene) {
   const D = DATA && await DATA; if (!D?.punten?.length) return;
   const L = D.punten.slice(0, 200).map(([x, z, naam, s, , , jaar]) => ({ x, z, naam: String(naam || ''), jaar: +jaar || 0, s: soort(String(s)) }));
@@ -24,7 +25,7 @@ export async function buildKunst(scene) {
     const regels = ['']; for (const w of q.naam.split(' ')) { const l = regels[regels.length - 1], n = l ? l + ' ' + w : w; g.font = '700 27px Overpass, Arial'; if (g.measureText(n).width > BREED - 26 && l) regels.push(w); else regels[regels.length - 1] = n; } if (q.jaar) regels.push(String(q.jaar)); const R = regels.slice(0, 3), h = R.length > 2 ? 22 : 30; g.font = `700 ${R.length > 2 ? 21 : 27}px Overpass, Arial`; R.forEach((t, k) => g.fillText(t, X + BREED / 2, Y + HOOG / 2 + (k - (R.length - 1) / 2) * h, BREED - 22)); });
   const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.flipY = false; tex.anisotropy = 8;
   const mat = patch(new T.MeshStandardMaterial({ map: tex, roughness: .5 }), { key: 'kunstnaam', fEmis: 'totalEmissiveRadiance+=diffuseColor.rgb*(uNight*.2+lampLight(vW,1.));' });
-  const sc = vormen().map(geo => new Scatter(scene, geo, [], { R: 240, cap: 40 })), staat = new Map(); G.kunst = L;
+  const sc = vormen().map(geo => new Scatter(scene, geo, [], { R: 240, cap: 40 })), staat = new Map();
   const maak = t => {
     if (staat.has(t.k)) return; const p = [], n = [], u = [], ix = [], vast = [];
     L.forEach((q, i) => { if (tegelOp(q.x, q.z) !== t) return; const y = ground(q.x, q.z).h; if (collide({ x: q.x, z: q.z }, .7, y)) return; /* in een gevel of gebouw: daar zien we het niet */

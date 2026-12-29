@@ -3,7 +3,7 @@
 import { STAD } from '../kern/stad.js';
 import { G, clamp, rayWalls, ground } from '../kern/core.js';
 
-export const kijker = { aan: false, zoom: 6 };
+const kijker = { aan: false, zoom: 6 };
 const RICHT = ['N', 'NO', 'O', 'ZO', 'Z', 'ZW', 'W', 'NW'];
 
 let el = null, elZ = null, elK = null, elA = null, elP = null, lastT = 0;
@@ -19,12 +19,13 @@ function pakDom() {
   return el;
 }
 
+/** geeft aan of de verrekijker nu aan staat */
 export const isKijker = () => kijker.aan;
-export const kijkerZoom = () => kijker.zoom;
+
 G.kijkerAan = () => kijker.aan;
 G.kijkerZoom = () => kijker.zoom;
 
-export function sluitKijker() {
+function sluitKijker() {
   if (!kijker.aan) return;
   kijker.aan = false;
   document.body.classList.remove('kijker');
@@ -32,6 +33,7 @@ export function sluitKijker() {
   if (d) d.hidden = true;
 }
 
+/** zet de verrekijker aan of uit, aanzetten kan alleen te voet in 3D-beeld */
 export function toggleKijker(pl) {
   if (kijker.aan) {
     sluitKijker();
@@ -47,6 +49,7 @@ export function toggleKijker(pl) {
   return true;
 }
 
+/** vermenigvuldigt de zoom van de verrekijker met factor, begrensd van 4x tot 12x */
 export function zoomKijker(factor) {
   if (!kijker.aan) return false;
   kijker.zoom = clamp(kijker.zoom * factor, 4, 12);
@@ -76,6 +79,7 @@ function zoekPlek(ox, oz, fx, fz) {
   return best || '';
 }
 
+/** werkt elk beeld de afstand en plek in de verrekijker bij, of sluit hem */
 export function updateKijker(dt, pl) {
   if (!kijker.aan) return;
   if (!pl || pl.mode !== 'walk' || (G.kijkNu && G.kijkNu !== '3d')) {

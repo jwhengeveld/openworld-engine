@@ -20,6 +20,7 @@ export default {
   ],
   reizen: 'In een dienst volg je de lijn.', // op de kaart niet meteen ergens heen
   regels: { cabineKnop: false /* uitstappen staat in de la: een knop midden in beeld zat over de tafel, en op een tablet stapte je met Actie per ongeluk uit */, ritOpnieuw: () => startOvSim() },
+  tekening: 'M7 4h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM5 11h14M9 1.5h6M12 1.5V4M8.5 14.5h.1M15.5 14.5h.1M8 18l-2 4M16 18l2 4',
   id: 'ov', heeft: 'ov', eigenBord: true, css: true, naam: 'Tram en bus', desc: `Rijd ${STAD_ID === 'nieuwegein' ? 'tramlijn 20 of 21 of een van de vijf buslijnen' : 'een tram of bus'}, met echte haltes en rijtijden. Kom op tijd en rem zacht, want je reizigers staan.`,
   bouw: buildOvSim,
   start(w) { zetLive(false); if (w?.lijn) Object.assign(ovState, { terug: !!w.richting, halte: w.halte || 0, gekozen: w.lijn, uur: w.uur ?? ovState.uur, weer: w.weer || ovState.weer }); const a = aankomst(); if (a) { aangekomen(); Object.assign(ovState, { aankomst: a, gekozen: a.soort + a.lijn, uur: a.uur, weer: a.weer, halte: null }); } G.hour = ovState.uur ?? 9.5; setWeather(ovState.weer || 'wolken', true); setSeason('zomer', true); /* binnen dezelfde sessie blijven lijn, richting en starthalte staan */ /* nooit zomaar een rit: eerst kiezen. Alleen wie uit een andere stad komt rijdt meteen door */ if (a || w?.lijn) startOvSim(ovState.gekozen); else { stopOvSim(); vraag(); } },

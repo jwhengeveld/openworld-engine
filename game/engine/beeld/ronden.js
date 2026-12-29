@@ -2,7 +2,8 @@
 // dan valt op Mali-chips (veel Samsung- en Pixel-toestellen) met WebGPU zonder melding een deel van het beeld weg. Het ene beeld is de lucht zwart, het volgende
 // de straat of je eigen speler: het flikkert. Daarom knippen we een grote ronde in stukken; de volgende gaat verder op wat er al staat.
 import { G } from '../kern/staat.js';
-/** hoekpunten per ronde */ export const VOL = 9e5;
+/** hoekpunten per ronde */ const VOL = 9e5;
+/** knipt bij WebGPU te grote tekenrondes van renderer r in stukken tegen flikkeren */
 export function knipRonden(r) {
   const b = r.backend; if (!b.isWebGPUBackend) return; const { beginRender, draw } = b;
   b.beginRender = function (c) { this.get(c).vol = 0; return beginRender.call(this, c); };

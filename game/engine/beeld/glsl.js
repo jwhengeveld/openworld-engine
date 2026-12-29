@@ -64,6 +64,7 @@ export class Env {
   kind() { return new Env(this); }
   lid(pad) { return this.pak(pad); }
 }
+/** zet een ontlede uitdrukking a om in een TSL-knoop, met namen uit env */
 export function expr(a, env) {
   switch (a.k) {
     case 'f': return S.float(a.v); case 'i': return S.int(a.v); case 'u': return S.uint(a.v); case 'b': return S.bool(a.v);
@@ -86,7 +87,7 @@ function roep(a, env) {
   const f = env.fn(a.n); if (f) return f(a.a, env); const b = FN[a.n]; if (!b) throw new Error('glsl: onbekende functie ' + a.n); return b(...a.a.map(x => expr(x, env)));
 }
 /** opdrachten uitvoeren; uit = variabele voor de teruggegeven waarde */
-export function doe(L, env, uit = null) {
+function doe(L, env, uit = null) {
   for (let i = 0; i < L.length; i++) { const s = L[i];
     switch (s.k) {
       case 'leeg': break; case 'blok': doe(s.b, env.kind(), uit); break; case 'expr': { const e = expr(s.e, env); if (s.e.k === 'roep' && e?.toStack) e.toStack(); break; }
@@ -129,4 +130,5 @@ function koppel(u, k) { Object.defineProperty(u, 'value', { get: () => k.value, 
 const leegTex = new T.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); leegTex.needsUpdate = true;
 /** opdrachten (een haakje van patch) uitvoeren in de huidige Fn */
 export const voer = (src, env) => { if (src) doe(lees(src, 'opdrachten'), env); };
+/** ontleedt de brontekst van een uitdrukking en geeft de TSL-knoop terug */
 export const reken = (src, env) => expr(new Lezer(src).expr(), env);

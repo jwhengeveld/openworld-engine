@@ -6,6 +6,7 @@ const RAD = Math.PI / 180;
 // ---- coördinaten
 /** lengte- en breedtegraad naar Rijksdriehoek en terug (benadering van Schreutelkamp en Strang van Hees, op een paar decimeter) */
 export function naarRd(la, lo) { const a = .36 * (la - 52.1551744), b = .36 * (lo - 5.38720621); return [155000 + 190094.945 * b - 11832.228 * a * b - 114.221 * a * a * b - 32.391 * b ** 3 - .705 * a - 2.34 * a ** 3 * b - .608 * a * b ** 3 - .008 * b * b + .148 * a * a * b ** 3, 463000 + 309056.544 * a + 3638.893 * b * b + 73.077 * a * a - 157.984 * a * b * b + 59.788 * a ** 3 + .433 * b - 6.439 * a * a * b * b - .032 * a * b + .092 * b ** 4 - .054 * a * b ** 4]; }
+/** zet Rijksdriehoekscoördinaten X en Y om naar breedte- en lengtegraad */
 export function vanRd(X, Y) { const a = (X - 155000) * 1e-5, b = (Y - 463000) * 1e-5; return [52.1551744 + (3235.65389 * b - 32.58297 * a * a - .2475 * b * b - .84978 * a * a * b - .0655 * b ** 3 - .01709 * a * a * b * b - .00738 * a + .0053 * a ** 4 - .00039 * a * a * b ** 3 + .00033 * a ** 4 * b - .00012 * a * b) / 3600, 5.38720621 + (5260.52916 * a + 105.94684 * a * b + 2.45656 * a * b * b - .81885 * a ** 3 + .05594 * a * b ** 3 - .05607 * a ** 3 * b + .01199 * b - .00256 * a ** 3 * b * b + .00128 * a * b ** 4 + .00022 * b * b - .00022 * a * a + .00026 * a ** 5) / 3600]; }
 /** het vaste land van Nederland, ruim genomen; of er echt gegevens zijn blijkt bij het ophalen */
 export const inNederland = (la, lo) => la > 50.74 && la < 53.6 && lo > 3.3 && lo < 7.25;
@@ -14,6 +15,7 @@ export function plaats(la0, lo0, rd) {
   if (rd) return { la0, lo0, rd, naar: (la, lo) => { const p = naarRd(la, lo); return [p[0] - rd[0], p[1] - rd[1]]; }, van: (x, y) => vanRd(x + rd[0], y + rd[1]) };
   const s = Math.sin(la0 * RAD), n = 6378137 / Math.sqrt(1 - .00669438 * s * s), ky = n * (1 - .00669438) / (1 - .00669438 * s * s) * RAD, kx = n * Math.cos(la0 * RAD) * RAD; return { la0, lo0, rd: null, naar: (la, lo) => [(lo - lo0) * kx, (la - la0) * ky], van: (x, y) => [la0 + y / ky, lo0 + x / kx] };
 }
+/** omsluitende grenzen van gebied V na omrekenen met P, met een extra rand pad */
 export function hoeken(P, V, pad = 0) { const L = [[V.x - pad, -V.z + pad], [V.x + V.w + pad, -V.z + pad], [V.x - pad, -(V.z + V.h) - pad], [V.x + V.w + pad, -(V.z + V.h) - pad]].map(q => P.van(...q)); return [Math.min(...L.map(q => q[0])), Math.min(...L.map(q => q[1])), Math.max(...L.map(q => q[0])), Math.max(...L.map(q => q[1]))]; }
 
 /** ophalen met een grens op de tijd en één nieuwe poging */

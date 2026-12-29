@@ -34,6 +34,7 @@ function sportauto() { if (gta.uit) return; if (pl.mode !== 'walk') leave(true);
 
 export default {
   regels: { autos: stelen },
+  tekening: 'M12 3l2.7 5.8 6.300.800-4.600 4.300 1.200 6.200L12 17l-5.6 3.1 1.200-6.200L3 9.6l6.300-.8z',
   id: 'gta', geheim: true, politie: true, hp: true, css: true, naam: `${STAD.naam} zonder regels`, desc: 'De hele stad, zonder regels.',
   bouw: bouwKlussen,
   instellingen: [

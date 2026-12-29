@@ -19,16 +19,19 @@ Ideeën zijn ook welkom zonder code: een spel dat je mist, een plek die niet klo
 
    ```
    python3 tools/test/imports.py && python3 tools/test/lagen.py && bash tools/test/namen.sh
+   node --test 'tools/test/los/*.test.mjs'
    node tools/compileer.mjs doctor
    ```
 
-   Hiervoor heb je Node 22 of nieuwer, Python 3 en TypeScript (`npm install -g typescript`) nodig.
+   De losse toetsen in `tools/test/los/` (rekenwerk, routes zoeken, botsen, stadsbouw) draaien zonder browser en zijn in een paar tellen klaar. Voeg er een toe als je rekenwerk in de engine verandert.
+
+   Hiervoor heb je Node 22.15 of nieuwer, Python 3 en TypeScript (`npm install -g typescript`) nodig.
 
 5. Stuur een pull request en zeg erbij wat je hebt geprobeerd en op welk apparaat.
 
 ## Materiaal van anderen
 
-Code, modellen, geluiden en kaartgegevens van anderen neem je alleen over met een vrije licentie (MIT, Apache, CC0 of CC BY) en met bronvermelding in `game/licenties.txt`. Er zijn een paar bestaande uitzonderingen, die je niet als voorbeeld voor nieuw materiaal gebruikt: de logo's van winkels (merken van hun eigenaars, deels CC BY-SA of van de website van de winkel), de kaartgegevens van OpenStreetMap (ODbL) en de drie bestanden in `game/engine/ov/` die naar ratikka zijn bewerkt. Foto's van anderen en beelden uit Street View horen niet in deze repository.
+Code, modellen, geluiden en kaartgegevens van anderen neem je alleen over met een vrije licentie (MIT, Apache, CC0 of CC BY) en met bronvermelding in `game/licenties.txt`. Er zijn een paar bestaande uitzonderingen, die je niet als voorbeeld voor nieuw materiaal gebruikt: de logo's van winkels (merken van hun eigenaars, deels CC BY-SA of van de website van de winkel), de kaartgegevens van OpenStreetMap (ODbL) en de bestanden in `game/engine/ov/` die naar ratikka zijn bewerkt. Foto's van anderen en beelden uit Street View horen niet in deze repository.
 
 ## Het spel blijft vriendelijk
 

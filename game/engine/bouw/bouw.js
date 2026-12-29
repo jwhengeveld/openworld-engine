@@ -3,6 +3,7 @@
 import * as T from 'three';
 export const WIT = [1, 1, 1];
 const LEEG = [.002, .002];
+/** verzamelt losse vormen met kleur per punt en voegt ze samen tot één geometrie */
 export class Bouw {
   constructor() { this.L = []; }
   /** punten [x, y, z], kleur per punt, driehoeken; zacht = gelijke punten delen hun richting. buiten: punt dat binnenin ligt */

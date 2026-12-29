@@ -2,11 +2,15 @@
 const zz16 = d => (d << 1 ^ (d & 0x8000 ? 0xffff : 0)) & 0xffff;
 /** i16-kolommen -> verschil met het vorige punt, eerst alle lage en dan alle hoge bytes */
 export function vlak16(a, kol = 1, stap = kol, op = 0, n = a.length / stap | 0) { const u = new Uint8Array(n * kol * 2); let o = 0; for (let c = 0; c < kol; c++, o += 2 * n) { let v = 0; for (let i = 0, q = op + c; i < n; i++, q += stap) { const w = a[q] & 0xffff, z = zz16(w - v & 0xffff); v = w; u[o + i] = z; u[o + n + i] = z >> 8; } } return u; }
+/** codeert hele getallen als verschillen in drie losse bytevlakken per kolom */
 export function vlak24(a, kol = 1) { const n = a.length / kol | 0, u = new Uint8Array(n * kol * 3); let o = 0; for (let c = 0; c < kol; c++, o += 3 * n) { let v = 0; for (let i = 0, q = c; i < n; i++, q += kol) { const d = Math.round(a[q]) - v, z = d << 1 ^ d >> 31; v += d; u[o + i] = z; u[o + n + i] = z >> 8; u[o + 2 * n + i] = z >> 16; } } return u; }
+/** codeert kolommen bytes als verschil met de vorige, kolom na kolom */
 export function vlak8(a, kol = 1, stap = kol, op = 0, n = a.length / stap | 0) { const u = new Uint8Array(n * kol); let o = 0; for (let c = 0; c < kol; c++, o += n) { let v = 0; for (let i = 0, q = op + c; i < n; i++, q += stap) { u[o + i] = a[q] - v; v = a[q]; } } return u; }
 /** nummers als afstand tot het hoogste al gebruikte punt */
 export function rij(ix) { const n = ix.length, u = new Uint8Array(n * 3); let h = 0; for (let i = 0; i < n; i++) { const c = h - ix[i]; u[i] = c; u[n + i] = c >> 8; u[2 * n + i] = c >> 16; if (!c) h++; } return u; }
+/** plakt een lijst bytereeksen achter elkaar tot één reeks */
 export function samen(L) { let n = 0; for (const b of L) n += b.length; const u = new Uint8Array(n); n = 0; for (const b of L) { u.set(b, n); n += b.length; } return u; }
+/** bouwt een spelbestand van benoemde delen met een kop in JSON */
 export class PakUit {
   constructor(h = {}) { this.h = { ...h, s: {} }; this.b = []; this.n = 0; }
   bij(naam, b, ...meta) { if (Array.isArray(b)) b = samen(b); this.h.s[naam] = [this.n, b.length, ...meta]; this.b.push(b); this.n += b.length; return this; }

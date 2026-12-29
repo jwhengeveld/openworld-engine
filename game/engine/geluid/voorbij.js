@@ -1,6 +1,7 @@
 // Verkeer dat langs je rijdt: banden en motor van de auto's om je heen, met richting, afstand en het zakken van de toon als een auto voorbij is.
 import { G, clamp, lerp } from '../kern/core.js';
 const N = 4, VER = 48, STIL = new Set(['tesla', 'tram']); let S = null, zoek = 0;
+/** maakt de geluidsstemmen voor banden en motor van langsrijdende auto's */
 export function maakVoorbij(ac, out, ruis) {
   S = Array.from({ length: N }, () => {
     const uit = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain(), g = ac.createGain(), f = ac.createBiquadFilter(), b = ac.createBufferSource(); b.buffer = ruis; b.loop = true; b.loopStart = Math.random(); f.type = 'bandpass'; f.Q.value = .7; g.gain.value = 0; b.connect(f).connect(g).connect(uit); b.start(0, Math.random());

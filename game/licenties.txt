@@ -42,7 +42,7 @@ Bibliotheken (vendor/)
 - Samen spelen (vendor/trystero-mqtt.js): Trystero, (c) 2021 Dan Motzenbecker, MIT (vendor/LICENSE-trystero.txt). In dat bestand zitten ook MQTT.js (MIT), ieee754 (BSD-3-Clause), safe-buffer (MIT) en regenerator-runtime (MIT); teksten hieronder.
 
 ratikka
-- engine/ov/cabine.js, engine/ov/railklank.js en engine/ov/rijmodel.js zijn bewerkt naar ratikka van Emilia (https://github.com/emiliarepo/ratikka).
+- In engine/ov/: cabine.js, cabinebouw.js, tramtafel.js, meters.js, railklank.js en rijmodel.js zijn bewerkt naar ratikka van Emilia (https://github.com/emiliarepo/ratikka).
   Gebruikt met instemming van de maker; de rechten blijven bij haar. Deze bestanden vallen niet onder de licentie van dit project.
 
 

@@ -1,5 +1,6 @@
 // Speelplekken uit het wegennet: rondjes voor de races en de kartbaan, sterren, ringen, het ziekenhuis en het begin. Zelfde regels als tools/spelplekken.py; de sleutels staan in docs/NIEUWE-STAD.md.
 import { toeval } from './meetkunde.js';
+/** kiest uit het wegennet racerondjes, kartbanen, sterren, ringen, ziekenhuis en begin */
 export function plekken(K, naam, ziek, zaad) {
   const { V } = K, r = toeval(zaad), buur = new Map(), plek = new Map(), bij_ = (a, x) => { const l = buur.get(a); if (l) l.push(x); else buur.set(a, [x]); }; // hier is z = -noord
   for (const e of K.edges) { if (e.k > 5) continue; const p = []; for (let i = 0; i < e.q.length; i += 2) p.push([e.q[i], -e.q[i + 1]]); let L = 0; for (let i = 1; i < p.length; i++) L += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); plek.set(e.a, p[0]); plek.set(e.b, p.at(-1)); bij_(e.a, [e.b, L, p, e.k]); bij_(e.b, [e.a, L, [...p].reverse(), e.k]); }

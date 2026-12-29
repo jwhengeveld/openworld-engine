@@ -4,7 +4,7 @@ import re,sys,glob,os
 D=sys.argv[1] if len(sys.argv)>1 else os.path.join(os.path.dirname(__file__),'../../game'); X={}
 def uit(f):
     if f in X: return X[f]
-    s=open(f).read(); n=set(); X[f]=n
+    s=re.sub(r'/\*.*?\*/','',open(f).read(),flags=re.S); n=set(); X[f]=n # zonder commentaar: dat mag tussen de namen staan
     for m in re.finditer(r'export\s+(?:async\s+)?(?:function\*?|class)\s+([\w$]+)',s): n.add(m[1])
     for m in re.finditer(r'export\s*\{([^}]*)\}',s):
         for q in m[1].split(','):

@@ -71,7 +71,7 @@ De pijplijn gebruikt Nederlandse open data (BGT, BAG, AHN, 3D Basisvoorziening, 
 
 ## Een eigen spel
 
-Een spel is een map `game/spellen/<id>/` met een `spel.js` die `start`, `stop`, `stap`, `stand` en `keuzes` uitvoert, plus één regel in `game/spellen/modes.js`. Een spel vraagt de stad om wat het nodig heeft (een circuit, haltes, een ziekenhuis) en werkt daardoor in elke stad die dat heeft. Een klein spel kan ook één json-bestand zijn, zonder code. Uitleg en voorbeelden: [docs/SPELLEN.md](docs/SPELLEN.md).
+Een spel is een map `game/spellen/<id>/` met een `spel.js` die `start`, `stop`, `stap`, `stand` en `keuzes` uitvoert, plus één regel in `game/spellen/lijst.js`. Een spel vraagt de stad om wat het nodig heeft (een circuit, haltes, een ziekenhuis) en werkt daardoor in elke stad die dat heeft. Een klein spel kan ook één json-bestand zijn, zonder code. Uitleg en voorbeelden: [docs/SPELLEN.md](docs/SPELLEN.md).
 
 ## Meebouwen
 
@@ -114,7 +114,7 @@ De eigen code van de engine, de spellen en de hulpmiddelen is open onder de [lic
 
 - kaartgegevens, modellen, geluiden en lettertypen van anderen: die houden de licentie van hun bron;
 - namen en logo's van winkels: merken van hun eigenaars, alleen gebruikt om de stad herkenbaar te maken. Op verzoek worden ze verwijderd;
-- `game/engine/ov/cabine.js`, `railklank.js` en `rijmodel.js`: bewerkt naar [ratikka](https://github.com/emiliarepo/ratikka) van Emilia, gebruikt met instemming van de maker. De rechten blijven bij haar;
+- `game/engine/ov/cabine.js`, `cabinebouw.js`, `tramtafel.js`, `meters.js`, `railklank.js` en `rijmodel.js`: bewerkt naar [ratikka](https://github.com/emiliarepo/ratikka) van Emilia, gebruikt met instemming van de maker. De rechten blijven bij haar;
 - meegeleverde bibliotheken in `game/vendor/`: elk onder zijn eigen licentie.
 
 Dezelfde uitzonderingen staan in het Engels in [NOTICE](NOTICE). Wat waar vandaan komt staat hieronder en, met de licentieteksten, in [game/licenties.txt](game/licenties.txt). Neem je de stad Nieuwegein over, dan neem je ook die bronvermeldingen over.

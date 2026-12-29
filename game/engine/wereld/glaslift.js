@@ -7,8 +7,9 @@ import { sfx } from '../geluid/audio.js';
 import { ui } from '../kern/melding.js';
 import { signMesh, bordTex } from '../bouw/bordtekst.js';
 
-export const glasliften = [];
+const glasliften = [];
 let kooiMat, glas; const R = 1.28;
+/** glazen lift tussen lagen, met deuren, instappen en de rit */
 export class Glaslift {
   /** p: { x, z, rot, titel, sub, huis, lagen: [{ y, naam, kort, kanten, namen }] }; kant 1 = +z voor het draaien, -1 = de andere kant; huis = kleur van een dicht lifthuisje op de bovenste laag */
   constructor(sc, p) {
@@ -46,6 +47,9 @@ export class Glaslift {
   }
   beeld(dt) { for (let i = 0; i < this.lagen.length; i++) { const w = (this.fase === 'in' && this.van === i || this.fase === 'uit' && this.naar === i) ? 1 : 0; this.open[i] = lerp(this.open[i], w, 1 - Math.exp(-dt * 5)); for (const d of this.deuren[i]) d.m.position.x = d.s * (.32 + this.open[i] * .62); } }
 }
+/** geeft de actie of melding van een glazen lift voor de speler */
 export const glasliftThing = pl => { if (pl.lift === 'g') return { t: 'wacht', txt: glasliften.find(l => l.fase)?.melding(pl) || 'Uitstappen' }; if (pl.lift) return null; for (const l of glasliften) { const q = l.bij(pl); if (q) return q; } return null; };
+/** laat de rijdende glazen lift en de speler verder bewegen */
 export const glasliftStap = (dt, pl) => { const l = glasliften.find(q => q.fase); if (l) l.stap(dt, pl); else pl.lift = 0; };
+/** schuift de deuren van alle glazen liften open of dicht */
 export const beeldGlasliften = dt => { for (const l of glasliften) l.beeld(dt); };

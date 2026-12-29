@@ -1,12 +1,12 @@
 // Binnenkant van de lijnbus: stuur, tafel met werkende knoppen, schermen, stoelen en deuren. Alleen zichtbaar als je van binnenuit kijkt.
 // Maten zoals de tramtafel in cabine.js: de neus op z = 0, vooruit is -z, rechts is +x.
-import * as T from 'three'; import { G, clamp, lerp, ground } from '../kern/core.js'; import { maakBediening, tekenvel, meter, eend, gebruik, stapCabine, initCabine, Bak, ZIJ, WIT, GROEN, GRIJS, AMBER, INKT } from './cabine.js'; import { pl } from '../speler/player.js'; import { TYPES } from '../bouw/geo.js'; import { ui } from '../kern/melding.js';
+import * as T from 'three'; import { G, clamp, ground } from '../kern/core.js'; import { maakBediening, tekenvel, meter, eend, gebruik, stapCabine, initCabine, Bak, ZIJ, WIT, GROEN, GRIJS, AMBER, INKT } from './cabine.js'; import { pl } from '../speler/player.js';  import { ui } from '../kern/melding.js';
 const HW = 1.2, VLOER = .36, DAK = 2.72, LEN = 12.1, GEEL = 0xf2a81c, WAND = 0xc9ccca, DONKER = 0x23282d, ZWART = 0x0f1316, ZET = 0x1c4a78;
 /** deuren rechts: van en tot, in meters achter de neus */
-export const DEUR = [[.32, 1.42], [5.25, 6.55]];
+const DEUR = [[.32, 1.42], [5.25, 6.55]];
 /** zitplaatsen: x, hoogte van de vloer, z */
 export const STOEL = []; for (const [z, h] of [[3.75, .3], [4.55, .12], [7.35, .2], [8.2, .32], [9.05, .32], [9.9, .32], [10.75, .32]]) for (const x of [-.98, -.54, .54, .98]) STOEL.push([x, VLOER + h, z]); for (const z of [5.4, 6.2]) for (const x of [-.98]) STOEL.push([x, VLOER, z]);
-let B = null, bus = null, zicht = 0, open = 0, wisT = 0, langs = null;
+let B = null, bus = null, zicht = 0, open = 0, langs = null;
 const ZICHT = [['cabine', 'Achter het stuur'], ['voor', 'Vlak voor de bus'], ['reiziger', 'Mee op een zitplaats'], ['achter', 'Achter de bus'], ['langs', 'Langs de weg'], ['boven', 'Vanuit de lucht']];
 function bouw() { const Q = maakBediening(), b = Q.vast, S = Q.deel, sx = -.62;
   // vloer, plafond, wanden
@@ -48,15 +48,17 @@ function wissers(g) { const A = []; for (const s of ZIJ) { const b = new Bak(); 
 const V = new T.Vector3(), O = {};
 /** punt in de bus: x naar rechts, z meters achter de neus */
 export function opBus(c, x, z, o = {}) { const a = LEN / 2 - z, cs = Math.cos(c.h), s = -Math.sin(c.h); o.x = c.x + cs * a - s * x; o.z = c.z + s * a + cs * x; o.y = c.y + Math.sin(c.pitch || 0) * a; o.h = c.h; return o; }
+/** waar als de speler in een bus zit */
 export const inBus = () => pl.mode === 'car' && pl.car?.type === 'bus';
+/** kiest kijkstandpunt n in de bus, of het volgende zonder n */
 export function busZicht(n) { if (!inBus()) return false; zicht = n ?? (zicht + 1) % ZICHT.length; langs = null; pl.fp = zicht < 3; pl.camWeg = 1; pl.yaw = pl.h - Math.PI / 2 + (zicht === 2 ? -.3 : 0); pl.pitch = [-.25, -.04, -.06, -.13][zicht] ?? 0; if (n === undefined) ui.toast(ZICHT[zicht][1], 'zicht' + zicht); return true; }
 /** waar je nu vandaan kijkt: cabine, voor, reiziger, achter, langs of boven */ export const busStandpunt = () => ZICHT[zicht][0];
 /** gegevens voor de schermen; de dienst (ovsim) vult dit elk beeld */
 export const busStaat = { open: 0, vast: false, alarm: false, wis: false, stop: false, lim: 50, knop: null, bord: { lijn: '–', naar: 'Geen dienst', haltes: [], klok: '', verschil: '' } };
 G.busBinnen = false;
-/** camera van de bus; geeft true terug als het beeld geregeld is */
 /** uit de bus: ook aan te roepen bij het wisselen van spel, want een spel met een eigen camera vraagt busCam niet meer op */
 G.busUit = () => { if (bus) { bus = null; G.busBinnen = false; gebruik(null); B.kap.visible = false; } };
+/** camera van de bus; geeft true terug als het beeld geregeld is */
 G.busCam = (dt, cam, setFov) => { if (!inBus()) { G.busUit(); return false; } const c = pl.car;
   if (!B) { initCabine(); B = bouw(); G.R.scene.add(B.kap); } if (bus !== c) { bus = c; zicht = pl.fp ? 0 : 3; open = 0; } if (pl.fp && zicht > 2) zicht = 0; else if (!pl.fp && zicht < 3) zicht = 3; const k = ZICHT[zicht][0], in_ = k === 'cabine' || k === 'reiziger'; G.busBinnen = in_; B.kap.visible = in_; gebruik(in_ ? B : null, n => busStaat.knop?.(n)); if (in_) B.groep.visible = true;
   open = clamp(open + clamp(busStaat.open - open, -dt * 1.1, dt * 1.1), 0, 1);

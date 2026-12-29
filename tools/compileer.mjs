@@ -153,6 +153,7 @@ function statischeChecks(extra = []) {
     ['lagen.py', 'python3', ['tools/test/lagen.py']],
     ['imports.py', 'python3', ['tools/test/imports.py']],
     ['namen.sh', 'sh', ['tools/test/namen.sh']],
+    ['losse toetsen', process.execPath, ['--test', 'tools/test/los/*.test.mjs']],
     ...extra,
   ].map(([label, cmd, args]) => {
     try {

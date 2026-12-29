@@ -1,5 +1,6 @@
 // Bordjes met tekst op een canvas: één vlak, licht zelf een beetje op.
 import * as T from 'three';
+/** tekent een bord met tekstregels op een canvas en geeft de textuur terug */
 export function bordTex(bg, fg, lijnen, w = 512, h = 160, accent = null) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d');
@@ -19,6 +20,7 @@ export function bordTex(bg, fg, lijnen, w = 512, h = 160, accent = null) {
   return t;
 }
 
+/** maakt een vlak bordje van w bij h dat zelf licht geeft met sterkte em */
 export function signMesh(tex, w, h, em = .55) {
   const m = new T.Mesh(
     new T.PlaneGeometry(w, h),

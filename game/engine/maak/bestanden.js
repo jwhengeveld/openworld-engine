@@ -6,6 +6,7 @@ const groep = (L, f) => { const M = new Map(); for (const v of L) { const [x, y]
 
 /** klaarzetten wat elke tegel nodig heeft */
 export function verdeelTegels(K) { K.muurT = groep(K.muur, v => [(v[0] + v[2]) / 2, (v[1] + v[3]) / 2]); K.hekT = groep(K.hek, v => [(v[0] + v[3]) / 2, (v[1] + v[4]) / 2]); K.struikT = groep(K.struik, v => v); }
+/** schrijft tegel ix, iy met grond, panden, muren en meer als spelbestand */
 export function tegelBestand(K, T, ix, iy) {
   const p = new PakUit({ ix, iy }), ox = (ix + .5) * 250, oy = (iy + .5) * 250, k = ix + '_' + iy, X0 = ix * 250, Y1 = (iy + 1) * 250; p.bij('grond', T.G.grond(), T.G.nv, T.G.ix.length); const d = K.pandT.get(k)?.bij; if (d?.nv) p.bij('pand', d.pand(), d.nv, d.ix.length);
   const m = K.muurT.get(k); if (m) p.bij('muur', vlak16(m.flatMap(v => [cm(v[0] - ox), cm(v[1] - oy), cm(v[2] - ox), cm(v[3] - oy), cm(v[4]), cm(v[5])]), 6), m.length);
@@ -26,9 +27,11 @@ export function basis(K, tegels) {
   return new PakUit({ venster: [V.x, V.z, V.w, V.h], tegel: 250, tegels, grens: G, speel: G, bomen: L }).bij('kaart', A, w).bij('hoogte', vlak16(H.map(v => Math.round(v * 100))), n).bij('rand', vlak16(R), V.w / 25)
     .bij('boom', [vlak16(B.flatMap(b => [Math.round(b[0] * 8), Math.round(b[1] * 8), cm(b[2])]), 3), vlak8(B.flatMap(b => [Math.min(255, Math.round(b[3] * 8)), Math.min(255, Math.max(1, Math.round(b[4] * 30))), b[5], ...b[6].map(Math.round)]), 6)], B.length).bytes();
 }
+/** schrijft alle watervlakken uit lijst L samen als één bestand */
 export function water(L) { const p = new PakUit({ b: [] }), D = []; for (const [ix, iy, w] of L) if (w.nv) { p.h.b.push([ix, iy, w.nv, w.ix.length]); D.push(...w.water()); } return p.bij('water', D).bytes(); }
 /** gebouwen voor in de verte, per vijf bij vijf tegels: [[a, b, bytes]] */
 export function verte(K) { const M = new Map(), uit = []; for (const [k, g] of K.pandT) if (g.ver.nv) { const q = Math.floor(g.ix / 5) + '_' + Math.floor(g.iy / 5); (M.get(q) || M.set(q, []).get(q)).push([k, g]); } for (const [q, l] of M) { const p = new PakUit({ b: l.map(([, g]) => [g.ix, g.iy]) }); for (const [k, g] of l) p.bij(k, g.ver.pand(), g.ver.nv, g.ver.ix.length); uit.push([...q.split('_').map(Number), p.bytes()]); } return uit; }
+/** schrijft de plek en richting van geparkeerde auto's als bestand */
 export const geparkeerdBestand = K => { const a = buurt(K.auto); return new PakUit().bij('auto', [vlak24(a.flatMap(v => [Math.round(v[0] * 100), Math.round(v[1] * 100)]), 2), vlak16(a.flatMap(v => [cm(v[2]), hoekje(v[3])]), 2)], a.length).bytes(); };
 /** net.bin en world.json */
 export function net(K, L, ver) {

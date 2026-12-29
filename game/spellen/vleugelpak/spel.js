@@ -254,6 +254,7 @@ function stand() {
 export default {
   reizen: 'Tijdens het springen kun je niet verplaatsen.', // op de kaart niet meteen ergens heen
   regels: { toestel: { stap, camera, actie } },
+  tekening: 'M12 6a1.5 1.5 0 1 0 .1 0M12 9v7M12 10L2 15l10-1 10 1zM12 16l-3 5M12 16l3 5',
   id: 'vleugelpak', css: true, naam: 'Vleugelpak', desc: 'Spring uit een helikopter, vlieg door de poortjes, scheer over daken en bomen, open je parachute en land op een doel.',
   instellingen: [{ sleutel: 'plek', naam: 'Waar spring je?', std: () => { try { return localStorage.getItem(sleutel('vleugelpak')); } catch { return ''; } }, opties: () => PLEKKEN.map(p => ({ w: p.id, t: p.naam, kaart: { punten: p.doelen || [p.naar] } })) }],
   record: w => { const p = PLEKKEN.find(q => q.id === w.plek), n = p ? beste(p) : 0; return n ? `Record hier: ${getal(n)} punten` : ''; },

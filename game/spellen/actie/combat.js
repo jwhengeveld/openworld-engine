@@ -1,4 +1,4 @@
-// Wapens, projectielen, explosies & HP voor GTA- en Zombie-modus.
+// Wapens, projectielen, explosies & HP voor de geheime modus en het zombiespel.
 import { STAD } from '../../engine/kern/stad.js'; import { puntLamp } from '../../engine/beeld/licht.js';
 import * as T from 'three'; import { haak } from '../../engine/kern/haken.js';
 import { G, ground, rayWalls, clamp, lerp } from '../../engine/kern/core.js';
@@ -365,7 +365,7 @@ export function updateCombat(dt, cam, wantFire = false) {
     const hm = document.getElementById('hitmarker');
     if (hm) hm.style.opacity = combat.hitT > 0 ? '1' : '0';
   }
-  // Rustige HP-regeneratie buiten gevecht in GTA-modus
+  // Rustige HP-regeneratie buiten gevecht in de geheime modus
   combat.sinceHit += dt;
   if (G.gameMode === 'gta' && !combat.dead && combat.sinceHit > 6 && combat.hp < combat.maxHp) {
     combat.hp = Math.min(combat.maxHp, combat.hp + dt * 3.5);

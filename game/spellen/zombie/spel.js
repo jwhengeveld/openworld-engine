@@ -5,11 +5,12 @@ import { WEAPONS } from '../actie/wapens.js'; import { WIE } from '../start/star
 
 export default {
   reizen: 'Tussen de zombies ga je er zelf heen.', // op de kaart niet meteen ergens heen
+  tekening: 'M15 4a8 8 0 1 0 5 12A7 7 0 0 1 15 4z',
   id: 'zombie', hp: true, merk: '18+', css: true, naam: 'Zombies', desc: 'Overleef golf na golf in een donkere, verlaten stad. Alleen voor volwassenen.',
   bouw: buildZombies,
   vasteSfeer: true /* het is hier altijd nacht */, instellingen: [{ sleutel: 'wapen', naam: 'Waarmee begin je?', std: 1, opties: () => WEAPONS.map((q, i) => ({ w: i, t: q.naam })) }, WIE],
   record: () => zombieState.bestWave ? `Beste golf: ${zombieState.bestWave}` : '',
-  start(w = {}) { if (pl.mode === 'tram' || pl.mode === 'plane') leave(true); zetLive(false); G.hour = 23.6; setWeather('mist', true); G.crowd = 0; G.geenBurgers = true; ruimVerkeer(); G.leegOV?.(); resetCombat(true); selectWeapon(w.wapen ?? 1); startZombies(); },
+  start(w = {}) { if (pl.mode === 'tram' || pl.mode === 'plane') leave(true); zetLive(false); G.hour = 23.6; setWeather('mist', true); G.crowd = 0; G.geenBurgers = true; ruimVerkeer(); resetCombat(true); selectWeapon(w.wapen ?? 1); startZombies(); },
   stop: stopZombies,
   stap: (dt, cam) => updateZombies(dt, cam),
   markers: zombieMarkers,

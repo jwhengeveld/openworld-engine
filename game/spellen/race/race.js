@@ -1,4 +1,4 @@
-// Straatraces in Nieuwegein (Need for Speed stijl): 4 routes op het echte wegennet, 3 AI-racers, 3D checkpoint-poorten en records.
+// Straatraces: 4 routes op het echte wegennet, 3 AI-racers, 3D checkpoint-poorten en records.
 import { toonUitslag, sluitUitslag } from '../uitslag.js';
 import { STAD } from '../../engine/kern/stad.js'; import * as T from 'three';
 import { G, ground, cls, CLS, collide, clamp, lerp, angDiff, Veel } from '../../engine/kern/core.js';

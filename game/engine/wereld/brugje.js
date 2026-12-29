@@ -14,6 +14,7 @@ function gaten(e) {
 
 const naast = ([x, , z]) => [-6, -3, 3, 6].some(a => [-6, -3, 3, 6].some(b => deck(x + a, z + b) !== null));
 const staat = new Map();
+/** legt vlonders waar een weg zonder brugdek over water loopt */
 export function buildBrugjes(scene) {
   G.brugjes = [];
   const maak = t => {

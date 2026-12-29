@@ -4,6 +4,7 @@ import { buildBrandweer, startBrandweer, stopBrandweer, updateBrandweer, brandwe
 
 export default {
   reizen: 'In dienst rijd je er zelf heen.', // op de kaart niet meteen ergens heen
+  tekening: 'M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-6 2 1 2 3 2 3 2-2 2-5 2-8z',
   id: 'brandweer', vuurknop: true, naam: 'Brandweer', desc: 'Een dienst van zes meldingen: rijd met sirene uit, blus branden, red een kat uit de boom en maak straten weer vrij.',
   bouw: buildBrandweer,
   record: () => { let c = 0; try { c = +localStorage.getItem(sleutel('brandweer-cijfer')) || 0; } catch {} return c ? `Beste dienst: cijfer ${c.toFixed(1).replace('.', ',')}` : ''; },
@@ -17,7 +18,7 @@ export default {
     const bezig = { 'Kat in de boom': 'De ladder schuift uit', 'Boom over de weg': 'Zagen', Wateroverlast: 'De pomp draait' }[b.title] || 'Het water staat aan';
     const doe = { 'Kat in de boom': 'Ingedrukt houden voor de ladder', 'Boom over de weg': 'Ingedrukt houden om te zagen', Wateroverlast: 'Ingedrukt houden om te pompen' }[b.title] || 'Ingedrukt houden om te blussen';
     const vol = `${Math.round(water.tank)}%${water.bron === 'brandkraan' ? ', kraan' : water.bron ? ', sloot' : ''}`;
-    return { soort: 'brandweer', t: b.title || 'Wachten op een melding', s: b.title ? plek(b.street, b.dist) : '', balk: { naam: b.klus ? 'Nog te doen' : 'Brand', p: b.title ? b.firePct / 100 : 0, kl: b.klus ? '#d99a06' : '#ff6a2b' },
+    return { soort: 'brandweer', streep: true, t: b.title || 'Wachten op een melding', s: b.title ? plek(b.street, b.dist) : '', balk: { naam: b.klus ? 'Nog te doen' : 'Brand', p: b.title ? b.firePct / 100 : 0, kl: b.klus ? '#d99a06' : '#ff6a2b' },
       rij: [['Melding', `${Math.max(1, b.nr)}/6`], ...(b.klus ? [] : [['Water', vol], ['Schade', Math.round(b.schade) + '%']]), ...(b.wind && !b.klus ? [['Wind', b.wind > 1 ? 'hard' : 'matig']] : [])],
       toets: bij ? [aanraak ? this.knop() : 'F', b.spraying ? bezig : b.hint === 'raak' ? doe : b.hint || (b.klus ? 'Kom dichterbij' : 'Zoek de brand'), b.hint === 'raak' && !b.spraying] : null };
   },

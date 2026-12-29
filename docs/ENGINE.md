@@ -8,20 +8,355 @@ Het spel bestaat uit drie lagen. Een laag mag alleen naar beneden kijken.
 | Spellen | `game/spellen/` | de engine |
 | Engine | `game/engine/` | alleen zichzelf |
 
-`python3 tools/test/lagen.py` controleert dit. De test hoort bij elke commit, net als `imports.py` en `namen.sh`.
+`python3 tools/test/lagen.py` controleert dit. De test hoort bij elke commit, net als `imports.py`, `namen.sh` en de losse toetsen (`node --test 'tools/test/los/*.test.mjs'`).
 
-## Engine
+## Kaart van de engine
 
-| Map | Inhoud |
+Alles begint bij twee bestanden naast de engine: `game/main.js` kiest de stad en haalt `stad.json` op, `game/spel.js` bouwt de wereld en draait de lus. De engine zelf staat in `game/engine/`, met per bestand één onderwerp. De eerste regel van elk bestand zegt waar het over gaat en boven elke functie die het uitvoert staat wat ze doet.
+
+Is een onderwerp groter dan één bestand, dan heeft het een **voordeur**: het bestand met de algemene naam (`kern/core.js`, `leven/actors.js`, `speler/player.js`, `ov/tram.js`, `wereld/world.js`). Een stad of spel haalt zijn invoer daar; de bestanden erachter mogen verschuiven.
+
+### Zoeken op onderwerp
+
+| Je wilt | Begin bij |
 |---|---|
-| `kern` | gedeelde staat, bestanden laden en bewaren (`cache.js`), ondergrond en botsingen, invoer, voortgang, meldingen, stadsgegevens, bijwerken (`updates.js`), losse spellen (`modi.js`), meten (`prestatie.js`, F3) |
-| `beeld` | tekenmotor, materialen, licht, lucht, spiegeling, camera's, verrekijker (B te voet) |
-| `bouw` | vormen, modellen, borden en logo's maken in code; `glb.js` en `bibliotheek.js` voor kant-en-klare modellen |
-| `wereld` | tegels, gevels, groen, wegennet, straatmeubilair, winkels |
-| `leven` | auto's, fietsers, voetgangers, dieren, schepen |
-| `ov` | tram en bus, met cabine, dienstregeling en rijmodel |
-| `speler` | lopen, rijden (`rijden.js`: vlot of realistisch, kiezen met F4), varen (`boot.js`), zwemmen, botsen |
-| `geluid`, `effect`, `samen`, `scherm` | geluid, rook en ontploffingen, samen spelen, laadscherm en HUD |
+| hoe een auto rijdt | `speler/autorijden.js`, het rekenwerk in `speler/rijden.js`, de instellingen in `speler/rijgedrag.js` |
+| hoe het verkeer zich gedraagt | `leven/verkeer.js`; bijsturen vanuit een spel met `leven/bijsturen.js` |
+| de camera | `speler/camera.js` (achter de speler), `beeld/view.js` (van boven, miniatuur) |
+| de grond en botsen | `ground()` en `cls()` in `kern/ondergrond.js`, `collide()` in `kern/botsing.js` |
+| een route over de weg | `navigate()`, `nearest()` en `Route` in `wereld/net.js` |
+| een model maken | `GB` in `bouw/geo.js` |
+| een winkel van binnen | `wereld/kamer/bouwen.js` en de inrichtingen ernaast |
+| wat er onthouden wordt | `kern/voortgang.js` (speler), `kern/cache.js` (bestanden) |
+
+### De lus
+
+`loop` in `game/spel.js` draait elk beeld eerst `step(dt)` en dan `frame(dt)`. `dt` is de tijd sinds het vorige beeld in seconden, hooguit 0,05. Is het menu open, dan staat de wereld stil.
+
+1. **`step`** laat de tijd lopen: invoer lezen, haak `omgeving`, klok en weer, de speler en zijn camera (`updatePlayer`), haak `stap`, de kijkstand (`updateView`), verkeer en mensen (`updateActors`), de spellen (`updateModes` roept `stap` van het lopende spel aan), het scherm (`updateUI`), haak `pret`, effecten en geluid.
+2. **`frame`** tekent: tegels en details rond de camera bijhouden (`trek`), lucht en licht, alles wat beweegt in de tekenlijsten zetten (`drawActors`), spiegelingen, en dan het beeld (`teken`).
+
+Een fout in de lus stopt het spel niet: hij komt één keer in de console en het tekenen gaat door. Pas als het negentig beelden achter elkaar misgaat, stopt het spel met een melding. Zwaar werk zet je met `taak()` (`kern/taken.js`) in de wachtrij; daar gaat elk beeld een klein stukje van af.
+
+### Hoe een stad geladen wordt
+
+1. `main.js` kiest de stad (`?stad=`, het adres van de site, anders de standaardstad), zet `stad.json` klaar als `STAD` en laadt dan pas `spel.js`.
+2. `buildRenderer` maakt de tekenmotor met de gekozen kwaliteit.
+3. De grove kaart en het netbestand komen binnen (`json('world')`, `laadNet`); daaruit volgen grond, water, verre stad, bomen, winkels en wegennet.
+4. Tussendoor lopen de haken `bouwWinkels`, `bouw` en `bouwLaat` voor de eigen gebouwen van de stad.
+5. `stroomKlaar` wacht op de tegels rond het beginpunt. Tegels van 250 bij 250 meter worden in hulpdraden opgehaald en uitgepakt (`wereld/tegelwerk.js`); tijdens het spelen gaat dat door (`wereld/stroom.js`).
+6. De spellen bouwen wat ze nodig hebben (`bouw(scene)`), en `warmOp` tekent alles één keer achter het laadscherm.
+
+### Kwaliteitsstanden
+
+Er zijn vier standen: `laag`, `middel` (gewoon), `hoog` en `ultra`. De waarden staan in `QUALITY` in `beeld/render.js`: beeldscherpte, grootte en aantal schaduwkaarten, hoe ver je schaduw en details ziet, gras en nabewerking. Tijdens het spelen staan ze in `G.q`, de naam in `G.qn`. Met `?q.<naam>=<waarde>` zet je er één tijdelijk anders.
+
+De **telefoonstand** is `laag` op een toestel met een aanraakscherm (`G.q.simpel`): geen schaduwkaarten maar schaduw uit de hoogtekaart, geen draaiende spiegelwereld, één losse lamp, korte shaders en kleinere plaatjes. `beeld/afstand.js` laat daar weg wat naast, achter of heel klein in beeld is. Op een computer probeer je hem met `?q=laag&q.simpel=1`. Voeg je iets zwaars toe, geef het dan een lichte vorm als `G.q.simpel` aan staat.
+
+Haalt een computer het niet, dan stapt `zetTrap` in `spel.js` vanzelf omlaag: eerst minder verre schaduw en spiegeling (`G.zuinig`, 0 tot 3), daarna een lagere beeldscherpte.
+
+### Afspraken tussen engine, spel en stad
+
+- De engine kent geen spel en geen stad bij naam. `lagen.py` keurt een spelnaam in de engine af.
+- Een spel zegt met `regels` hoe de engine zich moet gedragen (`kern/spelregels.js`) en doet verder mee met haken. Zie [SPELLEN.md](SPELLEN.md).
+- Een stad geeft gegevens in `stad.json` en doet met code mee via haken (hieronder).
+- Wat gedeeld moet worden en geen eigen functie waard is, staat in `G`. Alle namen staan in [G.md](G.md). Heeft iets maar één gebruiker, voer het dan gewoon uit met `export`.
+- Maten zijn meters, seconden en radialen.
+
+### Alle bestanden
+
+#### `kern/`: de basis: staat, laden, ondergrond, botsen, invoer, haken
+
+| Bestand | Wat |
+|---|---|
+| `botsing.js` | Botsen met muren, hagen en losse dingen, en kijken of er een muur tussen twee punten staat. |
+| `cache.js` | Bestanden bewaren in de browser, per engine en per stad. |
+| `core.js` | Voordeur van de kern: geeft door wat bijna elk bestand nodig heeft. |
+| `geheugen.js` | Geeft werkgeheugen terug nadat modellen op de videokaart staan. |
+| `haken.js` | Haken: zo doen steden en spellen mee zonder dat de engine ze kent. |
+| `input.js` | Toetsenbord, muis, gamepad en aanraking. |
+| `laden.js` | Bestanden binnenhalen: van internet, uit de opslag van de browser of uit een stadspakket, met de voortgang voor het laadscherm. |
+| `live.js` | De stand Nu: echte klok, zon, weer, dienstregeling en drukte. |
+| `melding.js` | Korte meldingen en het geldbedrag. |
+| `modi.js` | Losse spelpakketten (JSON) installeren en nakijken. |
+| `netbestand.js` | Het netbestand van een stad: het wegennet en de plekken van straatmeubilair en naamborden. |
+| `ondergrond.js` | Hoogte en soort van de grond, de rand van het gebied, bruggen, vloeren en plafonds. |
+| `plaatwerk.js` | Hulpdraad die plaatjes opent en verkleint. |
+| `platen.js` | Plaatjes openen en er texturen van maken; het zware werk gebeurt in hulpdraden (plaatwerk.js). |
+| `prestatie.js` | Meet de beeldtijden (F3). |
+| `spelregels.js` | Wat het lopende spel aan de engine opgeeft (`regels`). |
+| `staat.js` | Het gedeelde object `G`, de shaderwaarden `U` en kleine rekenfuncties. |
+| `stad.js` | De gegevens van de gekozen stad (`STAD`). |
+| `taken.js` | Werk dat niet meteen af hoeft: elk beeld een klein stukje, zodat het spel niet hapert. |
+| `toetsen.js` | Toetsen zelf instellen. |
+| `updates.js` | Engine en stadspakketten los van elkaar bijwerken. |
+| `voortgang.js` | Voortgang en geld van de speler. |
+| `vooruit.js` | Haalt alvast op wat na de eerste bestanden nodig is. |
+
+#### `beeld/`: tekenmotor, licht, lucht, camera's
+
+| Bestand | Wat |
+|---|---|
+| `afstand.js` | Telefoonstand: grote modellen in vakken knippen en heel kleine onderdelen weglaten. |
+| `contact.js` | Contactschaduw: het donkere vlekje vlak onder auto's, fietsen en voeten. |
+| `drie.js` | three.js zoals het spel het gebruikt: de WebGPU-versie, met eigen materialen (mat.js) op de plek van de standaardmaterialen. |
+| `glsl.js` | Kleine vertaler: zet de shaderstukken van dit spel (een deel van GLSL) om in TSL-knopen van three.js. |
+| `hemel.js` | Hemellicht en verre schaduw, vooraf berekend uit de hoogtekaart. |
+| `kijker.js` | Verrekijker: te voet inzoomen (toets B). |
+| `licht.js` | Losse lampen (zwaailicht, vuur, mondingsvuur, zaklamp): een vaste set echte lampen voor het hele spel. |
+| `mat.js` | Materialen: three.js-knoopmaterialen met haakjes voor eigen shaderstukken (GLSL, vertaald door glsl.js), eigen omgevingslicht en spiegeling. |
+| `oog.js` | Oogaanpassing: het beeld went langzaam aan licht en donker. |
+| `opwarmen.js` | Alles één keer klaarzetten achter het laadscherm, zodat het spel niet hapert. |
+| `regen.js` | Regen en sneeuw, en waar je droog staat. |
+| `render.js` | Tekenmotor: WebGPU (of WebGL 2 als dat er niet is), zon met schaduwcascades en nabewerking met een eigen afwerking per beeldstijl. |
+| `ronden.js` | Knipt zware tekenrondes op voor telefoonchips met weinig geheugen. |
+| `sky.js` | De lucht: zon, maan, sterren, wolken en het licht dat daarbij hoort. |
+| `spiegel.js` | De omgeving waar ruiten, autolak, nat wegdek en water in spiegelen. |
+| `view.js` | Drie beeldstijlen die op elk moment in elkaar overlopen: 3D achter de speler, recht van boven en isometrische miniatuur. |
+| `weer.js` | Het weer en het seizoen: welke stand er geldt en hoe hij langzaam verandert. |
+
+#### `bouw/`: gereedschap om vormen en modellen te maken
+
+| Bestand | Wat |
+|---|---|
+| `bibliotheek.js` | Vrije modellen en texturen voor eigen steden; het spel zelf gebruikt ze niet. |
+| `bordtekst.js` | Bordjes met tekst op een canvas: één vlak, licht zelf een beetje op. |
+| `bouw.js` | Vormen bouwen in code: rompen uit doorsneden, vleugels, buizen. |
+| `geo.js` | Bouwdoos voor modellen: alles is procedureel, met kleur, ruwheid/metaal en lichtgevende delen per hoekpunt. |
+| `glb.js` | Leest GLB-modellen, zonder extra pakketten. |
+| `lint.js` | Rook- en damplinten in de lucht. |
+| `logo.js` | Logo's als platte plaat, losse letters of lichtbak. |
+| `modellen.js` | Compacte modellen (NGM, gemaakt met tools/modellen) uitpakken tot geometrie en texturen. |
+| `waren.js` | Spullen voor in winkels en kramen, uit een gedeeld textuurvel. |
+
+#### `wereld/`: de stad zelf: tegels, gevels, groen, wegennet, winkels
+
+| Bestand | Wat |
+|---|---|
+| `binnen.js` | Een winkel in en uit gaan, en het licht binnen. |
+| `borden.js` | Vertrektijden en matrixborden die nu kloppen. |
+| `brugje.js` | Vlonders waar een pad zonder brugdek over water loopt. |
+| `detail.js` | Aangebouwde details (gevel.js) rond de camera, en tuinen, pleinen en stoepen vol spullen. |
+| `gevel.js` | Gevels dichtbij: kozijnen, balkons, dakranden en schoorstenen als echte vormen. |
+| `gevelbouw.js` | De bouwdoos voor gevels: blokken en vlakken in een net, en de kleuren. |
+| `geveldak.js` | Wat er op een dak zit: schoorstenen, dakkapellen, goten, zonnepanelen. |
+| `gevelstijl.js` | Gevels en daken in de tekenkaart: metselwerk, kozijnen, ramen met kamers erachter, dakpannen. |
+| `glaslift.js` | Glazen lift, overal neer te zetten. |
+| `grond.js` | De materialen van de grond en de gebouwen: welke tegel, steen of gras op welke plek. |
+| `kunst.js` | Beelden en gedenktekens. |
+| `markt.js` | De weekmarkt: kramen op hun plek zetten, hun lampjes en de stoepborden. |
+| `nature.js` | Bomen, struiken en hagen: plaatsen, bijwerken rond de speler en omvallen. |
+| `net.js` | Het wegennet: routes, navigatie, straatnamen en verkeerslichten. |
+| `props.js` | Straatmeubilair op de echte plekken uit de BGT; hekken, hagen, naamborden en de lantaarn-lichtkaart. |
+| `riet.js` | Riet langs de oevers. |
+| `shops.js` | Winkels: welke winkel waar zit, welke pui en inrichting erbij hoort, en de puien bouwen. |
+| `signs.js` | Verkeersborden, straatnaamborden en paaltjes langs de weg zetten. |
+| `stoep.js` | Wat zaken buiten zetten: kisten, rekken en terrassen. |
+| `straatvlak.js` | Hoe een stuk straat eruitziet: de kleur en een plat vlak dat op de echte straat aansluit. |
+| `stroom.js` | De stad rond de speler: tegels laden, plaatsen, verfijnen en weer opruimen. |
+| `tegel.js` | Een tegel van de stad uitpakken tot netten. |
+| `tegelwerk.js` | Hulpdraad die tegels ophaalt en uitpakt. |
+| `verte.js` | De stad in de verte: grof landschap en een doos per gebouw. |
+| `water.js` | Het water en de oevers. |
+| `werkers.js` | Hulpdraden (tegelwerk.js) die tegels ophalen en uitrekenen, en welke tegel eerst aan de beurt is. |
+| `world.js` | De wereld opbouwen: grond, gebouwen, water en de verre stad, en welke tegel klaarstaat. |
+| `zaak.js` | Winkels in de buurt waar je zo naar binnen loopt. |
+
+#### `wereld/tegel/`: een tegel uitpakken
+
+| Bestand | Wat |
+|---|---|
+| `gevels.js` | De muren van een tegel: trapgevels, zijgevels en de verdeling in vakken. |
+| `pak.js` | Het pakketformaat van een tegel lezen. |
+| `spoor.js` | Spoorbed en perrons: waar geen muur of hek mag komen. |
+| `tuinen.js` | Tuinen: voortuin, achtertuin en hekken bij de woningen. |
+
+#### `wereld/groen/`: bomen en gras
+
+| Bestand | Wat |
+|---|---|
+| `bladeren.js` | Vorm en materiaal van bomen, struiken en hagen, dichtbij en als plaatje in de verte. |
+| `gras.js` | Grassprieten rond de speler. |
+
+#### `wereld/bord/`: verkeersborden
+
+| Bestand | Wat |
+|---|---|
+| `plaatsen.js` | Kiezen welk bord waar staat: uit de open kaart waar het bekend is, anders zoals het hoort. |
+| `tekenen.js` | Verkeersborden tekenen, volgens de Nederlandse bordenlijst. |
+
+#### `wereld/pui/`: winkelpuien
+
+| Bestand | Wat |
+|---|---|
+| `bak.js` | De bouwdoos voor puien: vlakken, kozijnen, glas en letters verzamelen in een paar grote netten. |
+| `delen.js` | Losse delen voor aan een pui: luifel, uithangbord, scherm, vlag, krijtbord, neon, posters. |
+| `etalage.js` | Wat er in de etalage en voor de deur staat. |
+| `puien.js` | De puien zelf: in de winkelhal, aan de straat, bij een plein en in een oud pand. |
+
+#### `wereld/kamer/`: winkels van binnen
+
+| Bestand | Wat |
+|---|---|
+| `balie.js` | Inrichtingen: boeken en kaarten, kantoren met een balie, en een leeg pand. |
+| `bouwen.js` | Een hele winkelkamer bouwen: gereedschap klaarzetten, de schil, en dan de inrichting die bij de winkel past. |
+| `drukwerk.js` | Een tekenvel met al het drukwerk van de winkels: etiketten, affiches, menuborden, schermen en naambordjes. |
+| `gereedschap.js` | Het gereedschap om een winkelkamer te bouwen: blokken, platen, glas, verpakkingen en gescande waren neerzetten. |
+| `horeca.js` | Inrichtingen: koffiezaak, cafe en restaurant, ijssalon en snackbar. |
+| `huis.js` | Inrichtingen: woonwinkel, bloemen, speelgoed en dieren. |
+| `kleding.js` | Alles voor een modezaak: stapels, roedes, rekken, spiegels, paskamers en paspoppen. |
+| `meubels.js` | Meubels: kasten, tafels, stoelen, banken, lampen en de toonbank met kassa. |
+| `mode.js` | Inrichtingen: kleding, schoenen en tassen. |
+| `plant.js` | Een kamerplant, elke keer net anders. |
+| `schil.js` | De schil van de kamer: vloer, wanden, plafond, lampen, ruiten en deur, en de vaste plekken voor etalage en logowand. |
+| `sport.js` | Inrichtingen: sportschool en fietsenzaak. |
+| `spullen.js` | Losse spullen: planten, boeken, banden, bedden, schermen, bakken en mandjes. |
+| `techniek.js` | Inrichtingen: telefoons, elektronica en speelhal. |
+| `vers.js` | Inrichtingen: bakker, slager, snoepwinkel en slijter. |
+| `verzorging.js` | Inrichtingen: parfumerie, juwelier, opticien, drogist en kapper. |
+| `vitrines.js` | Vitrines, koelbalies, schalen, menuborden, molens en koelkasten. |
+| `vormen.js` | Vormen die in veel kamers terugkomen: kleding aan een hanger, flessen, tassen, kippen. |
+| `warenhuis.js` | Inrichtingen: supermarkt, discounter en warenhuis. |
+
+#### `wereld/markt/`: de weekmarkt
+
+| Bestand | Wat |
+|---|---|
+| `borden.js` | Een tekenvel met naamborden, prijskaartjes, dozen en krijtborden. |
+| `kramen.js` | De kramen zelf: per soort hoe het zeil, de tafel en de waren eruitzien. |
+| `uitstal.js` | Kratten, dozen en bakken met waren uitstallen. |
+
+#### `leven/`: verkeer, mensen, dieren en schepen
+
+| Bestand | Wat |
+|---|---|
+| `aankleden.js` | Kleding en spullen: een mens aankleden en een bouwpakket tekenen. |
+| `aanvoer.js` | Hoe druk het is: nieuwe auto's, fietsers en mensen net buiten beeld laten beginnen en verre laten verdwijnen. |
+| `actors.js` | Alles wat beweegt in de stad: de lijsten met auto's, fietsers en mensen, en de stap per beeld die ze laat komen, bewegen en verdwijnen. |
+| `autos.js` | Een auto maken (soort, kleur, bestuurder), en wat er met hem gebeurt als hij geraakt wordt en los uitglijdt. |
+| `bijsturen.js` | Het verkeer bijsturen vanuit een spel: een auto laten vertragen, naar de kant sturen of laten stoppen voor mensen op straat. |
+| `boten.js` | Boten op het water. |
+| `bouwpakket.js` | Bouwpakketten: dieren, boten, meubels en auto-onderdelen als losse vormen die je in een pose tekent. |
+| `dieren.js` | Dieren: honden, katten, eenden, zwanen en vogels in de lucht. |
+| `drukte.js` | Hoe druk het is op straat, per buurt. |
+| `fietsers.js` | Hoe fietsers rijden. |
+| `kleding.js` | Willekeurige kleren voor wie er op straat loopt, fietst of rijdt. |
+| `life.js` | Het leven op straat: dieren, boten, zittende mensen, marktlui en vliegtuigen plaatsen, bijwerken en tekenen. |
+| `mensen.js` | Mensen tekenen: figuur kiezen, houding bepalen en alles in een paar grote tekenopdrachten zetten. |
+| `schepen.js` | Binnenvaartschepen op het grote water. |
+| `tekenen.js` | Verkeer, fietsers en mensen elk beeld in de tekenlijsten zetten, met lampen, schaduwvlekken en tekstwolkjes. |
+| `verkeer.js` | Hoe het verkeer rijdt: volgen, remmen, voorrang, stoplichten, overwegen, en loskomen als het vastloopt. |
+| `voetgangers.js` | Hoe mensen lopen: om elkaar heen, opzij voor de speler, en verder als ze ergens uitstappen. |
+| `wagenbeeld.js` | Opschriften en plaatjes op vrachtwagens, bussen en busjes. |
+| `wagenlak.js` | De lak en de lampen van voertuigen in de tekenkaart. |
+| `wagenlijst.js` | Welke wagens er zijn: maten, soorten, kleuren en hoe vaak ze voorkomen. |
+| `wagens.js` | Voertuigen in beeld: de modellen laden en alle autos, bussen en fietsen in een paar tekenopdrachten zetten. |
+
+#### `leven/mens/`: figuren en houdingen
+
+| Bestand | Wat |
+|---|---|
+| `figuren.js` | De figuren laden: vorm, kleren en beweging. |
+| `houding.js` | Houdingen: armen en benen buigen, zitten, fietsen, zwemmen en iets vasthouden. |
+
+#### `ov/`: tram, bus en trein
+
+| Bestand | Wat |
+|---|---|
+| `busbak.js` | De binnenkant van de lijnbus. |
+| `bussen.js` | Lijnbussen die de echte ritten van dit moment rijden. |
+| `cabine.js` | De cabine bedienen: knoppen en hendels aanwijzen, indrukken en laten bewegen. |
+| `cabinebouw.js` | De bouwdoos voor een cabine: panelen, knoppen, hendels en stoelen. |
+| `grens.js` | Doorrijden naar de stad ernaast. |
+| `meerijden.js` | De speler in de tram: instappen, zitten, rondlopen, uitstappen en meekijken. |
+| `meters.js` | Een scherm of ronde meter tekenen. |
+| `perron.js` | De perrons: wat erop staat en waar. |
+| `railklank.js` | Het geluid van de tram. |
+| `rijlijn.js` | De rijlijnen: gladgestreken sporen met haltes, gedeelde stukken, bochten en hoe hard je er mag. |
+| `rijmodel.js` | Optrekken en remmen op rails, en de score van een dienst. |
+| `tram.js` | De tram: de lijst met trams, de stap per beeld die ze laat rijden, en het tekenen. |
+| `trambestuur.js` | Zelf rijden als bestuurder: knoppen, dienst, rijden, de cabine en wat er op het scherm staat. |
+| `tramdienst.js` | Welke tram welke rit rijdt: de echte dienstregeling, de remise, keren aan het eindpunt en ruimte houden. |
+| `tramreizigers.js` | Reizigers van de tram: wachten op het perron, in- en uitstappen, en weglopen zonder op het spoor te komen. |
+| `tramtafel.js` | De stuurtafel van de tram en zijn scherm. |
+| `tramvorm.js` | Hoe de tram eruitziet: de bak, het interieur, de materialen en de borden met lijn en bestemming. |
+| `trein.js` | Treinen en metro volgens de dienstregeling. |
+
+#### `speler/`: lopen, rijden, varen en de camera
+
+| Bestand | Wat |
+|---|---|
+| `autorijden.js` | Autorijden en fietsen: motor, versnellingen, grip, botsen en schade. |
+| `boot.js` | Zelf varen in een sloep. |
+| `botsen.js` | Botsingen tussen voertuigen: zwaar duwt licht weg, de klap grijpt aan waar de auto's elkaar raken, en het blik blijft gedeukt. |
+| `camera.js` | De camera achter of in de ogen van de speler, en het schudden bij een klap. |
+| `doen.js` | Wat de speler hier kan doen (E): instappen, uitstappen, een deur, een halte, een voorwerp. |
+| `lopen.js` | Te voet: lopen, springen, zwemmen, roltrappen en door een winkeldeur. |
+| `player.js` | De speler (`pl`) en de stap per beeld die lopen, rijden en de camera aanstuurt. |
+| `rijden.js` | Rekenmodel van een auto, zonder beeld. |
+| `rijgedrag.js` | Hoe auto's sturen, remmen en glijden: de kant-en-klare instellingen en wat de speler nu gekozen heeft. |
+| `vast.js` | Waar de speler en zijn auto tegenaan komen: de vaste dingen in de buurt en de cirkels waarmee een auto botst. |
+
+#### `effect/`: rook, knallen en sporen
+
+| Bestand | Wat |
+|---|---|
+| `fx.js` | Effecten: rook, stof, vonken, spatwater, blaadjes en bandensporen. |
+| `knal.js` | Ontploffingen en rondvliegende stukken. |
+| `sloop.js` | Palen, borden en bomen die omgaan als je ze raakt. |
+| `sporen.js` | Bandensporen van alle voertuigen. |
+
+#### `geluid/`: geluid en muziek
+
+| Bestand | Wat |
+|---|---|
+| `akoestiek.js` | Hoe een geluid klinkt op afstand, van opzij of achter een gebouw. |
+| `audio.js` | Het geluid per beeld: motor, wind, regen, stad en wat er om je heen gebeurt. |
+| `binnenklank.js` | Hoe het binnen klinkt: galm van de ruimte en een muziekje in de winkel. |
+| `effecten.js` | Losse geluiden: klikken, botsen, dieren, wapens en opnamen. |
+| `installatie.js` | De geluidsinstallatie: kanalen, galm, dempen en wakker worden na de eerste aanraking. |
+| `klank.js` | Opgenomen geluiden en de muziek in drie lagen. |
+| `motor.js` | Berekend motorgeluid, zonder opnames. |
+| `radio.js` | Autoradio met zelfgemaakte muziek: elke zender is een klein muziekprogramma, live gespeeld met WebAudio. |
+| `voorbij.js` | Het geluid van verkeer dat langs je rijdt. |
+
+#### `scherm/`: laden, menu en meters
+
+| Bestand | Wat |
+|---|---|
+| `hud.js` | Meters en stand op het scherm, in twee stijlen. |
+| `poort.js` | Leeftijdspoort voor spellen die niet voor kinderen zijn. |
+| `start.js` | Van openen tot spelen: laden en een spel kiezen. |
+| `telefoon.js` | Op een telefoon: hele scherm, liggend. |
+| `titel.js` | De filmshots achter het menu. |
+
+#### `samen/`: samen spelen
+
+| Bestand | Wat |
+|---|---|
+| `network.js` | Samen spelen: kamers en verbindingen. |
+| `records.js` | Persoonlijke records en spookritten. |
+| `remote.js` | De andere spelers laten bewegen, en hun gegevens nakijken. |
+
+#### `maak/`: een nieuwe stad bouwen in de browser
+
+| Bestand | Wat |
+|---|---|
+| `bestanden.js` | Schrijft de gebouwde stad weg als gewone stadsbestanden. |
+| `bouw.js` | Een hele stad bouwen, van begin tot eind. |
+| `bronnen.js` | Open kaartgegevens ophalen. |
+| `grond.js` | De grond: straat, stoep, gras en water per tegel. |
+| `inrichting.js` | Wegennet, bomen, straatmeubilair, hekken en geparkeerde auto's. |
+| `lezers.js` | Leest de bestandsvormen van de kaartdiensten. |
+| `live.js` | Een plek kiezen en daar een stad maken (`?plek=`). |
+| `meetkunde.js` | Rekenwerk met vlakken en rasters. |
+| `pakker.js` | Schrijft het pakketformaat dat `wereld/tegel/pak.js` leest. |
+| `panden.js` | Gebouwen: van driehoeken naar gevels en daken. |
+| `plekken.js` | Speelplekken kiezen uit het wegennet. |
+| `vlakken.js` | Van kaartgegevens naar grondvlakken en panden. |
+| `werker.js` | Hulpdraad waarin de stad wordt gebouwd. |
+| `zoeken.js` | Een adres of plaats opzoeken. |
+
 
 ## Een stad
 
@@ -59,7 +394,7 @@ Alleen de eerste regel is verplicht. Wat ontbreekt krijgt een gewone waarde of b
 | `regenboog` | regenboogzebrapaden `[x, z, looprichting, halve breedte, halve lengte]` |
 | `wijzers`, `bussen`, `tram`, `firmas`, `wijnen`, `drift` | namen op borden, bussen, vrachtwagens en etiketten |
 | `races`, `kartbanen`, `ringen`, `fotoplekken`, `boeven`, `ov`, `ziekenhuis` | gegevens van een spel. Ontbreekt de lijst, dan staat het spel niet in het menu; wordt het toch gestart, dan valt het terug op vrij rondlopen |
-| `lagen` | extra bestanden die de stad heeft: `borden`, `drukte`, `kleurkaarten`. Het spel haalt alleen op wat hier staat |
+| `lagen` | extra bestanden die de stad heeft: `borden`, `drukte`, `kleurkaarten`, `spelfotos` (een foto per spel in `tex/spel/`). Het spel haalt alleen op wat hier staat |
 | `gevelstukken` | losse gevels die de kaart niet kent: `['flat' \| 'poort' \| 'gat', x0, z0, x1, z1, …]` |
 | `automix` | eigen cijfers voor het verkeer: `{soorten: {hatch, estate, suv, van}, kleuren: [[r, g, b, aandeel]]}`; zonder gelden landelijke cijfers |
 | `vleugelpak` | sprongen voor het vleugelpak: `[{id, naam, hoog, naar: [x, z], uit: [dx, dz], doelen?}]`. Zonder deze lijst kiest het spel zelf sprongen rond het beginpunt |
@@ -79,6 +414,10 @@ De engine vraagt de stad nooit iets bij naam. De stad (of een spel) meldt zich a
 | `ding` | welk voorwerp ligt binnen handbereik (toets E)? eerste antwoord telt | speler |
 | `binnenin`, `meerijden` | staat de speler in een ruimte of op iets dat beweegt? | speler |
 | `code` | een ingetikte code; antwoord `true` als hij klopt | tekst |
+| `toets` | bij elke toets; antwoord `true` als je hem zelf afhandelt | toets |
+| `figuren`, `handen` | bij het tekenen: eigen mensen erbij, en wat iemand vasthoudt | zie `leven/tekenen.js`, `leven/mensen.js` |
+| `botsing`, `deuk`, `gesloopt`, `boomOm` | een auto raakt iets, krijgt een deuk, rijdt straatmeubilair of een boom om | snelheid, auto of voorwerp |
+| `uitslag`, `uitslagOv`, `voortgangWissen` | een ronde is klaar, een rit is klaar, de speler begint opnieuw | gegevens van de uitslag |
 
 ### Een nieuwe stad maken
 
@@ -95,8 +434,8 @@ Goed om te weten over de tegels:
 
 - De browser bewaart de tegels per stadsversie. `direct` hoogt de versie zelf op. Wijzig je met de hand iets aan tegels of `stad.json`, hoog dan `"versie"` op en draai `node tools/compileer.mjs pack <id>`; anders blijft de oude stad in beeld.
 - `tools/dichtmuren.py` werkt de gebouwtegels na en is herhaalbaar: het zet een muur onder dakranden die anders open zijn, geeft blinde wanden aan de straat ramen, en geeft hoge gevels boven een winkelplint ramen.
-- Elke muur in een tegel draagt vlaggen (vierde byte van `s`): de laagste twee bits zeggen aan welke kant hij staat (0 blind of gedeeld met de buren, 1 straatkant, 2 privékant), 8 = bovenbouw (de muur begint niet op de grond), 16 = kopgevel, 32 = de muur loopt boven de goot door, 64 = hoge bovenbouw die ramen krijgt vanaf de tweede verdieping. De shader in `engine/wereld/world.js` tekent de ramen; `engine/wereld/gevel.js` zet de driedimensionale details erop.
-- Hekken, muurtjes en hagen komen uit `t.hek` en worden botslijnen (`addSeg` in `engine/kern/core.js`). Een haag is `zacht`: `collide(..., door = true)` laat een voertuig erdoorheen en zet `haag.t`, lopend houdt hij je tegen.
+- Elke muur in een tegel draagt vlaggen (vierde byte van `s`): de laagste twee bits zeggen aan welke kant hij staat (0 blind of gedeeld met de buren, 1 straatkant, 2 privékant), 8 = bovenbouw (de muur begint niet op de grond), 16 = kopgevel, 32 = de muur loopt boven de goot door, 64 = hoge bovenbouw die ramen krijgt vanaf de tweede verdieping. De shader in `engine/wereld/gevelstijl.js` tekent de ramen; `engine/wereld/gevel.js` zet de driedimensionale details erop.
+- Hekken, muurtjes en hagen komen uit `t.hek` en worden botslijnen (`addSeg` in `engine/kern/botsing.js`). Een haag is `zacht`: `collide(..., door = true)` laat een voertuig erdoorheen en zet `haag.t`, lopend houdt hij je tegen.
 - Komt een tegel niet binnen, dan ligt daar een effen vloer op de hoogte van de buren tot hij er alsnog is; je valt er niet doorheen.
 - Extra bestanden van een stad haalt het spel alleen op als ze in `stad.json` onder `lagen` staan: `borden` (`data/borden.json`, de echte verkeersborden), `drukte` (`data/drukte.png`, inwoners per hectare) en `kleurkaarten` (vier kaarten met kleur en materiaal per buurt).
 
@@ -104,7 +443,7 @@ Buiten Nederland ontbreken BGT, AHN en de 3D Basisvoorziening. Daar is een ander
 
 ## Een spel
 
-Elk spel staat in een eigen map onder `spellen/` en heeft een regel in `SPELLEN` in `modes.js`. Met `heeft: '<sleutel>'` zeg je welke lijst een stad moet hebben; zonder die lijst blijft het spel weg. `applyMode` stopt eerst alle andere spellen en start daarna het nieuwe.
+Elk spel staat in een eigen map onder `spellen/` en heeft een regel in `SPELLEN` in `lijst.js`. Met `heeft: '<sleutel>'` zeg je welke lijst een stad moet hebben; zonder die lijst blijft het spel weg. `applyMode` in `modes.js` stopt eerst alle andere spellen en start daarna het nieuwe.
 
 ### Een los spel zonder code
 

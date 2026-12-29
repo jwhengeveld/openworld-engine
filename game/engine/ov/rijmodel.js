@@ -1,11 +1,12 @@
 // Rijden op rails en de score van een dienst. Overgenomen en aangepast uit Ratikka van Emilia (github.com/emiliarepo/ratikka: drive.ts en driver-shift.ts).
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, naar = (v, d, s) => v < d ? Math.min(d, v + s) : Math.max(d, v - s);
 /** hoe lang het zand droog spoor geeft, in seconden */
-export const ZAND = 8;
+const ZAND = 8;
 /** grip van staal op staal: 1 is droog, minder bij regen, blad en sneeuw */
 export const railGrip = (nat, sneeuw, herfst) => clamp(1 - .16 * nat - .28 * sneeuw - (herfst ? .05 + .06 * nat : 0), .6, 1);
 /** wat een rollende tram op vlak spoor afremt, in m/s² */
 export const weerstand = (v, bocht) => .012 + .0004 * v + .000115 * v * v + Math.min(.10, .92 * Math.abs(bocht));
+/** geeft een verse rijtoestand met versnelling, tractie, rem en grip */
 export const maakRij = () => ({ a: 0, trek: 0, rem: 0, nood: false, slip: 0, zand: 0, grip: 1, vast: true });
 /** een stap: r = rijstand, v = snelheid (m/s), i = { kracht, rem, nood } van 0 tot 1. Geeft de nieuwe snelheid terug */
 export function stapRij(r, v, dt, i, { bocht = 0, helling = 0, dicht = true, snel = 1 } = {}) {
@@ -18,7 +19,7 @@ export function stapRij(r, v, dt, i, { bocht = 0, helling = 0, dicht = true, sne
 export function strooi(r, v) { if (r.grip >= .99 || v < .3 || r.zand > ZAND - 1) return false; r.zand = ZAND; return true; }
 
 /** een halve minuut te vroeg of twee minuten te laat telt nog als op tijd */
-export const VROEG = 30, LAAT = 120;
+const VROEG = 30, LAAT = 120;
 const deel = (a, b) => b ? a / b : 0;
 /** Een dienst langs haltes [{ n, aan, af }] met tijden in seconden vanaf het begin. zie() kijkt elk beeld mee. */
 export class Dienst {

@@ -1,6 +1,6 @@
 // De echte lijnbussen: elke bus op straat rijdt een rit die op dit moment ook echt rijdt, over zijn eigen route en langs zijn eigen haltes.
-import { G, clamp, lerp } from '../kern/core.js'; import { live, stand, punt, totVertrek, bijLive } from '../kern/live.js'; import { Route, nearest, CARS, voorrang } from '../wereld/net.js';
-import { cars, moving, makeCar, carOff } from '../leven/actors.js'; import { carKit } from '../leven/life.js'; import { pl } from '../speler/player.js'; import { ui } from '../kern/melding.js'; import { TYPES } from '../bouw/geo.js'; import { busLijn } from '../leven/wagens.js';
+import { clamp, lerp } from '../kern/core.js'; import { live, stand, punt, totVertrek, bijLive } from '../kern/live.js'; import { Route, nearest, CARS, voorrang } from '../wereld/net.js';
+import { cars, moving, makeCar, carOff } from '../leven/actors.js'; import { carKit } from '../leven/life.js'; import { pl } from '../speler/player.js'; import { ui } from '../kern/melding.js';  import { busLijn } from '../leven/wagens.js';
 const VM = [17, 14, 13, 9.5, 8, 5, 5];
 /** Route langs de lijn uit de dienstregeling, op de rijbaan gelegd. Elk punt weet ook hoeveel meter het in de dienstregeling is (d) */
 export class LijnRoute extends Route {
@@ -21,7 +21,9 @@ export function busTempo(c, vt, dt) { const r = c.rit, R = c.R, p = r.p; if (!li
   let v = clamp(r.tempo + e * .25, e < -25 ? 1 : 4, vt * (e > 40 ? 1.35 : 1.1)), m = c.gehad + 1; while (m < p.d.length && p.d[m] < D - 9) m++;
   if (m < p.d.length && p.h[m] >= 0) { const s = p.d[m] - D; if (s < .9) { c.halt = m; c.deur = e > 60 ? 4 : 8; return 0; } v = Math.min(v, Math.sqrt(2.4 * Math.max(0, s)) + .25); }
   if ((c.vr = (c.vr || 0) - dt) < 0) { c.vr = .5; voorrang(c.x, c.z, Math.cos(c.h), -Math.sin(c.h), 80); } return v; }
-let t = 0, verst = false; export function updateBussen(dt, cx, cz) { if (!live.aan) return; if ((t -= dt) > 0) return; t = .4;
+let t = 0, verst = false; 
+/** koppelt de echte busritten van dit moment aan bussen op straat, een paar keer per seconde */
+export function updateBussen(dt, cx, cz) { if (!live.aan) return; if ((t -= dt) > 0) return; t = .4;
   for (const r of live.ritten) { if (r.p.L[2] !== 'bus' || r.op || r.uit) continue; const c = r.car; if (c) { if (c.rit !== r || c.R?.r !== r || pl.car === c) { r.car = null; if (c.rit === r) c.rit = null; if (pl.car === c && !c.gemeld) { c.gemeld = true; c.van = r; /* deze rit rijdt nu de speler */ ui.toast(`Dit is de echte lijn ${r.p.L[1]} naar ${r.p.naar}${r.wagen ? ` (bus ${r.wagen})` : ''}. De reizigers appen al met de klantenservice`); } } else if (Math.abs(r.d - (c.D ?? r.d)) > 500 && Math.hypot(c.x - cx, c.z - cz) > 200) weg(c); continue; } if (pl.car && pl.car.van === r) continue;
     const d = Math.hypot(r.x - cx, r.z - cz); if (d > 285 || r.d < r.p.d[0] - 1 || live.klaar && verst && d < 105 && !r.stil) continue; const R = new LijnRoute(r, r.d), q = R.at(R.s, {}); if (R.p.length < 3) continue; let ok = true; cars.near(q.x, q.z, 16, o => { if (o.state !== 'park' && Math.hypot(o.x - q.x, o.z - q.z) < 13) ok = false; }); if (!ok) continue;
     const c2 = makeCar({ type: 'bus', col: KL[r.p.L[3]] || KL['U-OV'], state: 'ai', R, v: r.tempo, x: q.x, y: q.y, z: q.z, h: Math.atan2(-q.dz, q.dx), look: 0, wait: 0, pace: 1, rit: r, halt: -1, gehad: -1, deur: 0 }); c2.id = busLijn(`${r.p.L[1]}  ${r.p.naar}`); while (c2.gehad + 1 < r.p.d.length && r.p.d[c2.gehad + 1] < r.d - 2) c2.gehad++; carKit(c2); c2.wb = 2.8; cars.add(c2); moving.push(c2); r.car = c2; }

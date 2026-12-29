@@ -1,5 +1,4 @@
 // Autoradio met zelfgemaakte muziek: elke zender is een klein muziekprogramma, live gespeeld met WebAudio.
-import { G } from '../kern/core.js';
 let ac = null, out = null, nb = null, flt, next = 0, st = 0, cur = -1, dj = 0, onTxt = () => {};
 const N = n => 440 * 2 ** ((n - 69) / 12), pick = a => a[Math.random() * a.length | 0];
 const R = [
@@ -11,14 +10,17 @@ const R = [
     f(s, t, b) { const C = [[50, 65, 69, 72, 76], [43, 65, 71, 74, 76], [48, 64, 67, 71, 74], [45, 64, 67, 72, 76]][(s >> 4) & 3], sw = s & 1 ? b * .22 : 0; t += sw; if (s % 16 === 0 || s % 16 === 7 || s % 16 === 10) kick(t, .42); if (s % 8 === 4) snare(t, .13); if (s % 2 === 0) hat(t, .05, .04); if (s % 16 === 0 || s % 16 === 9) for (const n of C.slice(1)) note(n, t, b * 6, .045, 'triangle', 900, 2); if (s % 4 === 0) note(C[0], t, b * 3, .22, 'sine', 400); if (Math.random() < .22) note(pick(C.slice(2)) + 12, t, b * 3, .035, 'sine', 2400); if (s % 4 === 0) crackle(t); } },
   { n: 'Jazz aan het water', bpm: 104, dj: ['En dat was een solo van acht minuten over een sluisdeur', 'De bassist heeft vier snaren en nul haast', 'Ssst. De eenden luisteren ook'],
     f(s, t, b) { if (s & 1) t += b * .32; const c = (s >> 4) & 3, root = [50, 43, 48, 45][c], W = [[0, 3, 7, 10], [0, 4, 7, 10], [0, 4, 7, 11], [0, 3, 7, 10]][c]; if (s % 4 === 0) note(root + W[(s >> 2) & 3] - 12 + 12, t, b * 3.6, .24, 'triangle', 520); if (s % 8 === 4) hat(t, .08, .05); if (s % 4 === 0 || s % 8 === 7) hat(t, .05, .16); if (s % 16 === 3 || s % 16 === 10) for (const w of W) note(root + 12 + w, t, b * 1.6, .035, 'triangle', 1600); if (Math.random() < .42) note(root + 24 + pick(W) + (Math.random() < .2 ? 2 : 0), t, b * (1 + Math.random() * 2.4), .06, 'sawtooth', 1300, 5); } }];
-export const stations = R;
+
 const env = (g, t, v, d) => { g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + d); };
 function note(n, t, d, v, type, cut, vib = 0) { if (!v) return; const o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter(); o.type = type; o.frequency.value = N(n); f.type = 'lowpass'; f.frequency.value = cut; if (vib) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = 5.6; lg.gain.value = vib; l.connect(lg).connect(o.detune ? o.detune : o.frequency); lg.gain.value = vib * 3; l.start(t); l.stop(t + d + .05); } env(g, t, v, d); o.connect(f).connect(g).connect(flt); o.start(t); o.stop(t + d + .05); }
 function kick(t, v) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + .11); env(g, t, v, .24); o.connect(g).connect(flt); o.start(t); o.stop(t + .3); }
 function nz(t, v, d, ft, fq) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nb; f.type = ft; f.frequency.value = fq; env(g, t, v, d); s.connect(f).connect(g).connect(flt); s.start(t, Math.random()); s.stop(t + d + .05); }
 const hat = (t, v, d) => nz(t, v, d, 'highpass', 7500), snare = (t, v) => { nz(t, v, .16, 'bandpass', 1900); note(50, t, .1, v * .6, 'triangle', 900); }, clap = (t, v) => { for (const d of [0, .012, .026]) nz(t + d, v * .7, .1, 'bandpass', 1500); }, crackle = t => { for (let i = 0; i < 3; i++) nz(t + Math.random() * .7, .05, .006, 'highpass', 3000); };
+/** sluit de radio aan op het geluidssysteem, met ruisbuffer en functie voor de zendertekst */
 export function attach(ctx, dest, noise, cb) { ac = ctx; nb = noise; onTxt = cb; out = ac.createGain(); out.gain.value = 0; flt = ac.createBiquadFilter(); flt.type = 'peaking'; flt.frequency.value = 900; flt.gain.value = 2; flt.connect(out).connect(dest); }
+/** geeft het nummer van de huidige zender, -1 als de radio uit staat */
 export const station = () => cur;
+/** zet de radio op zender i, voorbij de laatste gaat hij uit */
 export function tune(i) { cur = i >= R.length ? -1 : i; st = 0; next = 0; dj = 6; onTxt(cur < 0 ? null : R[cur].n, cur < 0 ? '' : pick(R[cur].dj)); return cur; }
 /** on: hoort de speler de radio nu; far: gedempt, van buiten */
 export function playRadio(dt, on) { if (!ac || !out) return; const v = on && cur >= 0 ? .42 : 0; out.gain.value += (v - out.gain.value) * Math.min(1, dt * 5); if (cur < 0 || !on) { next = 0; return; } const r = R[cur], b = 60 / r.bpm / 4, n = ac.currentTime; if (next < n) next = n + .06; while (next < n + .22) { r.f(st++, next, b); next += b; } dj -= dt; if (dj < 0) { dj = 24 + Math.random() * 20; onTxt(r.n, pick(r.dj)); } }

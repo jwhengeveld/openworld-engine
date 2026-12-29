@@ -1,6 +1,6 @@
 // Riet en lisdodde langs de oevers, zoals langs bijna elke Nederlandse sloot: pollen op het gras dat aan water grenst, niet overal even
 // dicht. De plek volgt uit de kaart van de tegel, dus het staat in elke stad en elke keer op dezelfde plek.
-import * as T from 'three'; import { G, CLS, cls, ground, hash2, TG, TEGEL } from '../kern/core.js'; import { opTegel, afTegel } from './world.js'; import { GB, Scatter, propMat } from '../bouw/geo.js';
+ import { CLS, cls, ground, hash2, TG, TEGEL } from '../kern/core.js'; import { opTegel, afTegel } from './world.js'; import { GB, Scatter, propMat } from '../bouw/geo.js';
 const GROEI = new Set([CLS.grass, CLS.shrub, CLS.bank, CLS.forest, CLS.yard]), NAT = CLS.water;
 
 function pol(zaad) {
@@ -10,6 +10,7 @@ function pol(zaad) {
   return b.build();
 }
 
+/** strooit riet langs de waterkanten van elke geladen tegel */
 export function buildRiet(scene) {
   const sc = [pol(7), pol(1234)].map(g => new Scatter(scene, g, [], { R: 85, cap: 170, mat: propMat(), shadow: false })), gezet = new Set();
   const maak = t => {

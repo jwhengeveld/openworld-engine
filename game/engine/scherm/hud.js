@@ -2,9 +2,8 @@
 import { uitlegToets } from '../kern/toetsen.js'; import { G, clamp } from '../kern/core.js';
 const $ = id => document.getElementById(id), el = (t, p = {}, ...c) => { const e = Object.assign(document.createElement(t), p); e.append(...c); return e; };
 const set = (e, t) => { if (e && e._t !== t) { e._t = t; e.textContent = t; } }, show = (e, v) => { if (e && e.hidden === v) e.hidden = !v; }, esc = t => String(t).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-const RACE = new Set(['race', 'kart', 'sloop', 'split']);
-/** welke stijl hoort bij deze modus */
-export const zetStijl = id => { document.body.dataset.hud = RACE.has(id) ? 'race' : 'bord'; };
+/** de stijl die het spel opgeeft (regels.hud) */
+export const zetStijl = stijl => { document.body.dataset.hud = stijl; };
 
 // ---- pictogrammen, 24 bij 24
 const P = {
@@ -22,6 +21,7 @@ const P = {
   sloop: '<path d="m12 1.500 2.300 5.300 4.900-3-1.600 5.500 5.900.4-4.700 3.500 4 4.200-5.700-.6.5 5.700-4.500-3.500-3.300 4.700-1-5.700-5.700 1.400 3.100-4.900L1 12.300l5.600-1.600L3.500 5.900l5.700 1.300z"/>',
   ster: '<path d="m12 1.800 3.100 6.700 7.300.8-5.400 5 1.500 7.200L12 17.900l-6.500 3.600L7 14.300l-5.400-5 7.300-.8z"/>'
 };
+/** geeft de SVG-code van het icoon met deze naam */
 export const icoon = id => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" d="M0 0h24v24H0z"/>${P[id] || P.vrij}</svg>`;
 
 // ---- snelheid: een ronde meter met wijzer, of cijfers met een toerenbalk
@@ -69,8 +69,8 @@ let stand = '';
 /** i: { soort, groot, eenheid, t, s, rij: [[naam, waarde]], balk: { p, naam, kl }, toets: [toets, tekst, kan], rechts: { groot, s } } */
 export function toonStand(i) {
   const e = $('mode-hud'), r = $('mode-rechts'); if (!e) return; const leeg = !i; show(e, !leeg); show(r, !!i?.rechts); if (leeg) { stand = ''; return; }
-  const vorm = [i.soort, i.eenheid != null, !!i.t, !!i.s, (i.rij || []).map(q => q[0]).join(), i.balk?.naam, i.toets?.[0], i.icoon].join('|');
-  if (vorm !== stand) { stand = vorm; e.className = i.soort || ''; e.innerHTML = `${/politie|brandweer|ambulance/.test(i.soort) ? '<i class="streep"></i>' : ''}${i.groot != null ? `<div class="gr">${i.icoon ? icoon(i.icoon) : ''}<b data-k="groot"></b><span data-k="eenheid"></span></div>` : ''}${i.t ? '<h3 data-k="t"></h3>' : ''}${i.s ? '<p data-k="s"></p>' : ''}${i.balk ? '<div class="bk"><span data-k="bn"></span><u><s></s></u></div>' : ''}${i.rij?.length ? `<dl>${i.rij.map((q, k) => `<div><dt>${esc(q[0])}</dt><dd data-k="r${k}"></dd></div>`).join('')}</dl>` : ''}${i.toets ? '<p class="tk"><kbd></kbd><span data-k="tt"></span></p>' : ''}`; e._k = Object.fromEntries([...e.querySelectorAll('[data-k]')].map(q => [q.dataset.k, q])); }
+  const vorm = [i.soort, i.eenheid != null, !!i.t, !!i.s, (i.rij || []).map(q => q[0]).join(), i.balk?.naam, i.toets?.[0], i.icoon, i.streep].join('|');
+  if (vorm !== stand) { stand = vorm; e.className = i.soort || ''; e.innerHTML = `${i.streep ? '<i class="streep"></i>' : ''}${i.groot != null ? `<div class="gr">${i.icoon ? icoon(i.icoon) : ''}<b data-k="groot"></b><span data-k="eenheid"></span></div>` : ''}${i.t ? '<h3 data-k="t"></h3>' : ''}${i.s ? '<p data-k="s"></p>' : ''}${i.balk ? '<div class="bk"><span data-k="bn"></span><u><s></s></u></div>' : ''}${i.rij?.length ? `<dl>${i.rij.map((q, k) => `<div><dt>${esc(q[0])}</dt><dd data-k="r${k}"></dd></div>`).join('')}</dl>` : ''}${i.toets ? '<p class="tk"><kbd></kbd><span data-k="tt"></span></p>' : ''}`; e._k = Object.fromEntries([...e.querySelectorAll('[data-k]')].map(q => [q.dataset.k, q])); }
   const k = e._k; set(k.groot, String(i.groot)); set(k.eenheid, i.eenheid || ''); k.eenheid?.classList.toggle('vast', /^e /.test(i.eenheid || '')); set(k.t, i.t); set(k.s, i.s); (i.rij || []).forEach((q, n) => set(k['r' + n], String(q[1])));
   if (i.balk) { set(k.bn, i.balk.naam); const s = e.querySelector('.bk s'); s.style.transform = `scaleX(${clamp(i.balk.p, 0, 1).toFixed(2)})`; s.style.background = i.balk.kl || ''; }
   if (i.toets) { const q = e.querySelector('.tk'); set(q.firstChild, uitlegToets(i.toets[0])); set(k.tt, i.toets[1]); q.classList.toggle('uit', i.toets[2] === false); }
@@ -80,12 +80,14 @@ export function toonStand(i) {
 // ---- keuzes bij de modus: een la aan de linkerkant (toets I) en dezelfde knoppen in het menu
 /** groepen: [{ kop, opties: [{ t, aan, f, blijf }] }] */
 export function keuzeLijst(doel, groepen, dicht) { doel.replaceChildren(...groepen.map(g => el('section', {}, el('h3', { textContent: g.kop }), el('div', {}, ...g.opties.map(o => { const b = el('button', { type: 'button', textContent: o.t }); if (o.aan != null) b.setAttribute('aria-pressed', o.aan ? 'true' : 'false'); b.onclick = () => { o.f(); if (o.blijf) keuzeLijst(doel, G.keuzes(), dicht); else dicht?.(); }; return b; }))))); }
+/** opent of sluit het keuzemenu op het scherm */
 export function keuzes(aan) {
   const e = $('keuze'); if (!e) return; const G_ = G.keuzes?.() || []; aan ??= e.hidden; if (!G_.length) aan = false; if (!aan) { e.hidden = true; return; }
   const dicht = () => { e.hidden = true; }; keuzeLijst(e.lastElementChild, G_, dicht); e.hidden = false; G.losMuis?.(); e.querySelector('button')?.focus({ preventScroll: true });
 }
 // ---- vliegen: koers, hoogte
 const WIND = { 0: 'N', 45: 'NO', 90: 'O', 135: 'ZO', 180: 'Z', 225: 'ZW', 270: 'W', 315: 'NW' };
+/** toont of verbergt de vluchtmeters met kompas, hoogte en waarschuwingen */
 export function vlucht(p) {
   const e = $('vlucht'); show(e, !!p); if (!p) return;
   if (!e.firstChild) { let o = ''; for (let g = -180; g <= 540; g += 15) { const q = (g + 360) % 360, x = (g + 180) * 5; o += `<line x1="${x}" y1="0" x2="${x}" y2="${g % 45 ? 9 : 15}"/>`; if (g % 45 === 0) o += `<text x="${x}" y="36" class="w">${WIND[q]}</text>`; else if (g % 30 === 0) o += `<text x="${x}" y="32">${q}</text>`; } e.innerHTML = `<div class="koers"><svg width="3600" height="42">${o}</svg></div><i></i><div class="hoog"><b></b><span>meter hoog</span></div><div class="gas"><s></s><span>Gas</span></div><p class="let" hidden></p>`; e._s = e.querySelector('svg'); e._h = e.querySelector('b'); e._g = e.querySelector('.gas'); e._l = e.querySelector('.let'); }

@@ -148,6 +148,7 @@ function stap(dt) {
 
 export default {
   reizen: () => ronde ? 'Midden in een spelletje blijf je erbij.' : '', // op de kaart niet meteen ergens heen
+  tekening: 'M12 3a9 9 0 1 0 .1 0M12 7.5l4 3-1.5 5h-5L8 10.5zM12 7.5V3M16 10.5l4.5-2M14.5 15.5l2.5 4M9.5 15.5l-2.5 4M8 10.5l-4.5-2',
   id: 'buiten', naam: 'Buitenspelen', desc: 'Tikkertje, verstoppertje en vlaggenroof met de kinderen uit de buurt, op een plein, veld of woonstraat in de stad.',
   css: true, bouw,
   terug: 'Terug',

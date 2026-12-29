@@ -1,6 +1,24 @@
 # Spellen: elk spel een eigen map
 
-De engine (`game/engine/`) is gedeeld. Elk spel staat in `game/spellen/<id>/` en heeft daar één ingang: `spel.js`. De verdeler `game/spellen/modes.js` kent alle spellen, start en stopt ze, en geeft toetsen, kaartpunten, de stand linksboven en de muziek door aan het spel dat loopt.
+De engine (`game/engine/`) is gedeeld. Elk spel staat in `game/spellen/<id>/` en heeft daar één ingang: `spel.js`. Alle spellen staan in `game/spellen/lijst.js`. De verdeler `game/spellen/modes.js` start en stopt ze, en geeft toetsen, kaartpunten, de stand linksboven en de muziek door aan het spel dat loopt.
+
+## Je eerste spel in tien minuten
+
+`game/spellen/voorbeeld/spel.js` is een compleet spel van nog geen zestig regels: haal een paar vlaggen voordat de tijd om is. Het werkt in elke stad. Zo maak je er je eigen spel van:
+
+1. **Probeer het.** Start `node tools/serve.mjs` en open `http://localhost:8080/?voorbeeld`. Onderaan de lijst staat "Vlaggen halen". (In de kale proefstad, `?stad=kaal`, staat het er altijd.)
+2. **Kopieer de map** naar `game/spellen/mijnspel/` en geef het in `spel.js` een eigen `id`, `naam` en `desc`. Verander ook `G.switchMode('voorbeeld')` in jouw id.
+3. **Meld het aan** in `game/spellen/lijst.js`: één regel invoer en één naam in `SPELLEN`. Laad de pagina opnieuw en het staat in het menu.
+4. **Verander iets.** Het hele spel is een voorwerp `spel` met de stand van de ronde, en vier functies:
+   - `start(w)` zet de ronde klaar; `w` is wat de speler op het startscherm koos (`instellingen`);
+   - `stap(dt)` loopt elk beeld: klok bijwerken, kijken waar de speler is (`pl.x`, `pl.z`), punten geven;
+   - `stand()` zegt wat er linksboven staat en `markers()` wat er op de kaart staat;
+   - `stop()` ruimt alles op, ook als er geen ronde liep.
+5. **Sluit af** met `toonUitslag`, dan telt de ronde mee in het logboek.
+
+Handige bouwstenen: `nearest(x, z, FEET)` geeft een plek op een pad of weg, `ground(x, z).h` de hoogte daar, `ui.toast('…')` een korte melding, `sfx.ok()` een geluidje. Bouw 3D-dingen één keer in `bouw(scene)` en zet ze daarna aan en uit met `visible`; steeds nieuwe dingen maken laat het spel haperen.
+
+## De spellen
 
 | Map | Spel | Eigen bestanden |
 |---|---|---|
@@ -20,12 +38,15 @@ De engine (`game/engine/`) is gedeeld. Elk spel staat in `game/spellen/<id>/` en
 | `sloop/` | Slopen | `derby.js` |
 | `zombie/` | Zombies | `zombies.js` |
 | `gta/` | Geheime modus | wapens en gezocht-systeem in `actie/` |
+| `voorbeeld/` | Vlaggen halen: het voorbeeldspel, alleen met `?voorbeeld` of in de kale proefstad | |
 
 Gedeeld tussen spellen: `deel.js` (tijd en afstand opschrijven, muzieklagen, politiekeuze), `actie/` (wapens, gevecht, politie die je zoekt), `uitslag.js`, `ui.js`, `game.js`, `klus.js`, `missies.js`, `stadextra.js`, `wijken.js` (verkeer dat voor een sirene opzij gaat), `meldingen.css` (vaste plek per soort melding).
 
 | Map | Wat |
 |---|---|
 | `start/` | het startscherm vóór elk spel (`start.js`, `start.css`) |
+| `scherm/` | het scherm tijdens het spelen: kaartje, menu, uitleg, praatwolkjes, wapen en stand (`ui.js` is de voordeur) |
+| `extra/` | dingen om te vinden in de stad: taxi, vuurwerk, vaten, garage, driften, nieuws (`stadextra.js` is de voordeur) |
 | `kaart/` | de grote kaart, route en reizen (toets M) |
 | `groei/` | ervaring, prestaties, dagdoelen, beloningen en het logboek |
 | `opdrachten/` | de klussen die je van mensen en via de telefoon krijgt |
@@ -36,12 +57,13 @@ Gedeeld tussen spellen: `deel.js` (tijd en afstand opschrijven, muzieklagen, pol
 ```js
 export default {
   id: 'race', naam: 'Straatrace', desc: 'Tekst in het menu.',
+  tekening: 'M3 15h2l2-4h7',     // plaatje in het menu: het pad van een svg van 24 bij 24
   heeft: 'races',        // optioneel: lijst in stad.json die de stad moet hebben
   bouw(scene) {},        // één keer bij het laden
   start(opt) {},         // het spel begint (wereld is al opgeruimd)
   stop() {},             // opruimen; wordt ook aangeroepen als het spel niet liep
   stap(dt, cam, vuur) {},// elk beeld
-  stand() {},            // wat linksboven staat: { groot, eenheid, t, s, balk, rij, toets, rechts }
+  stand() {},            // wat linksboven staat: { groot, eenheid, t, s, balk, rij, toets, rechts, icoon, soort, streep }
   keuzes() {},           // de la (toets I): [{ kop, opties: [{ t, aan, blijf, f }] }]
   markers() {},          // punten op de kaart
   muziek(ster) {},       // { naam, lagen: [basis, spanning, climax], tempo }
@@ -58,6 +80,27 @@ export default {
 ```
 
 Alles behalve `id`, `naam`, `desc` en `start` is optioneel. Een spel wisselt naar zichzelf of een ander spel met `G.switchMode(id)`; doorschakelen zonder de wereld opnieuw klaar te zetten gaat met `G.naarSpel(id, opt)`.
+
+## Wat de engine moet weten: `regels`
+
+De engine kent je spel niet. Moet ze zich anders gedragen, dan zeg je dat met `regels` in `spel.js`. Wat je weglaat blijft gewoon, en na jouw spel springt alles vanzelf terug. De lijst met uitleg staat in `engine/kern/spelregels.js`:
+
+| Regel | Wat |
+|---|---|
+| `autoVast` | je blijft in je auto: E laat je niet uitstappen |
+| `nitroTempo`, `nitroVol` | hoe snel de nitro zich vult; of hij nooit opraakt |
+| `hud` | `'bord'` (verkeersborden) of `'race'` (schuine letters) |
+| `droneVast`, `cabineKnop`, `ritOpnieuw` | voor drone- en tramspellen |
+| `autos` | wie auto's anders laat meenemen dan door in te stappen |
+| `toestel`, `besturing` | een eigen vliegtuig of voertuig, met eigen `stap` en `camera` |
+
+```js
+regels: { autoVast: true, hud: 'race' },
+```
+
+Tijdens het spelen stel je ze bij met `import { regels } from '../../engine/kern/spelregels.js'`.
+
+Wil je weten dat er iets gebeurt, gebruik dan een haak in plaats van een functie van de engine te vervangen: `const af = haak('botsing', v => …)` in `start` en `af()` in `stop`. De haken staan in [ENGINE.md](ENGINE.md). Verkeer opzij of stil laten staan gaat met `stuurBij`, `laatRijden` en `remVoor` uit `engine/leven/bijsturen.js`; voor een sirene is dat al gedaan in `wijken.js`.
 
 ## Het startscherm: `instellingen`
 
@@ -143,4 +186,4 @@ Beelden net zo: `new URL('./tex/bord.webp', import.meta.url).href`. Eigen opmaak
 
 ## Een nieuw spel
 
-Maak `game/spellen/<id>/spel.js`, en voeg het in `modes.js` toe aan de invoer en aan `SPELLEN`. Meer is niet nodig.
+Maak `game/spellen/<id>/spel.js`, en voeg het in `lijst.js` toe aan de invoer en aan `SPELLEN`. Meer is niet nodig.

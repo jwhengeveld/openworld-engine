@@ -6,7 +6,8 @@ const hex = c => '#' + c.map(v => Math.round(Math.pow(v, 1 / 2.2) * 255).toStrin
 
 export default {
   reizen: 'Tijdens het slopen rijd je er zelf heen.', // op de kaart niet meteen ergens heen
-  regels: { autoVast: true, nitroTempo: 1 },
+  regels: { autoVast: true, nitroTempo: 1, nitroVol: true, hud: 'race' },
+  tekening: 'M3 21h18M5 21V9h8v12M8 12h2M8 16h2M13 4l6 5M19 9a2.5 2.5 0 1 0 .1 0',
   id: 'sloop', naam: 'Slopen', desc: 'Ram in twee minuten de tegenstanders in de prak en rijd alles omver. Hoe sneller achter elkaar, hoe meer punten.', css: true,
   bouw: buildSloop,
   instellingen: [

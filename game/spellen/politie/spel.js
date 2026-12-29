@@ -8,6 +8,7 @@ const hoofd = t => t ? t[0].toUpperCase() + t.slice(1) : '';
 
 export default {
   reizen: 'In dienst rijd je er zelf heen.', // op de kaart niet meteen ergens heen
+  tekening: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM12 8v8M8 12h8',
   id: 'politie', heeft: 'boeven', css: true, naam: 'Politie', desc: 'Een dienst van vijf meldingen: controle, vermiste, aanrijding, dief en achtervolging.',
   bouw: buildPolitieDienst,
   instellingen: [
@@ -27,11 +28,11 @@ export default {
   prompt: () => dienstState.phase === 'opdracht' ? promptOpdracht() : politiePrompt(),
   stand() {
     const d = dienstState, s = d.suspect, m = d.melding;
-    if (d.phase === 'wacht' || d.phase === 'einde') return { soort: 'politie', t: d.log.length >= MELDINGEN ? 'Einde van je dienst' : 'Wachten op de volgende melding', rij: [['Opgelost', d.arrests]] };
+    if (d.phase === 'wacht' || d.phase === 'einde') return { soort: 'politie', streep: true, t: d.log.length >= MELDINGEN ? 'Einde van je dienst' : 'Wachten op de volgende melding', rij: [['Opgelost', d.arrests]] };
     const wacht = d.phase === 'auto' && s?.wacht, rij = [['Melding', `${d.nr} van ${MELDINGEN}`], m?.opTijd === null ? [m.rest >= 0 ? 'Aanrijtijd' : 'Te laat', klok(Math.abs(m.rest))] : ['Opgelost', d.arrests]];
     const waar = (wacht || d.phase === 'opdracht') && d.plekNaam ? hoofd(d.plekNaam) : d.streetName;
-    if (d.phase === 'opdracht') { const o = standOpdracht(); return { soort: 'politie', t: `${d.caseTitle}${m.opTijd === null ? `, ${PRIO[m.prio].toLowerCase()}` : ''}`, s: o.s || plek(waar, d.dist), balk: o.balk || null, rij, toets: o.toets || (m.prio === 1 && m.opTijd === null && inDienstwagen() && !pl.car.nood ? ['H', 'Zet de sirene aan'] : null) }; }
-    return { soort: 'politie', t: d.caseTitle, s: plek(waar, d.dist),
+    if (d.phase === 'opdracht') { const o = standOpdracht(); return { soort: 'politie', streep: true, t: `${d.caseTitle}${m.opTijd === null ? `, ${PRIO[m.prio].toLowerCase()}` : ''}`, s: o.s || plek(waar, d.dist), balk: o.balk || null, rij, toets: o.toets || (m.prio === 1 && m.opTijd === null && inDienstwagen() && !pl.car.nood ? ['H', 'Zet de sirene aan'] : null) }; }
+    return { soort: 'politie', streep: true, t: d.caseTitle, s: plek(waar, d.dist),
       balk: d.phase === 'voet' || wacht ? null : d.arrestP > 0 ? { naam: 'Klemrijden', p: d.arrestP, kl: '#4d8dff' } : { naam: 'Auto van de verdachte', p: d.suspectHp / 100 },
       rij,
       toets: d.phase === 'voet' ? pl.mode === 'car' ? ['E', 'Stap uit'] : ['F', 'Roep: halt, politie'] : pl.mode === 'walk' ? ['E', 'Stap weer in je auto'] : wacht ? inDienstwagen() && !pl.car.nood ? ['H', 'Zet de sirene aan'] : null : ['X', spikeState.cd > 0 ? `Spijkermat over ${Math.ceil(spikeState.cd)} s` : 'Spijkermat', spikeState.cd <= 0] };

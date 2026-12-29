@@ -3,7 +3,7 @@
 import { joinRoom } from 'trystero/mqtt';
 import { STAD_ID, STAD, sleutel, leesOud } from '../kern/stad.js';
 
-export const APP_ID = `opencity-${STAD_ID}-v1`;
+const APP_ID = `opencity-${STAD_ID}-v1`;
 export const MAX_PLAYERS_PER_ROOM = 20;
 const SEND_INTERVAL_MS = 66; // ~15 updates per seconde
 const NAME_KEY = sleutel('mp-name');
@@ -12,10 +12,11 @@ const AAN_KEY = sleutel('mp-aan');
 
 // samen spelen staat uit tot de speler het zelf aanzet; aan of uit blijft bewaard (zonder opslag: tot herladen)
 let aanNu = null;
-export function samenAan() {
+function samenAan() {
   if (aanNu === null) { try { aanNu = localStorage.getItem(AAN_KEY) === '1'; } catch { aanNu = false; } }
   return aanNu;
 }
+/** zet samen spelen aan of uit en bewaart die keuze */
 export function zetSamen(aan) {
   aanNu = !!aan;
   try { localStorage.setItem(AAN_KEY, aan ? '1' : '0'); } catch {}
@@ -30,6 +31,7 @@ const GROF = {
 const ADRES = /@|:\/\/|www\.|\.\s*(nl|be|com|net|org|eu|de|io|gg|me|tv|app|xyz|ly)(?![a-z])|\d(?:[\s._-]*\d){5}/i;
 const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't' };
 
+/** maakt een spelersnaam veilig en kort, of neutraal bij adressen of grof taalgebruik */
 export function schoonNaam(naam) {
   const neutraal = STAD.inwoner || 'Speler';
   if (typeof naam !== 'string') return neutraal;
@@ -50,6 +52,7 @@ export const CODE_MODES = ['walk', 'car', 'bike', 'tram', 'drone', 'boat', 'plan
 
 const DEFAULT_COLORS = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#f97316'];
 
+/** geeft de bewaarde spelersnaam, of bedenkt en bewaart een nieuwe */
 export function loadPlayerName() {
   try {
     const saved = leesOud('mp-name', 'nieuwegein-mp-name')?.trim();
@@ -60,12 +63,14 @@ export function loadPlayerName() {
   return gen;
 }
 
+/** schoont de naam op, bewaart hem en geeft hem terug */
 export function savePlayerName(name) {
   const clean = schoonNaam(String(name || ''));
   try { localStorage.setItem(NAME_KEY, clean); } catch {}
   return clean;
 }
 
+/** geeft de bewaarde spelerskleur, of loot en bewaart er een */
 export function loadPlayerColor() {
   try {
     const saved = leesOud('mp-color', 'nieuwegein-mp-color');
@@ -76,6 +81,7 @@ export function loadPlayerColor() {
   return c;
 }
 
+/** maakt een toevallige kamercode van len tekens zonder verwarrende letters en cijfers */
 export function randomRoomCode(len = 4) {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let out = '';
@@ -83,6 +89,7 @@ export function randomRoomCode(len = 4) {
   return out;
 }
 
+/** maakt een ingevoerde kamercode schoon: hoofdletters, veilige tekens, hoogstens 16 */
 export function cleanRoomCode(code) {
   return String(code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 16);
 }

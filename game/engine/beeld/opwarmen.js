@@ -1,6 +1,6 @@
-import { G } from '../kern/staat.js'; import { deelAlles } from './afstand.js';
 // Alles één keer klaarzetten tijdens het laden. Een videokaart bouwt een materiaal pas als het voor het eerst in beeld komt, en dat geeft een hapering midden in het spel.
 // Daarom tekenen we achter het laadscherm één beeld waarin van elke soort (materiaal met zijn vorm van gegevens) minstens één ding meedoet, ook wat straks pas opduikt.
+import { G } from '../kern/staat.js'; import { deelAlles } from './afstand.js';
 const vorm = g => { let s = g.index ? g.index.array.BYTES_PER_ELEMENT : 0; const A = g.attributes; for (const k of Object.keys(A).sort()) { const a = A[k], d = a.data?.array || a.array; s += `,${k}${a.itemSize}${d.constructor.name}${a.normalized ? 'n' : ''}${a.offset ?? ''}`; } return s; };
 const soort = (o, m) => `${m.id}|${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}${o.layers.mask}|${vorm(o.geometry)}`;
 /** scene: de wereld; teken: maakt het beeld. Geeft terug hoeveel soorten er extra meededen */

@@ -6,6 +6,7 @@ const beste = t => { try { return +localStorage.getItem(eigenSleutel('ng-vlucht-
 
 export default {
   reizen: 'Bij het vliegen vlieg je er zelf heen.', // op de kaart niet meteen ergens heen
+  tekening: 'M12 3c1 0 1.5 2 1.5 4v3l8 4v2l-8-2v4l2.5 2v1.5L12 20.5l-4 1V20l2.5-2v-4l-8 2v-2l8-4V7c0-2 .5-4 1.5-4z',
   id: 'vliegen', css: true, heeft: 'ringen', naam: 'Vliegen', desc: 'Vlieg met een sportvliegtuig, straaljager, dubbeldekker of helikopter een ronde langs twaalf ringen. Of oefen landen op een grasbaan, ook met zijwind.',
   regels: { toestel: { stap: planeStep, camera: planeCam, actie: togglePlaneSmoke } },
   bouw: buildPlane,

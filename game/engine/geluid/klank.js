@@ -1,12 +1,14 @@
 // Opgenomen geluiden en muziek. Alle korte geluiden zitten in één bestand (snd/geluid.mp3 met geluid.json ernaast); elk nummer bestaat uit drie even lange lagen die samen lopen en los in sterkte veranderen.
 // Laadt pas als er gespeeld wordt; zolang iets er nog niet is speelt audio.js de berekende klank.
 import { G, clamp } from '../kern/core.js';
-let ac = null, uit = null, bank = null, plek = null, schuif = 0, info = null, bezig = false; const laatst = {}, wanneer = {}, stem = new Map();
+let ac = null, uit = null, bank = null, plek = null, schuif = 0, info = null; const laatst = {}, wanneer = {}, stem = new Map();
 const haal = async p => { const r = await fetch('snd/' + p); if (!r.ok) throw new Error(p); return r; };
 /** op telefoons halve geluidssnelheid: dat scheelt de helft van het geheugen */
 const decode = (b, licht) => { if (licht) try { return new OfflineAudioContext(2, 1, 24000).decodeAudioData(b); } catch {} return ac.decodeAudioData(b); };
+/** start eenmalig het geluid en laadt de korte geluiden en muziekgegevens */
 export async function initKlank(ctx, bus) { if (ac) return; ac = ctx; uit = bus; mbus = ac.createGain(); mbus.gain.value = 0; mbus.connect(uit); haalEigen(); document.addEventListener('visibilitychange', () => { document.hidden ? ac.suspend?.() : ac.resume?.().catch?.(() => {}); });
   try { const [j, m, b] = await Promise.all([haal('geluid.json').then(r => r.json()), haal('muziek.json').then(r => r.json()), haal('geluid.mp3').then(r => r.arrayBuffer())]); info = m; const q = await ac.decodeAudioData(b), d = q.getChannelData(0), n = q.sampleRate * .19 | 0; let p = 0, v = 0; for (let i = 0; i < n; i++) if (Math.abs(d[i]) > v) { v = Math.abs(d[i]); p = i; } schuif = v > .05 ? p / q.sampleRate - .1 : 0; plek = j; bank = q; } catch (e) { console.warn('geluid laden lukte niet', e); } }
+/** geeft aan of het geluidsbestand geladen is */
 export const klaar = () => !!bank;
 // ---------- eigen opnamen van een spel
 const eigen = new Map();
@@ -26,7 +28,7 @@ export function lus(naam, v, p = 1) { let q = stem.get(naam); if (!q) { if (v < 
 // ---------- muziek
 let mbus = null, duikT = 0; const buf = new Map(), loopt = new Map();
 /** alvast ophalen; wat niet meer gebruikt wordt gaat het geheugen uit */
-export function bereid(...namen) { if (!ac || !info) return; for (const n of namen) if (info[n] && !buf.has(n)) { const licht = document.body.classList.contains('touch'); const p = Promise.all(Array.from({ length: info[n].n }, (_, i) => haal(`${n}-${i + 1}.mp3`).then(r => r.arrayBuffer()).then(b => decode(b, licht)))).then(L => { if (buf.get(n) === rec) rec.L = L; }).catch(() => { buf.delete(n); info[n].mis = (info[n].mis || 0) + 1; if (info[n].mis > 2) delete info[n]; }), rec = { p, L: null }; buf.set(n, rec); } }
+function bereid(...namen) { if (!ac || !info) return; for (const n of namen) if (info[n] && !buf.has(n)) { const licht = document.body.classList.contains('touch'); const p = Promise.all(Array.from({ length: info[n].n }, (_, i) => haal(`${n}-${i + 1}.mp3`).then(r => r.arrayBuffer()).then(b => decode(b, licht)))).then(L => { if (buf.get(n) === rec) rec.L = L; }).catch(() => { buf.delete(n); info[n].mis = (info[n].mis || 0) + 1; if (info[n].mis > 2) delete info[n]; }), rec = { p, L: null }; buf.set(n, rec); } }
 function begin(naam) { const L = buf.get(naam)?.L; if (!L) { bereid(naam); return null; } const t = ac.currentTime + .06, m = ac.createGain(); m.gain.value = 0; m.connect(mbus); const S = L.map((b, i) => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; s.loopStart = .25; s.loopEnd = .25 + info[naam].d; g.gain.value = 0; s.connect(g).connect(m); s.start(t, .25); return { s, g }; }); const o = { S, m, w: 0 }; loopt.set(naam, o); return o; }
 function eind(naam) { const o = loopt.get(naam); loopt.delete(naam); for (const q of o.S) try { q.s.stop(); } catch {} o.m.disconnect(); }
 let stil = 0;
@@ -38,4 +40,4 @@ export function stapMuziek(dt) { if (!ac || !info) return; const st = (G.set.muz
   stil = loopt.size && [...wil.keys()].some(k => loopt.has(k)) ? 1 : 0; }
 /** klinkt er nu muziek? dan zwijgt de autoradio */
 export const muziekAan = () => !!stil;
-export const klankStand = () => ({ bank: !!bank, schuif, geladen: [...buf].map(([k, v]) => k + (v.L ? '' : '…')), loopt: [...loopt].map(([k, o]) => [k, +o.m.gain.value.toFixed(2), o.S.map(q => +q.g.gain.value.toFixed(2)), +o.S[0].s.playbackRate.value.toFixed(3)]) });
+

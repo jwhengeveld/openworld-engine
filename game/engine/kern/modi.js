@@ -3,11 +3,12 @@
 // Pure JS + IndexedDB (zonder Three.js, direct unit-testbaar in Node.js).
 import { modePackPut, modePackList, modePackDelete } from './cache.js';
 
-export const MODUS_TYPEN = new Set(['checkpoint', 'verzamel', 'tijdrit', 'verken']);
+const MODUS_TYPEN = new Set(['checkpoint', 'verzamel', 'tijdrit', 'verken']);
 const ID_RE = /^[a-z0-9-]+$/;
 const extraModi = new Map();
 let verversCb = null;
 
+/** bewaart de functie die wordt aangeroepen als de lijst spelmodi verandert */
 export const zetModiVervers = fn => { verversCb = typeof fn === 'function' ? fn : null; };
 const meldVervers = () => { try { verversCb?.(); } catch {} };
 
@@ -68,7 +69,9 @@ export async function verwijderModus(id) {
   return had;
 }
 
+/** geeft alle extra aangemelde spelmodi als lijst */
 export const alleExtraModi = () => [...extraModi.values()];
+/** zoekt een extra spelmodus op id, ongeacht hoofdletters, anders null */
 export const vindExtraModus = id => extraModi.get(String(id || '').toLowerCase()) || null;
 
 const HOOK_NAMEN = ['start', 'stop', 'update', 'hud', 'markers', 'actionE', 'actionF', 'keuzes'];

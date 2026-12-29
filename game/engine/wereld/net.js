@@ -1,11 +1,17 @@
 // Wegennet (OpenStreetMap via Overture): routes voor verkeer en voetgangers, navigatie, straatnamen en verkeerslichten.
 import { STAD, ZIJ } from '../kern/stad.js'; import { G, clamp, angDiff, Hash, wegen, plekken } from '../kern/core.js';
-export const CARS = k => k <= 6, BIKES = k => k === 7 || (k >= 3 && k <= 6), FEET = k => k >= 8 || k === 4 || k === 5;
+/** geeft aan of auto's op wegsoort k mogen rijden */
+export const CARS = k => k <= 6, 
+  /** geeft aan of fietsers op wegsoort k mogen rijden */
+  BIKES = k => k === 7 || (k >= 3 && k <= 6), 
+  /** geeft aan of voetgangers op wegsoort k mogen lopen */
+  FEET = k => k >= 8 || k === 4 || k === 5;
 export const net = { E: [], out: [], cells: new Map(), names: [], pos: [] };
 const VMAX = [17, 14, 13, 9.5, 8, 4.5, 5];
 const CC = 25, CO = 200, ck = (x, z) => (Math.floor(x / CC) + CO) * 1000 + Math.floor(z / CC) + CO;
 /** onder een dak wordt alleen gelopen */
 const binnen = STAD.hal?.voet || (() => false);
+/** bouwt het routenetwerk met wegen, knooppunten en zoekvakjes */
 export function buildNet(W) {
   const { a: A, k: K, P, r: R } = wegen(), m = A.length / 4; let o = 0; const dak = []; net.names = W.names; net.E = new Array(m); net.out = Array.from({ length: W.nodes }, () => []);
   for (let i = 0; i < m; i++) { const n = A[i * 4 + 3], p = new Array(n); let L = 0; for (let k = 0; k < n; k++, o += 3) { const q = p[k] = [P[o], P[o + 2], P[o + 1], R[o / 3] / 50]; /* laatste: ruimte naast de hartlijn */ if (k) L += Math.hypot(q[0] - p[k - 1][0], q[2] - p[k - 1][2]); } const e = net.E[i] = { i, a: A[i * 4], b: A[i * 4 + 1], k: K[i * 2] < 8 && p.some(binnen) ? (dak.push(A[i * 4], A[i * 4 + 1]), 9) : K[i * 2], o: K[i * 2 + 1], n: A[i * 4 + 2], p, L };
@@ -15,9 +21,11 @@ export function buildNet(W) {
   // een rijweg die onder een dak doodloopt en daar al omhoogkruipt, houdt een stukje eerder op: anders rijdt het verkeer het dak op. Keren mag er
   for (const n0 of new Set(dak)) { const C = net.out[n0].filter(q => CARS(q[0].k)); if (C.length !== 1) continue; const [e, d] = C[0], P = e.p, i = d > 0 ? 0 : P.length - 1, j = i + d, u = Math.hypot(P[i][0] - P[j][0], P[i][2] - P[j][2]) || 1; if (P.length < 3) continue; e.o = 0; if (Math.abs(P[i][1] - P[j][1]) > .5) { const f = Math.min(1, .6 / u); P[i] = [P[j][0] + (P[i][0] - P[j][0]) * f, P[j][1], P[j][2] + (P[i][2] - P[j][2]) * f, P[j][3]]; e.L -= u - u * f; } }
 }
+/** roept f aan voor wegstukjes in de vakjes rond x, z binnen straal r */
 export function nearSegs(x, z, r, f) { const n = Math.ceil(r / CC), i0 = Math.floor(x / CC), j0 = Math.floor(z / CC); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const l = net.cells.get((i0 + i + CO) * 1000 + j0 + j + CO); if (l) for (const s of l) f(s[0], s[1]); } }
 /** dichtstbijzijnde punt op het net */
 export function nearest(x, z, ok, r = 60) { let best = null, bd = r; nearSegs(x, z, r, (e, k) => { if (!ok(e.k, e)) return; const a = e.p[k], b = e.p[k + 1], dx = b[0] - a[0], dz = b[2] - a[2], t = clamp(((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz || 1), 0, 1), px = a[0] + dx * t, pz = a[2] + dz * t, d = Math.hypot(px - x, pz - z); if (d < bd) { bd = d; best = { e, k, t, x: px, z: pz, y: a[1] + (b[1] - a[1]) * t, d, h: Math.atan2(-dz, dx) }; } }); return best; }
+/** naam van de dichtstbijzijnde straat bij x, z, of leeg */
 export function streetAt(x, z) { const q = nearest(x, z, (k, e) => !!net.names[e.n], 45); return q ? net.names[q.e.n] : ''; }
 
 /** doorlopende route: hartlijnen verschoven naar de eigen rijstrook, met afgeronde bochten */
@@ -46,12 +54,16 @@ export function navigate(x0, z0, x1, z1, ok) {
 
 // ---- verkeerslichten: per kruispunt twee richtingen om de beurt
 export const lights = { cl: [], hash: new Hash(60) };
+/** groepeert verkeerslichten tot kruispunten en bepaalt per licht de richtinggroep */
 export function buildLights() { const Q = plekken('verkeerslicht'), L = []; for (let i = 0; i < Q.length; i += 5) L.push({ x: Q[i], y: Q[i + 1], z: Q[i + 2], h: Q[i + 3], c: -1 }); let n = 0; for (const a of L) { if (a.c >= 0) continue; const S = [a]; a.c = n; const M = []; while (S.length) { const q = S.pop(); M.push(q); for (const b of L) if (b.c < 0 && Math.hypot(b.x - q.x, b.z - q.z) < 24) { b.c = n; S.push(b); } } const x = M.reduce((s, q) => s + q.x, 0) / M.length, z = M.reduce((s, q) => s + q.z, 0) / M.length, r = Math.min(26, Math.max(...M.map(q => Math.hypot(q.x - x, q.z - z)))); let ax = 0, bk = 99; nearSegs(x, z, r + 15, (e, k) => { if (e.k < bk) { bk = e.k; ax = Math.atan2(e.p[k + 1][2] - e.p[k][2], e.p[k + 1][0] - e.p[k][0]); } }); const c = { x, z, r, ax, g: n & 1, na: 0, f: 2, t: n * 7.3 % 20, q: [-99, -99], i: n, x0: x }; if (M.length >= 3 && r > 5) { lights.cl.push(c); lights.hash.add(c); } M.forEach(q => { const w = nearest(q.x, q.z, CARS, 14); q.g = w ? grp(-w.h, ax) : 0; }); n++; } lights.n = n; return L; }
 const grp = (a, ax) => { const d = Math.abs(angDiff(a, ax)) % Math.PI; return d < Math.PI / 4 || d > Math.PI * .75 ? 0 : 1; };
-/** 0 rood, 1 oranje, 2 groen */
-/** Verkeerslichten regelen zichzelf, zoals in het echt: wie er staat krijgt groen, en de tram en de bus gaan voor. c.g = richting met groen, c.f = 2 groen, 1 oranje, 0 alles rood, c.q = laatste keer dat er iemand aankwam, c.ov = tram of bus op komst */
+// Verkeerslichten regelen zichzelf, zoals in het echt: wie er staat krijgt groen, en de tram en de bus gaan voor. c.g = richting met groen, c.f = 2 groen, 1 oranje, 0 alles rood, c.q = laatste keer dat er iemand aankwam, c.ov = tram of bus op komst
+/** stand voor richting g: 0 rood, 1 oranje, 2 groen */
 export const phase = (c, g) => c.g === g ? c.f : 0;
+/** meldt verkeer met richting dx, dz bij kruispunt c en geeft de lichtstand */
 export const signal = (c, dx, dz) => { const g = grp(Math.atan2(dz, dx), c.ax); c.q[g] = G.time; return phase(c, g); };
+/** vraagt groen voor een voertuig bij kruispunten tot r meter vooruit */
 export const voorrang = (x, z, dx, dz, r = 95) => lights.hash.near(x, z, r, c => { const a = c.x - x, b = c.z - z, f = a * dx + b * dz; if (f > -c.r - 4 && f < r && Math.abs(a * dz - b * dx) < c.r + 5) { c.ov = grp(Math.atan2(dz, dx), c.ax); c.ovT = G.time; } });
+/** schakelt de verkeerslichten op basis van tijd, wachtend verkeer en voorrang */
 export function updateLights(dt) { const T = G.time; for (const c of lights.cl) { c.t += dt; if (c.f === 1) { if (c.t > 2.6) { c.f = 0; c.t = 0; } continue; } if (c.f === 0) { if (c.t > 1.6) { c.g = c.na; c.f = 2; c.t = 0; } continue; } const o = 1 - c.g, ov = c.ov !== undefined && T - c.ovT < 1.2 ? c.ov : -1, vraag = T - c.q[o] < 1.5, eigen = T - c.q[c.g] < 2.2; if (ov === c.g && c.t < 50) continue; if (ov === o ? c.t > 4 : c.t > 6 && (vraag ? !eigen || c.t > 22 + c.i % 5 * 2 : c.t > 40 + c.i % 7 * 5)) { c.na = o; c.f = 1; c.t = 0; } } }
 /** waar je met een auto begint: de weg bij het startpunt van de stad */ export const startWeg = () => { const [x, z] = STAD.startWeg || [0, 0]; return nearest(x, z, CARS, 400) || { x, z, h: 0 }; };

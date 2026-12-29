@@ -1,6 +1,7 @@
 // Botsingen tussen voertuigen: zwaar duwt licht weg, de klap grijpt aan waar de auto's elkaar raken, en het blik blijft gedeukt.
 // De stoot (terugvering .35, draaimoment om het raakpunt) komt uit "Midnight Grid" (MIT, (c) 2026 mikenevermiss), het doorstoten van losse auto's naar "slop-newyork" (MIT, (c) 2026 Mr.doob).
 import { G, ground, collide, clamp, lerp } from '../kern/core.js';
+import { roep } from '../kern/haken.js';
 import { TYPES } from '../bouw/geo.js';
 import { sparks, puff } from '../effect/fx.js';
 import { scherven, hoor } from '../effect/knal.js';
@@ -19,11 +20,12 @@ export const draai = (type, x, z, px, pz, nx, nz, j) => clamp(((pz - z) * nx - (
 /** blikschade op de plek van de klap: voor, achter, rechts, links (0..1), met wat er dan af vliegt */
 export function deuk(c, px, pz, v) {
   const t = TYPES[c.type]; if (!t || v < 2.5) return; const co = Math.cos(c.h), si = Math.sin(c.h), dx = px - c.x, dz = pz - c.z, lx = dx * co - dz * si, lz = dx * si + dz * co, voor = Math.abs(lx) / (t.L / 2) >= Math.abs(lz) / breed(t) * .8, z = voor ? (lx > 0 ? 0 : 1) : lz > 0 ? 2 : 3;
-  const s = c.sch ||= [0, 0, 0, 0], was = s[z]; s[z] = Math.min(1, was + (v - 2.5) * .042); if (c !== G.pl.car && s[z] - was > .04) G.onDeuk?.(c, s[z] - was); const y = c.y + .6, ver = Math.hypot(c.x - G.eye.x, c.z - G.eye.z);
+  const s = c.sch ||= [0, 0, 0, 0], was = s[z]; s[z] = Math.min(1, was + (v - 2.5) * .042); if (c !== G.pl.car && s[z] - was > .04) roep('deuk', c, s[z] - was); const y = c.y + .6, ver = Math.hypot(c.x - G.eye.x, c.z - G.eye.z);
   if (ver > 90) return; sparks(px, y, pz, Math.min(24, v * 1.6 | 0)); if (v > 6) scherven(px, y, pz, Math.min(7, v * .4 | 0), { kleur: c.col || [.3, .3, .3], maat: .17, plat: .25, v: 2 + v * .22, op: 2.2, vx: (c.vx || 0) * .4, vz: (c.vz || 0) * .4 });
   if (voor && was < .4 && s[z] >= .4 || v > 11) { scherven(px, y + .2, pz, 9, { kleur: [.62, .74, .78], maat: .055, v: 3.4, op: 2.8, duur: 6 }); sfx.glas?.(clamp(v / 14, .3, .9) / (1 + ver / 25)); }
   if (v > 9) for (let i = 0; i < 4; i++) puff(1, px, y, pz, (Math.random() - .5) * 2, .8, (Math.random() - .5) * 2, .4, 1.1, [.5, .5, .5], .22);
 }
+/** haalt de deuken en schade van auto c weg */
 export const repareer = c => { if (c) { c.sch = null; c.schade = 0; } };
 
 /** geluid van een klap die niet van de speler zelf is */

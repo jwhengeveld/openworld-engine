@@ -1,6 +1,7 @@
 // Zero-allocation rolling frame-time profiler (ringbuffer van Float32Array).
 // Direct unit-testbaar in Node.js (geen DOM/Three.js).
 
+/** houdt de laatste beeldtijden bij en berekent gemiddelde, uitschieters en haperingen */
 export class PrestatieMeter {
   constructor(cap = 120) {
     this.cap = Math.max(16, cap | 0);

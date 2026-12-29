@@ -1,4 +1,4 @@
-// Vertakkende GTA-stijl telefoonmissies met een expliciete finite state machine
+// Vertakkende telefoonmissies met een expliciete finite state machine
 // (geïnspireerd op statelyai/xstate & inkle/inkjs, zonder zware runtime-dependencies).
 import { STAD } from '../engine/kern/stad.js'; import { ground, G } from '../engine/kern/core.js';
 import { shops } from '../engine/wereld/shops.js'; import { nearest, streetAt, CARS } from '../engine/wereld/net.js';

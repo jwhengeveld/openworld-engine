@@ -1,5 +1,5 @@
 // Motorgeluid: elke cilinder ontsteekt apart en klinkt door een uitlaat met een echte lengte. Alles wordt berekend, er is geen opname bij.
-import { G, clamp, lerp } from '../kern/core.js';
+import { clamp, lerp } from '../kern/core.js'; import { regels } from '../kern/spelregels.js';
 
 /** cil = tijdstippen van ontsteking binnen één cyclus (0..1), bank = welke uitlaat, slag = 4- of 2-takt, L = uitlaatlengte in meters, demp = hoe dof, plof = kans op knallen bij gas los, tik = kleppen of diesel, turbo = fluit, volt = elektrisch */
 const rij = n => Array.from({ length: n }, (_, i) => i / n), nul = n => Array(n).fill(0);
@@ -17,7 +17,7 @@ const M = {
   stroom: { volt: 1, cil: [0], bank: [0], L: [1], stat: 0, rood: 12000, demp: .3, ruis: 0, tik: 0, plof: 0, turbo: 0, luid: .7 },
 };
 const WIE = { c3: 'klein', micra: 'klein', leon: 'vier', a2: 'klein', mini: 'sport', mini21: 'sport', gran: 'vier', prius: 'stroom', tesla: 'stroom', etron: 'stroom', merc: 'zes', tt: 'sport', patrol: 'zes', sprinter: 'diesel', t221: 'boxer', t2: 'boxer', isetta: 'een', mustang: 'v8', bus: 'zwaar', hgv: 'zwaar', brand: 'zwaar', cola: 'zwaar' };
-export const soortMotor = t => M[WIE[t]] || M.vier;
+const soortMotor = t => M[WIE[t]] || M.vier;
 
 /** draait in de geluidsdraad, dus mag niets van buiten gebruiken */
 const KERN = `registerProcessor('ng-motor', class extends AudioWorkletProcessor {
@@ -50,16 +50,17 @@ let ac, kn = null, uit, soort = null, toeren = 0, gas = 0, vorige = 0, start = 0
 /** klaarzetten; geeft pas geluid als de browser een geluidsdraad heeft (anders blijft het oude motorgeluid in audio.js gelden) */
 export async function maakMotor(a, doel) {
   ac = a; if (!ac.audioWorklet) return false; try { const u = URL.createObjectURL(new Blob([KERN], { type: 'text/javascript' })); await ac.audioWorklet.addModule(u); URL.revokeObjectURL(u); kn = new AudioWorkletNode(ac, 'ng-motor', { numberOfInputs: 0, outputChannelCount: [1] }); uit = ac.createGain(); uit.gain.value = 1.5; kn.connect(uit).connect(doel); return true; } catch (e) { console.warn('motorgeluid', e.message); kn = null; return false; } }
+/** zegt of het berekende motorgeluid beschikbaar is */
 export const heeftMotor = () => !!kn;
 const zet = (n, v, t = .03) => kn.parameters.get(n).setTargetAtTime(v, ac.currentTime, t);
 /** één keer per beeld: rijdt de speler een auto, dan het geluid daarbij */
 export function stapMotor(dt, pl, sfx) {
-  if (!kn) return; const c = pl.mode === 'car' && pl.car, m = !c ? null : G.kartActive ? M.kart : soortMotor(c.type); if (c !== ooit) { ooit = c; if (c) { start = .001; toeren = 0; if (!m.volt && !G.kartActive) sfx.start?.(m === M.zwaar || m === M.diesel); } }
+  if (!kn) return; const c = pl.mode === 'car' && pl.car, eigen = regels.besturing?.motor, m = !c ? null : M[eigen] || soortMotor(c.type); if (c !== ooit) { ooit = c; if (c) { start = .001; toeren = 0; if (!m.volt && !eigen) sfx.start?.(m === M.zwaar || m === M.diesel); } }
   if (m && m !== soort) { soort = m; kn.port.postMessage(m); } if (!m) { zet('aan', 0, .12); return; }
-  if (start) { start += dt; if (start > .62 || m.volt || G.kartActive) start = 0; } const v = Math.abs(pl.v), thr = clamp(pl.thr || 0, 0, 1), nu = typeof pl.gear === 'number' ? pl.gear : 0; let r;
-  if (m.volt) r = v * 250; else if (G.kartActive) r = lerp(m.stat, m.rood, clamp(v / 30 + (v < 4 ? thr * .22 : 0) + (pl.nitroOn ? .1 : 0), 0, 1.06)); else r = lerp(m.stat, m.rood, clamp(((pl.rpm || .18) - .18) / .82, 0, 1)) + (pl.nitroOn ? m.rood * .05 : 0);
+  if (start) { start += dt; if (start > .62 || m.volt || eigen) start = 0; } const v = Math.abs(pl.v), thr = clamp(pl.thr || 0, 0, 1), nu = typeof pl.gear === 'number' ? pl.gear : 0; let r;
+  if (m.volt) r = v * 250; else if (eigen) r = lerp(m.stat, m.rood, clamp(v / 30 + (v < 4 ? thr * .22 : 0) + (pl.nitroOn ? .1 : 0), 0, 1.06)); else r = lerp(m.stat, m.rood, clamp(((pl.rpm || .18) - .18) / .82, 0, 1)) + (pl.nitroOn ? m.rood * .05 : 0);
   if (pl.fly && thr > .2 && !m.volt) r = Math.min(m.rood * 1.04, r + m.rood * .35); if ((pl.skid || 0) > .5 && thr > .5 && !m.volt) r = Math.min(m.rood, r * 1.12);
   if (nu !== vorige) { if (nu > vorige && vorige > 0) gas = -.35; else if (nu && nu < vorige) toeren *= 1.12; vorige = nu; }
   const wil = start ? 0 : thr; gas = lerp(gas, wil, 1 - Math.exp(-dt * (wil > gas ? 9 : 14))); toeren = lerp(toeren, start ? m.stat * .35 : r, 1 - Math.exp(-dt * (m === M.zwaar ? 4.5 : r < toeren ? 7 : 10))); if (!m.volt && toeren >= m.rood * .985 && thr > .6) toeren *= .965 + Math.random() * .02;
   zet('toeren', toeren); zet('gas', clamp(gas, 0, 1)); zet('binnen', pl.fp ? 1 : 0, .08); zet('aan', start ? 0 : .20 + .10 * clamp(gas, 0, 1) + .05 * clamp(v / 40, 0, 1), start ? .02 : .06); }
-export const motorproef = { M, WIE, KERN };
+

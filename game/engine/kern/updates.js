@@ -13,6 +13,7 @@ export const ENGINE_INFO = {
 };
 
 let infoP = null;
+/** haalt één keer de versie-informatie van de engine op en bewaart die */
 export function laadEngineInfo() {
   if (infoP) return infoP;
   infoP = fetch('engine/versie.json')
@@ -176,6 +177,7 @@ export async function installCityPack(manifestUrl, onProgress) {
   return { ok: true, id, meta };
 }
 
+/** verwijdert een gedownload stadspakket, via de desktopapp of de browseropslag */
 export async function removeCityPack(id) {
   if (typeof window !== 'undefined' && window.NG_DESKTOP?.deleteCityPack) {
     return window.NG_DESKTOP.deleteCityPack(id);

@@ -1,4 +1,4 @@
-// Politie & Need for Speed: Hot Pursuit achtervolgingssysteem (1–5 sterren, surveillances, interventie-eenheden, wegblokkades).
+// Politie die je achtervolgt (1–5 sterren, surveillances, interventie-eenheden, wegblokkades).
 import { STAD } from '../../engine/kern/stad.js'; import { puntLamp, spotLamp } from '../../engine/beeld/licht.js';
 import * as T from 'three'; import { haak } from '../../engine/kern/haken.js';
 import { G, rand, ground, collide, rayWalls, clamp, lerp, angDiff } from '../../engine/kern/core.js';
@@ -626,7 +626,7 @@ export function updatePolitie(dt) {
     if (c.nood && !c.driven && d < minSirD) minSirD = d;
   }
 
-  // door rood rijden detectie (geïnspireerd op donmutti/gta)
+  // door rood rijden detectie (naar een idee van donmutti)
   if (pl.mode === 'car' && Math.abs(pl.v) > 9 && !inside.on) {
     const dx = Math.cos(pl.h), dz = -Math.sin(pl.h);
     lights.hash.near(pl.x, pl.z, 22, l => {

@@ -15,7 +15,7 @@ const golf = (x, z, t, w) => (Math.sin(x * .21 + t * 1.65) + Math.cos(z * .17 + 
 
 let plekken = null, mast = null, giek = null, eigen = null, arm = 0, zoekT = 0;
 
-/** alle ligplaatsen; stand 1 is een sloep die er echt ligt */ export const ligplaatsen = () => plekken || [];
+/** alle ligplaatsen; stand 1 is een sloep die er echt ligt */ 
 /** de sloepen aan de kant: elke plek wordt pas uitgezocht als hij in de buurt komt, want dan pas is de oever geladen */
 function zetPlekken() {
   plekken = [];
@@ -41,7 +41,7 @@ function legAan(b) {
   b.stand = -1;
 }
 
-export const bootState = { active: false, x: 0, y: 0, z: 0, h: 0, v: 0, vx: 0, vz: 0, yr: 0, pitch: 0, roll: 0, zeil: false, op: 0, waterY: 0, giek: 0, spat: 0, klap: 0 };
+const bootState = { active: false, x: 0, y: 0, z: 0, h: 0, v: 0, vx: 0, vz: 0, yr: 0, pitch: 0, roll: 0, zeil: false, op: 0, waterY: 0, giek: 0, spat: 0, klap: 0 };
 
 function bouwTuig(scene) {
   mast = new T.Group(); mast.visible = false; mast.rotation.order = 'YXZ';
@@ -56,6 +56,7 @@ function bouwTuig(scene) {
   scene.add(mast);
 }
 
+/** maakt het zeiltuig en de functie die alle sloepen aanlegt en tekent */
 export function initBoot(scene) {
   bouwTuig(scene);
   G.tekenBoot = pl => {
@@ -69,17 +70,19 @@ export function initBoot(scene) {
   };
 }
 
+/** geeft de actie om in een sloep te stappen als er een dichtbij ligt */
 export function bootThing(pl) {
   if (pl?.mode !== 'walk' || !plekken) return null; let best = null, bd = pl.swim ? 3.4 : 3.1;
   for (const q of plekken) { if (q.stand !== 1 || Math.abs(q.x - pl.x) > 6 || Math.abs(q.z - pl.z) > 6 || Math.abs(q.y - pl.y) > 3) continue; const c = Math.cos(q.h), s = -Math.sin(q.h), dx = pl.x - q.x, dz = pl.z - q.z, u = dx * c + dz * s, d = Math.hypot(dx - c * clamp(u, -2.4, 2.4), dz - s * clamp(u, -2.4, 2.4)); if (d < bd) { bd = d; best = q; } }
   return best && { t: 'ding', o: { go: () => enterBoot(pl, best) }, txt: 'Stap in de sloep' };
 }
 
-export function enterBoot(pl, plek) {
+function enterBoot(pl, plek) {
   eigen = plek; Object.assign(bootState, { active: true, x: plek.x, z: plek.z, y: plek.y, waterY: plek.y, h: plek.h, v: 0, vx: 0, vz: 0, yr: 0, pitch: 0, roll: 0, zeil: false, op: 0, giek: 0 });
   Object.assign(pl, { mode: 'boat', show: false, swim: false, x: plek.x, y: plek.y, z: plek.z, h: plek.h, yaw: plek.h - Math.PI / 2, vx: 0, vz: 0, vy: 0, v: 0 }); arm = 0; sfx.splash?.();
 }
 
+/** hijst of strijkt het zeil als je in de boot zit */
 export function toggleZeil() { if (!bootState.active) return false; bootState.zeil = !bootState.zeil; sfx.swoosh?.(); ui.toast(bootState.zeil ? 'Zeil omhoog. Tegen de wind in helpt het niet' : 'Zeil omlaag'); return true; }
 
 /** aan wal: de dichtstbijzijnde droge plek, anders lig je in het water */
@@ -99,6 +102,7 @@ function vrij(x, z, h) {
   return true;
 }
 
+/** rekent het varen uit met motor, roer, zeil, wind en botsingen */
 export function bootStep(dt, pl) {
   const b = bootState; if (!b.active) return; const wind = U.uWind.value || .4, t = G.time;
   let c = Math.cos(b.h), s = -Math.sin(b.h), vf = b.vx * c + b.vz * s, vs = -b.vx * s + b.vz * c;
@@ -125,6 +129,7 @@ export function bootStep(dt, pl) {
 }
 
 const doel = new T.Vector3();
+/** zet de camera achter de boot of op ooghoogte aan boord */
 export function bootCam(dt, cam, setFov, pl) {
   const b = bootState, c = Math.cos(b.h), s = -Math.sin(b.h); if (!input.mouseHeld && Math.abs(b.v) > 1) pl.yaw += angDiff(pl.yaw, b.h - Math.PI / 2) * (1 - Math.exp(-dt * 1.1));
   if (pl.fp) { cam.position.set(b.x - c * 1.95 - s * .28, b.y + 1.22, b.z - s * 1.95 + c * .28); cam.rotation.set(pl.pitch, pl.yaw, 0, 'YXZ'); setFov(cam, 70, dt); arm = 0; return; }

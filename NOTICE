@@ -8,8 +8,8 @@ this repository. It does NOT cover:
   their source;
 - shop names and logos: trademarks of their owners, used only to make the city
   recognisable, and removed on request;
-- game/engine/ov/cabine.js, game/engine/ov/railklank.js and
-  game/engine/ov/rijmodel.js: adapted from the ratikka project by Emilia
+- game/engine/ov/cabine.js, cabinebouw.js, tramtafel.js, meters.js,
+  railklank.js and rijmodel.js: adapted from the ratikka project by Emilia
   (https://github.com/emiliarepo/ratikka), used with the maker's consent; all
   rights remain with her;
 - third-party libraries in game/vendor/: each under its own licence.

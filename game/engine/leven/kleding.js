@@ -1,0 +1,4 @@
+// Willekeurige kleren voor wie er op straat loopt, fietst of rijdt.
+const JK = [[.03, .035, .05], [.05, .05, .055], [.02, .05, .11], [.16, .17, .18], [.10, .13, .07], [.28, .20, .12], [.33, .05, .04], [.42, .40, .36], [.10, .22, .30], [.45, .28, .04], [.22, .06, .13], [.55, .54, .50]], BR = [[.03, .045, .09], [.03, .045, .09], [.02, .02, .022], [.02, .02, .022], [.10, .10, .11], [.22, .18, .12], [.06, .08, .13]], HR = [[.03, .018, .01], [.08, .045, .022], [.20, .12, .05], [.30, .21, .11], [.015, .012, .012], [.32, .31, .30]];
+/** kleur van jas (c1), broek (c2) en haar (c3), en de lengte (s; boven de 10 is het een vrouwenfiguur) */
+export const outfit = () => { const r = a => a[Math.random() * a.length | 0]; return { c1: r(JK), c2: r(BR), c3: r(HR), s: .93 + Math.random() * .13 + (Math.random() < .46 ? 10 : 0) }; };

@@ -6,7 +6,7 @@ export const STAD_ID = STAD.id || 'nieuwegein';
 if (!Array.isArray(STAD.plek)) { const [x, y] = STAD.rd || [137000, 455000], a = (x - 155000) * 1e-5, b = (y - 463000) * 1e-5; STAD.plek = [52.1551744 + (3235.65389 * b - 32.58297 * a * a - .2475 * b * b) / 3600, 5.38720621 + (5260.52916 * a + 105.94684 * a * b + 2.45656 * a * b * b - .81885 * a ** 3) / 3600]; }
 
 /** Linksrijdende landen (bewerkt naar perezjoan/opengeoworld, MIT, © 2026 Urban Geo Analytics). */
-export function leftHand(lat, lon) {
+function leftHand(lat, lon) {
   if (lat == null || lon == null) return false;
   // VK & Ierland
   if (lat > 49.8 && lat < 60.9 && lon > -10.7 && lon < 1.8) return true;

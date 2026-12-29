@@ -4,7 +4,7 @@ import * as S from 'three/tsl';
 import { Env, kop, voer, reken, uniform } from './glsl.js';
 import { G, U, inVak } from '../kern/staat.js';
 
-export const COMMON = /* glsl */`
+const COMMON = /* glsl */`
 uniform float uTime,uWet,uDek,uNight,uWind,uNear,uLeaf,uAut,uSnow,uSpr,uIso,uTop,uCut,uCutY,uKap,uShade; uniform vec3 uSun,uSunCol,uAmb,uPlayer,uCam; uniform sampler2D uLampMap; uniform vec4 uLampR,uRefP,uZonV; uniform samplerCube uRef; uniform sampler2D uHemel,uZonH; uniform vec4 uHal; uniform vec2 uPx;
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);} float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);} vec2 h22(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+vec2(1.,1.)),f.x),f.y);} float fbm(vec2 p){return vn(p)*.5+vn(p*2.03+7.1)*.27+vn(p*4.1+3.7)*.15+vn(p*8.3)*.08;}
@@ -27,7 +27,7 @@ const SNOW = k => G.q.simpel ? `if(uSnow>.01)diffuseColor.rgb=mix(diffuseColor.r
 
 // ---- gedeelde omgeving: de algemene functies bestaan een keer
 let basis = null;
-export function basisEnv() { if (basis) return basis; basis = new Env(); basis.f = new Map(); const w = {}; for (const k in U) w[k] = U[k]; kop(COMMON.replace(/@@VAK\((.*?)\)@@/g, (_, p) => inVak(p)).replace('@@TIJD@@', G.q?.taa ? '5.588238*mod(floor(uTime*60.),64.)' : '0.'), basis, { U: w }); basis.zet('cameraPosition', S.cameraPosition).zet('viewMatrix', S.cameraViewMatrix).zet('modelMatrix', S.modelWorldMatrix).zet('PI', S.float(Math.PI)); return basis; }
+function basisEnv() { if (basis) return basis; basis = new Env(); basis.f = new Map(); const w = {}; for (const k in U) w[k] = U[k]; kop(COMMON.replace(/@@VAK\((.*?)\)@@/g, (_, p) => inVak(p)).replace('@@TIJD@@', G.q?.taa ? '5.588238*mod(floor(uTime*60.),64.)' : '0.'), basis, { U: w }); basis.zet('cameraPosition', S.cameraPosition).zet('viewMatrix', S.cameraViewMatrix).zet('modelMatrix', S.modelWorldMatrix).zet('PI', S.float(Math.PI)); return basis; }
 /** wolkenschaduw en zonkleur voor de zonlamp */
 export const wolk = w => reken(G.q.simpel ? 'smoothstep(1.2,-.3,textureLod(uZonH,@U@,0.).r-w_.y)'.replace('@U@', inVak('w_.xz')) : 'wolk(w_)*zonver(w_,d_)', new Env(basisEnv()).zet('w_', w).zet('d_', S.positionView.z.negate()));
 
@@ -96,11 +96,13 @@ const Ng = B => class extends B {
   setupLightingModel(b) { if (G.q.simpel) return new Mat(); const m = super.setupLightingModel(b), h = this.ng, e = this._env; if (h?.fAo) { const f = m.indirect; m.indirect = function (q) { f.call(this, q); const r = q.context.reflectedLight; for (const k in r) e.zet('reflectedLight.' + k, r[k]); if (this.clearcoat) e.zet('ccDirect', this.clearcoatSpecularDirect).zet('ccIndirect', this.clearcoatSpecularIndirect); voer(h.fAo, e); }; } return m; }
   setupLighting(b) { const o = super.setupLighting(b), h = this.ng; if (!h?.fEnd) return o; const u = S.vec3(o).toVar(); this._env.zet('outgoingLight', u); voer(h.fEnd, this._env); return u; }
 };
+/** standaardmateriaal met haakjes voor eigen shaderstukken */
 export class Std extends Ng(T.MeshStandardNodeMaterial) { static get type() { return 'NgStd'; } }
+/** fysisch materiaal met haakjes voor eigen shaderstukken */
 export class Phys extends Ng(T.MeshPhysicalNodeMaterial) { static get type() { return 'NgPhys'; } }
 let nr = 0;
 /** instantie-matrix van dit object: uit de geometrie (iM0..iM3, met iP0..iP3 = vorige beeld) of van een InstancedMesh */
-export function instantie(b) { const g = b.geometry; if (g.hasAttribute('iM0')) { const m = p => S.mat4(...[0, 1, 2, 3].map(i => S.attribute(p + i, 'vec4'))); return [m('iM'), g.hasAttribute('iP0') ? m('iP') : null]; } if (b.object.isInstancedMesh) return [S.referenceAttribute('instanceMatrix', 'mat4'), null]; return [null, null]; }
+function instantie(b) { const g = b.geometry; if (g.hasAttribute('iM0')) { const m = p => S.mat4(...[0, 1, 2, 3].map(i => S.attribute(p + i, 'vec4'))); return [m('iM'), g.hasAttribute('iP0') ? m('iP') : null]; } if (b.object.isInstancedMesh) return [S.referenceAttribute('instanceMatrix', 'mat4'), null]; return [null, null]; }
 /** Veel kopieen van een model in een keer: per stuk een matrix (iM0..iM3), eventueel een kleur (iKl) en de matrix van het vorige beeld (iP0..iP3).
  *  Vul A (16 getallen per stuk), K en P, zet count en roep klaar() aan. Met deel gebruikt een tweede model dezelfde plekken. */
 export class Veel extends T.Mesh {
@@ -139,7 +141,10 @@ export function patch(mat, { refl, vHead = '', vBegin = '', vNormal = '', fHead 
 /** waarden die per materiaal verschillen (materiaal[naam]), zodat veel materialen een en dezelfde shader delen */
 const EENX = () => { const t = new T.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); t.needsUpdate = true; return t; };
 const vanObj = n => ({ object, material }) => object?.material?.[n] ?? material[n];
-export const eigenTex = n => S.texture(EENX()).onObjectUpdate(vanObj(n)), eigenWaarde = (n, w, t) => S.uniform(w, t).onObjectUpdate(vanObj(n));
+/** textuurknoop die per object de textuur uit materiaaleigenschap n haalt */
+export const eigenTex = n => S.texture(EENX()).onObjectUpdate(vanObj(n)), 
+  /** uniform met beginwaarde w en type t, per object gevuld uit eigenschap n */
+  eigenWaarde = (n, w, t) => S.uniform(w, t).onObjectUpdate(vanObj(n));
 /** waarde per voorwerp (voorwerp.userData[naam]) */ export const perDing = (n, w, t) => S.uniform(w, t).onObjectUpdate(({ object }) => object.userData[n]);
 /** zelfde shader, andere platen en waarden */
 export function variant(m0, props) { const m = m0.clone(); m.ng = m0.ng; Object.assign(m, props); return m; }
@@ -157,4 +162,4 @@ export class Vrij extends T.NodeMaterial {
   }
   customProgramCacheKey() { return super.customProgramCacheKey() + '|' + this.sleutel; }
 }
-export { uniform, Env, voer, kop, reken };
+export { uniform, voer };

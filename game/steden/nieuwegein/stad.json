@@ -6,7 +6,7 @@
   "bron": "nl",
   "rijdt": "rechts",
   "dichtheid": 2800,
-  "lagen": ["borden", "drukte", "kleurkaarten"],
+  "lagen": ["borden", "drukte", "kleurkaarten", "spelfotos"],
   "inwoner": "Geiner",
   "schepenNamen": ["NIEUWE ZORG", "GEERTRUIDA", "ZONDER HAAST", "VREESWIJK I", "DE JONGE JUTPHAAS", "NOG EVEN DOOR", "HOOP OP KOFFIE", "MERWESTEIN"],
   "taal": "nl",

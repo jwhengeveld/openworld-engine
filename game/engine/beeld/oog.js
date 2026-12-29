@@ -4,7 +4,7 @@ import * as T from 'three'; import * as S from 'three/tsl'; import { G } from '.
 const mk = () => new T.RenderTarget(1, 1, { type: T.HalfFloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: false, generateMipmaps: false });
 let voor, na, quad, E, t0 = 0, nr = 0; const tK = { value: null }, tV = { value: null, stil: true }, m = { value: new T.Vector4(1, 1, 0, 1) }, g = { value: new T.Vector4(0, 0, 0, 0) };
 /** grenswaarden: gewenste helderheid (stops), hoe sterk het oog meegaat, en hoeveel stops omlaag en omhoog, overdag en 's nachts */
-export const OOG = { dag: [-2.5, .45, -.35, .5], nacht: [-4.3, .35, -.5, .35] }; /* gemeten: plein overdag -2,6, hal van Cityplaza -2,0, plein om 21 uur -4,1, onverlichte weg -5,0 */
+const OOG = { dag: [-2.5, .45, -.35, .5], nacht: [-4.3, .35, -.5, .35] }; /* gemeten: plein overdag -2,6, hal van Cityplaza -2,0, plein om 21 uur -4,1, onverlichte weg -5,0 */
 /** knoop met de belichtingsfactor voor het eindbeeld */
 export function buildOog(beeld) {
   voor = mk(); na = mk(); tK.value = beeld; tV.value = voor.texture; E = S.texture(voor.texture); const M = new T.NodeMaterial(); M.lights = false; M.fog = false; M.depthTest = M.depthWrite = false;
@@ -16,4 +16,4 @@ export function updateOog(r) {
   if (!quad) return; const t = performance.now(), dt = Math.min(.25, (t - t0) / 1000), n = G.night; t0 = t; nr = (nr + 1) % 512; m.value.set(G.oogNu || nr === 1 ? 1 : 1 - Math.exp(-dt * 2.2), r.toneMappingExposure, nr * 1.37, G.oog === 0 ? 0 : G.w3); G.oogNu = 0; g.value.fromArray(OOG.dag.map((a, i) => a + (OOG.nacht[i] - a) * n));
   const o = r.getRenderTarget(); r.setRenderTarget(na); quad.render(r); r.setRenderTarget(o); const w = voor; voor = na; na = w; tV.value = E.value = voor.texture;
 }
-/** voor tests: [belichting in stops, gemeten helderheid in stops] */ export const leesOog = async r => { const a = await r.readRenderTargetPixelsAsync(voor, 0, 0, 1, 1); return [a[0], a[1]].map(x => +T.DataUtils.fromHalfFloat(x).toFixed(2)); };
+/** voor tests: [belichting in stops, gemeten helderheid in stops] */ 

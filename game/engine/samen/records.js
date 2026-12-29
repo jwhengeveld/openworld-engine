@@ -2,9 +2,8 @@
 import { STAD } from '../kern/stad.js'; import { ghostGet, ghostPut } from '../kern/cache.js';
 import { S, save } from '../kern/voortgang.js';
 
-export const DRIFT_TARGETS = (STAD.drift || []).map(([naam, pts]) => ({ naam, pts }));
 
-export function syncOnlineScore(board, score, meta = {}) {
+function syncOnlineScore(board, score, meta = {}) {
   const cfg = typeof window !== 'undefined' ? window.NG_SUPABASE : null;
   if (!cfg?.url || !cfg?.key) return;
   try {
@@ -24,6 +23,7 @@ export function syncOnlineScore(board, score, meta = {}) {
   }
 }
 
+/** bewaart de driftscore als die een nieuw record is en geeft dat terug */
 export function saveDriftRecord(pts, street = STAD.naam) {
   const p = Math.round(pts);
   if (p > (S.bestDrift || 0)) {
@@ -36,6 +36,7 @@ export function saveDriftRecord(pts, street = STAD.naam) {
   return false;
 }
 
+/** bewaart de sprongafstand als die een nieuw record is en geeft dat terug */
 export function saveJumpRecord(dist) {
   const d = Math.round(dist * 10) / 10;
   if (d > (S.bestJump || 0)) {
@@ -47,6 +48,7 @@ export function saveJumpRecord(dist) {
   return false;
 }
 
+/** bewaart tijd en gereden punten van een race als spookrit */
 export function saveRaceGhost(raceId, time, samples) {
   if (!raceId || !samples?.length) return Promise.resolve(false);
   S.ghosts = [...new Set([...(S.ghosts || []), raceId])];
@@ -55,6 +57,7 @@ export function saveRaceGhost(raceId, time, samples) {
   return ghostPut(raceId, { time, samples, t: Date.now() });
 }
 
+/** haalt de bewaarde spookrit van een race op */
 export function loadRaceGhost(raceId) {
   return ghostGet(raceId);
 }

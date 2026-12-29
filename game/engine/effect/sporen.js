@@ -10,6 +10,7 @@ const last = new Map();
 const MAX_STAP = 2.4;
 const VERVAL = 60; // seconden tot een spoor helemaal vervaagt
 
+/** maakt de lege ringbuffer en het model voor bandensporen in de scène */
 export function buildSporen(scene) {
   NS = G.mobile ? 500 : G.qn === 'laag' ? 1000 : 2400;
   head = 0;
@@ -166,10 +167,12 @@ export function spoorWiel(key, x, y, z, sterkte = .6, soort = 'asfalt') {
   last.set(key, { x, y, z, a, r, g, b, t: nu, l, nx, nz });
 }
 
+/** vergeet het laatste punt van een wiel, zodat zijn spoor daar stopt */
 export function wisWiel(key) {
   last.delete(key);
 }
 
+/** zet tijd en licht van de sporen en stuurt alleen gewijzigde stukken door */
 export function updateSporen(t = G.time) {
   if (uT) uT.value = t;
   if (uL) uL.value = Math.min(1.1, .12 + (U.uAmb.value.r + U.uAmb.value.g + U.uAmb.value.b) * .3 + (U.uSunCol.value.r + U.uSunCol.value.g) * .12);

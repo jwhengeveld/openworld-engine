@@ -10,7 +10,8 @@ const TE_KLEIN = 'Samen op één scherm kan op een tablet, computer of tv. Op ee
 export default {
   kanNiet: () => telefoon() ? TE_KLEIN : '',
   reizen: 'Bij tikkertje rijd je er zelf heen.', // op de kaart niet meteen ergens heen
-  regels: { autoVast: true },
+  regels: { autoVast: true, hud: 'race' },
+  tekening: 'M3 5h18v14H3zM12 5v14M7 12h1M16 12h1',
   id: 'split', css: true, naam: 'Samen op één scherm', desc: telefoon() ? TE_KLEIN : 'Tikkertje met auto’s voor twee, drie of vier spelers, op één toetsenbord of met controllers. Tik een ander en die is hem. Wie het kortst hem was, wint.',
   bouw: buildSplitScreen,
   instellingen: [

@@ -17,7 +17,8 @@ export default {
   ],
   record: w => { const r = record(w.baan, w.klas); return r?.race ? `Jouw beste tijd: ${klok(r.race, true)}` : 'Hier heb je nog geen tijd staan'; },
   reizen: 'Op de kartbaan rijd je er zelf heen.', // op de kaart niet meteen ergens heen
-  regels: { autoVast: true },
+  regels: { autoVast: true, hud: 'race' },
+  tekening: 'M3 15h2l2-4h7l2 4h5v3h-2M8 18h7M7 16a2 2 0 1 0 .1 0M17 16a2 2 0 1 0 .1 0M11 11V7h3',
   id: 'kart', heeft: 'kartbanen', geenBranden: true, naam: 'Karten', desc: `${telwoord(STAD.kartbanen?.length).replace(/^./, c => c.toUpperCase())} ${STAD.kartbanen?.length === 1 ? 'baan' : 'banen'} vol bochten om doorheen te driften, met voorwerpen om naar elkaar te gooien. Voor een tot vier spelers.`,
   bouw: buildKart, css: true, keuzes: kartKeuzes,
   /** opt van het startscherm begint meteen; zonder baan (vanuit Samen op één scherm, met alleen spelers) eerst kiezen */

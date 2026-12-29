@@ -2,6 +2,7 @@
 // Overgenomen en aangepast uit Ratikka van Emilia (github.com/emiliarepo/ratikka: audio/index.ts en audio/voices.ts).
 const eenheid = x => Math.max(0, Math.min(1, x)), stijg = (x, a, b) => { const u = eenheid((x - a) / (b - a)); return u * u * (3 - 2 * u); };
 let c, K = null, vorig = null, voeg = 17, as = 0, belT = -9;
+/** bouwt alle tramgeluiden met WebAudio en sluit ze op uitgang uit aan */
 export function maakRail(ac, uit) { c = ac; const L = Math.ceil(c.sampleRate * 4.7), ruis = c.createBuffer(1, L, c.sampleRate), d = ruis.getChannelData(0); for (let i = 0; i < L; i++) d[i] = Math.random() * 2 - 1;
   const doel = new WeakMap(), glij = (p, v, tau = .045) => { if (doel.get(p) === v) return; doel.set(p, v); p.setTargetAtTime(v, c.currentTime, tau); };
   const bus = (naar, pan = 0) => { const g = c.createGain(), f = c.createBiquadFilter(), p = c.createStereoPanner(); f.frequency.value = 9000; f.Q.value = -.5; p.pan.value = pan; g.connect(f).connect(p).connect(naar); return { in: g, af: f.frequency, pan: p.pan }; };

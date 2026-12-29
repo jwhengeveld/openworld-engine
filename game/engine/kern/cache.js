@@ -6,6 +6,7 @@ const DB_VER = 3;
 let engineVer = '2.2.0';
 let dbP = null;
 
+/** stelt de versie in waaronder de enginebestanden in de cache staan */
 export const setEngineCacheVersion = v => { if (v) engineVer = String(v); };
 
 function openDb() {
@@ -70,6 +71,7 @@ export async function haalNet(url, opties = {}, tel, stil = 20000) {
   } finally { clearTimeout(klok); }
 }
 
+/** haalt een bestand uit de offline cache, of null als het er niet is */
 export async function cacheGet(key) {
   if (overslaan(key)) return null;
   const db = await openDb();
@@ -107,6 +109,7 @@ export async function cacheDel(key) {
   });
 }
 
+/** bewaart een kopie van een bestand in de offline cache */
 export function cachePut(key, data) {
   if (overslaan(key)) return;
   // meteen kopiëren: daarna mag wie het ophaalde er zelf in werken
@@ -161,6 +164,7 @@ export const cacheClearEngine = () => clearByPrefix('bin', 'engine');
 // ---- Los geïnstalleerde/geüpdatete stadspakketten (Browser & Android)
 const packKey = (id, path) => `${id}:${path.replace(/^\/+/, '')}`;
 
+/** bewaart een bestand van een stadspakket offline, geeft true als dat lukt */
 export async function cityPackPut(id, path, data) {
   const db = await openDb();
   if (!db) return false;
@@ -202,6 +206,7 @@ export async function cityPackWissel(van, id) {
   });
 }
 
+/** haalt een bestand uit een opgeslagen stadspakket, of null */
 export async function cityPackGet(id, path) {
   const db = await openDb();
   if (!db) return null;
@@ -217,6 +222,7 @@ export async function cityPackGet(id, path) {
   });
 }
 
+/** bewaart de beschrijving van een stadspakket */
 export async function cityPackMetaPut(id, meta) {
   const db = await openDb();
   if (!db) return false;
@@ -232,6 +238,7 @@ export async function cityPackMetaPut(id, meta) {
   });
 }
 
+/** geeft de lijst met opgeslagen stadspakketten */
 export async function cityPackList() {
   const db = await openDb();
   if (!db) return [];
@@ -247,6 +254,7 @@ export async function cityPackList() {
   });
 }
 
+/** verwijdert een stadspakket met al zijn bestanden en cache */
 export async function cityPackDelete(id) {
   const db = await openDb();
   if (!db) return false;
@@ -267,6 +275,7 @@ export async function cityPackDelete(id) {
 // ---- Race ghosts
 /** circuits heten in elke stad ongeveer hetzelfde ('centrum'): alleen Nieuwegein houdt de kale naam, daar staan al schimmen onder */
 const ghostSleutel = id => { const s = globalThis.STAD?.id; return !s || s === 'nieuwegein' ? id : `${s}:${id}`; };
+/** haalt de opgeslagen spookrit met deze id op, of null */
 export async function ghostGet(id) {
   const db = await openDb();
   if (!db) return null;
@@ -282,6 +291,7 @@ export async function ghostGet(id) {
   });
 }
 
+/** bewaart een spookrit met tijd en meetpunten */
 export function ghostPut(id, data) {
   return openDb().then(db => {
     if (!db) return false;
@@ -298,22 +308,10 @@ export function ghostPut(id, data) {
   });
 }
 
-export async function ghostList() {
-  const db = await openDb();
-  if (!db) return [];
-  return new Promise(res => {
-    try {
-      const tx = db.transaction('ghosts', 'readonly');
-      const req = tx.objectStore('ghosts').getAll();
-      req.onsuccess = () => res((req.result || []).map(r => ({ id: r.id, time: r.time, t: r.t })));
-      req.onerror = () => res([]);
-    } catch {
-      res([]);
-    }
-  });
-}
+
 
 // ---- Los geïnstalleerde spelmodus-pakketten (Browser & Android)
+/** bewaart de gegevens van een geïnstalleerd spelmoduspakket */
 export async function modePackPut(meta) {
   const db = await openDb();
   if (!db || !meta?.id) return false;
@@ -329,21 +327,9 @@ export async function modePackPut(meta) {
   });
 }
 
-export async function modePackGet(id) {
-  const db = await openDb();
-  if (!db) return null;
-  return new Promise(res => {
-    try {
-      const tx = db.transaction('modepacks', 'readonly');
-      const req = tx.objectStore('modepacks').get(id);
-      req.onsuccess = () => res(req.result || null);
-      req.onerror = () => res(null);
-    } catch {
-      res(null);
-    }
-  });
-}
 
+
+/** geeft de lijst met geïnstalleerde spelmoduspakketten */
 export async function modePackList() {
   const db = await openDb();
   if (!db) return [];
@@ -359,6 +345,7 @@ export async function modePackList() {
   });
 }
 
+/** verwijdert een geïnstalleerd spelmoduspakket */
 export async function modePackDelete(id) {
   const db = await openDb();
   if (!db) return false;
@@ -374,6 +361,7 @@ export async function modePackDelete(id) {
   });
 }
 
+/** wist de bestandscache en de spookritten */
 export async function cacheClear() {
   const db = await openDb();
   if (!db) return false;

@@ -1,0 +1,49 @@
+// Alle spellen, met de losse spelpakketten die de speler erbij heeft gezet. Een nieuw spel meld je hier aan.
+import { STAD, STAD_ID } from '../engine/kern/stad.js';
+import { alleExtraModi } from '../engine/kern/modi.js';
+import vrij from './vrij/spel.js';
+import race from './race/spel.js';
+import kart from './kart/spel.js';
+import split from './split/spel.js';
+import ov from './ov/spel.js';
+import politie from './politie/spel.js';
+import brandweer from './brandweer/spel.js';
+import buiten from './buiten/spel.js';
+import ambulance from './ambulance/spel.js';
+import vliegen from './vliegen/spel.js';
+import drone from './drone/spel.js';
+import sloop from './sloop/spel.js';
+import zombie from './zombie/spel.js';
+import gta from './gta/spel.js';
+import vleugelpak from './vleugelpak/spel.js';
+import rijles from './rijles/spel.js';
+import voorbeeld from './voorbeeld/spel.js';
+
+/** het voorbeeldspel voor wie zelf een spel maakt: alleen in de kale proefstad, of met ?voorbeeld in het adres */
+const VOORBEELD = STAD_ID === 'kaal' || new URLSearchParams(location.search).has('voorbeeld');
+/** alle spellen, in de volgorde van het menu. Een nieuw spel: een map met spel.js erbij en hier één regel */
+export const SPELLEN = [vrij, buiten, race, kart, split, ov, rijles, politie, brandweer, ambulance, vliegen, drone, vleugelpak, sloop, zombie, gta, ...(VOORBEELD ? [voorbeeld] : [])], SPEL = Object.fromEntries(SPELLEN.map(s => [s.id, s]));
+/** heeft: zonder dit lijstje in stad.json kan een stad het spel niet aan en blijft het uit het menu; geheim: staat niet in het menu */
+const ALLE = SPELLEN.filter(s => !s.geheim);
+export const GAME_MODES = [];
+
+function basisModi() {
+  return ALLE.filter(m => !m.heeft || (Array.isArray(STAD[m.heeft]) ? STAD[m.heeft].length : STAD[m.heeft]));
+}
+
+export function herbouwModiLijst() {
+  const lijst = [...basisModi()];
+  const ids = new Set(lijst.map(m => m.id));
+  for (const m of alleExtraModi()) {
+    if (ids.has(m.id)) {
+      const i = lijst.findIndex(q => q.id === m.id);
+      if (i >= 0) lijst[i] = m;
+    } else {
+      lijst.push(m);
+      ids.add(m.id);
+    }
+  }
+  GAME_MODES.length = 0;
+  GAME_MODES.push(...lijst);
+}
+herbouwModiLijst();

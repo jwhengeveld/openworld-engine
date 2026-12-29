@@ -2,6 +2,7 @@
 import { puntLamp } from '../beeld/licht.js';
 import * as T from 'three';
 import { G, ground, clamp } from '../kern/core.js';
+import { haak, roep } from '../kern/haken.js';
 import { propMat } from '../bouw/geo.js';
 import { poles } from '../wereld/props.js';
 import { sparks, glassBurst, puff } from './fx.js';
@@ -14,8 +15,9 @@ const MAX_BROKEN = 36, GRAV = -14.5;
 const active = [];
 let scene = null, flashLight = null, flashT = 0;
 
+/** zet het slopen klaar, met splinters en stof bij omvallende bomen en een flitslamp */
 export function buildSloop(sc) {
-  G.boomOm = (t, sp) => { sloopStats.totaal++; const d = Math.hypot(t.x - G.pl.x, t.z - G.pl.z); if (d < 90) sfx.boomKraak?.(d); const y = ground(t.x, t.z).h; for (let i = 0; i < 26; i++) puff(4, t.x + (Math.random() - .5) * 3, y + t.h * (.35 + Math.random() * .5), t.z + (Math.random() - .5) * 3, (Math.random() - .5) * 2, -.5 - Math.random(), (Math.random() - .5) * 2, .07, 3, [.12, .20, .05], .9); fractureBurst(t.x, y + .5, t.z, 0, 0, 'hout', 7); };
+  haak('boomOm', t => { sloopStats.totaal++; const d = Math.hypot(t.x - G.pl.x, t.z - G.pl.z); if (d < 90) sfx.boomKraak?.(d); const y = ground(t.x, t.z).h; for (let i = 0; i < 26; i++) puff(4, t.x + (Math.random() - .5) * 3, y + t.h * (.35 + Math.random() * .5), t.z + (Math.random() - .5) * 3, (Math.random() - .5) * 2, -.5 - Math.random(), (Math.random() - .5) * 2, .07, 3, [.12, .20, .05], .9); fractureBurst(t.x, y + .5, t.z, 0, 0, 'hout', 7); });
   G.boomPlof = b => { const d = Math.hypot(b.x - G.pl.x, b.z - G.pl.z); if (d < 110) { sfx.boomPlof?.(d); G.shake?.(Math.min(.5, b.h * .03) / (1 + d * .05)); } for (let i = 0; i < 22; i++) { const u = b.h * (.2 + Math.random() * .75), x = b.x + b.nx * u + (Math.random() - .5) * 3, z = b.z + b.nz * u + (Math.random() - .5) * 3; puff(i % 3 ? 4 : 1, x, b.y + .3 + Math.random(), z, (Math.random() - .5) * 3, 1 + Math.random() * 1.6, (Math.random() - .5) * 3, i % 3 ? .07 : .7, i % 3 ? 2.6 : 1.4, i % 3 ? [.12, .20, .05] : [.30, .26, .20], i % 3 ? .9 : .35); } };
   scene = sc;
   flashLight = puntLamp(0xffb866, 14, 1.8);
@@ -205,12 +207,13 @@ export function slaOm(o, vx, vz, carX = o.x, carZ = o.z, doorSpeler = true) {
   if (Math.hypot(o.x - G.pl.x, o.z - G.pl.z) < 90) {
     sfx.sloop?.(b.soort, vol);
   }
-  if (doorSpeler) G.onSloop?.(o, sp);
+  if (doorSpeler) roep('gesloopt', o, sp);
   return true;
 }
 
 const Q_ = new T.Quaternion(), QY_ = new T.Quaternion(), UP_ = new T.Vector3(0, 1, 0);
 
+/** laat omgereden straatmeubels vallen, stuiteren en na een tijd verdwijnen, en dooft de flits */
 export function updateSloop(dt) {
   if (!scene) return;
   if (flashT > 0) {
@@ -279,9 +282,7 @@ export function updateSloop(dt) {
 
 }
 
-export function resetSloop() {
-  for (const it of active) ruimOp(it);
-  active.length = 0;
-}
 
+
+/** geeft de lijst met omgevallen voorwerpen die nu actief zijn */
 export const sloopActief = () => active;

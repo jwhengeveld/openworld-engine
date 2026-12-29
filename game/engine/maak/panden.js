@@ -7,6 +7,7 @@ function stijl(jaar, m2, h, soort, nr) {
   if (h > 11.5) return y < 1925 ? 0 : y < 1998 ? 4 : 5; if (m2 > 700 && h < 9) return nr % 3 ? 8 : 7; if (m2 > 420) return y < 1925 ? 0 : 6; return y < 1946 ? 0 : y < 1990 ? 1 : y < 2008 ? 2 : 3;
 }
 /** zo veel van de omhullende rechthoek moet de plattegrond vullen voor een schuin dak */ export const VULLING = .55;
+/** pakt een rood-groen-blauwkleur in tot één getal van 16 bits */
 export const rgb565 = c => (c[0] >> 3) << 11 | (c[1] >> 2) << 5 | c[2] >> 3;
 /** Dakvormen als hellende vlakken over de kleinste omhullende rechthoek (L lang, B breed): [per meter langs, per meter dwars, begin], 0 = goot en 1 = nok. Het laagste vlak geldt.
     Het gedachtegoed, een doorsnede over de rechthoek waar elke plattegrond in past, komt van StrandedKitty/streets-gl (MIT). */

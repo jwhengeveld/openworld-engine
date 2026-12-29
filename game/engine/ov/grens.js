@@ -4,14 +4,14 @@
 import { STAD, STAD_ID } from '../kern/stad.js';
 const SLEUTEL = 'ov-overtocht', haal = async p => { try { const r = await fetch(p, { signal: AbortSignal.timeout?.(20000) }); return r.ok ? await r.json() : null; } catch { return null; } };
 const eenmaal = new Map(), json = p => { let q = eenmaal.get(p); if (!q) eenmaal.set(p, q = haal(p).then(j => { if (!j) eenmaal.delete(p); return j; })); return q; };
-export const naarRd = (x, z, rd = STAD.rd) => [rd[0] + x, rd[1] - z], naarWereld = (p, rd = STAD.rd) => [p[0] - rd[0], rd[1] - p[1]];
+const naarRd = (x, z, rd = STAD.rd) => [rd[0] + x, rd[1] - z], naarWereld = (p, rd = STAD.rd) => [p[0] - rd[0], rd[1] - p[1]];
 
 /** de sporen van een stad uit world.json, in dezelfde volgorde en met dezelfde afstanden als tram.js ze maakt: { nr, i (spoornummer), p: [{ x, z, s }], L } */
 export function sporen(W) { const uit = []; (W?.lijnen || []).filter(l => l.r?.length > 1 && l.p?.[0]?.length && l.p[1]?.length).slice(0, 2).forEach((l, i) => l.r.slice(0, 2).forEach((r, d) => { const p = []; let L = 0; for (let j = 0; j < r.length; j += 3) { const x = r[j], z = -r[j + 1], o = p[p.length - 1]; if (o) { const m = Math.hypot(x - o.x, z - o.z); if (m < .05) continue; L += m; } p.push({ x, z, s: L }); } uit.push({ nr: String(l.n), i: i * 2 + d, p, L }); })); return uit; }
 /** het punt op de lijnen dat het dichtst bij (x, z) ligt en dezelfde kant op gaat (hx, hz); null als er niets binnen `max` meter is */
 export function dichtstbij(lijnen, x, z, hx, hz, max = 600) { let b = null; for (const t of lijnen) for (let i = 1; i < t.p.length; i++) { const a = t.p[i - 1], c = t.p[i], vx = c.x - a.x, vz = c.z - a.z, l = vx * vx + vz * vz; if (!l || (vx * hx + vz * hz) < .5 * Math.sqrt(l)) continue; const u = Math.max(0, Math.min(1, ((x - a.x) * vx + (z - a.z) * vz) / l)), d = Math.hypot(a.x + vx * u - x, a.z + vz * u - z); if (d < max && (!b || d < b.d)) b = { d, t, s: a.s + (c.s - a.s) * u, x: a.x + vx * u, z: a.z + vz * u }; } return b; }
 /** de buslijnen uit ov.json als lijnen met punten (alleen die met dit nummer) */
-export function busvormen(O, nr) { if (!O) return []; return O.patronen.filter(p => String(O.lijnen[p[0]]?.[1]) === nr).map(p => { const s = p[3], pts = []; let x = 0, y = 0, d = 0; for (let i = 0; i < s.length; i += 3) { x += s[i]; y += s[i + 1]; d += s[i + 2]; pts.push({ x: x / 10, z: -y / 10, s: d }); } return { nr, p: pts, L: d }; }); }
+function busvormen(O, nr) { if (!O) return []; return O.patronen.filter(p => String(O.lijnen[p[0]]?.[1]) === nr).map(p => { const s = p[3], pts = []; let x = 0, y = 0, d = 0; for (let i = 0; i < s.length; i += 3) { x += s[i]; y += s[i + 1]; d += s[i + 2]; pts.push({ x: x / 10, z: -y / 10, s: d }); } return { nr, p: pts, L: d }; }); }
 
 /** ligt er voorbij deze plek een andere stad waar de lijn verder gaat? soort: 'tram' (of 'trein') of 'bus'; (hx, hz) is de rijrichting.
  *  Geeft { id, naam, lijn, soort, rd, hx, hz } of null. `lijst` is er voor proeven: [{ id, stad, basis }] in plaats van steden.json */
@@ -29,4 +29,5 @@ export async function overkant({ soort, lijn, x, z, hx, hz }, lijst) {
 export function steekOver(doel, extra = {}) { try { sessionStorage.setItem(SLEUTEL, JSON.stringify({ ...doel, ...extra, van: STAD_ID, om: Date.now() })); } catch { return false; } const u = new URL(location.href); u.searchParams.set('stad', doel.id); u.searchParams.delete('stadUrl'); location.assign(u); return true; }
 /** komen we net uit een andere stad? Kijken zonder weg te halen; `klaar()` haalt het weg. x en z zijn de plek in deze stad */
 export function aankomst() { let o = null; try { o = JSON.parse(sessionStorage.getItem(SLEUTEL)); } catch {} if (!o || o.id !== STAD_ID || Date.now() - o.om > 6e5 || !STAD.rd) return null; const [x, z] = naarWereld(o.rd); return { ...o, x, z }; }
+/** wist de bewaarde overtocht na aankomst in de nieuwe stad */
 export const aangekomen = () => { try { sessionStorage.removeItem(SLEUTEL); } catch {} };

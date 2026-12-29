@@ -9,6 +9,7 @@ const lang = p => { let l = 0; for (let i = 0; i + 3 < p.length; i += 2) l += Ma
 function langste(p, f) { let b = [], q = []; for (let i = 0; i < p.length; i += 2) { if (f(p[i], p[i + 1])) q.push(p[i], p[i + 1]); else q = []; if (q.length > b.length) b = q; } return b.length > 3 ? b : null; }
 const zOp = (K, x, y, brug) => { if (brug && K.dek) { const d = K.dek.op(x, y); if (d === d) return d; } return K.land.op(x, y); };
 
+/** zet de wegen uit de kaartgegevens om naar het wegennet met knopen en namen */
 export function wegen(K, W) {
   const { V } = K, in_ = m => (x, y) => x > V.x + m && x < V.x + V.w - m && -y > V.z + m && -y < V.z + V.h - m, tel = new Map(), L = []; K.names = ['']; K.edges = []; const NM = new Map([['', 0]]), KN = new Map(), knoop = (x, y) => { const k = Math.round(x * 2) + ',' + Math.round(y * 2); let i = KN.get(k); if (i === undefined) KN.set(k, i = KN.size); return i; };
   for (const w of W) { const t = w.tags; if (w.type !== 'way' || !w.p || !(t.highway in SOORT) || t.area === 'yes' || t.indoor || /^(yes|building_passage|covered)$/.test(t.tunnel || '') || +t.layer < 0) continue; const k = SOORT[t.highway]; if (k <= 6 && /^(no|private)$/.test(t.access || t.motor_vehicle || '') && k !== 6) continue; L.push([w, k]); for (const n of w.nodes || []) tel.set(n, (tel.get(n) || 0) + 1); }

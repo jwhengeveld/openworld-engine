@@ -1,12 +1,12 @@
 // Ontploffingen en rondvliegende stukken: flits, vuurbal, schokgolf, rook, brandplek, brokstukken en een knal die op afstand later en doffer aankomt.
 // Opbouw in lagen naar "Leonida" (MIT, (c) 2026 BridgeMind): damage/index.ts, particles/effects.ts en audio/recipes/explosions.ts; hier opnieuw geschreven voor losse vaste rijen.
 import * as T from 'three';
-import { G, U, ground, clamp, Veel, patch } from '../kern/core.js';
+import { G, ground, clamp, Veel, patch } from '../kern/core.js';
 import { puntLamp } from '../beeld/licht.js';
 import { puff } from './fx.js';
 import { sfx } from '../geluid/audio.js';
 
-const PI = Math.PI, R = (a = 1, b = 0) => b + Math.random() * (a - b), M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), E = new T.Euler(), O = new T.Color();
+const PI = Math.PI, R = (a = 1, b = 0) => b + Math.random() * (a - b), M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), E = new T.Euler();
 
 // ---------- losse stukken: alles in één keer getekend, met zwaartekracht en stuiteren
 class Stukken {
@@ -35,6 +35,7 @@ export const SOORT = { glass: [[.55, .75, .80], .09, 1], metal: [[.20, .21, .23]
 export function scherven(x, y, z, n, { kleur = SOORT.metal[0], maat = .15, plat = .6, v = 4, op = 3.5, vx = 0, vz = 0, duur = 8, brand = 0 } = {}) {
   if (!scherf) return; for (let i = 0; i < n; i++) { const a = R(6.283), s = v * R(1.4, .4), m = maat * R(1.5, .55), t = R(1.15, .8); scherf.erbij(x + R(.3, -.3), y + R(.35, -.05), z + R(.3, -.3), vx + Math.cos(a) * s, op * R(1.5, .5), vz + Math.sin(a) * s, m * R(1.6, .8), m * plat * R(1, .4), m, [kleur[0] * t, kleur[1] * t, kleur[2] * t], duur * R(1.3, .8), i < brand ? R(1.6, .8) : 0); }
 }
+/** laat een los wiel wegvliegen vanaf x, y, z met snelheid vx, vy, vz */
 export const losWiel = (x, y, z, vx, vy, vz) => wiel?.erbij(x, y, z, vx, vy, vz, 1, 1, 1, [1, 1, 1], 14, 1.5);
 
 // ---------- plekken op de grond: brandplekken die blijven en schokgolven die uitlopen
@@ -53,17 +54,19 @@ function stapVlekken(dt) {
   for (let i = 0; i < NV; i++) { const q = vl[i]; if (q.a && q.u > 0) { q.u = Math.max(0, q.u - dt / 5); vVuil = true; } }
   if (!vVuil) return; vVuil = false; let n = 0; vl.forEach((q, i) => { if (!q.a) return; const o = n++ * 4; vA.array.set([q.x, q.y, q.z, q.s], o); vB.array.set([i < NV ? 0 : 1, q.a, q.r, q.u], o); }); vlek.geometry.instanceCount = n; vlek.visible = n > 0; vA.needsUpdate = vB.needsUpdate = true;
 }
-export function brandplek(x, z, y, s) { if (!vlek) return; const q = vl[vi = (vi + 1) % NV]; Object.assign(q, { x, y: y + .025, z, s, a: .86, r: R(6), u: 1 }); vVuil = true; }
+function brandplek(x, z, y, s) { if (!vlek) return; const q = vl[vi = (vi + 1) % NV]; Object.assign(q, { x, y: y + .025, z, s, a: .86, r: R(6), u: 1 }); vVuil = true; }
 function schokgolf(x, z, y, s) { const q = vl[NV + (gi = (gi + 1) % NG)]; Object.assign(q, { x, y: y + .06, z, r0: s, s: .1, a: .9, u: 1, r: R(6), t: 0 }); vVuil = true; }
 
 // ---------- geluid van een plek in de stad
 /** afstand, links/rechts en vertraging van een plek ten opzichte van de speler */
 export function hoor(x, z) { const p = G.pl, m = G.R.cam.matrixWorld.elements, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), k = Math.hypot(m[0], m[2]) || 1; return { d, pan: d < 2 ? 0 : clamp((dx * m[0] + dz * m[2]) / (d * k), -1, 1) * Math.min(.75, d / 25), dl: Math.min(d, 700) / 343 }; }
 
+/** maakt de brokstukken, losse wielen, brandplekken en flitslamp voor ontploffingen */
 export function buildKnal(scene) {
   const m = patch(new T.MeshStandardMaterial({ roughness: .5, metalness: .15 }), { key: 'scherf', cut: false });
   scherf = new Stukken(scherfGeo(), m, 260, .3); const w = new T.CylinderGeometry(.32, .32, .2, 18); w.deleteAttribute('uv'); wiel = new Stukken(w, patch(new T.MeshStandardMaterial({ color: 0x0b0b0c, roughness: .8 }), { key: 'loswiel', cut: false }), 12, .32); scene.add(scherf.v, wiel.v); maakVlek(scene); lamp = puntLamp(0xffb070, 40, 1.5); scene.add(lamp);
 }
+/** beweegt per beeld de brokstukken en brandplekken en dooft de flits */
 export function stapKnal(dt) { if (!scherf) return; scherf.stap(dt); wiel.stap(dt); stapVlekken(dt); if (lampT > 0) { lampT -= dt; const u = Math.max(0, lampT / lampD); lamp.intensity = lampK * u * u * (.8 + .2 * Math.random()); } else if (lamp.intensity) lamp.intensity = 0; }
 
 /** beeld en geluid van een ontploffing; schade aan mensen en auto's regelt combat.js */

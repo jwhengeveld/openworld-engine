@@ -7,10 +7,11 @@ const SLOT = 'opencity-poort', OUD = sleutel('poort') /* het slot hoort bij de s
 let open = false, som = null, fout = 0, dlg = null, klaar = null, wachtTot = 0; /* ook in het geheugen: met geblokkeerde opslag geldt de wachttijd dan toch */
 const $ = i => document.getElementById(i), tot = () => { let s = 0; try { s = Math.max(+localStorage.getItem(SLOT) || 0, +localStorage.getItem(OUD) || 0); } catch {} return Math.max(s, wachtTot); };
 const opSlot = () => { wachtTot = Date.now() + WACHT; try { localStorage.setItem(SLOT, String(wachtTot)); } catch {} };
+/** geeft aan of de leeftijdspoort nu openstaat */
 export const poortOpen = () => open;
 
 /** hele jaren op vandaag, of null als de datum niet bestaat */
-export function leeftijd(d, m, j, nu = new Date()) {
+function leeftijd(d, m, j, nu = new Date()) {
   const g = new Date(j, m - 1, d); if (!(j > 1900) || g.getFullYear() !== j || g.getMonth() !== m - 1 || g.getDate() !== d || g > nu) return null;
   return nu.getFullYear() - j - (nu.getMonth() < m - 1 || (nu.getMonth() === m - 1 && nu.getDate() < d) ? 1 : 0);
 }

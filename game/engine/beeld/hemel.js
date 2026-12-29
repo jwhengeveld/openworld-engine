@@ -3,6 +3,7 @@ import { stadsbestand } from '../kern/stad.js'; import * as T from 'three'; impo
 let hoog, rt, quad, vers = 0, L = new T.Vector3(0, 0, 0); const D = new T.Vector3(), Z = { value: new T.Vector4(1, 0, .5, 1) };
 const pixels = async (url, n, k) => { const im = await createImageBitmap(new Blob([await bytes(url)]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none', ...(n < GEB.w / 2 ? { resizeWidth: n, resizeHeight: k, resizeQuality: 'medium' } : {}) }), c = document.createElement('canvas'); c.width = n; c.height = k; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); im.close(); return g.getImageData(0, 0, n, k).data; };
 const plaat = (d, n, k, f, mip) => { const t = new T.DataTexture(d, n, k, f); t.unpackAlignment = 1; t.minFilter = mip ? T.LinearMipmapLinearFilter : T.LinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = mip; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.needsUpdate = true; return t; };
+/** laadt de hemelzicht- en hoogtekaart van de stad en bereidt de verre schaduw voor */
 export async function laadHemel() {
   const st = G.mobile ? 4 : 2, n = GEB.w / st | 0, k = GEB.h / st | 0, [a, b] = await Promise.all([pixels(stadsbestand('hemel.webp'), n, k), pixels(stadsbestand('hoog.webp'), n, k)]), q = new Uint8Array(n * k * 4), h = new Uint8Array(n * k);
   for (let i = 0; i < n * k; i++) { const o = i * 4; q[o] = a[o]; q[o + 1] = a[o + 1]; q[o + 2] = a[o + 2]; q[o + 3] = b[o + 1]; h[i] = b[o]; }
@@ -31,6 +32,7 @@ function ruisplaat(n) {
 }
 /** standen van het wolkendek, elk beeld bijgewerkt door sky.js. wkC: drempel, dicht dek, regenflarden, sluierwolken. wkM: richting en sterkte van de maan */
 export const WK = { wkT: { value: null }, wkD: { value: new T.Vector2(.13, .57) }, wkC: { value: new T.Vector4(.65, 0, 0, .3) }, wkL: { value: new T.Color(1, 1, 1) }, wkS: { value: new T.Color(.4, .45, .55) }, wkR: { value: new T.Color() }, wkG: { value: new T.Color() }, wkP: { value: new T.Color() }, wkH: { value: new T.Color() }, wkZ: { value: new T.Color() }, wkB: { value: new T.Vector3(0, 1, 0) }, wkM: { value: new T.Vector4(0, 1, 0, 0) }, wkK: { value: .5 } };
+/** maakt eenmalig de ruistextuur voor de wolken, kleiner op mobiel */
 export const maakWolken = () => { WK.wkT.value ||= ruisplaat(G.mobile ? 256 : 512); };
 /** dichtheid van het dek op plek u; l = het mipniveau */
 export const WOLK_F = /* glsl */`uniform sampler2D wkT; uniform vec2 wkD; uniform vec4 wkC;

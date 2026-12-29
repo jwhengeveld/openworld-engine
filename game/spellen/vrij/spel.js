@@ -30,6 +30,7 @@ const hex = c => c ? '#' + c.map(v => Math.round(Math.pow(v, 1 / 2.2) * 255).toS
 function eigenAuto() { const q = nearest(pl.x, pl.z, CARS, 60), x = q?.x ?? pl.x, z = q?.z ?? pl.z, b = gekozen('lak'), c = makeCar({ type: 'mini21', col: b.kleur ? [...b.kleur] : [.04, .18, .55], x, z, y: grond(x, z, pl.y + 2).h, h: q?.h ?? pl.h, state: 'park', gestolen: true }); cars.add(c); instappen(c); pl.fp = false; }
 
 export default {
+  tekening: 'M12 4.5a1.6 1.6 0 1 0 .1 0M13 9l-2 5 3 2 1 5M11 14l-3 7M12 9l-4 2v3M13 9l2 3 3 1',
   id: 'vrij', naam: 'Rondlopen', desc: `Loop, fiets of rijd door heel ${STAD.naam}. ${STAD.sterren?.length ? `Zoek de ${telwoord(STAD.sterren.length)} gouden sterren, ontdek` : 'Ontdek'}${STAD.plekken?.length ? ' bekende plekken' : ' de stad'} of help wie een uitroepteken boven zijn hoofd heeft.`,
   css: true, bouw(scene) { buildSterren(scene); bouwOpdrachten(scene); },
   instellingen: [

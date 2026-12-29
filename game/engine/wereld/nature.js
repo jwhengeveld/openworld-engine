@@ -1,22 +1,29 @@
-// Bomen (echte standplaatsen en hoogtes), struiken en grashalmen rond de speler.
-import * as T from 'three'; import { G, U, bin, texture, patch, Veel, lagen, cls, kaartKlas, hash2, Hash, terrain } from '../kern/core.js'; import { vlak16, vlak8 } from './tegel.js'; import { opTegel, afTegel, opGat } from './world.js';
-const SOORT = ['eik', 'linde', 'populier', 'es', 'den', 'struik', 'walnoot', 'cipres'], NSP = 8, VORM = [.39, .34, .21, .41, .32, .55, .35, .15], MAXN = [70, 80, 60, 70, 40, 320, 80, 40]; let near = [], trees, treeN, cells = new Map(), bosM, struikM, haagW; const hagen = new Map(); const CELL = 40, struiken = new Map(); export const treeHash = new Hash(10);
-const WIND = `float ws=uWind*(.6+.4*sin(uTime*.7+WP.x*.05)); vec3 sw=vec3(sin(uTime*1.7+WP.x*.4+WP.y*.6),0.,cos(uTime*1.3+WP.z*.4+WP.y*.5))*ws;`;
-/** een boom buigt als geheel mee met vlagen die over de stad trekken (in meters, aan de top); dichtbij en ver rekenen hetzelfde, dus niets verspringt op de overgang */
-const ZWAAI = (c, h) => `float vl=.55+.45*sin(uTime*.53-dot(${c},vec2(.045,.030))); float fz=h21(${c})*6.2832; vec2 zwaai=vec2(.8,.6)*(uWind*vl*${h}*.0085*(.55+sin(uTime*(1.1+.4*h21(${c}+3.))+fz)));`;
-/** elke boom zijn eigen groen: van koel en donker tot warm en geelgroen */
-const TINT = c => `mix(vec3(.80,.90,.98),vec3(1.20,1.08,.76),smoothstep(.2,.8,vn(${c}*.31+4.7)))*(.82+.36*smoothstep(.2,.8,vn(${c}*.23+19.)))`;
+// Bomen, struiken en hagen: plaatsen, bijwerken rond de speler en omvallen.
+import { roep } from '../kern/haken.js';
+import * as T from 'three';
+import { Hash, kaartKlas, G, bin, texture, Veel, lagen, hash2, U } from '../kern/core.js';
+import { vlak16, vlak8 } from './tegel.js';
+import { opTegel, afTegel, opGat } from './world.js';
+import { vorm, bastM, bladM, platGeo, plat, vlekMat, vlek, haagGeo, SRT } from './groen/bladeren.js';
+import { grass, grasOpnieuw, updateGrass } from './groen/gras.js';
+
+const NSP = 8, VORM = [.39, .34, .21, .41, .32, .55, .35, .15], MAXN = [70, 80, 60, 70, 40, 320, 80, 40];
+let near = [], trees, cells = new Map(), bosM, struikM, haagW;
+const hagen = new Map();
+const CELL = 40, struiken = new Map();
+export const treeHash = new Hash(10);
 const sleutel = (x, z) => Math.floor(x / CELL) * 1000 + Math.floor(z / CELL);
 const rijbaan = (x, z) => { const k = kaartKlas(x, z); return k >= 1 && k <= 4; };
 /** ruimte rond een boom: schuift hem iets van de gevel af en geeft de straal die vrij is van muren (9 = geen muur in de buurt) */
 function ruimte(x, z, r) { let px = 0, pz = 0, d0 = 99; for (let k = 0; k < 12; k++) { const c = Math.cos(k * .5236), s = Math.sin(k * .5236); for (let d = .5; d <= r + 1; d += 1) if (kaartKlas(x + c * d, z + s * d) === 18) { const w = 1 / (d + .3); px -= c * w; pz -= s * w; if (d < d0) d0 = d; break; } } if (d0 > r) return [0, 0, 9]; const l = Math.hypot(px, pz); if (l < .25) return [0, 0, d0 < 1 ? 0 : d0 + .4]; let m = Math.min(1.6, r - d0); if (!rijbaan(x, z)) while (m > 0 && rijbaan(x + px / l * (m + .5), z + pz / l * (m + .5))) m = m > .4 ? m - .35 : 0; /* nooit de weg op */ return [px / l * m, pz / l * m, kaartKlas(x, z) === 18 && kaartKlas(x + px / l * 2, z + pz / l * 2) === 18 ? 0 : d0 + m + .3]; }
 /** bladranden: met TAA een ruisdrempel (wordt vanzelf zacht), anders een vaste grens */
-const zacht = () => G.q.taa ? ' diffuseColor.a=diffuseColor.a>.22+.42*rooster(gl_FragCoord.xy+31.)?1.:0.;' : '';
+export const zacht = () => G.q.taa ? ' diffuseColor.a=diffuseColor.a>.22+.42*rooster(gl_FragCoord.xy+31.)?1.:0.;' : '';
+/** laadt de boomvormen en texturen en plaatst bomen, struiken en hagen */
 export async function buildNature(scene, basis) {
   const [gb, imp, impn, impk, vel, bast] = await Promise.all([bin('treegeo'), texture('tex/imp.webp', { clamp: true, max: G.mobile ? 1024 : 2048, aniso: 1 }), texture('tex/imp_n.webp', { clamp: true, linear: true, max: 1024, aniso: 1 }), texture('tex/imp_kaal.webp', { clamp: true, max: G.mobile ? 1024 : 2048, aniso: 1 }), texture('tex/blad.webp', { clamp: true, max: G.mobile ? 1024 : 2048, aniso: 2 }), lagen('tex/bast.webp', 7)]);
   const hn = new DataView(gb).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(gb, 4, hn))), base = 4 + hn, mats = [0, 1].map(q => ['uNear', 'uNear*.6'].map(r => q ? bladM(vel, r) : bastM(bast, r)));
   // -- standplaatsen
-  const [o0, , N] = basis.deel('boom'), a = new Int16Array(N * 3), b = new Uint8Array(N * 6); vlak8(basis.b, vlak16(basis.b, o0, N, 3, a), N, 6, b); treeN = N; trees = new Float32Array(N * 10); // x,y,z,h,r,soort,draai,kleur
+  const [o0, , N] = basis.deel('boom'), a = new Int16Array(N * 3), b = new Uint8Array(N * 6); vlak8(basis.b, vlak16(basis.b, o0, N, 3, a), N, 6, b); trees = new Float32Array(N * 10); // x,y,z,h,r,soort,draai,kleur
   for (let i = 0; i < N; i++) { const q = i * 6; let x = a[i * 3] / 8, z = -a[i * 3 + 1] / 8, r = b[q + 1] / 30, h = b[q] / 8; const [ux, uz, vrij] = ruimte(x, z, Math.max(r, h * .2)); x += ux; z += uz; if (vrij < 9) { r = Math.min(r, vrij); if (vrij < .5) h = r = .02; } const y = a[i * 3 + 2] / 100, k = b[q + 2], R = hash2(i, 77), as = r / Math.max(h, 1), sp = k == 3 ? (R < .7 && as > .2 ? 4 : 7) : k == 1 || as < .22 || vrij < h * .24 ? 2 : k == 0 ? (R < .32 ? 0 : R < .64 ? 1 : R < .82 ? 3 : 6) : R < .25 ? 6 : R < .65 ? 1 : 3, L = (b[q + 3] + b[q + 4] + b[q + 5]) / 3 + 1, v = .82 + .36 * hash2(i, 5); trees.set([x, y, z, h, vrij < 9 ? Math.min(r, VORM[sp] * h * 1.45) : Math.min(Math.max(r, VORM[sp] * h * .8), VORM[sp] * h * 1.45), sp, hash2(i, 3) * 6.283, v * (.72 + .28 * b[q + 3] / L), v * (.72 + .28 * b[q + 4] / L), v * (.72 + .28 * b[q + 5] / L)], i * 10); const ck = sleutel(x, z), l = cells.get(ck); if (l) l.push(i); else cells.set(ck, [i]); treeHash.add({ x, z, r: Math.min(.45, .1 + h * .014), h, i, kr: trees[i * 10 + 4] /* straal van de kruin, voor wat erdoorheen wil vliegen */ }); }
   // -- dichtbij: volledige geometrie
   for (let s = 0; s < NSP; s++) { const t = H[s], ms = [], cap = MAXN[s];
@@ -32,59 +39,27 @@ export async function buildNature(scene, basis) {
   opTegel.push(t => { if (!t.struik) return; const S = t.struik, n = S.length / 5, A = new Float32Array(n * 4), B = new Float32Array(n * 4), R = t.struikR = new Float32Array(n * 6); for (let i = 0; i < n; i++) { const [x, y, z, h0, k] = S.subarray(i * 5, i * 5 + 5), h = h0 * 1.2 + .25; R.set([x, y, z, h, k, .75 + .5 * k], i * 6); A.set([x, y - .12, z, h], i * 4); B.set([Math.max(.8, h * .75), k * 6.28, 5, .7 + .5 * k], i * 4); const ck = sleutel(x, z), l = struiken.get(ck); if (l) l.push([R, i * 6]); else struiken.set(ck, [[R, i * 6]]); } const w = t.struikW = new T.Mesh(platGeo(A, B), struikM); w.castShadow = w.receiveShadow = true; w.matrixAutoUpdate = false; scene.add(w); lx = 1e9; });
   afTegel.push(t => { if (!t.struikW) return; scene.remove(t.struikW); t.struikW.geometry.dispose(); for (const [k, l] of struiken) { const q = l.filter(e => e[0] !== t.struikR); if (q.length) struiken.set(k, q); else struiken.delete(k); } });
   grass(scene);
-  opGat.push((x0, x1, z0, z1) => { gx = 1e9; return ruimBomen((x0 + x1) / 2, (z0 + z1) / 2, 180, (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1); });
+  opGat.push((x0, x1, z0, z1) => { grasOpnieuw(); return ruimBomen((x0 + x1) / 2, (z0 + z1) / 2, 180, (x, z) => x >= x0 && x < x1 && z >= z0 && z < z1); });
 }
-/** stam of blad uit treegeo, op eenheidsmaat (straal 1, hoogte 1); aA = licht op die plek in de kroon */
-function vorm(gb, base, m) {
-  const n = m.nv, d = new DataView(gb, base + m.v), P = new Float32Array(n * 3), N = new Float32Array(n * 3), V = new Float32Array(n * 2), A = new Float32Array(n), g = new T.BufferGeometry(); for (let i = 0; i < n; i++) { const o = i * 14; for (let j = 0; j < 3; j++) { P[i * 3 + j] = d.getInt16(o + j * 2, true) / 20000; N[i * 3 + j] = d.getInt8(o + 10 + j) / 127; } V[i * 2] = d.getInt16(o + 6, true) / 32767 * m.us; V[i * 2 + 1] = 1 - d.getInt16(o + 8, true) / 32767 * m.us; A[i] = d.getUint8(o + 13) / 255; }
-  g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('uv', new T.BufferAttribute(V, 2)); g.setAttribute('aA', new T.BufferAttribute(A, 1)); g.setIndex(new T.BufferAttribute(n > 65535 ? new Uint32Array(gb, base + m.i, m.ni) : new Uint16Array(gb, base + m.i, m.ni), 1)); return g;
-}
-const buig = (blad, rand) => `vec4 WPi=instanceMatrix*vec4(0,0,0,1); vec3 m0=instanceMatrix[0].xyz,m1=instanceMatrix[1].xyz,m2=instanceMatrix[2].xyz; float H=length(m1); ${ZWAAI('WPi.xz', 'H')} float y=clamp(position.y,0.,1.2), uit=length(position.xz)*y, leeft=smoothstep(.5,2.,H); vec3 d=vec3(zwaai.x,0.,zwaai.y)*(y*y); float tk=uTime*2.1+fz+position.x*4.3+position.z*3.7+position.y*2.9; d+=vec3(sin(tk*.8),sin(tk)*.8,cos(tk*.9))*(uit*uWind*(.35+.65*vl)*.11*smoothstep(1.5,6.,H)); ${blad ? 'd+=vec3(sin(uTime*6.3+position.x*43.+position.y*29.+uv.x*5.),sin(uTime*7.7+position.z*37.+position.y*41.),cos(uTime*5.9+position.z*47.+uv.y*5.))*(.006+.030*uWind*(.3+.7*vl));' : ''} d*=leeft; transformed+=vec3(dot(d,m0)/(dot(m0,m0)+1e-6),dot(d,m1)/(dot(m1,m1)+1e-6),dot(d,m2)/(dot(m2,m2)+1e-6)); vWg=smoothstep(${rand}-2.,${rand}-9.,length(WPi.xz-uCam.xz)); `, WEG = 'if(vWg<.99&&rooster(gl_FragCoord.xy)<1.-vWg)discard; ';
-// soort staat in het vrije vak van de matrix (iM0.w): laag van schors en blad, en of de boom groen blijft (naaldbomen helemaal, struiken half)
-const LAAG = [0, 1, 2, 0, 3, 4, 5, 6], SRT = s => LAAG[s] + (s === 4 || s === 7 ? 32 : s === 5 ? 16 : 0);
-const bastM = (tS, rand) => patch(new T.MeshStandardMaterial({ roughness: .95 }), { key: 'bark', snow: '.8', envK: '.30', uniforms: { tS: { value: tS } }, vHead: 'attribute float aA; varying float vWg,vA,vL,vY;', vBegin: buig(false, rand) + 'vA=aA; vY=position.y*H; vL=mod(instanceMatrix[0].w,16.);', fHead: 'uniform sampler2DArray tS;', fColor: WEG + 'vec3 bt=texture(tS,vec3(vUv,vL)).rgb; float bh=dot(bt,vec3(.3,.6,.1)), bn=dot(texture(tS,vec3(vUv+vec2(.022,.004),vL)).rgb,vec3(.3,.6,.1)); diffuseColor.rgb*=mix(bt,vec3(bh),.2)*vec3(1.04,.95,.82)*clamp(1.+(bh-bn)*2.6,.65,1.4)*(.34+.80*vA)*mix(.55,1.,smoothstep(0.,.9,vY)); diffuseColor.rgb*=mix(1.,.6,uWet); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.75,.95,.6),smoothstep(.5,.8,vn(vW.xz*3.+vW.y)));', fEmis: 'totalEmissiveRadiance+=diffuseColor.rgb*(uAmb*vec3(.34,.33,.30)+lampLight(vW,.42));' });
-const bladM = (tB, rand) => patch(new T.MeshStandardMaterial({ roughness: .62, alphaTest: .4, side: T.DoubleSide }), { key: 'leaf', snow: '.75', envK: '.34', uniforms: { tB: { value: tB } }, vHead: 'attribute float aA; varying float vA,vTr,vWg,vMin; varying vec2 vUa,vUt,vUw; varying vec3 vKl;', vBegin: buig(true, rand) + `vKl=${TINT('WPi.xz')}; ` + 'float iw=instanceMatrix[0].w, il=mod(iw,16.); vA=aA; vTr=iw>31.?-1.:h21(WPi.xz); vMin=iw>31.?1.:max(iw>15.?.35:0.,uLeaf); vUw=uv; vec2 uk=clamp(uv,.004,.996); vUa=(uk+vec2(mod(il,4.),floor(il/4.)))*vec2(.25,.5); vUt=(uk+vec2(3.,1.))*vec2(.25,.5);', fHead: 'uniform sampler2D tB;',
-  schaduw: '(h21(floor(vUw*9.)+.5)>vMin?texture2D(tB,vUt).a:texture2D(tB,vUa).a)>.42',
-  fColor: WEG + 'if(uIso+uTop<.5){ float dn=length(vW-cameraPosition); if(dn<3.4&&rooster(gl_FragCoord.xy+17.)>smoothstep(1.2,3.4,dn))discard; } ' + `{ vec4 bl=texture2D(tB,vUa); vec2 mu=vUw*512.; vec2 mx=dFdx(mu),my=dFdy(mu); bl.a*=1.1+.38*max(0.,.5*log2(max(dot(mx,mx),dot(my,my))+1e-6)-1.); diffuseColor=vec4(diffuseColor.rgb*bl.rgb,bl.a); } diffuseColor.rgb=leafCol(diffuseColor.rgb,vTr,vW); if(vMin<.99){ vec4 tw=texture2D(tB,vUt,-.6); float lf=step(h21(floor(vUw*9.)+.5),vMin)*step(.35,diffuseColor.a); diffuseColor=mix(vec4(tw.rgb,tw.a*1.6),diffuseColor,lf); } diffuseColor.rgb*=vec3(1.18,1.12,.90)*vKl*(.34+1.50*vA)*mix(1.,.8,uWet);` + zacht(), fRough: 'roughnessFactor=mix(.60,.42,uWet);', fMat: 'material.specularF90=.35;', fNormal: 'normal=normalize(vNormal);', // geen omgeklapte normaal: zachte bolbelichting
-  fEmis: '{ vec3 V=normalize(cameraPosition-vW); float tz=max(0.,dot(-V,uSun)); float t2=tz*tz; float bk=t2*.55+.18+t2*t2*t2*1.9*smoothstep(.15,.85,vA); totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.15,1.28,.38)*uSunCol*(bk*.24*vA)+uAmb*vec3(.62,.66,.38)*(.40+.75*vA)); totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,.42); }' });
-const HOEK = new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), HN = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), HU = new Float32Array([0, 1, 1, 1, 1, 0, 0, 0]);
-function platGeo(A, B) { const q = new T.InstancedBufferGeometry(); q.setAttribute('position', new T.BufferAttribute(HOEK, 3)); q.setAttribute('normal', new T.BufferAttribute(HN, 3)); q.setAttribute('uv', new T.BufferAttribute(HU, 2)); q.setIndex([0, 1, 2, 0, 2, 3]); q.setAttribute('iA', new T.InstancedBufferAttribute(A, 4)); q.setAttribute('iB', new T.InstancedBufferAttribute(B, 4)); const m = new T.Box3(), v = new T.Vector3(); for (let i = 0; i < A.length; i += 4) { m.expandByPoint(v.set(A[i], A[i + 1], A[i + 2])); m.expandByPoint(v.set(A[i], A[i + 1] + A[i + 3], A[i + 2])); } q.boundingSphere = m.getBoundingSphere(new T.Sphere()); q.boundingSphere.radius += 8; q.instanceCount = A.length / 4; return q; }
-function plat(uni, shrub) {
-  const rand = shrub ? 'uNear*.6' : 'uNear', L = shrub ? 'max(.35,uLeaf)' : 'max(uLeaf,step(vTr,-.5))', pars = 'varying vec2 vUv2; varying vec3 vCx,vCz,vKl; varying float vV,vH,vTr,vKp;', IV = zon => `vec4 A=iA; vec3 cd=${zon ? 'uSun' : 'cameraPosition-A.xyz'}; float dl=length((uCam-A.xyz).xz); cd.y=0.; vec3 cz=normalize(cd+vec3(1e-4,0,0)),cx=vec3(cz.z,0.,-cz.x); float keep=smoothstep(${rand}-9.,${rand}-2.,dl); float sc=keep>.02?1.:0.; vKp=keep;
- float az=atan(cz.x,cz.z)-iB.y; float vi=mod(floor(az/6.2831853*8.+.5),8.); vUv2=vec2((vi+uv.x)/8.,(floor(iB.z+.5)+uv.y)/8.); ${ZWAAI('A.xz', 'A.w')}
- transformed=A.xyz+(vec3(zwaai.x,0.,zwaai.y)*(position.y*position.y)+cx*(position.x*iB.x)+${zon ? 'vec3(0,1,0)*position.y*A.w' : 'normalize(mix(vec3(0,1,0),-cz,uTop*.42))*(position.y-uTop*.15)*A.w+vec3(0.,uTop*A.w*.2,0.)'})*sc; `;
-  return patch(new T.MeshStandardMaterial({ roughness: .75, side: T.DoubleSide, alphaTest: .38 }), { key: 'imp', snow: '(vTr<0.?.8:.16+.64*uLeaf)', envK: '.30', uniforms: uni, vHead: 'attribute vec4 iA,iB;' + pars, vBegin: IV(false) + 'vCx=cx; vCz=cz; vKl=' + TINT('A.xz') + '; vV=iB.w; vH=position.y; vTr=abs(iB.z-4.)<.5||iB.z>6.5?-1.:h21(iA.xz);', vSchaduw: IV(true) + 'vTr=abs(iB.z-4.)<.5||iB.z>6.5?-1.:h21(iA.xz);', fHead: 'uniform sampler2D tI,tIN,tK;',
-    schaduw: `(h21(floor(vUv2*vec2(168.,126.)))<${L}?texture2D(tI,vUv2).a:texture2D(tK,vUv2).a*2.)>.4`,
-    fColor: `if(vKp<.99&&rooster(gl_FragCoord.xy)>vKp)discard; vec4 im=texture2D(tI,vUv2,-.6); float dst=length(vW-cameraPosition); float stam=smoothstep(.90,1.08,im.r/(im.g+.004))*(1.-smoothstep(.42,.62,vH)); im.rgb=leafCol(im.rgb,vTr,vW); if(uLeaf<.99&&vTr>=0.){ vec4 kb=texture2D(tK,vUv2,-.8); kb.a*=2.2; float lf=step(vn(vUv2*vec2(8.,8.)*21.)*.8+.1,${L})*step(.35,im.a); im=mix(kb,im,lf); } float lu=fract(vUv2.x*8.); float kern=1.-smoothstep(.05,.46,length(vec2(lu-.5,(vH-.62)*.8))); float diep=mix(.62,1.22,smoothstep(.22,.95,vH))*(1.-.18*kern)*(.72+.56*vn(vec2(lu,vH)*7.+vTr*31.)); diffuseColor=vec4(mix(im.rgb*vec3(1.58,1.50,1.22)*vKl*diep,vec3(dot(im.rgb,vec3(.3,.6,.1)))*vec3(.82,.72,.62),stam)*vV*mix(1.,.8,uWet),im.a*mix(1.1,1.7,smoothstep(60.,500.,dst)));` + zacht(),
-    fNormal: 'vec3 qn=texture2D(tIN,vUv2).xyz*2.-1.; normal=normalize((viewMatrix*vec4(vCx*qn.x+vec3(0,1,0)*qn.y+vCz*max(qn.z,.12),0.)).xyz);', fMat: 'material.specularColor=vec3(.02); material.specularColorBlended=vec3(.02); material.specularF90=.1;', fEmis: '{ vec3 V=normalize(cameraPosition-vW); totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.1,1.25,.45)*uSunCol*(pow(max(0.,dot(-V,uSun)),2.)*.5+.14+pow(max(0.,dot(-V,uSun)),6.)*1.5*smoothstep(.3,.9,vH))*.19+diffuseColor.rgb*uAmb*vec3(.50,.54,.32); totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,.42); }' });
-}
-/** zachte donkere plek op de grond onder elke kroon: daar komt minder hemellicht, ook als de zon er niet op staat */
-const vlekMat = () => new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, uniforms: { uCam: U.uCam, uLeaf: U.uLeaf },
-  vertexShader: 'attribute vec4 iA,iB; uniform vec3 uCam; varying vec3 q; void main(){ float r=min(iB.x*.95,7.); float k=(1.-smoothstep(150.,240.,length(iA.xz-uCam.xz)))*step(.6,iB.x); vec3 p=iA.xyz+vec3(position.x,0.,position.z)*(r*step(.01,k))+vec3(0.,.08,0.); q=vec3(position.x,position.z,k); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }',
-  fragmentShader: 'uniform float uLeaf; varying vec3 q; void main(){ float a=1.-smoothstep(.08,1.,length(q.xy)); gl_FragColor=vec4(0.,0.,0.,a*q.z*(.16+.24*uLeaf)); }' });
-function vlek(g0, mat) { const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3)); g.setIndex([0, 2, 1, 0, 3, 2]); g.setAttribute('iA', g0.attributes.iA); g.setAttribute('iB', g0.attributes.iB); g.instanceCount = g0.instanceCount; g.boundingSphere = g0.boundingSphere; const m = new T.Mesh(g, mat); m.matrixAutoUpdate = false; m.renderOrder = 2; return m; }
-/** een meter heg: takjes op beide zijkanten en bovenop, hoogte 1 (wordt uitgerekt naar de echte hoogte) */
-function haagGeo() { const p = [], n = [], u = [], a = [], ix = []; let z = 7; const R = () => (z = (z * 16807) % 2147483647) / 2147483647, N = new T.Vector3(), X = new T.Vector3(), Y = new T.Vector3(), B = new T.Vector3();
-  const kaart = (x, y, d, nx, ny, nz, s, li) => { N.set(nx, ny, nz).normalize(); X.crossVectors(B.set(0, 1, .01), N).normalize(); Y.crossVectors(N, X); const r = (R() - .5) * 1.5, c = Math.cos(r), q = Math.sin(r), o = p.length / 3; for (const [e, f] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const g = (e * c - f * q) * s, h = (e * q + f * c) * s, k = .10 * s * (e * e + f * f - 1); p.push(x + X.x * g + Y.x * h - N.x * k, (y * 1.35 + X.y * g + Y.y * h - N.y * k) / 1.35, d + X.z * g + Y.z * h - N.z * k); n.push(N.x, N.y, N.z); u.push(e * .5 + .5, f * .5 + .5); a.push(li); } ix.push(o, o + 1, o + 2, o, o + 2, o + 3); };
-  for (const e of [1, -1]) for (let i = 0; i < 58; i++) { const y = .04 + .94 * R(); kaart(R(), y, e * (.29 + R() * .07), (R() - .5) * .9, .15 + R() * .5, e, .19 + R() * .07, .34 + .46 * y + R() * .14); }
-  for (let i = 0; i < 30; i++) kaart(R(), .98 + R() * .05, (R() - .5) * .62, (R() - .5) * .8, 1.1, (R() - .5) * .9, .19 + R() * .06, .86 + R() * .16);
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.setAttribute('aA', new T.Float32BufferAttribute(a, 1)); g.setIndex(ix); return g; }
-const M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), UP = new T.Vector3(0, 1, 0); let lx = 1e9, lz = 1e9;
+const M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), UP = new T.Vector3(0, 1, 0);
+let lx = 1e9, lz = 1e9;
 // ---- omvallende bomen: de staande boom verdwijnt uit beide lagen, de vallende tekent als extra exemplaar mee
 const vallend = [], AS = new T.Vector3(), QV = new T.Quaternion();
-/** hoogte van de voet van boom i */ export const boomHoogte = i => trees[i * 10 + 1];
+/** hoogte van de voet van boom i */
+export const boomHoogte = i => trees[i * 10 + 1];
 /** staat er een boomkroon tussen (x, y, z) en de kijker? */
 export function achterBoom(x, y, z, cam) {
   const ax = cam.x - x, ay = cam.y - y, az = cam.z - z, L = Math.hypot(ax, ay, az) || 1, dx = ax / L, dy = ay / L, dz = az / L; let raak = false;
   treeHash.near(x + dx * Math.min(L, 14) * .5, z + dz * Math.min(L, 14) * .5, 14, t => { if (raak || t.kapot || t.i === undefined) return; const o = t.i * 10, h = trees[o + 3], r = trees[o + 4], qx = trees[o] - x, qy = trees[o + 1] + h * .62 - y, qz = trees[o + 2] - z, s = qx * dx + qy * dy + qz * dz; if (s > 0 && s < L && Math.hypot(qx - dx * s, (qy - dy * s) * (r / Math.max(r, h * .4)), qz - dz * s) < r * .95) raak = true; });
   return raak;
 }
+/** laat boom t omvallen in richting vx, vz, geeft false als dat niet kan */
 export function velBoom(t, vx, vz) {
   if (t.kapot || t.i === undefined) return false; t.kapot = 1; treeHash.del(t); const o = t.i * 10, l = Math.hypot(vx, vz) || 1;
   if (vallend.length > 11) vallend.shift(); vallend.push({ x: trees[o], y: trees[o + 1] - .05, z: trees[o + 2], h: trees[o + 3], r: trees[o + 4], s: trees[o + 5], d: trees[o + 6], k: trees[o + 8], nx: vx / l, nz: vz / l, a: .04, v: Math.min(1.1, l * .045), t: 0, lt: G.time });
   trees[o + 3] = trees[o + 4] = .001; lx = 1e9;
-  for (const w of G.bos) { let q = 0; for (const [st, n] of w.L) { if (t.i >= st && t.i < st + n) { const A = w.geometry.attributes.iA, k = (q + t.i - st) * 4; A.array[k + 3] = .001; w.geometry.attributes.iB.array[k] = .001; for (const b of [A, w.geometry.attributes.iB]) { b.addUpdateRange(k, 4); b.needsUpdate = true; } return G.boomOm?.(t, l), true; } q += n; } }
-  G.boomOm?.(t, l); return true;
+  for (const w of G.bos) { let q = 0; for (const [st, n] of w.L) { if (t.i >= st && t.i < st + n) { const A = w.geometry.attributes.iA, k = (q + t.i - st) * 4; A.array[k + 3] = .001; w.geometry.attributes.iB.array[k] = .001; for (const b of [A, w.geometry.attributes.iB]) { b.addUpdateRange(k, 4); b.needsUpdate = true; } return roep('boomOm', t, l), true; } q += n; } }
+  roep('boomOm', t, l); return true;
 }
 /** bomen zonder vallen weghalen waar op(x, z) waar is, bijvoorbeeld op een racebaan. Geeft een functie terug die ze weer neerzet. */
 export function ruimBomen(x, z, r, op) {
@@ -95,6 +70,7 @@ export function ruimBomen(x, z, r, op) {
   lx = 1e9;
   return () => { for (const e of oud) { const o = e.t.i * 10; trees[o + 3] = e.h; trees[o + 4] = e.r; e.t.kapot = 0; treeHash.add(e.t); if (e.w) { const [A, B, k, a, b] = e.w; A.array[k + 3] = a; B.array[k] = b; for (const q of [A, B]) { q.addUpdateRange(k, 4); q.needsUpdate = true; } } } oud.length = 0; lx = 1e9; };
 }
+/** velt alle bomen binnen straal r rond x, z */
 export function velBomen(x, z, r) { const L = []; treeHash.near(x, z, r, t => { if (Math.hypot(t.x - x, t.z - z) < r) L.push(t); }); for (const t of L) velBoom(t, (t.x - x) * 4, (t.z - z) * 4); }
 function stapBomen() {
   const bij = new Array(NSP).fill(0);
@@ -103,7 +79,9 @@ function stapBomen() {
   for (const b of vallend) { const N = near[b.s], q = (N.n || 0) + bij[b.s]; if (q >= N.cap) continue; bij[b.s]++; Q.setFromAxisAngle(UP, b.d); QV.setFromAxisAngle(AS.set(b.nz, 0, -b.nx), b.a); M.compose(P.set(b.x, b.y - Math.max(0, b.t - 68) * .35, b.z), QV.multiply(Q), S.set(b.r, b.h, b.r)); for (const m of N.ms) { M.toArray(m.A, q * 16); m.A[q * 16 + 3] = SRT(b.s); m.K.fill(b.k, q * 3, q * 3 + 3); } }
   near.forEach((N, s) => { if (bij[s]) N.ms.forEach(m => m.klaar((N.n || 0) + bij[s])); });
 }
-let lr = 0; export function updateNature(cx, cz) {
+let lr = 0;
+/** werkt bomen en gras rond cx, cz bij en laat vallende bomen verder vallen */
+export function updateNature(cx, cz) {
   if (Math.hypot(cx - lx, cz - lz) > 5 || Math.abs(U.uNear.value - lr) > 3) { lr = U.uNear.value; lx = cx; lz = cz; const cnt = new Array(NSP).fill(0), R = U.uNear.value, L = []; const c0 = Math.floor(cx / CELL), r0 = Math.floor(cz / CELL), n = Math.ceil(R / CELL);
     const zet = (s, v) => { const N = near[s], q = cnt[s]++; M.compose(P, Q, S); for (const m of N.ms) { M.toArray(m.A, q * 16); m.A[q * 16 + 3] = SRT(s); m.K.fill(v, q * 3, q * 3 + 3); } };
     for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) for (const t of cells.get((c0 + i) * 1000 + r0 + j) || []) { const o = t * 10, d = Math.hypot(trees[o] - cx, trees[o + 2] - cz); if (d < R + 5) L.push([d, o]); } L.sort((a, b) => a[0] - b[0]);
@@ -115,19 +93,4 @@ let lr = 0; export function updateNature(cx, cz) {
   if (vallend.length) stapBomen();
   updateGrass(cx, cz);
 }
-// ---- gras: pollen in een raster dat met de speler meeschuift
-let gm, gA, gx = 1e9, gz = 1e9; const GR = G.mobile ? 12 : 26, GSN = G.mobile ? .42 : .29;
-function grass(scene) {
-  const g = new T.InstancedBufferGeometry(), p = [], n = [], ix = [], a = []; const B = 9; for (let b = 0; b < B; b++) { const an = b * 2.4, r = .02 + .13 * hash2(b, 1), bx = Math.cos(an) * r, bz = Math.sin(an) * r, h = .6 + .5 * hash2(b, 2), w = .011, le = .32 * hash2(b, 9), ca = Math.cos(an * 3.1), sa = Math.sin(an * 3.1), o = p.length / 3; for (const [t, ww] of [[0, 1], [.55, .8], [1, .05]]) for (const s of [-1, 1]) { p.push(bx + ca * w * ww * s + sa * le * t * t * .4, h * t, bz + sa * w * ww * s - ca * le * t * t * .4); n.push(sa * .35, .9, -ca * .35); a.push(t); } ix.push(o, o + 1, o + 3, o, o + 3, o + 2, o + 2, o + 3, o + 5, o + 2, o + 5, o + 4); }
-  g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('aT', new T.Float32BufferAttribute(a, 1)); g.setIndex(ix);
-  const N = Math.ceil(Math.PI * GR * GR / GSN / GSN); gA = new T.InstancedBufferAttribute(new Float32Array(N * 4), 4); g.setAttribute('aG', gA); g.instanceCount = 0;
-  gm = new T.Mesh(g, patch(new T.MeshStandardMaterial({ roughness: .7, side: T.DoubleSide }), { key: 'grass', snow: '.8*vT', envK: '.30', vHead: 'attribute vec4 aG; attribute float aT; varying float vT; varying vec2 vR;',
-    vBegin: `vec3 WP=aG.xyz; ${WIND} float gh=h21(aG.xz*7.3)*6.2832,co=cos(gh)*1.25,si=sin(gh)*1.25; float gd=length(WP.xz-uCam.xz); float fd=1.-smoothstep(${(GR * .62).toFixed(1)},${(GR - .5).toFixed(1)},gd); vec2 aw=WP.xz-uPlayer.xz; float pd=length(aw); float hy=position.y*aG.w*fd*mix(.35,1.,smoothstep(.15,.7,pd)); transformed=WP+vec3(position.x*co+position.z*si,hy,position.z*co-position.x*si); transformed.xz+=(sw.xz*.16+vec2(.05,.02)*uWind)*aT*aT; objectNormal=normalize(vec3(normal.x*co+normal.z*si,1.6,normal.z*co-normal.x*si)); vT=aT; vR=vec2(h21(floor(WP.xz*9.)),fd);`,
-    fColor: 'float big=fbm(vW.xz*.045); vec3 gc=mix(vec3(.060,.100,.022),vec3(.115,.135,.035),smoothstep(.35,.75,big)); diffuseColor.rgb=gc*mix(.35,1.35,vT)*(.75+.5*vR.x); if(vR.x>.93)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.26,.12),.6*vT); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.5,1.1,.8),uAut*.45+uSnow*.5); diffuseColor.rgb*=mix(1.,.75,uWet); if(uSpr>.1&&vR.x>.90)diffuseColor.rgb=mix(diffuseColor.rgb,vR.x>.95?vec3(.75,.60,.05):vec3(.70,.68,.62),uSpr*smoothstep(.8,.9,vT)); if(vR.y<.03)discard;', fRough: 'roughnessFactor=mix(.75,.6,uWet);', fNormal: 'normal=normalize(vNormal);', fEmis: '{vec3 V=normalize(cameraPosition-vW); totalEmissiveRadiance+=diffuseColor.rgb*uSunCol*pow(max(0.,dot(-V,uSun)),3.)*vT*.12; totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,1.);}' }));
-  gm.frustumCulled = false; gm.receiveShadow = true; gm.matrixAutoUpdate = false; scene.add(gm); G.grass = gm;
-}
-G.grasNieuw = () => { gx = 1e9; }; function updateGrass(cx, cz) {
-  if (!gm.visible || Math.abs(cx - gx) + Math.abs(cz - gz) < 1.6) return; gx = cx; gz = cz; const n = Math.ceil(GR / GSN), i0 = Math.round(cx / GSN), j0 = Math.round(cz / GSN), A = gA.array; let q = 0;
-  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { if (i * i + j * j > n * n) continue; const a = i0 + i, b = j0 + j, r = hash2(a, b), x = (a + r - .5) * GSN, z = (b + hash2(b, a + 9) - .5) * GSN, c = cls(x, z); if (c !== 10 && c !== 23 && !(c === 12 && r < .3)) continue; if (G.geenGras && G.geenGras(x, z)) continue; if (q * 4 >= A.length) break; const o = q * 4; A[o] = x; A[o + 1] = terrain(x, z) + .005; A[o + 2] = z; A[o + 3] = (c === 23 ? .32 : .085) * (.6 + .9 * hash2(a * 3, b)); q++; }
-  gm.geometry.instanceCount = q; gA.clearUpdateRanges(); gA.addUpdateRange(0, q * 4); gA.needsUpdate = true;
-}
+export const GR = G.mobile ? 12 : 26, GSN = G.mobile ? .42 : .29;

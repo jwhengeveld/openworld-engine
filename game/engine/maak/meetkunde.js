@@ -2,9 +2,13 @@
 
 /** toeval met een vast begin: dezelfde plek geeft altijd dezelfde stad */
 export const toeval = z => () => { z = z + 0x6D2B79F5 | 0; let t = Math.imul(z ^ z >>> 15, 1 | z); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+/** oppervlakte van ring r, met een teken dat de draairichting aangeeft */
 export const opp = r => { let s = 0; for (let i = 0, n = r.length, j = n - 2; i < n; j = i, i += 2) s += r[j] * r[i + 1] - r[i] * r[j + 1]; return s / 2; };
+/** omsluitende rechthoek van een stel ringen: kleinste x en y, grootste x en y */
 export function doos(R) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const r of R) for (let i = 0; i < r.length; i += 2) { const x = r[i], y = r[i + 1]; if (x < a) a = x; if (x > c) c = x; if (y < b) b = y; if (y > d) d = y; } return [a, b, c, d]; }
+/** zegt of punt x, y binnen de ringen ligt, gaten tellen mee */
 export function binnen(R, x, y) { let in_ = false; for (const r of R) for (let i = 0, n = r.length, j = n - 2; i < n; j = i, i += 2) if (r[i + 1] > y !== r[j + 1] > y && x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) in_ = !in_; return in_; }
+/** zwaartepunt van ring r */
 export function zwaar(r) { let a = 0, x = 0, y = 0; const X = r[0], Y = r[1]; for (let i = 0, n = r.length, j = n - 2; i < n; j = i, i += 2) { const k = (r[j] - X) * (r[i + 1] - Y) - (r[i] - X) * (r[j + 1] - Y); a += k; x += (r[j] + r[i] - 2 * X) * k; y += (r[j + 1] + r[i + 1] - 2 * Y) * k; } return Math.abs(a) < 1e-6 ? [X, Y] : [X + x / (3 * a), Y + y / (3 * a)]; }
 /** kleinste rechthoek om een ring: { c: hoekpunt, u: lange richting, L, v: korte richting, B } */
 export function rechthoek(r) { let b = null; for (let i = 0, n = r.length, j = n - 2; i < n; j = i, i += 2) { let ux = r[i] - r[j], uy = r[i + 1] - r[j + 1]; const l = Math.hypot(ux, uy); if (l < .3) continue; ux /= l; uy /= l; let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (let k = 0; k < n; k += 2) { const a = r[k] * ux + r[k + 1] * uy, q = -r[k] * uy + r[k + 1] * ux; if (a < a0) a0 = a; if (a > a1) a1 = a; if (q < b0) b0 = q; if (q > b1) b1 = q; } const A = (a1 - a0) * (b1 - b0); if (!b || A < b.A - 1e-6) b = { A, ux, uy, a0, a1, b0, b1 }; } if (!b) return null; const { ux, uy, a0, a1, b0, b1 } = b, c = [ux * a0 - uy * b0, uy * a0 + ux * b0]; return a1 - a0 >= b1 - b0 ? { c, u: [ux, uy], v: [-uy, ux], L: a1 - a0, B: b1 - b0 } : { c: [c[0] + ux * (a1 - a0), c[1] + uy * (a1 - a0)], u: [-uy, ux], v: [-ux, -uy], L: b1 - b0, B: a1 - a0 }; }
@@ -16,7 +20,9 @@ export function dun(p, tol, ring = false) {
 }
 
 /** vlak in een raster zetten (het midden van een vakje telt). x0, y1 = linkerbovenhoek, res = maat van een vakje; f(index) of een getal */
-const KR = []; export function vul(A, w, h, x0, y1, res, R, v, doosje) {
+const KR = []; 
+/** vult in raster A de cellen binnen de ringen met waarde v of roept functie v aan */
+export function vul(A, w, h, x0, y1, res, R, v, doosje) {
   const [a, b, c, d] = doosje || doos(R), r0 = Math.max(0, Math.ceil((y1 - d) / res - .5)), r1 = Math.min(h - 1, Math.floor((y1 - b) / res - .5)); if (r1 < r0 || c < x0 || a > x0 + w * res) return; const f = typeof v === 'function' ? v : null;
   const n = r1 - r0 + 1; for (let i = 0; i < n; i++) if (KR[i]) KR[i].length = 0; else KR[i] = [];
   for (const r of R) for (let i = 0, m = r.length, j = m - 2; i < m; j = i, i += 2) { let xa = r[j], ya = (y1 - r[j + 1]) / res - .5, xb = r[i], yb = (y1 - r[i + 1]) / res - .5; if (ya === yb) continue; if (ya > yb) { let t = xa; xa = xb; xb = t; t = ya; ya = yb; yb = t; } const s = (xb - xa) / (yb - ya); for (let q = Math.max(r0, Math.ceil(ya)), e = Math.min(r1, Math.ceil(yb) - 1); q <= e; q++) KR[q - r0].push(xa + s * (q - ya)); }
@@ -39,6 +45,7 @@ export class Raster {
   op(x, y) { const { A, w, h } = this, c = Math.max(0, Math.min(w - 1.001, (x - this.x0) / this.res - .5)), r = Math.max(0, Math.min(h - 1.001, (this.y1 - y) / this.res - .5)), i = c | 0, j = r | 0, u = c - i, v = r - j, k = j * w + i; return (A[k] * (1 - u) + A[k + 1] * u) * (1 - v) + (A[k + w] * (1 - u) + A[k + w + 1] * u) * v; }
   bij(x, y) { const c = Math.floor((x - this.x0) / this.res), r = Math.floor((this.y1 - y) / this.res); return c < 0 || r < 0 || c >= this.w || r >= this.h ? undefined : this.A[r * this.w + c]; }
 }
+/** waarde uit lijst L op rang p tussen 0 en 1, zoals de mediaan bij 0,5 */
 export const rang = (L, p) => { if (!L.length) return NaN; const a = Float64Array.from(L).sort(); return a[Math.min(a.length - 1, Math.floor(p * a.length))]; };
 
 // ---- vlak in driehoeken; naar mapbox/earcut (ISC), zonder de versnelling voor heel grote vlakken

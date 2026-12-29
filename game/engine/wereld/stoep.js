@@ -39,4 +39,5 @@ export function stoep(S, plek, h, bgc) {
 }
 /** wat alleen van dichtbij te zien hoeft te zijn: [voorwerp, x, z, afstand] */
 export const nabij = new Set(); let tel = 0;
+/** toont of verbergt om de paar beelden de stoepspullen op afstand van x, z */
 export function updateNabij(x, z) { if (++tel % 12) return; const k = G.w3 > .5 ? 1 : Math.max(1, (G.vr || 0) / 60); for (const q of nabij) q[0].visible = Math.hypot(q[1] - x, q[2] - z) < q[3] * k; }

@@ -9,7 +9,11 @@ export const live = { aan: false, klaar: false, ritten: [], v: 0, druk: 1, weer:
 const schuif = P.get('nu') ? Date.parse(P.get('nu') + (/Z|[+]\d/.test(P.get('nu')) ? '' : '+01:00')) - Date.now() : 0, F = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Amsterdam', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
 let zone = 0, zoneT = -1e15; const nl = ms => { if (Math.abs(ms - zoneT) > 3e5) { const q = {}; for (const p of F.formatToParts(ms)) q[p.type] = +p.value; zone = Date.UTC(q.year, q.month - 1, q.day, q.hour, q.minute, q.second) - Math.floor(ms / 1000) * 1000; zoneT = ms; } return ms + zone; };
 const dagNr = l => { const d = new Date(l); return d.getUTCFullYear() * 1e4 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); };
-export const nu = () => Date.now() + schuif, sec = () => nl(nu()) % 864e5 / 1000;
+/** huidige tijdstip in milliseconden, met de ingestelde verschuiving */
+export const nu = () => Date.now() + schuif, 
+  /** aantal seconden sinds middernacht in Nederlandse tijd */
+  sec = () => nl(nu()) % 864e5 / 1000;
+/** maakt van s seconden een kloktijd als uu:mm, met e ook de seconden */
 export const klok = (s, e) => { s = (Math.floor(s) % 86400 + 86400) % 86400; const t = n => String(n).padStart(2, '0'); return t(s / 3600 | 0) + ':' + t(s / 60 % 60 | 0) + (e ? ':' + t(s % 60) : ''); };
 // ---------- seizoen en zon van vandaag
 function seizoen() { const l = nl(nu()), d = new Date(l), n = Math.floor((l - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5), m = d.getUTCMonth(), B = 2 * Math.PI * (n - 81) / 364, f = (a, b) => clamp((n - a) / (b - a), 0, 1), W = live.weer, wit = !!W && /sneeuw|winterse/i.test(W.w.join(' ')) && (W.temp ?? 9) < 3;
@@ -18,9 +22,14 @@ function seizoen() { const l = nl(nu()), d = new Date(l), n = Math.floor((l - Da
 function weer() { const W = live.weer; if (!W) { if (!live.klaar) setWeather('wolken', true); return; } const t = W.w.join(' ').toLowerCase(), nat = /regen|bui|motregen|sneeuw|hagel|neerslag/.test(t) || W.regen > .05, r = nat ? clamp(.35 + (W.regen || 0) * .35 + (/zware|zwaar.*regen$/.test(t) ? .3 : 0) - (/licht|motregen|kans op/.test(t) ? .15 : 0), .25, 1) : 0, c = /onbewolkt/.test(t) ? .16 : /geheel|zwaar/.test(t) ? .95 : /half|opklaring/.test(t) ? .55 : /licht bewolkt/.test(t) ? .36 : .7;
   // geen mist uit de meting: in het spel wil je de stad altijd ver kunnen zien
   setWeather({ name: nat ? 'regen' : c < .4 ? 'helder' : c < .75 ? 'wolken' : 'bewolkt', clouds: nat ? Math.max(.85, c) : c, dens: lerp(.36, .85, c), wind: clamp((W.wind ?? 3) / 9, .06, 1.3), rain: r, fog: lerp(.12, .3, c) + .25 * r }, !live.klaar); }
+/** temperatuur van het actuele weer als tekst, of leeg zonder gegevens */
 export const weerTekst = () => { const W = live.weer; return W && W.temp !== null ? `${Math.round(W.temp)}°` : ''; };
 // ---------- dienstregeling
-let O = null, bezig = null; const D = new Map(), dicht = {}; export const lijnen = () => O?.lijnen, patronen = () => O?.patronen;
+let O = null, bezig = null; const D = new Map(), dicht = {}; 
+/** geeft de ov-lijnen uit de geladen dienstregeling */
+export const lijnen = () => O?.lijnen, 
+  /** geeft de ritpatronen uit de geladen dienstregeling */
+  patronen = () => O?.patronen;
 // na een fout vergeten we de poging, met een halve minuut ertussen
 const laad = () => bezig ||= json('ov').then(o => { for (const p of o.patronen) { const [l, naar, h, s] = p, n = s.length / 3; p.L = o.lijnen[l]; p.naar = naar; p.h = h.filter((_, i) => !(i & 1)); p.d = h.filter((_, i) => i & 1); p.x = new Float32Array(n); p.z = new Float32Array(n); p.s = new Float32Array(n); let x = 0, z = 0, d = 0; for (let i = 0; i < n; i++) { x += s[i * 3]; z -= s[i * 3 + 1]; d += s[i * 3 + 2]; p.x[i] = x / 10; p.z[i] = z / 10; p.s[i] = d; /* de afstand staat in hele meters, de plek in decimeters */ } p.i = o.patronen.indexOf(p); }
   live.haltes = o.haltes.map(([n, x, y, perron], i) => ({ i, n, x, z: -y, perron, p: [] })); for (const p of o.patronen) p.h.forEach((h, k) => { if (h >= 0) live.haltes[h].p.push([p, k]); }); for (const h of live.haltes) h.lijnen = [...new Set(h.p.map(q => q[0].L[1]))]; O = o; dag(); }).catch(e => { setTimeout(() => bezig = null, 30e3); throw e; });
@@ -51,16 +60,18 @@ const volgende = { ov: 0, weg: 0, weer: 0 }, pak = { ov: async () => { const j =
   weer: async () => { const j = await haal('weer', 240); if (!j) return; live.weer = j; weer(); seizoen(); }, weg: async () => { const j = await haal('weg', 50); if (!j) return; live.borden = j.b; live.punten = j.p; const h = sec() / 3600, som = j.p.reduce((a, q) => a + (q ? q[0] : 0), 0), n = j.p.filter(Boolean).length || 1; /* gemiddeld per meetpunt: spits ±3000, nacht ±200 voertuigen per uur */ live.druk = clamp((som / n) / 2100, .1, 1.35); live.uurDruk = h; } };
 /** drukte zonder metingen: het gewone verloop van een dag */
 const gewoon = () => { const h = sec() / 3600, w = new Date(nl(nu())).getUTCDay() % 6 === 0, b = (m, s) => Math.exp(-(((h - m) / s) ** 2)); return clamp(w ? .08 + .8 * b(14.5, 4) : .07 + .85 * b(8.2, 1.3) + .95 * b(17, 1.7) + .55 * b(12.6, 3.2) + .18 * b(20.5, 1.8), .06, 1.2); };
+/** drukte op de weg: actueel bij verse gegevens, anders geschat, zonder live 1 */
 export const wegDruk = () => live.aan ? (nu() - live.t.weg < 6e5 ? live.druk : gewoon()) : 1;
 /** snelheid (m/s) die nu op de snelweg bij deze plek gemeten wordt, of null */
 export function wegTempo(x, z) { if (!live.weg || !live.punten.length) return null; let b = null, bd = 700; live.weg.punten.forEach((p, i) => { const q = live.punten[i], d = Math.hypot(p[0] - x, -p[1] - z); if (q && q[1] > 0 && d < bd) { bd = d; b = q[1]; } }); return b === null ? null : b / 3.6; }
 let tik = 0, minuut = 0; const wacht = []; /** f() zodra de stand verandert */ export const bijLive = f => wacht.push(f);
+/** zet de stand met actuele stadsdata aan of uit en meldt dat aan luisteraars */
 export async function zetLive(aan) { if (live.aan === aan) return; live.aan = aan; if (aan) { live.klaar = false; G.hour = sec() / 3600; seizoen(); weer(); setTimeout(() => live.klaar = true, 9e3); if (!live.weg) json('weg').then(j => live.weg = j).catch(() => {}); await laad().catch(e => console.warn('Geen dienstregeling', e)); if (!live.aan) return; for (const n in volgende) if (volgende[n] < Date.now()) pak[n](); tel(0); } else { live.ritten = []; for (const r of [...vandaag, ...gister]) r.tram = r.car = null; } for (const f of wacht) f(aan); }
 function tel(dt) { const L = []; alle((r, s) => { r.gister = s > 86400; const e = r.T ? r.T.A[r.p.d.length - 1] : O.tijden[r.pr].at(-1), t = s - r.t0 - r.v; if (r.uit || t < -150 || t > e + 240) return; stand(r); punt(r.p, r.d, r); L.push(r); }); live.ritten = L; }
 /** elk beeld */
 export function updateLive(dt) { if (!live.aan) return; G.hour = sec() / 3600; for (const r of live.ritten) if (r.v !== r.doel) { const e = r.doel - r.v; r.v = Math.abs(e) < .05 ? r.doel : r.v + clamp(e, -.45 * dt, .8 * dt); } if (document.hidden) return; if (!O) { if (!bezig) laad().catch(e => console.warn('Geen dienstregeling', e)); return; } if ((tik -= dt) < 0) { tik = .5; dag(); tel(.5); const t = Date.now(); for (const n in volgende) if (volgende[n] < t) { volgende[n] = t + 6e4; pak[n](); } } if ((minuut -= dt) < 0) { minuut = 300; seizoen(); } }
 /** seconden tot het vertrek van halte m van een rit, met vertraging */
 export const totVertrek = (r, m) => (r.T ||= profiel(r.p, r.pr)).V[m] + r.t0 + r.v - sec() - (r.gister ? 86400 : 0);
-export const versOv = () => nu() - live.t.ov < 18e4;
+
 /** wat er nu werkelijk live is, voor bij de instellingen */
 export function liveTekst() { const vers = (n, s) => nu() - live.t[n] < s * 1000, L = [], n = live.ritten.length; if (STAD.ov || n) L.push(vers('ov', 240) ? `${live.v} trams en bussen met hun echte plek` : n ? 'Trams en bussen volgens de dienstregeling' : 'Nu rijdt er geen tram of bus'); if (vers('weer', 1800)) L.push('gemeten weer'); if (vers('weg', 600)) L.push('drukte en matrixborden van de snelweg'); return L.length ? (vers('ov', 240) ? 'Live: ' : '') + L.join(', ') + '.' : 'De echte klok en de zon van vandaag.'; }
