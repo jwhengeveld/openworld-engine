@@ -26,6 +26,8 @@
 /* liggende telefoon: smaller beeld, geen lange uitleg */
 @media(max-height:560px){.sk-vlak{grid-template-columns:minmax(0,34%) minmax(0,1fr)}.sk-info h2{margin-top:10px;font-size:26px}.sk-uitleg{display:none}.sk-record,.sk-dag{margin-top:4px;font-size:var(--l1)}.sk-info>:not(.sk-beeld){margin-left:max(16px,env(safe-area-inset-left));margin-right:12px}.sk-info>:is(h2,p,:last-child){margin-bottom:0!important}.sk-info::after{content:"";flex:none;height:14px}
 .sk-keus{padding:10px max(16px,env(safe-area-inset-right)) 8px 16px}.sk-stap{margin-bottom:4px;font-size:var(--l1)}.sk-rij h3{margin:10px 0 5px;font-size:var(--l2)}.sk-rij>div{gap:6px}.sk-rij button{min-height:44px;padding:.3em .8em .14em;font-size:var(--l2)}.sk-rooster [aria-checked=false] small:not(:only-child){display:none}
-.sk-voet{flex-wrap:nowrap;gap:10px;padding:7px max(16px,env(safe-area-inset-right)) max(9px,env(safe-area-inset-bottom)) 16px}.sk-voet button{white-space:nowrap;font-size:var(--l2)}.sk-voet .sk-ga{min-width:140px;min-height:48px;font-size:20px}}
+.sk-voet{flex-wrap:nowrap;gap:10px;padding:7px max(16px,env(safe-area-inset-right)) max(9px,env(safe-area-inset-bottom)) 16px}.sk-voet button{white-space:nowrap;font-size:var(--l2)}.sk-voet .sk-ga{min-width:140px;min-height:48px;font-size:20px}
+/* met een knop erbij (Daag iemand uit) passen de woorden op twee regels in plaats van buiten beeld */
+.sk-voet:has(.sk-meer){gap:6px}.sk-voet:has(.sk-meer) button{min-width:0;padding-inline:.55em;white-space:normal;line-height:1.15;font-size:var(--l1)}.sk-voet:has(.sk-meer) .sk-ga{flex:none;min-width:112px;padding-right:1.8em;font-size:20px}}
 /* staand: naam, keuzes en knop onder elkaar */
 @media(max-width:700px){.sk-vlak{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"info" "keus" "voet"}.sk-beeld{flex:none;height:22vh}.sk-uitleg{display:none}.sk-keus{padding:16px}.sk-voet{padding:10px 16px 16px}}

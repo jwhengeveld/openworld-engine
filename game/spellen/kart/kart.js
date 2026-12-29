@@ -55,6 +55,7 @@ import {
   zetDing,
   HEX,
 } from './kartmodel.js';
+import { bouwKartDuel, startKartDuel, stapKartDuel, eindKartDuel, naKartUitslag, stopKartDuel } from './uitdagen.js';
 import { hudBouw, hudStap, hudWeg, hudBericht, toonUitslag, padAan } from './karthud.js';
 import { eigenSleutel } from '../../engine/kern/stad.js';
 import { sluitStart } from '../start/start.js';
@@ -148,6 +149,7 @@ export function buildKart(sc) {
   scene = sc;
   bouwKarts(sc);
   verbergKarts();
+  bouwKartDuel(sc);
   warmBaan(
     sc
   ); /* alle modellen en materialen staan er al bij het laden: zo hapert de eerste keer gooien of boosten niet */
@@ -375,6 +377,7 @@ function naarStart() {
   sfx.klaar();
   hudBericht(-1, BANEN.find(b => b.id === st.baan).naam, 2);
   gezien.clear();
+  startKartDuel(st);
 }
 function zetPubliek() {
   const F = figuren();
@@ -893,6 +896,7 @@ function stap(dt) {
     cars.move(auto1);
   }
   tekenKarts(R, dt);
+  stapKartDuel(st, dt);
   tekenDingen();
   if (splitState.count >= 2) for (let i = 0; i < st.spelers; i++) volg(i, splitState.cams[i], dt);
   hudStap(dt, st, klas);
@@ -1017,6 +1021,7 @@ function finish(k) {
       k.nieuwRec = !!r?.race;
       bewaar(`rec-${st.baan}-${st.klas}`, { ...(record() || {}), race: k.tijd });
     }
+    eindKartDuel(st, k);
     for (let i = 0; i < 60; i++)
       puff(
         2,
@@ -1079,6 +1084,7 @@ function uitslag() {
     },
     kiezen: naarKeuze,
   });
+  naKartUitslag(st);
 }
 function trams_(k) {
   if (k.terug > 0) return;
@@ -1106,6 +1112,7 @@ const leerDrift = () => {
   if (!lees('drift', 0)) bewaar('drift', 1);
 };
 function naarKeuze() {
+  stopKartDuel();
   st.beker = null;
   st.karts = [];
   tekenKarts([], 0.016);
@@ -1298,6 +1305,7 @@ export const kartHudFor = (i = 0) => {
     : null;
 };
 function opruimen() {
+  stopKartDuel();
   bomenHerstel();
   ruimMarkt(false);
   hudWeg(true);

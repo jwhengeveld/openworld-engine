@@ -104,3 +104,14 @@ body:has(#kart-kies:not([hidden])) #kart-hud{visibility:hidden}/* ruimte maken v
 .poort-rij{display:grid;grid-template-columns:1fr 1fr 1.7fr;gap:10px;margin-bottom:14px}#poort label{display:block;font-size:var(--l2);font-weight:700}#poort input{display:block;width:100%;margin-top:4px;font-size:var(--l4)}
 #poort .poort-reken{display:flex;align-items:center;gap:12px;font-size:22px;font-weight:800}#poort .poort-reken input{width:130px;margin:0}#poort #poort-fout{min-height:1.4em;margin:12px 0 4px;color:var(--geel);font-weight:700}#poort .klein{margin:0;font-size:var(--l1);color:var(--zacht)}
 @media(max-height:560px){#poort p{margin-bottom:var(--a2)}.poort-rij{margin-bottom:8px}#poort #poort-fout{margin:4px 0 0}}
+
+/* gedeeld scherm: de cijfers staan rechtop op een effen vlak, zoals de rest van het beeld (de vorm van de vakken staat hierboven) */
+#split-hud .sp-pane .sp-top,.sp-tik,.sp-tijd,.sp-spd{background:var(--plaat);border-radius:var(--rond);text-shadow:none}
+#split-hud .sp-pane .sp-top{align-self:flex-start;justify-self:start;width:max-content;padding:4px 10px 4px 4px}
+#split-hud .sp-pane .sp-mij{font-style:normal;font-weight:800;font-size:var(--l4);text-shadow:none;padding-top:.14em}#split-hud .sp-pane .sp-mij:empty{display:none}
+.sp-tik{padding:6px 14px 4px;font-style:normal;font-size:var(--l5)}
+.sp-tijd{padding:6px 10px 3px;font-style:normal;font-size:var(--l5)}
+.sp-spd{padding:6px 10px 4px}
+/* op een aanraakscherm staat de snelheid onder de klok of onder de naam, niet eroverheen (wint van split/spel.css) */
+.touch #split-hud .sp-pane .sp-spd{top:60px}
+body.touch #split-hud .sp-pane:not(:first-child) .sp-spd{left:16px;top:60px}

@@ -464,6 +464,25 @@ export function bouwKarts(sc) {
     groep.add(V[s]);
   }
 }
+/** de doorzichtige oranje kart van wie je uitdaagt (uitdagen.js) */
+export function maakSchim() {
+  const g = new T.Group(),
+    mat = new T.MeshLambertMaterial({ color: 0xff9a3c, emissive: 0x5a2c08, transparent: true, depthWrite: false });
+  g.add(new T.Mesh(romp(KLEUREN[3]), mat));
+  for (const [x, r, b, z] of [
+    [0.62, 0.155, 0.15, 0.545],
+    [-0.62, 0.19, 0.22, 0.6],
+  ]) {
+    const geo = wiel(r, b);
+    for (const kant of [-1, 1]) {
+      const w = new T.Mesh(geo, mat);
+      w.position.set(x, r, kant * z);
+      g.add(w);
+    }
+  }
+  g.visible = false;
+  return { g, mat };
+}
 export function verbergKarts() {
   if (groep) {
     groep.visible = false;

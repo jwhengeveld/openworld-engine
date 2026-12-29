@@ -5,10 +5,13 @@
 body:has(#phone:not([hidden])) :is(#help,#pursuit){visibility:hidden}
 body:has(#phone:not([hidden])) #toast{visibility:hidden}
 .touch #phone{right:auto;left:50%;margin-left:calc(-1 * min(155px,50vw - 24px));top:8px;max-height:calc(100dvh - 16px);z-index:30}
-@media(max-height:520px){#phone{top:8px;max-height:calc(100dvh - 16px);border-width:3px;padding:10px 12px}#phone p{margin:4px 0 8px;font-size:13px}#phone .ph-h b{font-size:17px}#phone .ph-opts{gap:5px}#phone .ph-opts button{padding:6px 10px 4px}}
+@media(max-height:520px){#phone{top:8px;max-height:calc(100dvh - 16px);padding:10px 12px 4px}#phone p{margin:4px 0 8px;font-size:13px}#phone .ph-h b{font-size:17px}#phone .ph-opts{gap:5px}#phone .ph-opts button{padding:6px 10px 4px}}
 body:has(#weapon-hud:not([hidden])) #radio{bottom:auto;top:200px}
 @media(min-height:521px){body.touch[data-mode] #hp-bar{left:16px;right:auto;top:200px;bottom:auto;margin:0;width:170px}}
 /* tijdens een race geen praatjes van voorbijgangers: de drift en de stand staan daar */
 body[data-hud=race] #bubbles{visibility:hidden}
 /* op een telefoon past de oproep niet naast de knoppen: die wachten tot je gekozen hebt */
-@media(max-height:520px){body.touch:has(#phone:not([hidden])) :is(#t-pad,#touch){visibility:hidden}}
+/* en hij gaat rechts, naast de stand: geld en de actieknop wijken even, de stand linksboven wordt zo smal als nodig */
+@media(max-height:520px){body.touch:has(#phone:not([hidden])) :is(#t-pad,#touch,#rechts,#prompt){visibility:hidden}
+.touch #phone{left:auto;right:max(8px,env(safe-area-inset-right));margin-left:0}
+body.touch:has(#phone:not([hidden])) #links{max-width:calc(100vw - 142px - 326px - env(safe-area-inset-right))}}

@@ -17,6 +17,7 @@ import { LAAG, klok } from '../deel.js';
 import { BANEN, lijn } from './kartbaan.js';
 import { KLASSEN } from './kartrijden.js';
 import { padAan } from './karthud.js';
+import { opKartStart, daagUitKart, heeftRit } from './uitdagen.js';
 import { STAD } from '../../engine/kern/stad.js';
 import { telwoord } from '../deel.js';
 
@@ -66,7 +67,9 @@ export default {
       opties: [1, 2, 3, 4].map(n => ({ w: n, t: String(n) })),
     },
   ],
+  extra: () => (heeftRit() ? [['Daag iemand uit', daagUitKart]] : []),
   record: w => {
+    opKartStart(w);
     const r = record(w.baan, w.klas);
     return r?.race ? `Jouw beste tijd: ${klok(r.race, true)}` : 'Hier heb je nog geen tijd staan';
   },

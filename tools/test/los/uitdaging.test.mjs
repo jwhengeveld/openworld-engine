@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
-import { verpak, pakUit, schoonNaam, opTijd, tijdBij } from '../../../game/spellen/race/uitdaagcode.js';
+import { verpak, pakUit, schoonNaam, opTijd, tijdBij, volgAfstand } from '../../../game/spellen/race/uitdaagcode.js';
 
 /** een rit van `sec` seconden met bochten, om de 0,15 s zoals de race hem opneemt */
 function rit(sec) {
@@ -159,4 +159,42 @@ test('wanneer was de ander hier', () => {
   assert.equal(tijdBij(M, T, 25), 1.5);
   assert.equal(tijdBij(M, T, 100), 4);
   assert.equal(tijdBij(M, T, 151), null);
+});
+
+test('het soort gaat mee: straatrace of kartbaan', async () => {
+  assert.equal((await pakUit((await verpak(uit(60))).code)).soort, 'race');
+  const k = await verpak(uit(90, { soort: 'kart', baan: 'park', auto: 'vlot' }));
+  const v = await pakUit(k.code);
+  assert.deepEqual([v.soort, v.baan, v.auto], ['kart', 'park', 'vlot']);
+  assert.equal(await pakUit(maak([3, ...tekst('nieuwegein')])), null);
+});
+
+/** een rond baantje van 400 punten, 2 m uit elkaar */
+const rond = (() => {
+  const n = 400,
+    r = (n * 2) / (2 * Math.PI);
+  return {
+    n,
+    len: n * 2,
+    rond: true,
+    x: Array.from({ length: n }, (_, i) => r * Math.cos((i / n) * 2 * Math.PI)),
+    z: Array.from({ length: n }, (_, i) => r * Math.sin((i / n) * 2 * Math.PI)),
+  };
+})();
+
+test('afstand langs de baan telt door over rondes, zonder poorten', () => {
+  let s = null;
+  const r = rond.len / (2 * Math.PI),
+    bij = (m, zij = 0) => {
+      const h = (m / rond.len) * 2 * Math.PI;
+      s = volgAfstand(rond, s, (r + zij) * Math.cos(h), (r + zij) * Math.sin(h));
+      return s.m;
+    };
+  assert.ok(Math.abs(bij(-8) + 8) < 2, 'op het startveld sta je onder nul');
+  for (let m = 0; m <= 2.5 * rond.len; m += 7) bij(m, 3);
+  assert.ok(Math.abs(s.m - 2.5 * rond.len) < 10, 'tweeënhalve ronde gereden');
+  const was = s.m;
+  assert.equal(bij(2.5 * rond.len + 10, 80), was, 'ver naast de baan blijft de stand staan');
+  assert.ok(Math.abs(bij(2.5 * rond.len + 250) - (2.5 * rond.len + 250)) < 4, 'een stuk verder weer op de baan');
+  assert.ok(Math.abs(bij(2.5 * rond.len + 200) - (2.5 * rond.len + 200)) < 4, 'teruggezet');
 });

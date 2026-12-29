@@ -132,7 +132,7 @@ function uitdunnen(samples, dt) {
 
 function bytes(u, stap) {
   const w = schrijver();
-  w.B.push(1); // versie van deze opbouw
+  w.B.push(u.soort === 'kart' ? 2 : 1); // versie van deze opbouw, meteen het soort: 1 straatrace, 2 kartbaan
   w.tekst(u.stad);
   w.tekst(u.baan);
   w.tekst(u.auto);
@@ -180,7 +180,7 @@ async function code(u, stap) {
   }
 }
 
-/** u: { stad, baan, auto, naam, tijd, len, tussen, samples? } → { code, stap }. Past de rit niet binnen `max` tekens
+/** u: { soort?, stad, baan, auto, naam, tijd, len, tussen, samples? } → { code, stap }. Past de rit niet binnen `max` tekens
  *  (of is hij niet volledig), dan gaan alleen de tijden mee en is `stap` 0 */
 export async function verpak(u, max = 1900) {
   const S = u.samples,
@@ -203,7 +203,8 @@ export async function pakUit(c) {
     if (c[0] === 'z') B = await pers(B, DecompressionStream);
     if (B.length < 8 || som(B.subarray(0, -2)) !== B[B.length - 2] * 256 + B[B.length - 1]) return null;
     const r = lezer(B.subarray(0, -2));
-    if (r.byte() !== 1) return null;
+    const soort = [null, 'race', 'kart'][r.byte()];
+    if (!soort) return null;
     const stad = r.tekst(40),
       baan = r.tekst(40),
       auto = r.tekst(20),
@@ -247,7 +248,7 @@ export async function pakUit(c) {
       rit = { dt, P, T: P.map((_, i) => (i === N - 1 ? Math.max(tijd, (i - 1) * dt + 0.01) : i * dt)) };
     }
     if (!r.klaar()) return null;
-    return { stad, baan, auto, naam, tijd, len, tussen, rit, onmogelijk: len / tijd > ONMOGELIJK };
+    return { soort, stad, baan, auto, naam, tijd, len, tussen, rit, onmogelijk: len / tijd > ONMOGELIJK };
   } catch {
     return null;
   }
@@ -294,4 +295,31 @@ export function tijdBij(M, T, m) {
     else b = k;
   }
   return T[a] + (T[b] - T[a]) * ((m - M[a]) / (M[b] - M[a] || 1));
+}
+
+/** hoe ver iemand langs de baan is, los van poorten en rondetelling. l: { x, z, n, rond, len }, s: de vorige stand, bij de start leeg.
+ *  Geeft { i: punt op de baan, p: punten sinds de start (rondes tellen door), m: meters }. Ver naast de baan blijft de stand staan */
+export function volgAfstand(l, s, x, z) {
+  s ||= { i: 0, p: 0, m: 0 }; // bij de start: punt 0, en op het veld erachter sta je onder nul
+  const ver = j => (l.x[j] - x) ** 2 + (l.z[j] - z) ** 2,
+    punt = j => (l.rond ? ((j % l.n) + l.n) % l.n : Math.max(0, Math.min(l.n - 1, j))),
+    beste = (van, tot) => {
+      let b = punt(van);
+      for (let k = van + 1; k <= tot; k++) if (ver(punt(k)) < ver(b)) b = punt(k);
+      return b;
+    };
+  let j = beste(s.i - 6, s.i + 60);
+  if (ver(j) > 15 ** 2) {
+    // afgesneden of teruggezet: staat er elders een punt veel dichterbij, dan ben je daar
+    const g = beste(0, l.n - 1);
+    if (ver(g) <= 25 ** 2 && ver(g) < ver(j) / 4) j = g;
+    else if (ver(j) > 45 ** 2) return s; // ver naast de baan
+  }
+  let d = j - s.i;
+  if (l.rond) {
+    d = ((d % l.n) + l.n) % l.n;
+    if (d > l.n * 0.75) d -= l.n; // een stukje terug, niet bijna een hele ronde vooruit
+  }
+  const p = s.p + d;
+  return { i: j, p, m: (p / l.n) * l.len };
 }

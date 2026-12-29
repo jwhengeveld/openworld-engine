@@ -68,3 +68,6 @@ body.eigen-beeld #kies::after{content:none}
 @media(max-height:560px){.lijn{padding-top:48px}}
 /* liggende telefoon: kleiner en met lucht ertussen, de kolommen zelf blijven gelijk aan de voortgangsbalk */
 @media(max-height:480px) and (min-width:701px){#l-haltes li{font-size:13px;padding-left:9px;min-width:0;overflow-wrap:anywhere}}
+
+/* een liggende tablet van 800 hoog: de kop iets lager, dan zijn alle zeventien rijen 44 px zonder te schuiven */
+@media(min-width:901px) and (min-height:800px) and (max-height:840px) and (pointer:coarse){.stad-bar{padding-block:4px}#kies .plaats{box-sizing:border-box;min-height:44px}#modes{padding-bottom:0}}

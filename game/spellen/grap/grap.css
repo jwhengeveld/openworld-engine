@@ -1,15 +1,15 @@
 /* Het velletje dat je leest: gewoon het ding zelf, maar dan groot. Effen vlakken, geen kaders. */
-#grap-vel{position:absolute;left:50%;bottom:27%;transform:translateX(-50%);width:max-content;max-width:min(430px,calc(100vw - 48px));z-index:24;text-align:center;text-shadow:none;box-shadow:0 6px 18px rgba(0,0,0,.35);background:#f6f3e6;color:#22305a;pointer-events:none;zoom:var(--tekst,1)}
+#grap-vel{position:absolute;left:50%;bottom:27%;transform:translateX(-50%);width:max-content;max-width:min(430px,calc(100vw - 48px));z-index:24;text-align:center;text-shadow:none;box-shadow:0 6px 18px rgba(0,0,0,.35);background:var(--papier);color:#22305a;pointer-events:none;zoom:var(--tekst,1)}
 #grap-vel[hidden],#grap-vel b[hidden]{display:none}
-#grap-vel b{display:block;padding:9px 22px 6px;background:#b3151f;color:#fff;font:800 20px/1.2 Overpass,Arial,sans-serif}
-#grap-vel p{margin:0;padding:20px 26px 17px;font:600 20px/1.35 Overpass,Arial,sans-serif;text-wrap:balance}
+#grap-vel b{display:block;padding:9px 22px 6px;background:var(--fout);color:var(--white);font:800 var(--l4)/1.2 var(--letters)}
+#grap-vel p{margin:0;padding:20px 26px 17px;font:600 var(--l4)/1.35 var(--letters);text-wrap:balance}
 #grap-vel.briefje{transform:translateX(-50%) rotate(-1.4deg)}
 #grap-vel.briefje p{font:27px/1.18 "Caveat Brush",cursive;padding:24px 28px 20px}
-#grap-vel.krijt{background:#262b29;color:#f3efe2}
+#grap-vel.krijt{background:#262b29;color:var(--papier)}
 #grap-vel.krijt p{font:28px/1.18 "Caveat Brush",cursive}
-#grap-vel.voordeur{background:#f4f5f2;color:#1d3a2c}
-#grap-vel.verboden{background:#f4f5f6;color:#14213d}
-#grap-vel.halte{background:#fff;color:#14213d}#grap-vel.halte b{background:#0a4fa3}
+#grap-vel.voordeur{background:var(--papier);color:#1d3a2c}
+#grap-vel.verboden{background:var(--papier);color:#14213d}
+#grap-vel.halte{background:var(--papier);color:#14213d}#grap-vel.halte b{background:var(--blue)}
 #grap-vel.bank{background:#b98f45;color:#2b1e0c}#grap-vel.bank p{padding:14px 26px 10px}
 #grap-vel.plaquette{background:#54483a;color:#efe2c4}
 .touch #grap-vel{bottom:auto;top:29%;max-width:min(400px,calc(100vw - 420px));min-width:240px}
