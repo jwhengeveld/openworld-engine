@@ -3,35 +3,40 @@
   "naam": "IJsselstein",
   "regio": "Utrecht, NL",
   "bron": "nl",
-  "versie": "1.1.0",
+  "versie": "1.2.0",
   "engineMin": "2.0.0",
-  "aantalBestanden": 161,
-  "totaalBytes": 33279740,
+  "aantalBestanden": 163,
+  "totaalBytes": 34441749,
   "bestanden": [
     {
+      "pad": "fun.js",
+      "grootte": 3830,
+      "hash": "f167aca4ccf0c105"
+    },
+    {
       "pad": "oud.js",
-      "grootte": 26362,
-      "hash": "8fa85fb9586f1fcd"
+      "grootte": 30391,
+      "hash": "98c62a1c2551e4b2"
     },
     {
       "pad": "praatjes.js",
-      "grootte": 2141,
-      "hash": "abcf2a2d45e50617"
+      "grootte": 2246,
+      "hash": "63f9189f8e0353fe"
     },
     {
       "pad": "stad.js",
-      "grootte": 424,
-      "hash": "b468418f0c9ed87f"
+      "grootte": 451,
+      "hash": "bc454c1de3021286"
     },
     {
       "pad": "stad.json",
-      "grootte": 27243,
-      "hash": "b42a9f53053b396b"
+      "grootte": 27433,
+      "hash": "d7b371951481e5c8"
     },
     {
       "pad": "zender.js",
-      "grootte": 6643,
-      "hash": "d9570b8a24bf9dc2"
+      "grootte": 7566,
+      "hash": "e52cb79150bdc04a"
     },
     {
       "pad": "data/automix.json",
@@ -72,6 +77,11 @@
       "pad": "data/net.bin",
       "grootte": 181740,
       "hash": "51a894305545e620"
+    },
+    {
+      "pad": "data/ortho-klein.jpg",
+      "grootte": 1152905,
+      "hash": "609bb97ed6251f42"
     },
     {
       "pad": "data/ortho.jpg",

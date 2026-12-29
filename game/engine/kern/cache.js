@@ -5,7 +5,7 @@ import { uitBron, haalUitBron, zorgVoorBronnen, lijsten } from './bron/bronnen.j
 
 const DB_NAME = 'nieuwegein-cache'; // de naam blijft zoals hij was: hier staan de race-ghosts van spelers in
 const DB_VER = 3;
-let engineVer = '2.3.0';
+let engineVer = '2.4.0';
 let dbP = null;
 
 /** draait het spel als app (Android of desktop)? Dan staan de bestanden al op het toestel */

@@ -23,7 +23,7 @@ if (typeof instelling === 'string' && instelling && !IN_APP) await (await import
 export const ENGINE_INFO = {
   engine: 'open-city-engine',
   naam: 'Openworld Engine',
-  versie: '2.3.0',
+  versie: '2.4.0',
   apiVersie: 2,
   minStadVersie: 1,
   tegelVersie: 1,

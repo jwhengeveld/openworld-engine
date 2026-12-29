@@ -3,10 +3,10 @@
   "naam": "Nieuwegein",
   "regio": "",
   "bron": "nl",
-  "versie": "2.0.5",
+  "versie": "2.1.0",
   "engineMin": "2.0.0",
-  "aantalBestanden": 704,
-  "totaalBytes": 98408520,
+  "aantalBestanden": 705,
+  "totaalBytes": 99881335,
   "bestanden": [
     {
       "pad": "bakens.js",
@@ -30,8 +30,8 @@
     },
     {
       "pad": "fun.js",
-      "grootte": 40674,
-      "hash": "3a2f083be7d39825"
+      "grootte": 43437,
+      "hash": "b47bbde7a37f3378"
     },
     {
       "pad": "garage.js",
@@ -100,8 +100,8 @@
     },
     {
       "pad": "stad.json",
-      "grootte": 37454,
-      "hash": "e1ca6ac8c7752de6"
+      "grootte": 37467,
+      "hash": "5692ec2d0f11533e"
     },
     {
       "pad": "data/basis.bin",
@@ -142,6 +142,11 @@
       "pad": "data/net.bin",
       "grootte": 838550,
       "hash": "304a5d6a2e0bcbc2"
+    },
+    {
+      "pad": "data/ortho-klein.jpg",
+      "grootte": 1470039,
+      "hash": "b74eb1c94bd382f3"
     },
     {
       "pad": "data/ortho.jpg",
