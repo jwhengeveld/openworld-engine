@@ -51,9 +51,11 @@ Daarnaast: `game/data` en `game/tex` (gedeelde voertuigen, mensen, bewegingen en
 
 ## Een eigen stad
 
-Een stad is een map `game/steden/<id>/` met een `stad.json` (naam, plek, venster, speelplekken) en de kaartbestanden uit de pijplijn. Er zijn twee routes; beide staan stap voor stap in [docs/NIEUWE-STAD.md](docs/NIEUWE-STAD.md).
+Een stad is een map `game/steden/<id>/` met een `stad.json` (naam, plek, venster, speelplekken) en de kaartbestanden uit de pijplijn. Er zijn drie routes; ze staan stap voor stap in [docs/NIEUWE-STAD.md](docs/NIEUWE-STAD.md).
 
-**Direct.** Eén commando maakt uit open data een stad waarin je meteen kunt spelen:
+**Live.** Bestaat een stad nog niet, dan maakt het spel hem zelf in de browser: kies in de stadskiezer "Een andere plek…" en typ een plaats of adres, of open `?plek=<breedte>,<lengte>`. Binnen een minuut loop je er rond, ook buiten Nederland, en de stad blijft op het apparaat bewaard. Zo'n stad heeft straten, gebouwen met daken, water, bomen en bijna alle spellen, maar geen openbaar vervoer of winkels.
+
+**Met het script.** Eén commando maakt uit open data een stad waarin je meteen kunt spelen:
 
 ```
 python3 -m pip install -r tools/requirements.txt
@@ -63,7 +65,7 @@ node tools/serve.mjs          # daarna http://localhost:8080/?stad=ijsselstein
 
 Voor twee bij twee kilometer duurde dat hier krap vier minuten. `game/steden/ijsselstein/` is zo gemaakt, zonder handwerk. Je krijgt straten, water, gebouwen, bomen, winkels aan de gevels, de echte verkeersborden en tien spellen. Rijdend openbaar vervoer en binnenruimtes krijg je niet.
 
-**Volledig.** Daarna vul je laag voor laag aan wat de kaart niet weet: wijken, winkels die kloppen, tram en bus, een winkelcentrum vanbinnen, herkenbare gebouwen in `stad.js`. Zo is Nieuwegein gemaakt: zie `game/steden/nieuwegein/`.
+**Volledig.** Daarna vul je laag voor laag aan wat de kaart niet weet: wijken, winkels die kloppen, een winkelcentrum vanbinnen, herkenbare gebouwen in `stad.js`, eigen plekken en opdrachten. Daar is een vast draaiboek voor in dertien fasen, geschreven om door een mens of een agent gevolgd te worden: [docs/STAD-UITWERKEN.md](docs/STAD-UITWERKEN.md) en [docs/STAD-AGENT.md](docs/STAD-AGENT.md). Zo is Nieuwegein gemaakt: zie `game/steden/nieuwegein/`.
 
 De pijplijn gebruikt Nederlandse open data (BGT, BAG, AHN, 3D Basisvoorziening, luchtfoto's, NDW, CBS) en OpenStreetMap via Overture. Buiten Nederland ontbreken de BGT en de 3D Basisvoorziening; in `tools/bronnen/` staan losse hulpstukken voor andere bronnen, maar een stad buiten Nederland bouwen kan nog niet. `game/steden/kaal/` is de kleinste stad die werkt; ze leent de kaart van Nieuwegein.
 

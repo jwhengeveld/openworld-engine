@@ -290,6 +290,7 @@ Wat je daarvan overneemt:
 ### Laag 10. Openbaar vervoer
 
 - **Vanzelf:** de stappen `ov`, `spoor` en `regeling` halen op wat er in het venster rijdt, leggen trams en treinen op hun spoor, maken `data/ov.json` en zetten `"ov": true`. Los: `STAD=<id> python3 tools/ov.py [gtfs-nl.zip]`. De live-functies in `api/` horen bij de standaardstad.
+- **Nakijken:** lukt een stap niet, dan werkt de stad ook zonder. De eerste keer wordt de landelijke dienstregeling gedownload; daarna delen alle steden die. Kijk in `logboek/spoor.txt` en `logboek/regeling.txt` of haltes dicht bij de route liggen en busroutes voor meer dan 95% op de rijbaan. Moet een hele tramlijn op de kaart, kies dan zelf het gebied met `--venster x,z,breedte,hoogte`.
 - **Namen:** `tram.eindpunt`, `tram.kort`, `tram.einde`, `bussen`, `drukkeHaltes`.
 - **Eigen tramroutes:** een stad met `tram` in `pijplijn.json` (Nieuwegein) houdt die; `tools/bronnen/ov_spoor.py` legt ze anders zelf.
 - Haltenamen: `pijplijn.json` → `tramHaltes`. Perronranden: `stad.json` → `gaten.perron`.
@@ -319,14 +320,14 @@ Wat je daarvan overneemt:
 | `depots` | `[naam, x, z]` | pakketten | één |
 | `start`, `startWeg` | `[x, z]` | beginpunt | ja |
 | `vleugelpak` | `[{id, naam, hoog, naar: [x, z], uit: [dx, dz]}]` | Vleugelpak | nee (het spel kiest zelf sprongen) |
-| `fotoplekken` | id's uit `plekken` | Fotodrone | nee |
+| `fotoplekken` | id's uit `plekken` | Fotodrone (zonder deze lijst zoekt het spel zelf plekken) | nee |
 | `ov` | `true` | Tram en bus | nee |
 | `plekken` | `[id, naam, x, z, straal, tekst]` | ontdekken, verrekijker, missies | nee |
 | `missies` | `{id, naam, beller, lijn, pickup, deliver, opties[]}` | telefoonmissies | nee |
 | `fietsrondes` | `[id, naam, [[x,z]], tekst]` | fietsrit op tijd | nee |
 | `brandkranen`, `vaten`, `derbyvaten` | `[x, z]` | brandkranen en vaten | nee |
 
-`data/kunst.json` uit route 1 (naam, plek en maker van beelden en monumenten) is een goed begin voor `plekken`. Het spel gebruikt dat bestand zelf nog niet.
+`data/kunst.json` (naam, plek en maker van beelden en monumenten) is een goed begin voor `plekken`. Staat `'kunst'` in `lagen`, dan tekent de engine ze ook: een sokkel met een eenvoudige vorm en een naamplaatje. Het vrije spel maakt er in een stad zonder eigen `plekken` zelf plekken om te ontdekken van.
 
 **Tijd:** automatisch seconden. Nalopen en mooi maken: een tot twee dagen, vooral de teksten bij de plekken.
 
