@@ -1,0 +1,36 @@
+{
+  "//": "Lichte starter op de eigen host: de zware bestanden komen van GitHub Pages, met jsDelivr als uitwijk. {versie} wordt de versie van de engine.",
+  "wacht": 6000,
+  "startpagina": true,
+  "reserve": false,
+  "zip": "https://jwhengeveld.github.io/openworld-engine/download/nieuwegein.zip",
+  "bronnen": {
+    "pages": {
+      "soort": "pages",
+      "adres": "https://jwhengeveld.github.io/openworld-engine/spel/"
+    },
+    "jsdelivr": {
+      "soort": "jsdelivr",
+      "repo": "jwhengeveld/openworld-engine",
+      "label": "v{versie}",
+      "map": "game"
+    },
+    "stad-nieuwegein": {
+      "soort": "pages",
+      "adres": "https://jwhengeveld.github.io/openworld-nieuwegein/",
+      "wortel": "steden/nieuwegein/"
+    }
+  },
+  "standaard": [
+    "pages",
+    "jsdelivr"
+  ],
+  "delen": {
+    "steden/nieuwegein/": [
+      "stad-nieuwegein",
+      "pages",
+      "jsdelivr"
+    ]
+  },
+  "vertrouwd": []
+}

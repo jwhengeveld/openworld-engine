@@ -1,0 +1,34 @@
+{
+  "//": "Openbare starter op GitHub Pages: alles staat op dezelfde host, met jsDelivr als uitwijk als die te druk wordt.",
+  "wacht": 6000,
+  "startpagina": false,
+  "reserve": true,
+  "bronnen": {
+    "eigen": {
+      "soort": "eigen"
+    },
+    "jsdelivr": {
+      "soort": "jsdelivr",
+      "repo": "jwhengeveld/openworld-engine",
+      "label": "v{versie}",
+      "map": "game"
+    },
+    "stad-nieuwegein": {
+      "soort": "pages",
+      "adres": "https://jwhengeveld.github.io/openworld-nieuwegein/",
+      "wortel": "steden/nieuwegein/"
+    }
+  },
+  "standaard": [
+    "eigen",
+    "jsdelivr"
+  ],
+  "delen": {
+    "steden/nieuwegein/": [
+      "stad-nieuwegein",
+      "eigen",
+      "jsdelivr"
+    ]
+  },
+  "vertrouwd": []
+}

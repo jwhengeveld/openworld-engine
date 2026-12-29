@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Een release bouwen</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/scherm.css">
+<script type="module" src="/scherm.js"></script>
+</head>
+<body>
+<header>
+  <h1>Een release bouwen</h1>
+  <p id="engine"></p>
+  <button id="stoppen" class="rustig">Stoppen</button>
+</header>
+<main>
+  <form id="keuze">
+    <fieldset id="doelen"><legend>Waarvoor</legend><div class="rij"></div><p id="doel-uitleg" class="uitleg" hidden></p></fieldset>
+    <fieldset id="steden"><legend>Steden</legend><div class="lijst"></div>
+      <button type="button" id="erbij" class="rustig">Stad van buiten toevoegen</button>
+      <label class="regel"><input type="checkbox" disabled> Zonder steden bouwen; het spel haalt ze op bij de eerste start</label>
+      <p class="uitleg">Dat kan dit programma nog niet. Vink de steden aan die mee moeten.</p>
+    </fieldset>
+    <fieldset id="spellen"><legend>Spellen</legend>
+      <div class="rij klein"><button type="button" id="alle" class="rustig">Alles aan</button><button type="button" id="geen" class="rustig">Alles uit</button></div>
+      <p id="switch-uitleg" class="uitleg" hidden>De Switch heeft een eigen, eenvoudiger versie met vaste spellen. Deze keuze telt daar niet.</p>
+      <div class="lijst kolommen"></div>
+    </fieldset>
+    <fieldset id="naamvak"><legend>Naam</legend>
+      <label class="veld"><span>Naam van de release</span><input id="naam" maxlength="39" autocomplete="off" spellcheck="false"></label>
+      <label class="veld"><span>Begint in</span><select id="standaard"></select></label>
+    </fieldset>
+  </form>
+  <section id="werk" aria-live="polite">
+    <div class="kop"><h2 id="stand">Controles</h2><div class="rij"><button id="afbreken" class="rustig" hidden>Afbreken</button><button id="bouwen" disabled>Bouwen</button></div></div>
+    <p id="melding" hidden></p>
+    <ul id="controles"></ul>
+    <ol id="stappen" hidden></ol>
+    <div id="resultaat" hidden></div>
+    <details id="logvak" hidden><summary>Logboek</summary><pre id="log" tabindex="0"></pre></details>
+  </section>
+</main>
+<dialog id="stad">
+  <h2>Een stad van buiten toevoegen</h2>
+  <div id="stad-vraag">
+    <label class="veld"><span>Adres of repository</span><input id="bron" autocomplete="off" spellcheck="false" placeholder="eigenaar/naam@label"></label>
+    <p class="uitleg">Een adres dat eindigt op pack.json, of eigenaar/naam@label op GitHub. Staat de stad daar in een map, zet die er dan achter: eigenaar/naam@label:map</p>
+    <div class="rij"><button id="bekijk">Bekijken</button><button id="map" class="rustig">Map op deze computer kiezen</button><button class="dicht rustig">Sluiten</button></div>
+  </div>
+  <p id="stad-bezig" hidden></p>
+  <div id="stad-uitslag" hidden></div>
+</dialog>
+</body>
+</html>
