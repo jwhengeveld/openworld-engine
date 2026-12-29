@@ -32,3 +32,6 @@ body.kaart-open :is(#hud,#touch,#t-pad){visibility:hidden}
 @media(max-width:1000px){#route-wijzer span{display:none}}
 body.rijdt #route-wijzer{top:auto;bottom:180px}
 .photo #route-wijzer{display:none}
+body:has(#wijk.on) #route-wijzer{visibility:hidden}
+/* ook tijdens het karten blijft de kaart onder de knop */
+body.kartrit.touch #touch #t-map{display:block}

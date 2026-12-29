@@ -4,6 +4,7 @@ import { buildAmbulance, startAmbulance, stopAmbulance, updateAmbulance, ambulan
 import { WIE } from '../start/start.js';
 
 export default {
+  reizen: 'In dienst rijd je er zelf heen.', // op de kaart niet meteen ergens heen
   id: 'ambulance', heeft: 'ziekenhuis', naam: 'Ambulance', desc: 'Een dienst van vijf meldingen. Rijd met sirene door het verkeer, help ter plekke en breng de patiënt rustig naar het ziekenhuis.',
   bouw: buildAmbulance,
   instellingen: [WIE],

@@ -164,7 +164,7 @@ function maak() {
   knoppen.append(kz('+', 'Inzoomen', () => zoomOm(1.5)), kz('−', 'Uitzoomen', () => zoomOm(1 / 1.5)), kz('Ik', 'Naar waar ik ben', () => zet(...waar(), Math.max(V.k, 1))), kz('Stad', 'De hele stad', () => { const q = kMin(); zet(q.x, q.z, q.k); }));
   vak.append(knoppen);
   zij = el('aside'); const kop = el('header'), dicht = knop('Sluiten', () => sluit(), 'ks-dicht'); kop.append(el('h2', 'Kaart'), dicht);
-  zoekveld = el('input'); zoekveld.type = 'search'; zoekveld.placeholder = 'Zoek straat, winkel, halte of plek'; zoekveld.autocomplete = 'off'; zoekveld.spellcheck = false; zoekveld.setAttribute('aria-label', 'Zoeken op de kaart');
+  zoekveld = el('input'); zoekveld.type = 'search'; zoekveld.placeholder = 'Zoek straat, winkel of plek'; zoekveld.autocomplete = 'off'; zoekveld.spellcheck = false; zoekveld.setAttribute('aria-label', 'Zoeken op de kaart');
   zoekveld.oninput = zoek;
   treffers = el('ul', undefined, 'ks-treffers'); kaartje = el('div', undefined, 'ks-keus'); extra = el('div', undefined, 'ks-extra');
   lagenvak = el('div', undefined, 'ks-lagen');

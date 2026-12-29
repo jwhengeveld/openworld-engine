@@ -92,9 +92,9 @@ function wijs(rest, kijk, x, z) {
 // ---- pijltjes op straat en een speld boven de bestemming; vooraf gemaakt, zodat er onderweg niets bij hoeft
 let pijlen = null, speld = null; const MAX = 24, O = new T.Object3D();
 haak('bouwLaat', scene => {
-  const g = new T.BufferGeometry(), V = [[.75, 0], [-.35, .75], [-.75, .75], [.3, 0], [-.75, -.75], [-.35, -.75]];
+  const g = new T.BufferGeometry(), V = [[.85, 0], [-.15, 1], [-.85, 1], [.15, 0], [-.85, -1], [-.15, -1]];
   g.setAttribute('position', new T.Float32BufferAttribute(V.flatMap(([x, z]) => [x, 0, z]), 3)); g.setIndex([0, 2, 1, 0, 3, 2, 0, 4, 3, 0, 5, 4]); g.computeVertexNormals();
-  const mat = new T.MeshBasicMaterial({ color: KLEUR, transparent: true, opacity: .78, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  const mat = new T.MeshBasicMaterial({ color: KLEUR, transparent: true, opacity: .85, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   pijlen = new T.InstancedMesh(g, mat, MAX); pijlen.frustumCulled = false; O.scale.setScalar(0); O.updateMatrix(); pijlen.setMatrixAt(0, O.matrix); pijlen.count = 1;
   speld = new T.Mesh(new T.OctahedronGeometry(.6), mat); speld.scale.set(1, 1.7, 1); speld.visible = false;
   scene.add(pijlen, speld);
@@ -103,7 +103,7 @@ function straat(s) {
   if (!pijlen) return; const d = eigen.doel; let n = 0;
   const y = ground(d.x, d.z, eigen.weg ? eigen.weg.P.at(-1)[1] + 1.5 : 1e9).h; speld.position.set(d.x, y + (s === 'voet' ? 3.2 : 4.5), d.z); speld.visible = true;
   if (eigen.weg) {
-    const { P, s: m } = eigen.weg, stap = s === 'voet' ? 5 : 9, groot = s === 'voet' ? .75 : 1.4; let i = idx;
+    const { P, s: m } = eigen.weg, stap = s === 'voet' ? 4.5 : 8, groot = s === 'voet' ? .65 : 1.35; let i = idx;
     // vaste plekken langs de weg: de pijltjes schuiven niet met je mee
     for (let a = (Math.floor(langs / stap) + 1) * stap; n < MAX && a < Math.min(m[m.length - 1], langs + stap * MAX); a += stap) {
       while (i < P.length - 2 && m[i + 1] < a) i++; const p = P[i], q = P[i + 1], t = (a - m[i]) / (m[i + 1] - m[i] || 1), x = p[0] + (q[0] - p[0]) * t, z = p[2] + (q[2] - p[2]) * t;

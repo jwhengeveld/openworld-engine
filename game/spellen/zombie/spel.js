@@ -4,6 +4,7 @@ import { resetCombat, selectWeapon } from '../actie/combat.js'; import { buildZo
 import { WEAPONS } from '../actie/wapens.js'; import { WIE } from '../start/start.js';
 
 export default {
+  reizen: 'Tussen de zombies ga je er zelf heen.', // op de kaart niet meteen ergens heen
   id: 'zombie', hp: true, merk: '18+', css: true, naam: 'Zombies', desc: 'Overleef golf na golf in een donkere, verlaten stad. Alleen voor volwassenen.',
   bouw: buildZombies,
   vasteSfeer: true /* het is hier altijd nacht */, instellingen: [{ sleutel: 'wapen', naam: 'Waarmee begin je?', std: 1, opties: () => WEAPONS.map((q, i) => ({ w: i, t: q.naam })) }, WIE],

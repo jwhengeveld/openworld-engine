@@ -5,6 +5,7 @@ import { setPolitieEnabled } from '../actie/politie.js'; import { politie } from
 const hex = c => '#' + c.map(v => Math.round(Math.pow(v, 1 / 2.2) * 255).toString(16).padStart(2, '0')).join('');
 
 export default {
+  reizen: 'Tijdens het slopen rijd je er zelf heen.', // op de kaart niet meteen ergens heen
   id: 'sloop', naam: 'Slopen', desc: 'Ram in twee minuten de tegenstanders in de prak en rijd alles omver. Hoe sneller achter elkaar, hoe meer punten.', css: true,
   bouw: buildSloop,
   instellingen: [

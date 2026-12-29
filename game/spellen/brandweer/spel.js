@@ -3,6 +3,7 @@ import { G } from '../../engine/kern/core.js'; import { sleutel } from '../../en
 import { buildBrandweer, startBrandweer, stopBrandweer, updateBrandweer, brandweerMarkers, brandState, nieuweDienst, wagenTerug, wisselSirene, sireneToets, inWagen } from './brandweer.js'; import { plek, LAAG } from '../deel.js'; import { water } from './water.js';
 
 export default {
+  reizen: 'In dienst rijd je er zelf heen.', // op de kaart niet meteen ergens heen
   id: 'brandweer', vuurknop: true, naam: 'Brandweer', desc: 'Een dienst van zes meldingen: rijd met sirene uit, blus branden, red een kat uit de boom en maak straten weer vrij.',
   bouw: buildBrandweer,
   record: () => { let c = 0; try { c = +localStorage.getItem(sleutel('brandweer-cijfer')) || 0; } catch {} return c ? `Beste dienst: cijfer ${c.toFixed(1).replace('.', ',')}` : ''; },

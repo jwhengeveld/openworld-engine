@@ -4,6 +4,7 @@ import { setWeather } from '../../engine/beeld/sky.js'; import { zetLive } from 
 import { buildSplitScreen, setSplitPlayers, stopSplitScreen, updateSplitScreen, splitHudUpdate, splitState, tik, ergensAnders } from './splitscreen.js'; import { LAAG } from '../deel.js';
 
 export default {
+  reizen: 'Bij tikkertje rijd je er zelf heen.', // op de kaart niet meteen ergens heen
   id: 'split', css: true, naam: 'Samen op één scherm', desc: 'Tikkertje met auto’s voor twee, drie of vier spelers, op één toetsenbord of met controllers. Tik een ander en die is hem. Wie het kortst hem was, wint.',
   bouw: buildSplitScreen,
   instellingen: [

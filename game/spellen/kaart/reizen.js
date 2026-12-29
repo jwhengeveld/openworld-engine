@@ -31,7 +31,7 @@ export function reisReden() {
   return '';
 }
 
-const WATER = 17, HUIS = 18, NIET = new Set([0, 11, 12, 13, 17, 18, 19, 23]) /* niets, struiken, bos, tuin, water, gebouw, spoor, oever */, STOEP = new Set([2, 5, 6, 9, 14, 15, 20]);
+const WATER = 17, HUIS = 18, NIET = new Set([0, 11, 12, 13, 17, 18, 19, 23]) /* niets, struiken, bos, tuin, water, gebouw, spoor, oever */, STOEP = new Set([2, 5, 6, 9, 14, 15, 20]), BERM = new Set([...NIET, 10, 16, 22]);
 /** op een brug of viaduct is de klasse van de grond eronder niet van belang */
 const nat = (x, z, y, c = cls(x, z)) => { const d = deck(x, z); return (c === WATER || c === HUIS) && !(d !== null && Math.abs(d - y) < .7); };
 /** kan een mens hier staan? q is het dichtstbijzijnde punt van een weg of pad: daar moet je vandaan kunnen komen */
@@ -60,10 +60,10 @@ function opDeStoep(x, z, kop) {
 }
 function opDeWeg(x, z, fiets, kop) {
   const ok = fiets ? k => k >= 3 && k <= 7 : CARS;
-  for (const r of [80, 250, 700]) for (const w of wegpunten(x, z, r, ok)) {
+  for (const [r, streng] of [[80, true], [250, true], [700, true], [700, false]]) for (const w of wegpunten(x, z, r, ok)) {
     let h = Math.atan2(-w.dz, w.dx); if (!w.e.o && Math.abs(angDiff(h, kop)) > Math.PI / 2) h += Math.PI;
     const o = Math.min(fiets ? .9 : carOff(w.e), w.ruim) * ZIJ, X = w.x + Math.sin(h) * o, Z = w.z + Math.cos(h) * o, y = ground(X, Z, w.y + 1.2).h;
-    if (Math.abs(y - w.y) > 2.5 || nat(X, Z, y) || inGarage(X, Z, y)) continue;
+    if (Math.abs(y - w.y) > 2.5 || nat(X, Z, y) || inGarage(X, Z, y) || streng && !(deck(X, Z) !== null) && BERM.has(cls(X, Z))) continue; // liever op de stenen dan in de berm
     const lang = fiets ? .8 : 1.6, co = Math.cos(h), si = -Math.sin(h); if (nat(X + co * lang, Z + si * lang, y) || nat(X - co * lang, Z - si * lang, y)) continue;
     const p = { x: X, z: Z }; collide(p, fiets ? .4 : 1, y, 1.5); if (Math.hypot(p.x - X, p.z - Z) > .15) continue;
     let vrij = true; cars.near(X, Z, 8, c => { if (c !== pl.car && Math.hypot(c.x - X, c.z - Z) < (fiets ? 3 : 5.5)) vrij = false; }); if (vrij) return { x: X, z: Z, y, h };

@@ -7,6 +7,7 @@ import { WIE } from '../start/start.js';
 const hoofd = t => t ? t[0].toUpperCase() + t.slice(1) : '';
 
 export default {
+  reizen: 'In dienst rijd je er zelf heen.', // op de kaart niet meteen ergens heen
   id: 'politie', heeft: 'boeven', css: true, naam: 'Politie', desc: 'Een dienst van vijf meldingen: controle, vermiste, aanrijding, dief en achtervolging.',
   bouw: buildPolitieDienst,
   instellingen: [

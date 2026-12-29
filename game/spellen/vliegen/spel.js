@@ -5,6 +5,7 @@ import { eigenSleutel } from '../../engine/kern/stad.js';
 const beste = t => { try { return +localStorage.getItem(eigenSleutel('ng-vlucht-', 'vlucht-') + t) || 0; } catch { return 0; } };
 
 export default {
+  reizen: 'Bij het vliegen vlieg je er zelf heen.', // op de kaart niet meteen ergens heen
   id: 'vliegen', css: true, heeft: 'ringen', naam: 'Vliegen', desc: 'Vlieg met een sportvliegtuig, straaljager, dubbeldekker of helikopter een ronde langs twaalf ringen. Of oefen landen op een grasbaan, ook met zijwind.',
   bouw(scene) { buildPlane(scene); G.togglePlaneSmoke = togglePlaneSmoke; },
   instellingen: [
