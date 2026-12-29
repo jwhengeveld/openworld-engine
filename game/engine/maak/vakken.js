@@ -12,7 +12,8 @@ export function ploeg({ klaar, draden, elk, mb }) {
     W = [],
     R = [],
     open = new Map();
-  let nr = 0;
+  let nr = 0,
+    rij = Promise.resolve();
   const af = (w, n) => {
       const q = open.get(n);
       open.delete(n);
@@ -25,10 +26,20 @@ export function ploeg({ klaar, draden, elk, mb }) {
         d = { w, n: 0 };
       W.push(d);
       w.onerror = e => {
-        const f = Error(e.message || 'een hulpdraad start niet');
-        for (const [n, q] of open) if (q.d === d) (open.delete(n), q.nee(f));
+        const mijn = [...open].filter(([, q]) => q.d === d);
+        for (const [n] of mijn) open.delete(n);
+        // een echte fout in een draad die al werkte: melden. Start hij niet (sommige webweergaven op Android en zuinige toestellen
+        // laten een hulpdraad geen nieuwe draden starten, of hebben er geen geheugen voor), dan gaat het werk naar de draden die
+        // er wel zijn, en als er geen is bouwt deze draad de vakken zelf, na elkaar
+        if (d.ooit && e.message) return mijn.forEach(([, q]) => q.nee(Error(e.message)));
+        w.terminate();
+        W.splice(W.indexOf(d), 1);
+        draden = W.length;
+        R.unshift(...mijn.map(([, q]) => q));
+        volg();
       };
       w.onmessage = ({ data: m }) => {
+        d.ooit = true;
         if (m.url)
           haal(m.url).then(
             b => w.postMessage({ antwoord: m.n, b }),
@@ -40,7 +51,27 @@ export function ploeg({ klaar, draden, elk, mb }) {
       };
       return d;
     },
+    /** zonder hulpdraden: de vakken hier, één tegelijk */ zelf = () => {
+      rij = rij.then(async () => {
+        while (R.length) {
+          const q = R.shift();
+          try {
+            const [{ vak }, { bewaar, fotoPunten }] = await Promise.all([import('./vak.js'), import('./opslag.js')]);
+            q.ok(
+              await vak(q.o, Promise.resolve(q.osm), {
+                foto: fotoPunten,
+                stap: q.stap,
+                schrijf: (p, b) => bewaar(klaar, p, b),
+              })
+            );
+          } catch (e) {
+            q.nee(e);
+          }
+        }
+      });
+    },
     volg = () => {
+      if (!draden) return zelf();
       while (R.length) {
         let d = W.filter(d => d.n < elk).sort((a, b) => a.n - b.n)[0];
         if ((!d || d.n) && W.length < draden) d = nieuw();
