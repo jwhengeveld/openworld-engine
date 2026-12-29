@@ -240,3 +240,10 @@ body.touch.split #toast{top:25%}
 /* vliegen: het kompas tussen de stand en het geld */
 .touch #vlucht .koers{width:200px;margin-left:-80px}.touch #vlucht svg{margin-left:100px}.touch #vlucht>i{margin-left:13px}
 }
+
+/* rechtop: wapens, gezondheid, hoogte en gas boven de knoppen in plaats van eronder */
+@media(orientation:portrait) and (max-width:600px){.touch #weapon-hud{left:12px;right:12px;width:auto;min-width:0;bottom:282px}.touch:where(:has(#weapon-hud:not([hidden]))) #hp-bar{left:14px;right:auto;margin:0;width:150px;bottom:250px}html body.touch[data-mode] #vlucht .hoog{left:14px;right:auto;top:auto;bottom:250px;transform:none;text-align:left}.touch #vlucht>i,.touch #vlucht .koers{display:none}.touch #vlucht .gas{left:auto;right:22px;bottom:250px}.touch[data-hud=race] #speed{bottom:auto}}
+/* liggend: de wapens blijven links van de knoppen */
+@media(max-height:520px){.touch #weapon-hud{width:calc(100vw - 460px)}}
+/* camera in de rand van het scherm: alles in beeld schuift op, niet alleen wat meedoet met de binnenmarge */
+.touch #hud{left:env(safe-area-inset-left);right:env(safe-area-inset-right);padding-left:0;padding-right:0}

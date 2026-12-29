@@ -15,7 +15,8 @@ export function bouwHal() { if (klaar || !G.halKlaar || !winkels.puien.length) r
 export const C = .5, X0 = -340, Z0 = -206, NX = 594, NZ = 292, LH = [VK, BG, V1]; const NC = NX * NZ;
 export let id = null, KX, KZ, KL, KY, KR; export let N = 0; // vakje → knoop, en per knoop kolom, rij, laag, hoogte en ruimte tot de muur
 export const poorten = []; // { a, b, soort, L, pad:[[x,y,z]…] } enkele richting van a naar b
-const inP = (P, x, z) => { let b = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [ax, az] = P[i], [bx, bz] = P[j]; if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) b = !b; } return b; };
+/** ligt (x, z) in de veelhoek P? Eerst kijken of het binnen de rechthoek eromheen valt, dat scheelt bij het loopnet meer dan een seconde */
+const inP = (P, x, z) => { const r = P.rh ||= [Math.min(...P.map(p => p[0])), Math.max(...P.map(p => p[0])), Math.min(...P.map(p => p[1])), Math.max(...P.map(p => p[1]))]; if (x < r[0] || x > r[1] || z < r[2] || z > r[3]) return false; let b = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [ax, az] = P[i], [bx, bz] = P[j]; if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) b = !b; } return b; };
 export const vak = (x, z, l) => { const i = Math.floor((x - X0) / C), j = Math.floor((z - Z0) / C); return i < 0 || j < 0 || i >= NX || j >= NZ ? -1 : id[l * NC + j * NX + i]; };
 export const laagVan = y => y < .8 ? 0 : y < 5.4 ? 1 : 2;
 /** dichtstbijzijnde vakje waar je kunt staan */

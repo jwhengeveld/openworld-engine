@@ -150,6 +150,7 @@ export function initInput(cv) {
     b.addEventListener('pointerup', e => { e.stopPropagation(); release(); });
     b.addEventListener('pointercancel', release);
     b.addEventListener('lostpointercapture', release);
+    b.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); }); // anders komt de klik op wat er intussen onder de vinger ligt, zoals een spel in het menu
   }
   // #prompt direct aanklik-/tikbaar maken voor E-acties
   const pr = document.getElementById('prompt');

@@ -126,7 +126,7 @@ const verte = t => {
 };
 const kies = () => { let b = taken[0]; if (taken.length > 1) { let bd = verte(b); for (const t of taken) { const d = verte(t); if (d < bd - 1) { bd = d; b = t; } } } return b; };
 /** werk een paar milliseconden aan de rij; een begonnen taak wordt eerst afgemaakt */
-/* tot: alleen wat binnen zoveel meter hoort, de rest komt later; geeft terug hoeveel er nog moet */ export function werk(ms = 2, tot = 0) { const t0 = performance.now(), ver = t => tot && t.x !== undefined && Math.hypot(t.x - G.eye.x, t.z - G.eye.z) > tot; while (taken.length) { if (tot && !taken.some(t => !ver(t))) return 0; if (!nu || !taken.includes(nu) || ver(nu)) nu = tot ? taken.find(t => !ver(t)) : kies(); if (nu.g.next().done) { taken.splice(taken.indexOf(nu), 1); nu = null; } if (performance.now() - t0 > ms) break; } return taken.length; }
+/* tot: alleen wat binnen zoveel meter hoort, de rest komt later; geeft terug hoeveel er nog moet */ export function werk(ms = 2, tot = 0) { const t0 = performance.now(), hier = G.pl || G.eye, ver = t => tot && t.x !== undefined && Math.hypot(t.x - hier.x, t.z - hier.z) > tot; while (taken.length) { if (tot && !taken.some(t => !ver(t))) return 0; if (!nu || !taken.includes(nu) || ver(nu)) nu = tot ? taken.find(t => !ver(t)) : kies(); if (nu.g.next().done) { taken.splice(taken.indexOf(nu), 1); nu = null; } if (performance.now() - t0 > ms) break; } return taken.length; }
 
 // ---- muren als botsingslijnen in een raster van 8 m; een muur is [ax,az,bx,bz,onder,boven], per eigenaar (tegel) weer weg te halen
 const grid = new Map(), van = new Map(), GC = 8, gk = (i, j) => (i + 500) * 1000 + j + 500;
