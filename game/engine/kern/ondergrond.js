@@ -300,7 +300,8 @@ export function ground(x, z, y = 1e9) {
   }
   const t = terrain(x, z),
     d = deck(x, z);
-  if (d !== null && y > d - 1.3 && d > t - 1) {
+  /* kun je eronderdoor (een tunnelmond, waar het dek schuin naar de weg zakt), dan sta je er niet zomaar bovenop */
+  if (d !== null && y > d - (d - t > 1.2 ? 0.9 : 1.3) && d > t - 1) {
     const c = clsTop(x, z) || 6;
     return { h: d + OFF[c], c, deck: true };
   }
