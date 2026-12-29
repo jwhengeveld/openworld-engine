@@ -4,6 +4,7 @@ import { bouwRijles, startRijles, stopRijles, stapRijles, standRijles, keuzesRij
 
 export default {
   eigenScherm: true, // heeft zelf een keuzescherm
+  reizen: 'Tijdens de rijles rijd je er zelf heen.', // op de kaart niet meteen ergens heen
   id: 'rijles', naam: 'Rijles', desc: 'Leer rijden volgens de regels: borden, voorrang, verkeerslichten en zebrapaden. Zes korte lessen en dan het examen voor je rijbewijs.',
   css: true,
   bouw: bouwRijles,

@@ -23,7 +23,7 @@ body[data-mode=rijles] :is(#prompt,#t-act,#t-nit,#t-hb,#t-aim,#t-fire){display:n
 #rl-menu .rl-rooster .rl-examen{grid-column:1/-1;background:#14213d;color:#fff;border:2px solid #fff}
 #rl-menu .rl-examen span{color:#cfd8e3}#rl-menu .rl-examen em{color:#9fd0ff}
 #rl-menu .rl-onder{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-#rl-menu .rl-pas{width:min(420px,100%);background:#fff;color:#14213d;border-radius:12px;overflow:hidden;text-align:left}
+#rl-menu .rl-pas{width:min(420px,100%);background:#fff;color:#14213d;border-radius:12px;overflow:hidden;text-align:left;text-shadow:none}
 #rl-menu .rl-pas header{background:#14213d;color:#fff;font-size:26px;font-weight:800;padding:10px 18px}
 #rl-menu .rl-pas dl{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:14px 18px}
 #rl-menu .rl-pas dt{color:#5b6880}#rl-menu .rl-pas dd{margin:0;font-weight:700}
@@ -35,11 +35,11 @@ body.rl-kiest :is(#help,#t-pad,#touch,#speed,#toast){display:none!important}
 body.touch[data-mode=rijles] #speed{display:none}
 @media(max-width:1100px){#rl-balk{width:auto;min-width:0;left:250px;right:270px;transform:none}#rl-balk .rl-zegt{font-size:15px}}
 @media(max-width:1000px),(max-height:520px){
-  .touch #rl-balk{left:150px;right:290px;bottom:6px;gap:5px}
+  .touch #rl-balk{left:150px;right:310px;bottom:6px;gap:5px}
   .touch #rl-balk .rl-knip{width:50px;min-height:56px;font-size:20px}
   .touch #rl-balk .rl-midden{gap:8px;padding:5px 8px;min-height:0}
   .touch #rl-balk .rl-bord{width:40px;height:40px;border-width:5px;font-size:16px}
   .touch #rl-balk small{display:none}.touch #rl-balk .rl-zegt{font-size:12.5px}.touch #rl-balk .rl-weg{font-size:12px}
-  #rl-menu{justify-content:flex-start;gap:8px;padding:10px}#rl-menu h2{font-size:24px}
+  #rl-menu{justify-content:flex-start;gap:6px;padding:8px 10px}#rl-menu h2{font-size:22px}#rl-menu>p{display:none}#rl-menu button{min-height:40px}
   #rl-menu .rl-rooster{gap:6px}#rl-menu .rl-rooster button{padding:7px 9px}#rl-menu .rl-rooster span{font-size:12px}#rl-menu .rl-rooster strong{font-size:14px}
 }

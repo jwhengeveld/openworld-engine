@@ -1,5 +1,5 @@
 // Lesroutes uit het wegennet en de borden van de stad: welke weg op, waar je voorrang geeft, waar een licht of zebrapad is en hoe hard je mag.
-import { json, ground, clamp, angDiff } from '../../engine/kern/core.js'; import { STAD, ZIJ, heeftLaag } from '../../engine/kern/stad.js'; import { net, nearest, lights, startWeg } from '../../engine/wereld/net.js';
+import { json, ground, clamp, angDiff } from '../../engine/kern/core.js'; import { STAD, ZIJ, heeftLaag } from '../../engine/kern/stad.js'; import { net, nearest, lights, startWeg } from '../../engine/wereld/net.js'; import { spoorBij } from '../../engine/leven/actors.js';
 
 const STAP = 2, RIJWEG = k => k <= 5, sleutel = (e, d) => e.i * 2 + (d > 0 ? 1 : 0), knoop = (e, d) => d > 0 ? e.b : e.a;
 /** de snelheid die bij de soort weg hoort als er geen bord staat (hoofdweg, verzamelweg, woonstraat, woonerf, erf) */ const STANDAARD = k => k <= 3 ? 50 : k === 4 ? 30 : 15;
@@ -60,6 +60,7 @@ export function zoekRoute(meters, wens = {}) {
     const Q = vanaf.length > 8 ? vanaf : S, e = Q[Math.random() * Q.length | 0], d = e.o || Math.random() < .5 ? 1 : -1, q = rit(e, d, meters, wens.recht || 1.6); const T = tel(q.L);
     let s = -Math.max(0, meters - q.m) / 12 + Math.random() * 2; for (const k in T) { const w = wens[k] || 0; s += w * Math.min(T[k], k === 'bocht' ? 6 : 4); }
     if (wens.recht) s -= T.bocht * 2; if (!groot) s -= T.licht * 3; s += T.woon / q.L.length * 3; s -= q.L.reduce((a, [f]) => a + (f.k === 5 ? f.L : 0), 0) / q.m * 6; /* liever niet over woonerven: smal en vol geparkeerde auto's */
+    /* niet eindigen tussen de tramrails: daar kun je niet parkeren */ if (q.L.slice(-2).some(([f]) => f.p.some(p => spoorBij(p[0], p[1], p[2], 6)))) s -= 9;
     if (s > bs) { bs = s; beste = q; }
   }
   return beste && maak(beste.L, meters);

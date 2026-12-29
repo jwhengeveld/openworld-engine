@@ -1,7 +1,7 @@
 // De rijles zelf: de route volgen, opletten op de regels, de instructeur laten praten en aan het eind de uitslag.
 // Fouten zijn nooit het einde: een opmerking en punten eraf. Alleen bij het examen is een gevaarlijke fout een onvoldoende.
 import { G, clamp, angDiff, cls } from '../../engine/kern/core.js'; import { ZIJ, sleutel } from '../../engine/kern/stad.js'; import { haak } from '../../engine/kern/haken.js'; import { input } from '../../engine/kern/input.js';
-import { net, nearest, lights, signal } from '../../engine/wereld/net.js'; import { cars, moving, riders, makeCar } from '../../engine/leven/actors.js';
+import { net, nearest, lights, signal } from '../../engine/wereld/net.js'; import { cars, moving, riders, makeCar, spoorBij } from '../../engine/leven/actors.js';
 import { ground } from '../../engine/kern/core.js'; import { pl, place, leave, enterCar, applyHandlingPreset, setHandling, handling } from '../../engine/speler/player.js';
 import { addMoney } from '../../engine/kern/voortgang.js'; import { ui } from '../../engine/kern/melding.js'; import { sfx } from '../../engine/geluid/audio.js';
 import { toonUitslag, sluitUitslag } from '../uitslag.js';
@@ -76,6 +76,7 @@ function vakOpzij(p) {
   return o * ZIJ;
 }
 function maakVak(R, s, tussen) {
+  /* nooit een vak op of vlak naast de rails: dan schuift het terug */ for (let n = 0; n < 14 && s > 24; n++, s -= 8) { const q = op(R, s), k = vakOpzij(q); if (!spoorBij(q.x - q.dz * k, q.y, q.z + q.dx * k, 3.5)) break; }
   const p = op(R, s), o = vakOpzij(p), h = Math.atan2(-p.dz, p.dx), v = { s, x: p.x - p.dz * o, z: p.z + p.dx * o, y: p.y, h, dx: p.dx, dz: p.dz, tussen };
   if (tussen) for (const k of [-9.5, 9.5]) { const x = v.x + p.dx * k, z = v.z + p.dz * k; let vrij = true; cars.near(x, z, 3.5, () => { vrij = false; }); if (vrij) zetStil(x, z, h, p.y); }
   return v;
