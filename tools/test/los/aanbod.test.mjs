@@ -22,9 +22,9 @@ test('het bestand in de repository klopt met het schema en met de regels van het
   assert.deepEqual(kijkSchema(echt, leesSchema('aanbod')), []);
   const k = kijkAanbod(echt);
   assert.deepEqual(k.fouten, []);
-  assert.equal(k.steden.length + k.spellen.length, echt.pakketten.length);
+  assert.equal(k.steden.length + k.spellen.length + k.uitbreidingen.length, echt.pakketten.length);
   assert.equal(k.overgeslagen, 0);
-  for (const d of [...k.steden, ...k.spellen])
+  for (const d of [...k.steden, ...k.spellen, ...k.uitbreidingen])
     assert.ok(
       leesAdres(d.pakket).every(b => b.startsWith('https://')),
       `${d.id} staat op een adres met https`
