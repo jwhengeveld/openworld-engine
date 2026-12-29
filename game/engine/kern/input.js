@@ -1,8 +1,13 @@
-// Toetsenbord, muis, gamepad en aanraking.
+// Toetsenbord, muis en aanraking, en de stand van de controller erbij (die komt uit invoer/).
 import { G, clamp } from './core.js';
+import { steerCurve } from './invoer/gevoelig.js';
 import { rol } from './toetsen.js';
 import { eerste } from './haken.js';
 import { regels } from './spelregels.js';
+import { PK, laatLos, stapPad } from './invoer/acties.js';
+import { vanSpeler } from './invoer/pad.js';
+import { opSplit } from './invoer/samen.js';
+import { tril } from './invoer/tril.js';
 const K = {};
 let mx = 0,
   my = 0,
@@ -12,76 +17,15 @@ const taps = {};
 export const on = (k, f) => (taps[k] ||= []).push(f);
 /** biedt een toets aan wie zich met de haak 'toets' heeft gemeld (een open kaart, een cabine, een les); true als iemand hem gebruikt */ G.toetsVoor =
   k => !!eerste('toets', k);
-const fire = k => {
+export const fire = k => {
   if (regels.besturing?.dicht?.has(k) || G.toetsVoor(k)) return;
   (taps[k] || []).forEach(f => f());
 };
 /** geeft aan of toets k nu ingedrukt is */
-export const ingedrukt = k => !!K[k];
-// Radiale deadzone, en stuurcurve (aangepast van depixeled-chris, MIT; zie licenties.txt bij 'bediening met een controller')
-/** negeert kleine uitslag van een stick binnen dz en schaalt de rest */
-export function radialDeadzone(x, y, dz = 0.12) {
-  const mag = Math.hypot(x, y);
-  if (mag <= dz) return { x: 0, y: 0 };
-  const s = Math.min(1, (mag - dz) / (1 - dz)) / mag;
-  return { x: x * s, y: y * s };
-}
-/** maakt sturen rond het midden rustiger en bij volle uitslag sterker */
-export const steerCurve = x => 0.35 * x + 0.65 * x * x * x;
-let padGuardUntil = 0;
-const triggerVal = (v, dz = 0.06) => (performance.now() < padGuardUntil ? 0 : v > dz ? v : 0);
-const pickPad = () => {
-  const L = navigator.getGamepads?.();
-  if (!L) return null;
-  for (let i = 0; i < L.length; i++) if (L[i]?.connected) return L[i];
-  return null;
-};
-let lastRumble = 0;
-G.rumble = (strong = 0.4, weak = 0.3, ms = 140) => {
-  const now = performance.now();
-  if (now - lastRumble < 60) return;
-  const act = pickPad()?.vibrationActuator;
-  if (!act?.playEffect) return;
-  lastRumble = now;
-  act
-    .playEffect('dual-rumble', {
-      startDelay: 0,
-      duration: clamp(ms, 20, 600),
-      strongMagnitude: clamp(strong, 0, 1),
-      weakMagnitude: clamp(weak, 0, 1),
-    })
-    ?.catch?.(() => {});
-};
-/** controllerknoppen die een toets nadoen; knop 1 (B) is in het spel rennen en telt alleen in het menu */ const KNOPPEN =
-    [
-      [3, 'KeyE'],
-      [2, 'KeyV'],
-      [8, 'KeyM'],
-      [9, 'Escape'],
-      [5, 'KeyH'],
-      [4, 'KeyQ'],
-      [12, 'KeyN'],
-      [13, 'KeyK'],
-      [14, 'KeyB'],
-      [15, 'KeyL'],
-      [1, null],
-    ],
-  MENUKNOPPEN = { 1: 'Escape', 8: 'KeyM', 9: 'Escape' };
-/** een toets per druk; spel en menu delen de stand van de knoppen, zodat Start niet meteen weer dicht- of opendoet */ function padKnoppen(
-  o,
-  g,
-  menu
-) {
-  const k = g.buttons.some(b => b.pressed);
-  if (k && !o.knop) G.wekGeluid?.();
-  o.knop = k;
-  for (const [i, spel] of KNOPPEN) {
-    const p = !!g.buttons[i]?.pressed,
-      t = menu ? MENUKNOPPEN[i] : spel;
-    if (p && !o['g' + i] && t) fire(t);
-    o['g' + i] = p;
-  }
-}
+export const ingedrukt = k => !!(K[k] || PK[k]);
+G.rumble = (sterk, zwak, ms, trekker, p) => tril(sterk, zwak, ms, trekker, p);
+const pads = { x: 0, y: 0 }; // beeld draaien met de controller, in radialen
+let vorige = 0;
 export const input = {
   x: 0,
   y: 0,
@@ -104,59 +48,45 @@ export const input = {
   thb: false,
   tnit: false,
   tfire: false,
+  /** draait de controller nu het beeld? (bovenaf draait het anders alleen met de muisknop) */ padKijkt: false,
   look() {
-    const r = { x: mx * sens * G.set.sens, y: my * sens * G.set.sens * (G.set.inv ? -1 : 1) };
-    mx = my = 0;
+    const r = { x: mx * sens * G.set.sens + pads.x, y: my * sens * G.set.sens * (G.set.inv ? -1 : 1) + pads.y };
+    mx = my = pads.x = pads.y = 0;
     return r;
   },
-  /** met het menu open staat het spel stil: alleen de knoppen lezen om het te sluiten */ menuPad() {
-    const g = pickPad();
-    if (g) padKnoppen(this, g, true);
-  },
   poll() {
-    const multi = (G.splitCount || 1) >= 2;
-    const g = pickPad();
-    let x = (K.KeyD || (!multi && K.ArrowRight) ? 1 : 0) - (K.KeyA || (!multi && K.ArrowLeft) ? 1 : 0),
-      y = (K.KeyW || (!multi && K.ArrowUp) ? 1 : 0) - (K.KeyS || (!multi && K.ArrowDown) ? 1 : 0);
-    let run = K.ShiftLeft || (!multi && K.ShiftRight),
-      hb = K.Space;
-    if (g) {
-      const ls = radialDeadzone(g.axes[0] || 0, g.axes[1] || 0),
-        rs = radialDeadzone(g.axes[2] || 0, g.axes[3] || 0);
-      x += G.pl?.mode === 'car' ? steerCurve(ls.x) : ls.x;
-      /* rond het midden fijner sturen */ y -= ls.y;
-      mx += rs.x * 14;
-      my += rs.y * 10;
-      if (!G.padVuur?.()) y += triggerVal(g.buttons[7]?.value || 0) - triggerVal(g.buttons[6]?.value || 0);
-      hb ||= g.buttons[0]?.pressed;
-      run ||= g.buttons[10]?.pressed || g.buttons[1]?.pressed;
-      padKnoppen(this, g);
+    const multi = (G.splitCount || 1) >= 2,
+      t = performance.now(),
+      dt = Math.min(0.1, (t - vorige) / 1000);
+    vorige = t;
+    const p = stapPad(dt, fire, { snel: G.pl?.v || 0, richt: this.aim });
+    if (p.knop) G.wekGeluid?.();
+    this.padKijkt = !!(p.kx || p.ky);
+    if (this.enabled) {
+      pads.x += p.kx;
+      pads.y += p.ky;
+      if (p.zoom) G.padZoom?.(p.zoom * dt);
     }
+    let x = (K.KeyD || (!multi && K.ArrowRight) ? 1 : 0) - (K.KeyA || (!multi && K.ArrowLeft) ? 1 : 0) + p.x,
+      y = (K.KeyW || (!multi && K.ArrowUp) ? 1 : 0) - (K.KeyS || (!multi && K.ArrowDown) ? 1 : 0) + p.y + p.gas - p.rem;
+    let run = K.ShiftLeft || PK.ShiftLeft || (!multi && K.ShiftRight),
+      hb = K.Space || PK.Space || p.op > 0.15;
     {
-      const p = g ? radialDeadzone(g.axes[0] || 0, g.axes[1] || 0) : { x: 0, y: 0 },
-        k = steerCurve,
+      const k = steerCurve,
         a = this.enabled ? 1 : 0,
         V = this.vlieg;
       /* vliegen heeft eigen assen: neus en gas los van elkaar */ V.x =
-        a * clamp((K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + k(p.x) + this.tx, -1, 1);
-      V.neus = a * clamp((K.ArrowUp ? 1 : 0) - (K.ArrowDown ? 1 : 0) - k(p.y) + this.ty, -1, 1);
+        a * clamp((K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + k(p.sx) + this.tx, -1, 1);
+      V.neus =
+        a * clamp((K.ArrowUp ? 1 : 0) - (K.ArrowDown ? 1 : 0) + k(p.sy) * (p.invVlieg ? -1 : 1) + this.ty, -1, 1);
       V.gas =
         a *
-        clamp(
-          (K.KeyW ? 1 : 0) -
-            (K.KeyS ? 1 : 0) +
-            (g ? triggerVal(g.buttons[7]?.value || 0) - triggerVal(g.buttons[6]?.value || 0) : 0) +
-            (this.tgas ? 1 : 0) -
-            (this.tbrake ? 1 : 0),
-          -1,
-          1
-        );
+        clamp((K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0) + p.gas - p.rem + (this.tgas ? 1 : 0) - (this.tbrake ? 1 : 0), -1, 1);
     }
     const pedalY = (this.tgas ? 1 : 0) - (this.tbrake ? 1 : 0);
     if (!this.enabled) {
       x = y = 0;
       run = hb = false;
-      padGuardUntil = performance.now() + 250;
     }
     this.x = clamp(x + (this.enabled ? this.tx : 0), -1, 1);
     this.y = clamp(y + (this.enabled ? this.ty + pedalY : 0), -1, 1);
@@ -165,19 +95,20 @@ export const input = {
     if (!hb && !this.thb) this.jump = false;
     this._j = hb;
     this.hb = !!hb || (this.enabled && this.thb);
-    this.down = !!K.KeyC;
+    this.down = !!K.KeyC || p.neer > 0.15;
+    /* hoe hard omhoog of omlaag: met de trekkers van een controller precies zo veel als je indrukt */
+    this.hoog = this.enabled ? clamp((K.Space || this.thb ? 1 : 0) + p.op - (K.KeyC ? 1 : 0) - p.neer, -1, 1) : 0;
     this.pitchKey = this.enabled && !multi ? (K.ArrowUp ? 1 : 0) - (K.ArrowDown ? 1 : 0) : 0;
     this.fire = !!(
       this.enabled &&
-      (K.KeyF || (this.locked && this.mouseHeld) || this.tfire || (G.padVuur?.() && (g?.buttons[7]?.value || 0) > 0.4))
+      (K.KeyF || PK.KeyF || (this.locked && this.mouseHeld) || this.tfire || p.vuur > 0.35)
     );
-    this.aim = !!(this.enabled && (this.muisAim || this.taim || (G.padVuur?.() && (g?.buttons[6]?.value || 0) > 0.3)));
+    this.aim = !!(this.enabled && (this.muisAim || this.taim || p.richt > 0.3));
   },
 };
 /** Lees invoer voor speler 0..3 in lokale splitscreen (toetsenbord + optioneel tot 4 gamepads). */
 export function readSplitInput(idx = 0) {
-  const pads = navigator.getGamepads?.() || [];
-  const gp = pads[idx]?.connected ? pads[idx] : null;
+  const gp = vanSpeler(idx);
   let x = 0,
     y = 0,
     drift = false,
@@ -216,30 +147,18 @@ export function readSplitInput(idx = 0) {
     boost = !!K.NumpadEnter;
   }
   if (gp) {
-    const ls = radialDeadzone(gp.axes[0] || 0, gp.axes[1] || 0);
-    x += ls.x;
-    y -= ls.y;
-    y += triggerVal(gp.buttons[7]?.value || 0) - triggerVal(gp.buttons[6]?.value || 0);
-    if (gp.buttons[0]?.pressed) y = Math.max(y, 1); // A / Kruisje gas
-    if (gp.buttons[1]?.pressed) y = Math.min(y, -1); // B / Cirkel rem
-    drift ||= !!gp.buttons[5]?.pressed; // RB
-    item ||= !!(gp.buttons[4]?.pressed || gp.buttons[2]?.pressed || gp.buttons[3]?.pressed); // LB / X / Y
-    boost ||= !!gp.buttons[10]?.pressed; // L3
-    cam ||= !!gp.buttons[8]?.pressed;
+    const q = opSplit(gp, G.splitVaart?.(idx) || 0);
+    x += q.x;
+    y += q.gas - q.rem;
+    drift ||= q.drift;
+    item ||= q.item;
+    boost ||= q.boost;
+    cam ||= q.cam;
   }
   return { x: clamp(x, -1, 1), y: clamp(y, -1, 1), drift, item, boost, cam };
 }
 /** koppelt toetsenbord, muis, controller en aanraking aan het spel op canvas cv */
 export function initInput(cv) {
-  addEventListener('gamepadconnected', e => {
-    G.padName = e.gamepad?.id || 'Controller';
-    padGuardUntil = performance.now() + 250;
-    G.onPad?.(true, G.padName);
-  });
-  addEventListener('gamepaddisconnected', () => {
-    G.padName = '';
-    G.onPad?.(false, '');
-  });
   addEventListener('keydown', e => {
     if (e.target.closest?.('input,select')) return;
     /* volledig scherm vanuit het spel: F11 of Alt + Enter */
@@ -275,6 +194,7 @@ export function initInput(cv) {
   });
   addEventListener('blur', () => {
     for (const k in K) K[k] = 0;
+    laatLos();
   });
   let held = false;
   const zetAim = v => {

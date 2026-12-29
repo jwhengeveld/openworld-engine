@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const { clamp, lerp, smooth, angDiff, rng, hash2 } = await import('../../../game/engine/kern/staat.js');
-const { radialDeadzone, steerCurve } = await import('../../../game/engine/kern/input.js');
+const { radialDeadzone, steerCurve } = await import('../../../game/engine/kern/invoer/gevoelig.js');
 const { vergelijkVersie } = await import('../../../game/engine/kern/updates.js');
 const { weerstand } = await import('../../../game/engine/ov/rijmodel.js');
 const bijna = (a, b, speling = 1e-9) => assert.ok(Math.abs(a - b) <= speling, `${a} is geen ${b}`);

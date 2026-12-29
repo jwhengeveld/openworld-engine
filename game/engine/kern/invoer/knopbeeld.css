@@ -1,0 +1,52 @@
+/* Knoppen van een controller op de plek van een toets (knopbeeld.js). Vorm: rond, schouder, trekker, klein, kruis of stick; de letter staat in data-pad. */
+:is(body.pad kbd,kbd[data-vast])[data-vorm]{--kb:27px;box-sizing:border-box;position:relative;display:inline-grid!important;place-items:center;flex:none;min-width:var(--kb)!important;width:auto;height:var(--kb)!important;margin-block:0;padding:0!important;border:2px solid var(--inkt);border-radius:50%!important;background:#fff;color:var(--inkt)!important;font-size:0!important;-webkit-text-stroke:0!important;vertical-align:middle;opacity:1}
+body.pad #prompt kbd[data-vorm]{--kb:40px}
+:is(body.pad kbd,kbd[data-vast])[data-vorm]::before{content:attr(data-pad);display:block;font:800 calc(var(--kb)*.56)/1 var(--letters);transform:translateY(.09em);color:inherit}
+:is(body.pad kbd,kbd[data-vast])[data-vorm=schouder]{min-width:calc(var(--kb)*1.35)!important;padding-inline:4px!important;border-radius:calc(var(--kb)*.42) calc(var(--kb)*.42) 5px 5px!important}
+:is(body.pad kbd,kbd[data-vast])[data-vorm=trekker]{min-width:calc(var(--kb)*1.35)!important;padding-inline:4px!important;border-radius:calc(var(--kb)*.28) calc(var(--kb)*.28) calc(var(--kb)*.48) calc(var(--kb)*.48)!important;background:var(--inkt);border-color:#fff;color:#fff!important}
+:is(body.pad kbd,kbd[data-vast])[data-vorm=klein]{--kb:24px}
+:is(body.pad kbd,kbd[data-vast])[data-vorm=kruis]{border-color:transparent;background:none;color:#fff!important;filter:drop-shadow(0 0 1px rgba(0,0,0,.6))}
+body.pad :is(#prompt,.op-licht) kbd[data-vorm=kruis]{color:inherit!important}
+:is(body.pad kbd,kbd[data-vast])[data-vorm=stick]{border-width:3px;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 3px rgba(13,18,22,.35)}
+:is(body.pad kbd,kbd[data-vast])[data-vorm=stick]::before{font-size:calc(var(--kb)*.46)}
+:is(body.pad kbd,kbd[data-vast])[data-teken]:not([data-teken=""])::before{content:"";width:calc(var(--kb)*.66);height:calc(var(--kb)*.66);transform:none;background:currentColor;-webkit-mask:var(--t) center/contain no-repeat;mask:var(--t) center/contain no-repeat}
+:is(body.pad kbd,kbd[data-vast])[data-vorm=kruis]::before{width:var(--kb)!important;height:var(--kb)!important}
+:is(body.pad kbd,kbd[data-vast])[data-teken=druk]::after{content:attr(data-pad);position:absolute;right:-4px;bottom:-5px;min-width:14px;padding:2px 2px 0;border-radius:3px;background:var(--inkt);color:#fff;font:800 11px/1 var(--letters);text-align:center}
+:is(body.pad kbd,kbd[data-vast])[data-teken=druk][data-pad=""]::after{display:none}
+/* cijfers op een keuzeknop zeggen met een controller niets: de gele rand wijst aan */
+body.pad button kbd[data-geen]{display:none!important}
+:is(body.pad kbd,kbd[data-vast])[data-teken=x]{--t:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5.5 5.5l13 13M18.5 5.5l-13 13' fill='none' stroke='%23000' stroke-width='3' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E")}
+:is(body.pad kbd,kbd[data-vast])[data-teken=o]{--t:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='7.5' fill='none' stroke='%23000' stroke-width='3'/%3E%3C/svg%3E")}
+:is(body.pad kbd,kbd[data-vast])[data-teken=v]{--t:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5.5 5.5h13v13h-13z' fill='none' stroke='%23000' stroke-width='3' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E")}
+:is(body.pad kbd,kbd[data-vast])[data-teken=d]{--t:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 4.5l8 14H4z' fill='none' stroke='%23000' stroke-width='3' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E")}
+:is(body.pad kbd,kbd[data-vast])[data-teken=menu]{--t:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 7h14M5 12h14M5 17h14' fill='none' stroke='%23000' stroke-width='2.6' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E")}
+:is(body.pad kbd,kbd[data-vast])[data-teken=beeld]{--t:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4.5 4.5h10v10h-10zM9.5 14.5v5h10v-10h-5' fill='none' stroke='%23000' stroke-width='2.4' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E")}
+:is(body.pad kbd,kbd[data-vast])[data-teken=op]{--t:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 2.5h6V9h6.500v6H15v6.500H9V15H2.500V9H9z' fill='none' stroke='%23000' stroke-width='1.600' stroke-linejoin='round'/%3E%3Cpath d='M9.600 3.100h4.800V9.600H9.600z'/%3E%3C/svg%3E")}
+:is(body.pad kbd,kbd[data-vast])[data-teken=neer]{--t:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 2.5h6V9h6.500v6H15v6.500H9V15H2.500V9H9z' fill='none' stroke='%23000' stroke-width='1.600' stroke-linejoin='round'/%3E%3Cpath d='M9.600 14.400h4.800v6.500H9.600z'/%3E%3C/svg%3E")}
+:is(body.pad kbd,kbd[data-vast])[data-teken=naarlinks]{--t:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 2.5h6V9h6.500v6H15v6.500H9V15H2.500V9H9z' fill='none' stroke='%23000' stroke-width='1.600' stroke-linejoin='round'/%3E%3Cpath d='M3.100 9.600h6.500v4.800H3.100z'/%3E%3C/svg%3E")}
+:is(body.pad kbd,kbd[data-vast])[data-teken=naarrechts]{--t:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 2.5h6V9h6.500v6H15v6.500H9V15H2.500V9H9z' fill='none' stroke='%23000' stroke-width='1.600' stroke-linejoin='round'/%3E%3Cpath d='M14.400 9.600h6.500v4.800h-6.500z'/%3E%3C/svg%3E")}
+:is(body.pad kbd,kbd[data-vast])[data-teken=dpad]{--t:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 2.5h6V9h6.500v6H15v6.500H9V15H2.500V9H9z'/%3E%3C/svg%3E")}
+:is(body.pad kbd,kbd[data-vast])[data-teken=druk]{--t:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3v9M8 8.500l4 4 4-4' fill='none' stroke='%23000' stroke-width='2.4' stroke-linejoin='round' stroke-linecap='round'/%3E%3Cpath d='M5 18h14' fill='none' stroke='%23000' stroke-width='2.4' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E")}
+:is(body.pad kbd,kbd[data-vast])[data-teken=plek-onder]{--t:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='19' r='4' /%3E%3Ccircle cx='19' cy='12' r='2.6' fill-opacity='.45'/%3E%3Ccircle cx='5' cy='12' r='2.6' fill-opacity='.45'/%3E%3Ccircle cx='12' cy='5' r='2.6' fill-opacity='.45'/%3E%3C/svg%3E")}
+:is(body.pad kbd,kbd[data-vast])[data-teken=plek-rechts]{--t:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='19' r='2.6' fill-opacity='.45'/%3E%3Ccircle cx='19' cy='12' r='4' /%3E%3Ccircle cx='5' cy='12' r='2.6' fill-opacity='.45'/%3E%3Ccircle cx='12' cy='5' r='2.6' fill-opacity='.45'/%3E%3C/svg%3E")}
+:is(body.pad kbd,kbd[data-vast])[data-teken=plek-links]{--t:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='19' r='2.6' fill-opacity='.45'/%3E%3Ccircle cx='19' cy='12' r='2.6' fill-opacity='.45'/%3E%3Ccircle cx='5' cy='12' r='4' /%3E%3Ccircle cx='12' cy='5' r='2.6' fill-opacity='.45'/%3E%3C/svg%3E")}
+:is(body.pad kbd,kbd[data-vast])[data-teken=plek-boven]{--t:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='19' r='2.6' fill-opacity='.45'/%3E%3Ccircle cx='19' cy='12' r='2.6' fill-opacity='.45'/%3E%3Ccircle cx='5' cy='12' r='2.6' fill-opacity='.45'/%3E%3Ccircle cx='12' cy='5' r='4' /%3E%3C/svg%3E")}
+
+/* het element dat je met een controller of de pijltjes aanwijst */
+[data-fk]{outline:4px solid var(--geel)!important;outline-offset:3px!important;box-shadow:0 0 0 3px var(--inkt)!important}
+button.op-hoofd[data-fk]{outline-color:#fff!important}
+#menu nav [data-fk],[data-fk-in]{outline-offset:-4px!important;box-shadow:none!important}
+input:is([type=radio],[type=checkbox])[data-fk]+span{outline:4px solid var(--geel);outline-offset:2px;position:relative;z-index:2}
+body.pad :focus:not([data-fk]){outline:none}
+
+/* lijst met keuzes en toetsenbord voor een controller */
+.fk-laag{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;width:auto;max-width:none;height:auto;max-height:none;margin:0;padding:12px;border:0;background:var(--waas);color:#fff;font:600 var(--l3)/1.25 var(--letters);pointer-events:auto}
+.fk-vak{display:grid;gap:var(--a3);width:min(520px,100%);max-height:calc(100dvh - 24px);padding:var(--a4);overflow:auto;border-radius:calc(var(--rond) + 2px);background:var(--diep)}
+.fk-vak h2{margin:0;font-size:var(--l4);line-height:1.15}
+.fk-lijst{display:grid;gap:6px}.fk-lijst button{width:100%;text-align:left}.fk-lijst [aria-pressed=true]{background:#fff;color:var(--blue)}
+.fk-laag.fk-typ{place-items:end center}.fk-typ .fk-vak{width:min(860px,100%)}
+.fk-tekst{min-height:44px;padding:.5em .7em .3em;border-radius:var(--rond);background:#fff;color:#0c2350;font-size:var(--l4);line-height:1.2;overflow-wrap:anywhere}.fk-tekst::after{content:"";display:inline-block;width:2px;height:1em;margin-left:2px;vertical-align:-.12em;background:var(--blue)}
+.fk-toetsen{display:grid;gap:6px}.fk-toetsen div{display:flex;gap:6px}.fk-toetsen button{flex:1 1 0;min-width:0;min-height:44px;padding:.35em 0 .15em;font-size:var(--l4)}.fk-toetsen .breed{flex-grow:2.4;font-size:var(--l3)}
+.fk-typ.cijfers .fk-vak{width:min(340px,100%)}
+.fk-uitleg{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0;font-size:var(--l2);color:var(--zacht)}.fk-uitleg span{display:inline-flex;align-items:center;gap:6px}
+@media(max-height:560px){.fk-vak{gap:8px;padding:10px 12px}.fk-toetsen button{min-height:36px}}

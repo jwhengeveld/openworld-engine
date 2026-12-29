@@ -1,4 +1,5 @@
 // De speler in de tram: instappen, zitten, rondlopen, uitstappen en meekijken.
+import { knopOf } from '../kern/invoer/acties.js';
 import { regels } from '../kern/spelregels.js';
 import { G, ground, clamp, lerp, angDiff } from '../kern/core.js';
 import { say } from '../leven/actors.js';
@@ -153,7 +154,7 @@ export function tramAct(n) {
       ui.toast(
         aanraak()
           ? 'Jij rijdt! Gas is rijden, Rem is remmen. Je kunt de knoppen op de tafel ook aantikken'
-          : 'Jij rijdt! W is rijden, S is remmen. Alles op de tafel werkt ook met de muis, V wisselt van standpunt'
+          : `Jij rijdt! ${knopOf('W')} is rijden, ${knopOf('S')} is remmen. Alles op de tafel werkt ook met de muis, ${knopOf('V')} wisselt van standpunt`
       );
       eindReis();
       G.ev?.('bestuurder');

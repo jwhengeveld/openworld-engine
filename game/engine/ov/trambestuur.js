@@ -1,4 +1,5 @@
 // Zelf rijden als bestuurder: knoppen, dienst, rijden, de cabine en wat er op het scherm staat.
+import { knopOf } from '../kern/invoer/acties.js';
 import { regels } from '../kern/spelregels.js';
 import * as T from 'three';
 import { G, clamp, lerp, ground } from '../kern/core.js';
@@ -227,7 +228,7 @@ export function drive(t, dt, nx, ahead) {
     t.comfort = Math.max(0, t.comfort - 0.2);
     sfx.bad();
     ui.toast(
-      `${nx.n} voorbijgereden. Stop en ${aanraak() ? 'kies bij Keuzes Achteruit rijden' : 'rij met R een stukje terug'}`
+      `${nx.n} voorbijgereden. Stop en ${aanraak() ? 'kies bij Keuzes Achteruit rijden' : `rij met ${knopOf('R')} een stukje terug`}`
     );
   }
   if (t.at && t.opening && t.openT !== undefined) {
