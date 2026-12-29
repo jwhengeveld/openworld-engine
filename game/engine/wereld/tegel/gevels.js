@@ -143,6 +143,16 @@ export function trapgevels(g) {
       }
       e *= 12;
       f *= 12;
+      // de herbouw rekent van textuurmaat naar plek: loopt die maat niet gelijk op met de muur, dan zou er een gat vallen
+      const scheef = P.some(q => {
+        const a = q * 12,
+          t = (S[a + 6] - S[e + 6]) / (S[f + 6] - S[e + 6]);
+        return Math.hypot(S[e] + (S[f] - S[e]) * t - S[a], S[e + 1] + (S[f + 1] - S[e + 1]) * t - S[a + 1]) > 30;
+      });
+      if (scheef) {
+        /* ramen zouden er scheef in staan */ for (const a of P) U[a * 24 + 21] &= ~3;
+        continue;
+      }
       const du = S[f + 6] - S[e + 6],
         y0 = S[a0 + 2] - S[a0 + 7],
         pt = (u, y, r, fl) => {
