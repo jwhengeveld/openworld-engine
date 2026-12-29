@@ -51,7 +51,12 @@ export function bouwScherm(f) {
   h.setAttribute('aria-label', 'Hendel: omhoog is rijden, omlaag is remmen');
   h.setAttribute('aria-valuemin', '-100');
   h.setAttribute('aria-valuemax', '100');
-  h.append(el('em', '', 'Rijden'), (K.greep = el('i')), el('em', '', 'Remmen'));
+  const kant = (x, toets) => {
+    const q = el('em', '', x);
+    q.append(el('kbd', '', toets));
+    return q;
+  };
+  h.append(kant('Rijden', 'W'), (K.greep = el('i')), kant('Remmen', 'S'));
   let pak = null;
   const naar = ev => {
     const r = h.getBoundingClientRect(),
@@ -69,6 +74,7 @@ export function bouwScherm(f) {
   for (const n of ['pointerup', 'pointercancel']) h.addEventListener(n, () => (pak = null));
   K.nood = el('button', 'tr-nood', 'Noodrem');
   K.nood.type = 'button';
+  K.nood.append(el('kbd', '', 'Spatie'));
   const nood = v => ev => {
     F.nood(v);
     ev.preventDefault();
@@ -90,7 +96,7 @@ export function toonScherm(rit, nu, tip) {
   document.body.classList.toggle('treintip', open && !!tip);
   if (!open) return;
   const h = rit.hendel || 0;
-  K.greep.style.transform = `translateY(${(-h * 76).toFixed(1)}px)`;
+  K.greep.style.transform = `translateY(${(-h * 48).toFixed(1)}px)`;
   K.greep.className = h > 0.03 ? 'rij' : h < -0.03 ? 'rem' : '';
   if (G.time - t < 0.2 && G.time >= t) return;
   t = G.time;

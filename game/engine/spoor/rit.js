@@ -8,7 +8,7 @@ import { input } from '../kern/input.js';
 import { pl } from '../speler/player.js';
 import { sfx, speak } from '../geluid/audio.js';
 import { stapRail } from '../ov/railklank.js';
-import { tekenvel, meter } from '../ov/meters.js';
+import { treinscherm } from './cabine.js';
 import { RitWereld } from './wereld.js';
 import { Loop } from './loop.js';
 import { SOORT, CABINE, COUPE } from './stel.js';
@@ -26,21 +26,12 @@ export class Rit {
   constructor(scene) {
     this.wereld = new RitWereld(scene);
     const { stellen, groep } = this.wereld;
-    // ---- schermen: een in de coupé, een in de cabine
-    this.info = tekenvel(640, 224);
-    this.tafel = tekenvel(640, 300);
+    // ---- het scherm in de coupé
+    this.info = treinscherm(640, 224);
     const s1 = new T.Mesh(new T.PlaneGeometry(1.0, 0.35), this.info.mat);
     s1.position.set(COUPE.L / 2 - 1.3, 3.1, 0);
     s1.rotation.y = -Math.PI / 2;
-    const s2 = new T.Mesh(new T.PlaneGeometry(1.08, 0.506), this.tafel.mat);
-    s2.rotation.y = -Math.PI / 2;
-    const k = new T.Group();
-    k.position.set(CABINE.scherm[0] + 0.1, CABINE.scherm[1] - 0.02, CABINE.scherm[2]);
-    k.rotation.z = -0.42;
-    s2.position.x = -0.06;
-    k.add(s2);
     stellen.binnen.add(s1);
-    stellen.cabine.add(k);
     // ---- het sein bij het vertrek: één paal die meereist naar de volgende halte
     const lamp = kl => {
         const b = new GB().mat(0.3, 0, 2).col(kl);
@@ -66,7 +57,7 @@ export class Rit {
   /** o: { kaart, weg, haltes, soort, zelf, minuut: vertrektijd in minuten, eind: naam op het bord } */
   begin(o) {
     const w = this.wereld;
-    w.begin(o.kaart, o.weg, o.haltes);
+    w.begin(o.kaart, o.weg, o.haltes, SOORT[o.soort].naam);
     this.o = o;
     this.loop = new Loop(w.baan, w.st, o.soort, !!o.zelf);
     this.minuut = o.minuut;
@@ -86,10 +77,10 @@ export class Rit {
   }
   /** de blik terug naar waar je normaal kijkt */
   kijkRecht() {
-    const h = this.wereld.baan.op(this.loop.s - 30).h - Math.PI / 2;
-    pl.yaw = h + (this.zicht === 'raam' ? -1.28 : this.zicht === 'buiten' ? 0.5 : 0);
-    pl.pitch = this.zicht === 'buiten' ? -0.16 : -0.05;
-    this.h0 = null;
+    /* de koers van nu; de trein draait daarna verder en de blik draait mee */ this.h0 = this.wereld.baan.op(this.loop.s - 30).h; // prettier-ignore
+    const h = this.h0 - Math.PI / 2;
+    pl.yaw = h + (this.zicht === 'raam' ? -1.12 : this.zicht === 'buiten' ? Math.PI + 0.34 : 0);
+    pl.pitch = this.zicht === 'buiten' ? -0.15 : -0.05;
   }
   anderZicht(z = ZICHT[(ZICHT.indexOf(this.zicht) + 1) % 3]) {
     this.zicht = z;
@@ -102,6 +93,11 @@ export class Rit {
     this.sein.visible = false;
     if (terug && this.terug) Object.assign(pl, this.terug);
     if (pl.mode === 'trein') Object.assign(pl, { mode: 'walk', show: true, v: 0, vy: 0 });
+  }
+  /** aan welke kant het perron ligt: 1 rechts, -1 links */
+  kant() {
+    const s = this.loop.s - this.loop.lang / 2;
+    return this.wereld.st.find(q => Math.abs(q.s - s) < q.half + 60)?.kant === 1 ? -1 : 1;
   }
   /** nu op de klok, in minuten van de dag */
   get nu() {
@@ -140,18 +136,16 @@ export class Rit {
       plek = (s, u) => w.plek(s, u),
       in_ = this.zicht === 'raam' ? 1 : this.zicht === 'voorin' ? 0 : -1;
     st.begin();
-    const bak = st.zet(soort, L.s, 1, plek, in_);
+    const bak = st.zet(soort, L.s, 1, plek, in_, L.deuren * this.kant());
     if (this.tegen) st.zet(this.tegen.soort, this.tegen.s, -1, (s, u) => w.plek(s, u, this.tegen.v0));
     st.klaar();
     st.binnen.visible = in_ === 1;
     st.cabine.visible = in_ === 0;
     if (bak) {
-      const tril = G.set?.rust ? 0 : Math.min(1, L.v / 30);
-      bak.y += Math.sin(G.time * 5.1) * 0.006 * tril + Math.sin(G.time * 12.7) * 0.0018 * tril;
       st.leg(in_ ? st.binnen : st.cabine, bak);
-      const ex = in_ ? -1.0 : CABINE.oog[0] - 10.5 + SOORT[soort].bak / 2,
-        ey = in_ ? 2.42 : CABINE.oog[1],
-        ez = in_ ? 0.93 : CABINE.oog[2],
+      const ex = in_ ? COUPE.oog[0] : CABINE.oog[0] - 10.5 + SOORT[soort].bak / 2,
+        ey = in_ ? COUPE.oog[1] : CABINE.oog[1],
+        ez = in_ ? COUPE.oog[2] : CABINE.oog[2],
         c = Math.cos(bak.h),
         s = Math.sin(bak.h);
       if (!in_) {
@@ -162,12 +156,12 @@ export class Rit {
       if (this.h0 != null) pl.yaw += hoek(bak.h - this.h0);
       this.h0 = bak.h;
       cam.position.set(bak.x + c * ex + s * ez, bak.y + ey + Math.sin(bak.hel) * ex, bak.z - s * ex + c * ez);
-      cam.rotation.set(pl.pitch, pl.yaw, Math.sin(G.time * 3.1) * 0.0012 * tril, 'YXZ');
+      cam.rotation.set(pl.pitch, pl.yaw, 0, 'YXZ');
       w.dak = [bak.x, bak.z, bak.h, SOORT[soort].bak / 2, 1.5, bak.y + 3.9];
     } else {
-      const m = w.plek(L.s - Math.min(46, L.lang / 2), this.P),
+      const m = w.plek(L.s - 9, this.P),
         cp = Math.cos(pl.pitch),
-        R = 40;
+        R = 19;
       if (this.h0 != null) pl.yaw += hoek(m.h - this.h0);
       this.h0 = m.h;
       cam.position.set(m.x + Math.sin(pl.yaw) * cp * R, Math.max(w.grond + 1.6, m.y + 3 - Math.sin(pl.pitch) * R), m.z + Math.cos(pl.yaw) * cp * R); // prettier-ignore
@@ -287,34 +281,35 @@ export class Rit {
       v.tekst(`${Math.round(L.v * 3.6)} km/u`, 622, 210, 24, '#abbdc8', 140, 'right', true);
       v.map.needsUpdate = true;
     }
-    if (this.zicht === 'voorin' && (this.tafelT -= dt) < 0) {
-      this.tafelT = 0.12;
-      const v = this.tafel,
-        mag = L.mag * 3.6,
-        lager = L.straks(1500);
-      v.vlak(0, 0, 640, 300, '#101a22');
-      meter(v, 150, 166, Math.round(L.v * 3.6), mag, 160, 120);
-      v.tekst(klok(this.nu), 622, 40, 34, '#f3f8fa', 130, 'right', true);
-      v.tekst(h.naam, 350, 104, 30, '#f3f8fa', 280);
-      const rest = Math.max(0, h.kop - L.s);
-      v.tekst(L.bij >= 0 ? `vertrek ${klok(this.minuut + L.haltes[L.bij].af / 60)}` : rest > 950 ? `${(rest / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(rest / 5) * 5} m`, 350, 146, 30, '#6ae6c1', 280); // prettier-ignore
-      v.tekst(`aankomst ${klok(this.minuut + h.aan / 60)}`, 350, 180, 22, '#abbdc8', 280);
-      if (lager) v.tekst(`straks ${Math.round(lager.v * 3.6)} over ${lager.d} m`, 350, 214, 22, '#ffc05c', 280);
-      // hendel: groen naar boven is rijden, geel naar beneden is remmen
-      v.vlak(350, 236, 280, 14, '#2b3a45');
-      const k = this.o.zelf ? this.hendel || 0 : L.trek - L.rem;
-      v.vlak(k > 0 ? 490 : 490 + 140 * k, 236, 140 * Math.abs(k), 14, k > 0 ? '#6ae6c1' : '#ffc05c');
-      v.vlak(489, 230, 2, 26, '#f3f8fa');
-      v.tekst(
-        L.bij >= 0 ? (L.open ? 'Deuren open' : 'Deuren dicht') : L.nood ? 'NOODREM' : '',
-        350,
-        284,
-        22,
-        '#abbdc8',
-        280
-      );
-      v.map.needsUpdate = true;
-    }
+    if (this.zicht !== 'voorin') return;
+    const k = this.o.zelf ? this.hendel || 0 : L.trek - L.rem,
+      bij = L.bij >= 0 ? L.haltes[L.bij] : null;
+    this.wereld.stellen.bediening.stand(dt, k, G.wet || 0);
+    if ((this.tafelT -= dt) > 0) return;
+    this.tafelT = 0.12;
+    const lager = L.straks(1500),
+      rest = Math.max(0, h.kop - L.s),
+      eerst = L.haltes.indexOf(h) + 1;
+    this.wereld.stellen.bediening.teken({
+      kop: bij ? 'Nu in' : 'Volgend station',
+      klok: klok(this.nu),
+      naam: (bij || h).naam,
+      afstand: bij
+        ? ''
+        : rest > 950
+          ? `${(rest / 1000).toFixed(1).replace('.', ',')} km`
+          : `${Math.round(rest / 5) * 5} m`,
+      aankomst: bij ? `vertrek ${klok(this.minuut + bij.af / 60)}` : `aankomst ${klok(this.minuut + h.aan / 60)}`,
+      haltes: L.haltes
+        .slice(bij ? eerst - 1 : eerst, (bij ? eerst - 1 : eerst) + 2)
+        .map(q => [klok(this.minuut + q.aan / 60), q.naam]),
+      v: Math.round(L.v * 3.6),
+      mag: Math.round(L.mag * 3.6),
+      straks: lager ? [Math.round(lager.v * 3.6), lager.d] : null,
+      trek: Math.round(k * 50) / 50,
+      deuren: L.deuren > 0.02,
+      nood: !!L.nood,
+    });
   }
   /** het geluid komt als laatste, na dat van de trams in de stad */
   klank(dt) {

@@ -176,7 +176,7 @@ export function bouwStuk(n, o) {
       Lb = Math.max(...B.sp),
       Rb = Math.min(...B.sp);
     if (La - Ra > 1 || Lb - Rb > 1) {
-      V.kleur(BALLAST, S.effen);
+      V.kleur(BALLAST, S.grind);
       V.vier(A.D(Ra, A.z - 0.26), B.D(Rb, B.z - 0.26), B.D(Lb, B.z - 0.26), A.D(La, A.z - 0.26), [[A.s, Ra], [B.s, Rb], [B.s, Lb], [A.s, La]]); // prettier-ignore
     }
     if (hol || diep) continue;
@@ -184,7 +184,7 @@ export function bouwStuk(n, o) {
     for (const k of [1, -1]) {
       const pa = profiel(A, k),
         pb = profiel(B, k);
-      V.kleur(BALLAST, S.effen);
+      V.kleur(BALLAST, S.grind);
       trek(V, pa.slice(0, 4), pb.slice(0, 4), A.D, B.D, A.s, B.s, k < 0);
       V.kleur(GRAS, S.gras);
       trek(V, pa.slice(3), pb.slice(3), A.D, B.D, A.s, B.s, k < 0);
@@ -258,6 +258,22 @@ export function bouwStuk(n, o) {
       [x, , y] = q.D(Math.min(...q.sp) - 3.1, 0);
     V.kleur([0.7, 0.7, 0.68], S.effen).doos(x, q.z - 0.8, y, 0.12, 1.1, 0.3, q.p.h);
   });
+  // ---- seinen: om de anderhalve kilometer een voor ons, en aan de overkant een van achteren voor de andere kant op
+  elke(
+    a,
+    b,
+    1400,
+    s => {
+      if (baan.brug(s) || sporen.st.some(q => Math.abs(q.s - s) < q.half + 160)) return;
+      const q = op(s);
+      seinpaal(V, q, Math.min(...q.sp) - 2.9, 1);
+      if (q.sp.length > 1) seinpaal(V, q, Math.max(...q.sp) + 2.9, -1);
+      /* de kast met de besturing staat ernaast */ const [x, , y] = q.D(Math.min(...q.sp) - 4.4, 0, 6);
+      V.kleur([0.3, 0.32, 0.31], S.effen).doos(x, q.z - 1.4, y, 1.7, 2.1, 0.7, q.p.h);
+      V.kleur([0.2, 0.21, 0.21], S.effen).doos(x, q.z + 0.7, y, 1.85, 0.08, 0.85, q.p.h);
+    },
+    700
+  );
   for (const bd of baan.borden)
     if (bd.s >= a && bd.s < b && bd.s > 60) {
       const q = op(bd.s),
@@ -280,6 +296,25 @@ export function bouwStuk(n, o) {
   for (const q of sporen.st)
     if (!q.keerpunt && q.s >= a && q.s < b) stationsgebouw(V, q, op, borden, licht, baan.brug(q.s)?.tunnel);
   return { vel: V, borden, x0, y0 };
+}
+/** seinpaal met een zwart bord en drie lampen; k = 1 is te lezen als je met de lijn mee rijdt, en staat op groen */
+function seinpaal(V, q, v, k) {
+  const { D, z, p } = q,
+    h = p.h;
+  V.kleur([0.3, 0.3, 0.29], S.effen).doos(...D(v, z - 1, 0), 0.6, 0.75, 0.6, h);
+  V.kleur([0.32, 0.34, 0.34], S.metaal).doos(...D(v, z - 0.3, 0), 0.14, 5.2, 0.14, h);
+  for (const e of [-0.17, 0.17]) V.staaf(D(v + e, z - 0.3, k * 0.22), D(v + e, z + 3.6, k * 0.22), 0.018);
+  for (let i = 0; i < 11; i++) V.staaf(D(v - 0.17, z + i * 0.34, k * 0.22), D(v + 0.17, z + i * 0.34, k * 0.22), 0.012);
+  V.kleur([0.012, 0.012, 0.013], S.effen).doos(...D(v, z + 3.75, -k * 0.1), 0.05, 1.35, 0.62, h, true);
+  V.doos(...D(v, z + 3.85, 0), 0.24, 1.15, 0.36, h, true);
+  if (k < 0) return;
+  for (let i = 0; i < 3; i++) {
+    const n = V.aantal,
+      y = z + 4 + i * 0.36;
+    V.kleur(i ? [0.05, 0.05, 0.05] : [0.05, 1, 0.3], i ? S.effen : S.licht).doos(...D(v, y, -0.14), 0.03, 0.17, 0.17, h); // prettier-ignore
+    if (!i) for (let j = n; j < V.aantal; j++) V.s[j * 3 + 1] = 2.4;
+    V.kleur([0.012, 0.012, 0.013], S.effen).doos(...D(v, y + 0.19, -0.24), 0.24, 0.025, 0.24, h, true);
+  }
 }
 /** een mast die op een perron zou staan schuift naar het midden ervan */
 function perronplek(sporen, s, v) {

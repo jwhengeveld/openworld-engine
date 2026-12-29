@@ -60,6 +60,10 @@ export async function buildWorld(sc) {
   masker.unpackAlignment = 1;
   masker.needsUpdate = true;
   U.uOrtho.value = ortho;
+  /* dezelfde platen (volgorde: LAY) voor wie buiten de stad bouwt, zoals het land langs het spoor */ G.grondPlaten = {
+    tA: { value: tA },
+    tN: { value: tN },
+  };
   const uni = {
     tA: { value: tA },
     tN: { value: tN },

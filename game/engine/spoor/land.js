@@ -13,7 +13,7 @@ const KLEUR = {
   water: [0.02, 0.032, 0.034],
   weg: [0.105, 0.105, 0.108],
   steen: [0.16, 0.155, 0.15],
-  stad: [0.105, 0.112, 0.07],
+  stad: [0.086, 0.11, 0.046],
   zand: [0.36, 0.3, 0.21],
   heide: [0.1, 0.075, 0.062],
 };
@@ -672,8 +672,9 @@ export function maakLand(
     }
     if (e.t === 'tank' || e.t === 'toren') {
       const r = Math.sqrt(A / Math.PI),
-        h = e.t === 'tank' ? Math.min(14, r * 1.5) : 26 + R() * 14,
-        v = cel(x, y).kleur(e.t === 'tank' ? [0.5, 0.52, 0.52] : [0.3, 0.14, 0.09], S.effen),
+        /* een dikke toren is een silo of een gashouder: van beton, en niet zo hoog */ dik = r > 5,
+        h = e.t === 'tank' ? Math.min(14, r * 1.5) : dik ? Math.min(20, 9 + r * 0.7) : 26 + R() * 14,
+        v = cel(x, y).kleur(e.t === 'tank' || dik ? [0.46, 0.47, 0.46] : [0.3, 0.14, 0.09], S.effen),
         P = (i, hh, q) => [x + Math.cos((i * Math.PI) / 6) * r * q, hh, -(y + Math.sin((i * Math.PI) / 6) * r * q)];
       for (let i = 0; i < 12; i++) {
         v.vier(P(i, -0.4, 1), P(i + 1, -0.4, 1), P(i + 1, h, 0.94), P(i, h, 0.94));
@@ -710,17 +711,18 @@ export function maakLand(
   }
   for (const p of F.muur) {
     const q = fijn(p, 5),
-      kl = R() < 0.5 ? [0.13, 0.19, 0.15] : [0.27, 0.25, 0.22];
+      /* een scherm vol klimop, of een van beton */ groen = R() < 0.6;
     for (let i = 2; i < q.length; i += 2) {
       const x = (q[i] + q[i - 2]) / 2,
         y = (q[i + 1] + q[i - 1]) / 2,
         d = spoor.bij(x, y, 400).d;
       if (d < 4.6 || d > 380) continue;
       const h = Math.atan2(q[i + 1] - q[i - 1], q[i] - q[i - 2]);
-      cel(x, y).kleur(kl, S.effen).doos(x, -0.3, -y, 4.9, 3.5, 0.16, h);
-      cel(x, y)
-        .kleur([0.2, 0.2, 0.2], S.effen)
-        .doos(q[i], -0.3, -q[i + 1], 0.22, 3.8, 0.3, h);
+      const v = cel(x, y);
+      if (groen) v.kleur([0.034, 0.062, 0.02], S.gras).doos(x, -0.3, -y, 4.95, 2.6 + R() * 0.5, 0.3 + R() * 0.16, h);
+      else v.kleur([0.31, 0.29, 0.255], S.effen).doos(x, -0.3, -y, 4.9, 3, 0.16, h);
+      v.kleur([0.24, 0.235, 0.225], S.effen).doos(q[i], -0.3, -q[i + 1], 0.24, 3.25, 0.32, h);
+      if (!groen) v.doos(x, 2.68, -y, 4.9, 0.1, 0.26, h);
     }
   }
   for (const p of F.draad) {
@@ -768,6 +770,74 @@ export function maakLand(
         if (F.vlak.some(e => (e.t === 'weg' || e.t === 'water') && binnen(e.r, x, y))) continue;
         boom(x, y, 2.6 + R() * 4.2, isLoof(), 0.5);
       }
+    }
+  }
+  // ---- de spoorsloot: tussen de baan en het weiland, met een dam waar een weg of huis komt
+  if (!licht) {
+    const l = lijn,
+      los = [];
+    let L = [];
+    const klaar = () => {
+      if (L.length >= 8) los.push(L);
+      L = [];
+    };
+    const bijweg = (x, y) =>
+      F.weg.some(({ p, b }) => {
+        for (let i = 2; i < p.length; i += 2) {
+          const dx = p[i] - p[i - 2],
+            dy = p[i + 1] - p[i - 1],
+            u = Math.max(0, Math.min(1, ((x - p[i - 2]) * dx + (y - p[i - 1]) * dy) / (dx * dx + dy * dy || 1)));
+          if (Math.hypot(x - p[i - 2] - dx * u, y - p[i - 1] - dy * u) < b / 2 + 7) return true;
+        }
+        return false;
+      });
+    for (const k of [1, -1]) {
+      for (let i = 0; i + 3 < l.length; i += 3) {
+        const dx = l[i + 3] - l[i],
+          dy = l[i + 4] - l[i + 1],
+          q = Math.hypot(dx, dy) || 1,
+          x = l[i] - (dy / q) * k * 22,
+          y = l[i + 1] + (dx / q) * k * 22;
+        if (Number.isNaN(q) || !(l[i + 2] > 0.4 && l[i + 2] < 3) || x < 0 || y < 0 || x >= VAK || y >= VAK) {
+          klaar();
+          continue;
+        }
+        const goed =
+          F.vlak.some(e => (e.t === 'gras' || e.t === 'akker' || e.t === 'ruig') && binnen(e.r, x, y)) &&
+          !F.vlak.some(e => e.t !== 'gras' && e.t !== 'akker' && e.t !== 'ruig' && binnen(e.r, x, y)) &&
+          !bezet(x, y, 12) &&
+          !bijweg(x, y) &&
+          !F.huis.some(e => Math.abs(e.r[0][0] - x) < 60 && Math.abs(e.r[0][1] - y) < 60);
+        if (goed) L.push(x, y);
+        else klaar();
+      }
+      klaar();
+    }
+    for (const p of los) {
+      const v = cel(p[0], p[1]);
+      lint(v.kleur([0.04, 0.056, 0.022], S.gras), p, 4.2, () => 0.075);
+      lint(v.kleur(KLEUR.water, S.water), p, 2.3, () => 0.1);
+      /* riet langs de kant: losse pollen */ v.kleur([0.105, 0.115, 0.036], S.gras);
+      for (let i = 2; i < p.length; i += 2)
+        for (let n = 0; n < 12; n++) {
+          if (R() < 0.45) continue;
+          const u = R(),
+            dx = p[i] - p[i - 2],
+            dy = p[i + 1] - p[i - 1],
+            q = Math.hypot(dx, dy) || 1,
+            w = (R() < 0.5 ? 1 : -1) * (1.15 + R() * 0.35),
+            x = p[i - 2] + dx * u - (dy / q) * w,
+            y = p[i - 1] + dy * u + (dx / q) * w,
+            a = R() * 3,
+            h = 0.5 + R() * 0.8,
+            b = 0.1 + R() * 0.12;
+          for (const c of [a, a + 1.57]) {
+            const X = Math.cos(c) * b,
+              Y = Math.sin(c) * b;
+            v.drie([x - X, 0, -y + Y], [x + X, 0, -y - Y], [x + X * 0.3, h, -y]);
+            v.drie([x + X, 0, -y - Y], [x - X, 0, -y + Y], [x - X * 0.3, h * 0.9, -y]);
+          }
+        }
     }
   }
   if (bak.length) V.forEach(v => v.uitsnijden(bak));

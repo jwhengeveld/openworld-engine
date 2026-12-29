@@ -3,11 +3,11 @@ import * as T from 'three';
 import { patch } from '../kern/core.js';
 
 const W = 1024,
-  H = 1024,
+  H = 1280,
   NW = 512,
   NH = 104,
   KOL = 2,
-  RIJ = 8 /* daaronder een rij spoornummers met de klok */,
+  RIJ = 8 /* daaronder een rij spoornummers met de klok, en het vertrekbord */,
   SN = 80;
 export class Borden {
   constructor() {
@@ -25,19 +25,19 @@ export class Borden {
     this.vak = new Map();
   }
   /** de teksten van deze rit; met meer dan zestien stations krijgt een later station het vak van een eerder */
-  teken(namen, snel) {
+  teken(namen, snel, rit) {
     const { c } = this;
     c.clearRect(0, 0, W, H);
     this.vak.clear();
     namen.slice(0, KOL * RIJ).forEach((n, i) => {
       const x = (i % KOL) * NW,
         y = Math.floor(i / KOL) * NH;
-      c.fillStyle = '#0d3b40';
+      c.fillStyle = '#12346b';
       c.fillRect(x, y, NW, NH);
-      c.strokeStyle = '#efe6cf';
+      c.strokeStyle = '#ffffff';
       c.lineWidth = 5;
       c.strokeRect(x + 7, y + 7, NW - 14, NH - 14);
-      c.fillStyle = '#fbf6e6';
+      c.fillStyle = '#ffffff';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       let px = 58;
@@ -49,9 +49,9 @@ export class Borden {
     for (let i = 0; i < 11; i++) {
       const x = i * (SN + 4),
         y = RIJ * NH + 8;
-      c.fillStyle = '#0d3b40';
+      c.fillStyle = '#12346b';
       c.fillRect(x, y, SN, SN);
-      c.fillStyle = '#fbf6e6';
+      c.fillStyle = '#ffffff';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.font = `bold ${i > 8 ? 48 : 58}px Overpass, Arial, sans-serif`;
@@ -59,6 +59,20 @@ export class Borden {
       this.vak.set('spoor' + (i + 1), [x + 1, y + 1, SN - 2, SN - 2]);
     }
     this.vak.set('klok', [11 * (SN + 4) + 1, RIJ * NH + 9, SN - 2, SN - 2]);
+    // ---- het vertrekbord: waar deze trein heen gaat en waar hij stopt
+    const y = RIJ * NH + SN + 24;
+    c.fillStyle = '#0b1a33';
+    c.fillRect(0, y, 1024, 254);
+    c.fillStyle = '#ffffff';
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+    c.font = 'bold 96px Overpass, Arial, sans-serif';
+    c.fillText(rit?.eind || '', 36, y + 112, 950);
+    c.fillStyle = '#c9d6ea';
+    c.font = 'bold 52px Overpass, Arial, sans-serif';
+    c.fillText(rit?.soort || '', 36, y + 194, 330);
+    c.fillText(rit?.via ? 'via ' + rit.via : '', 380, y + 194, 610);
+    this.vak.set('trein', [1, y + 1, 1022, 252]);
     this.klok(this.min ?? 610);
     [...new Set(snel)].slice(0, 12).forEach((v, i) => {
       const x = i * (SN + 4),

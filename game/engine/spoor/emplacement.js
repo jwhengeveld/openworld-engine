@@ -2,6 +2,7 @@
 // Eerst (meetEmplacement) wordt de kaart omgerekend naar meters langs en dwars op de rit, daarna (emplacement) wordt het gebouwd.
 import { driehoeken, opp } from '../maak/meetkunde.js';
 import { S } from './vel.js';
+import { bank, bordpoten, kapdeel, lantaarn, prullenbak } from './perronding.js';
 
 /** zo ver naar weerskanten van het midden, en de lengte van een vak in `breed` */
 export const VER = 330,
@@ -186,7 +187,7 @@ export function emplacement(V, E, q, op, borden, licht) {
       return P.D(v, P.z + y);
     };
   // ---- het bed: één plaat van ballast onder alles, met randen tot op de grond
-  V.kleur(BALLAST, S.effen);
+  V.kleur(BALLAST, S.grind);
   for (let i = 0; i + 1 < N; i++)
     for (const k of [0, 1]) {
       const a = E.breed[i][k],
@@ -269,10 +270,8 @@ function opperron(V, P, q, Q, borden, licht) {
     const A = Q(s + st / 2),
       v = (d[0] + d[1]) / 2,
       w = Math.min(9, (d[1] - d[0]) * 0.84),
-      y = A.z + HOOG;
-    V.kleur(STAAL, S.metaal).doos(...A.D(v, y), 0.18, 3.5, 0.18, A.p.h);
-    V.kleur(DAK, S.metaal).doos(...A.D(v, y + 3.5), st + 0.05, 0.22, w, A.p.h, true);
-    lamp(V, A.D(v, y + 3.4), 1.4, 0.2, A.p.h, 1.6);
+      y = 0;
+    kapdeel(V, Q(s), Q(s + st), P => P.z + HOOG, v, w, st, true);
   }
   for (let s = a + 14; s < b - 6; s += licht ? 56 : 28) {
     const d = doorsnede(P, s);
@@ -281,19 +280,13 @@ function opperron(V, P, q, Q, borden, licht) {
       v = (d[0] + d[1]) / 2,
       y = A.z + HOOG;
     if (Math.abs(s - q.s) > dak + 4 && !(q.soort.kap && Math.abs(s - q.s) < q.half * 0.8)) {
-      V.kleur(STAAL, S.metaal).doos(...A.D(v, y), 0.12, 4.4, 0.12, A.p.h);
-      lamp(V, A.D(v, y + 4.4), 0.3, 1.5, A.p.h, 1.3);
+      lantaarn(V, A, y, v, 0);
     }
     if (licht || Math.round((s - a) / 28) & 1) continue;
-    V.kleur([0.3, 0.17, 0.08], S.effen).doos(...A.D(v, y + 0.4, 5), 1.8, 0.08, 0.46, A.p.h);
-    V.kleur(STAAL, S.metaal).doos(...A.D(v, y, 5), 1.4, 0.4, 0.3, A.p.h);
-    for (const e of [-1, 1]) V.doos(...A.D(v, y, e * 1.35 + 9), 0.08, 2.75, 0.08, A.p.h);
+    bank(V, A, y, v, 5);
+    prullenbak(V, A, y, v, 6.4);
+    bordpoten(V, A, y, v, 9, 2.7);
     for (const e of [1, -1])
       borden.push({ soort: 'naam', tekst: q.naam, p: A.D(v - e * 0.05, y + 2.45, 9), h: A.p.h + (e * Math.PI) / 2, b: 2.7, hg: 0.55 }); // prettier-ignore
   }
-}
-function lamp(V, p, l, b, h, sterk) {
-  const n = V.aantal;
-  V.kleur([1, 0.9, 0.74], S.licht).doos(p[0], p[1], p[2], l, 0.08, b, h);
-  for (let i = n; i < V.aantal; i++) V.s[i * 3 + 1] = sterk;
 }

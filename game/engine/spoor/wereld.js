@@ -115,7 +115,7 @@ export class RitWereld {
     this.w[i].postMessage({ ...o, nr });
   }
   /** kaart: Spoorkaart; weg: { via, stukken }; haltes: stationsnummers waar de trein stopt */
-  begin(kaart, weg, haltes) {
+  begin(kaart, weg, haltes, soort = '') {
     this.einde();
     this.werkers();
     this.laad();
@@ -144,7 +144,7 @@ export class RitWereld {
         q.plan = meetEmplacement(kaart.emplacement(baan.stations[i].i), baan, q.s, this.sporen, q);
     });
     this.st = st;
-    this.borden.teken([...new Set(st.map(q => q.naam))], baan.borden.map(b => String(b.v / 10))); // prettier-ignore
+    this.borden.teken([...new Set(st.map(q => q.naam))], baan.borden.map(b => String(b.v / 10)), { eind: st.at(-1).naam, soort, via: st.length > 2 ? st[Math.floor(st.length / 2)].naam : '' }); // prettier-ignore
     /* ruimte voor het stationsgebouw en het plein: daar komen geen huizen of bomen uit de kaart */ this.vrij =
       st.flatMap(q => {
         if (q.keerpunt) return [];

@@ -346,7 +346,10 @@ Haalt een computer het niet, dan stapt `zetTrap` in `spel.js` vanzelf omlaag: ee
 | `stationsbouw.js`, `stationshal.js` | Het station langs de lijn: gebouw, plein, grote kap, loopbrug, trap en lift. De tien grootste hebben een eigen vorm. |
 | `emplacement.js` | De andere sporen en perrons van een station, zoals ze op de kaart staan. |
 | `vel.js`, `stof.js`, `borden.js`, `dingen.js` | Vormen, het ene materiaal voor alles, de borden, en koeien, schapen en molens. |
-| `stel.js` | Drie eigen treinen, de coupé en de cabine. |
+| `stel.js` | Zet de treinen neer: een stoptrein, een intercity en een goederentrein, en de coupé of de cabine waar je in zit. |
+| `bak.js` | Hoe een reizigerstrein eruitziet: neus, ramen, deuren, draaistellen, stroomafnemer en lampen. |
+| `cabine.js`, `coupe.js` | De cabine van de machinist met schermen en rijhendel, en de coupé van de reiziger. |
+| `perronding.js` | Wat er op een perron staat: lantaarns, banken, abri, kap, prullenbak, borden en plantenbakken. |
 | `stad.js` | Het station in een stad: perrons, kap, vertrekbord, zuil met klok en instappen. |
 
 #### `speler/`: lopen, rijden, varen en de camera

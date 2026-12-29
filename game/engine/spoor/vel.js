@@ -16,6 +16,7 @@ export const S = {
   metaal: 10,
   licht: 11,
   kantoor: 12,
+  grind: 13,
 };
 export class Vel {
   constructor() {

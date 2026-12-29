@@ -1,32 +1,282 @@
 /* treinrit: linksboven de volgende halte, rechts de hendel van de machinist */
-#trein{position:absolute;inset:0;pointer-events:none;z-index:22;text-shadow:none}
-#trein[hidden],#trein [hidden]{display:none!important}
-.tr-bord{position:absolute;left:max(16px,env(safe-area-inset-left));top:16px;width:min(330px,42vw);padding:12px 14px;border-radius:var(--rond);background:var(--plaat);color:#fff}
-.tr-bord small{display:block;font-size:14px;color:#c3d3db}
-.tr-bord b{display:block;font-size:25px;line-height:1.1;margin-top:1px}
-.tr-bord>span{display:block;font-size:15px;margin-top:3px}
-.tr-lijn{position:relative;height:4px;margin:14px 6px 12px;border-radius:2px;background:#5d7482}
-.tr-lijn u{position:absolute;top:-3px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#fff}
-.tr-lijn i{position:absolute;top:-6px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#e0672a;border:2px solid #fff;box-sizing:border-box}
-.tr-voet{display:flex;flex-wrap:wrap;gap:8px;pointer-events:auto}
-.tr-voet button{display:flex;align-items:center;gap:8px;margin:0;min-height:44px;padding:.4em .8em .25em;border:0;border-radius:var(--rond);background:#e3e7ee;color:#14202b;font:700 15px/1.1 Overpass,Arial;cursor:pointer}
-.tr-voet kbd{font:700 12px/1 Overpass,Arial;padding:4px 6px 2px;border-radius:4px;background:#fff;color:#111}
-.touch .tr-voet kbd{display:none}
-.tr-hendel{position:absolute;right:max(20px,env(safe-area-inset-right));bottom:24px;width:84px;height:228px;box-sizing:border-box;padding:8px 0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;border-radius:var(--rond);background:var(--plaat);color:#fff;pointer-events:auto;touch-action:none;cursor:ns-resize}
-.tr-hendel em{font:700 14px/1 Overpass,Arial;font-style:normal;pointer-events:none}
-.tr-hendel::before{content:"";position:absolute;left:50%;top:36px;bottom:36px;width:6px;margin-left:-3px;border-radius:3px;background:#5d7482}
-.tr-hendel::after{content:"";position:absolute;left:22px;right:22px;top:50%;height:2px;background:#c3d3db}
-.tr-hendel i{position:absolute;left:12px;right:12px;top:50%;height:36px;margin-top:-18px;border-radius:6px;background:#e3e7ee;z-index:1;pointer-events:none}
-.tr-hendel i.rij{background:#4bc979}.tr-hendel i.rem{background:#f0b13c}
-.tr-nood{position:absolute;right:calc(max(20px,env(safe-area-inset-right)) + 96px);bottom:24px;margin:0;min-height:52px;padding:.4em 1em .25em;border:0;border-radius:var(--rond);background:var(--fout);color:#fff;font:800 17px/1 Overpass,Arial;pointer-events:auto;touch-action:none;cursor:pointer}
-.tr-wacht{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#10222b;color:#fff;font-size:17px}
-.tr-wacht b{font-size:34px}
-#trein button:focus-visible,.tr-hendel:focus-visible{outline:3px solid var(--geel);outline-offset:2px}
+#trein {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 22;
+  text-shadow: none;
+}
+#trein[hidden],
+#trein [hidden] {
+  display: none !important;
+}
+.tr-bord {
+  position: absolute;
+  left: max(16px, env(safe-area-inset-left));
+  top: 16px;
+  width: min(270px, 42vw);
+  padding: 10px 14px;
+  border-radius: var(--rond);
+  background: var(--plaat);
+  color: #fff;
+}
+.tr-bord small {
+  display: block;
+  font-size: 14px;
+  color: #c3d3db;
+}
+.tr-bord b {
+  display: block;
+  font-size: 21px;
+  line-height: 1.1;
+  margin-top: 1px;
+}
+.tr-bord > span {
+  display: block;
+  font-size: 14px;
+  margin-top: 3px;
+}
+.tr-lijn {
+  position: relative;
+  height: 4px;
+  margin: 14px 6px 12px;
+  border-radius: 2px;
+  background: #5d7482;
+}
+.tr-lijn u {
+  position: absolute;
+  top: -3px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: #fff;
+}
+.tr-lijn i {
+  position: absolute;
+  top: -6px;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  border-radius: 50%;
+  background: #e0672a;
+  border: 2px solid #fff;
+  box-sizing: border-box;
+}
+.tr-voet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  pointer-events: auto;
+}
+.tr-voet button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  min-height: 32px;
+  padding: 0.25em 0 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font:
+    700 14px/1.1 Overpass,
+    Arial;
+  cursor: pointer;
+}
+.touch .tr-voet button {
+  min-height: 44px;
+  padding: 0.4em 0.8em 0.25em;
+  border-radius: var(--rond);
+  background: #e3e7ee;
+  color: #14202b;
+}
+:is(.tr-voet, .tr-hendel, .tr-nood) kbd {
+  font:
+    700 12px/1 Overpass,
+    Arial;
+  padding: 4px 6px 2px;
+  border-radius: 4px;
+  background: #fff;
+  color: #111;
+}
+.touch :is(.tr-voet, .tr-hendel, .tr-nood) kbd {
+  display: none;
+}
+.tr-hendel {
+  position: absolute;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: 24px;
+  width: 96px;
+  height: 200px;
+  box-sizing: border-box;
+  padding: 8px 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  border-radius: var(--rond);
+  background: var(--plaat);
+  color: #fff;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: ns-resize;
+}
+.tr-hendel em {
+  font:
+    700 14px/1 Overpass,
+    Arial;
+  font-style: normal;
+  pointer-events: none;
+}
+.tr-hendel::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 36px;
+  bottom: 36px;
+  width: 6px;
+  margin-left: -3px;
+  border-radius: 3px;
+  background: #5d7482;
+}
+.tr-hendel::after {
+  content: '';
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  top: 50%;
+  height: 2px;
+  background: #c3d3db;
+}
+.tr-hendel i {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 50%;
+  height: 36px;
+  margin-top: -18px;
+  border-radius: 6px;
+  background: #e3e7ee;
+  z-index: 1;
+  pointer-events: none;
+}
+.tr-hendel i.rij {
+  background: #4bc979;
+}
+.tr-hendel i.rem {
+  background: #f0b13c;
+}
+.tr-nood {
+  position: absolute;
+  right: calc(max(20px, env(safe-area-inset-right)) + 106px);
+  bottom: 24px;
+  margin: 0;
+  min-height: 44px;
+  padding: 0.4em 1em 0.25em;
+  border: 0;
+  border-radius: var(--rond);
+  background: var(--fout);
+  color: #fff;
+  font:
+    800 15px/1 Overpass,
+    Arial;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+}
+.tr-wacht {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #10222b;
+  color: #fff;
+  font-size: 17px;
+}
+.tr-wacht b {
+  font-size: 34px;
+}
+#trein button:focus-visible,
+.tr-hendel:focus-visible {
+  outline: 3px solid var(--geel);
+  outline-offset: 2px;
+}
 /* in de trein is er geen straat, geen stadskaart en niets om te claxonneren met de duim */
-body.treinrit :is(#place,#kaartje,#sign,#speed,#t-pad,#t-hb,#t-nit,#t-gas,#t-brake,#t-map,#t-horn,#mode-hud,#wijk,#job){display:none!important}
-body.treinrit:not(.treintip) #prompt{display:none!important}
-body.treinrit:not(.treinzelf) #help{display:none!important}
-body.uitslag-open #trein{display:none}
-@media(max-height:560px){.tr-bord{top:8px;width:250px;padding:8px 10px}.tr-bord b{font-size:19px}.tr-bord small,.tr-bord>span{font-size:13px}.tr-lijn{margin:10px 6px 9px}.tr-voet button{font-size:13px;padding:.3em .6em .2em}.tr-hendel{height:190px;bottom:10px;width:76px}.tr-nood{bottom:10px;font-size:14px}}
+body.treinrit
+  :is(
+    #place,
+    #kaartje,
+    #sign,
+    #speed,
+    #t-pad,
+    #t-hb,
+    #t-nit,
+    #t-gas,
+    #t-brake,
+    #t-map,
+    #t-horn,
+    #mode-hud,
+    #wijk,
+    #job
+  ) {
+  display: none !important;
+}
+body.treinrit:not(.treintip) #prompt {
+  display: none !important;
+}
+#trein :is(.tr-hendel, .tr-nood) kbd {
+  margin-left: 6px;
+}
+body.treinrit #help {
+  display: none !important;
+}
+/* boven het dashboard, zodat de meters vrij blijven */
+body.treinrit #prompt {
+  bottom: calc(30% + 8px) !important;
+}
+body.uitslag-open #trein {
+  display: none;
+}
+@media (max-height: 560px) {
+  .tr-bord {
+    top: 8px;
+    width: 250px;
+    padding: 8px 10px;
+  }
+  .tr-bord b {
+    font-size: 19px;
+  }
+  .tr-bord small,
+  .tr-bord > span {
+    font-size: 13px;
+  }
+  .tr-lijn {
+    margin: 10px 6px 9px;
+  }
+  .tr-voet button {
+    font-size: 13px;
+    padding: 0.3em 0.6em 0.2em;
+  }
+  .tr-hendel {
+    height: 190px;
+    bottom: 10px;
+    width: 76px;
+  }
+  .tr-nood {
+    bottom: 10px;
+    font-size: 14px;
+  }
+}
 /* op een aanraakscherm staan rechtsonder de knoppen van het spel: de hendel gaat naar links, onder de linkerduim */
-.touch .tr-hendel{right:auto;left:max(20px,env(safe-area-inset-left))}.touch .tr-nood{right:auto;left:calc(max(20px,env(safe-area-inset-left)) + 96px)}
+.touch .tr-hendel {
+  right: auto;
+  left: max(20px, env(safe-area-inset-left));
+}
+.touch .tr-nood {
+  right: auto;
+  left: calc(max(20px, env(safe-area-inset-left)) + 96px);
+}

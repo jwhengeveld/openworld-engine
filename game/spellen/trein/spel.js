@@ -333,10 +333,7 @@ export default {
       k,
     ];
   },
-  hulp: () =>
-    nu && !nu.zelf
-      ? null // prettier-ignore
-      : [['Rijden', 'W'], ['Remmen', 'S'], ['Uitrollen', 'R'], ['Noodrem', 'Spatie'], ['Deuren', 'E'], ['Uitzicht', 'V']], // prettier-ignore
+  /* de toetsen staan op de hendel en de knoppen zelf */ hulp: () => null,
   bewaar: () => (nu && rit?.open ? { ...nu.keus, halte: rit.loop.haltes[Math.max(0, rit.loop.bij < 0 ? rit.loop.volg - 1 : rit.loop.bij)].st } : undefined), // prettier-ignore
   async hervat(o) {
     await laadKaart();
