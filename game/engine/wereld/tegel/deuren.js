@@ -67,13 +67,134 @@ function buitenkant(M, kl) {
   }
 }
 
+/** de vakjes van een halve meter waar hek i van F overheen loopt */
+function* hekCellen(F, i, X0, Z0) {
+  const l = Math.hypot(F[i + 3] - F[i], F[i + 4] - F[i + 1]),
+    n = Math.ceil(l * 5) + 1;
+  for (let k = 0; k <= n; k++) {
+    const c = Math.floor((F[i] + ((F[i + 3] - F[i]) * k) / n - X0) * 2),
+      r = Math.floor((F[i + 1] + ((F[i + 4] - F[i + 1]) * k) / n - Z0) * 2);
+    if (c >= 0 && r >= 0 && c < 500 && r < 500) yield r * 500 + c;
+  }
+}
+/** maakt alles bereikbaar waar je vanaf de vakjes in `rij` kunt komen */
+function vloei(vrij, rij) {
+  while (rij.length) {
+    const i = rij.pop(),
+      c = i % 500;
+    if (c && !vrij[i - 1]) rij.push((vrij[i - 1] = 1) && i - 1);
+    if (c < 499 && !vrij[i + 1]) rij.push((vrij[i + 1] = 1) && i + 1);
+    if (i > 499 && !vrij[i - 500]) rij.push((vrij[i - 500] = 1) && i - 500);
+    if (i < 249500 && !vrij[i + 500]) rij.push((vrij[i + 500] = 1) && i + 500);
+  }
+}
+/** Per halve meter van de tegel: 0 ingesloten, 1 bereikbaar vanaf de straat, 2 dicht (pand, water, geluidsscherm, leuning), 3 een hek, haag, muurtje of schutting */
+function loopgrond(t) {
+  const X0 = t.ix * 250,
+    Z0 = -(t.iy + 1) * 250,
+    F = t.hek || [],
+    vrij = new Uint8Array(250000),
+    rij = [];
+  for (let i = 0; i < 250000; i++) if (t.klas[i] === 18 || t.klas[i] === 17) vrij[i] = 2;
+  for (let i = 0; i < F.length; i += 8) {
+    if (F[i + 6] < 0.5) continue;
+    const w = F[i + 7] === 2 || F[i + 7] === 5 ? 2 : 3;
+    for (const c of hekCellen(F, i, X0, Z0)) if (vrij[c] !== 2) vrij[c] = w;
+  }
+  for (let i = 0; i < 250000; i++)
+    if (!vrij[i] && t.klas[i] > 0 && t.klas[i] < 8) {
+      vrij[i] = 1;
+      rij.push(i);
+    }
+  vloei(vrij, rij);
+  return vrij;
+}
+/** Een voordeur achter een dicht hek krijgt een doorgang: een opening van 1,3 meter in elk hek op de kortste weg naar de straat. Past t.hek en t.deur aan. */
+export function poortjes(t, vrij = loopgrond(t)) {
+  const D = t.deur,
+    X0 = t.ix * 250,
+    Z0 = -(t.iy + 1) * 250,
+    GAT = 0.65;
+  let F = null;
+  for (let q = 0; q < (D?.length || 0); q += PER) {
+    if (D[q + 14] || D[q + 5] === 5) continue;
+    let begin = -1,
+      goed = false;
+    for (const d of [1, 1.5, 2]) {
+      const c = Math.floor((D[q] + D[q + 3] * d - X0) * 2),
+        r = Math.floor((D[q + 2] + D[q + 4] * d - Z0) * 2);
+      if (c < 0 || r < 0 || c > 499 || r > 499 || vrij[r * 500 + c] === 1) goed = true;
+      else if (begin < 0 && vrij[r * 500 + c] !== 2) begin = r * 500 + c;
+    }
+    D[q + 16] = goed ? 1 : 0;
+    if (goed || begin < 0) continue;
+    // zo weinig mogelijk hekken oversteken: laag 0 zonder hek, laag 1 door één hek, enzovoort
+    const van = new Map([[begin, -1]]);
+    let laag = [begin],
+      eind = -1,
+      rand = false; // loopt het terrein door in de tegel hiernaast? Dan is het daar wel met een straat verbonden
+    for (let n = 0; n < 4 && laag.length && eind < 0; n++) {
+      const verder = [];
+      for (let k = 0; k < laag.length && eind < 0 && van.size < 40000; k++) {
+        const i = laag[k],
+          c = i % 500;
+        if (!c || c === 499 || i < 500 || i >= 249500) rand = true;
+        for (const j of [c ? i - 1 : -1, c < 499 ? i + 1 : -1, i - 500, i + 500]) {
+          if (j < 0 || j > 249999 || van.has(j) || vrij[j] === 2) continue;
+          van.set(j, i);
+          if (vrij[j] === 1) {
+            eind = j;
+            break;
+          }
+          (vrij[j] === 3 && vrij[i] !== 3 ? verder : laag).push(j);
+        }
+      }
+      laag = verder;
+    }
+    if (eind < 0) {
+      if (rand) D[q + 16] = 1;
+      continue;
+    }
+    F ||= Array.from(t.hek);
+    const pad = [];
+    for (let i = eind; i >= 0; i = van.get(i)) pad.push(i);
+    for (const i of pad) {
+      if (vrij[i] !== 3) continue;
+      const x = X0 + ((i % 500) + 0.5) / 2,
+        z = Z0 + (Math.floor(i / 500) + 0.5) / 2,
+        N = [];
+      for (let k = 0; k < F.length; k += 8) {
+        const h = F.slice(k, k + 8),
+          dx = h[3] - h[0],
+          dz = h[4] - h[1],
+          l = Math.hypot(dx, dz) || 1e-6,
+          u = ((x - h[0]) * dx + (z - h[1]) * dz) / l,
+          v = Math.abs((x - h[0]) * dz - (z - h[1]) * dx) / l;
+        if (v > GAT || u < -GAT || u > l + GAT || h[7] === 2 || h[7] === 5) {
+          N.push(...h);
+          continue;
+        }
+        const op = f => [h[0] + dx * f, h[1] + dz * f, h[2] + (h[5] - h[2]) * f];
+        if (u - GAT > 0.3) N.push(h[0], h[1], h[2], ...op((u - GAT) / l), h[6], h[7]);
+        if (l - u - GAT > 0.3) N.push(...op((u + GAT) / l), h[3], h[4], h[5], h[6], h[7]);
+      }
+      F = N;
+      for (const j of [i, i - 1, i + 1, i - 500, i + 500]) if (vrij[j] === 3) vrij[j] = 0;
+    }
+    const open = pad.filter(i => vrij[i] < 2);
+    for (const i of open) vrij[i] = 1;
+    vloei(vrij, open);
+    D[q + 16] = 1;
+  }
+  if (F) t.hek = new Float32Array(F);
+}
+
 /** Zet de voordeuren van tegel t in t.deur (PER getallen per deur). `spanU` = per gevelvlak van t.gevel het begin en eind van de onderrand.
     Ligt een gevel andersom, dan wordt hij omgedraaid (buitenkant). Heeft een gebouw geen deur, dan wordt een gevel zijn voorkant (vlag 1) of krijgt hij een losse deur (vlag 128, met de plek in de hoogste vier bits van de stijl). */
 export function deuren(t, spanU) {
   const G = t.gevel,
     X0 = t.ix * 250,
     Z0 = -(t.iy + 1) * 250,
-    F = t.hek || [],
     uit = [];
   const kl = (x, z) => {
       const c = Math.floor((x - X0) * 2),
@@ -121,6 +242,16 @@ export function deuren(t, spanU) {
       k: 0,
     });
   }
+  // een topgevel bestaat uit losse driehoeken die in het midden aan elkaar grenzen: voor de deur is dat een stuk muur
+  for (const m of M.values()) {
+    const U = m.U.sort((a, b) => a[0] - b[0]);
+    m.U = [U[0]];
+    for (const [a, b] of U.slice(1)) {
+      const q = m.U.at(-1);
+      if (a <= q[1] + 0.05) m.U[m.U.length - 1] = [q[0], Math.max(q[1], b)];
+      else m.U.push([a, b]);
+    }
+  }
   for (const m of M.values()) m.bron = { x: m.x, z: m.z, tx: m.tx, tz: m.tz, fl: m.fl };
   buitenkant(M.values(), kl);
   const P = (m, u, d) => [m.x + m.tx * u + m.nx * d, m.z + m.tz * u + m.nz * d],
@@ -144,33 +275,7 @@ export function deuren(t, spanU) {
       }
     }
   }
-  // ---- waar kun je vanaf de straat lopen? Panden, water, hekken en heggen houden je tegen
-  const vrij = new Uint8Array(250000); // 0 onbekend, 1 bereikbaar, 2 dicht
-  for (let i = 0; i < 250000; i++) if (t.klas[i] === 18 || t.klas[i] === 17) vrij[i] = 2;
-  for (let i = 0; i < F.length; i += 8) {
-    if (F[i + 6] < 0.5) continue;
-    const l = Math.hypot(F[i + 3] - F[i], F[i + 4] - F[i + 1]),
-      n = Math.ceil(l * 5) + 1;
-    for (let k = 0; k <= n; k++) {
-      const c = Math.floor((F[i] + ((F[i + 3] - F[i]) * k) / n - X0) * 2),
-        r = Math.floor((F[i + 1] + ((F[i + 4] - F[i + 1]) * k) / n - Z0) * 2);
-      if (c >= 0 && r >= 0 && c < 500 && r < 500) vrij[r * 500 + c] = 2;
-    }
-  }
-  const rij = [];
-  for (let i = 0; i < 250000; i++)
-    if (!vrij[i] && t.klas[i] > 0 && t.klas[i] < 8) {
-      vrij[i] = 1;
-      rij.push(i);
-    }
-  while (rij.length) {
-    const i = rij.pop(),
-      c = i % 500;
-    if (c && !vrij[i - 1]) rij.push((vrij[i - 1] = 1) && i - 1);
-    if (c < 499 && !vrij[i + 1]) rij.push((vrij[i + 1] = 1) && i + 1);
-    if (i > 499 && !vrij[i - 500]) rij.push((vrij[i - 500] = 1) && i - 500);
-    if (i < 249500 && !vrij[i + 500]) rij.push((vrij[i + 500] = 1) && i + 500);
-  }
+  const vrij = loopgrond(t); // waar kun je vanaf de straat lopen?
   /** kun je van de plek voor deze deur naar de straat lopen? */
   const eruit = (m, c) =>
     [1, 1.5, 2].some(d => {
@@ -179,8 +284,10 @@ export function deuren(t, spanU) {
         j = Math.floor((z - Z0) * 2);
       return i < 0 || j < 0 || i > 499 || j > 499 || vrij[j * 500 + i] === 1;
     });
-  /** hoe goed kun je bij deze deur komen? Lager is beter; Infinity = daar kan geen deur */
-  const kosten = (m, c, br) => {
+  /** staat er vlak voor deze deur een ander gebouw, of ligt er water? */
+  const verstopt = (m, c) => [1, 1.5, 2].every(d => (q => q === 18 || q === 17)(kl(...P(m, c, d))));
+  /** hoe goed kun je bij deze deur komen? Lager is beter; Infinity = daar kan geen deur. `nood` = ook een smalle steeg is goed */
+  const kosten = (m, c, br, nood) => {
     if (!m.U.some(([a, b]) => c - br / 2 > a - 0.05 && c + br / 2 < b + 0.05)) return Infinity;
     const [gx, gz] = P(m, c, 0.6),
       dy = hg(gx, gz) - m.y;
@@ -190,8 +297,8 @@ export function deuren(t, spanU) {
     for (let d = 0.75; d < 22; d += 0.5) {
       const q = kl(...P(m, c, d));
       if ((q === 18 && d > 1.2) || q === 17) {
-        if (d < 2.4) return Infinity;
-        ver = 18;
+        if (d < (nood ? 1.3 : 2.4)) return Infinity;
+        ver = d < 2.4 ? 30 : 18;
         break;
       }
       if ((q > 0 && q < 8) || q === 9 || q === 14 || q === 15 || q === 20) {
@@ -249,6 +356,16 @@ export function deuren(t, spanU) {
   };
   /** Achterdeuren en zijdeuren van de woningen achter voorgevel m (voordeuren L, rangnummers N): wat er al aan deuren in andere gevels zit, en anders een deur in de achtergevel */
   const achter = (m, L, N, g) => {
+    /** de deur van woning i in gevel q; had die nog geen voordeur, dan is dit hem */
+    const zetBij = (q, d, i) => {
+      if (N[i] >= 0) return zet(q, [d], g, 1, N[i]);
+      const u = [L[i].a, L[i].b]
+          .map(a => (P(m, a, 0)[0] - q.x) * q.tx + (P(m, a, 0)[1] - q.z) * q.tz)
+          .sort((a, b) => a - b),
+        a = Math.max(0, u[0]),
+        b = Math.min(q.W, u[1]);
+      N[i] = zet(q, [d.c - a > 0.5 && b - d.c > 0.5 ? { ...d, a, b } : d], g, 0)[0];
+    };
     const plek = (q, c) => {
       const [x, z] = P(q, c, -0.3),
         u = (x - m.x) * m.tx + (z - m.z) * m.tz;
@@ -260,7 +377,7 @@ export function deuren(t, spanU) {
       for (const d of heel(q, rijDeuren(q.W, q.sd))) {
         const i = plek(q, d.c);
         if (i < 0 || !(kosten(q, d.c, 1.02) < Infinity)) continue;
-        zet(q, [d], g, 1, N[i]);
+        zetBij(q, d, i);
         gehad.add(i);
       }
     }
@@ -293,11 +410,16 @@ export function deuren(t, spanU) {
       if (!best) continue;
       best.q.los = 1;
       merkLos(best.q, best.k);
-      zet(best.q, [{ c: best.d.c, a: 0, b: best.q.W, br: best.d.b }], g, 1, N[i]);
+      zetBij(best.q, { c: best.d.c, a: 0, b: best.q.W, br: best.d.b }, i);
     }
   };
+  /** voorgevel m met voordeuren L, en daarna de achterdeuren. Zit een voordeur dicht achter een ander gebouw, dan krijgt die woning zijn voordeur in een andere gevel. */
+  const voor = (m, L, g) => {
+    const N = L.map(d => (L.length > 1 && verstopt(m, d.c) ? -1 : zet(m, [d], g, 0)[0]));
+    achter(m, L, N, g);
+  };
   // ---- per gebouw
-  const open = m => m.fl % 4 > 0 && m.W >= 1.5 && m.H >= 2.1;
+  const open = (m, nood) => (m.fl % 4 > 0 || nood) && m.W >= (nood ? 1.25 : 1.5) && m.H >= 2.1;
   for (const L of B.values())
     for (const g of L) {
       const s = g[0].s;
@@ -308,13 +430,13 @@ export function deuren(t, spanU) {
         if (s > 3 || m.fl % 4 !== 1 || m.fl & 16 || m.W <= 3.2) continue;
         const R = heel(m, rijDeuren(m.W, m.sd)),
           q = Math.min(60, ...R.map(d => kosten(m, d.c, 1.02))) - Math.min(m.W, 8) * 0.2;
-        if (R.length && q < bk) {
+        if (q < bk && R.some(d => !verstopt(m, d.c))) {
           bk = q;
           best = { m, R };
         }
       }
       if (best) {
-        achter(best.m, best.R, zet(best.m, best.R, g, 0), g);
+        voor(best.m, best.R, g);
         continue;
       }
       if (s === 9) {
@@ -326,27 +448,31 @@ export function deuren(t, spanU) {
           continue;
         }
       }
-      for (const m of g) {
-        if (!open(m)) continue;
-        if (s <= 3 && m.W > 3.2 && !(m.fl & 16)) {
-          const R = heel(m, rijDeuren(m.W, m.sd)),
-            q = Math.min(...R.map(d => kosten(m, d.c, 1.02)));
-          if (q < bk) {
-            bk = q;
-            best = { m, R };
+      // lukt het niet, dan nog eens met minder eisen: een steeg, een blinde of een heel smalle gevel
+      for (const nood of [false, true]) {
+        if (best) break;
+        for (const m of g) {
+          if (!open(m, nood)) continue;
+          if (s <= 3 && m.W > 3.2 && !(m.fl & 16)) {
+            const R = heel(m, rijDeuren(m.W, m.sd)),
+              q = Math.min(...R.map(d => kosten(m, d.c, 1.02, nood)));
+            if (q < bk) {
+              bk = q;
+              best = { m, R };
+            }
+            if (!nood) continue; // de vaste plek is dicht: ergens anders in deze gevel mag dan ook
           }
-          continue;
-        }
-        // hoe breder de gevel, hoe eerder dat de voorkant is
-        const breed = Math.min(m.W, 25) * 0.25,
-          n = m.W < 4 ? 1 : 15;
-        for (let k = n === 1 ? 8 : 0; k <= 15; k += n === 1 ? 99 : 1) {
-          const d = losseDeur(m.W, s, k);
-          if (s === 8 && bijRoldeur(m.W, m.fl % 4, d.c)) continue;
-          const q = kosten(m, d.c, d.b) - breed + Math.abs(k - 7.5) * 0.12 + (s <= 3 ? 2 : 0);
-          if (q < bk) {
-            bk = q;
-            best = { m, k, d };
+          // hoe breder de gevel, hoe eerder dat de voorkant is
+          const breed = Math.min(m.W, 25) * 0.25,
+            n = m.W < 4 ? 1 : 15;
+          for (let k = n === 1 ? 8 : 0; k <= 15; k += n === 1 ? 99 : 1) {
+            const d = losseDeur(m.W, s, k);
+            if (s === 8 && bijRoldeur(m.W, m.fl % 4, d.c)) continue;
+            const q = kosten(m, d.c, d.b, nood) - breed + Math.abs(k - 7.5) * 0.12 + (s <= 3 ? 2 : 0);
+            if (q < bk) {
+              bk = q;
+              best = { m, k, d };
+            }
           }
         }
       }
@@ -355,13 +481,15 @@ export function deuren(t, spanU) {
       let L = R;
       if (R) m.fl = (m.fl & ~3) | 1;
       else {
+        if (m.fl % 4 === 0 || (s <= 3 && m.W > 3.2 && !(m.fl & 16))) m.fl = (m.fl & ~3) | 2;
         merkLos(m, k);
         L = [{ c: d.c, a: 0, b: m.W, br: d.b }];
       }
-      const N = zet(m, L, g, 0);
-      if (s <= 3) achter(m, L, N, g);
+      if (s <= 3) voor(m, L, g);
+      else zet(m, L, g, 0);
     }
   t.deur = new Float32Array(uit);
+  poortjes(t, vrij);
   const L = [];
   for (const m of M.values()) {
     if (!m.om && m.fl === m.bron.fl) continue;

@@ -106,3 +106,45 @@ test('een bal tegen een pion: de pion gaat, de impuls blijft', () => {
   assert.ok(b.vx > 3);
   assert.ok(Math.abs(a.vx * a.s.kg + b.vx * b.s.kg - voor) < 1e-6);
 });
+
+// ---- wat vaststaat: een doeltje
+await import('./omgeving.mjs');
+const { tegenVast } = await import('../../../game/engine/leven/spul/vastspul.js'),
+  { SOORTEN } = await import('../../../game/engine/leven/spul/lijst.js'),
+  { meldTuinspul } = await import('../../../game/spellen/spul/tuinspul.js');
+meldTuinspul();
+/** schiet een bal vanaf (x, y, z) in het vlak van het doel, met h als draaiing; geeft waar hij blijft, gezien vanuit het doel */
+const schiet = (h, [x, y, z], [vx, vy, vz], sec = 1.2) => {
+  const s = SOORTEN.get('doeltje'),
+    c = Math.cos(h),
+    q = -Math.sin(h),
+    d = { s, x: 50, y: s.maat[1], z: -20, thuis: [50, 0, -20, h] },
+    b = maak(bal, { x: 50 + x * c - z * q, y, z: -20 + x * q + z * c, vx: vx * c - vz * q, vy, vz: vx * q + vz * c });
+  let klap = 0;
+  for (let t = 0; t < sec; t += 1 / 60) {
+    [b.px, b.py, b.pz] = [b.x, b.y, b.z];
+    beweeg(b, 1 / 60, wereld());
+    klap = Math.max(klap, tegenVast(b, d));
+  }
+  const dx = b.x - 50,
+    dz = b.z + 20;
+  return { x: dx * c + dz * q, z: -dx * q + dz * c, klap };
+};
+test('een bal gaat het doel in en blijft in het net, hoe het doel ook staat', () => {
+  for (const h of [0, 1, 2.5, -2])
+    for (const z of [-0.8, 0, 0.8]) {
+      const b = schiet(h, [4, 0.3, z], [-9, 1, 0]);
+      assert.ok(b.x > -0.45 && b.x < 0.4 && Math.abs(b.z) < 1.2, `bal op ${b.x.toFixed(2)}, ${b.z.toFixed(2)}`);
+    }
+});
+test('paal en lat geven een klap terug, en van achteren kom je er niet in', () => {
+  for (const van of [
+    [3, 0.4, 1.2],
+    [2, 1.5, 0],
+  ]) {
+    const b = schiet(1, van, [-11, van[1] > 1 ? 1 : 1.2, 0], 0.6);
+    assert.ok(b.klap > 3 && b.x > 0.4, `klap ${b.klap}, bal op ${b.x}`);
+  }
+  assert.ok(schiet(1, [-3, 0.3, 0], [10, 1, 0]).x < -0.3);
+  assert.ok(schiet(1, [0, 0.3, -3], [0, 1, 10]).z < -1.1);
+});

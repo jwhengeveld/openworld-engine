@@ -276,6 +276,15 @@ export function meldTuinspul() {
     kg: 60,
     dragen: false,
     muurvast: true,
+    // de palen en de lat; daarachter het net, dat van de lat schuin naar achteren loopt
+    staven: [
+      [0.4, 0, 1.2, 0.4, 1.5, 1.2, 0.035],
+      [0.4, 0, -1.2, 0.4, 1.5, -1.2, 0.035],
+      [0.4, 1.5, -1.2, 0.4, 1.5, 1.2, 0.035],
+    ],
+    net: (x, y, z) => x > -0.4 && x < 0.4 && Math.abs(z) < 1.2 && y < (x + 0.4) * 1.875,
+    mond: (x, y, z) => x > 0.3 && y < 1.5 && Math.abs(z) < 1.2, // hier mag de bal erin en eruit
+    blok: [-0.4, 0.2, -1.2, 1.2, 1.5], // mensen en auto's: tot waar je hoofd het net raakt
     klank: 'metaal',
     cap: 12,
     model(b) {

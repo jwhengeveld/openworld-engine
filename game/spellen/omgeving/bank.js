@@ -1,5 +1,5 @@
 // Op een bankje gaan zitten: de camera kijkt rustig rond, en na een tijdje komt er een duif of een buurman bij.
-import { G, ground, plekken, angDiff, clamp } from '../../engine/kern/core.js';
+import { G, ground, plekken, clamp } from '../../engine/kern/core.js';
 import { pl } from '../../engine/speler/player.js';
 import { seated } from '../../engine/leven/life.js';
 import { say, outfit } from '../../engine/leven/actors.js';
@@ -22,25 +22,12 @@ function ga(q) {
   const s = [links, -links, 0].find(k => vrij(zitplek(q, k)));
   if (s === undefined) return B.ui.toast('Deze bank is vol. Gezellig, maar vol.');
   const p = zitplek(q, s);
-  let kijk = 0,
-    los = 0,
-    gezet,
-    bezoek = 7;
+  let bezoek = 7;
   B.begin({
     txt: 'Opstaan',
     houd: { ...p, y: q.y - 0.4, h: q.h, pose: 3 },
     stap(dt, t) {
-      // rondkijken, tenzij je zelf rondkijkt; na even loslaten gaat de camera weer verder
-      if (gezet !== undefined && Math.abs(angDiff(pl.yaw, gezet)) > 0.002) los = 5;
-      los -= dt;
-      if (los < 0) {
-        kijk += dt;
-        const doel = q.h - Math.PI / 2 + Math.sin(kijk * 0.16) * 1.3 + Math.PI * 0.12,
-          k = 1 - Math.exp(-dt * 1.1);
-        pl.yaw += angDiff(pl.yaw, doel) * k;
-        pl.pitch += (-0.16 - pl.pitch) * k;
-        gezet = pl.yaw;
-      } else gezet = undefined;
+      B.draaiCamera(dt, B.achter(q.h) + Math.sin(t * 0.16) * 1.3 + Math.PI * 0.12, -0.16);
       if (t > bezoek && !buur && !duif) {
         bezoek = t + 14;
         const ander = [-s, s + 0.8, s - 0.8].find(k => Math.abs(k) < 0.7 && vrij(zitplek(q, k)));

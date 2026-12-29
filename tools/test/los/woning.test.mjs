@@ -1,5 +1,5 @@
 // Woningen van binnen: de plattegrond volgt het pand, elke kamer is bereikbaar, deuren liggen op de omtrek en een adres verandert nooit.
-import './omgeving.mjs';
+import { bestanden } from './omgeving.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -166,4 +166,51 @@ test('teksten zijn kort en komen niet dubbel voor', () => {
   const alle = Object.values(T_).flat();
   assert.equal(new Set(alle).size, alle.length);
   for (const t of alle) assert.ok(t.length > 3 && t.length < 100, t);
+});
+
+test('huizen in het echt: een voordeur die je kunt bereiken, en binnen geen kamer dichtgezet', async () => {
+  const fs = await import('node:fs'),
+    zlib = await import('node:zlib'),
+    { tegelUit } = await import(M + 'tegel.js'),
+    { tegelDeuren } = await import(M + 'deuren.js'),
+    { bouwWoning } = await import(M + 'woning/bouwen.js'),
+    { DR } = await import(M + 'kamer/drukwerk.js'),
+    { laadWaren } = await import(M + '../bouw/waren.js'),
+    map = new URL('../../../game/steden/nieuwegein/data/t/', import.meta.url);
+  // het drukwerk (platen aan de muur) komt anders uit de browser
+  for (const k of ['affiche', 'scherm', 'mobiel', 'spec', 'blad', 'kaart'])
+    DR[k] = Array.from({ length: 24 }, () => [0, 0, 1, 1]);
+  bestanden.set('waren.bin', fs.readFileSync(new URL('../../../game/data/waren.bin', import.meta.url)));
+  bestanden.set('waren.webp', new Uint8Array(4));
+  globalThis.createImageBitmap ??= async () => ({ width: 4, height: 4, close() {} });
+  await laadWaren();
+  let huizen = 0,
+    dicht = 0,
+    gebouwd = 0;
+  for (const naam of ['0_6.bin', '0_7.bin', '-3_-3.bin']) {
+    let b = fs.readFileSync(new URL(naam, map));
+    if (b[0] === 31) b = zlib.gunzipSync(b);
+    const t = tegelUit(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+    t.k = naam;
+    const L = tegelDeuren(t);
+    for (let i = 0; i < t.deur.length; i += 18)
+      if (t.deur[i + 5] === 0 && !t.deur[i + 14]) {
+        huizen++;
+        if (!t.deur[i + 16]) dicht++;
+      }
+    for (const d of L.filter(d => d.kant === 'voor' && d.soort === 'huis').slice(0, 6)) {
+      const I = bouwWoning(t, d, L, () => true, false);
+      let q;
+      while (!(q = I.next()).done);
+      const w = q.value;
+      if (!w) continue;
+      gebouwd++;
+      const v = w.P.deuren[0],
+        af = bereik(w.P.R, w.veld, v.a + v.na * 0.7, v.b + v.nb * 0.7);
+      for (const k of w.P.kamers)
+        assert.ok(k.cellen.some(c => af[c] >= 0), `${naam} ${d.gebouw}: ${k.soort} is dichtgezet`); // prettier-ignore
+    }
+  }
+  assert.ok(huizen > 100 && dicht <= huizen * 0.02, `${dicht} van ${huizen} voordeuren onbereikbaar`);
+  assert.ok(gebouwd > 12);
 });

@@ -1110,7 +1110,9 @@ let last = 0,
   slowS = 1,
   slowDur = 1,
   scIdx = 0,
-  gedempt = false;
+  gedempt = false,
+  /** de resolutie moet anders: pas vlak vóór het volgende beeld, want aanpassen na het tekenen wist het doek en toont één leeg beeld */
+  herschaal = false;
 function loop(t) {
   if (kapot) return;
   requestAnimationFrame(loop);
@@ -1133,6 +1135,10 @@ function loop(t) {
     acc = 0;
     ronde(veilig(() => frame(0.001)));
     return;
+  }
+  if (herschaal) {
+    herschaal = false;
+    resize(R, scale);
   }
   const gestapt = veilig(() => step(dt)),
     getekend = veilig(() => frame(dt));
@@ -1208,7 +1214,7 @@ function zetTrap(n) {
   slow = fast = 0;
   if (s !== scale) {
     scale = s;
-    resize(R, scale);
+    herschaal = true;
   }
 }
 // voor tests: een vaste camerastand renderen

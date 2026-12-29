@@ -18,7 +18,7 @@ export function* inrichten(kamer, P, st, ramen) {
         g.dwars ? { x: g.mid, z: g.lijn, w: g.breed, d: 1.5 } : { x: g.lijn, z: g.mid, w: 1.5, d: g.breed }
       ),
     ],
-    start = [deuren[0].na * 0.7, deuren[0].nb * 0.7],
+    start = [deuren[0].a + deuren[0].na * 0.7, deuren[0].b + deuren[0].nb * 0.7],
     doelen = [
       ...deuren.slice(1).map(q => [q.a + q.na * 0.7, q.b + q.nb * 0.7]),
       ...doorgangen.flatMap(g => [-0.6, 0.6].map(e => (g.dwars ? [g.mid, g.lijn + e] : [g.lijn + e, g.mid]))),
@@ -81,6 +81,10 @@ export function* inrichten(kamer, P, st, ramen) {
     }
     return L;
   };
+  /** Een meubel kan net iets groter uitvallen dan zijn vak. Sluit het zo een kamer af, dan loop je er liever langs dan dat je vastzit: de botsvakken vanaf n tellen niet mee */
+  const vrijhouden = n => {
+    if (K.box.length > n && !alles()) for (let i = n; i < K.box.length; i++) K.box[i].dun = 1;
+  };
   /** zet een meubel tegen een muur van kamer q; o: { voor: vrije ruimte, hoog: niet voor een raam, bij: [x, z] liefst hier dichtbij }. Geeft de plek of null */
   const tegen = (q, w, d, f, o = {}) => {
     const L = (q.plek ||= plaatsen(q))
@@ -103,6 +107,7 @@ export function* inrichten(kamer, P, st, ramen) {
       }
       let S;
       op(x, z, h, () => (S = f()));
+      if (!o.vrij) vrijhouden(n);
       if (Array.isArray(S)) zit(S, x, z, h);
       return { x, z, h };
     }
@@ -129,6 +134,7 @@ export function* inrichten(kamer, P, st, ramen) {
       if (!goed) continue;
       let S;
       op(a, c, h, () => (S = f()));
+      vrijhouden(n);
       if (Array.isArray(S)) zit(S, a, c, h);
       return { x: a, z: c };
     }
@@ -218,6 +224,10 @@ export function* inrichten(kamer, P, st, ramen) {
       zit(S, x, z, h);
       const mx = (x + t.x) / 2 - Math.sin(t.h) * 0.25,
         mz = (z + t.z) / 2 - Math.cos(t.h) * 0.25;
+      const voor = K.box.length,
+        plat = Math.abs(Math.sin(t.h)) > 0.5,
+        tafel = { x: mx, z: mz, w: plat ? 0.5 : 0.95, d: plat ? 0.95 : 0.5 },
+        tafelPast = D > 2 && !dicht.some(p => raakt(tafel, p));
       op(mx, mz, t.h, () => {
         kamer.kleedje(
           2.1,
@@ -225,12 +235,9 @@ export function* inrichten(kamer, P, st, ramen) {
           ac.map(q => q * 0.6 + 0.08),
           st.oud ? 5 : 0
         );
-        if (D > 2) {
-          const n = K.box.length;
-          kamer.salontafel(0.95, 0.5, st.rommel > 0.6);
-          if (!alles()) K.box.length = n;
-        }
+        if (tafelPast) kamer.salontafel(0.95, 0.5, st.rommel > 0.6);
       });
+      vrijhouden(voor);
       bank = s.p;
     }
     if (!bank) tegen(q, 1.5, 0.92, () => kamer.zitbank(1.5, kl, st.oud), { voor: 0.6 });

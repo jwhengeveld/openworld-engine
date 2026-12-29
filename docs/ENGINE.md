@@ -145,7 +145,7 @@ Haalt een computer het niet, dan stapt `zetTrap` in `spel.js` vanzelf omlaag: ee
 
 | Bestand | Wat |
 |---|---|
-| `binnen.js` | Een winkel of woning in en uit gaan, het licht en het uitzicht binnen. |
+| `binnen.js` | Een winkel of woning in en uit gaan, het licht en het uitzicht binnen. Het materiaal en het glas staan in `kamer/shader.js`. |
 | `borden.js` | Vertrektijden en matrixborden die nu kloppen. |
 | `brugje.js` | Vlonders waar een pad zonder brugdek over water loopt. |
 | `deuren.js` | Waar de deuren van gebouwen zitten: opzoeken rond een plek, zie [Deuren en woningen](#deuren-en-woningen). |
@@ -294,6 +294,7 @@ Haalt een computer het niet, dan stapt `zetTrap` in `spel.js` vanzelf omlaag: ee
 | `raken.js` | Wat een voorwerp in beweging zet: voeten, auto's, fietsen en elkaar. |
 | `spul.js` | Voordeur en de stap per beeld. |
 | `tekenen.js` | Eén tekenrij per soort, alleen rond de camera. |
+| `vastspul.js` | Wat blijft staan als je ertegen komt (een doeltje), en vaste spullen die losraken zodra er iets tegenaan kan komen. |
 
 #### `leven/mens/`: figuren en houdingen
 
@@ -327,7 +328,7 @@ Haalt een computer het niet, dan stapt `zetTrap` in `spel.js` vanzelf omlaag: ee
 | `tramreizigers.js` | Reizigers van de tram: wachten op het perron, in- en uitstappen, en weglopen zonder op het spoor te komen. |
 | `tramtafel.js` | De stuurtafel van de tram en zijn scherm. |
 | `tramvorm.js` | Hoe de tram eruitziet: de bak, het interieur, de materialen en de borden met lijn en bestemming. |
-| `trein.js` | Treinen en metro volgens de dienstregeling. |
+| `trein.js` | Treinen en metro: live, volgens het vertrekbord van het station, of anders in een vaste ronde. |
 
 #### `spoor/`: treinreizen door het hele land
 
@@ -337,6 +338,7 @@ Haalt een computer het niet, dan stapt `zetTrap` in `spel.js` vanzelf omlaag: ee
 | `baan.js` | Van een route één vloeiende lijn: bochten, hoogte, bruggen, overwegen en hoe hard je er mag. |
 | `loop.js`, `soorten.js` | De rit als som, zonder beeld: optrekken, remmen, deuren, sein, halteren en de score. |
 | `rit.js` | De rit in beeld: trein, tegenligger, uitzicht, schermen, omroep en geluid. |
+| `rooster.js` | Welke trein van het vertrekbord in de stad op welk spoor rijdt. |
 | `wereld.js` | Het land dat vooruit wordt neergezet en achter je opgeruimd; schuift het middelpunt mee. |
 | `tegels.js`, `bronnen.js` | De kaartvakken langs de lijn ophalen, lezen en in de browser bewaren. |
 | `landwerker.js`, `land.js`, `strook.js`, `kunstwerk.js`, `perronbouw.js` | Hulpdraad die van een kaartvak huizen, water, wegen en bomen maakt, en van de lijn het spoor met bruggen, tunnels en perrons. |
@@ -468,7 +470,7 @@ Alleen de eerste regel is verplicht. Wat ontbreekt krijgt een gewone waarde of b
 | `wijzers`, `bussen`, `tram`, `firmas`, `wijnen`, `drift` | namen op borden, bussen, vrachtwagens en etiketten |
 | `adres` | openbaar adres van het spel voor uitnodigingen vanuit de app; zonder geldt `adres` uit `engine/versie.json` |
 | `races`, `kartbanen`, `ringen`, `fotoplekken`, `boeven`, `ov`, `ziekenhuis` | gegevens van een spel. Ontbreekt de lijst, dan staat het spel niet in het menu; wordt het toch gestart, dan valt het terug op vrij rondlopen |
-| `lagen` | extra bestanden die de stad heeft: `borden`, `drukte`, `kleurkaarten`, `spelfotos` (een foto per spel in `tex/spel/`), `kunst` (beelden uit `data/kunst.json`), `weg` (matrixborden voor de stand Nu). Het spel haalt alleen op wat hier staat |
+| `lagen` | extra bestanden die de stad heeft: `borden`, `drukte`, `kleurkaarten`, `spelfotos` (een foto per spel in `tex/spel/`), `kleinfoto` (`data/ortho-klein.jpg`, de luchtfoto op 2048 punten voor telefoons; `node tools/klein.mjs` maakt hem), `kunst` (beelden uit `data/kunst.json`), `weg` (matrixborden voor de stand Nu). Het spel haalt alleen op wat hier staat |
 | `gevelstukken` | losse gevels die de kaart niet kent: `['flat' \| 'poort' \| 'gat', x0, z0, x1, z1, …]` |
 | `spul` | losse voorwerpen die de stad er zelf bij zet: `[[soort, x, z, richting], …]`, bijvoorbeeld `[["voetbal", 12, -40], ["kliko", 15, -42, 1.57]]`. Soorten: zie `spellen/spul/` |
 | `automix` | eigen cijfers voor het verkeer: `{soorten: {hatch, estate, suv, van}, kleuren: [[r, g, b, aandeel]]}`; zonder gelden landelijke cijfers |
@@ -523,7 +525,10 @@ Wie meerijdt heeft `pl.mode === 'tram'`, ook in de bus: `pl.tram` is dan het voe
 - `new Rit(scene)` maakt alles één keer aan. `begin({ kaart, weg, haltes, soort, zelf, minuut, eind })` start een rit, `stap(dt, camera)` hoort in `haak('stap')` en `klank(dt)` in `haak('pret')`. Tijdens de rit is `pl.mode === 'trein'`.
 - De rit ligt ver naast de stad in hetzelfde beeld. Na 6,5 km schuift het middelpunt mee, dus ook na een uur rijden trilt er niets.
 - Kaartvakken haalt de browser van de speler zelf op, hooguit drie tegelijk, en hij bewaart ze (`spoor-land` in IndexedDB). Lukt het bij de eerste dienst niet, dan bij de tweede; lukt dat ook niet, dan komt er een verzonnen landschap.
-- Een stad met treinen in `world.json` (`treinen`) en een station uit de spoorkaart krijgt perrons en vertrekborden. Een spel dat reizen aanbiedt zet `G.treinReis = station => …`; `G.stationPlek(nummer, true)` zet de speler op het perron.
+- Een stad met treinen in `world.json` (`treinen`) en een station uit de spoorkaart krijgt perrons en vertrekborden. Een spel dat reizen aanbiedt zet `G.treinReis = station => …`; `G.stationPlek(nummer, true)` zet de speler op het perron. De perrons liggen 76 cm boven de staven (`PERRONHOOG` in `ov/trein.js`), met een helling aan de einden en trapjes aan de straatkant.
+- `rooster.js` zoekt bij elke trein van het vertrekbord een spoor dat de goede kant op gaat en geeft dat aan `zetRooster()` in `ov/trein.js`. Een trein vertrekt op de minuut van het bord. In een gewoon spel gaat de klok zestig keer zo snel als de trein; daarom rijden er dan minder treinen dan er op het bord staan (`kiesTreinen()`). Met de echte tijd rijden ze allemaal.
+- Een tunnel van 250 meter of langer gaat onder de grond (`diep` in `baan.js`): eerst een open bak, dan de tunnel. Een station daarin krijgt een ondergronds perron en een gebouwtje met trap en lift. Een kortere tunnel is een overdekking met gras.
+- Utrecht Maliebaan ligt aan een spoor zonder reizigerstreinen. Een bedachte stoptrein rijdt er via Utrecht Blauwkapel heen en draait daar om. Zo’n `keerpunt` heeft geen perron en staat niet in de lijst met stations (`KEREN` in `tools/spoorkaart.py`).
 - Een station een eigen gebouw geven: zet zijn code met een `hal` en eventueel een `kap` in `KENMERK` (`stationsoort.js`) en schrijf de vorm in `HAL` (`stationshal.js`). `stationsmodel.test.mjs` bouwt ze daarna allemaal na.
 - De spoorkaart opnieuw maken: `python3 -B -I tools/spoorkaart.py <map met kaartgegevens> <gtfs.zip>`.
 
@@ -537,6 +542,8 @@ De engine (`leven/spul/`) doet de natuurkunde, het tekenen, oppakken en gooien. 
 
 - Een soort erbij: `soort('emmer', { naam, vorm, maat, kg, …, model(b) {…} })`, tijdens het laden en vóór `buildSpul`. `vorm` is `doos`, `bol` of `rol` (rechtopstaande cilinder), `maat` de halve maten, `model` tekent met de bouwdoos `GB` en staat op y = 0. Verder: `stuiter`, `glij`, `rol`, `lucht` (remming), `drijft`, `trap` en `gooi` (snelheid), `op` (hoe hoog een trap gaat), `dragen: false` (te zwaar), `breekt` (klap waarbij het stukgaat), `klank`.
 - Zelf iets neerzetten: `zetNeer('emmer', x, z, richting, { eenmalig: true })`. Met `eenmalig` verdwijnt het vanzelf als de speler ver weg is.
+- Iets dat nooit wijkt, zoals een doeltje: `muurvast: true` met `blok` (`[x0, x1, z0, z1, hoog]`, houdt mensen en voertuigen tegen), `staven` (palen en lat waar een bal op afketst), `net(x, y, z)` (is dit punt binnen het net?) en `mond(x, y, z)` (waar de bal er wel in en uit mag). Alles in meters vanuit het midden van het voorwerp, x naar voren.
+- Vaste spullen uit de stad die moeten meegeven (nu de tuinkabouters en de pionnen bij wegwerk) staan in `losbaar` in `wereld/detail.js`. Komt er iets dichtbij, dan wordt het vaste exemplaar een los voorwerp van dezelfde soort op dezelfde plek; de twee modellen moeten dus gelijk zijn.
 - In een spel waar ze in de weg zitten: `regels: { spul: false }`.
 
 `roep('spul', soort, wat, voorwerp, getal, extra)`:
@@ -557,7 +564,7 @@ De engine (`leven/spul/`) doet de natuurkunde, het tekenen, oppakken en gooien. 
 
 ### Deuren en woningen
 
-Elk gebouw krijgt zijn deur bij het uitpakken van de tegel, uit de vorm van het pand en de grond eromheen. Dat werkt in elke stad.
+Elk gebouw krijgt zijn deur bij het uitpakken van de tegel, uit de vorm van het pand en de grond eromheen. Dat werkt in elke stad. Ligt een voordeur achter een hek, haag of muur, dan komt daar een opening van 1,3 m in op de kortste weg naar de straat (`poortjes` in `wereld/tegel/deuren.js`).
 
 - `deuren(x, z, straal = 30, f)` uit `wereld/deuren.js` geeft de deuren in geladen tegels, dichtstbij eerst. Per deur: `x, y, z`, `nx, nz` (naar buiten), `richting`, `gebouw` (vast nummer van de woning, gelijk voor voor- en achterdeur), `soort` (`huis`, `flat`, `kantoor`, `winkel`, `bedrijf`, `schuur`, `kerk`), `kant` (`voor` of `achter`), `breed`, `diep`, `zaad` en `open` (bereikbaar vanaf de straat).
 - `deurBij(x, z, y)` geeft de deur waar iemand voor staat, of `null`.
@@ -581,7 +588,7 @@ const gast = zetInHuis(d, outfit(), {
 gast.klaar(); // hij hoort er niet meer te zijn
 ```
 
-Zolang iemand zo in een huis zit, gaat de deur altijd open. `inHuis()` geeft het nummer van het huis waar de speler binnen is, of `null`. Een voorbeeld staat in `spellen/politie/opdrachten.js` (`startHuis`).
+Zolang iemand zo in een huis zit, gaat de deur altijd open. `inHuis()` geeft het nummer van het huis waar de speler binnen is, of `null`. Een voorbeeld staat in `spellen/politie/voorvallen.js` (`startHuis`).
 
 ### Een nieuwe stad maken
 

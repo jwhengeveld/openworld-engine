@@ -1,8 +1,10 @@
 // Waar de deuren van gebouwen zitten: opzoeken rond een plek. De hulpdraad heeft ze per tegel uitgerekend (tegel/deuren.js).
-import { TG, tk, TEGEL } from '../kern/core.js';
+import { TG, tk, TEGEL, cls } from '../kern/core.js';
 import { PER, SOORT } from './tegel/deuren.js';
 
 const LEEG = [];
+/** Een deur op de rand van zijn tegel komt uit in de tegel hiernaast, en die kent de hulpdraad niet: pas hier is te zien of daar een gebouw tegenaan staat. */
+const vrijuit = d => [1, 1.5, 2].some(k => ![17, 18].includes(cls(d.x + d.nx * k, d.z + d.nz * k)));
 /** de deuren van een geladen tegel als voorwerpen; pas gemaakt als iemand erom vraagt, daarna bewaard bij de tegel */
 export function tegelDeuren(t) {
   if (t.deurL) return t.deurL;
@@ -33,7 +35,10 @@ export function tegelDeuren(t) {
       hoog: A[i + 11],
       links: A[i + 12],
       rechts: A[i + 13],
-      open: A[i + 16] > 0,
+      /** bereikbaar vanaf de straat */
+      get open() {
+        return A[i + 16] > 0 && vrijuit(this);
+      },
       pand: A[i + 17],
       nr: A[i + 15],
       tegel: t.k,

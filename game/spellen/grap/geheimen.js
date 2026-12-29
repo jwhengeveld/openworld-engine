@@ -93,6 +93,8 @@ function luister() {
     if (!actief()) return;
     if (wat === 'schop') tel('grap_schop');
     if (wat === 'recht') tel('grap_recht');
+    if (wat === 'doel' || wat === 'poort') tel('grap_doel');
+    if (wat === 'bak') tel('grap_bak');
     if (wat === 'dak' && o?.s?.vorm === 'bol') teken['g-dakbal'] = true;
     if (soort === 'kliko' && wat === 'om' && o) {
       om.set(o, (om.get(o) || 0) + 1);

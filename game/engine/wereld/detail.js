@@ -111,6 +111,8 @@ afTegel.push(t => {
   }
 });
 // ================= tuinen en straten vol spullen
+/** vaste spullen die ook als los voorwerp bestaan: [soort, tekenrij]. Komt er iemand vlakbij, dan maakt leven/spul/vastspul.js er een los voorwerp van */
+export const losbaar = [];
 export const works = []; // wegwerkers, bemenst door life.js
 /** maakt de modellen en plekken van spullen in tuinen, op pleinen en op stoepen */
 export function buildClutter(sc, W) {
@@ -317,14 +319,17 @@ export function buildClutter(sc, W) {
     for (let k = 1; k < 5; k++) b.bar(-0.85 + k * 0.1, k * 0.29, -0.22, -0.85 + k * 0.1, k * 0.29, 0.22, 0.02);
   });
   def('kabouter', b => {
-    b.mat(0.5).col([0.06, 0.12, 0.42]).at(0, 0.16, 0).cyl(0.08, 0.11, 0.22, 12);
-    b.col([0.75, 0.52, 0.4]).at(0, 0.32, 0).sph(0.075, 12, 9);
-    b.col([0.85, 0.84, 0.8]).at(0.03, 0.27, 0, 0, 0, 0.3).sph(0.07, 10, 8);
+    // zelfde maten en kleuren als het losse voorwerp (spellen/spul/tuinspul.js): bij aanraken mag je geen verschil zien
+    b.mat(0.5).col([0.05, 0.13, 0.42]).at(0, 0.16, 0).cyl(0.075, 0.105, 0.22, 12);
+    b.col([0.08, 0.05, 0.03]).at(0, 0.13, 0).cyl(0.1, 0.103, 0.025, 12);
+    b.col([0.75, 0.52, 0.4]).at(0, 0.32, 0).sph(0.075, 12, 9).at(0.075, 0.32, 0).sph(0.018, 6, 5);
+    b.col([0.85, 0.84, 0.8]).at(0.035, 0.265, 0, 0, 0, 0.3).sph(0.066, 10, 8);
     b.col([0.72, 0.03, 0.02])
-      .at(0, 0.47, 0)
-      .add(new T.ConeGeometry(0.08, 0.24, 12));
+      .at(-0.005, 0.46, 0, 0, 0, 0.08)
+      .add(new T.ConeGeometry(0.082, 0.24, 12));
     b.col([0.05, 0.03, 0.02]);
-    for (const s of [0.05, -0.05]) b.at(0.03, 0.03, s).box(0.12, 0.06, 0.06);
+    for (const s of [0.05, -0.05]) b.at(0.035, 0.025, s).box(0.12, 0.05, 0.06);
+    for (const s of [0.028, -0.028]) b.at(0.068, 0.345, s).sph(0.008, 5, 4);
   });
   def('hout', b => {
     b.mat(0.9);
@@ -380,10 +385,11 @@ export function buildClutter(sc, W) {
     }
   });
   def('pion', b => {
-    b.mat(0.6).col([0.02, 0.02, 0.02]).at(0, 0.02, 0).box(0.38, 0.04, 0.38);
-    b.col([0.85, 0.16, 0.01]).at(0, 0.27, 0).cyl(0.05, 0.13, 0.46, 14);
-    b.col([0.85, 0.85, 0.83]).at(0, 0.31, 0).cyl(0.079, 0.101, 0.12, 14);
-    b.col([0.85, 0.16, 0.01]).at(0, 0.56, 0).cyl(0.02, 0.05, 0.16, 12);
+    // zelfde maten en kleuren als het losse voorwerp (spellen/spul/straatspul.js)
+    b.mat(0.7).col([0.02, 0.02, 0.022]).at(0, 0.02, 0).box(0.36, 0.04, 0.36);
+    b.col([0.85, 0.15, 0.01]).mat(0.5).at(0, 0.31, 0).cyl(0.022, 0.13, 0.56, 14);
+    b.col([0.88, 0.88, 0.85]).at(0, 0.34, 0).cyl(0.079, 0.107, 0.14, 14);
+    b.at(0, 0.5, 0).cyl(0.046, 0.061, 0.07, 14);
   });
   def('hek', b => {
     b.mat(0.5);
@@ -488,6 +494,7 @@ export function buildClutter(sc, W) {
       shadow: !NO_SH.has(n),
     });
     if (o.sz) P[n].s.sz = o.sz;
+    if (n === 'kabouter' || n === 'pion') losbaar.push([n, P[n].s]);
   }
   const COL_R = {
     bak: 0.92,

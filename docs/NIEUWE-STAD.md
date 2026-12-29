@@ -27,7 +27,7 @@ In Nederland komen de gegevens uit de BGT, de 3D Basisvoorziening, het AHN, de l
 
 Het werk gebeurt in een hulpdraad (`game/engine/maak/`), die dezelfde bestanden schrijft als `tools/maak_stad.py`. De stad blijft in de browser bewaard: de tweede keer start hij meteen. De laatste acht plekken blijven staan. Verander je de bouw, verhoog dan `VERSIE` in `game/engine/maak/live.js`; bewaarde plekken worden dan opnieuw gemaakt.
 
-Een live stad heeft geen winkels of eigen plekken. Wil je die wel, gebruik dan het script. Treinen zijn er wel: ligt er spoor, dan rijden er treinen met overwegen, en in Nederland komt er een station op de echte plek, met perrons en vertrekborden.
+Een live stad heeft geen winkels of eigen plekken. Wil je die wel, gebruik dan het script. Treinen zijn er wel: ligt er spoor, dan rijden er treinen met overwegen, en in Nederland komt er een station op de echte plek, met perrons en vertrekborden, en vertrekken de treinen op de tijd van het bord.
 
 **Bus en tram** komen er vanzelf bij als er minstens één lijn met twee haltes op de kaart ligt (in een dorp is één halte en de rit tot de rand genoeg); dan staat Tram en bus in het menu. Zo gaat het (`game/engine/maak/ov.js`):
 

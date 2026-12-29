@@ -1,10 +1,25 @@
 // Aan het water: steentjes keilen, vissen met een hengel of even aan de kant zitten. Welke van de drie ligt per stuk oever vast.
-import { G, ground, cls, hash2, clamp } from '../../engine/kern/core.js';
+import { ground, cls, hash2, clamp, rayWalls } from '../../engine/kern/core.js';
+import { haak } from '../../engine/kern/haken.js';
+import { treeHash } from '../../engine/wereld/nature.js';
 import { pl } from '../../engine/speler/player.js';
 import { splash } from '../../engine/effect/fx.js';
 import * as B from './basis.js';
 import * as M from './modellen.js';
 
+/** staat er niets in de weg tussen de speler en een plek op het water? Een hoge muur of een boom wel, een leuning niet */
+function vrijeWorp(x, z, y) {
+  if (rayWalls(pl.x, pl.y + 0.95, pl.z, x, y, z) < 1) return false;
+  let vrij = true;
+  const dx = x - pl.x,
+    dz = z - pl.z,
+    l = Math.hypot(dx, dz);
+  treeHash.near(pl.x, pl.z, l + 1, t => {
+    const u = clamp(((t.x - pl.x) * dx + (t.z - pl.z) * dz) / (l * l), 0, 1);
+    if (Math.hypot(t.x - pl.x - dx * u, t.z - pl.z - dz * u) < (t.r || 0.2) + 0.9) vrij = false;
+  });
+  return vrij;
+}
 /** water vlak voor de speler: { x, z (wateroppervlak), h (richting), y, rand (afstand tot de kant) } */
 export function waterBij() {
   for (let k = 0; k < 9; k++) {
@@ -17,6 +32,7 @@ export function waterBij() {
       const g = ground(x, z, pl.y + 0.6),
         verder = { x: pl.x + Math.cos(h) * (d + 2), z: pl.z - Math.sin(h) * (d + 2) };
       if (g.deck || pl.y - g.h > 2.6 || g.h > pl.y + 0.2 || cls(verder.x, verder.z) !== 17) break;
+      if (!vrijeWorp(verder.x, verder.z, g.h)) break;
       return { x, z, y: g.h, h, rand: d };
     }
   }
@@ -71,7 +87,9 @@ function stapWorp(dt) {
 }
 
 // ---- vissen
-let hengel, dobber;
+let hengel,
+  dobber,
+  vist = false;
 function vis(w) {
   pl.h = w.h;
   const ver = w.rand + 2.2,
@@ -87,6 +105,7 @@ function vis(w) {
   let beet = 4 + Math.random() * 7,
     hapt = 0,
     praat = 3;
+  vist = true;
   const opnieuw = () => (beet = B.bezig.t + 4 + Math.random() * 7);
   B.begin({
     txt: () => (hapt > 0 ? 'Ophalen!' : 'Stoppen met vissen'),
@@ -101,6 +120,8 @@ function vis(w) {
       opnieuw();
     },
     stap(dt, t) {
+      // schuin over de schouder: de hengel, de lijn en de dobber in beeld
+      B.draaiCamera(dt, B.achter(w.h) + 0.5, -0.3, 2.6);
       dobber.position.y = w.y + Math.sin(t * 2.2) * 0.012 - (hapt > 0 ? 0.09 + Math.sin(t * 30) * 0.03 : 0);
       if (hapt > 0) {
         hapt -= dt;
@@ -119,6 +140,7 @@ function vis(w) {
       }
     },
     eind() {
+      vist = false;
       hengel.visible = false;
       dobber.visible = false;
     },
@@ -135,6 +157,7 @@ function zit(w) {
     txt: 'Opstaan',
     houd: { x: p.x, z: p.z, y: ground(p.x, p.z, pl.y + 0.6).h - 0.72, h: w.h, pose: 3 },
     stap(dt, t) {
+      B.draaiCamera(dt, B.achter(w.h) + 0.35, -0.22);
       if (t > volgende) {
         volgende += 10;
         B.zeg('kant');
@@ -153,6 +176,18 @@ export function bouwWater(sc) {
   dobber = M.dobber();
   steen.visible = dobber.visible = false;
   sc.add(steen, dobber);
+  // de hengel ligt in de rechterhand
+  haak('handen', () =>
+    vist
+      ? {
+          R: { p: [0.4, 1.03, 0.13], f: [0.85, 0.5, 0], d: [0, 0, -1], g: 0.9 },
+          L: null,
+          mik: 0,
+          pitch: 0,
+          zwaar: false,
+        }
+      : null
+  );
   B.soort(() => {
     const w = waterBij();
     if (!w) return null;

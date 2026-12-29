@@ -1,5 +1,5 @@
-// Iets bouwen: een sneeuwpop op het gras als het winter is, en een zandkasteel op een speelplek in lente en zomer.
-import { ground, cls, collide, plekken, CLS } from '../../engine/kern/core.js';
+// Iets bouwen: een sneeuwpop op het gras als het winter is, en een zandkasteel waar zand ligt in lente en zomer.
+import { ground, cls, collide, CLS } from '../../engine/kern/core.js';
 import { pl } from '../../engine/speler/player.js';
 import { season } from '../../engine/beeld/sky.js';
 import { puff } from '../../engine/effect/fx.js';
@@ -51,7 +51,6 @@ let scene,
 export function bouwBouwsels(sc) {
   scene = sc;
   for (const s of Object.values(SOORT)) s.meet = s.geo();
-  const speel = B.rooster(plekken('speel'));
   const ruimte = () => {
     const x = pl.x + Math.cos(pl.h) * 1.1,
       z = pl.z - Math.sin(pl.h) * 1.1;
@@ -65,8 +64,20 @@ export function bouwBouwsels(sc) {
   });
   B.soort(() => {
     if (season.name !== 'zomer' && season.name !== 'lente') return null;
-    const k = B.dichtbij(speel, 3.6);
-    if (!k || staat('zand', 6) || !ruimte()) return null;
+    // onder je voeten en rond de plek waar het kasteel komt moet echt zand liggen
+    const x = pl.x + Math.cos(pl.h) * 1.1,
+      z = pl.z - Math.sin(pl.h) * 1.1;
+    for (const [a, b] of [
+      [pl.x, pl.z],
+      [x, z],
+      [x + 0.6, z],
+      [x - 0.6, z],
+      [x, z + 0.6],
+      [x, z - 0.6],
+    ])
+      // prettier-ignore
+      if (cls(a, b) !== CLS.sand) return null;
+    if (stil < 0.4 || staat('zand', 6) || !ruimte()) return null;
     return { d: 3, txt: 'Zandkasteel bouwen', go: () => bouw('zand') };
   });
 }

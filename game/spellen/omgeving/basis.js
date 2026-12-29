@@ -1,5 +1,5 @@
 // Het raamwerk van de handelingen in de stad: wie iets kan doen meldt een soort aan, hier wordt de dichtstbijzijnde gekozen en bijgehouden wat de speler nu doet.
-import { G, ground, Hash } from '../../engine/kern/core.js';
+import { G, ground, Hash, angDiff } from '../../engine/kern/core.js';
 import { haak, roep } from '../../engine/kern/haken.js';
 import { input } from '../../engine/kern/input.js';
 import { ui } from '../../engine/kern/melding.js';
@@ -88,6 +88,19 @@ export function klaar() {
   }
   b.eind?.();
 }
+/** Tijdens een handeling (in 3D) de camera rustig naar richting `yaw` en `pitch` draaien. Kijkt de speler zelf rond, dan mag dat; na vijf tellen loslaten draait hij weer verder. */
+export function draaiCamera(dt, yaw, pitch, vlot = 1.1) {
+  const c = (bezig.camera ||= { los: 0 });
+  if (c.yaw !== undefined && Math.abs(angDiff(pl.yaw, c.yaw)) > 0.002) c.los = 5;
+  c.los -= dt;
+  if (c.los >= 0) return void (c.yaw = undefined);
+  const k = 1 - Math.exp(-dt * vlot);
+  pl.yaw += angDiff(pl.yaw, yaw) * k;
+  pl.pitch += (pitch - pl.pitch) * k;
+  c.yaw = pl.yaw;
+}
+/** de camerahoek van iemand die richting h kijkt */
+export const achter = h => h - Math.PI / 2;
 /** houdt de speler vast op de plek van de handeling */
 function zet() {
   const h = bezig.houd;

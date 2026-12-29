@@ -153,6 +153,7 @@ async hervat(o, zetNeer) {
 - Kijk `o` na: het kan van een oudere versie zijn. `false` of een fout brengt de speler naar het startscherm.
 - Geef niets twee keer uit: wat al is uitbetaald hoort niet in de stand.
 - `hervatTekst(o)` (mag weg) is wat er op de knop staat in plaats van de straat.
+- Voorbeeld van halverwege verdergaan: `bezorgen/` (de dienst schrijft zijn wijk of bestellingen als gewone getallen op en bouwt ze na het laden van de straten weer op).
 
 Andere gegevens bewaar je onder `sleutel('mijnspel')` met `schrijf` en `lees` uit `engine/kern/bewaren.js`. Namen die met de stad beginnen gaan vanzelf mee in "Voortgang bewaren als bestand". Zelf proberen: `?verder` in het adres slaat de knop over. `NG.bewaarNu()` bewaart meteen.
 
@@ -178,7 +179,7 @@ dispatchEvent(new CustomEvent('ng-gedaan', { detail: { soort: 'opdracht', id: 'i
 
 ## Gesprekken en opdrachten toevoegen
 
-Een gesprek komt onder een figuur in `praat/gesprekken.js` (`GESPREKKEN`); een nieuwe figuur ook in `FIGUREN`, met zijn standplaats in `praat/figuren.js` (`anker`).
+Een gesprek komt onder een figuur in `praat/gesprekken-werk.js` of `praat/gesprekken-buiten.js` (samen `GESPREKKEN`); een nieuwe figuur ook in `FIGUREN` in `praat/gesprekken.js`, met zijn standplaats in `praat/figuren.js` (`anker`).
 
 ```js
 { id: 'v5', k: { a: ['Beet!', ['Wat is het?', 'b'], ['Succes', null]], b: ['Een laars. Weer.', ['Dag', null]] } },
@@ -224,7 +225,7 @@ Maak `game/spellen/<id>/spel.js`, en voeg het in `lijst.js` toe aan de invoer en
 
 ## Meer doen met de stad: `omgeving/`
 
-`game/spellen/omgeving/` geeft de vaste dingen in de stad een handeling (toets E en de aanraakknop): bankje, prullenbak, lantaarnpaal, oversteekknop, halte, brievenbus, glasbak, verdeelkast, kunstwerk, vlaggenmast, schommel, glijbaan, wipkip, hond, eenden, duiven, keilen, vissen, waterkant, sneeuwpop (winter) en zandkasteel (lente en zomer). Alleen te voet in vrij rondlopen. Een nieuwe handeling meld je in een eigen bestand aan met `soort()` uit `basis.js`; de zinnen staan in `teksten.js` (minstens acht per lijst).
+`game/spellen/omgeving/` geeft de vaste dingen in de stad een handeling (toets E en de aanraakknop): bankje, prullenbak, lantaarnpaal, oversteekknop, halte, brievenbus, glasbak, verdeelkast, kunstwerk, vlaggenmast, schommel, glijbaan, wipkip, hond, eenden, duiven, keilen, vissen, waterkant, sneeuwpop (winter) en zandkasteel (lente en zomer, alleen op echt zand). Alleen te voet in vrij rondlopen. Een nieuwe handeling meld je in een eigen bestand aan met `soort()` uit `basis.js`; de zinnen staan in `teksten.js` (minstens acht per lijst). Duurt een handeling even, laat de camera dan meekijken met `draaiCamera(dt, yaw, pitch)`; wie zelf rondkijkt gaat voor.
 
 Elke handeling roept `roep('daad', wat, ding)` aan. Waarden van `wat`: `zit`, `duifbezoek`, `buur`, `muntje`, `bakkijken`, `lamp`, `stoplicht`, `halte`, `brievenbus`, `container`, `kast`, `kunst`, `vlag`, `schommel`, `wip`, `glij`, `hond`, `eend`, `duif`, `keil`, `keilmeester`, `vis`, `vangst`, `waterkant`, `sneeuwpop`, `zandkasteel`. `ding` is per plek hetzelfde voorwerp (een bankje, een lamp), dus te tellen.
 
@@ -253,12 +254,14 @@ Er wordt geluisterd naar `roep('spul', soort, wat, voorwerp)`, `roep('daad', wat
 
 In een gesprek (`praat/`) kun je ook `m.betaal(euro)` gebruiken (geeft `false` als er te weinig geld is), `m.extra('vaart')` voor een minuut sneller rennen, en `{hint}` in de tekst voor de tip van een geheim dat nog niet gevonden is.
 
-## Een vriend uitdagen: `race/uitdaging.js`
+## Een vriend uitdagen: straatrace en kartbaan
 
-Op de uitslag van een straatrace ("Daag iemand uit" of "Daag terug uit") en op het startscherm (je beste tijd op de gekozen baan) maak je een link: `?stad=<id>&mode=race#u=<rit>`. Wat achter `#` staat gaat niet naar een server. Wie de link opent komt op het startscherm van de race en rijdt tegen de oranje auto met jouw naam; bovenin staat het verschil.
+Op de uitslag van een straatrace of een losse kartrace ("Daag iemand uit" of "Daag terug uit") en op het startscherm (je beste rit op de gekozen baan) maak je een link: `?stad=<id>&mode=race#u=<rit>` of `mode=kart`. Wat achter `#` staat gaat niet naar een server. Wie de link opent komt op het startscherm, met baan en auto of snelheid al gekozen, en rijdt tegen de oranje auto of kart met jouw naam; bovenin staat het verschil.
 
-- `uitdaagcode.js` (geen scherm, getest in `tools/test/los/uitdaging.test.mjs`): `verpak(u)` en `pakUit(code)`. In de link staan stad, baan, auto, naam, tijd, baanlengte, tussentijden en de rit (punten op de grond in halve meters, als tweede verschillen, samengeperst, met controlesom). `pakUit` geeft `null` bij alles wat niet klopt.
-- Een rit die niet in de link past (of niet compleet bewaard is) gaat als alleen tijden mee: dan verschil per tussenpunt. Gemiddeld sneller dan 85 m/s telt als onmogelijk: wel te zien, niets eraan verbonden.
+- `race/uitdaagcode.js` (geen scherm, getest in `tools/test/los/uitdaging.test.mjs`): `verpak(u)`, `pakUit(code)` en `volgAfstand(baan, stand, x, z)`. In de link staan het soort (`race` of `kart`), stad, baan, auto (op de kartbaan de snelheid), naam, tijd, baanlengte, tussentijden (kart: na elke ronde) en de rit (punten op de grond in halve meters, als tweede verschillen, samengeperst, met controlesom). `pakUit` geeft `null` bij alles wat niet klopt.
+- `race/duel.js`: wat beide delen (link lezen, venster, naambordje, verschil, uitslagregel). `race/uitdaging.js` en `kart/uitdagen.js` doen de rest.
+- Het verschil gaat op meters langs de baan, niet op poorten of rondetelling: een gemiste poort maakt het niet scheef.
+- De kartbaan bewaart je beste rit per baan en snelheid, alleen als je alleen rijdt. Een uitdaging doet niet mee in de beker.
+- Een rit die niet in de link past (of niet compleet bewaard is) gaat als alleen tijden mee: dan verschil per tussenpunt of ronde. Gemiddeld sneller dan 85 m/s telt als onmogelijk: wel te zien, niets eraan verbonden.
 - Wie wint van een geldige uitdaging: `window`-gebeurtenis `ng-uitdaging` met `{ stad, baan, verschil }` (voor een prestatie).
 - Niet in een stad die in de browser is gemaakt: een ander heeft die niet.
-- De kartbaan heeft dit nog niet. Daar is eerst een opname van de beste rit nodig (`kart.js` bewaart nu alleen tijden); daarna kan `uitdaagcode.js` ongewijzigd mee (`baan`, `auto` = klasse) en is er een tweede kartmodel voor de schim nodig.

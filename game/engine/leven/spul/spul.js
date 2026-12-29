@@ -8,6 +8,7 @@ import { splash } from '../../effect/fx.js';
 import { raster, wakker, zwerf, stand, verdwijn, naarHuis, gooiWeg } from './lijst.js';
 import { beweeg, staatRecht } from './natuurkunde.js';
 import { voeten, wielen, verkeer, onderling, kapot } from './raken.js';
+import { maakLos, langsVast, spelerTegenVast } from './vastspul.js';
 import { hand, stapHand, laatVallen, meldHanden, volgVinger, inHand } from './hand.js';
 import { bouwPoelen, teken } from './tekenen.js';
 import { klink, plons } from './klank.js';
@@ -74,7 +75,7 @@ function vlieg(o, dt, pl) {
     plons(o, u.plons);
     roep('spul', o.s.id, 'water', o, u.plons);
   }
-  const k = Math.max(u.klap, u.muur);
+  const k = Math.max(u.klap, u.muur, langsVast(o));
   if (k > 0.9 && !(o.klapT > G.time)) {
     o.klapT = G.time + 0.09;
     klink(o, k / 11);
@@ -110,6 +111,8 @@ function stap(dt, pl) {
   }
   if (!stand.aan || pl.reis) return;
   stapHand(dt, pl);
+  maakLos(pl);
+  if (['walk', 'bike', 'car'].includes(pl.mode) && !pl.lift) spelerTegenVast(pl);
   if (pl.mode === 'walk' && !pl.lift && !pl.swim && pl.air < 0.4) voeten(pl, dt);
   else wielen(pl);
   if (wakker.length || tel % 3 === 0) verkeer(zwerf);
