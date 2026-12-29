@@ -21,6 +21,9 @@ import { pakketMeta, codeBeleid } from './bron/pakket.js';
 const instelling = globalThis.document?.querySelector?.('meta[name=bronnen]')?.content;
 if (typeof instelling === 'string' && instelling && !IN_APP) await (await import('./bron/begin.js')).begin(instelling);
 
+// de Android-app: geluid stil op de achtergrond. Bijwerken doet zij via bron/app.js; checkEngineUpdate en applyEngineUpdate hieronder zijn voor het web en de desktop
+if (globalThis.Capacitor?.isNativePlatform?.()) (await import('./bron/app.js')).stilOpAchtergrond();
+
 export const ENGINE_INFO = {
   engine: 'open-city-engine',
   naam: 'Openworld Engine',

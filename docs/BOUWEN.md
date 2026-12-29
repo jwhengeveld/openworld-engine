@@ -47,7 +47,7 @@ Een doel dat op jouw computer niet kan is grijs; kies je het toch, dan staat erb
 - **Spellen** weglaten maakt het menu korter, maar scheelt bijna geen ruimte. Sommige spellen delen onderdelen; die bestanden gaan dan mee zonder dat het spel in het menu staat. Prestaties van een weggelaten spel kunnen onhaalbaar zijn.
 - **`game/release.json`** zegt welke steden en spellen erin zitten.
 - **Updates**: een Mac- of Windows-release met een eigen keuze haalt niet vanzelf updates op, anders zou de volledige versie hem vervangen. Bouw hem opnieuw als er een nieuwe engine is.
-- **Android**: de app houdt hetzelfde kenmerk (`app.jwh.opencity`). Hij kan dus niet naast een eerder geïnstalleerde versie staan.
+- **Android** werkt op dezelfde manier: alleen de volledige release werkt zichzelf bij, een app met een eigen keuze houdt zijn steden en spellen. Elke Android-app heeft hetzelfde kenmerk (`app.jwh.opencity`) en kan dus niet naast een eerder geïnstalleerde versie staan.
 - **Switch** (homebrew) is een eigen, eenvoudiger versie met vaste spellen. Alleen je steden tellen daar: die zitten in het programma. Andere steden haalt het startscherm op het toestel zelf op uit `switch/cities.json`; hoe je een stad in die lijst zet staat in `switch/README.md`.
 
 Een webmap open je via een server, niet door op `index.html` te klikken:
@@ -59,6 +59,19 @@ python3 -m http.server 8200 --bind 127.0.0.1 --directory work/releases/<naam>
 Of een Mac- of Windows-programma echt start, zie je met de vlag `--proef-verslag` achter het programma: het wacht tot het spel klaarstaat, noemt de spellen en steden die erin zitten en stopt.
 
 Een kleine release zonder steden, die ze bij de eerste start ophaalt, kan dit programma nog niet maken. Voor het web bestaat wel de lichte starter: `node tools/site.mjs --licht pages`.
+
+## Een nieuwe versie voor de Android-app
+
+De volledige Android-app installeer je één keer; een nieuwe engine, nieuwe spellen en nieuwe steden haalt hij zelf op bij GitHub Pages. Uitbrengen gaat zo:
+
+1. Verhoog `versie` in `game/engine/versie.json` en van elke stad die veranderde.
+2. Leg vast, zet het label `v<versie>` en push beide.
+3. Start op GitHub de actie "Openbare starter (GitHub Pages)" met dat label als bron.
+4. Kijk na of alles er staat: `node android/lijst.mjs toets`.
+
+De app neemt een versie pas in gebruik als elk bestand klopt met de lijst, en de lijst met het overzicht. Tijdens het uitbrengen kan er dus niets half binnenkomen. Een nieuwe APK is alleen nodig als de app zelf verandert, zoals een plugin of een recht.
+
+Wie nog de APK van 2.4.0 of ouder heeft, krijgt niets vanzelf: die app kan dit nog niet. Die mensen installeren nog één keer een nieuwe APK over de oude heen; hun voortgang blijft staan. Alles over terugvallen, de schilversie, ondertekenen en proberen op een telefoon staat in [android/README.md](../android/README.md#de-app-werkt-zichzelf-bij).
 
 ## Een stad van iemand anders
 

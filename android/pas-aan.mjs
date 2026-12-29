@@ -2,6 +2,7 @@
 // Zet onze eigen instellingen in het door Capacitor gemaakte Android-project (android/android/), na `cap sync` en voor de bouw.
 // Dat project wordt steeds opnieuw gemaakt, dus alles wat de app eigen is staat hier en in app/.
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+import { bronHosts, LIJST, lijstVanMap } from './lijst.mjs';
 const HIER = path.dirname(fileURLToPath(import.meta.url)), APP = path.join(HIER, 'android/app'), MAIN = path.join(APP, 'src/main'), RES = path.join(MAIN, 'res');
 const versie = JSON.parse(fs.readFileSync(fs.existsSync(path.join(MAIN, 'assets/public/engine/versie.json')) ? path.join(MAIN, 'assets/public/engine/versie.json') : path.join(HIER, '../game/engine/versie.json'), 'utf8'));
 const stad = JSON.parse(fs.readFileSync(path.join(MAIN, 'assets/public/steden/steden.json'), 'utf8')), eerste = (stad.steden || stad)[0];
@@ -40,11 +41,15 @@ schrijf(path.join(RES, 'drawable/splash.xml'), `<layer-list xmlns:android="http:
 vervang(path.join(RES, 'values/styles.xml'), '<item name="android:background">@drawable/splash</item>', '<item name="android:background">@drawable/splash</item>\n        <item name="windowSplashScreenBackground">@color/nacht</item>\n        <item name="windowSplashScreenAnimatedIcon">@drawable/bord_voor</item>');
 vervang(path.join(RES, 'values/styles.xml'), '<item name="android:background">@null</item>', '<item name="android:background">@null</item>\n        <item name="android:windowBackground">@color/nacht</item>');
 
-// Het spel bewaart gelezen tegels in de opslag van de webweergave, op naam van de versie. Na een nieuwe bouw met hetzelfde versienummer
-// zouden anders de oude bestanden blijven winnen: daarom eenmaal leeggooien. Voortgang, instellingen en eigen stadspakketten blijven.
-const index = path.join(MAIN, 'assets/public/index.html'), stempel = `${versie.versie}-${Date.now()}`;
-vervang(index, '<meta charset="utf-8">', `<meta charset="utf-8">\n<script>(function(n){try{if(localStorage.getItem('app-bouw')===n)return;var klaar=function(){localStorage.setItem('app-bouw',n)},q=indexedDB.open('nieuwegein-cache');q.onupgradeneeded=function(){q.transaction.abort()};q.onerror=klaar;q.onsuccess=function(){var d=q.result;if(d.objectStoreNames.contains('bin'))d.transaction('bin','readwrite').objectStore('bin').clear();d.close();klaar()}}catch(e){}})('${stempel}')</script>`);
-// Op de achtergrond speelt de webweergave webgeluid door (motoren, stad). Daarom: elk geluidscircuit onthouden, stilzetten als de app
-// uit beeld is en daarna alleen weer aanzetten wat toen liep.
-vervang(index, '<meta charset="utf-8">', `<meta charset="utf-8">\n<script>(function(){var A=window.AudioContext;if(!A)return;var alle=[],stil=[];window.AudioContext=class extends A{constructor(o){super(o);alle.push(this)}};document.addEventListener('visibilitychange',function(){if(document.hidden){stil=alle.filter(function(c){return c.state==='running'});stil.forEach(function(c){c.suspend()})}else{stil.forEach(function(c){c.resume()});stil=[]}})})()</script>`);
+// Zichzelf bijwerken: de lijst van alle bestanden in deze APK, en de enige adressen waar de schil iets van mag halen (lijst.mjs, app/Versies.java).
+// SCHIL_BRON=http://127.0.0.1:8210/ maakt een proefapp die op je eigen computer kijkt; die mag je nooit uitbrengen.
+const PUBLIC = path.join(MAIN, 'assets/public'), lijst = await lijstVanMap(PUBLIC, process.env.SCHIL_BRON);
+const schil = +/int VERSIE = (\d+)/.exec(fs.readFileSync(path.join(HIER, 'app/Schil.java'), 'utf8'))[1];
+if ((versie.schil || 1) > schil) throw Error(`pas-aan: engine ${versie.versie} vraagt schil ${versie.schil}, in app/Schil.java staat ${schil}`);
+schrijf(path.join(PUBLIC, LIJST), JSON.stringify(lijst));
+schrijf(path.join(RES, 'values/schil.xml'), `<resources>\n  <string-array name="schil_bronnen">\n${bronHosts(lijst.bron).map(b => `    <item>${b}</item>\n`).join('')}  </string-array>\n</resources>\n`);
+for (const f of ['Versies.java', 'Schil.java']) schrijf(path.join(MAIN, 'java/app/jwh/opencity', f), fs.readFileSync(path.join(HIER, 'app', f)));
+if (!fs.readFileSync(path.join(MAIN, 'AndroidManifest.xml'), 'utf8').includes('ACCESS_NETWORK_STATE')) vervang(path.join(MAIN, 'AndroidManifest.xml'), '</manifest>', '    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n</manifest>'); // zonder vraag aan de gebruiker: is dit mobiel internet?
+if (process.env.SCHIL_BRON?.startsWith('http:')) vervang(path.join(MAIN, 'AndroidManifest.xml'), '<application', '<application\n        android:usesCleartextTraffic="true"');
+if (process.env.SCHIL_BRON) console.log(`[android] PROEFAPP: haalt bijwerkingen van ${process.env.SCHIL_BRON}. Niet uitbrengen.`);
 console.log(`[android] ${versie.naam} ${versie.versie} (${code}), ${eerste.naam}`);

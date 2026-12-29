@@ -217,6 +217,9 @@ export function initPakketten() {
     G.verversModi = both;
     zetModiVervers(both);
   }
+  // de Android-app zoekt en bewaart zelf: één scherm voor engine, spellen, steden en pakketten in plaats van de twee knoppen
+  if (globalThis.Capacitor?.isNativePlatform?.())
+    import('./bijwerken/scherm.js').then(m => m.initBijwerken({ vernieuw: renderInstalledLists })).catch(console.error);
   laadEngineInfo().then(info => {
     if (uVer)
       uVer.textContent = `${info.naam || 'Openworld Engine'} v${info.versie} · Stad: ${STAD.naam} v${STAD.versie || '1.0.0'}`;

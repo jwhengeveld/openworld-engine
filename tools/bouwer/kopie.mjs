@@ -140,6 +140,7 @@ export async function kopieerSpel({ naar, keuze, plan, wortel = WORTEL, signaal,
         naam: keuze.naam,
         versie: keuze.versie,
         doel: keuze.doel,
+        ...(keuze.vol && { vol: true }),
         standaard: keuze.standaard,
         steden: keuze.steden.map(s => ({
           id: s.id,
