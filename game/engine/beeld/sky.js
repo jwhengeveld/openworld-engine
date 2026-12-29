@@ -476,7 +476,7 @@ export function updateSky(dt, scene, cam, renderer) {
     if (G.bouwt) omgeving.stand = -9; /* er liep nog iets: straks nog een keer */
   }
   scene.environmentIntensity =
-    lerp(1.0, lerp(0.4, 1.05, day), over) *
+    lerp(1.0, lerp(0.4, 2.6, day), over) * // een dicht wolkendek strooit het licht: de zon valt weg, het licht van de hemel hoort dat overdag op te vangen, anders is een bewolkte winterdag bijna nacht
     lerp(3.2, 1.28, day) *
     (1 +
       (2.1 * WK.wkK.value) /
@@ -486,5 +486,5 @@ export function updateSky(dt, scene, cam, renderer) {
     (1 + 0.3 * (G.halIn || 0) * day) *
     (1 - 0.16 * G.snow * day) *
     lerp(1.52, 0.88, smooth(-0.14, 0.15, e)) *
-    lerp(1, 1.18 + 0.12 * W.rain, over * day);
+    lerp(1, 1.3 + 0.12 * W.rain, over * day);
 }

@@ -199,8 +199,9 @@ async function deleteModePack(id) {
 }
 
 // Chromium switches vóór app.whenReady() voor maximale GPU/CPU-doorvoer
-// Geen 'enable-unsafe-webgpu': WebGPU staat op Mac en Windows al aan, en met die vlag tekent de app de stad
-// bijna zwart (duizenden fouten van de videokaart; gezien in 2.3.0 op een Mac met Apple-chip).
+// Geen 'enable-unsafe-webgpu': WebGPU staat op Mac en Windows al aan.
+// De ingebouwde browser moet wel recent zijn (zie electron in package.json): een oude kent een functie van de
+// schaduwlaag niet (textureGather op de dieptekaart) en tekent dan zonder die laag.
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 app.commandLine.appendSwitch('enable-gpu-rasterization');
 app.commandLine.appendSwitch('enable-zero-copy');
