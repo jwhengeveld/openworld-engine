@@ -99,7 +99,7 @@ export const DRK = (n, i) => {
 /** tekent al het drukwerk van de winkels op één tekenvel als textuur */
 export function drukwerk() {
   const c = document.createElement('canvas'),
-    Z = G.mobile ? 0.5 : 1;
+    Z = G.licht ? 0.5 : 1;
   c.width = c.height = 2048 * Z;
   const g = c.getContext('2d');
   g.scale(Z, Z);

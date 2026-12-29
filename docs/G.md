@@ -9,7 +9,7 @@ Engine, spellen en steden delen één object: `G` uit `engine/kern/staat.js`. He
 3. `regels` (`kern/spelregels.js`), als een spel de engine iets oplegt;
 4. pas daarna `G`. Zet er dan een regel uitleg `/** … */` bij en vul deze lijst aan.
 
-Hieronder staan alle 222 namen. Haakjes betekenen dat het een functie is. Paden zijn vanaf `game/engine/`, `game/steden/` of `game/` (alles onder `spellen/`), zonder `.js`.
+Hieronder staan alle 229 namen. Haakjes betekenen dat het een functie is. Paden zijn vanaf `game/engine/`, `game/steden/` of `game/` (alles onder `spellen/`), zonder `.js`.
 
 ## Tijd en lus
 
@@ -30,10 +30,13 @@ Hieronder staan alle 222 namen. Haakjes betekenen dat het een functie is. Paden 
 | `grav` | Sterkte van de zwaartekracht; 1 is normaal, 0,22 is als op de maan | `spellen/scherm/rijgedrag`, `nieuwegein/fun` | `speler/autorijden`, `speler/lopen` |
 | `losMuis()` | Laat de vastgezette muisaanwijzer los, zonder het menu te openen | `spel.js` | `scherm/hud`, `spellen/drone/drone`, `spellen/ov/ovsim` en 4 meer |
 | `mobile` | true op een telefoon of tablet, of na een aanraking van het scherm | `kern/input` | `beeld/hemel`, `beeld/regen`, `beeld/render` en 19 meer |
-| `padName` | Naam van de verbonden controller, leeg als er geen is | `kern/input` | `kern/input` |
-| `padVuur()` | true als de speler een wapen vast heeft; triggers sturen dan niet het gas | `spellen/actie/combat` | `kern/input` |
 | `pl` | De speler: positie, richting, snelheid, manier van bewegen en voertuig | `spel.js` | `beeld/render`, `beeld/spiegel`, `effect/knal` en 15 meer |
-| `rumble()` | Laat de controller trillen met sterke kracht, zwakke kracht en duur in ms | `kern/input` | `effect/knal`, `speler/autorijden`, `speler/vast` en 7 meer |
+| `rumble()` | Laat de controller trillen: sterke kracht, zwakke kracht, duur in ms, en eventueel de trekkers en welke controller | `kern/input` | `effect/knal`, `speler/autorijden`, `speler/vast` en 7 meer |
+| `padZoom()` | Zoomt met de controller: verrekijker en drone | `spel.js` | `kern/input` |
+| `kijkerAan()` | true als de speler door de verrekijker kijkt | `spel.js` | `kern/invoer/acties` |
+| `splitPad()` | De controller van speler 1 als er meer op één scherm spelen | `spellen/scherm/padspel` | `kern/invoer/acties` |
+| `splitVaart()` | Hoe hard speler i rijdt, voor de stuurcurve | `spellen/split/splitscreen` | `kern/input` |
+| `spelKnoppen()` | De eigen knoppen (`knoppen`) van een spel uit een pakket | `spellen/modes` | `spellen/knoppen` |
 | `speelAls()` | Wisselt het figuur van de speler naar man of vrouw | `spellen/game` | `spellen/modes`, `spellen/scherm/menu` |
 | `spelToetsH()` | Laat het lopende spel de claxontoets afhandelen; true als dat gebeurde | `spellen/modes` | `spel.js` |
 | `spin` | Groter dan 0: de auto draait vanzelf rond, door een geheime code | `nieuwegein/fun` | `speler/autorijden` |
@@ -73,6 +76,7 @@ Hieronder staan alle 222 namen. Haakjes betekenen dat het een functie is. Paden 
 | `gpuName` | Naam van de videokaart, hoogstens 32 tekens | `beeld/render` | `spel.js` |
 | `groundMat` | Materiaal van de grond | `wereld/grond` | `beeld/afstand` |
 | `kA` | Vaste factor voor de sterkte van het omgevingslicht op materialen | `beeld/render` | `beeld/mat` |
+| `licht` | true als platen en kaarten kleiner mogen: telefoon, of een computer met de lichte stand | `beeld/render` | `beeld/hemel`, `beeld/regen`, `wereld/nature` en 3 meer |
 | `naBeeld()` | Eenmalige functie die na het tekenen het beeld krijgt, voor de dronefoto | `beeld/render`, `spellen/drone/drone` | `beeld/render`, `spellen/drone/drone` |
 | `nabij` | Afstand in m waarbinnen de volledige tegels van de wereld geladen worden | `beeld/render` | `wereld/stroom` |
 | `oog` | Op 0 zet de automatische aanpassing van de belichting uit | gereedschap of test | `beeld/oog` |
@@ -85,6 +89,7 @@ Hieronder staan alle 222 namen. Haakjes betekenen dat het een functie is. Paden 
 | `spiegel` | true als de weerspiegeling in ramen en natte vlakken klaar is om te gebruiken | `beeld/spiegel` | `beeld/mat` |
 | `splits` | Verdeling van de schaduwlagen over de kijkafstand, per aantal lagen | `beeld/view` | `beeld/render` |
 | `spNu` | 1 laat de weerspiegeling meteen helemaal opnieuw opnemen | `beeld/sky`, `beeld/spiegel`, `spel.js` | `beeld/spiegel`, `spel.js` |
+| `stand` | Welke beeldkwaliteit er gekozen is, of dat vanzelf ging en waarom | `spel.js` | `spel.js` |
 | `tekenNu()` | Tekent direct een beeld, om shaders vooraf klaar te maken | `spel.js` | `spellen/vleugelpak/spel`, `spellen/vliegen/vliegtuig` |
 | `uni` | Gedeelde shaderwaarden, gebruikt voor de materialen van dieren en winkels | `leven/life`, `wereld/shops` | `leven/bouwpakket`, `wereld/stoep` |
 | `zuinig` | Trap van zuinig tekenen, 0 tot 3; hoger is zuiniger | `spel.js`, `spellen/split/splitscreen` | `beeld/render`, `beeld/spiegel`, `beeld/view` |
@@ -264,7 +269,6 @@ Hieronder staan alle 222 namen. Haakjes betekenen dat het een functie is. Paden 
 | `kiesSpel()` | Opent het startscherm van spel id; tweede parameter is voor teruggaan | `spellen/modes` | `spellen/buiten/spel`, `spellen/kart/kart`, `spellen/ov/spel` en 3 meer |
 | `menuDicht()` | Sluit het menu als het openstaat | `spellen/scherm/menu` | `spellen/kaart/kaart` |
 | `nieuws()` | Plaatst een nieuwsbericht met de opgegeven tekst | `spellen/stadextra` | `spellen/actie/politie`, `spellen/actie/stelen` |
-| `onPad()` | Meldt dat een controller is verbonden of losgekoppeld | `spellen/scherm/menu` | `kern/input` |
 | `openCode()` | Opent het invoerveld voor een geheime code | `spel.js` | `spellen/scherm/menu` |
 | `ovPrompt()` | Geeft de actieknop die een spel nu wil tonen, anders null | `spellen/modes` | `spellen/ui` |
 | `radioTxt()` | Toont even de zendernaam en tekst van de radio | `spel.js` | `geluid/installatie` |

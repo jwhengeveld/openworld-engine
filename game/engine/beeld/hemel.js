@@ -5,6 +5,10 @@ import * as S from 'three/tsl';
 import { G, U, GEB } from '../kern/staat.js';
 import { glsl } from './mat.js';
 import { bytes, eenmalig } from '../kern/core.js';
+import { opVak, inVakken } from '../wereld/vakken.js';
+import { lapPlaat } from './lap.js';
+/** hoogte van daken en groen per punt van de hemelkaart (× 0,3 - 4 m), alleen in een stad met vakken: daar groeit hij mee */
+export const dakKaart = { d: null, n: 0, k: 0 };
 let hoog,
   rt,
   quad,
@@ -38,7 +42,8 @@ const plaat = (d, n, k, f, mip) => {
 };
 /** laadt de hemelzicht- en hoogtekaart van de stad en bereidt de verre schaduw voor */
 export async function laadHemel() {
-  const st = G.mobile ? 4 : 2,
+  const grootst = G.licht ? 2048 : 4096,
+    st = Math.max(G.licht ? 4 : 2, inVakken ? Math.max(GEB.w, GEB.h) / grootst : 0),
     n = (GEB.w / st) | 0,
     k = (GEB.h / st) | 0,
     [a, b] = await Promise.all([pixels(stadsbestand('hemel.webp'), n, k), pixels(stadsbestand('hoog.webp'), n, k)]),
@@ -53,7 +58,49 @@ export async function laadHemel() {
     h[i] = b[o];
   }
   U.uHemel.value = plaat(q, n, k, T.RGBAFormat, true);
-  hoog = eenmalig(plaat(h, n, k, T.RedFormat, false));
+  hoog = plaat(h, n, k, T.RedFormat, false);
+  if (inVakken) {
+    Object.assign(dakKaart, { d: h, n, k });
+    opVak.push(function* (v, P) {
+      if (!P.heeft('licht')) return;
+      const [x, z, w, d] = P.h.lap,
+        s = P.h.lichtStap,
+        A = P.ruw('licht') /* hemel in drie richtingen, grond, dakhoogte: vijf bytes per punt */,
+        bw = w / s,
+        bh = d / s;
+      yield;
+      const X = GEB.w / n,
+        Z = GEB.h / k,
+        c0 = Math.ceil((x - GEB.x) / X - 0.5),
+        c1 = Math.min(n, Math.ceil((x + w - GEB.x) / X - 0.5)),
+        r0 = Math.ceil((z - GEB.z) / Z - 0.5),
+        r1 = Math.min(k, Math.ceil((z + d - GEB.z) / Z - 0.5)),
+        lw = c1 - c0,
+        lh = r1 - r0,
+        a = new Uint8Array(lw * lh * 4),
+        b = new Uint8Array(lw * lh),
+        S = U.uHemel.value.image.data;
+      for (let r = 0; r < lh; r++) {
+        const j = Math.min(bh - 1, Math.floor((GEB.z + (r0 + r + 0.5) * Z - z) / s));
+        for (let c = 0; c < lw; c++) {
+          const o = (j * bw + Math.min(bw - 1, Math.floor((GEB.x + (c0 + c + 0.5) * X - x) / s))) * 5,
+            q = r * lw + c;
+          a[q * 4] = A[o];
+          a[q * 4 + 1] = A[o + 1];
+          a[q * 4 + 2] = A[o + 2];
+          a[q * 4 + 3] = A[o + 3];
+          b[q] = A[o + 4];
+        }
+        if (S) S.set(a.subarray(r * lw * 4, (r + 1) * lw * 4), ((r0 + r) * n + c0) * 4);
+        h.set(b.subarray(r * lw, (r + 1) * lw), (r0 + r) * n + c0);
+        if (r % 128 === 127) yield;
+      }
+      lapPlaat(plaat(a, lw, lh, T.RGBAFormat, false), U.uHemel.value, c0, r0);
+      yield;
+      lapPlaat(plaat(b, lw, lh, T.RedFormat, false), hoog, c0, r0);
+      L.set(0, 0, 0);
+    });
+  } else eenmalig(hoog);
   // schaduwhoogte: vanaf elk punt richting de zon lopen en kijken wat er het hoogst boven de zonnestraal uitsteekt
   const m = new T.NodeMaterial();
   m.lights = false;
@@ -65,7 +112,7 @@ export async function laadHemel() {
     { U: { tH: { value: hoog }, z: Z }, namen: { uu_: S.uv() } }
   );
   quad = new T.QuadMesh(m);
-  const zb = G.mobile ? 1024 : 2048;
+  const zb = G.licht ? 1024 : 2048;
   rt = new T.RenderTarget(zb, Math.round((zb * GEB.h) / GEB.w), {
     type: T.HalfFloatType,
     format: T.RedFormat,
@@ -207,7 +254,7 @@ export const WK = {
 };
 /** maakt eenmalig de ruistextuur voor de wolken, kleiner op mobiel */
 export const maakWolken = () => {
-  WK.wkT.value ||= ruisplaat(G.mobile ? 256 : 512);
+  WK.wkT.value ||= ruisplaat(G.licht ? 256 : 512);
 };
 /** dichtheid van het dek op plek u; l = het mipniveau */
 export const WOLK_F = /* glsl */ `uniform sampler2D wkT; uniform vec2 wkD; uniform vec4 wkC;

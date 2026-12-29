@@ -91,7 +91,7 @@ export function startIntro(cam) {
 /** muis en vinger: in de platte stijlen draait en zoomt slepen de kaart */
 export function viewDrag(d) {
   if (view.name === '3d') return d;
-  if (input.mouseHeld || G.mobile) {
+  if (input.mouseHeld || G.mobile || input.padKijkt) {
     if (view.name === 'iso') {
       view.gI -= d.x * 0.8;
       view.yI -= d.x * 0.8;

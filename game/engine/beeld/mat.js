@@ -170,7 +170,35 @@ class Lucht extends T.LightingNode {
     this.mat = mat;
     this.env = env;
   }
+  /** Zuinig: hetzelfde licht, maar per hoekpunt uitgerekend. Zonder videokaart telt elke bewerking per beeldpunt */
+  kaal(b) {
+    const h = this.mat.ng,
+      I = S.materialEnvIntensity,
+      metaal = this.mat.metalness > 0.5,
+      e = new Env(basisEnv()).zet('vW', S.positionWorld).zet('nw_', S.normalWorldGeometry);
+    b.context.irradiance.addAssign(
+      S.varying(
+        reken(
+          'mix(vec3(lum(textureLod(uRef,nw_,6.).rgb)),textureLod(uRef,nw_,6.).rgb,.3)*mix(vec3(.20,.175,.15),vec3(1.),zicht(vW,nw_))',
+          e
+        ).mul(G.kA)
+      ).mul(I)
+    );
+    if (!h?.refl && !metaal) return;
+    e.zet('R_', S.positionViewDirection.negate().reflect(S.normalViewGeometry).transformDirection(S.cameraWorldMatrix));
+    const lucht = S.varying(reken('textureLod(uRef,R_,2.).rgb*(.25+.75*zicht(vW,nw_))', e)),
+      f = S.dot(S.normalView, S.positionViewDirection).clamp().oneMinus();
+    b.context.radiance.addAssign(
+      lucht
+        .mul(
+          metaal ? S.diffuseColor.rgb : S.mix(S.vec3(f.mul(f).mul(f).mul(f).mul(0.6).add(0.05)), S.diffuseColor.rgb, pM)
+        )
+        .mul(metaal && !h?.refl ? S.float(1) : reken(h.refl, new Env(this.env)).clamp())
+        .mul(I)
+    );
+  }
   setup(b) {
+    if (G.q.kaal) return this.kaal(b);
     const h = this.mat.ng,
       e = new Env(this.env).zet('nw_', S.normalWorld),
       I = S.materialEnvIntensity,

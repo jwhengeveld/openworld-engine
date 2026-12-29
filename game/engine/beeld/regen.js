@@ -4,6 +4,7 @@ import * as T from 'three';
 import { G, GEB, U, clamp } from '../kern/staat.js';
 import { bytes, taak, cls, terrain, deck, plafond } from '../kern/core.js';
 import { kwads } from './sky.js';
+import { dakKaart } from './hemel.js';
 import { W } from './weer.js';
 
 // ---- droog onder een dak: rond de camera loopt een raster mee met per vakje de hoogte waaronder het niet regent of sneeuwt
@@ -28,8 +29,14 @@ const dU = { tD: { value: DT }, ce: { value: 0.5 } },
   vak = v => ((v % DN) + DN) % DN;
 /** dakhoogtes (2 m) uit de hoogtekaart, strook voor strook zodat het beeld niet hapert */
 async function laadDaken() {
+  if (dakKaart.d) {
+    dak = dakKaart.d;
+    dakN = dakKaart.n;
+    dakM = dakKaart.k;
+    return;
+  }
   dak = new Uint8Array(1);
-  const k = G.mobile ? 4 : 2,
+  const k = G.licht ? 4 : 2,
     n = (GEB.w / k) | 0,
     m = (GEB.h / k) | 0,
     im = await createImageBitmap(new Blob([await bytes(stadsbestand('hoog.webp'))]), {

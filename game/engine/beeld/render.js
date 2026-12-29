@@ -2,6 +2,7 @@
 import { buildLicht } from './licht.js';
 import { updateAfstand } from './afstand.js';
 import { knipRonden } from './ronden.js';
+import { krimpPlaten } from './krimp.js';
 import * as T from 'three';
 import * as S from 'three/tsl';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
@@ -17,9 +18,11 @@ export const QUALITY = {
   hoog: { px: 1.5, sh: 2048, cas: 4, far: 420, ao: 2, bloom: 1, taa: 1, near: 62, grass: 1, nabij: 360 },
   ultra: { px: 2, sh: 4096, cas: 4, far: 620, ao: 2, bloom: 1, taa: 1, near: 95, grass: 1, nabij: 480 },
 };
-/** Telefoonstand: de laagste kwaliteit op een toestel met een aanraakscherm. Geen schaduwkaarten (de schaduw van gebouwen en bomen komt uit de hoogtekaart, zie hemel.js), geen draaiende spiegelkubus,
+/** De lichte stand: laag op een telefoon, tablet of computer met een lichte videokaart (kern/apparaat.js kiest). Geen schaduwkaarten (de schaduw van gebouwen en bomen komt uit de hoogtekaart, zie hemel.js), geen draaiende spiegelkubus,
  *  een enkele lamp en korte shaders. Proberen op een computer: ?q=laag&q.simpel=1 */
 const SIMPEL = { ...QUALITY.laag, simpel: 1, cas: 0, nabij: 240 };
+/** Zuinig: de lichte stand met nog minder. Vlak licht per hoekpunt, plaatjes van hooguit 512 punten, minder ver detail. Voor een browser zonder videokaart en heel oude of kleine apparaten */
+QUALITY.zuinig = { ...SIMPEL, kaal: 1, px: 0.6, near: 18, nabij: 170 };
 /** om de hoeveel beelden een schaduwcascade opnieuw getekend wordt, per stand van de zuinigheid */ const RITME = [
   [1, 2, 4, 8],
   [1, 2, 5, 10],
@@ -85,11 +88,11 @@ function losBouwen(r) {
     return q;
   };
 }
-/** maakt de tekenmotor met scène en camera voor de gekozen kwaliteit; gl dwingt WebGL 2 af */
-export async function buildRenderer(canvas, qn, gl) {
+/** maakt de tekenmotor met scène en camera voor de gekozen kwaliteit; gl dwingt WebGL 2 af, licht geeft laag de korte shaders van de telefoonstand */
+export async function buildRenderer(canvas, qn, gl, licht = G.mobile) {
   if (!(await kanTekenen(gl))) throw new Error('geen WebGPU of WebGL 2');
   const wens = new URLSearchParams(location.search).get('q.simpel'),
-    q = qn === 'laag' && (wens === null ? G.mobile : +wens) ? SIMPEL : QUALITY[qn] || QUALITY.middel,
+    q = qn === 'laag' && (wens === null ? licht : +wens) ? SIMPEL : QUALITY[qn] || QUALITY.middel,
     r = new T.WebGPURenderer({
       canvas,
       antialias: false,
@@ -108,8 +111,10 @@ export async function buildRenderer(canvas, qn, gl) {
   r.shadowMap.enabled = !q.simpel;
   r.shadowMap.type = T.PCFShadowMap;
   r.toneMapping = T.NoToneMapping;
+  G.teken = r;
   G.gpu = !!r.backend.isWebGPUBackend;
-  G.aniso = Math.min(16, r.getMaxAnisotropy?.() || (qn === 'ultra' || G.desktop ? 16 : 8));
+  G.aniso = Math.min(q.kaal ? 1 : q.simpel ? 4 : 16, r.getMaxAnisotropy?.() || (qn === 'ultra' || G.desktop ? 16 : 8));
+  if (q.simpel) krimpPlaten(r, q.kaal ? 1024 : 2048, q.kaal ? 0.5 : 2);
   try {
     let raw = '';
     if (G.gpu) {
@@ -134,7 +139,8 @@ export async function buildRenderer(canvas, qn, gl) {
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(62, 1, 0.12, 6500);
   G.q = q;
-  G.qn = qn;
+  /* zuinig is voor de rest van het spel gewoon laag, met q.kaal erbij */ G.qn = q.kaal ? 'laag' : qn;
+  /* kleinere platen en kaarten, ook op een computer die de lichte stand krijgt */ G.licht = G.mobile || !!q.simpel;
   if (q.simpel) globalThis.NGV.klein = 3;
   /* dingen van een paar beeldpunten niet tekenen */ G.nabij = q.nabij;
   G.kA = 0.56 * Math.PI;

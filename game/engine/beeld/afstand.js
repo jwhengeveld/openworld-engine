@@ -3,9 +3,8 @@
 import * as T from 'three';
 import { G, TG, tk } from '../kern/core.js';
 import { eerst } from '../kern/geheugen.js';
-const VAK = 40,
-  KLEIN = 6000,
-  SOORTEN = 12,
+import { SOORTEN, VAK, maat, vakknip } from './vakknip.js';
+const KLEIN = 6000,
   delen = [],
   gezien = new WeakSet(),
   P = new T.Vector3();
@@ -13,9 +12,6 @@ let beurt = 0,
   vorig = 0,
   begonnen = false;
 const rij = new Set();
-/** maat van een onderdeel in stappen van een factor twee: 0 = 32 m en groter, 11 = een centimeter of twee */ const soort =
-    d => Math.max(0, Math.min(SOORTEN - 1, 5 - Math.floor(Math.log2(d + 1e-6)))),
-  maat = s => 2 ** (6 - s);
 /** de hoekpunten van een grondtegel uitpakken: zie vBegin van de grond in world.js */ function los(a) {
   const S = new Int16Array(a.array.buffer, a.array.byteOffset, a.array.length * 2),
     n = a.count,
@@ -28,95 +24,41 @@ const rij = new Set();
   }
   return o;
 }
-/** driehoeken bij elkaar zoeken die samen een onderdeel zijn: een bouwer zet de hoekpunten van elk onderdeel achter elkaar, dus een driehoek met alleen nieuwe punten begint een nieuw onderdeel */
+/** een model in vakken knippen; het rekenwerk staat in vakknip.js, want de hulpdraden doen het ook */
 function knip(g, water) {
-  const I = g.index.array,
-    A = g.attributes.position,
-    grond = !(A.array instanceof Float32Array),
-    p = grond ? los(A) : A.array,
-    n = I.length,
-    st = grond ? 3 : A.isInterleavedBufferAttribute ? A.data.stride : A.itemSize,
-    of = grond ? 0 : A.offset || 0,
-    begin = [],
-    sleutel = [],
-    vakken = new Map();
+  const A = g.attributes.position,
+    grond = !(A.array instanceof Float32Array);
   g.boundingSphere || g.computeBoundingSphere();
-  const r = g.boundingSphere.radius,
-    vak = grond ? 84 : water ? 640 : r > VAK ? VAK : 1e6,
-    cx = g.boundingSphere.center.x,
-    cz = g.boundingSphere.center.z;
-  let hoogste = -1,
-    s0 = 0,
-    x0 = 1e9,
-    x1 = -1e9,
-    y0 = 1e9,
-    y1 = -1e9,
-    z0 = 1e9,
-    z1 = -1e9;
-  const af = () => {
-    const k = Math.round(((x0 + x1) / 2 - cx) / vak) * 4096 + Math.round(((z0 + z1) / 2 - cz) / vak);
-    let v = vakken.get(k);
-    if (!v) vakken.set(k, (v = { n: new Uint32Array(SOORTEN), b: new T.Box3(), i: 0 }));
-    const s = grond ? 0 : soort(Math.hypot(x1 - x0, y1 - y0, z1 - z0));
-    begin.push(s0);
-    sleutel.push(v, s);
-    v.b.min.min(P.set(x0, y0, z0));
-    v.b.max.max(P.set(x1, y1, z1));
-  };
-  for (let i = 0; i < n; i += 3) {
-    const a = I[i],
-      b = I[i + 1],
-      c = I[i + 2];
-    if (a > hoogste && b > hoogste && c > hoogste && i) {
-      af();
-      s0 = i;
-      x0 = y0 = z0 = 1e9;
-      x1 = y1 = z1 = -1e9;
-    }
-    for (const q of [a, b, c]) {
-      if (q > hoogste) hoogste = q;
-      const o = q * st + of,
-        x = p[o],
-        y = p[o + 1],
-        z = p[o + 2];
-      if (x < x0) x0 = x;
-      if (x > x1) x1 = x;
-      if (y < y0) y0 = y;
-      if (y > y1) y1 = y;
-      if (z < z0) z0 = z;
-      if (z > z1) z1 = z;
-    }
-  }
-  af();
-  begin.push(n);
-  for (let i = 0; i < begin.length - 1; i++) sleutel[i * 2].n[sleutel[i * 2 + 1]] += begin[i + 1] - begin[i];
-  for (const v of vakken.values()) {
-    let t = 0;
-    v.w = new Uint32Array(SOORTEN);
-    v.tot = new Uint32Array(SOORTEN);
-    for (let s = 0; s < SOORTEN; s++) {
-      v.w[s] = t;
-      t += v.n[s];
-      v.tot[s] = t;
-    }
-    v.I = new I.constructor(t);
-  }
-  for (let i = 0; i < begin.length - 1; i++) {
-    const v = sleutel[i * 2],
-      s = sleutel[i * 2 + 1],
-      d = I.subarray(begin[i], begin[i + 1]);
-    v.I.set(d, v.w[s]);
-    v.w[s] += d.length;
-  }
-  return [...vakken.values()].map(v => {
+  const { center: c, radius: r } = g.boundingSphere;
+  return alsVakken(
+    g,
+    vakknip(
+      g.index.array,
+      grond ? los(A) : A.array,
+      grond ? 3 : A.isInterleavedBufferAttribute ? A.data.stride : A.itemSize,
+      grond ? 0 : A.offset || 0,
+      grond ? 84 : water ? 640 : r > VAK ? VAK : 1e6,
+      c.x,
+      c.z,
+      grond
+    )
+  );
+}
+/** de stukken van vakknip als modellen die hun hoekpunten met g delen */
+const alsVakken = (g, L) =>
+  L.map(v => {
     const h = new T.BufferGeometry();
     for (const k in g.attributes) h.setAttribute(k, g.attributes[k]);
     h.setIndex(new T.BufferAttribute(v.I, 1));
-    h.boundingBox = v.b;
-    h.boundingSphere = v.b.getBoundingSphere(new T.Sphere());
+    h.boundingBox = new T.Box3(new T.Vector3(...v.b), new T.Vector3(...v.b.slice(3)));
+    h.boundingSphere = h.boundingBox.getBoundingSphere(new T.Sphere());
     h.userData.tot = v.tot;
     return h;
   });
+/** een nieuw model waarvan een hulpdraad de stukken al maakte */
+export function zetVakken(m, L) {
+  m.geometry.userData.vakken = alsVakken(m.geometry, L);
+  deel(m);
 }
 /** een model grover maken: hoekpunten die in hetzelfde blokje van `cel` meter vallen worden er een. Voor ronde, dichte vormen zoals dieren; dunne stangen verdwijnen ervan */
 export function vergroof(g, cel) {

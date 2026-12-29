@@ -4,6 +4,7 @@ import { G, ground, cls, collide, hash2, clamp, TG, elk, taak, weesTaak } from '
 import { GB, Scatter, propMat } from '../bouw/geo.js';
 import { INGERICHT, inGat } from '../kern/stad.js';
 import { treeHash } from './nature.js';
+import { zetVakken } from '../beeld/afstand.js';
 import { season } from '../beeld/sky.js';
 import { opTegel, afTegel, celDetail } from './world.js';
 import { poles } from './props.js';
@@ -41,7 +42,11 @@ export function updateDetail(cx, cz) {
     sz = season.name;
     for (const [k, m] of live) weg(k, m);
   }
-  const R = G.vr ? clamp(G.vr * 0.8, 70, 190) : { laag: 75, middel: 125, hoog: 185, ultra: 245 }[G.qn] || 125;
+  const R = G.vr
+    ? clamp(G.vr * 0.8, 70, 190)
+    : G.q.kaal
+      ? 55
+      : { laag: 75, middel: 125, hoog: 185, ultra: 245 }[G.qn] || 125;
   if (bezig < 2) {
     let best = null,
       bd = R + 20;
@@ -75,11 +80,13 @@ export function updateDetail(cx, cz) {
           g.setAttribute('normal', new T.BufferAttribute(v.n, 3));
           g.setAttribute('color', new T.BufferAttribute(v.c, 3));
           g.setAttribute('aRM', new T.BufferAttribute(v.r, 3));
-          g.setIndex(new T.BufferAttribute(v.ix, 1));
-          g.computeBoundingSphere();
+          if (v.ix) g.setIndex(new T.BufferAttribute(v.ix, 1));
+          if (v.bol) g.boundingSphere = new T.Sphere(new T.Vector3(...v.bol), v.bol[3]);
+          else g.computeBoundingSphere();
           const m = new T.Mesh(g, propMat());
           m.castShadow = m.receiveShadow = true;
           m.matrixAutoUpdate = false;
+          if (v.L) zetVakken(m, v.L);
           scene.add(m);
           live.set(k, m);
           G.schaduwNu = 1;
@@ -97,8 +104,8 @@ export function updateDetail(cx, cz) {
     for (const [k, m] of live) {
       const c = k % 100,
         q = Math.floor(k / 100),
-        x = (Math.floor(q / 100) - 50) * 250 + (c % 5) * 50 + 25,
-        z = -(((q % 100) - 50) * 250 + ((c / 5) | 0) * 50 + 25);
+        x = (Math.floor(q / 1000) - 500) * 250 + (c % 5) * 50 + 25,
+        z = -(((q % 1000) - 500) * 250 + ((c / 5) | 0) * 50 + 25);
       const d = Math.hypot(x - cx, z - cz);
       if (d > R + 90) weg(k, m);
       else if (m.isMesh) m.castShadow = d < 80;

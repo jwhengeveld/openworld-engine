@@ -135,7 +135,12 @@ function luchtKubus(r) {
 function tekenKubus(r) {
   if (kant < 0) return;
   const o = r.getRenderTarget(),
-    alles = !envRT;
+    alles = !envRT,
+    los = G.bouwLos;
+  /* de eerste kubus wacht op zijn shaders: anders bleef de lucht zwart tot de volgende verversing, soms een minuut later */ if (
+    alles
+  )
+    G.bouwLos = false;
   do {
     kubus.texture.generateMipmaps = kant === 5;
     r.setRenderTarget(kubus, kant);
@@ -149,6 +154,7 @@ function tekenKubus(r) {
       kubus = t;
     }
   } while (alles && kant >= 0);
+  G.bouwLos = los;
   r.setRenderTarget(o);
 }
 const DEK = new T.Color(),

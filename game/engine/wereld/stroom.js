@@ -20,6 +20,7 @@ import {
 import { cel } from './gevel.js';
 import { POOL, vraagOp, bezig, klaar, haal } from './werkers.js';
 import { masker, scene, bestaat } from './world.js';
+import { vakStap, vakKlaar } from './vakken.js';
 import { groundMat, bldMat } from './grond.js';
 
 /** seintje bij het laden en opruimen van een tegel */
@@ -55,7 +56,7 @@ export const celDetail = async (t, c, s) => {
     : t.via && t.wIdx >= 0 && POOL[t.wIdx]
       ? POOL[t.wIdx].dood
         ? null /* de gevelgegevens zijn met de werker weg */
-        : vraagOp(t.wIdx, { soort: 'cel', k: t.k, c, s })
+        : vraagOp(t.wIdx, { soort: 'cel', k: t.k, c, s, licht: !!G.q.simpel })
       : cel(t, c, s);
 };
 const afst = (ix, iy, x, z) => {
@@ -296,6 +297,7 @@ const tegelBytes = t =>
   (t.pand?.ix?.byteLength || 0);
 /** laadt en ruimt tegels rond x, z op en geeft terug hoeveel er nog komen */
 export function stroom(x, z, nu) {
+  if (!nu) vakStap(x, z);
   const vx = G.pl?.vx || 0,
     vz = G.pl?.vz || 0;
   // Max 250 m vooruitkijken + extra laadstraal op grotere vlieghoogte (naar johnfewell/slop-toronto, MIT)
@@ -387,6 +389,7 @@ export function stroom(x, z, nu) {
 }
 /** wachten tot alles rond een punt geladen is, maar nooit eindeloos: wat dan ontbreekt komt later. Alleen als er nog nooit een tegel kwam is het een fout */
 export async function stroomKlaar(x, z) {
+  await vakKlaar(x, z);
   const tot = performance.now() + (geladen ? 20000 : 60000);
   while (stroom(x, z, true) && performance.now() < tot) await new Promise(r => setTimeout(r, 15));
   if (!geladen && mislukt.size) throw new Error('geen enkele tegel kwam binnen');

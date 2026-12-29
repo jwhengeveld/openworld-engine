@@ -1,6 +1,7 @@
 // Hulpdraad: haalt tegels op (uit een los geïnstalleerde stad, anders uit de cache, anders van het net), pakt ze uit en bouwt de geveldetails, zodat het beeld niet hapert.
 import { uitpak, tegelUit, verUit, buffers } from './tegel.js';
 import { cel, verdeel } from './gevel.js';
+import { VAK, bol, vakknip } from '../beeld/vakknip.js';
 import { cacheGet, cachePut, cacheDel, cityPackGet, haalNet } from '../kern/cache.js';
 let meta = {};
 try {
@@ -14,7 +15,7 @@ globalThis.STAD = {
 };
 const BEW = new Map(); // wat de geveldetails per tegel nodig hebben, blijft hier
 onmessage = async e => {
-  const { id, url, soort, k, c, s } = e.data;
+  const { id, url, soort, k, c, s, licht } = e.data;
   try {
     if (soort === 'weg') {
       BEW.delete(k);
@@ -22,7 +23,17 @@ onmessage = async e => {
     }
     if (soort === 'cel') {
       const v = cel(BEW.get(k), c, s);
-      postMessage({ id, v }, v ? [v.p.buffer, v.n.buffer, v.c.buffer, v.r.buffer, v.ix.buffer] : []);
+      if (!v) return postMessage({ id, v });
+      v.bol = bol(v.p);
+      if (licht && v.ix.length > 2700) {
+        const [x, , z, r] = v.bol;
+        v.L = vakknip(v.ix, v.p, 3, 0, r > VAK ? VAK : 1e6, x, z);
+        v.ix = null; /* de stukken hebben elk hun eigen lijst */
+      }
+      postMessage(
+        { id, v },
+        [v.p, v.n, v.c, v.r, ...(v.L ? v.L.map(d => d.I) : [v.ix])].map(a => a.buffer)
+      );
       return;
     }
     const ck = new URL(url).pathname.replace(/^.*?\/steden\//, 'steden/');
@@ -57,7 +68,7 @@ onmessage = async e => {
     v.vakken = verdeel(t);
     v.via = 1;
     if (cached) v.cached = 1;
-    BEW.set((v.ix + 50) * 100 + v.iy + 50, t);
+    BEW.set((v.ix + 500) * 1000 + v.iy + 500, t);
     delete v.gevel;
     delete v.dak;
     postMessage({ id, v }, buffers(v));

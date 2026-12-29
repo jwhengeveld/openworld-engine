@@ -30,7 +30,7 @@ export const puntLamp = (kleur, afstand, verval) => new Lamp('punt', kleur, afst
 /** zet de vaste set echte punt- en spotlampen klaar in de scène, minder op telefoons */
 export function buildLicht(scene) {
   if (G.q.simpel) {
-    AANTAL.punt = 1;
+    AANTAL.punt = G.q.kaal ? 0 : 1; /* zuinig: ook die ene lamp kost per beeldpunt te veel */
     AANTAL.spot = 0;
   }
   /* telefoonstand: elke lamp maakt alle shaders langer; een zaklamp wordt een lichtplek voor je uit */ for (const s in AANTAL)
