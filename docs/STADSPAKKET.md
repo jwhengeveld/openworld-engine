@@ -1,6 +1,6 @@
-# Pakketten: een stad of een spel in een eigen repository
+# Pakketten: een stad, spel of uitbreiding in een eigen repository
 
-Een stad, een spel of een bundel daarvan kan in een eigen repository staan. Een speler voegt hem toe met alleen `eigenaar/naam`. Het spel haalt de bestanden rechtstreeks daar op, kijkt ze na en bewaart ze op het apparaat. Er zit geen server tussen en er is geen goedkeuring nodig.
+Een stad, een spel, een uitbreiding ([UITBREIDINGEN.md](UITBREIDINGEN.md)) of een bundel daarvan kan in een eigen repository staan. Een speler voegt hem toe met alleen `eigenaar/naam`. Het spel haalt de bestanden rechtstreeks daar op, kijkt ze na en bewaart ze op het apparaat. Er zit geen server tussen en er is geen goedkeuring nodig.
 
 Dit is de naslag van het formaat. Wil je beginnen, lees dan alleen "In het kort". Steden en spellen die de maker van het spel heeft goedgekeurd staan in het aanbod, en dat laat het spel zelf zien: zie [AANBOD.md](AANBOD.md).
 
@@ -13,6 +13,7 @@ Dit is de naslag van het formaat. Wil je beginnen, lees dan alleen "In het kort"
 ```
 node tools/compileer.mjs nieuw-pakket ../mijn-stad --stad ijsselstein --als mijn-stad   # een stad uit game/steden, met voorbeeldcode
 node tools/compileer.mjs nieuw-pakket ../mijn-spel --soort spel                         # een spel dat in elke stad werkt
+node tools/compileer.mjs nieuw-pakket ../mijn-uitbreiding --soort uitbreiding          # verandert iets in elk spel en elke stad
 node tools/compileer.mjs nieuw-pakket ../mijn-bundel --soort bundel                     # meer pakketten in één repository
 
 node tools/compileer.mjs proef ../mijn-spel       # speel het op je eigen computer
@@ -24,14 +25,14 @@ Met `--maker jouw-naam` staat je GitHub-naam meteen op de goede plekken. Daarna:
 
 1. Zet de inhoud van de map in een nieuwe openbare repository.
 2. Zet GitHub Pages aan: Settings, Pages, Deploy from a branch, `main`, `/ (root)`.
-3. Zet bij About het onderwerp `openworld-stad` of `openworld-spel`. Dan staat het in de lijst van anderen.
+3. Zet bij About het onderwerp `openworld-stad`, `openworld-spel` of `openworld-uitbreiding`. Dan staat het in de lijst van anderen.
 4. Deel de link uit je leesmij: `https://jwhengeveld.github.io/openworld-engine/spel/?pakket=jouw-naam/mijn-stad`.
 
 Een pakket voor een deel van een bundel maak je met hetzelfde commando in een map binnen die bundel; het komt dan vanzelf in haar lijst.
 
 ## Wat een speler invult
 
-Instellingen, "Bijwerken of iets toevoegen", "Stad of spel van iemand anders toevoegen". Of in de keuzelijst met steden: "Stad van iemand anders…".
+Instellingen, "Steden, spellen en uitbreidingen beheren" (of de stadsnaam op het startscherm), "Zelf toevoegen via GitHub".
 
 | Invoer | Waar het spel kijkt |
 |---|---|
@@ -41,7 +42,7 @@ Instellingen, "Bijwerken of iets toevoegen", "Stad of spel van iemand anders toe
 
 De speler ziet eerst naam, maker, adres, versie, grootte, licentie en leeftijd, en in één regel of er eigen code in zit. Pas na "Toevoegen" wordt er iets opgehaald. De link `?pakket=eigenaar/naam` opent hetzelfde scherm ingevuld; hij installeert niets vanzelf.
 
-Bij Instellingen staat elk pakket in een lijst, met een schakelaar voor de eigen code en knoppen voor bijwerken en verwijderen.
+In het beheerscherm staat elk pakket op zijn tab, met een schakelaar voor de eigen code (bij een uitbreiding: aan of uit) en knoppen voor bijwerken en verwijderen.
 
 ## Wat erin zit
 
@@ -65,7 +66,7 @@ Schema's voor je editor en voor `nakijken`: [`schema/pack-2.schema.json`](schema
 | Veld | Wat |
 |---|---|
 | `formaat` | `2`. Verplicht |
-| `soort` | `stad` (als het ontbreekt), `spel` of `bundel` |
+| `soort` | `stad` (als het ontbreekt), `spel`, `uitbreiding` of `bundel` |
 | `id` | kleine letters, cijfers en streepjes, hooguit 31. Verplicht. Verander hem nooit meer: voortgang en updates hangen eraan. Niet de id van een stad die bij het spel hoort |
 | `naam`, `regio`, `beschrijving` | gewone tekst. `naam` is verplicht |
 | `beschrijvingen` | dezelfde beschrijving in andere talen: `{ "en": "…" }`. Ontbreekt de taal van de speler, dan zien ze `beschrijving` |
@@ -200,7 +201,7 @@ De regels staan in `game/engine/kern/bron/nakijken.js`; het spel en `nakijken` g
 
 ## Gevonden worden
 
-Het spel en de [uitlegpagina](https://jwhengeveld.github.io/openworld-engine/) tonen "Steden van anderen" en "Spellen van anderen". Die lijsten komen uit de zoekfunctie van GitHub: alle openbare repositories met het onderwerp `openworld-stad` of `openworld-spel` en een geldige `pack.json`. Een bundel krijgt beide als er beide in zitten. Er is geen keuring. GitHub heeft soms een paar minuten nodig voordat een nieuw onderwerp te vinden is, en het spel bewaart het antwoord twaalf uur.
+Het spel en de [uitlegpagina](https://jwhengeveld.github.io/openworld-engine/) tonen "Steden van anderen" en "Spellen van anderen"; het spel ook "Uitbreidingen van anderen". Die lijsten komen uit de zoekfunctie van GitHub: alle openbare repositories met het onderwerp `openworld-stad`, `openworld-spel` of `openworld-uitbreiding` en een geldige `pack.json`. Een bundel krijgt beide als er beide in zitten. Er is geen keuring. GitHub heeft soms een paar minuten nodig voordat een nieuw onderwerp te vinden is, en het spel bewaart het antwoord twaalf uur.
 
 ## Een nieuwe versie
 

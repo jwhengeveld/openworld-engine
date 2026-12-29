@@ -49,6 +49,25 @@ export function roep(naam, ...a) {
         }
       }
 }
+/**
+ * Geeft een waarde door langs iedereen: elke haak krijgt wat de vorige ervan maakte en mag iets anders teruggeven. Niets teruggeven (of een fout)
+ * laat de waarde zoals ze was. Voor wat een uitbreiding aanpast, op volgorde van aanmelden.
+ */
+export function vouw(naam, waarde, ...a) {
+  for (const f of H.get(naam) || [])
+    try {
+      const v = f(waarde, ...a);
+      if (v !== undefined) waarde = v;
+    } catch (e) {
+      if (!stuk.has(f)) {
+        stuk.add(f);
+        console.error('haak ' + naam, e);
+      }
+    }
+  return waarde;
+}
+/** is er iemand die bij deze haak meedoet? */
+export const heeftHaak = naam => !!H.get(naam)?.length;
 /** hetzelfde, maar elk wacht op de vorige: voor het bouwen tijdens het laden */
 export async function roepAf(naam, ...a) {
   for (const f of H.get(naam) || []) await f(...a);

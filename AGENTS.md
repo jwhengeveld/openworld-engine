@@ -8,6 +8,7 @@ Openworld Engine: een open-wereldspel in de browser in een echte stad. Three.js 
 |---|---|---|
 | **Een stad maken** | [docs/STAD-AGENT.md](docs/STAD-AGENT.md), met de ingevulde [docs/STAD-SPECIFICATIE.md](docs/STAD-SPECIFICATIE.md) | [docs/STAD-UITWERKEN.md](docs/STAD-UITWERKEN.md) (draaiboek), [docs/NIEUWE-STAD.md](docs/NIEUWE-STAD.md) (naslag), [docs/STADSPAKKET.md](docs/STADSPAKKET.md) (uitgeven) |
 | **Een spel maken en uitgeven** | [docs/SPELLEN.md](docs/SPELLEN.md) | [docs/STADSPAKKET.md](docs/STADSPAKKET.md): een spel als eigen repository, zonder deze te wijzigen |
+| **Een uitbreiding maken** (iets in elk spel en elke stad) | [docs/UITBREIDINGEN.md](docs/UITBREIDINGEN.md) | `voorbeelden/`, [docs/en/](docs/en/AGENTS.md) (Engels) |
 | **Aan de engine werken** | [docs/ENGINE.md](docs/ENGINE.md), [docs/G.md](docs/G.md) | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 Een stad of spel van iemand anders hoort in een eigen repository, niet hier. Begin die met `node tools/compileer.mjs nieuw-pakket <map>`; er komt een eigen `AGENTS.md` in te staan.

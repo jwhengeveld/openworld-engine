@@ -1,0 +1,20 @@
+{
+  "formaat": 2,
+  "soort": "uitbreiding",
+  "id": "{{ID}}",
+  "naam": "{{NAAM}}",
+  "beschrijving": "VUL IN: twee zinnen over wat er verandert.",
+  "beschrijvingen": { "en": "VUL IN: two sentences about what changes." },
+  "versie": "0.1.0",
+  "engineMin": "{{ENGINE}}",
+  "engineMax": "{{ENGINE}}",
+  "maker": { "naam": "{{MAKER}}" },
+  "contact": "https://github.com/{{REPO}}/issues",
+  "repository": "https://github.com/{{REPO}}",
+  "licentie": { "code": "MIT" },
+  "bronvermelding": [],
+  "leeftijd": { "min": 0 },
+  "afhankelijk": [],
+  "code": { "ingang": ["uitbreiding.js"] },
+  "extra": { "{{MAKER}}": {} }
+}

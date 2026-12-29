@@ -1,10 +1,11 @@
-// Zet eigen code en spellen klaar: van een stad die bij het spel hoort rechtstreeks, van een toegevoegde stad en van losse spelpakketten uit de
+// Zet eigen code, uitbreidingen en spellen klaar: van een stad die bij het spel hoort rechtstreeks, van een toegevoegde stad en van losse spelpakketten uit de
 // nagekeken bestanden op het apparaat (engine/kern/bron/pakket.js). Een fout in code van een pakket houdt het spel niet tegen.
 import { STAD, STAD_ID } from '../engine/kern/stad.js';
 import { bewaak, bewaakt } from '../engine/kern/haken.js';
 import { laadCode, codeGoed, pakketAdres, pakketLijst } from '../engine/kern/bron/pakket.js';
 import { ui } from '../engine/kern/melding.js';
 import { nietHier } from './nodig.js';
+import { inVolgorde } from './volgorde.js';
 import { t } from './taal/index.js';
 
 /** hoe het met de code van de pakketten ging, per pakket: { aan, fout, uitgezet, nietHier: { spel: reden } }; Instellingen laat het zien */
@@ -62,7 +63,9 @@ export async function hal() {
     pakketAdres(STAD_ID, titel).then(
       a => a && document.getElementById('laden')?.style.setProperty('background-image', `url("${a}")`)
     );
-  const L = alle.filter(m => m.stempel && (m.soort === 'spel' || (vreemd && m.id === STAD_ID)));
+  const L = alle.filter(
+    m => m.stempel && (m.soort === 'spel' || m.soort === 'uitbreiding' || (vreemd && m.id === STAD_ID))
+  );
   await Promise.all(L.map(open));
   if (!vreemd) return typeof STAD.hal === 'string' ? (await import(`../steden/${STAD_ID}/${STAD.hal}`)).default : null;
   const K = PAK.get(STAD_ID);
@@ -119,8 +122,8 @@ export async function code() {
     for (const q of STAD.spellen || [])
       await zetSpel(STAD_ID, STAD.naam, q, (await import(`../steden/${STAD_ID}/${q.ingang}`)).default, naar, naar);
   }
-  // eerst de stad, dan de losse spellen
-  const rij = [...PAK.values()].sort((a, b) => (b.meta.id === STAD_ID) - (a.meta.id === STAD_ID));
+  // vaste volgorde: eerst de stad, dan de uitbreidingen, dan de losse spellen, elk op naam van hun id
+  const rij = inVolgorde([...PAK.values()], STAD_ID);
   for (const K of rij) {
     const { meta, meld } = K,
       naar = p => (p ? pakketAdres(meta.id, p) : undefined);

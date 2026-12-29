@@ -159,6 +159,10 @@ function kijkManifest(lijst, uit, engine, fout) {
     });
   }
   if (uit.soort === 'spel' && !uit.spellen.length) fout(tekst('kijk.minEen'));
+  if (uit.soort === 'uitbreiding') {
+    if (!uit.ingang.length) fout(tekst('kijk.uitbreidingCode'));
+    if (uit.spellen.length) fout(tekst('kijk.uitbreidingSpel'));
+  }
   uit.beelden = {};
   for (const [k, p] of Object.entries(isDing(lijst.beelden) ? lijst.beelden : {}))
     if (typeof p === 'string') {
@@ -190,8 +194,8 @@ function kijkManifest(lijst, uit, engine, fout) {
   uit.manifest = rest;
 }
 
-/** wat een pakket kan zijn: een stad, spellen voor elke stad, of een bundel van zulke pakketten in één repository */
-export const SOORTEN_PAKKET = ['stad', 'spel', 'bundel'];
+/** wat een pakket kan zijn: een stad, spellen voor elke stad, een uitbreiding (verandert iets in elk spel en elke stad), of een bundel van zulke pakketten in één repository */
+export const SOORTEN_PAKKET = ['stad', 'spel', 'uitbreiding', 'bundel'];
 
 /** een bundel heeft zelf geen bestanden maar noemt mappen met elk een eigen pack.json */
 function kijkBundel(lijst, uit, fout) {
@@ -205,7 +209,7 @@ function kijkBundel(lijst, uit, fout) {
       f = padFout(map, GRENZEN2);
     if (f) fout(f);
     else if (gezien.has(map)) fout(tekst('kijk.dubbel', { wat: map }));
-    else if (!['stad', 'spel'].includes(d.soort)) fout(tekst('kijk.geenSoort', { wat: map }));
+    else if (!['stad', 'spel', 'uitbreiding'].includes(d.soort)) fout(tekst('kijk.geenSoort', { wat: map }));
     else if (!kort(d.naam) || /[<>]/.test(d.naam + (d.desc || ''))) fout(tekst('kijk.slechteNaam', { wat: map }));
     else uit.delen.push({ map: map + '/', soort: d.soort, naam: kort(d.naam), desc: kort(d.desc, 200) });
     gezien.add(map);
@@ -238,7 +242,12 @@ export function kijkLijst(lijst, { engine = '', bezet = [] } = {}) {
     G = twee ? GRENZEN2 : GRENZEN;
   if (formaat !== 1 && !twee) return (fout(tekst('kijk.nieuwer')), uit);
   const soort = (uit.soort = twee ? (lijst.soort ?? 'stad') : 'stad'),
-    ding = soort === 'spel' ? tekst('kijk.ditSpel') : tekst('kijk.dezeStad');
+    ding =
+      soort === 'spel'
+        ? tekst('kijk.ditSpel')
+        : soort === 'uitbreiding'
+          ? tekst('kijk.dezeUitbreiding')
+          : tekst('kijk.dezeStad');
   if (!SOORTEN_PAKKET.includes(soort)) return (fout(tekst('kijk.soortOnbekend')), uit);
   if (!geldigId(s.id) || s.id !== lijst.id) fout(tekst('kijk.id'));
   else if (bezet.includes(s.id)) fout(tekst('kijk.bezet', { id: s.id }));

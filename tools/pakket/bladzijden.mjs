@@ -11,11 +11,17 @@ const ENGINE = 'https://github.com/jwhengeveld/openworld-engine',
   SOORT = {
     stad: { een: 'een stad', de: 'de stad', kop: 'Speel deze stad', onderwerp: 'openworld-stad' },
     spel: { een: 'een spel', de: 'het spel', kop: 'Speel dit spel', onderwerp: 'openworld-spel' },
+    uitbreiding: {
+      een: 'een uitbreiding',
+      de: 'de uitbreiding',
+      kop: 'Gebruik deze uitbreiding',
+      onderwerp: 'openworld-uitbreiding',
+    },
     bundel: {
       een: 'een bundel',
       de: 'de bundel',
       kop: 'Bekijk deze bundel',
-      onderwerp: 'openworld-stad` en/of `openworld-spel',
+      onderwerp: 'openworld-stad`, `openworld-spel` en/of `openworld-uitbreiding',
     },
   },
   html = t => String(t).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`),
@@ -43,6 +49,43 @@ const werking = (p, repo) => {
     `Iedereen kan dit pakket toevoegen door in het spel \`${repo}\` in te vullen. In de lijst van goedgekeurde steden en spellen, die het spel zelf laat zien, komt het pas als de maker van de engine het in \`aanbod.json\` van de engine zet.`,
   ];
 };
+const EN = {
+  stad: { a: 'a city', the: 'the city', topic: '`openworld-stad`' },
+  spel: { a: 'a game', the: 'the game', topic: '`openworld-spel`' },
+  uitbreiding: { a: 'an extension', the: 'the extension', topic: '`openworld-uitbreiding`' },
+  bundel: {
+    a: 'a bundle',
+    the: 'the bundle',
+    topic: '`openworld-stad`, `openworld-spel` and/or `openworld-uitbreiding`',
+  },
+};
+/** dezelfde inhoud in het Engels, onder de Nederlandse tekst van de leesmij */
+function english(p, repo, pages, code, mb) {
+  const S = EN[p.soort || 'stad'];
+  return `## English
+
+${p.beschrijvingen?.en || `${p.naam}, ${S.a} for the Openworld Engine.`}
+
+Version ${p.versie}${mb ? `, ${mb}` : ''}. Made by ${naamVan(p.maker) || 'an unknown maker'} for the [Openworld Engine](${ENGINE}).
+
+### Playing
+
+Use the button above, or open the game, go to Settings, "Manage cities, games and extensions", then "Add your own from GitHub" and enter \`${repo}\`.
+${code ? "\nThis package contains its own code. It runs in the player's game and can do everything the game can. The player is told before adding it and can switch it off.\n" : ''}
+### How this works with the engine
+
+This repository holds only ${S.the}; the game itself, the Openworld Engine, lives elsewhere. \`pack.json\` lists every file with its size and SHA-256 checksum. The game reads that list first, downloads only what it does not have yet, checks each file and stores it on the player's device. A higher \`version\` (\`versie\`) is offered as an update. \`engineMin\` is the oldest engine version this works with.
+
+More: [package format](${ENGINE}/blob/main/docs/en/PACKAGES.md) and [the catalogue](${ENGINE}/blob/main/docs/en/CATALOGUE.md).
+
+### For the maker
+
+1. Change what you like and raise \`versie\` in \`pack.json\`.
+2. In the engine folder run \`node tools/compileer.mjs uitgeven <this folder>\` and then \`node tools/compileer.mjs nakijken <this folder>\`.
+3. Push and switch on GitHub Pages once (branch \`main\`, \`/ (root)\`). The package is then at \`https://${pages}/\`.
+4. Add the topic ${S.topic} to the repository, so it shows up in the game's list of others. No approval is needed.
+`;
+}
 const licentieRegels = l =>
   typeof l === 'object' && l ? Object.entries(l).map(([k, v]) => `- ${k}: ${v}`) : [`- ${l || 'nog niet ingevuld'}`];
 
@@ -62,7 +105,7 @@ Versie ${p.versie}${mb ? `, ${mb}` : ''}. Gemaakt door ${naamVan(p.maker) || 'ee
 
 ## Spelen
 
-Klik op de knop, of open het spel en kies bij Instellingen "Bijwerken of iets toevoegen", dan "Stad of spel van iemand anders toevoegen". Vul \`${repo}\` in.
+Klik op de knop, of open het spel, kies bij Instellingen "Steden, spellen en uitbreidingen beheren" en dan "Zelf toevoegen via GitHub". Vul \`${repo}\` in.
 ${p.spellen?.length ? `\nSpellen in dit pakket: ${p.spellen.map(s => s.naam + (s.volwassen || s.geheim ? ' (18+)' : '')).join(', ')}.\n` : ''}${p.delen?.length ? `\nIn deze bundel:\n\n${p.delen.map(d => `- ${d.naam} (${d.soort})${d.desc ? `: ${d.desc}` : ''}`).join('\n')}\n` : ''}${code ? '\nDit pakket bevat eigen code. Die draait in het spel bij de speler en kan alles wat het spel kan. De speler ziet dat voor het toevoegen en kan de code bij Instellingen uitzetten.\n' : ''}
 ## Hoe dit met de engine werkt
 
@@ -84,7 +127,10 @@ ${[...(p.bronvermelding || []).map(b => `- ${b}`)].join('\n') || '- geen bronnen
 ${licentieRegels(p.licentie).join('\n')}
 
 Zie ook \`LICENSE\`. Kaartgegevens houden de licentie van hun bron.
-`;
+
+---
+
+${english(p, repo, pages, code, mb)}`;
 }
 
 const bladzij = (p, mb) => `<!DOCTYPE html>

@@ -405,6 +405,9 @@ export default {
     letterWissen: 'Letter wissen',
   },
   kijk: {
+    dezeUitbreiding: 'deze uitbreiding',
+    uitbreidingCode: 'een uitbreiding noemt in "code" minstens één bestand',
+    uitbreidingSpel: 'een uitbreiding heeft geen eigen spellen; maak daar een spelpakket van',
     geenVolHash: '{wat} heeft geen volledig controlegetal',
     geenHashBij: '{wat} heeft geen controlegetal',
     traag: 'duurt te lang',

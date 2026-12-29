@@ -4,6 +4,10 @@ Een engine voor open-wereldspellen in de browser die zich afspelen in een echte 
 
 Bouw erop door: zet je eigen stad erin, maak een spel dat in elke stad werkt, of verbeter de engine zelf.
 
+## In English
+
+Openworld Engine is an engine for open-world browser games set in a real city at full scale. Cities, games and extensions can live in your own repository and are added by players with `owner/name`. The code and most documentation are in Dutch. Start with [docs/en/AGENTS.md](docs/en/AGENTS.md), [docs/en/PACKAGES.md](docs/en/PACKAGES.md), [docs/en/EXTENSIONS.md](docs/en/EXTENSIONS.md) and [docs/en/CATALOGUE.md](docs/en/CATALOGUE.md).
+
 ## Wat je krijgt
 
 - Een hele stad uit open data: wegen, stoepen, water, groen, gebouwen met hun echte vorm, hoogte en bouwjaar, bomen, lantaarns, borden en straatnamen. De stad wordt onderweg geladen in vakken van 250 meter; in de verte staat een vereenvoudigde versie.
@@ -69,13 +73,17 @@ Voor twee bij twee kilometer duurde dat hier krap vier minuten. `game/steden/ijs
 
 De pijplijn gebruikt Nederlandse open data (BGT, BAG, AHN, 3D Basisvoorziening, luchtfoto's, NDW, CBS) en OpenStreetMap via Overture. Buiten Nederland ontbreken de BGT en de 3D Basisvoorziening; in `tools/bronnen/` staan losse hulpstukken voor andere bronnen, maar een stad buiten Nederland bouwen kan nog niet. `game/steden/kaal/` is de kleinste stad die werkt; ze leent de kaart van Nieuwegein.
 
-**Van een ander.** Een stad kan in een eigen repository staan. Vul bij Instellingen, "Bijwerken of iets toevoegen" het adres in (`eigenaar/naam`), of kies er een uit de lijst. Zo'n stad mag eigen code, beelden en spellen hebben. Zelf een stad uitgeven kan iedereen, zonder goedkeuring: [docs/STADSPAKKET.md](docs/STADSPAKKET.md). Steden en spellen die wij hebben nagekeken staan in [`aanbod.json`](aanbod.json); het spel laat ze zelf zien: [docs/AANBOD.md](docs/AANBOD.md). Een stad laten maken door een ander of een agent: vul [docs/STAD-SPECIFICATIE.md](docs/STAD-SPECIFICATIE.md) in.
+**Van een ander.** Een stad kan in een eigen repository staan. Vul bij Instellingen, "Steden, spellen en uitbreidingen beheren", "Zelf toevoegen via GitHub" het adres in (`eigenaar/naam`), of kies er een uit de lijst. Zo'n stad mag eigen code, beelden en spellen hebben. Zelf een stad uitgeven kan iedereen, zonder goedkeuring: [docs/STADSPAKKET.md](docs/STADSPAKKET.md). Steden en spellen die wij hebben nagekeken staan in [`aanbod.json`](aanbod.json); het spel laat ze zelf zien: [docs/AANBOD.md](docs/AANBOD.md). Een stad laten maken door een ander of een agent: vul [docs/STAD-SPECIFICATIE.md](docs/STAD-SPECIFICATIE.md) in.
 
 ## Een eigen spel
 
 Een spel is een map `game/spellen/<id>/` met een `spel.js` die `start`, `stop`, `stap`, `stand` en `keuzes` uitvoert, plus één regel in `game/spellen/lijst.js`. Een spel vraagt de stad om wat het nodig heeft (een circuit, haltes, een ziekenhuis) en werkt daardoor in elke stad die dat heeft. Een klein spel kan ook één json-bestand zijn, zonder code. Uitleg en voorbeelden: [docs/SPELLEN.md](docs/SPELLEN.md).
 
 Je spel hoeft niet in deze repository. Als los pakket staat het in elke stad, ook in die van een ander: `node tools/compileer.mjs nieuw-pakket <map> --soort spel`. Zie [docs/STADSPAKKET.md](docs/STADSPAKKET.md). Werk je met een agent, laat die dan beginnen bij [AGENTS.md](AGENTS.md).
+
+## Een eigen uitbreiding
+
+Een uitbreiding verandert iets in elk spel en elke stad, zoals kabouters in plaats van mensen. Zie [docs/UITBREIDINGEN.md](docs/UITBREIDINGEN.md) en de voorbeelden in `voorbeelden/`.
 
 ## Meebouwen
 

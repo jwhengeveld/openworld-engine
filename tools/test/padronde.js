@@ -71,7 +71,7 @@
           await kies($('upd-box').querySelector('summary'));
           if (!$('upd-box').open) await meld('bijwerken', { fout: 'klapt niet open met de bevestigknop' });
           await loop('menu: Instellingen, met Bijwerken open', meld);
-          if ($('upd-voeg')) await via('iets toevoegen', $('upd-voeg'), meld, 'dialoog');
+          if ($('s-stad')) await via('steden, spellen en uitbreidingen', $('s-stad'), meld, 'dialoog');
           const s = [...document.querySelectorAll('#menu select')].find(e => e.checkVisibility());
           if (s) await via('uitklaplijst', s, meld, 'los');
         }

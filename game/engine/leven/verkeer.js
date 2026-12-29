@@ -2,6 +2,7 @@
 import { STAD, ZIJ } from '../kern/stad.js';
 import { clamp, lerp, ground, CLS, G, collide, angDiff } from '../kern/core.js';
 import { TYPES } from '../bouw/geo.js';
+import { rijdtMee } from './wagenlijst.js';
 import { trams } from '../ov/tram.js';
 import { overwegDicht } from '../ov/trein.js';
 import { lights, signal } from '../wereld/net.js';
@@ -108,6 +109,10 @@ export const BUSC = [
   pk = a => a[(Math.random() * a.length) | 0],
   /** loot een bijzonder voertuig zoals bus of vrachtwagen, anders niets bijzonders */
   wissel = () => {
+    const w = bijzonder();
+    return !w.type || rijdtMee(w.type) ? w : {};
+  },
+  bijzonder = () => {
     const r = Math.random();
     return r < 0.055
       ? !STAD.ov || (live.aan && live.haltes.length) // zonder ov geen lijnbussen in het verkeer

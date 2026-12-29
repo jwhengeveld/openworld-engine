@@ -1,4 +1,4 @@
-// Maakt een nieuwe pakketmap uit tools/sjabloon/pakket/: node tools/compileer.mjs nieuw-pakket <map> [--soort stad|spel|bundel] [--stad <id> [--als <nieuwe-id>]]
+// Maakt een nieuwe pakketmap uit tools/sjabloon/pakket/: node tools/compileer.mjs nieuw-pakket <map> [--soort stad|spel|uitbreiding|bundel] [--stad <id> [--als <nieuwe-id>]]
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { geldigId } from '../../game/engine/kern/bron/nakijken.js';
@@ -14,9 +14,10 @@ const alles = (map, voor = '') =>
 export function maakPakket({ naar, soort = 'stad', stad = '', als = '', naam = '', maker = 'jouw-naam', wortel }) {
   if (!naar)
     throw new Error(
-      'geef de map op: node tools/compileer.mjs nieuw-pakket <map> [--soort stad|spel|bundel] [--stad <id> [--als <nieuwe-id>]]'
+      'geef de map op: node tools/compileer.mjs nieuw-pakket <map> [--soort stad|spel|uitbreiding|bundel] [--stad <id> [--als <nieuwe-id>]]'
     );
-  if (!['stad', 'spel', 'bundel'].includes(soort)) throw new Error('--soort is stad, spel of bundel');
+  if (!['stad', 'spel', 'uitbreiding', 'bundel'].includes(soort))
+    throw new Error('--soort is stad, spel, uitbreiding of bundel');
   if (stad && soort !== 'stad') throw new Error('--stad hoort bij --soort stad');
   const uit = resolve(naar),
     id = als || stad || basename(uit).toLowerCase();
