@@ -3,7 +3,7 @@
 # Nodig: ANDROID_HOME, een JAVA_HOME met Java 17 tot 21, en eerst `npm install` in android/.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-VER="$(node -p "require('$ROOT/android/package.json').version")"
+VER="$(node -p "require('$ROOT/game/engine/versie.json').versie")"
 SPARSE="$ROOT/../ng-android-tmp.sparseimage"; MNT="/Volumes/NgAndroid"
 hdiutil detach "$MNT" -force >/dev/null 2>&1 || true; rm -f "$SPARSE"
 hdiutil create -size 4000m -fs APFS -volname NgAndroid -type SPARSE "$SPARSE" >/dev/null
@@ -16,6 +16,7 @@ rsync -a --exclude='._*' --exclude='/android' "$ROOT/android/" "$MNT/android/"
 cd "$MNT/android"
 npx cap add android
 npx cap sync android
+node pas-aan.mjs
 cd android && ./gradlew assembleDebug
 mkdir -p "$ROOT/android/release"; rm -f "$ROOT/android/release/"*.apk
 cp app/build/outputs/apk/debug/app-debug.apk "$ROOT/android/release/OpenworldEngine-Nieuwegein-$VER-android.apk"

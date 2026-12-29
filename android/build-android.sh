@@ -20,6 +20,7 @@ if [ ! -d "$ANDROID_DIR/android" ]; then
   npx cap add android
 fi
 npx cap sync android
+node pas-aan.mjs
 
 if [ -x "$ANDROID_DIR/android/gradlew" ] && [ -n "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}" ]; then
   echo "[android] Bouw debug APK..."
