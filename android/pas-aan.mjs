@@ -18,12 +18,14 @@ vervang(path.join(MAIN, 'AndroidManifest.xml'), 'android:launchMode="singleTask"
 // onder het pictogram de stad, in de instellingen van het toestel engine en stad
 vervang(path.join(RES, 'values/strings.xml'), /(<string name="app_name">)[^<]*/, `$1${eerste ? `${versie.naam} · ${eerste.naam}` : versie.naam}`); vervang(path.join(RES, 'values/strings.xml'), /(<string name="title_activity_main">)[^<]*/, `$1${eerste ? eerste.naam : versie.naam}`);
 
-// pictogram: het plaatsnaambord van de desktopversie, als tekening zodat het op elk scherm scherp is
+// pictogram: het logo van de engine (site/merk/logo.svg: kaartspeld met wereldbol en speelknop), als tekening zodat het op elk scherm scherp is
 const bord = (maat, schaal) => `<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="${maat}dp" android:height="${maat}dp" android:viewportWidth="${512 / schaal}" android:viewportHeight="${512 / schaal}">
   <group android:translateX="${256 / schaal - 256}" android:translateY="${256 / schaal - 256}">
     <path android:fillColor="${BLAUW}" android:pathData="M95,0H417C470,0 512,42 512,95V417C512,470 470,512 417,512H95C42,512 0,470 0,417V95C0,42 42,0 95,0Z"/>
-    <path android:strokeColor="#ffffff" android:strokeWidth="22" android:fillColor="#00000000" android:pathData="M101,36H411C447,36 476,65 476,101V411C476,447 447,476 411,476H101C65,476 36,447 36,411V101C36,65 65,36 101,36Z"/>
-    <path android:fillColor="#ffffff" android:pathData="M157,131H201L309,291V131H355V381H313L203,219V381H157Z"/>
+    <path android:fillColor="#ffffff" android:pathData="M256,70c-80,0 -144,62 -144,140c0,100 144,232 144,232s144,-132 144,-232c0,-78 -64,-140 -144,-140z"/>
+    <path android:fillColor="${BLAUW}" android:pathData="M156,212a100,100 0 1,0 200,0a100,100 0 1,0 -200,0Z"/>
+    <path android:strokeColor="#6fa3ff" android:strokeWidth="9" android:fillColor="#00000000" android:pathData="M210,212a46,100 0 1,0 92,0a46,100 0 1,0 -92,0ZM156,212h200M170,162h172M170,262h172"/>
+    <path android:fillColor="#f4b91d" android:pathData="M228,158v108l98,-54z"/>
   </group>
 </vector>
 `;

@@ -19,7 +19,11 @@ export function bord(titel, id, klas = 'bord') {
   return `<svg class="${klas}" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" role="img" aria-label="${e(titel)}"><rect width="100%" height="100%" rx="20" fill="#0b3f9e"/><rect x="11" y="11" width="${(W - 22).toFixed(0)}" height="${(H - 22).toFixed(0)}" rx="12" fill="none" stroke="#fff" stroke-width="6"/><path transform="translate(${px} ${(py + c).toFixed(1)}) scale(${s})" fill="#fff" d="${V.naam}"/></svg>`;
 }
 /** het icoon: hetzelfde bord met alleen de eerste letter; vol = zonder rand en ronde hoeken, voor telefoons die zelf een vorm uitsnijden */
+/** het logo van de engine zelf: een kaartspeld met een wereldbol en een speelknop; de stadssites houden hun plaatsnaambord */
+const LOGO = readFileSync(new URL('./merk/logo.svg', import.meta.url), 'utf8').trim();
+
 export function icoon(vol = false, id = '') {
+  if (!id) return LOGO;
   const V = BORD[id] || BORD,
     s = (vol ? 190 : 250) / BORD.cap,
     w = V.bN * s,
