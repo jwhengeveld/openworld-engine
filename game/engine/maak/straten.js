@@ -257,7 +257,7 @@ export function controle(K, O, lijst, in_) {
       if (o) o.l = Math.max(o.l, l);
       else M.set(k, { n, l, waar, g });
     };
-  for (const s of lijst || []) tel(s.n, s.g, 'BAG');
+  for (const s of lijst || []) tel(s.n, s.g, lijst.bron || 'BAG');
   for (const w of O)
     if (w.type === 'way' && w.p && w.tags?.name && w.tags.highway && !/^(proposed|construction|platform|busway)$/.test(w.tags.highway) && w.tags.area !== 'yes') tel(w.tags.name, [w.p], 'OpenStreetMap'); // prettier-ignore
   const mist = [];

@@ -24,6 +24,8 @@ import {
 } from './pui/puien.js';
 import { BIJ, BIJDOEN, winkel } from './pui/etalage.js';
 import { abord, vlag } from './pui/delen.js';
+import { namen } from './pui/naam.js';
+import { opVak } from './vakken.js';
 export { Bak, bakMat, kleurStof } from './pui/bak.js';
 export { puiMaat } from './pui/puien.js';
 
@@ -123,98 +125,153 @@ export const vakIn = S => {
     a: b / 2 - (b > 5.4 ? 0.81 : 0.65),
   }));
 };
+/** rustige kleuren voor een zaak waarvan alleen naam en soort bekend zijn: [bak, letters, accent] */
+const TINT = [
+    ['1f4a34', 'f3ecd9', 'c9a24a'],
+    ['f5f3ee', '23272b', '6b7a80'],
+    ['23303c', 'f1eee6', 'b8894a'],
+    ['e9e4da', '1f5a4c', '4f8a74'],
+    ['6b2a26', 'f4eadb', 'c9a27a'],
+    ['16181b', 'f3efe6', '8a7a62'],
+    ['0f5e6b', 'f5f7f6', 'e0a33c'],
+    ['f1ead9', '7a2a1c', 'b0522c'],
+  ],
+  tintVan = (naam, srt) => {
+    let h = 7;
+    for (const c of naam) h = (h * 31 + c.charCodeAt(0)) % 9973;
+    return [
+      naam,
+      srt || 'winkel',
+      '-',
+      ...TINT[h % TINT.length],
+      'ece8e0',
+      ['hl', 'tl', 'tg'][h % 3],
+      'w',
+      h & 1 ? 'h' : 'w',
+    ];
+  };
+let puiNr = 0;
+/** één regel uit winkels.json (of uit een vak van een live stad) wordt een zaak */
+function zaak([nr, merk, stijl, ax, az, bx, bz, nx, nz, d, W, o, vd, naam, srt, top, y]) {
+  const LD = WK.leeg || {},
+    i = puiNr++,
+    leeg = merk === '-' && !naam,
+    id = merk !== '-' ? merk : 'e:' + (naam || LD[nr] || 'Te huur'),
+    R = WK.merken[merk] ||
+      WK.eigen[id] ||
+      (naam && stijl !== 'dicht' && tintVan(naam, srt)) || [
+        'Te huur',
+        'leeg',
+        '-',
+        'e4e0d6',
+        '2a2a2a',
+        'c9a27a',
+        'd9d5cc',
+        'bt',
+        'w',
+        'h',
+      ],
+    sub = SRT[R[1]] ? R[1] : 'winkel',
+    q = SRT[sub],
+    w = Math.hypot(bx - ax, bz - az),
+    x = (ax + bx) / 2,
+    z = (az + bz) / 2;
+  const S = {
+    i,
+    nr,
+    id,
+    merk,
+    name: R[0],
+    kind: q[0],
+    soort: q[1],
+    sub,
+    stijl,
+    leeg,
+    x,
+    z,
+    nx,
+    nz,
+    tx: nz,
+    tz: -nx,
+    w,
+    y: y + (HAL[stijl] ? 0 : 0.02),
+    gz: y,
+    d,
+    W,
+    o,
+    vd,
+    top,
+    dicht: stijl === 'dicht' ? lin(srt) : null,
+    logo: heeftLogo(id) ? id : null,
+    bak: R[3],
+    /* zonder logo: de naam in gewone letters */ letter: !leeg && !heeftLogo(id) ? lin(R[4]) : null,
+    accent: lin(R[5]),
+    wand: R[6],
+    vloer: R[7],
+    plafond: R[8],
+    meubels: R[9],
+  };
+  puien.push(S);
+  if (S.dicht) {
+    S.dw = 0;
+    S.deur = w / 2;
+    S.zaak = 0;
+    const k = tk(Math.floor((x + nx) / 250), Math.floor(-(z + nz) / 250));
+    perT.has(k) ? perT.get(k).push(S) : perT.set(k, [S]);
+    return S;
+  }
+  if (d > 0 || w > 1.7) {
+    shops.push(S);
+    shopHash.add((S.inHash = { x: x + nx * 1.2, z: z + nz * 1.2, S }));
+  }
+  const st = isStraat(S),
+    lo = d > 0 ? w / 2 + o - W / 2 + 0.3 : 0,
+    hi = d > 0 ? w / 2 + o + W / 2 - 0.3 : w;
+  S.dw = HAL[stijl] || stijl === 'west' ? clamp(w * 0.36, 1.5, 3.6) : st ? 1.5 : 1.25;
+  if (w < S.dw + 0.4) S.dw = 0;
+  S.deur = w / 2;
+  if (!HAL[stijl] && !st && hash2(i, 77) > 0.5) S.deur += (hash2(i, 78) - 0.5) * Math.max(0, w - 2.4);
+  if (st) {
+    const V = vakIn(S),
+      g = V.filter(v => v.c + w / 2 > lo + 1 && v.c + w / 2 < hi - 1),
+      v = (g.length ? g : V)[(hash2(i, 77) * (g.length || V.length)) | 0],
+      m = v.c + w / 2,
+      a = v.a - S.dw / 2 - 0.15;
+    S.deur = clamp(clamp(m, lo + S.dw / 2, hi - S.dw / 2), m - a, m + a);
+  } else if (d > 0) S.deur = clamp(S.deur, lo + S.dw / 2, hi - S.dw / 2);
+  S.lijst = HAL[stijl] ? LIJST[0] : st ? MAHONIE : stijl === 'wijk' ? LIJST[(hash2(i, 79) * 5) | 0] : LIJST[0];
+  S.zaak = Math.max(0, ZN.indexOf(INKIJK[sub] || q[2] || q[0]));
+  S.keer = hash2(i, 87) < 0.5 && !/^(eten|snack|cafe|elektro|kapper|gym|balie|bakker)$/.test(ZN[S.zaak]);
+  if (vd === 0 && !HAL[stijl])
+    for (let k = 0, m = Math.max(1, Math.round(w / 6.5)); k < m; k++) {
+      const e = w * ((k + 0.5) / m - 0.5),
+        X = x + nz * e,
+        Z = z - nx * e,
+        l = stijl === 'straat' ? 0.3 : 0.55;
+      (G.glow ||= []).push([X + nx * 1.7, -Z - nz * 1.7, l]);
+      if (stijl !== 'straat') G.glow.push([X + nx * 4.8, -Z - nz * 4.8, l * 0.45]);
+    }
+  /* etalagelicht op de stoep */ const k = tk(Math.floor((x + nx) / 250), Math.floor(-(z + nz) / 250));
+  perT.has(k) ? perT.get(k).push(S) : perT.set(k, [S]);
+  return S;
+}
+/** haalt een zaak weer weg, als het vak waar hij in staat uit het geheugen gaat */
+function zaakWeg(S) {
+  for (const L of [puien, shops, perT.get(tk(Math.floor((S.x + S.nx) / 250), Math.floor(-(S.z + S.nz) / 250))) || []]) {
+    const i = L.indexOf(S);
+    if (i >= 0) L.splice(i, 1);
+  }
+  if (S.inHash) shopHash.del(S.inHash);
+}
 /** bepaalt welke winkel waar zit en bouwt de puien en inrichting */
 export async function buildShops(sc, uni) {
   scene = sc;
   G.uni = uni;
   await laadLogos();
-  const LD = WK.leeg || {};
-  WK.puien.forEach(([nr, merk, stijl, ax, az, bx, bz, nx, nz, d, W, o, vd, naam, srt, top, y], i) => {
-    const leeg = merk === '-' && !naam,
-      id = merk !== '-' ? merk : 'e:' + (naam || LD[nr] || 'Te huur'),
-      R = WK.merken[merk] ||
-        WK.eigen[id] || ['Te huur', 'leeg', '-', 'e4e0d6', '2a2a2a', 'c9a27a', 'd9d5cc', 'bt', 'w', 'h'],
-      sub = SRT[R[1]] ? R[1] : 'winkel',
-      q = SRT[sub],
-      w = Math.hypot(bx - ax, bz - az),
-      x = (ax + bx) / 2,
-      z = (az + bz) / 2;
-    const S = {
-      i,
-      nr,
-      id,
-      merk,
-      name: R[0],
-      kind: q[0],
-      soort: q[1],
-      sub,
-      stijl,
-      leeg,
-      x,
-      z,
-      nx,
-      nz,
-      tx: nz,
-      tz: -nx,
-      w,
-      y: y + (HAL[stijl] ? 0 : 0.02),
-      gz: y,
-      d,
-      W,
-      o,
-      vd,
-      top,
-      dicht: stijl === 'dicht' ? lin(srt) : null,
-      logo: heeftLogo(id) ? id : null,
-      bak: R[3],
-      accent: lin(R[5]),
-      wand: R[6],
-      vloer: R[7],
-      plafond: R[8],
-      meubels: R[9],
-    };
-    puien.push(S);
-    if (S.dicht) {
-      S.dw = 0;
-      S.deur = w / 2;
-      S.zaak = 0;
-      const k = tk(Math.floor((x + nx) / 250), Math.floor(-(z + nz) / 250));
-      perT.has(k) ? perT.get(k).push(S) : perT.set(k, [S]);
-      return;
-    }
-    if (d > 0 || w > 1.7) {
-      shops.push(S);
-      shopHash.add({ x: x + nx * 1.2, z: z + nz * 1.2, S });
-    }
-    const st = isStraat(S),
-      lo = d > 0 ? w / 2 + o - W / 2 + 0.3 : 0,
-      hi = d > 0 ? w / 2 + o + W / 2 - 0.3 : w;
-    S.dw = HAL[stijl] || stijl === 'west' ? clamp(w * 0.36, 1.5, 3.6) : st ? 1.5 : 1.25;
-    if (w < S.dw + 0.4) S.dw = 0;
-    S.deur = w / 2;
-    if (!HAL[stijl] && !st && hash2(i, 77) > 0.5) S.deur += (hash2(i, 78) - 0.5) * Math.max(0, w - 2.4);
-    if (st) {
-      const V = vakIn(S),
-        g = V.filter(v => v.c + w / 2 > lo + 1 && v.c + w / 2 < hi - 1),
-        v = (g.length ? g : V)[(hash2(i, 77) * (g.length || V.length)) | 0],
-        m = v.c + w / 2,
-        a = v.a - S.dw / 2 - 0.15;
-      S.deur = clamp(clamp(m, lo + S.dw / 2, hi - S.dw / 2), m - a, m + a);
-    } else if (d > 0) S.deur = clamp(S.deur, lo + S.dw / 2, hi - S.dw / 2);
-    S.lijst = HAL[stijl] ? LIJST[0] : st ? MAHONIE : stijl === 'wijk' ? LIJST[(hash2(i, 79) * 5) | 0] : LIJST[0];
-    S.zaak = Math.max(0, ZN.indexOf(INKIJK[sub] || q[2] || q[0]));
-    S.keer = hash2(i, 87) < 0.5 && !/^(eten|snack|cafe|elektro|kapper|gym|balie|bakker)$/.test(ZN[S.zaak]);
-    if (vd === 0 && !HAL[stijl])
-      for (let k = 0, m = Math.max(1, Math.round(w / 6.5)); k < m; k++) {
-        const e = w * ((k + 0.5) / m - 0.5),
-          X = x + nz * e,
-          Z = z - nx * e,
-          l = stijl === 'straat' ? 0.3 : 0.55;
-        (G.glow ||= []).push([X + nx * 1.7, -Z - nz * 1.7, l]);
-        if (stijl !== 'straat') G.glow.push([X + nx * 4.8, -Z - nz * 4.8, l * 0.45]);
-      }
-    /* etalagelicht op de stoep */ const k = tk(Math.floor((x + nx) / 250), Math.floor(-(z + nz) / 250));
-    perT.has(k) ? perT.get(k).push(S) : perT.set(k, [S]);
+  WK.puien.forEach(zaak);
+  opVak.push((v, P) => {
+    const L = (P.h.puien || []).map(zaak);
+    return () => L.forEach(zaakWeg);
   });
   for (const q of BIJ) {
     const k = tk(Math.floor((q[1] + q[3]) / 500), Math.floor(-(q[2] + q[4]) / 500));
@@ -284,6 +341,7 @@ export async function buildShops(sc, uni) {
         m.removeFromParent();
         m.geometry.dispose();
         if (m.userData.nabij) nabij.delete(m.userData.nabij);
+        m.userData.weg?.();
       }
       staat.delete(t.k);
     }
@@ -364,7 +422,7 @@ function* groep(t, L, X, hal, los, terras) {
     for (const f of [0, 2, 4, 4, 2, 1, 1, 2, 5, 5, 2, 0, 4, 3, 0, 1, 3, 4, 5, 3, 1, 0, 3, 5]) ki.push(o + f);
   };
   M.cl = (x, z) => {
-    const k = (Math.floor(x / 45) + 200) * 1000 + Math.floor(z / 45) + 200;
+    const k = (Math.floor(x / 45) + 2000) * 10000 + Math.floor(z / 45) + 2000;
     let c = cel.get(k);
     if (!c) cel.set(k, (c = { l: new Letters(), x: 0, z: 0, n: 0 }));
     c.x += x;
@@ -372,6 +430,7 @@ function* groep(t, L, X, hal, los, terras) {
     c.n++;
     return c.l;
   };
+  const NM = [];
   for (const S of L) {
     yield;
     const { i, x, z, nx, nz, w, kind } = S,
@@ -390,6 +449,21 @@ function* groep(t, L, X, hal, los, terras) {
     else if (st) yield* straatPui(S, g, M);
     else if (raadSoort(S)) raadPui(S, g, raadSoort(S));
     else gewoonPui(S, g);
+    if (S.letter && !hal && !st) {
+      const [, b0, b1, bd] = puiMaat(S),
+        v0 = S.stijl === 'wijk' ? Math.min(b0, S.top) : b0;
+      NM.push({
+        naam: S.name,
+        op: at,
+        N: [nx, 0, nz],
+        d0: -h2,
+        d1: h2,
+        v0,
+        v1: v0 + b1 - b0,
+        o: bd + 0.012,
+        kl: S.letter,
+      });
+    }
     // terras, rekken en plantenbakken voor de deur
     if (
       S.vd === 0 &&
@@ -464,6 +538,11 @@ function* groep(t, L, X, hal, los, terras) {
   zetM(geo(kp, kn, ki, {}), lampM, false, G.kerst);
   zetM(kb.build(), spulM, false, G.kerst);
   yield;
+  const nm = namen(NM);
+  if (nm) {
+    nm.m.userData.weg = nm.weg;
+    scene.add(klaar(nm.m));
+  }
   for (const c of cel.values()) {
     if (c.l.leeg) continue;
     const m = klaar(c.l.mesh()),

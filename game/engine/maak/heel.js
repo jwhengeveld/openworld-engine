@@ -37,8 +37,8 @@ const op = (R, x, y) => {
       z = c < 0 || r < 0 || c >= R.w || r >= R.h ? LEEG : R.A[r * R.w + c];
     return z === LEEG ? NaN : z / 100;
   };
-/** V: het venster; L: de uitkomsten van de vakken; grof(x, y): hoogte buiten de vakken */
-export function geheel(V, L, grof) {
+/** V: het venster; L: de uitkomsten van de vakken; grof(x, y): hoogte buiten de vakken; IN: alle tegels van de plaats als 'ix_iy', ook die nog gemaakt moeten worden; schets(x, y): grondsoort daar */
+export function geheel(V, L, grof, IN, schets) {
   const M = new Map();
   for (const q of L) for (const t of q.T) M.set(t[0] * 4096 + t[1], q);
   let kx = NaN,
@@ -65,10 +65,14 @@ export function geheel(V, L, grof) {
     auto: voeg('auto'),
     boom: voeg('boom'),
     zee: L.some(q => q.zee),
-    binnen: (x, y) => !!wie(x, y),
+    schets,
+    gemaakt: (x, y) => !!wie(x, y),
+    binnen: IN
+      ? (x, y) => !!wie(x, y) || IN.has(Math.floor(x / 250) + '_' + Math.floor(y / 250))
+      : (x, y) => !!wie(x, y),
     op: (x, y) => {
       const q = wie(x, y);
-      return q ? klas(q, q.kl, x, y) & 127 : 0;
+      return q ? klas(q, q.kl, x, y) & 127 : schets ? schets(x, y) : 0;
     },
     opTop: (x, y) => {
       const q = wie(x, y);

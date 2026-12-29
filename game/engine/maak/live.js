@@ -1,11 +1,10 @@
 // Een stad die nog niet bestaat ter plekke maken: ?plek=<breedte>,<lengte> (de hele plaats; met &km=1 alleen een vierkant van 1 km, &naam=... voor de naam, &opnieuw=1 om hem opnieuw te bouwen), of kiezen met "Een andere plek".
 // Dit draait op de hoofddraad voordat het spel geladen is; het werk zelf gebeurt in werker.js.
 import { cityPackGet } from '../kern/cache.js';
+import { taal } from '../kern/taal/taal.js';
 import { zoek } from './zoeken.js';
-/** hoger maken als de bouw verandert: dan worden bewaarde plekken bij ?plek= opnieuw gemaakt */ const VERSIE = 10;
-/** Hoeveel tegels van 250 m een plaats hooguit krijgt. Computer: 25 km², genoeg voor een hele plaats als Veenendaal (21 km²); meer duurt langer dan een minuut en kost te veel geheugen. Tablet en telefoon: 2,5 km² */
-const RUIM = 400,
-  KLEIN = 40;
+import { t as tekst2 } from '../taal/index.js';
+/** hoger maken als de bouw verandert: dan worden bewaarde plekken bij ?plek= opnieuw gemaakt */ const VERSIE = 11;
 const $ = i => document.getElementById(i),
   kap = (v, a, b) => Math.max(a, Math.min(b, v));
 /** ?plek= uit het adres, of null */
@@ -21,8 +20,7 @@ export function leesPlek(P) {
     la,
     lo,
     m: km * 1000,
-    max: zuinig ? KLEIN : RUIM, // een tablet krijgt een kleiner stuk: dat bouwt sneller en past beter in het geheugen
-    zuinig,
+    zuinig, // een tablet of telefoon begint met een kleiner stuk; de rest van de plaats komt er ook daar bij
     naam: (P.get('naam') || '')
       .replace(/[<>&"]/g, '')
       .trim()
@@ -40,24 +38,31 @@ export async function maakPlek(o) {
     if (b) oud = JSON.parse(new TextDecoder().decode(b));
   } catch {}
   const af = oud && { ...oud, id: o.id, _uitPakket: true },
+    door = async stad => {
+      if (!stad.vakken) return stad;
+      const b = await cityPackGet(o.id, 'data/vakken.json').catch(() => null);
+      stad.vakken.klaar = b ? JSON.parse(new TextDecoder().decode(b)).map(q => [q[0], q[1]]) : [];
+      if (stad.vakken.klaar.length + stad.vakken.vast.length < stad.vakken.alle.length) koppel(stad);
+      return stad;
+    },
     half =
-      oud?.mist?.length && Date.now() / 1000 - String(oud.versie).split('.')[2] > 600 && navigator.onLine !== false; // half: vorige keer antwoordde een bron niet, dus nog eens proberen
-  if (af && !o.opnieuw && oud.live >= VERSIE && !half) return af;
+      oud?.mist?.length &&
+      Date.now() / 1000 - String(oud.versie).split('.')[2] >
+        (oud.vakken && oud.mist.every(n => n === 'ov') ? 86400 : 600) &&
+      navigator.onLine !== false; // half: vorige keer antwoordde een bron niet, dus nog eens proberen; ontbreken alleen bus en tram, dan hooguit eens per dag
+  if (af && !o.opnieuw && oud.live >= VERSIE && !half) return door(af);
   if (typeof indexedDB === 'undefined' || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined')
-    throw Error('Deze browser kan zelf geen stad maken. Probeer een nieuwere browser.');
+    throw Error(tekst2('bouw.geenBrowser'));
   const kop = document.querySelector('#laden h1');
-  if (kop) kop.textContent = o.naam || 'Een nieuwe plek';
+  if (kop) kop.textContent = o.naam || tekst2('bouw.nieuwePlek');
   document.querySelector('.trammetje')?.style.setProperty('display', 'none');
-  const H = ['Kaart ophalen', 'Straten en gebouwen', 'Wegen verbinden', 'Bewaren'],
-    G = [0.25, 0.87, 0.9, 1.01];
+  const H = ['kaart', 'huizen', 'wegen', 'bewaren'].map(n => tekst2('bouw.halte.' + n)),
+    G = [0.18, 0.86, 0.93, 1.01];
   $('l-haltes')?.replaceChildren(...H.map(n => Object.assign(document.createElement('li'), { textContent: n })));
   const t0 = Date.now(),
     toon = (tekst, deel) => {
       $('l-wat').textContent = tekst;
-      $('l-hoe').textContent =
-        Date.now() - t0 > 80e3
-          ? 'Het duurt iets langer dan anders. De kaart antwoordt traag.'
-          : 'Deze stad bestaat nog niet en wordt nu voor je gemaakt. Dat duurt meestal ongeveer een minuut en hoeft maar één keer.';
+      $('l-hoe').textContent = Date.now() - t0 > 150e3 ? tekst2('bouw.traag') : tekst2('bouw.eerstStuk');
       $('l-pct').textContent = Math.round(deel * 100) + '%';
       $('laden').style.setProperty('--p', deel.toFixed(3));
       const n = G.findIndex(g => deel < g);
@@ -65,22 +70,26 @@ export async function maakPlek(o) {
         l.className = i < n ? 'af' : i === n ? 'nu' : '';
       });
     };
-  toon('De kaart ophalen', 0);
+  toon(tekst2('bouw.kaartOphalen'), 0);
+  let w = null;
   const r = await new Promise((ok, nee) => {
-    const w = new Worker(new URL('./werker.js', import.meta.url), { type: 'module' }),
-      stop = setTimeout(() => {
+    w = new Worker(new URL('./werker.js', import.meta.url), { type: 'module', name: taal() });
+    const stop = setTimeout(() => {
         w.terminate();
         nee(Error('traag'));
-      }, 480e3),
+      }, 600e3),
       uit = f => {
         clearTimeout(stop);
-        w.terminate();
         f();
       };
     w.onmessage = ({ data: d }) => {
-      if (d.klaar) uit(() => ok(d.klaar));
+      if (d.naam) {
+        if (kop) kop.textContent = d.naam;
+      } else if (d.klaar)
+        uit(() => ok(d.klaar)); // bij een grotere plaats bouwt hij hierna door (koppel)
       else if (d.fout)
         uit(() => {
+          w.terminate();
           console.warn(d.spoor);
           nee(Error(d.fout));
         });
@@ -92,12 +101,53 @@ export async function maakPlek(o) {
     if (!af || o.opnieuw) throw e;
     return null;
   });
-  if (!r) return af;
+  if (!r) return door(af);
   if (kop) kop.textContent = r.stad.naam;
   window.ngLive = { ...r, stad: undefined, wacht: Date.now() - t0 };
   console.info(`${r.stad.naam} is gemaakt in ${((Date.now() - t0) / 1000).toFixed(1)} s`, r.tijd, r.aantal, r.mist);
   meldStraten(r.straten);
-  return { ...r.stad, id: o.id, _uitPakket: true };
+  const stad = { ...r.stad, id: o.id, _uitPakket: true };
+  if (r.later.length) {
+    stad.vakken.klaar = [];
+    koppel(stad, w, o.zuinig);
+  } else w.terminate();
+  return stad;
+}
+/** De bouwer aan het spel geven (wereld/vakken.js): die zegt welk stuk het eerst nodig is en hoort wat er klaar is. Zonder `w` gaat het bouwen verder waar het gebleven was */
+function koppel(stad, w, zuinig = matchMedia('(pointer:coarse)').matches || (navigator.deviceMemory || 8) < 8) {
+  const F = [],
+    B = [],
+    t0 = Date.now(),
+    M = (window.ngBouw = { km2: stad.km2, vakken: stad.vakken.alle.length, klaar: stad.vakken.vast.length + stad.vakken.klaar.length, bytes: 0, aantal: {}, tijd: {}, ms: 0, af: false }), // prettier-ignore
+    bericht = ({ data: d }) => {
+      const q = d.vak || d.weg;
+      if (d.vol) stad.bouwer.vol = true;
+      if (d.fout) console.warn(d.fout, d.spoor);
+      if (d.alles) {
+        M.af = true;
+        w.terminate();
+        console.info(`${stad.naam} is helemaal klaar, ${Math.round((Date.now() - t0) / 1000)} s na het begin van het spel`, M); // prettier-ignore
+      }
+      if (!q) return;
+      M.klaar += d.vak ? 1 : -1;
+      M.bytes += d.bytes || 0;
+      M.ms = Date.now() - t0;
+      for (const [uit, bij] of [[M.aantal, d.aantal], [M.tijd, d.tijd]]) for (const n in bij) uit[n] = (uit[n] || 0) + bij[n]; // prettier-ignore
+      F.length ? F.forEach(f => f(...q, !!d.weg)) : B.push([...q, !!d.weg]);
+    };
+  const nieuw = !w;
+  w ??= new Worker(new URL('./werker.js', import.meta.url), { type: 'module', name: taal() });
+  w.onmessage = bericht;
+  w.onerror = e => console.warn('de bouwer stopt', e.message);
+  if (nieuw) w.postMessage({ hervat: true, id: stad.id, zuinig });
+  stad.bouwer = {
+    vol: false,
+    wil: (L, dichtbij, x, z) => w.postMessage({ wil: L, dichtbij, plek: [x, z] }),
+    op: f => {
+      F.push(f);
+      for (const q of B.splice(0)) f(...q);
+    },
+  };
 }
 /** staat elke straat uit de bronnen ook in de stad? Wat ontbreekt komt in de console */
 function meldStraten(s) {
@@ -110,43 +160,30 @@ function meldStraten(s) {
 export const maakFout = e => {
   const t = String(e?.message || e);
   return /opslag/.test(t)
-    ? 'Er is te weinig ruimte in de browser om deze stad te bewaren. Verwijder een andere stad bij Instellingen, of maak ruimte vrij.'
+    ? tekst2('bouw.vol')
     : /geen straten/.test(t)
-      ? 'Op deze plek zijn geen straten gevonden. Kies een plek in een stad of dorp.'
+      ? tekst2('bouw.geenStraten')
       : /antwoordt|traag|fetch|network/i.test(t)
-        ? 'De kaart antwoordt nu niet. Kijk of je internet hebt en probeer het over een minuutje nog eens.'
+        ? tekst2('bouw.geenAntwoord')
         : /browser/.test(t)
           ? t
-          : 'Het maken van deze stad is niet gelukt. Probeer het nog eens, of kies een andere plek.';
+          : tekst2('bouw.mislukt');
 };
 /** het vak "Zo is dit gemaakt" klopt voor een live stad: alleen de bronnen die echt gebruikt zijn */
 export function bronnen(stad) {
-  const p = [...document.querySelectorAll('#t-over p')],
-    i = p.findIndex(q => /^Wegen, stoepen, water/.test(q.textContent)),
-    b = p.find(q => /^Kadaster en PDOK/.test(q.textContent)),
+  const i = document.querySelector('#t-over [data-tekst-html="pagina:overWegen"]'),
+    b = document.querySelector('#t-over [data-tekst-html="pagina:bronKaart"]'),
     nl = stad.bron === 'nl',
     /* bus en tram: zeggen waar de lijnen vandaan komen, en wat er geschat is */ ov = {
-      echt: ' De lijnen en haltes van bus en tram komen uit OpenStreetMap, de vertrektijden uit Transitous.',
-      deels:
-        ' De lijnen en haltes van bus en tram komen uit OpenStreetMap, de vertrektijden uit Transitous. Van sommige lijnen, zoals nachtbussen, zijn de rijtijden geschat.',
-      geschat: ' De lijnen en haltes van bus en tram komen uit OpenStreetMap. De rijtijden zijn geschat.',
-    }[stad.ovTijden],
-    tijden =
-      stad.ovTijden && stad.ovTijden !== 'geschat'
-        ? ' Vertrektijden: Transitous, uit <a href="https://transitous.org/sources/" target="_blank" rel="noopener">deze dienstregelingen</a>.'
-        : '';
-  if (i >= 0) {
-    p[i].textContent = nl
-      ? 'Deze stad is in je eigen browser gemaakt van open kaartgegevens: wegen, stoepen, water en groen (BGT), de vorm, hoogte en het bouwjaar van gebouwen (3D Basisvoorziening en BAG), hoogteverschillen en bomen (AHN), kleuren van daken en straten (luchtfoto), en straatnamen, wegennet en adressen (OpenStreetMap).'
-      : 'Deze stad is in je eigen browser gemaakt van OpenStreetMap: straten, gebouwen, water, groen en adressen. Hoogteverschillen komen uit Terrain Tiles. Staat er geen hoogte of dakvorm bij een gebouw, dan is die geschat; ook de kleuren zijn ingevuld.';
-    if (ov) p[i].textContent += ov;
-  }
+      echt: 'bouw.over.ovEcht',
+      deels: 'bouw.over.ovDeels',
+      geschat: 'bouw.over.ovGeschat',
+    }[stad.ovTijden];
+  if (i) i.textContent = tekst2(nl ? 'bouw.over.nl' : 'bouw.over.wereld') + (ov ? ' ' + tekst2(ov) : '');
   if (b)
     b.innerHTML =
-      (nl
-        ? 'Kadaster en PDOK: BGT, BAG en 3D Basisvoorziening. Het Waterschapshuis: AHN. Luchtfoto: Beeldmateriaal Nederland via PDOK, CC BY 4.0. <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-bijdragers</a>, ODbL. Zoeken: Locatieserver van PDOK en Nominatim.'
-        : '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-bijdragers</a>, ODbL, opgehaald via Overpass. Hoogte: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a> van Mapzen en Tilezen, met onder meer SRTM en EU-DEM. Zoeken: Nominatim.') +
-      tijden;
+      tekst2(nl ? 'bouw.over.bronNl' : 'bouw.over.bronWereld') +
+      (stad.ovTijden && stad.ovTijden !== 'geschat' ? ' ' + tekst2('bouw.over.tijden') : '');
 }
 /** venster om een andere plek te kiezen */
 export function kiesPlek() {
@@ -154,8 +191,7 @@ export function kiesPlek() {
   if (!d) {
     d = Object.assign(document.createElement('dialog'), { id: 'plek' });
     d.setAttribute('aria-labelledby', 'plek-kop');
-    d.innerHTML =
-      '<form method="dialog"><h2 id="plek-kop">Een andere plek</h2><p>Typ een plaats of een adres, waar ook ter wereld. De stad wordt daarna voor je gemaakt.</p><p class="plek-zoek"><input id="plek-in" type="search" autocomplete="off" enterkeyhint="search" maxlength="80" aria-label="Plaats of adres" placeholder="Bijvoorbeeld Vianen"><button type="submit" id="plek-zoek">Zoeken</button></p><div id="plek-uit" role="status"></div><p class="plek-bron">Zoeken met PDOK en <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.</p><button type="button" id="plek-dicht">Terug</button></form>';
+    d.innerHTML = `<form method="dialog"><h2 id="plek-kop">${tekst2('plek.kop')}</h2><p>${tekst2('plek.uitleg')}</p><p class="plek-zoek"><input id="plek-in" type="search" autocomplete="off" enterkeyhint="search" maxlength="80" aria-label="${tekst2('plek.veld')}" placeholder="${tekst2('plek.hint')}"><button type="submit" id="plek-zoek">${tekst2('plek.zoeken')}</button></p><div id="plek-uit" role="status"></div><p class="plek-bron">${tekst2('plek.bron')}</p><button type="button" id="plek-dicht">${tekst2('plek.terug')}</button></form>`;
     const st = document.createElement('style');
     st.textContent =
       '#plek{width:min(480px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow:auto;margin:auto;padding:22px 24px;border:0;border-radius:10px;background:#fff;color:#0b1f44;font:500 16px/1.45 Overpass,Arial,sans-serif}#plek::backdrop{background:rgba(5,12,26,.78)}#plek form{position:static;transform:none;display:block}#plek h2{margin:0 0 6px;font-size:24px;color:#0b1f44}#plek p{margin:0 0 12px}#plek a{color:#0b3f9e}#plek button{min-height:44px;padding:8px 16px;border-radius:6px;border:1.5px solid #0b3f9e;background:#fff;color:#0b3f9e;font:700 16px/1.2 Overpass,Arial,sans-serif;cursor:pointer}#plek .plek-zoek{display:flex;gap:8px}#plek-in{flex:1;min-width:0;min-height:44px;padding:0 .7em;border:1.5px solid #0b1f44;border-radius:6px;font:inherit;background:#fff;color:#0b1f44}#plek-uit button{display:block;width:100%;text-align:left;margin:0 0 8px;min-height:48px}#plek-uit small{display:block;font-weight:400}#plek .plek-bron{font-size:14px}';
@@ -170,7 +206,7 @@ export function kiesPlek() {
         U = $('plek-uit');
       if (v.length < 2 || bezig) return;
       bezig = true;
-      U.textContent = 'Zoeken…';
+      U.textContent = tekst2('bouw.zoekt');
       try {
         const L = await zoek(v);
         U.replaceChildren(
@@ -187,9 +223,9 @@ export function kiesPlek() {
             return b;
           })
         );
-        if (!L.length) U.textContent = 'Niets gevonden. Probeer het met de naam van de plaats erbij.';
+        if (!L.length) U.textContent = tekst2('bouw.nietsGevonden');
       } catch {
-        U.textContent = 'Zoeken lukt nu niet. Kijk of je internet hebt.';
+        U.textContent = tekst2('bouw.zoekFout');
       }
       bezig = false;
     };
@@ -204,7 +240,7 @@ export async function bouwStil(o) {
     if (await cityPackGet(o.id, 'stad.json')) return true;
   } catch {}
   return new Promise(ok => {
-    const w = new Worker(new URL('./werker.js', import.meta.url), { type: 'module' }),
+    const w = new Worker(new URL('./werker.js', import.meta.url), { type: 'module', name: taal() }),
       uit = v => {
         clearTimeout(t);
         w.terminate();

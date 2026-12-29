@@ -7,7 +7,8 @@ import { opTegel, afTegel } from './world.js';
 import { GB, Scatter } from '../bouw/geo.js';
 import { net } from './net.js';
 import { BL, KIND } from './bord/tekenen.js';
-import { kiesBorden, echteBorden, zetBorden } from './bord/plaatsen.js';
+import { opVak } from './vakken.js';
+import { kiesBorden, echteBorden, maakBorden } from './bord/plaatsen.js';
 
 const BORDEN = heeftLaag('borden') ? json('borden').catch(() => null) : Promise.resolve(null); // al tijdens het laden ophalen; zonder bestand kiest de engine zelf
 const DEST = STAD.wijzers || [];
@@ -169,13 +170,16 @@ export function buildSigns(scene, W) {
     staat = new Map();
   BORDEN.then(D => {
     const echt = D?.borden?.length ? echteBorden(D) : null;
-    zetBorden(
-      echt || kiesBorden(),
-      echt ? [...new Set(echt.flatMap(r => r.platen.map(p => p.k)))] : KIND,
-      mat,
-      net_,
-      paal
-    );
+    const zet = maakBorden(echt ? [...new Set(echt.flatMap(r => r.platen.map(p => p.k)))] : KIND, mat, net_, paal);
+    zet(echt || kiesBorden());
+    if (!echt)
+      opVak.push((v, P) => {
+        if (!P.heeft('i_bord')) return;
+        const q = P.punten('i_bord'),
+          B = new Float32Array((q.length / 4) * 5);
+        for (let i = 0, o = 0; i < q.length; i += 4, o += 5) B.set([q[i], q[i + 2], q[i + 1], q[i + 3], 1], o);
+        return zet(kiesBorden(B, (v.a * 131 + v.b) * 5000));
+      });
   });
   opTegel.push(t => {
     const V = { p: [], n: [], u: [], ix: [] };

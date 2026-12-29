@@ -1,5 +1,6 @@
 // Speelplekken uit het wegennet: rondjes voor de races en de kartbaan, sterren, ringen, het ziekenhuis en het begin. Zelfde regels als tools/spelplekken.py; de sleutels staan in docs/NIEUWE-STAD.md.
 import { toeval } from './meetkunde.js';
+import { t as tekst } from '../taal/index.js';
 /** kiest uit het wegennet racerondjes, kartbanen, sterren, ringen, ziekenhuis en begin */
 export function plekken(K, naam, ziek, zaad) {
   const { V } = K,
@@ -87,7 +88,7 @@ export function plekken(K, naam, ziek, zaad) {
       }
       return b;
     },
-    sleutel = (a, b) => (a < b ? a * 1e5 + b : b * 1e5 + a);
+    sleutel = (a, b) => (a < b ? a * 1e7 + b : b * 1e7 + a);
   const route = (a, b, dicht) => {
     const D = new Map([[a, 0]]),
       van = new Map(),
@@ -216,16 +217,16 @@ export function plekken(K, naam, ziek, zaad) {
   ].forEach(([id, x, z, s, n], i) => {
     const q = beste(x, z, s * Math.max(0.6, kl));
     if (!q) return;
-    let nm = i ? null : 'Rondje ' + naam;
+    let nm = i ? null : tekst('bouw.rondje', { naam });
     if (i)
       for (const p of q.wp) {
-        const k = 'Ronde ' + straat(...p);
+        const k = tekst('bouw.ronde', { naam: straat(...p) });
         if (!kop.has(k)) {
           nm = k;
           break;
         }
       }
-    nm ||= 'Ronde ' + i;
+    nm ||= tekst('bouw.ronde', { naam: i });
     kop.add(nm);
     uit.races.push({ id, naam: nm, rondes: n, prijs: [60, 35, 20, 10], wp: q.wp });
   });
@@ -239,8 +240,8 @@ export function plekken(K, naam, ziek, zaad) {
     if (q && q.L > 200)
       uit.kartbanen.push({
         id: 'baan' + i,
-        naam: 'Baan ' + straat(...q.wp[0]),
-        tekst: `Over gewone straten, ${Math.round(q.L / 10) * 10} meter per ronde`,
+        naam: tekst('bouw.baan', { naam: straat(...q.wp[0]) }),
+        tekst: tekst('bouw.baanTekst', { m: Math.round(q.L / 10) * 10 }),
         ronden: 3,
         uur: [13.5, 19.5, 10][i],
         weer: 'helder',
@@ -270,17 +271,17 @@ export function plekken(K, naam, ziek, zaad) {
   }
   uit.sterren = T;
   const zk = plek.get(ziek ? bij(ziek.x, ziek.z) : bij(450 * kl, 300 * kl));
-  uit.ziekenhuis = { x: Math.round(zk[0]), z: Math.round(zk[1]), naam: 'het ziekenhuis', adres: straat(...zk) };
+  uit.ziekenhuis = { x: Math.round(zk[0]), z: Math.round(zk[1]), naam: tekst('bouw.ziekenhuis'), adres: straat(...zk) };
   uit.boeven = [
-    ['Overval op een juwelier', 'Rico V.', 'mustang', [0.78, 0.04, 0.03]],
-    ['Autodiefstal', 'Karel B.', 'tt', [0.92, 0.56, 0.02]],
-    ['Doorgereden na een aanrijding', 'Dirk de W.', 'merc', [0.05, 0.12, 0.4]],
+    [tekst('bouw.overval'), 'Rico V.', 'mustang', [0.78, 0.04, 0.03]],
+    [tekst('bouw.autodief'), 'Karel B.', 'tt', [0.92, 0.56, 0.02]],
+    [tekst('bouw.doorrijder'), 'Dirk de W.', 'merc', [0.05, 0.12, 0.4]],
   ].map(([title, suspect, car, col]) => ({ title, suspect, car, col }));
   const dp = kn
     .map(k => plek.get(k))
     .filter(p => Math.hypot(p[0] - uit.start[0], p[1] - uit.start[1]) > 45)
     .sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
-  uit.depots = [['Centrum', ...(dp ? heel(dp) : uit.startWeg)]]; // niet op de plek waar je begint, anders sta je in de ophaalcirkel
+  uit.depots = [[tekst('bouw.centrum'), ...(dp ? heel(dp) : uit.startWeg)]]; // niet op de plek waar je begint, anders sta je in de ophaalcirkel
   for (const k of ['races', 'kartbanen']) if (!uit[k].length) delete uit[k];
   return uit;
 }

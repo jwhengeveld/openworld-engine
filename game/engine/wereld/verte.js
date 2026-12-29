@@ -6,6 +6,7 @@ import { scene } from './world.js';
 import { verMat } from './grond.js';
 import { woorden } from './stroom.js';
 import { haal } from './werkers.js';
+import { inVakken } from './vakken.js';
 
 // ================= verre grond: hoogtekaart van 10 m met de luchtfoto; onder geladen tegels zakt hij weg. Van bovenaf zie je hem alleen in een doorgesneden gebouw: daar is hij effen donker, zoals op een plattegrond
 /** maakt de verre grond met hoogtekaart en luchtfoto, en water als dat aan de rand ligt */
@@ -62,7 +63,11 @@ export function verreGrond(uni) {
       '.); vec4 d=vec4(-nz.x,nz.x-1.,-nz.y,nz.y-1.); float m=max(max(d.x,d.y),max(d.z,d.w)); float k=d.x>=m?0.:d.y>=m?1.:d.z>=m?2.:3.; wei=mix(wei,vec3(.010,.020,.027),texture2D(uZee,vec2(clamp(k<2.?nz.y:nz.x,0.,1.),(k+.5)/4.)).r); } if(bi>1.){ oc=texture2D(uOrtho,ou).rgb; oc=mix(vec3(lum(oc)),oc,1.08); oc*=.62*(.82+.36*fbm(vW.xz*.7)); oc=mix(oc,wei,smoothstep(80.,1.,bi)); } else { oc=wei; } diffuseColor.rgb=mix(oc,oc*vec3(1.35,1.0,.6),uAut*.35); if(uKap>.01&&uKap<5e3)diffuseColor.rgb=mix(vec3(.030,.034,.040),diffuseColor.rgb,smoothstep(90.,160.,length(vW.xz-uPlayer.xz)));',
     fEmis: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.42)*uNight*.06;',
   });
-  const st = G.q.simpel ? 3 : G.mobile ? 2 : 1,
+  const groot = (GEB.w * GEB.h) / 5e7, // een venster van 7 bij 7 km is 1; in een grote stad staan de punten verder uit elkaar, anders wordt dit een gigabyte
+    st = Math.max(
+      G.q.simpel ? 3 : G.mobile ? 2 : 1,
+      Math.ceil((G.q.simpel ? 3 : G.mobile ? 2 : 1) * Math.sqrt(groot) - 0.4)
+    ),
     V = 5,
     bw = GEB.w / V,
     bh = GEB.h / V,
@@ -93,8 +98,13 @@ export function verreGrond(uni) {
         }
       const g = new T.BufferGeometry();
       g.setAttribute('position', new T.BufferAttribute(P, 3));
+      if (inVakken) g.attributes.position.setUsage(T.DynamicDrawUsage);
       g.setIndex(new T.BufferAttribute(ix, 1));
       g.computeVertexNormals();
+      if (inVakken) {
+        g.attributes.normal.setUsage(T.DynamicDrawUsage);
+        LAND.push({ g, x0, z0, s, sz, n, nz, bw, bh });
+      }
       g.boundingSphere = new T.Sphere(
         new T.Vector3(x0 + bw / 2, (y0 + y1) / 2, z0 + bh / 2),
         Math.hypot(bw, bh) / 2 + 20
@@ -105,14 +115,15 @@ export function verreGrond(uni) {
       o.matrixAutoUpdate = false;
       scene.add(o);
     }
-  const kader = new T.Shape(
-    [
-      [-5e3, -5e3],
-      [5e3, -5e3],
-      [5e3, 5e3],
-      [-5e3, 5e3],
-    ].map(([a, b]) => new T.Vector2(GEB.x + GEB.w / 2 + a * 1.4, -(GEB.z + GEB.h / 2) + b * 1.6))
-  );
+  const ruim = Math.max(1, GEB.w / 8000, GEB.h / 9000),
+    kader = new T.Shape(
+      [
+        [-5e3, -5e3],
+        [5e3, -5e3],
+        [5e3, 5e3],
+        [-5e3, 5e3],
+      ].map(([a, b]) => new T.Vector2(GEB.x + GEB.w / 2 + a * 1.4 * ruim, -(GEB.z + GEB.h / 2) + b * 1.6 * ruim))
+    );
   kader.holes.push(
     new T.Path(
       [
@@ -129,31 +140,69 @@ export function verreGrond(uni) {
   rand.layers.enable(1);
   scene.add(rand);
 }
+const LAND = [];
+/** de verre grond onder de tegel van 250 m met hoek (x, z) opnieuw op hoogte leggen: daar kwam net de echte stad binnen */
+export function lapGrond(x, z) {
+  for (const { g, x0, z0, s, sz, n, nz, bw, bh } of LAND) {
+    if (x > x0 + bw || x + 250 < x0 || z > z0 + bh || z + 250 < z0) continue;
+    const P = g.attributes.position,
+      N = g.attributes.normal,
+      a0 = Math.max(0, Math.ceil((x - x0) / s - 1)),
+      a1 = Math.min(n, Math.floor((x + 250 - x0) / s + 1)),
+      b0 = Math.max(0, Math.ceil((z - z0) / sz - 1)),
+      b1 = Math.min(nz, Math.floor((z + 250 - z0) / sz + 1)),
+      p = new T.Vector3();
+    for (let b = b0; b <= b1; b++) {
+      for (let a = a0; a <= a1; a++) {
+        const X = x0 + a * s,
+          Z = z0 + b * sz,
+          k = b * (n + 1) + a;
+        P.array[k * 3 + 1] = grofT(X, Z) - 0.12;
+        p.set(grofT(X - s, Z) - grofT(X + s, Z), s + sz, grofT(X, Z - sz) - grofT(X, Z + sz)).normalize();
+        p.toArray(N.array, k * 3);
+      }
+      for (const A of [P, N]) A.addUpdateRange((b * (n + 1) + a0) * 3, (a1 - a0 + 1) * 3);
+    }
+    P.needsUpdate = N.needsUpdate = true;
+  }
+}
+/** de verre gebouwen van vak a, b neerzetten; geeft een functie die ze weer weghaalt */
+export async function zetVer(a, b) {
+  const M = [];
+  try {
+    // één herkansing: anders ontbreekt dit stuk horizon de hele sessie na één haperende vraag
+    const v = await haal(`ver_${a}_${b}`, 'ver').catch(() => haal(`ver_${a}_${b}`, 'ver')),
+      g = woorden(v.v, v.ix, [
+        ['position', 3],
+        ['normal', 3],
+        ['aT', 1],
+      ]);
+    g.boundingSphere = new T.Sphere(new T.Vector3((a + 0.5) * 1250, (v.y0 + v.y1) / 2, -(b + 0.5) * 1250), 905);
+    for (const m of G.q.simpel ? verPerTegel(g, verMat) : [new T.Mesh(g, verMat)]) {
+      m.matrixAutoUpdate = false;
+      m.layers.enable(1);
+      scene.add(m);
+      (G.ver ||= []).push(m);
+      M.push(m);
+    }
+  } catch (e) {
+    console.warn('ver', a, b, e);
+  }
+  return () => {
+    for (const m of M) {
+      scene.remove(m);
+      m.geometry.dispose();
+      G.ver.splice(G.ver.indexOf(m), 1);
+    }
+  };
+}
 /** verre stad op de achtergrond binnenhalen, dichtbij eerst */
 export async function verreStad(blokken, x, z, stap) {
   const L = blokken
     .map(([a, b]) => [Math.hypot((a + 0.5) * 1250 - x, -(b + 0.5) * 1250 - z), a, b])
     .sort((a, b) => a[0] - b[0]);
-  G.ver = [];
   for (const [, a, b] of L) {
-    try {
-      // één herkansing: anders ontbreekt dit stuk horizon de hele sessie na één haperende vraag
-      const v = await haal(`ver_${a}_${b}`, 'ver').catch(() => haal(`ver_${a}_${b}`, 'ver')),
-        g = woorden(v.v, v.ix, [
-          ['position', 3],
-          ['normal', 3],
-          ['aT', 1],
-        ]);
-      g.boundingSphere = new T.Sphere(new T.Vector3((a + 0.5) * 1250, (v.y0 + v.y1) / 2, -(b + 0.5) * 1250), 905);
-      for (const m of G.q.simpel ? verPerTegel(g, verMat) : [new T.Mesh(g, verMat)]) {
-        m.matrixAutoUpdate = false;
-        m.layers.enable(1);
-        scene.add(m);
-        G.ver.push(m);
-      }
-      await stap?.();
-    } catch (e) {
-      console.warn('ver', a, b, e);
-    }
+    await zetVer(a, b);
+    await stap?.();
   }
 }

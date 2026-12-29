@@ -224,7 +224,7 @@ export class Scatter {
     (G.scatters ||= []).push(this);
   }
   k(x, z) {
-    return (Math.floor(x / 50) + 100) * 1000 + Math.floor(z / 50) + 100;
+    return (Math.floor(x / 50) + 1000) * 10000 + Math.floor(z / 50) + 1000;
   }
   add(q) {
     const k = this.k(q[0], q[2]),
@@ -246,6 +246,12 @@ export class Scatter {
     q.uit = 0;
     return this.add(q);
   }
+  /** een ding voorgoed weghalen */ weg(q) {
+    const l = this.c.get(this.k(q[0], q[2])),
+      i = l ? l.indexOf(q) : -1;
+    if (i >= 0) l.splice(i, 1);
+    this.x = 1e9;
+  }
   /** alles in een tegel weghalen */ wis(t) {
     for (let i = 0; i < 5; i++)
       for (let j = 0; j < 5; j++) this.c.delete(this.k(t.ix * 250 + i * 50 + 25, -(t.iy + 1) * 250 + j * 50 + 25));
@@ -254,7 +260,7 @@ export class Scatter {
   near(x, z, r, f) {
     for (let i = Math.floor((x - r) / 50); i <= Math.floor((x + r) / 50); i++)
       for (let j = Math.floor((z - r) / 50); j <= Math.floor((z + r) / 50); j++)
-        for (const q of this.c.get((i + 100) * 1000 + j + 100) || []) {
+        for (const q of this.c.get((i + 1000) * 10000 + j + 1000) || []) {
           const d = Math.hypot(q[0] - x, q[2] - z);
           if (d < r) f(q, d);
         }

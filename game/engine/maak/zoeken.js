@@ -1,4 +1,6 @@
 // Een plaatsnaam of adres opzoeken, en andersom de naam bij een plek. Nederland: Locatieserver van PDOK. Daarbuiten: Nominatim van OpenStreetMap; die mag alleen als iemand echt zoekt (dus niet bij elke letter).
+import { taal } from '../kern/taal/taal.js';
+import { t } from '../taal/index.js';
 const json = async u => {
     const r = await fetch(u, {
       signal: AbortSignal.timeout?.(9000),
@@ -13,7 +15,9 @@ const json = async u => {
 export async function zoek(vraag) {
   const q = encodeURIComponent(vraag.trim()),
     [N, P] = await Promise.all([
-      json(`${NO}search?format=jsonv2&limit=12&dedupe=0&addressdetails=1&accept-language=nl&q=${q}`).catch(() => null),
+      json(`${NO}search?format=jsonv2&limit=12&dedupe=0&addressdetails=1&accept-language=${taal()}&q=${q}`).catch(
+        () => null
+      ),
       json(
         `${LS}free?rows=4&fq=type:(woonplaats%20OR%20weg%20OR%20adres%20OR%20postcode)&fl=weergavenaam,woonplaatsnaam,type,centroide_ll&q=${q}`
       ).catch(() => null),
@@ -61,7 +65,7 @@ export async function zoek(vraag) {
     if (!m) continue;
     const [kop, ...rest] = d.weergavenaam.split(', ');
     if (d.type === 'woonplaats' && uit.some(u => u.naam === kop)) continue;
-    bij(kop, rest.join(', ') || 'Nederland', +m[2], +m[1]);
+    bij(kop, rest.join(', ') || t('bouw.nederland'), +m[2], +m[1]);
   }
   return uit.slice(0, 7);
 }
@@ -74,15 +78,15 @@ export async function naamVan(la, lo) {
           `${LS}reverse?lat=${la}&lon=${lo}&rows=1&type=woonplaats&fl=woonplaatsnaam,provincienaam&distance=3000`
         )
       ).response.docs[0];
-      if (d?.woonplaatsnaam) return { naam: d.woonplaatsnaam, regio: d.provincienaam || 'Nederland' };
+      if (d?.woonplaatsnaam) return { naam: d.woonplaatsnaam, regio: d.provincienaam || t('bouw.nederland') };
     } catch {}
   try {
-    const n = await json(`${NO}reverse?format=jsonv2&zoom=14&accept-language=nl&lat=${la}&lon=${lo}`),
+    const n = await json(`${NO}reverse?format=jsonv2&zoom=14&accept-language=${taal()}&lat=${la}&lon=${lo}`),
       a = n.address || {};
     return {
-      naam: a.city || a.town || a.village || a.hamlet || a.municipality || n.name || 'Deze plek',
+      naam: a.city || a.town || a.village || a.hamlet || a.municipality || n.name || t('bouw.dezePlek'),
       regio: a.country || '',
     };
   } catch {}
-  return { naam: 'Deze plek', regio: '' };
+  return { naam: t('bouw.dezePlek'), regio: '' };
 }

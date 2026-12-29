@@ -4,12 +4,13 @@ import { G, GEB, TNX, TNY, TEGEL, pak, patch } from '../kern/core.js';
 import { vlak16, rij } from './tegel.js';
 import { scene, masker } from './world.js';
 import { gf } from './grond.js';
+import { opVak, inVakken } from './vakken.js';
+import { lapPlaat } from '../beeld/lap.js';
 
 // ================= WATER
 /** laadt de watervlakken, maakt het watermateriaal en de oeverkaart */
 export async function water() {
-  const p = await pak('water'),
-    [o0] = p.deel('water');
+  const p = await pak('water');
   const oever = { value: null };
   const m = patch(
     new T.MeshPhysicalMaterial({ color: 0x16242a, roughness: 0.045, metalness: 0, ior: 1.33, envMapIntensity: 1.15 }),
@@ -46,14 +47,40 @@ export async function water() {
  if(uSun.y>0.&&uDek<.6){ vec3 nw=normalize((vec4(normal,0.)*viewMatrix).xyz); vec3 H=normalize(normalize(cameraPosition-vW)+uSun); float fw=length(fwidth(vW.xz)); float sp=pow(max(dot(nw,H),0.),mix(700.,110.,smoothstep(.04,1.6,fw))); if(sp>.002){ float vonk=step(.83,vn(vW.xz*11.+vec2(uTime*2.3,-uTime*1.7)))*7.; totalEmissiveRadiance+=uSunCol*sp*mix(vonk,.55,smoothstep(.02,.12,fw))*(1.-uDek*1.6)*(1.-uNight)*(1.-gKroos)*zonvrij(vW)*.55; } } }`,
     }
   );
-  const bl = new Map();
-  let o = o0;
-  for (const [ix, iy, nv, ni] of p.h.b) {
+  G.waters = [];
+  zetWater(p, m);
+  const O = new Oevers();
+  O.teken(G.waters);
+  oever.value = O.plaat();
+  if (inVakken)
+    opVak.push(function* (v, P) {
+      if (!P.h.water?.length) return;
+      const L = zetWater(P, m),
+        [x, z, w, h] = P.h.lap;
+      yield;
+      O.teken(L);
+      yield;
+      O.bij(oever.value, x, z, w, h);
+      return () => {
+        for (const w of L) {
+          scene.remove(w);
+          w.geometry.dispose();
+          G.waters.splice(G.waters.indexOf(w), 1);
+        }
+      };
+    });
+}
+/** de watervlakken uit een pakket in de wereld zetten; geeft de nieuwe netten */
+function zetWater(p, m) {
+  const bl = new Map(),
+    uit = [];
+  let [o] = p.deel('water');
+  for (const [ix, iy, nv, ni] of p.h.water || p.h.b) {
     const s = new Int16Array(nv * 3);
     o = vlak16(p.b, o, nv, 3, s);
     const I = rij(p.b, o, ni, true);
     o += ni * 3;
-    const k = Math.floor(ix / 5) * 100 + Math.floor(iy / 5);
+    const k = Math.floor(ix / 5) * 1000 + Math.floor(iy / 5);
     let b = bl.get(k);
     if (!b) bl.set(k, (b = { P: [], I: [], n: 0 }));
     const F = new Float32Array(nv * 3),
@@ -69,7 +96,6 @@ export async function water() {
     b.P.push(F);
     b.I.push(I);
   }
-  G.waters = [];
   for (const b of bl.values()) {
     const P = new Float32Array(b.n * 3),
       N = new Float32Array(b.n * 3);
@@ -96,98 +122,139 @@ export async function water() {
     w.layers.enable(1);
     scene.add(w);
     G.waters.push(w);
+    uit.push(w);
   }
-  oever.value = oeverKaart(G.waters);
+  return uit;
 }
-/** kaart van de oevers: het water van boven getekend (zo'n 6 m per beeldpunt) en twee keer vervaagd, zodat de shader weet hoe ver de kant is en hoe breed het water */
-function oeverKaart(wateren) {
-  const s = Math.max(4, GEB.w / 1024),
-    W = Math.ceil(GEB.w / s),
-    H = Math.ceil(GEB.h / s),
-    fijn = new Uint8Array(4 * W * H),
-    F = 2 * W,
-    fx = F / GEB.w,
-    fz = (2 * H) / GEB.h,
-    X = [0, 0, 0],
-    Y = [0, 0, 0];
-  // zelf inkleuren, vier monsters per beeldpunt: een tekendoek doet over zoveel driehoeken vele malen langer
-  for (const w of wateren) {
-    const P = w.geometry.attributes.position.array,
-      I = w.geometry.index.array;
-    for (let i = 0; i < I.length; i += 3) {
-      for (let k = 0; k < 3; k++) {
-        const a = I[i + k] * 3;
-        X[k] = (P[a] - GEB.x) * fx - 0.5;
-        Y[k] = (P[a + 2] - GEB.z) * fz - 0.5;
-      }
-      for (
-        let y = Math.max(0, Math.ceil(Math.min(Y[0], Y[1], Y[2]))),
-          y1 = Math.min(2 * H - 1, Math.floor(Math.max(Y[0], Y[1], Y[2])));
-        y <= y1;
-        y++
-      ) {
-        let l = 1e9,
-          r = -1e9;
+/** Kaart van de oevers: het water van boven getekend (zo'n 6 m per beeldpunt) en twee keer vervaagd, zodat de shader weet hoe ver de kant is en hoe breed het water */
+class Oevers {
+  constructor() {
+    this.s = Math.max(GEB.w / (inVakken ? 2048 : 1024), 4);
+    this.W = Math.ceil(GEB.w / this.s);
+    this.H = Math.ceil(GEB.h / this.s);
+    this.fijn = new Uint8Array(4 * this.W * this.H);
+  }
+  /** zelf inkleuren, vier monsters per beeldpunt: een tekendoek doet over zoveel driehoeken vele malen langer */
+  teken(wateren) {
+    const { W, H, fijn } = this,
+      F = 2 * W,
+      fx = F / GEB.w,
+      fz = (2 * H) / GEB.h,
+      X = [0, 0, 0],
+      Y = [0, 0, 0];
+    for (const w of wateren) {
+      const P = w.geometry.attributes.position.array,
+        I = w.geometry.index.array;
+      for (let i = 0; i < I.length; i += 3) {
         for (let k = 0; k < 3; k++) {
-          const j = k === 2 ? 0 : k + 1,
-            a = Y[k],
-            b = Y[j];
-          if (a !== b && (y - a) * (y - b) <= 0) {
-            const x = X[k] + ((X[j] - X[k]) * (y - a)) / (b - a);
-            if (x < l) l = x;
-            if (x > r) r = x;
-          }
+          const a = I[i + k] * 3;
+          X[k] = (P[a] - GEB.x) * fx - 0.5;
+          Y[k] = (P[a + 2] - GEB.z) * fz - 0.5;
         }
-        for (let x = Math.max(0, Math.ceil(l)), x1 = Math.min(F - 1, Math.floor(r)); x <= x1; x++) fijn[y * F + x] = 1;
+        for (
+          let y = Math.max(0, Math.ceil(Math.min(Y[0], Y[1], Y[2]))),
+            y1 = Math.min(2 * H - 1, Math.floor(Math.max(Y[0], Y[1], Y[2])));
+          y <= y1;
+          y++
+        ) {
+          let l = 1e9,
+            r = -1e9;
+          for (let k = 0; k < 3; k++) {
+            const j = k === 2 ? 0 : k + 1,
+              a = Y[k],
+              b = Y[j];
+            if (a !== b && (y - a) * (y - b) <= 0) {
+              const x = X[k] + ((X[j] - X[k]) * (y - a)) / (b - a);
+              if (x < l) l = x;
+              if (x > r) r = x;
+            }
+          }
+          for (let x = Math.max(0, Math.ceil(l)), x1 = Math.min(F - 1, Math.floor(r)); x <= x1; x++)
+            fijn[y * F + x] = 1;
+        }
       }
     }
   }
-  const bron = new Uint8Array(W * H);
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) {
-      const o = 2 * y * F + 2 * x;
-      bron[y * W + x] = (fijn[o] + fijn[o + 1] + fijn[o + F] + fijn[o + F + 1]) * 63.75;
-    }
-  // vierkant gemiddelde met straal r: eerst langs de rijen, dan omlaag met een lopende som per kolom
-  const vaag = r => {
-    const t = new Float32Array(W * H),
-      u = new Uint8Array(W * H),
-      som = new Float32Array(W),
-      n = 2 * r + 1;
-    for (let y = 0; y < H; y++) {
-      const o = y * W;
-      let q = 0;
-      for (let x = -r; x <= r; x++) q += bron[o + Math.max(0, x)];
+  /** de rechthoek van beeldpunten c0, r0 met maat w × h, vervaagd: rood = water binnen 8 m, groen = binnen 24 m */
+  punten(c0, r0, W, H) {
+    const { fijn, s } = this,
+      F = 2 * this.W,
+      bron = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++)
       for (let x = 0; x < W; x++) {
-        t[o + x] = q / n;
-        q += bron[o + Math.min(W - 1, x + r + 1)] - bron[o + Math.max(0, x - r)];
+        const o = 2 * (y + r0) * F + 2 * (x + c0);
+        bron[y * W + x] = (fijn[o] + fijn[o + 1] + fijn[o + F] + fijn[o + F + 1]) * 63.75;
       }
-    }
-    for (let y = -r; y <= r; y++) {
-      const o = Math.max(0, y) * W;
-      for (let x = 0; x < W; x++) som[x] += t[o + x];
-    }
-    for (let y = 0; y < H; y++) {
-      const o = y * W,
-        erbij = Math.min(H - 1, y + r + 1) * W,
-        eraf = Math.max(0, y - r) * W;
-      for (let x = 0; x < W; x++) {
-        u[o + x] = som[x] / n;
-        som[x] += t[erbij + x] - t[eraf + x];
+    // vierkant gemiddelde met straal r: eerst langs de rijen, dan omlaag met een lopende som per kolom
+    const vaag = r => {
+      const t = new Float32Array(W * H),
+        u = new Uint8Array(W * H),
+        som = new Float32Array(W),
+        n = 2 * r + 1;
+      for (let y = 0; y < H; y++) {
+        const o = y * W;
+        let q = 0;
+        for (let x = -r; x <= r; x++) q += bron[o + Math.max(0, x)];
+        for (let x = 0; x < W; x++) {
+          t[o + x] = q / n;
+          q += bron[o + Math.min(W - 1, x + r + 1)] - bron[o + Math.max(0, x - r)];
+        }
       }
+      for (let y = -r; y <= r; y++) {
+        const o = Math.max(0, y) * W;
+        for (let x = 0; x < W; x++) som[x] += t[o + x];
+      }
+      for (let y = 0; y < H; y++) {
+        const o = y * W,
+          erbij = Math.min(H - 1, y + r + 1) * W,
+          eraf = Math.max(0, y - r) * W;
+        for (let x = 0; x < W; x++) {
+          u[o + x] = som[x] / n;
+          som[x] += t[erbij + x] - t[eraf + x];
+        }
+      }
+      return u;
+    };
+    const a = vaag(Math.max(1, Math.round(8 / s))),
+      b = vaag(Math.round(24 / s)),
+      uit = new Uint8Array(W * H * 2);
+    for (let i = 0; i < W * H; i++) {
+      uit[i * 2] = a[i];
+      uit[i * 2 + 1] = b[i];
     }
-    return u;
-  };
-  const a = vaag(Math.max(1, Math.round(8 / s))),
-    b = vaag(Math.round(24 / s)),
-    uit = new Uint8Array(W * H * 2);
-  for (let i = 0; i < W * H; i++) {
-    uit[i * 2] = a[i];
-    uit[i * 2 + 1] = b[i];
+    return uit;
   }
-  const tex = new T.DataTexture(uit, W, H, T.RGFormat);
-  tex.unpackAlignment = 1;
-  tex.minFilter = tex.magFilter = T.LinearFilter;
-  tex.needsUpdate = true;
-  return tex;
+  plaat() {
+    return this.tex(this.punten(0, 0, this.W, this.H), this.W, this.H);
+  }
+  tex(d, w, h) {
+    const tex = new T.DataTexture(d, w, h, T.RGFormat);
+    tex.unpackAlignment = 1;
+    tex.minFilter = tex.magFilter = T.LinearFilter;
+    tex.needsUpdate = true;
+    return tex;
+  }
+  /** alleen de rechthoek van een nieuw vak bijwerken, met een rand van 30 m omdat het beeld vervaagd is */
+  bij(plaat, x, z, w, h) {
+    const { s, W, H } = this,
+      m = Math.ceil(30 / s),
+      p = Math.ceil(24 / s) + 1,
+      kap = (v, n) => Math.max(0, Math.min(n, v)),
+      c0 = kap(Math.floor((x - GEB.x) / s) - m, W),
+      r0 = kap(Math.floor((z - GEB.z) / s) - m, H),
+      c1 = kap(Math.ceil((x + w - GEB.x) / s) + m, W),
+      r1 = kap(Math.ceil((z + h - GEB.z) / s) + m, H),
+      C0 = kap(c0 - p, W),
+      R0 = kap(r0 - p, H),
+      BW = kap(c1 + p, W) - C0,
+      B = this.punten(C0, R0, BW, kap(r1 + p, H) - R0),
+      lw = c1 - c0,
+      L = new Uint8Array(lw * (r1 - r0) * 2);
+    for (let r = r0; r < r1; r++) {
+      const o = ((r - R0) * BW + c0 - C0) * 2;
+      L.set(B.subarray(o, o + lw * 2), (r - r0) * lw * 2);
+      plaat.image.data?.set(B.subarray(o, o + lw * 2), (r * W + c0) * 2);
+    }
+    lapPlaat(this.tex(L, lw, r1 - r0), plaat, c0, r0);
+  }
 }

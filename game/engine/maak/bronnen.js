@@ -576,27 +576,74 @@ function overpass(q, sec, nogeens) {
     volg();
   });
 }
-/** wegen, sporen en losse dingen; met `alles` ook gebouwen, water en groen (voor buiten Nederland) */
-export async function osm(P, V, alles, sec = 40) {
-  const b = hoeken(P, V, alles ? 20 : 0)
-    .map(v => v.toFixed(6))
-    .join(',');
-  const q =
-    `[out:json][timeout:${sec - 5}][bbox:${b}];way[highway];out body geom qt;(way[railway~"^(rail|tram|light_rail)$"];way[waterway~"^(river|canal|stream|ditch)$"];node[highway~"^(traffic_signals|crossing|street_lamp|bus_stop)$"];node[natural=tree];node[amenity~"^(bench|waste_basket|recycling|bicycle_parking|post_box)$"];node[barrier=bollard];node[tourism=artwork];nwr[amenity=hospital];way[barrier~"^(hedge|fence|wall)$"];way[natural=coastline];);out tags geom qt;` +
-    (alles
-      ? `(way[building];relation[building];way[natural~"^(water|wood|scrub|grassland|heath|sand|beach|bare_rock|wetland|glacier)$"];relation[natural~"^(water|wood|scrub|grassland|sand|beach)$"];way[landuse];relation[landuse~"^(forest|grass|meadow|reservoir|basin)$"];way[leisure~"^(park|garden|pitch|playground|golf_course|track|swimming_pool)$"];relation[leisure=park];way[amenity=parking];way["area:highway"];way[waterway=riverbank];relation[waterway=riverbank];way[place=square];way[man_made=pier];);out body geom qt;`
-      : '') +
-    `nwr["addr:housenumber"]["addr:street"];out tags center ${Math.round(Math.min(6000, Math.max(900, V.w * V.h * 2e-4)))};`;
-  const L = await overpass(q, sec, alles);
+/** antwoorden van OpenStreetMap klaarzetten: punten in meters, en geen tekens die in het spel als opmaak werken (iedereen kan namen invullen) */
+function klaarzetten(P, L) {
   for (const e of L) {
     for (const k in e.tags) if (/[<>]/.test(e.tags[k])) e.tags[k] = e.tags[k].replace(/[<>]/g, '');
-    /* iedereen kan namen invullen, en het spel zet ze in beeld */ if (e.geometry) e.p = lijn(P, e.geometry);
+    if (e.geometry) e.p = lijn(P, e.geometry);
     if (e.members) for (const m of e.members) if (m.geometry) m.p = lijn(P, m.geometry);
     const c = e.center || e;
     if (c.lat !== undefined) e.xy = P.naar(c.lat, c.lon);
     delete e.geometry;
   }
   return L;
+}
+const vak_ = (P, V, pad) =>
+  hoeken(P, V, pad)
+    .map(v => v.toFixed(6))
+    .join(',');
+/** Alles wat over de hele plaats gaat, in één vraag: wegen, sporen, water en bos in grote lijnen, winkels en losse dingen. Adressen alleen rond het begin (S); een hele stad heeft er te veel.
+ *  Met `bomen` ook losse bomen (in Nederland komen die uit de hoogtekaart) */
+export async function osm(P, V, S, sec = 60) {
+  const L = await overpass(
+    `[out:json][timeout:${sec - 5}][bbox:${vak_(P, V, 20)}];way[highway];out body geom qt;(way[railway~"^(rail|tram|light_rail)$"];way[waterway~"^(river|canal|stream|ditch)$"];way[barrier~"^(hedge|fence|wall)$"];way[natural=coastline];way[leisure=pitch][sport];);out tags geom qt;(way[natural~"^(water|wood)$"];relation[natural~"^(water|wood)$"][type=multipolygon];way[landuse~"^(forest|residential|industrial|commercial|retail)$"];);out tags geom qt;(node[highway~"^(traffic_signals|crossing|street_lamp|bus_stop)$"];node[amenity~"^(bench|waste_basket|recycling|bicycle_parking|post_box)$"];node[barrier=bollard];node[tourism=artwork];node[playground];);out tags qt;(nwr[shop][name];nwr[amenity~"^(${HORECA})$"][name];nwr[amenity=hospital];);out tags center qt;nwr["addr:housenumber"]["addr:street"](${vak_(P, S, 0)});out tags center ${Math.round(Math.min(6000, Math.max(900, S.w * S.h * 2e-4)))};`,
+    sec,
+    true
+  );
+  return klaarzetten(P, L);
+}
+const HORECA = 'restaurant|cafe|pub|bar|fast_food|ice_cream|pharmacy|bank|cinema|theatre|library|post_office|dentist|doctors|clinic|kindergarten|driving_school'; // prettier-ignore
+/** buiten Nederland: gebouwen, grond, water en groen van een stuk van de plaats */
+export async function osmVlakken(P, V, sec = 60) {
+  return klaarzetten(
+    P,
+    await overpass(
+      `[out:json][timeout:${sec - 5}][bbox:${vak_(P, V, 70)}];(way[building];relation[building];way["building:part"];way[natural~"^(water|wood|scrub|grassland|heath|sand|beach|bare_rock|wetland|glacier)$"];relation[natural~"^(water|wood|scrub|grassland|sand|beach)$"];way[landuse];relation[landuse~"^(forest|grass|meadow|reservoir|basin)$"];way[leisure~"^(park|garden|pitch|playground|golf_course|track|swimming_pool)$"];relation[leisure=park];way[amenity=parking];way["area:highway"];way[waterway=riverbank];relation[waterway=riverbank];way[place=square];way[man_made=pier];);out body geom qt;node[natural=tree];out tags qt;`,
+      sec,
+      true
+    )
+  );
+}
+/** De grens van een plaats buiten Nederland volgens OpenStreetMap: { naam, R: [[x, y, ...] per stuk] } in meters, of null. Eén vraag, alleen bij het maken */
+export async function plaatsgrens(P, la, lo) {
+  const j = JSON.parse(
+    await tekst(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=nl&polygon_geojson=1&polygon_threshold=0.0005&lat=${la}&lon=${lo}`,
+      { keer: 2, sec: 12 }
+    )
+  );
+  const g = j.geojson;
+  if (!g || !/Polygon$/.test(g.type)) return null;
+  return {
+    naam: String(j.name || '').replace(/[<>&"]/g, ''),
+    R: (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).map(q => q[0].flatMap(([o, a]) => P.naar(a, o))),
+  };
+}
+/** Waarvoor een pand gebruikt wordt en hoeveel adressen erin zitten, uit de BAG: Map van BAG-nummer -> { doel, n } */
+export async function gebruik(rd, V) {
+  const uit = new Map(),
+    blad = async i =>
+      JSON.parse(
+        await tekst(
+          `https://service.pdok.nl/lv/bag/wfs/v2_0?service=WFS&version=2.0.0&request=GetFeature&typeNames=bag:pand&outputFormat=application/json&srsName=EPSG:28992&count=1000&startIndex=${i * 1000}&propertyName=identificatie,gebruiksdoel,aantal_verblijfsobjecten&bbox=${rd[0] + V.x},${rd[1] - V.z - V.h},${rd[0] + V.x + V.w},${rd[1] - V.z},EPSG:28992`
+        )
+      ).features;
+  for (let i = 0; i < 12; i++) {
+    const L = await blad(i);
+    for (const { properties: p } of L) uit.set(p.identificatie, { doel: p.gebruiksdoel || '', n: +p.aantal_verblijfsobjecten || 0 }); // prettier-ignore
+    if (L.length < 1000) break;
+  }
+  return uit;
 }
 /** de lijnen van bus en tram door het gebied (van langeafstandsbussen niet), met hun haltes. De wegen zelf zitten al in het antwoord van `osm` */
 export async function ovKaart(P, V, sec = 20) {
@@ -705,9 +752,8 @@ export function ringen(e) {
   return B.length ? [[...B, ...G]] : [];
 }
 /** hoogte buiten Nederland: Terrain Tiles (o.a. SRTM, open data), ongeveer 5 m per punt en grof gemeten. Geeft een functie (x, y) -> meters */
-export async function terrarium(P, V) {
-  const z = 14,
-    n = 2 ** z,
+export async function terrarium(P, V, z = 14) {
+  const n = 2 ** z,
     [s, w, no, e] = hoeken(P, V, 60),
     X = lo => ((lo + 180) / 360) * n,
     Y = la => ((1 - Math.asinh(Math.tan(la * RAD)) / Math.PI) / 2) * n,

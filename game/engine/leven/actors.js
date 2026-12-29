@@ -6,10 +6,11 @@ import { season } from '../beeld/sky.js';
 import { laadMensen, zetSpreekt } from './mensen.js';
 import { WAGENS, kies, laadVloot } from './wagens.js';
 import { opGat } from '../wereld/world.js';
+import { opVak, inVakken } from '../wereld/vakken.js';
 import { updateLife } from './life.js';
 import { updateTrams } from '../ov/tram.js';
 import { updateTreinen } from '../ov/trein.js';
-import { updateLights } from '../wereld/net.js';
+import { updateLights, netBij } from '../wereld/net.js';
 import { updateBussen } from '../ov/bussen.js';
 import { live, wegDruk } from '../kern/live.js';
 import { verf, makeCar, uitDeBaan, loose, slide } from './autos.js';
@@ -42,26 +43,45 @@ export async function buildActors(scene, W, L) {
       for (const c of L) cars.add(c);
     };
   }); // geparkeerde auto's boven een ontbrekende tegel
-  const F = (await pak('parked')).punten('auto'),
-    n = {},
+  const n = {},
+    zet = (F, i, k) => {
+      const type = kies(hash2(k, 1));
+      return makeCar({
+        type,
+        x: F[i],
+        z: F[i + 1],
+        y: F[i + 2],
+        h: F[i + 3],
+        id: hash2(k, 7),
+        col: verf(type, hash2(k, 3)),
+        home: true,
+      });
+    },
+    F = (await pak('parked')).punten('auto'),
     geparkeerd = [];
   for (let i = 0; i < F.length; i += 4) {
-    const k = i / 4,
-      type = kies(hash2(k, 1));
-    n[type] = (n[type] || 0) + 1;
-    const c = makeCar({
-      type,
-      x: F[i],
-      z: F[i + 1],
-      y: F[i + 2],
-      h: F[i + 3],
-      id: hash2(k, 7),
-      col: verf(type, hash2(k, 3)),
-      home: true,
-    });
+    const c = zet(F, i, i / 4);
+    n[c.type] = (n[c.type] || 0) + 1;
     geparkeerd.push(c);
   }
-  for (const t in WAGENS) n[t] = Math.min(260, (n[t] || 0) + 34);
+  for (const t in WAGENS) n[t] = inVakken ? 260 : Math.min(260, (n[t] || 0) + 34);
+  opVak.push(function* (v, P) {
+    yield* netBij(P);
+    if (!P.heeft('auto')) return;
+    const Q = P.punten('auto'),
+      L = [];
+    for (let i = 0; i < Q.length; i += 4) {
+      const c = zet(Q, i, (v.a * 131 + v.b) * 5000 + i / 4);
+      if (uitDeBaan(c)) {
+        cars.add(c);
+        L.push(c);
+      }
+      if (i % 200 === 0) yield;
+    }
+    return () => {
+      for (const c of L) if (c.state === 'park' && !c.driven) cars.del(c); // wie ermee wegreed houdt hem
+    };
+  });
   n.oma = 90;
   n.cross = 60;
   n.race = 40;

@@ -181,11 +181,41 @@ export function basisVak(K, C) {
     }
   return { A, H, nat };
 }
-/** Vakken samenvoegen tot basis.bin. L: [{ C, T, basis }]; tegels: alle tegels; land(x, y): de grove hoogte waar geen vak ligt */
-export function basis(K, L, tegels, land) {
+/** bomen per tegel bij elkaar in het bestand p; geeft de lijst [ix, iy, begin, aantal] */
+const zetBomen = (p, boom) => {
+  const B = [],
+    M = [];
+  for (const [k, l] of [...groep(boom, v => v)].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+    M.push([...k.split('_').map(Number), B.length, l.length]);
+    for (const b of l) B.push(b);
+  }
+  p.bij(
+    'boom',
+    [
+      vlak16(
+        B.flatMap(b => [Math.round(b[0] * 8), Math.round(b[1] * 8), cm(b[2])]),
+        3
+      ),
+      vlak8(
+        B.flatMap(b => [
+          Math.min(255, Math.round(b[3] * 8)),
+          Math.min(255, Math.max(1, Math.round(b[4] * 30))),
+          b[5],
+          ...b[6].map(Math.round),
+        ]),
+        6
+      ),
+    ],
+    B.length
+  );
+  return M;
+};
+/** Vakken samenvoegen tot basis.bin. L: [{ C, T, basis }]; tegels: alle tegels van de plaats, ook wat nog gemaakt moet worden; land(x, y): de grove hoogte waar geen vak ligt.
+ *  s: meters per punt van de kaart (2, in een heel grote stad 4); K.schets(x, y): grondsoort waar nog geen vak ligt */
+export function basis(K, L, tegels, land, s = 2) {
   const { V } = K,
-    w = V.w / 2,
-    h = V.h / 2,
+    w = V.w / s,
+    h = V.h / s,
     A = new Uint8Array(w * h).fill(10),
     n = V.w / 10,
     m = V.h / 10,
@@ -196,15 +226,29 @@ export function basis(K, L, tegels, land) {
     for (const [ix, iy] of T) {
       const x = ix * 250,
         z = -(iy + 1) * 250,
-        zet = (uit, bron, s, W, w, k) => {
-          for (let r = 0; r < k; r++) {
-            const o = ((z - C.z) / s + r) * w + (x - C.x) / s;
-            uit.set(bron.subarray(o, o + k), ((z - V.z) / s + r) * W + (x - V.x) / s);
+        zet = (uit, bron) => {
+          for (let r = 0; r < 25; r++) {
+            const o = (((z - C.z) / 10 + r) * C.w) / 10 + (x - C.x) / 10;
+            uit.set(bron.subarray(o, o + 25), ((z - V.z) / 10 + r) * n + (x - V.x) / 10);
           }
-        };
-      zet(A, b.A, 2, w, C.w / 2, 125);
-      zet(H, b.H, 10, n, C.w / 10, 25);
-      zet(er, b.nat.map(v => v + 1), 10, n, C.w / 10, 25); // prettier-ignore
+        },
+        c0 = (x - V.x) / s,
+        r0 = (z - V.z) / s,
+        o = (((z - C.z) / 2) * C.w) / 2 + (x - C.x) / 2;
+      for (let r = Math.ceil(r0); r < r0 + 250 / s; r++)
+        for (let c = Math.ceil(c0); c < c0 + 250 / s; c++) A[r * w + c] = b.A[o + (((r - r0) * s) / 2) * (C.w / 2) + ((c - c0) * s) / 2]; // prettier-ignore
+      zet(H, b.H);
+      zet(er, b.nat.map(v => v + 1)); // prettier-ignore
+    }
+  const nieuw = new Set(tegels.map(t => t.join('_')));
+  for (const q of L) for (const t of q.T) nieuw.delete(t.join('_'));
+  if (K.schets)
+    for (const k of nieuw) {
+      const [ix, iy] = k.split('_').map(Number),
+        c0 = (ix * 250 - V.x) / s,
+        r0 = (-(iy + 1) * 250 - V.z) / s;
+      for (let r = Math.ceil(r0); r < r0 + 250 / s; r++)
+        for (let c = Math.ceil(c0); c < c0 + 250 / s; c++) A[r * w + c] = K.schets(V.x + (c + 0.5) * s, -V.z - (r + 0.5) * s); // prettier-ignore
     }
   const buitenste = (r, c, h, w) => !r || !c || r === h - 1 || c === w - 1;
   for (let r = 0; r < h; r++)
@@ -225,7 +269,10 @@ export function basis(K, L, tegels, land) {
       (buitenste(r, c, m, n) &&
         !(
           K.zee &&
-          A[(r ? (r === m - 1 ? h - 1 : r * 5 + 2) : 0) * w + (c ? (c === n - 1 ? w - 1 : c * 5 + 2) : 0)] === 17
+          A[
+            (r ? (r === m - 1 ? h - 1 : ((r * 10 + 5) / s) | 0) : 0) * w +
+              (c ? (c === n - 1 ? w - 1 : ((c * 10 + 5) / s) | 0) : 0)
+          ] === 17
         ))
     )
       H[i] = md; // de buitenste strook loopt door tot de horizon: gras, en aan de kust zee
@@ -256,38 +303,70 @@ export function basis(K, L, tegels, land) {
       [V.x + V.w + 100, V.z + V.h + 100],
       [V.x - 100, V.z + V.h + 100],
     ],
-    B = [],
-    M = [];
-  for (const [k, l] of [...groep(K.boom, v => v)].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
-    M.push([...k.split('_').map(Number), B.length, l.length]);
-    for (const b of l) B.push(b);
-  }
+    p = new PakUit({ venster: [V.x, V.z, V.w, V.h], tegel: 250, tegels: L.flatMap(q => q.T), grens: G, speel: G });
   K.kaart = A;
-  return new PakUit({ venster: [V.x, V.z, V.w, V.h], tegel: 250, tegels, grens: G, speel: G, bomen: M })
-    .bij('kaart', A, w)
+  p.bij('kaart', A, w)
     .bij('hoogte', vlak16(Int16Array.from(H, v => Math.round(v * 100))), n)
-    .bij('rand', vlak16(R), V.w / 25)
-    .bij(
-      'boom',
-      [
-        vlak16(
-          B.flatMap(b => [Math.round(b[0] * 8), Math.round(b[1] * 8), cm(b[2])]),
-          3
-        ),
-        vlak8(
-          B.flatMap(b => [
-            Math.min(255, Math.round(b[3] * 8)),
-            Math.min(255, Math.max(1, Math.round(b[4] * 30))),
-            b[5],
-            ...b[6].map(Math.round),
-          ]),
-          6
-        ),
-      ],
-      B.length
-    )
-    .bytes();
+    .bij('rand', vlak16(R), V.w / 25);
+  p.h.bomen = zetBomen(p, K.boom);
+  return p.bytes();
 }
+/** Alles van één vak dat pas later aan de stad wordt toegevoegd: wat van de eerste vakken over basis, water, parked, net en hemel verdeeld is, staat hier in één bestand (wereld/vakken.js).
+ *  o: { C, T, basis, hemel, water, ver, punten: [nummer, x, y, dx, dy, k, brug, ...] van het wegennet, puien } ; stap: meters per punt licht */
+export function vakBestand(K, o, stap) {
+  const { C, T } = o,
+    p = new PakUit({
+      tegels: T,
+      lap: [C.x, C.z, C.w, C.h],
+      ver: o.ver,
+      water: o.water.map(w => [...w.t, w.nv, w.ni]),
+      lichtStap: stap,
+      ...(o.puien?.length ? { puien: o.puien } : {}),
+    });
+  p.bij('kaart', o.basis.A).bij('hoogte', vlak16(Int16Array.from(o.basis.H, v => cm(v))));
+  if (o.water.length)
+    p.bij(
+      'water',
+      o.water.flatMap(w => w.b)
+    );
+  if (K.boom.length) p.h.bomen = zetBomen(p, K.boom);
+  const n = stap / 2,
+    w = C.w / 2,
+    lw = Math.floor(w / n),
+    lh = Math.floor(C.h / stap),
+    A = new Uint8Array(lw * lh * 5);
+  for (let r = 0; r < lh; r++)
+    for (let c = 0; c < lw; c++) {
+      const i = r * n * w + c * n;
+      A.set([o.hemel.I[i * 3], o.hemel.I[i * 3 + 1], o.hemel.I[i * 3 + 2], b8(o.hemel.O[i * 2 + 1], 0.1), b8(o.hemel.O[i * 2], 0.3)], (r * lw + c) * 5); // prettier-ignore
+    }
+  p.bij('licht', A);
+  p.h.bordnamen = zetDingen(p, K.ding)[0];
+  if (K.auto.length) p.bij('auto', autos(K.auto), K.auto.length);
+  const N = o.punten;
+  if (N?.length) {
+    const L = [];
+    for (let i = 0; i < N.length; i += 7) {
+      const q = K.punt(N[i + 1], N[i + 2], N[i + 3], N[i + 4], N[i + 5], N[i + 6]);
+      if (q) L.push([N[i], ...q]);
+    }
+    if (L.length)
+      p.bij(
+        'net',
+        [
+          vlak16(
+            L.flatMap(q => [q[0] & 65535, q[0] >>> 16]),
+            2
+          ),
+          vlak16(L.map(q => cm(q[1]))),
+          vlak8(L.map(q => Math.round(q[2] * 50))),
+        ],
+        L.length
+      );
+  }
+  return p.bytes();
+}
+const b8 = (v, s) => Math.max(0, Math.min(255, Math.round((v + 4) / s)));
 /** alle watervlakken samen als één bestand; L: [{ t: tegel, nv, ni, b: ingepakte stukken }] */
 export function water(L) {
   const p = new PakUit({ b: L.map(w => [...w.t, w.nv, w.ni]) });
@@ -314,39 +393,53 @@ export function verte(K) {
   }
   return uit;
 }
-/** schrijft de plek en richting van geparkeerde auto's als bestand */
-export const geparkeerdBestand = K => {
-  const a = buurt(K.auto);
-  return new PakUit()
-    .bij(
-      'auto',
-      [
-        vlak24(
-          a.flatMap(v => [Math.round(v[0] * 100), Math.round(v[1] * 100)]),
-          2
-        ),
-        vlak16(
-          a.flatMap(v => [cm(v[2]), hoekje(v[3])]),
-          2
-        ),
-      ],
-      a.length
-    )
-    .bytes();
+/** plek, hoogte en richting van losse dingen */
+const autos = L => {
+  const a = buurt(L);
+  return [
+    vlak24(
+      a.flatMap(v => [Math.round(v[0] * 100), Math.round(v[1] * 100)]),
+      2
+    ),
+    vlak16(
+      a.flatMap(v => [cm(v[2]), hoekje(v[3])]),
+      2
+    ),
+  ];
 };
+/** schrijft de plek en richting van geparkeerde auto's als bestand */
+export const geparkeerdBestand = K => new PakUit().bij('auto', autos(K.auto), K.auto.length).bytes();
+/** straatmeubilair per soort in het bestand p; geeft [namen op de straatnaamborden, soorten] */
+function zetDingen(p, ding) {
+  const nm = [...new Set((ding.naam || []).map(v => v[4]))].sort(),
+    srt = Object.keys(ding).filter(k => ding[k].length);
+  for (const s of srt) {
+    const b = autos(ding[s]); // sorteert de lijst zelf, dus daarna pas de namen
+    if (s === 'naam') b.push(vlak16(ding[s].map(v => nm.indexOf(v[4]))));
+    p.bij('i_' + s, b, ding[s].length);
+  }
+  return [nm, srt];
+}
 /** net.bin en world.json */
 export function net(K, L, ver) {
   const E = K.edges,
-    p = new PakUit(),
+    groot = K.nodes > 65535 || K.names.length > 65535,
+    p = new PakUit(groot ? { groot: 1 } : {}),
     P = E.flatMap(e => e.p),
-    n = P.length / 3;
+    n = P.length / 3,
+    W = E.flatMap(e => [e.a, e.b, e.n, e.p.length / 3]);
   p.bij(
     'weg',
     [
-      vlak16(
-        E.flatMap(e => [e.a, e.b, e.n, e.p.length / 3]),
-        4
-      ),
+      vlak16(W, 4),
+      ...(groot
+        ? [
+            vlak16(
+              W.map(v => v >>> 16),
+              4
+            ),
+          ]
+        : []),
       vlak8(
         E.flatMap(e => [e.k, e.o]),
         2
@@ -361,23 +454,7 @@ export function net(K, L, ver) {
     z.push(cm(P[i * 3 + 2]));
   }
   p.bij('punt', [vlak24(xy, 2), vlak16(z), vlak8(E.flatMap(e => e.r.map(v => Math.round(v * 50))))], n);
-  const nm = [...new Set((K.ding.naam || []).map(v => v[4]))].sort(),
-    srt = Object.keys(K.ding).filter(k => K.ding[k].length);
-  for (const s of srt) {
-    const a = buurt(K.ding[s]),
-      b = [
-        vlak24(
-          a.flatMap(v => [Math.round(v[0] * 100), Math.round(v[1] * 100)]),
-          2
-        ),
-        vlak16(
-          a.flatMap(v => [cm(v[2]), hoekje(v[3])]),
-          2
-        ),
-      ];
-    if (s === 'naam') b.push(vlak16(a.map(v => nm.indexOf(v[4]))));
-    p.bij('i_' + s, b, a.length);
-  }
+  const [nm, srt] = zetDingen(p, K.ding);
   return [
     p.bytes(),
     {
@@ -502,37 +579,34 @@ export function hemelVak(K, C) {
     }
   return { I, O };
 }
-/** hemel.webp en hoog.webp (de inhoud is een gewone BMP, de browser kijkt naar de inhoud) uit de vakken L: [{ C, T, hemel }] */
-export function hemel(K, L, land) {
+/** hemel.webp en hoog.webp (de inhoud is een gewone BMP, de browser kijkt naar de inhoud) uit de vakken L: [{ C, T, hemel }] ; s: meters per punt, een veelvoud van 2 */
+export function hemel(K, L, land, s = 2) {
   const { V } = K,
-    w = V.w / 2,
-    h = V.h / 2,
+    w = Math.ceil(V.w / s),
+    h = Math.ceil(V.h / s),
     n = w * h,
     md = K.randhoogte,
-    b8 = (v, s) => Math.max(0, Math.min(255, Math.round((v + 4) / s))),
     I = new Uint8Array(n * 3).fill(255),
     O = new Uint8Array(n * 3);
   if (L.reduce((s, q) => s + q.T.length, 0) * 62500 < V.w * V.h)
     for (let r = 0; r < h; r++)
       for (let c = 0; c < w; c++) {
-        const z = land?.(V.x + c * 2 + 1, -V.z - r * 2 - 1) ?? md,
+        const z = land?.(V.x + (c + 0.5) * s, -V.z - (r + 0.5) * s) ?? md,
           i = (r * w + c) * 3;
         O[i] = b8(z, 0.3);
         O[i + 1] = O[i + 2] = b8(z, 0.1);
       }
   for (const { C, T, hemel: q } of L)
     for (const [ix, iy] of T) {
-      const c0 = (ix * 250 - V.x) / 2,
-        r0 = (-(iy + 1) * 250 - V.z) / 2,
-        dc = (V.x - C.x) / 2,
-        dr = (V.z - C.z) / 2;
-      for (let r = r0; r < r0 + 125; r++)
-        for (let c = c0; c < c0 + 125; c++) {
-          const o = (r + dr) * (C.w / 2) + c + dc,
+      const c0 = (ix * 250 - V.x) / s,
+        r0 = (-(iy + 1) * 250 - V.z) / s;
+      for (let r = Math.ceil(r0); r < r0 + 250 / s; r++)
+        for (let c = Math.ceil(c0); c < c0 + 250 / s; c++) {
+          const o = Math.floor((V.z + r * s - C.z) / 2) * (C.w / 2) + Math.floor((V.x + c * s - C.x) / 2),
             i = (r * w + c) * 3,
-            f = Math.min(1, Math.min(r, c, h - 1 - r, w - 1 - c) / 24),
-            s = f * f * (3 - 2 * f);
-          for (let k = 0; k < 3; k++) I[i + k] = Math.round(255 - (255 - q.I[o * 3 + k]) * s);
+            f = Math.min(1, (Math.min(r, c, h - 1 - r, w - 1 - c) * s) / 48),
+            g = f * f * (3 - 2 * f);
+          for (let k = 0; k < 3; k++) I[i + k] = Math.round(255 - (255 - q.I[o * 3 + k]) * g);
           O[i] = b8(q.O[o * 2], 0.3);
           O[i + 1] = O[i + 2] = b8(q.O[o * 2 + 1], 0.1);
         }
@@ -546,21 +620,7 @@ export function hemel(K, L, land) {
     }
   return [bmp(I, w, h), bmp(O, w, h)];
 }
-/** geen luchtfoto: de rechthoek C van boven geschilderd, 1 m per punt */
-export function verfVak(K, C) {
-  const d = new Uint8ClampedArray(C.w * C.h * 4);
-  for (let r = 0; r < C.h; r++)
-    for (let c = 0; c < C.w; c++) {
-      const x = C.x + c + 0.5,
-        y = -C.z - r - 0.5,
-        p = K.wie(x, y),
-        k = K.opTop(x, y) || K.op(x, y),
-        q = p ? K.P[p - 1].dakkl || [120, 96, 88] : KLEUR[k] || [120, 120, 118];
-      d.set([...q, 255], (r * C.w + c) * 4);
-    }
-  return d;
-}
-/** hetzelfde voor de hele stad uit de grove kaart (na `basis`): 2 m per punt, als de luchtfoto van een Nederlandse plaats niet kwam */
+/** geen luchtfoto: de hele stad van boven geschilderd uit de grove kaart (na `basis`) */
 export function verfKaart(K) {
   const d = new Uint8ClampedArray(K.kaart.length * 4);
   for (let i = 0; i < K.kaart.length; i++) d.set([...(K.kaart[i] === 18 ? [120, 96, 88] : KLEUR[K.kaart[i]] || [120, 120, 118]), 255], i * 4); // prettier-ignore

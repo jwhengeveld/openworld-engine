@@ -6,7 +6,7 @@ import { inKelder, inGarage } from './ondergrond.js';
 const grid = new Map(),
   van = new Map(),
   GC = 8,
-  gk = (i, j) => (i + 500) * 1000 + j + 500;
+  gk = (i, j) => (i + 5000) * 10000 + j + 5000;
 /** zet een muurstuk s in het botsraster onder eigenaar wie */
 export function addSeg(s, wie = 0) {
   let L = van.get(wie);
@@ -133,7 +133,7 @@ export class Hash {
     this.m = new Map();
   }
   k(x, z) {
-    return (Math.floor(x / this.c) + 500) * 1000 + Math.floor(z / this.c) + 500;
+    return (Math.floor(x / this.c) + 5000) * 10000 + Math.floor(z / this.c) + 5000;
   }
   add(o) {
     const k = this.k(o.x, o.z);
@@ -160,7 +160,7 @@ export class Hash {
     const c = this.c;
     for (let i = Math.floor((x - r) / c); i <= Math.floor((x + r) / c); i++)
       for (let j = Math.floor((z - r) / c); j <= Math.floor((z + r) / c); j++) {
-        const l = this.m.get((i + 500) * 1000 + j + 500);
+        const l = this.m.get((i + 5000) * 10000 + j + 5000);
         if (l) for (let q = l.length - 1; q >= 0; q--) f(l[q]);
       }
   }

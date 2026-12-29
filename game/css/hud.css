@@ -198,3 +198,4 @@ body:is(.uitslag-open,:has(#race-uit:not([hidden]))) #draai{display:none}}
 @media(min-width:900px){body.uitslag-open #toast{left:calc(50% + 300px);max-width:calc(100vw - 660px)}}
 /* telefoon en smal venster: geen toetsenhulp, ook niet na een toetsaanslag; hij zou de tijd en het geld bedekken */
 @media(max-width:900px),(max-height:520px){body #hud>#help#help{display:none!important}}
+#vakwacht{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:60;max-width:calc(100vw - 32px);padding:10px 16px;border-radius:6px;background:#fff;color:#0b1f44;border:1.5px solid #0b1f44;font:600 17px/1.35 Overpass,Arial,sans-serif;text-align:center}#vakwacht[hidden]{display:none}

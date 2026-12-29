@@ -6,7 +6,7 @@ import { poles as paalHash } from '../props.js';
 import { ONDER, maat, kanBord, Q, draw } from './tekenen.js';
 
 /** zonder bordenbestand: op elke bordpaal van de kaart een bord dat bij de plek past */
-export function kiesBorden() {
+export function kiesBorden(B_ = plekken('bord'), zaad = 0) {
   // knooppunten per wegkant
   const ends = (e, k, tt) => {
     let a = 0,
@@ -22,15 +22,13 @@ export function kiesBorden() {
     return [a, b];
   };
   const L = [],
-    B_ = plekken('bord'),
     rij = [];
   for (let i = 0; i < B_.length; i += 5) rij.push(B_.subarray(i, i + 5));
   rij.forEach((q, i) => {
     const x = q[0],
       z = q[2],
       y = q[1],
-      h = hash2(i, 4),
-      h2 = hash2(i, 9);
+      h = hash2(zaad + i, 4);
     const r = nearest(x, z, k => k <= 6, 22),
       f = nearest(x, z, k => k === 7, 6);
     let a = q[3],
@@ -190,8 +188,8 @@ export function echteBorden(D) {
   });
   return L;
 }
-/** borden en palen neerzetten; L = [{ x, y, z, a, platen: [{ a, k, s, dy }] }], KIND = alle soorten op het vel */
-export function zetBorden(L, KIND, mat, net_, paal) {
+/** het vel met alle borden (KIND) tekenen; geeft een functie die borden en palen neerzet: L = [{ x, y, z, a, platen: [{ a, k, s, dy }] }], en die geeft weer een functie om ze weg te halen */
+export function maakBorden(KIND, mat, net_, paal) {
   const COL = Math.max(6, Math.ceil(Math.sqrt(KIND.length))),
     rows = Math.ceil(KIND.length / COL),
     c = document.createElement('canvas'),
@@ -211,11 +209,16 @@ export function zetBorden(L, KIND, mat, net_, paal) {
   t.flipY = false;
   t.anisotropy = 8;
   const nr = new Map(KIND.map((k, i) => [k, i])),
-    vak = new Map(),
+    mr = mat(t, 'rvv'),
+    rvvSc = paal(0.026, 2.7, { R: 150, cap: 220 }, []);
+  return L => zetBorden(L, { COL, rows, nr, mr, rvvSc, KIND, net_ });
+}
+function zetBorden(L, { COL, rows, nr, mr, rvvSc, KIND, net_ }) {
+  const vak = new Map(),
     poles = [],
     info = [];
   const quad = (x, y, z, a, s, k) => {
-    const q_ = Math.floor(x / 500) * 100 + Math.floor(z / 500);
+    const q_ = Math.floor(x / 500) * 1000 + Math.floor(z / 500);
     let V = vak.get(q_);
     if (!V) vak.set(q_, (V = { p: [], n: [], u: [], ix: [] }));
     const { p, n, u, ix } = V;
@@ -263,14 +266,14 @@ export function zetBorden(L, KIND, mat, net_, paal) {
     poles.push(item);
     info.push({ x: r.x, y: r.y, z: r.z, a: r.a, item, vk, ix0, ixN, platen });
   }
-  const mr = mat(t, 'rvv'),
-    vakMesh = new Map();
+  const vakMesh = new Map(),
+    staan = [];
   for (const [k, V] of vak.entries()) vakMesh.set(k, net_(V, mr, true));
-  const rvvSc = paal(0.026, 2.7, { R: 150, cap: 220 }, poles);
+  for (const q of poles) rvvSc.add(q);
   for (const r of info) {
     const m = vakMesh.get(r.vk);
     if (!m) continue;
-    paalHash.add({
+    const o = {
       x: r.x,
       z: r.z,
       y: r.y,
@@ -290,6 +293,16 @@ export function zetBorden(L, KIND, mat, net_, paal) {
         atlasCol: COL,
         kinds: KIND,
       },
-    });
+    };
+    paalHash.add(o);
+    staan.push(o);
   }
+  return () => {
+    for (const q of poles) rvvSc.weg(q);
+    for (const o of staan) paalHash.del(o);
+    for (const m of vakMesh.values()) {
+      m.parent?.remove(m);
+      m.geometry.dispose();
+    }
+  };
 }

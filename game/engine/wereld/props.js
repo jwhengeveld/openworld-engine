@@ -1,9 +1,10 @@
 // Straatmeubilair op de echte plekken uit de BGT; hekken, hagen, naamborden en de lantaarn-lichtkaart.
 import { STAD, wijkvak } from '../kern/stad.js';
 import * as T from 'three';
-import { G, U, patch, Hash, hash2, cls, ground, plekken, elk, bordNr, addSeg, Veel } from '../kern/core.js';
+import { G, U, patch, Hash, hash2, cls, ground, elk, elkOok, plekkenBij, bordNr, addSeg, Veel } from '../kern/core.js';
 import { GB, Scatter, propMat, bikeGeo } from '../bouw/geo.js';
 import { opTegel, afTegel, opGat } from './world.js';
+import { opVak } from './vakken.js';
 export const poles = new Hash(10);
 /** de speelrekken: wat er staat, zodat een spel er een kan overnemen */
 export const speel = { sc: null };
@@ -19,8 +20,23 @@ export async function buildProps(scene, W) {
       for (const o of L) poles.add(o);
     };
   }); // wie een paal niet ziet, botst er ook niet tegen
-  const put = (n, g, o) => new Scatter(scene, g, plekken(n), o),
-    pole = (n, r) => elk(n, (x, y, z) => poles.add({ x, z, y, r }));
+  const paal = o => {
+      poles.add(o);
+      return () => poles.del(o);
+    },
+    ding = (sc, q) => {
+      sc.add(q);
+      return () => sc.weg(q);
+    },
+    put = (n, g, o) => {
+      const sc = new Scatter(scene, g, [], o);
+      elkOok(n, (x, y, z, h) => ding(sc, [x, y, z, h, 1]));
+    },
+    pole = (n, r) => elkOok(n, (x, y, z) => paal({ x, z, y, r }));
+  opVak.push((v, P) => {
+    G.lampVuil = 1;
+    return plekkenBij(P, (v.a * 131 + v.b) * 5000);
+  });
   // lantaarns op de echte BGT-plekken, per buurt en wegtype: Nieuwegeins bordeauxrood, woonerf-paddenstoel, antraciet en historische sierlantaarn (Vreeswijk/Jutphaas)
   const mast = (kleur, h = 5.9, u = 0.75) => {
     const g = new GB().col(kleur).mat(0.46, 0.35);
@@ -54,51 +70,40 @@ export async function buildProps(scene, W) {
       .cyl(0.015, 0.03, 0.12, 6);
     return g.build();
   };
-  const Lrood = [],
-    Lerf = [],
-    Lgrijs = [],
-    Lsier = [];
-  const addBreek = (sc, lijst, soort, r, metLicht = false) => {
-    for (const q of lijst) {
-      const o = {
-        x: q[0],
-        z: q[2],
-        y: q[1],
-        r,
-        breek: { soort, sc, item: q, h: q[3] || 0, kleur: q[5] || null, licht: null },
-      };
-      if (metLicht) lampPoles.set(q, o);
-      poles.add(o);
-    }
+  /** een ding dat om kan: het staat op zijn plek en in de lijst van palen */
+  const breek = (sc, soort, q, r) => {
+    const o = {
+      x: q[0],
+      z: q[2],
+      y: q[1],
+      r,
+      breek: { soort, sc, item: q, h: q[3] || 0, kleur: q[5] || null, licht: null },
+    };
+    sc.add(q);
+    poles.add(o);
+    return o;
   };
-  const lampPoles = new Map();
-  elk('lamp', (x, y, z, h, i) => {
-    const p = [x, y, z, h, 1],
-      c = cls(x, z);
+  const wegBreek = o => () => {
+    o.breek.sc.weg(o.breek.item);
+    poles.del(o);
+    if (o.breek.licht) dooft(o.breek.licht);
+  };
+  const Lrood = new Scatter(scene, mast([0.185, 0.026, 0.032], 6.0, 0.78), [], { R: 260, cap: 520 }),
+    Lgrijs = new Scatter(scene, mast([0.048, 0.052, 0.058], 5.8, 0.66), [], { R: 240, cap: 260 }),
+    Lerf = new Scatter(scene, erfMast(), [], { R: 180, cap: 200 }),
+    Lsier = new Scatter(scene, sierMast(), [], { R: 170, cap: 110 });
+  elkOok('lamp', (x, y, z, h, i) => {
+    const c = cls(x, z);
     // welke mast er staat hangt van de wijk af: stad.json, lampen
     const w = c === 1 ? '' : wijkvak(STAD.lampen, x, z);
-    if (w === 'sier') Lsier.push(p);
-    else if (w === 'erf' && (c === 2 || c === 5 || c === 7 || c === 14) && hash2(i, 13) < 0.58) Lerf.push(p);
-    else if (!STAD.lampen || (w === 'grijs' && hash2(i, 17) < 0.85) || (c !== 1 && hash2(i, 23) < 0.24))
-      Lgrijs.push(p); // het bordeauxrood is van Nieuwegein: een stad zonder eigen indeling krijgt antracietgrijs
-    else Lrood.push(p);
+    let sc = Lrood;
+    if (w === 'sier') sc = Lsier;
+    else if (w === 'erf' && (c === 2 || c === 5 || c === 7 || c === 14) && hash2(i, 13) < 0.58) sc = Lerf;
+    else if (!STAD.lampen || (w === 'grijs' && hash2(i, 17) < 0.85) || (c !== 1 && hash2(i, 23) < 0.24)) sc = Lgrijs; // het bordeauxrood is van Nieuwegein: een stad zonder eigen indeling krijgt antracietgrijs
+    const o = breek(sc, 'lamp', [x, y, z, h, 1], 0.1);
+    o.breek.licht = glans(x + Math.cos(h) * 0.9, z - Math.sin(h) * 0.9, 0);
+    return wegBreek(o);
   });
-  addBreek(
-    new Scatter(scene, mast([0.185, 0.026, 0.032], 6.0, 0.78), Lrood, { R: 260, cap: 520 }),
-    Lrood,
-    'lamp',
-    0.1,
-    true
-  );
-  addBreek(
-    new Scatter(scene, mast([0.048, 0.052, 0.058], 5.8, 0.66), Lgrijs, { R: 240, cap: 260 }),
-    Lgrijs,
-    'lamp',
-    0.1,
-    true
-  );
-  addBreek(new Scatter(scene, erfMast(), Lerf, { R: 180, cap: 200 }), Lerf, 'lamp', 0.1, true);
-  addBreek(new Scatter(scene, sierMast(), Lsier, { R: 170, cap: 110 }), Lsier, 'lamp', 0.1, true);
   let b = new GB().col([0.1, 0.1, 0.11]).mat(0.6, 0.2);
   b.at(0, 0.45, 0).cyl(0.055, 0.06, 0.9, 10);
   b.col([0.75, 0.74, 0.7]).mat(0.5);
@@ -106,9 +111,8 @@ export async function buildProps(scene, W) {
   b.col([0.45, 0.03, 0.02]);
   b.at(0, 0.84, 0).cyl(0.061, 0.061, 0.06, 10);
   {
-    const L = [];
-    elk('paaltje', (x, y, z, h) => L.push([x, y, z, h, 1]));
-    addBreek(new Scatter(scene, b.build(), L, { R: 110, cap: 350, shadow: false }), L, 'paaltje', 0.08);
+    const sc = new Scatter(scene, b.build(), [], { R: 110, cap: 350, shadow: false });
+    elkOok('paaltje', (x, y, z, h) => wegBreek(breek(sc, 'paaltje', [x, y, z, h, 1], 0.08)));
   }
   b = new GB().col([0.62, 0.63, 0.64]).mat(0.4, 0.5);
   b.at(0, 4, 0).cyl(0.03, 0.055, 8, 8);
@@ -140,9 +144,8 @@ export async function buildProps(scene, W) {
   b.col([0.02, 0.02, 0.02]);
   b.at(0.12, 1.08, 0, 0, 0, Math.PI / 2).cyl(0.028, 0.028, 0.012, 12);
   {
-    const L = [];
-    elk('verkeerslicht', (x, y, z, h) => L.push([x, y, z, h, 1]));
-    addBreek(new Scatter(scene, b.build(), L, { R: 200, cap: 90 }), L, 'verkeerslicht', 0.1);
+    const sc = new Scatter(scene, b.build(), [], { R: 200, cap: 90 });
+    elkOok('verkeerslicht', (x, y, z, h) => wegBreek(breek(sc, 'verkeerslicht', [x, y, z, h, 1], 0.1)));
   }
   // bank
   b = new GB().col([0.16, 0.1, 0.06]).mat(0.75);
@@ -155,8 +158,9 @@ export async function buildProps(scene, W) {
     b.at(-0.24, 0.42, z, 0, 0, 0.2).box(0.045, 0.9, 0.05);
   }
   put('bank', b.build(), { R: 130, cap: 110 });
-  elk('bank', (x, y, z, h) => {
-    for (const s of [-0.55, 0.55]) poles.add({ x: x - Math.sin(h) * s, z: z - Math.cos(h) * s, y, r: 0.42 });
+  elkOok('bank', (x, y, z, h) => {
+    const L = [-0.55, 0.55].map(s => paal({ x: x - Math.sin(h) * s, z: z - Math.cos(h) * s, y, r: 0.42 }));
+    return () => L.forEach(f => f());
   });
   // abri
   b = new GB().col([0.12, 0.13, 0.14]).mat(0.35, 0.6);
@@ -177,22 +181,23 @@ export async function buildProps(scene, W) {
   b.col([0.22, 0.16, 0.1]).mat(0.7);
   b.at(-0.45, 0.48, -0.2).box(0.35, 0.05, 2.4);
   put('abri', b.build(), { R: 220, cap: 40 });
-  elk('abri', (x, y, z, h) => {
+  elkOok('abri', (x, y, z, h) => {
     const bx = x - Math.cos(h) * 0.35,
       bz = z + Math.sin(h) * 0.35;
-    for (const s of [-1.35, 0, 1.35]) poles.add({ x: bx - Math.sin(h) * s, z: bz - Math.cos(h) * s, y, r: 0.45 });
+    const L = [-1.35, 0, 1.35].map(s => paal({ x: bx - Math.sin(h) * s, z: bz - Math.cos(h) * s, y, r: 0.45 }));
+    return () => L.forEach(f => f());
   });
   b = new GB().col([1, 1, 1]).mat(0.5, 0.2);
   b.at(0, 0.5, 0).cyl(0.21, 0.19, 0.86, 14);
   b.col([0.04, 0.04, 0.045]).mat(0.5, 0.3);
   b.at(0, 0.97, 0).cyl(0.13, 0.22, 0.11, 14);
   {
-    const L = [];
-    elk('prullenbak', (x, y, z, h, i) => {
-      const wc = wijkvak(STAD.bakken, x, z);
-      L.push([x, y, z, h, 1, wc || hash2(i, 31) < 0.35 ? [0.24, 0.016, 0.065] : [0.09, 0.13, 0.1]]);
+    const sc = new Scatter(scene, b.build(), [], { R: 115, cap: 70, kleur: true, shadow: false });
+    elkOok('prullenbak', (x, y, z, h, i) => {
+      const wc = wijkvak(STAD.bakken, x, z),
+        kl = wc || hash2(i, 31) < 0.35 ? [0.24, 0.016, 0.065] : [0.09, 0.13, 0.1];
+      return wegBreek(breek(sc, 'prullenbak', [x, y, z, h, 1, kl], 0.22));
     });
-    addBreek(new Scatter(scene, b.build(), L, { R: 115, cap: 70, kleur: true, shadow: false }), L, 'prullenbak', 0.22);
   }
   b = new GB().col([0.62, 0.24, 0.02]).mat(0.4);
   b.at(0, 0.8, 0).box(0.5, 1.05, 0.9);
@@ -240,14 +245,16 @@ export async function buildProps(scene, W) {
   b.at(-0.6, 0.53, 0).box(0.45, 0.04, 0.2);
   b.at(0.6, 0.53, 0).box(0.45, 0.04, 0.2);
   {
-    const L = [];
-    elk('speel', (x, y, z, h, i) => {
-      if (i % 3 === 0) {
-        L.push([x, y, z, h, 1]);
-        poles.add({ x, z, y, r: 1.1 });
-      }
+    speel.sc = new Scatter(scene, b.build(), [], { R: 160, cap: 60 });
+    elkOok('speel', (x, y, z, h, i) => {
+      if (i % 3) return;
+      const a = ding(speel.sc, [x, y, z, h, 1]),
+        w = paal({ x, z, y, r: 1.1 });
+      return () => {
+        a();
+        w();
+      };
     });
-    speel.sc = new Scatter(scene, b.build(), L, { R: 160, cap: 60 });
   }
   b = new GB().col([0.18, 0.3, 0.28]).mat(0.35, 0.8);
   b.at(0, 0.4, 0).box(0.9, 0.8, 0.9);
@@ -261,29 +268,16 @@ export async function buildProps(scene, W) {
     .bar(-0.35, 0.75, 0, 0.35, 0.75, 0, 0.024, 8);
   put('fietsenrek', b.build(), { R: 110, cap: 260 });
   pole('fietsenrek', 0.48);
-  const bk = [],
-    BC = [
-      [0.03, 0.03, 0.035],
-      [0.03, 0.03, 0.035],
-      [0.05, 0.06, 0.08],
-      [0.3, 0.31, 0.32],
-      [0.03, 0.08, 0.2],
-      [0.28, 0.03, 0.03],
-      [0.04, 0.14, 0.1],
-      [0.55, 0.56, 0.56],
-    ];
-  elk('fietsenrek', (x, y, z, h, i) => {
-    for (const s of [-1, 1])
-      if (hash2(i, s + 9) < 0.52)
-        bk.push([
-          x - Math.sin(h) * 0.16 * s,
-          y,
-          z - Math.cos(h) * 0.16 * s,
-          h + (hash2(i, s) < 0.5 ? Math.PI : 0) + (hash2(i, s + 3) - 0.5) * 0.1,
-          1,
-          BC[(hash2(i, s + 20) * BC.length) | 0],
-        ]);
-  });
+  const BC = [
+    [0.03, 0.03, 0.035],
+    [0.03, 0.03, 0.035],
+    [0.05, 0.06, 0.08],
+    [0.3, 0.31, 0.32],
+    [0.03, 0.08, 0.2],
+    [0.28, 0.03, 0.03],
+    [0.04, 0.14, 0.1],
+    [0.55, 0.56, 0.56],
+  ];
   const bmat = patch(new T.MeshStandardMaterial({ vertexColors: true }), {
     key: 'bikep',
     vHead: 'attribute vec3 aRM; varying vec3 vRM;',
@@ -292,11 +286,27 @@ export async function buildProps(scene, W) {
     fRough: 'roughnessFactor=vRM.x;',
     fEmis: 'metalnessFactor=vRM.y; totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,.7);',
   });
-  G.bikeScatter = new Scatter(scene, bikeGeo(false), bk, { R: 80, cap: 240, mat: bmat, kleur: true });
+  const fietsen = (G.bikeScatter = new Scatter(scene, bikeGeo(false), [], { R: 80, cap: 240, mat: bmat, kleur: true }));
+  elkOok('fietsenrek', (x, y, z, h, i) => {
+    const L = [];
+    for (const s of [-1, 1])
+      if (hash2(i, s + 9) < 0.52)
+        L.push(
+          ding(fietsen, [
+            x - Math.sin(h) * 0.16 * s,
+            y,
+            z - Math.cos(h) * 0.16 * s,
+            h + (hash2(i, s) < 0.5 ? Math.PI : 0) + (hash2(i, s + 3) - 0.5) * 0.1,
+            1,
+            BC[(hash2(i, s + 20) * BC.length) | 0],
+          ])
+        );
+    return () => L.forEach(f => f());
+  });
   hekken(scene);
   naamborden(scene, W.bordnamen);
   spoor(scene, W.rails);
-  lampen(lampPoles);
+  lampen();
 }
 /** lichtkaart: een venster van 640 m rond de speler met de gloed van lantaarns en winkels, 1 m per beeldpunt */
 const LN = 640;
@@ -318,7 +328,20 @@ const vlekje = (r, st) => {
   g.fillRect(0, 0, 2 * r, 2 * r);
   return c;
 };
-function lampen(lampPoles) {
+/** een lichtvlek op de lichtkaart, k = sterkte van een etalage (0 = lantaarn) */
+function glans(x, z, k) {
+  const e = [x, z, k, 0],
+    c = Math.floor(x / LC) * 1000 + Math.floor(z / LC),
+    l = lcel.get(c);
+  l ? l.push(e) : lcel.set(c, [e]);
+  return e;
+}
+function dooft(e) {
+  const l = lcel.get(Math.floor(e[0] / LC) * 1000 + Math.floor(e[1] / LC)),
+    i = l ? l.indexOf(e) : -1;
+  if (i >= 0) l.splice(i, 1);
+}
+function lampen() {
   lc = document.createElement('canvas');
   lc.width = lc.height = LN;
   lg = lc.getContext('2d');
@@ -331,21 +354,7 @@ function lampen(lampPoles) {
     [0.4, 0.4],
     [1, 0],
   ]);
-  const add = (x, z, k) => {
-    const e = [x, z, k, 0],
-      c = Math.floor(x / LC) * 1000 + Math.floor(z / LC),
-      l = lcel.get(c);
-    l ? l.push(e) : lcel.set(c, [e]);
-    return e;
-  };
-  const lampByPos = new Map();
-  for (const p of lampPoles.values()) lampByPos.set(`${Math.round(p.x * 10)},${Math.round(p.z * 10)}`, p);
-  elk('lamp', (x, y, z, h) => {
-    const e = add(x + Math.cos(h) * 0.9, z - Math.sin(h) * 0.9, 0),
-      p = lampByPos.get(`${Math.round(x * 10)},${Math.round(z * 10)}`);
-    if (p) p.breek.licht = e;
-  });
-  for (const [x, y, k] of G.glow || []) add(x, -y, k);
+  for (const [x, y, k] of G.glow || []) glans(x, -y, k);
   lt = new T.CanvasTexture(lc);
   lt.flipY = false;
   lt.colorSpace = T.NoColorSpace;
@@ -522,8 +531,36 @@ function naamborden(scene, namen) {
   const naamGeo = b.build();
   bpaal = new Veel(naamGeo, propMat(), 200);
   scene.add(bpaal);
-  for (const q of bord)
-    poles.add({ x: q[0], z: q[2], y: q[1], r: 0.08, breek: { soort: 'naam', item: q, h: q[3], paalGeo: naamGeo } });
+  const paal = q => ({
+    x: q[0],
+    z: q[2],
+    y: q[1],
+    r: 0.08,
+    breek: { soort: 'naam', item: q, h: q[3], paalGeo: naamGeo },
+  });
+  for (const q of bord) poles.add(paal(q));
+  const op = new Map(namen.map((n, i) => [n, i]));
+  opVak.push((v, P) => {
+    if (!P.heeft('i_naam')) return;
+    const Q = P.punten('i_naam'),
+      N = bordNr(P),
+      L = [];
+    for (let i = 0; i < N.length; i++) {
+      const n = P.h.bordnamen[N[i]];
+      if (!op.has(n)) op.set(n, bnam.push(n) - 1);
+      L.push(paal([Q[i * 4], Q[i * 4 + 2], Q[i * 4 + 1], Q[i * 4 + 3], op.get(n)]));
+    }
+    for (const o of L) {
+      poles.add(o);
+      bord.push(o.breek.item);
+    }
+    G.bordVuil = 1;
+    return () => {
+      const W = new Set(L.map(o => o.breek.item));
+      bord = bord.filter(q => !W.has(q));
+      for (const o of L) poles.del(o);
+    };
+  });
 }
 function bordVenster(x, z) {
   if (!G.bordVuil && Math.hypot(x - bx, z - bz) < 25) return;

@@ -7,7 +7,7 @@ Er zijn drie manieren om aan een stad te komen.
 | Wanneer | de stad bestaat nog niet en de speler wil er nu heen | de maker zet een stad in het spel | een stad die moet kloppen tot in detail |
 | Wie doet wat | de browser van de speler bouwt de stad op | de maker draait één commando | een mens die de stad kent, samen met een taalmodel-agent |
 | Wat je krijgt | een eenvoudige stad om meteen in rond te gaan | een speelbare stad uit open data, met de meeste spellen | herkenbare plekken, nagelopen winkels, openbaar vervoer, eigen spelplekken, namen en sfeer |
-| Hoe lang | bedoeld om binnen een minuut te spelen | enkele minuten voor 2 × 2 km (gemeten, zie Route 1) | dagen tot weken (schatting, niet gemeten) |
+| Hoe lang | spelen na ongeveer een halve tot anderhalve minuut, de rest komt erbij (gemeten, zie Live) | enkele minuten voor 2 × 2 km (gemeten, zie Route 1) | dagen tot weken (schatting, niet gemeten) |
 | Nodig | alleen de browser en internet | Python 3, Node, internet, een paar GB schijfruimte | wat bij Script staat, Chrome of Chromium, tijd van de maker, liefst eigen foto's |
 | Voorbeeld | | `game/steden/ijsselstein/` | `game/steden/nieuwegein/` |
 
@@ -25,13 +25,19 @@ Een stad die nog niet bestaat, maakt het spel zelf in de browser. Kies bij de st
 
 In Nederland komen de gegevens uit de BGT, de 3D Basisvoorziening, het AHN, de luchtfoto en OpenStreetMap. Daarbuiten uit OpenStreetMap en Terrain Tiles; hoogtes en daken zijn daar vaak geschat. Antwoordt een bron niet, dan gaat de bouw door met wat er wel is.
 
-**Welk gebied.** In Nederland krijg je de hele plaats waar het beginpunt in ligt, volgens de officiële straatlijst (BAG, via de Locatieserver van PDOK). Ligt er veel buitengebied omheen, dan alleen de bebouwde kom en de kernen die erbij passen. Een computer maakt hooguit 400 tegels (25 km²), een tablet of telefoon 40 (2,5 km²): meer kost te veel tijd en geheugen. Van een grotere stad, zoals Zwolle, komt het deel rond het beginpunt. Buiten Nederland is er geen straatlijst; daar wordt het een vierkant van 2,5 km, op een tablet 1 km. De grenzen staan bovenin `live.js`, de keuze in `straten.js`.
+**Welk gebied.** Je krijgt altijd de hele plaats waar het beginpunt in ligt, op elk apparaat. In Nederland volgens de officiële straatlijst (BAG, via de Locatieserver van PDOK), daarbuiten volgens de plaatsgrens uit OpenStreetMap (Nominatim) en de straten met een naam daarbinnen. Ligt er veel buitengebied omheen, dan alleen de bebouwde kom en de kernen die erbij passen. Er zijn twee eerlijke grenzen: 300 km² (`MEEST` in `bouw.js`) en buiten Nederland 12 km vanaf het beginpunt (`VERSTE`). Is er geen plaatsgrens te vinden, dan wordt het een vierkant van 5 km.
+
+**Eerst spelen, de rest laadt bij.** De stad bestaat uit vakken van 1250 m. Wat binnen 1300 m van het beginpunt ligt (op een tablet of telefoon 350 m) wordt meteen helemaal gemaakt; dan begint het spel. De andere vakken maakt `doorbouwen.js` terwijl er gespeeld wordt, wat dicht bij de speler ligt eerst. Het wegennet, de straatnamen, de haltes en de kaart zijn vanaf het begin van de hele plaats. Ga je naar een stuk dat er nog niet is, dan krijgt dat voorrang en staat er "Even laden". `game/engine/wereld/vakken.js` haalt vakken op die dichtbij komen en gooit ze uit het geheugen als je ver weg bent. Een spel dat ergens heen gaat wacht met `stroomKlaar(x, z)`; dat wacht ook op het vak.
+
+Per vak staat er één opdracht (`bouw/a_b.bin`) en later één bestand (`data/vak_a_b.bin`) in de opslag. Sluit je het spel halverwege, dan gaat het bouwen de volgende keer verder zonder de kaart opnieuw op te halen.
+
+**Wat er in komt.** Naast grond, panden en wegen: het gebruiksdoel van elk pand (BAG) voor het soort gevel, winkels en horeca met hun naam (OpenStreetMap, zonder logo), lijnen op sportvelden en tussen parkeervakken, bomen, hagen, hekken, lantaarns en banken. Een straat die nog niet op de grondkaart staat wordt uit het wegennet gebouwd (`aankleding.js`).
 
 **Controle op straten.** Een weg zonder naam krijgt zijn naam uit de straatlijst, en een straat die OpenStreetMap mist komt erbij als er verharding ligt. Na het bouwen wordt elke straatnaam uit de bronnen in het wegennet opgezocht. De uitkomst staat in de console en bij `straten` in `stad.json`, met per ontbrekende straat de reden: nog niet aangelegd, of op de kaart onder een andere naam.
 
-Het werk gebeurt in een hulpdraad (`game/engine/maak/`), die de stad in vakken van 1250 m over andere hulpdraden verdeelt en dezelfde bestanden schrijft als `tools/maak_stad.py`. De stad blijft in de browser bewaard: de tweede keer start hij meteen. De laatste acht plekken blijven staan. Verander je de bouw, verhoog dan `VERSIE` in `game/engine/maak/live.js`; bewaarde plekken worden dan opnieuw gemaakt.
+Het werk gebeurt in een hulpdraad (`game/engine/maak/werker.js`), die de vakken over andere hulpdraden verdeelt. De stad blijft in de browser bewaard: de tweede keer start hij meteen. Alle live gemaakte plekken samen krijgen hooguit de helft van de ruimte die de browser geeft, met een maximum van 8 GB (tablet en telefoon 1,5 GB); reken op 7 tot 14 MB per km². Is het vol, dan verdwijnt eerst de oudste andere plek en daarna de vakken van deze plaats die het verst weg liggen; die worden opnieuw gemaakt als je ernaartoe gaat. Verander je de bouw, verhoog dan `VERSIE` in `game/engine/maak/live.js`; bewaarde plekken worden dan opnieuw gemaakt.
 
-Een live stad heeft geen winkels of eigen plekken. Wil je die wel, gebruik dan het script. Treinen zijn er wel: ligt er spoor, dan rijden er treinen met overwegen, en in Nederland komt er een station op de echte plek, met perrons en vertrekborden, en vertrekken de treinen op de tijd van het bord.
+Een live stad heeft geen eigen, nagemaakte plekken. Wil je die wel, gebruik dan het script. Treinen zijn er wel: ligt er spoor, dan rijden er treinen met overwegen, en in Nederland komt er een station op de echte plek, met perrons en vertrekborden, en vertrekken de treinen op de tijd van het bord.
 
 **Bus en tram** komen er vanzelf bij als er minstens één lijn met twee haltes op de kaart ligt (in een dorp is één halte en de rit tot de rand genoeg); dan staat Tram en bus in het menu. Zo gaat het (`game/engine/maak/ov.js`):
 
@@ -44,17 +50,18 @@ Een live stad heeft geen winkels of eigen plekken. Wil je die wel, gebruik dan h
 De kaartgegevens van OpenStreetMap komen van gedeelde, gratis servers (Overpass en Nominatim). Voor een site met veel spelers is een eigen server of tussenopslag nodig; de adressen staan bovenin `game/engine/maak/bronnen.js`.
 ### Gemeten
 
-Op één Mac met een snelle verbinding, 29 december 2026. Het laden van het spel zelf komt er nog bij, en een deel van de kaartbladen kan al in de browser gestaan hebben:
+Op één Mac met een snelle verbinding, 29 december 2026, steeds de hele plaats. "Spelen" en "alles klaar" tellen vanaf het openen van de pagina. Geheugen is het werkgeheugen van de pagina als alles klaar is.
 
-| Plek | Maat | Straten met naam (in de stad / in de bronnen) | Bouwen |
-|---|---|---|---|
-| Veenendaal | hele plaats, 22 km² | 808 / 821 | 36 s |
-| Culemborg | bebouwde kom, 17,8 km² | 671 / 684 | 30 s |
-| Heerde | dorp en omgeving, 17,2 km² | 214 / 216 | 36 s |
-| Zwolle | 25 km² rond het centrum | 1060 / 1087 | 49 s |
-| Gent (België, alleen OpenStreetMap) | 2,5 × 2,5 km | 672 / 674 | 18 s |
+| Plek | Maat | Straten met naam (in de stad / in de bronnen) | Spelen | Alles klaar | Geheugen |
+|---|---|---|---|---|---|
+| Veenendaal | 22 km² | 820 / 822 | 48 s | 49 s | 1,1 GB |
+| Utrecht | 78 km² | 3280 / 3368 | 97 s | 162 s | 1,1 GB |
+| Heerde, op telefoonmaat | 17 km² | 213 / 215 | 22 s | tussen 36 en 82 s | 0,6 GB |
+| Gent (België) | 51 km² | 1709 / 1729 | ongeveer 165 s | 314 s | niet goed gemeten |
 
-Op een tragere computer of verbinding duurt het langer; op een telefoon is niet gemeten.
+Gent is gemeten terwijl de computer ook ander zwaar werk deed. Buiten Nederland hangt het laatste deel af van de gratis kaartservers van OpenStreetMap: na veel vragen op één dag laten die je wachten, en dan duurt het veel langer. De telefoonmaat is een klein scherm met de lichte stand op dezelfde Mac; op een echte telefoon is niet gemeten.
+
+**Budget.** `BUDGET` in `doorbouwen.js` (150 seconden) zegt hoe lang een hele plaats mag duren. Tot dan werkt de bouwer met meer hulpdraden, daarna gaat hij rustiger door tot alles er is. Er vervalt niets.
 
 ---
 
@@ -457,7 +464,7 @@ Op een tablet:
 
 - Zet de stad in `game/steden/steden.json`. Met `"proef": true` blijft ze uit de keuzelijst van spelers en is ze alleen via `?stad=<id>` te bereiken.
 - Elke bron krijgt een regel in `game/licenties.txt`. OpenStreetMap (ODbL) en CC BY vragen naamsvermelding. De bronnen van route 1 staan er al.
-- Een stad los van de repository verspreiden kan als pakket met alleen gegevens; code van buiten draait niet.
+- Een stad los van deze repository verspreiden kan als pakket, met eigen code, beelden en spellen: [STADSPAKKET.md](STADSPAKKET.md).
 
 ## Valkuilen
 

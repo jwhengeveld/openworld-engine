@@ -30,21 +30,53 @@ export const elk = (n, f) => {
   const a = plekken(n);
   for (let i = 0; i < a.length; i += 5) f(a[i], a[i + 1], a[i + 2], a[i + 3], i / 5);
 };
-/** welk naambord hoort bij welke plek */
-export function bordNr() {
-  if (!NP.heeft('i_naam')) return new Int16Array(0);
-  /* een kaart zonder naamborden */ NP.punten('i_naam');
-  const n = NP.h.s.i_naam[2],
+const straks = new Map();
+/** als elk, en ook voor wat er later bij komt met een vak van een live stad. Geeft f een functie terug, dan haalt die het ding weer weg */
+export const elkOok = (n, f) => {
+  elk(n, f);
+  straks.has(n) ? straks.get(n).push(f) : straks.set(n, [f]);
+};
+/** de voorwerpen uit het pakket P van een vak neerzetten; zaad = begin van de telling. Geeft een functie die ze weer weghaalt */
+export function* plekkenBij(P, zaad) {
+  const weg = [];
+  for (const [n, F] of straks) {
+    if (!P.heeft('i_' + n)) continue;
+    const q = P.punten('i_' + n);
+    for (let i = 0; i < q.length; i += 4) {
+      for (const f of F) {
+        const w = f(q[i], q[i + 2], q[i + 1], q[i + 3], zaad + i / 4);
+        if (typeof w === 'function') weg.push(w);
+      }
+      if (i % 400 === 0) yield;
+    }
+  }
+  return () => {
+    for (const w of weg) w();
+  };
+}
+/** welk naambord hoort bij welke plek, in het net of in een vak */
+export function bordNr(P = NP) {
+  if (!P.heeft('i_naam')) return new Int16Array(0);
+  /* een kaart zonder naamborden */ P.punten('i_naam');
+  const n = P.h.s.i_naam[2],
     a = new Int16Array(n);
-  vlak16(NP.b, NP.na, n, 1, a);
+  vlak16(P.b, P.na, n, 1, a);
   return a;
 }
 /** pakt het wegennet uit tot wegen, soorten, punten en ruimte naast de weg */
 export const wegen = () => {
   const [o0, , n] = NP.deel('weg'),
-    a = new Uint16Array(n * 4),
     k = new Uint8Array(n * 2);
-  vlak8(NP.b, vlak16(NP.b, o0, n, 4, a), n, 2, k);
+  let a = new Uint16Array(n * 4),
+    o = vlak16(NP.b, o0, n, 4, a);
+  if (NP.h.groot) {
+    // een heel grote stad heeft meer dan 65.536 kruispunten: de rest van het getal staat erachter
+    const h = new Uint16Array(n * 4),
+      l = a;
+    o = vlak16(NP.b, o, n, 4, h);
+    a = Uint32Array.from(l, (v, i) => v + h[i] * 65536);
+  }
+  vlak8(NP.b, o, n, 2, k);
   const [p0, , m] = NP.deel('punt'),
     P = new Float32Array(m * 3),
     z = new Int16Array(m),

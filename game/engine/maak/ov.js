@@ -3,6 +3,7 @@
 import { ordenen, wegennet, knip, zonder, opLijn, opMeter, meters, schat, duur } from './ov/lijn.js';
 import { ritten, verdeelRitten, echteTijden, vertrekken, geschat, nummer } from './ov/tijden.js';
 import { SOORT } from './inrichting.js';
+import { t as tekst } from '../taal/index.js';
 
 const TRAM = /^(tram|light_rail)$/,
   MAXLIJN = 40,
@@ -185,7 +186,7 @@ export function openbaarVervoer(K, osm, R, T, naam, naar) {
     for (const { h, s, d } of p.op) {
       if (s > L - 2 && !p.eind) continue;
       const straat = () => K.names[K.dichtst(...(h.stop || h.perron), e => e.n && e.k <= 5, 40)?.e.n ?? 0],
-        n = plaatsnaam(h.n, naam) || straat() || 'Halte';
+        n = plaatsnaam(h.n, naam) || straat() || tekst('bouw.halteNaam');
       if (p.tram) {
         const q = opMeter(p.p, p.S, s);
         p.H.push({ n, s, x: q.x, y: q.y, perron: h.perron, hok: h.hok });
@@ -319,7 +320,7 @@ export function openbaarVervoer(K, osm, R, T, naam, naar) {
       // rijdt een andere variant dezelfde kant op wel volgens de dienstregeling, dan is deze oud
       mee = l.filter(p => p.echt.length || !rijdt.some(q => zelfde(p, q)));
     if (rijdt.length) echt++;
-    const li = o.lijnen.push([`OSM:${l[0].net || l[0].maat}:${nr}`, nr, tram ? 'tram' : 'bus', l[0].maat || 'Openbaar vervoer', l[0].kleur, licht(l[0].kleur) ? '000000' : 'ffffff']) - 1; // prettier-ignore
+    const li = o.lijnen.push([`OSM:${l[0].net || l[0].maat}:${nr}`, nr, tram ? 'tram' : 'bus', l[0].maat || tekst('bouw.vervoerder'), l[0].kleur, licht(l[0].kleur) ? '000000' : 'ffffff']) - 1; // prettier-ignore
     mee.forEach((p, i) => {
       const L = p.S.at(-1),
         E = p.echt.length > 0,

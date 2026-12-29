@@ -1,14 +1,16 @@
 // Eén vak van een stad, hooguit 1250 bij 1250 m: ophalen, bouwen en de tegels wegschrijven. Vakken weten niets van elkaar en kunnen dus tegelijk gemaakt worden (vakken.js);
 // elk vak rekent met een strook van de buren mee, zodat er op de naad niets verspringt. Wat de hele stad nodig heeft (bouw.js) gaat als klein pakket terug.
-import { plaats, bgt, ahn, luchtfoto, gebouwen3d, terrarium } from './bronnen.js';
+import { plaats, bgt, ahn, luchtfoto, gebouwen3d, gebruik, terrarium } from './bronnen.js';
+import { t as tekst } from '../taal/index.js';
 import { toeval, rang, Raster } from './meetkunde.js';
 import { klassen, hoogtes, kleurVlakken, grondTegel } from './grond.js';
 import { vanBgt, vanOsm, pandenNl, pandenOsm, zee } from './vlakken.js';
 import { panden } from './panden.js';
 import { grind, perrongrond } from './trein.js';
 import { laadSpoorkaart } from '../spoor/kaart.js';
-import { wegen, strepen, zebras, dingen, groen, hekken, geparkeerd } from './inrichting.js';
-import { verdeelTegels, tegelBestand, verte, basisVak, hemelVak, verfVak } from './bestanden.js';
+import { wegen, strepen, zebras, dingen, groen, hekken, geparkeerd, netpunt } from './inrichting.js';
+import { straatErbij, zaken, lijnen, doelSoort } from './aankleding.js';
+import { verdeelTegels, tegelBestand, verte, basisVak, hemelVak, vakBestand } from './bestanden.js';
 import { stroken } from './heel.js';
 const PAD = 20;
 /** wat van de kaart in de buurt van dit vak ligt */
@@ -34,8 +36,8 @@ export function hier(O, V, pad = 60) {
     e.p ? raakt(e.p) : e.members ? e.members.some(m => m.p && raakt(m.p)) : e.xy ? raakt(e.xy) : false
   );
 }
-/** o: { V: rekenvenster, C: het vak zelf, T: [[ix, iy]], rd, la, lo, basis, naad, zaad, px, nr } ; osm: belofte met de kaart van heel het gebied ;
- *  h: { stap(deel 0..1), foto, schrijf } -> { C, T, rasters, dingen en tellingen } */
+/** o: { V: rekenvenster, C: het vak zelf, T: [[ix, iy]], rd, la, lo, basis, naad, zaad, px, a, b, later, punten, abri } ; osm: belofte met de kaart van heel het gebied ;
+ *  h: { stap(deel 0..1), foto, schrijf } -> { C, T, rasters, dingen en tellingen } ; met `later` gaat alles in één bestand (data/vak_a_b.bin) en komen alleen de tellingen terug */
 export async function vak(o, osm, h) {
   const { V, C, T, rd, la, lo } = o,
     P = plaats(la, lo, rd),
@@ -51,10 +53,10 @@ export async function vak(o, osm, h) {
       tijd[n] = t - nu;
       nu = t;
     },
-    bij = d => h.stap?.((deel += d)),
-    bron = (n, p, w) =>
+    bij = (d, wat) => h.stap?.((deel += d), wat),
+    bron = (n, p, w, wat) =>
       p.then(
-        v => (bij(w), v),
+        v => (bij(w, wat), v),
         () => {
           bij(w);
           mist.push(n);
@@ -62,20 +64,24 @@ export async function vak(o, osm, h) {
         }
       ),
     twee = f => f().catch(() => f()); // één keer opnieuw, anders houdt de stad hier een gat
-  let [B, G3, dtm, dsm, foto, O, terr] = rd
+  let [B, G3, dtm, dsm, foto, O, terr, doel] = rd
     ? await Promise.all([
         bron(
           'kaart',
           twee(() => bgt(rd, V)),
-          0.1
+          0.1,
+          tekst('bouw.stap.kaart')
         ),
-        bron('pand', gebouwen3d(P, V), 0.1),
-        bron('hoogte', ahn('dtm', rd, V, PAD), 0.1),
-        bron('hoogte', ahn('dsm', rd, V, PAD), 0.1),
-        h.foto ? bron('foto', luchtfoto(rd, V, o.px).then(h.foto), 0.1) : null,
+        bron('pand', gebouwen3d(P, V), 0.1, tekst('bouw.stap.gebouwen')),
+        bron('hoogte', ahn('dtm', rd, V, PAD), 0.1, tekst('bouw.stap.hoogte')),
+        bron('hoogte', ahn('dsm', rd, V, PAD), 0.1, tekst('bouw.stap.bomen')),
+        h.foto ? bron('foto', luchtfoto(rd, V, o.px).then(h.foto), 0.1, tekst('bouw.stap.kleuren')) : null,
         osm,
+        null,
+        gebruik(rd, V).catch(() => null),
       ])
-    : [null, null, null, null, null, await osm, await bron('hoogte', terrarium(P, V), 0.2)];
+    : [null, null, null, null, null, await osm, await bron('hoogte', terrarium(P, V), 0.2, tekst('bouw.stap.hoogte'))];
+  if (rd && !B && !o.laatste) throw Error('de kaart van PDOK antwoordt niet');
   O = hier(O, V);
   meet('ophalen');
   // ---- grond
@@ -113,7 +119,7 @@ export async function vak(o, osm, h) {
     const q = vanOsm(O, V);
     K.vl = q.vl;
     los.speel = q.speel;
-    const z = zee(K, q.kust);
+    const z = o.zee ? { R: [[V.x, -V.z - V.h, V.x + V.w, -V.z - V.h, V.x + V.w, -V.z, V.x, -V.z]], k: 17, n: 0, vast: 1, zee: 1 } : zee(K, q.kust); // prettier-ignore
     if (z) {
       K.vl.push(z);
       K.zee = true;
@@ -122,6 +128,8 @@ export async function vak(o, osm, h) {
     if (!G3) PD = pandenOsm(K, O, V);
   }
   klassen(K);
+  const nieuweStraten = B ? straatErbij(K, O) : [];
+  if (nieuweStraten.length) klassen(K);
   const spoor = rd && O.some(e => e.tags?.railway === 'rail' && e.p) ? await laadSpoorkaart().catch(() => null) : null;
   grind(K, O, spoor, rd);
   hoogtes(K, D, S, PAD);
@@ -143,13 +151,18 @@ export async function vak(o, osm, h) {
   }
   kleurVlakken(K, r);
   meet('grond');
-  bij(0.05);
+  bij(0.05, tekst('bouw.stap.zetGebouwen'));
   // ---- gebouwen, wegen en alles wat erlangs staat
   if (!PD) PD = pandenNl(K, G3, B, O);
+  if (doel)
+    for (const p of PD) {
+      const d = !p.soort && p.bag && doel.get(p.bag);
+      if (d) p.soort = m2 => doelSoort(d, m2);
+    }
   K.P = PD;
   panden(K, PD);
   meet('gebouwen');
-  bij(0.1);
+  bij(0.1, tekst('bouw.stap.zetDingen'));
   wegen(K, O);
   zebras(K, O);
   dingen(K, los, r);
@@ -157,16 +170,20 @@ export async function vak(o, osm, h) {
   geparkeerd(K, los, r);
   groen(K, los, r);
   meet('spullen');
-  bij(0.1);
+  bij(0.1, tekst('bouw.stap.zetStraten'));
   // ---- wegschrijven: alleen wat in dit vak ligt, de strook eromheen doet de buurman
   const TG = new Map();
   for (const [x, y] of T) TG.set(x + '_' + y, grondTegel(K, x, y));
-  strepen(K, (x, y) => TG.get(Math.floor(x / 250) + '_' + Math.floor(y / 250)));
+  const tegel = (x, y) => TG.get(Math.floor(x / 250) + '_' + Math.floor(y / 250));
+  strepen(K, tegel);
+  const velden = lijnen(K, O, tegel),
+    puien = zaken(K, O, in_);
   meet('straten');
-  bij(0.15);
+  bij(0.15, tekst('bouw.stap.licht'));
   K.boom = K.boom.filter(b => in_(b[0], b[1]));
   K.auto = K.auto.filter(b => in_(b[0], b[1]));
   for (const n in K.ding) K.ding[n] = K.ding[n].filter(b => in_(b[0], b[1]));
+  for (const [x, y, a] of o.abri || []) (K.ding.abri ??= []).push([x, y, K.land.op(x, y), a]);
   verdeelTegels(K);
   const W = [];
   for (const [x, y] of T) W.push(h.schrijf(`data/t/${x}_${y}.bin`, tegelBestand(K, TG.get(x + '_' + y), x, y)));
@@ -189,25 +206,36 @@ export async function vak(o, osm, h) {
     }).filter(Boolean),
     basis: basisVak(K, C),
     hemel: hemelVak(K, C),
-    verf: rd ? null : verfVak(K, C),
     ding: K.ding,
     auto: K.auto,
     boom: K.boom,
+    puien,
     aantal: {
       panden: PD.filter(p => p.s !== undefined && in_(...p.c)).length,
       struiken: K.struik.filter(b => in_(b[0], b[1])).length,
+      bomen: K.boom.length,
+      autos: K.auto.length,
+      zaken: puien.length,
+      velden,
+      doelen: doel ? PD.filter(p => typeof p.soort === 'function').length : 0,
+      spullen: Object.values(K.ding).reduce((s, l) => s + l.length, 0),
+      straten: nieuweStraten.length,
     },
-    ...stroken(K),
   };
+  if (o.later) {
+    K.punt = (x, y, dx, dy, k, brug) => (in_(x, y) ? netpunt(K, x, y, dx, dy, k, brug) : null);
+    W.push(h.schrijf(`data/vak_${o.a}_${o.b}.bin`, vakBestand(K, { ...uit, ver: ver.length > 0, punten: o.punten }, o.licht || 2))); // prettier-ignore
+    for (const n of ['water', 'basis', 'hemel', 'ding', 'auto', 'boom', 'puien']) delete uit[n];
+  } else Object.assign(uit, stroken(K));
   meet('bewaren');
   uit.tijd = tijd;
   uit.bytes = (await Promise.all(W)).reduce((s, n) => s + n, 0);
   meet('opslaan');
-  bij(0.1);
+  h.stap?.(1);
   return uit;
 }
 /** alles in een uitkomst dat verhuisd kan worden in plaats van gekopieerd */
 export const verhuis = u =>
-  [u.kl, u.top, u.land?.A, u.peil?.A, u.dek?.A, u.basis.A, u.basis.H, u.basis.nat, u.hemel.I, u.hemel.O, u.verf]
+  [u.kl, u.top, u.land?.A, u.peil?.A, u.dek?.A, u.basis?.A, u.basis?.H, u.basis?.nat, u.hemel?.I, u.hemel?.O]
     .filter(Boolean)
     .map(a => a.buffer);

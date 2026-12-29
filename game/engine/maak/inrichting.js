@@ -2,6 +2,7 @@
 import { RAILHOOG } from './trein.js';
 import { vul, strook, rechthoek, binnen, zwaar, glad, opp, doos } from './meetkunde.js';
 import { streep } from './grond.js';
+import { t as tekst } from '../taal/index.js';
 export const SOORT = {
   motorway: 0,
   motorway_link: 0,
@@ -76,6 +77,18 @@ const zOp = (K, x, y, brug) => {
   }
   return K.land.op(x, y);
 };
+/** zoveel ruimte is er naast het midden van een weg (soort k, richting dx, dy) tot de eerste muur, min de halve weg */
+const ruimte = (K, x, y, dx, dy, k) => {
+  let d = 3.4;
+  for (let s = 0.5; s < 3.4; s += 0.25)
+    if (K.wie(x - dy * s, y + dx * s) || K.wie(x + dy * s, y - dx * s)) {
+      d = s - 0.1;
+      break;
+    }
+  return Math.max(0, Math.min(2.5, d - (k <= 6 ? 0.86 : k === 7 ? 0.42 : 0.36)));
+};
+/** hoogte en ruimte van een punt op het wegennet, zoals `wegen` ze ook geeft: voor een vak dat later klaar is dan het net */
+export const netpunt = (K, x, y, dx, dy, k, brug) => [zOp(K, x, y, brug), ruimte(K, x, y, dx, dy, k)];
 
 /** zet de wegen uit de kaartgegevens om naar het wegennet met knopen en namen */
 export function wegen(K, W) {
@@ -140,38 +153,26 @@ export function wegen(K, W) {
       const heel = P.slice(b * 2, i * 2 + 2);
       b = i;
       if (lang(heel) < 0.3) continue;
-      for (let q of stukken(verdeel(heel, 6), erin).flatMap(q => omPand(q, nm))) {
+      /* waar de grond nog niet gemaakt is, is de hoogte een schatting op 10 m: daar volstaan minder punten */ const stap =
+        !K.gemaakt || K.gemaakt(heel[0], heel[1]) || K.gemaakt(heel.at(-2), heel.at(-1)) ? 6 : 24;
+      for (let q of stukken(verdeel(heel, stap), erin).flatMap(q => omPand(q, nm))) {
         if (een < 0) {
           const r = [];
           for (let i = q.length - 2; i >= 0; i -= 2) r.push(q[i], q[i + 1]);
           q = r;
         }
-        /* uit de lijst aangevuld: alleen als de grondkaart daar ook een weg heeft */ if (w.bag) {
-          let g = 0;
-          const f = verdeel(q, 1);
-          for (let i = 0; i < f.length; i += 2) if (HARD.has(K.op(f[i], f[i + 1]) || K.opTop(f[i], f[i + 1]))) g++;
-          if (g * 2 < f.length * 0.6) continue;
-        }
         const p = [],
           r = [];
-        const nodig = k <= 6 ? 0.86 : k === 7 ? 0.42 : 0.36;
         for (let i = 0; i < q.length; i += 2) {
           const j = Math.min(i, q.length - 4),
             dx = q[j + 2] - q[j],
             dy = q[j + 3] - q[j + 1],
             l = Math.hypot(dx, dy) || 1;
-          let d = 3.4;
-          for (let s = 0.5; s < 3.4; s += 0.25)
-            if (
-              K.wie(q[i] - (dy / l) * s, q[i + 1] + (dx / l) * s) ||
-              K.wie(q[i] + (dy / l) * s, q[i + 1] - (dx / l) * s)
-            ) {
-              d = s - 0.1;
-              break;
-            }
           p.push(q[i], q[i + 1], zOp(K, q[i], q[i + 1], brug));
-          r.push(Math.max(0, Math.min(2.5, d - nodig)));
+          r.push(ruimte(K, q[i], q[i + 1], dx / l, dy / l, k));
         }
+        /* een brug waar het dek nog niet van bekend is, gaat recht van oever naar oever */ if (stap > 6 && brug)
+          for (let i = 3; i + 3 < p.length; i += 3) p[i + 2] = p[2] + ((p.at(-1) - p[2]) * i) / (p.length - 3);
         K.edges.push({
           a: knoop(q[0], q[1]),
           b: knoop(q[q.length - 2], q[q.length - 1]),
@@ -188,22 +189,47 @@ export function wegen(K, W) {
     }
   }
   K.nodes = KN.size;
-  const w = V.w * 2,
-    h = V.h * 2,
-    B = new Uint8Array(w * h);
+  // waar de wegen liggen, op een halve meter en per tegel: pas getekend als iemand ernaar vraagt, want een grote stad past niet in een keer
+  const BT = new Map(),
+    BP = new Map(),
+    N = 500;
   for (const e of K.edges) {
     const b = e.k <= 6 ? (e.o ? 0.1 : e.k <= 2 ? 1.75 : e.k === 6 ? 0.9 : 1.4) + 1.25 : e.k === 7 ? 1.4 : 0.95;
-    for (const s of strook(e.q, b)) vul(B, w, h, V.x, -V.z, 0.5, s, 1);
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; // prettier-ignore
+    for (let i = 0; i < e.q.length; i += 2) {
+      x0 = Math.min(x0, e.q[i]);
+      x1 = Math.max(x1, e.q[i]);
+      y0 = Math.min(y0, e.q[i + 1]);
+      y1 = Math.max(y1, e.q[i + 1]);
+    }
+    for (let i = Math.floor((x0 - b - 1) / 250); i <= Math.floor((x1 + b + 1) / 250); i++)
+      for (let j = Math.floor((y0 - b - 1) / 250); j <= Math.floor((y1 + b + 1) / 250); j++) {
+        const k = i * 4096 + j;
+        (BT.get(k) || BT.set(k, []).get(k)).push([e, b]);
+      }
   }
+  let bk = NaN,
+    bb = null;
   K.baan = (x, y) => {
-    const c = ((x - V.x) * 2) | 0,
-      r = ((-V.z - y) * 2) | 0;
-    return x < V.x || y > -V.z || c >= w || r >= h ? 1 : B[r * w + c];
+    if (x < V.x || y > -V.z || x >= V.x + V.w || y <= -V.z - V.h) return 1;
+    const i = Math.floor(x / 250),
+      j = Math.floor(y / 250),
+      k = i * 4096 + j;
+    if (k !== bk) {
+      bk = k;
+      bb = BP.get(k);
+      if (!bb) {
+        BP.set(k, (bb = new Uint8Array(N * N)));
+        for (const [e, b] of BT.get(k) || []) for (const s of strook(e.q, b)) vul(bb, N, N, i * 250, (j + 1) * 250, 0.5, s, 1); // prettier-ignore
+        if (BP.size > 400) BP.delete(BP.keys().next().value);
+      }
+    }
+    return bb[Math.min(N - 1, (((j + 1) * 250 - y) * 2) | 0) * N + (((x - i * 250) * 2) | 0)];
   };
   const G = new Map();
   K.edges.forEach((e, i) => {
     for (let j = 0; j + 3 < e.q.length; j += 2) {
-      const k = Math.floor(e.q[j] / 20) * 5000 + Math.floor(e.q[j + 1] / 20);
+      const k = Math.floor(e.q[j] / 20) * 100000 + Math.floor(e.q[j + 1] / 20);
       (G.get(k) || G.set(k, []).get(k)).push(e, j);
     }
   });
@@ -215,7 +241,7 @@ export function wegen(K, W) {
       cy = Math.floor(y / 20);
     for (let i = -n; i <= n; i++)
       for (let j = -n; j <= n; j++) {
-        const l = G.get((cx + i) * 5000 + cy + j);
+        const l = G.get((cx + i) * 100000 + cy + j);
         if (l)
           for (let k = 0; k < l.length; k += 2) {
             const e = l[k],
@@ -496,7 +522,7 @@ export function groen(K, los, r) {
     B = (K.boom = []),
     S = (K.struik = []),
     G = new Map(),
-    kr = (x, y) => Math.floor(x / 6) * 4000 + Math.floor(y / 6),
+    kr = (x, y) => Math.floor(x / 6) * 100000 + Math.floor(y / 6),
     dichtbij = (x, y, d) => {
       for (let i = -1; i < 2; i++)
         for (let j = -1; j < 2; j++)
@@ -707,10 +733,10 @@ export function geparkeerd(K, los, r) {
         if (K.wie(X, Y) || [0, 17, 18, 19, 20].includes(K.op(X, Y)) || K.opTop(X, Y)) return;
       }
       if (K.baan(x, y)) return;
-      const k = Math.floor(x / 5) * 4000 + Math.floor(y / 5);
+      const k = Math.floor(x / 5) * 100000 + Math.floor(y / 5);
       for (let i = -1; i < 2; i++)
         for (let j = -1; j < 2; j++)
-          for (const p of G.get(k + i * 4000 + j) || []) if (Math.hypot(p[0] - x, p[1] - y) < 2.2) return;
+          for (const p of G.get(k + i * 100000 + j) || []) if (Math.hypot(p[0] - x, p[1] - y) < 2.2) return;
       const q = [x, y, K.land.op(x, y) - 0.08, a];
       (G.get(k) || G.set(k, []).get(k)).push(q);
       C.push(q);
@@ -789,7 +815,7 @@ export function lijnen(K, los, r) {
       b.sort((a, c) => a - c);
       const p = [];
       for (let i = 0; i < q.length; i += 2) p.push(af(q[i]), af(-q[i + 1]), af(K.peil.op(q[i], q[i + 1])));
-      vaar.push({ n: t.name || 'Water', p, b: af(b[(b.length / 10) | 0]) });
+      vaar.push({ n: t.name || tekst('bouw.water'), p, b: af(b[(b.length / 10) | 0]) });
     }
   }
   const A = los.osm.filter(o => o.tags?.['addr:housenumber'] && o.xy);

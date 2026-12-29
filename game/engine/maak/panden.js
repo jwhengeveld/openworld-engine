@@ -333,7 +333,7 @@ export function panden(K, P) {
       return;
     n++;
     const nr = p.nr % 1e6,
-      s = stijl(p.jaar, p.m2, H, p.soort, nr),
+      s = stijl(p.jaar, p.m2, H, typeof p.soort === 'function' ? p.soort(p.m2) : p.soort, nr),
       jaar = p.jaar,
       zaad = (nr * 7919) % 251,
       blk = (((jaar * 31 + Math.floor(c[0] / 90) * 17 + Math.floor(c[1] / 90) * 7) % 251) + 251) % 251,

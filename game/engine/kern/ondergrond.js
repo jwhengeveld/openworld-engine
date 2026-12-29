@@ -4,17 +4,19 @@ import { STAD, HOLTE, inGat } from './stad.js';
 import { TEGEL, GEB, clamp, G } from './staat.js';
 
 // ---- hoogte en ondergrond: precies in de geladen tegels, grof daarbuiten
-/** geladen tegels: sleutel (ix+50)*100+iy+50 -> { ix, iy, klas, top, hoogte, dek } */
+/** geladen tegels: sleutel (ix+500)*1000+iy+500 -> { ix, iy, klas, top, hoogte, dek } */
 export const TG = new Map(),
   /** maakt van tegelnummers ix en iy één getal als sleutel */
-  tk = (ix, iy) => (ix + 50) * 100 + iy + 50;
+  tk = (ix, iy) => (ix + 500) * 1000 + iy + 500;
 const T0 = TEGEL;
 let KA,
   HO,
   RD,
   laatst = null;
-export const KN = GEB.w / 2,
-  KM = GEB.h / 2,
+/** meters per punt van de grove kaart: 2, en in een heel grote live stad 4 */
+export const KS = STAD.kaartStap || 2,
+  KN = GEB.w / KS,
+  KM = GEB.h / KS,
   HN = GEB.w / 10,
   HM = GEB.h / 10,
   RN = GEB.w / 25,
@@ -32,6 +34,29 @@ export function zetBasis(k, h, r) {
   KA = k;
   HO = h;
   RD = r;
+}
+/** een vak van een live stad in de grove kaart zetten: soorten per 2 m en hoogtes per 10 m over de rechthoek { x, z, w, h } (meters), alleen in de tegels T */
+export function lapBasis(C, T, A, H) {
+  const w = C.w / 2,
+    n = C.w / 10,
+    s = KS / 2;
+  for (const [ix, iy] of T) {
+    const x = ix * T0,
+      z = -(iy + 1) * T0,
+      c0 = (x - GEB.x) / KS,
+      r0 = (z - GEB.z) / KS,
+      o = ((z - C.z) / 2) * w + (x - C.x) / 2;
+    for (let r = Math.ceil(r0); r < Math.min(KM, r0 + T0 / KS); r++)
+      for (let c = Math.ceil(c0); c < Math.min(KN, c0 + T0 / KS); c++)
+        if (r > 0 && c > 0 && r < KM - 1 && c < KN - 1) KA[r * KN + c] = A[o + (r - r0) * s * w + (c - c0) * s];
+    const a0 = (x - GEB.x) / 10,
+      b0 = (z - GEB.z) / 10,
+      p = ((z - C.z) / 10) * n + (x - C.x) / 10;
+    for (let r = 0; r < 25; r++)
+      for (let c = 0; c < 25; c++)
+        if (b0 + r > 0 && a0 + c > 0 && b0 + r < HM - 1 && a0 + c < HN - 1)
+          HO[(b0 + r) * HN + a0 + c] = H[p + r * n + c];
+  }
 }
 /** geeft de geladen tegel op x, z en onthoudt de laatst gevonden */
 export const tegelOp = (x, z) => {
@@ -152,8 +177,8 @@ export function dichtBrug(t) {
 }
 /** grondsoort op x, z uit de grove kaart, 0 buiten het gebied */
 export const kaartKlas = (x, z) => {
-  const c = Math.floor((x - GEB.x) / 2),
-    r = Math.floor((z - GEB.z) / 2);
+  const c = Math.floor((x - GEB.x) / KS),
+    r = Math.floor((z - GEB.z) / KS);
   return c < 0 || r < 0 || c >= KN || r >= KM ? 0 : KA[r * KN + c];
 };
 /** meters tot de rand van het speelgebied (de gemeentegrens met een strook eromheen); buiten het gebied negatief */
@@ -218,7 +243,7 @@ for (const [c, o] of [
 G.plats = []; // losse vlakken, zoals tramperrons
 const pg = new Map();
 let pn = 0;
-const PK = (x, z) => (Math.floor(x / 16) + 400) * 1000 + Math.floor(z / 16) + 400;
+const PK = (x, z) => (Math.floor(x / 16) + 4000) * 10000 + Math.floor(z / 16) + 4000;
 /** losse vloeren (perrons, bordessen) in een raster, zodat er per punt maar een paar bekeken worden */ function vloeren(
   x,
   z
@@ -230,7 +255,7 @@ const PK = (x, z) => (Math.floor(x / 16) + 400) * 1000 + Math.floor(z / 16) + 40
       const r = Math.sqrt((p.r2 ||= (p.l + p.w) ** 2));
       for (let i = Math.floor((p.x - r) / 16); i <= Math.floor((p.x + r) / 16); i++)
         for (let j = Math.floor((p.z - r) / 16); j <= Math.floor((p.z + r) / 16); j++) {
-          const k = (i + 400) * 1000 + j + 400,
+          const k = (i + 4000) * 10000 + j + 4000,
             l = pg.get(k);
           if (l) l.push(p);
           else pg.set(k, [p]);

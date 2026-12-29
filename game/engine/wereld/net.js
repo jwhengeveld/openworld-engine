@@ -1,17 +1,20 @@
 // Wegennet (OpenStreetMap via Overture): routes voor verkeer en voetgangers, navigatie, straatnamen en verkeerslichten.
 import { STAD, ZIJ } from '../kern/stad.js';
 import { G, clamp, angDiff, Hash, wegen, plekken } from '../kern/core.js';
+import { vlak16, vlak8 } from './tegel.js';
+import { inVakken } from './vakken.js';
 /** geeft aan of auto's op wegsoort k mogen rijden */
 export const CARS = k => k <= 6,
   /** geeft aan of fietsers op wegsoort k mogen rijden */
   BIKES = k => k === 7 || (k >= 3 && k <= 6),
   /** geeft aan of voetgangers op wegsoort k mogen lopen */
   FEET = k => k >= 8 || k === 4 || k === 5;
+let PN = null; // alle punten van het net op een rij, alleen in een stad met vakken
 export const net = { E: [], out: [], cells: new Map(), names: [], pos: [] };
 const VMAX = [17, 14, 13, 9.5, 8, 4.5, 5];
 const CC = 25,
-  CO = 200,
-  ck = (x, z) => (Math.floor(x / CC) + CO) * 1000 + Math.floor(z / CC) + CO;
+  CO = 2000,
+  ck = (x, z) => (Math.floor(x / CC) + CO) * 10000 + Math.floor(z / CC) + CO;
 /** onder een dak wordt alleen gelopen */
 const binnen = STAD.hal?.voet || (() => false);
 /** bouwt het routenetwerk met wegen, knooppunten en zoekvakjes */
@@ -20,6 +23,7 @@ export function buildNet(W) {
     m = A.length / 4;
   let o = 0;
   const dak = [];
+  if (inVakken) PN = new Array(P.length / 3);
   net.names = W.names;
   net.E = new Array(m);
   net.out = Array.from({ length: W.nodes }, () => []);
@@ -29,6 +33,7 @@ export function buildNet(W) {
     let L = 0;
     for (let k = 0; k < n; k++, o += 3) {
       const q = (p[k] = [P[o], P[o + 2], P[o + 1], R[o / 3] / 50]);
+      if (PN) PN[o / 3] = q;
       /* laatste: ruimte naast de hartlijn */ if (k) L += Math.hypot(q[0] - p[k - 1][0], q[2] - p[k - 1][2]);
     }
     const e = (net.E[i] = {
@@ -89,6 +94,23 @@ export function buildNet(W) {
     }
   }
 }
+/** hoogte en ruimte van het net bijwerken met wat een vak precies weet: tot dan is de hoogte een schatting uit de grove kaart */
+export function* netBij(P) {
+  if (!PN || !P.heeft('net')) return;
+  const [o0, , n] = P.deel('net'),
+    I = new Uint16Array(n * 2),
+    Z = new Int16Array(n),
+    R = new Uint8Array(n);
+  vlak8(P.b, vlak16(P.b, vlak16(P.b, o0, n, 2, I), n, 1, Z), n, 1, R);
+  for (let i = 0; i < n; i++) {
+    const q = PN[I[i * 2] + I[i * 2 + 1] * 65536];
+    if (q) {
+      q[1] = Z[i] / 100;
+      q[3] = R[i] / 50;
+    }
+    if (i % 3000 === 2999) yield;
+  }
+}
 /** roept f aan voor wegstukjes in de vakjes rond x, z binnen straal r */
 export function nearSegs(x, z, r, f) {
   const n = Math.ceil(r / CC),
@@ -96,7 +118,7 @@ export function nearSegs(x, z, r, f) {
     j0 = Math.floor(z / CC);
   for (let i = -n; i <= n; i++)
     for (let j = -n; j <= n; j++) {
-      const l = net.cells.get((i0 + i + CO) * 1000 + j0 + j + CO);
+      const l = net.cells.get((i0 + i + CO) * 10000 + j0 + j + CO);
       if (l) for (const s of l) f(s[0], s[1]);
     }
 }
@@ -428,11 +450,10 @@ export function navigate(x0, z0, x1, z1, ok) {
 // ---- verkeerslichten: per kruispunt twee richtingen om de beurt
 export const lights = { cl: [], hash: new Hash(60) };
 /** groepeert verkeerslichten tot kruispunten en bepaalt per licht de richtinggroep */
-export function buildLights() {
-  const Q = plekken('verkeerslicht'),
-    L = [];
+export function buildLights(Q = plekken('verkeerslicht')) {
+  const L = [];
   for (let i = 0; i < Q.length; i += 5) L.push({ x: Q[i], y: Q[i + 1], z: Q[i + 2], h: Q[i + 3], c: -1 });
-  let n = 0;
+  let n = lights.n || 0;
   for (const a of L) {
     if (a.c >= 0) continue;
     const S = [a];
