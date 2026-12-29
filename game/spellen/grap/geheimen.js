@@ -14,7 +14,8 @@ import { actief } from '../praat/praat.js';
 import { GEHEIMEN } from './teksten/geheimen.js';
 import { EIGEN_GEHEIM } from './eigen.js';
 import { TOETSEN, teken } from './toetsen.js';
-import { NAMEN, GROET } from './teksten/namen.js';
+import { vulTekst } from '../../engine/kern/taal/taal.js';
+import { t as tekst } from './taal/index.js';
 import { gevonden } from './ei.js';
 
 const rooster = n => {
@@ -58,7 +59,14 @@ export function bouwGeheimen() {
     omgeving: true,
   };
   L = [...EIGEN_GEHEIM, ...GEHEIMEN].filter(g => (!g.nodig || kan[g.nodig]) && !EGGS.some(e => e[0] === g.id));
-  for (const g of L) EGGS.push([g.id, g.naam, g.tip]);
+  // naam en tip volgen de taal, dus ze worden pas gelezen als iemand ze vraagt
+  for (const g of L)
+    EGGS.push(
+      Object.defineProperties([g.id], {
+        1: { get: () => g.naam, enumerable: true },
+        2: { get: () => g.tip, enumerable: true },
+      })
+    );
   luister();
 }
 
@@ -75,7 +83,9 @@ function groetVogel() {
     const q = h.off || h.weg ? 1e9 : Math.hypot(h.x - pl.x, h.z - pl.z);
     if (q < d) [d, i] = [q, k];
   });
-  ui.toast(GROET[(Math.random() * GROET.length) | 0].replaceAll('{n}', NAMEN[(i * 7) % NAMEN.length]), 'vogelnaam');
+  const groeten = tekst.lijst('groet'),
+    namen = tekst.lijst('namen');
+  ui.toast(vulTekst(groeten[(Math.random() * groeten.length) | 0], { n: namen[(i * 7) % namen.length] }), 'vogelnaam');
 }
 
 function luister() {

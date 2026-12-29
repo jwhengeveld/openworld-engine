@@ -14,6 +14,7 @@ import { aankomst } from '../../engine/ov/grens.js';
 import { wijkAt } from '../ui.js';
 import { SPEL, GAME_MODES } from '../lijst.js';
 import { applyMode, selectMode, kiesSpel } from '../modes.js';
+import { t as woord } from './taal/index.js';
 import { VERSIE, GROOTST, keur, zelfde, zin } from './stand.js';
 import { neemPlaats, zetNeer } from './plaats.js';
 
@@ -136,9 +137,9 @@ async function hervat(o) {
   }
   if (G.gameMode !== o.spel) return; // intussen iets anders gekozen
   if (goed) return;
-  if (o.spel === 'vrij') ui.toast('De plek waar je was is er niet meer. Je begint bij het begin', 'verder');
+  if (o.spel === 'vrij') ui.toast(woord('plekWeg'), 'verder');
   else {
-    ui.toast('Verdergaan lukt hier niet meer. Kies hoe je opnieuw begint', 'verder');
+    ui.toast(woord('lukteNiet'), 'verder');
     kiesSpel(o.spel, () => applyMode('vrij'));
   }
 }
@@ -164,8 +165,12 @@ export function toonVerder(begin) {
   b.type = 'button';
   const wat = document.createElement('small'),
     kop = document.createElement('b');
-  kop.textContent = 'Verder waar je was';
-  wat.textContent = zin(o, spelVan(o.spel).naam, halverwege(o) && SPEL[o.spel].hervatTekst?.(o.eigen));
+  const vul = () => {
+    kop.textContent = woord('verder');
+    wat.textContent = zin(o, spelVan(o.spel).naam, halverwege(o) && SPEL[o.spel].hervatTekst?.(o.eigen));
+  };
+  vul();
+  haak('taal', vul);
   b.append(kop, wat);
   b.onclick = () => kiesVerder(o, begin);
   /* het beginscherm laat Enter en de controller altijd op Spelen drukken: staat deze knop aan, dan geldt hij */

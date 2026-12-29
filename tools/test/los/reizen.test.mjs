@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Praatrij, leestijd } from '../../../game/engine/kern/praatrij.js';
-import { TEKSTEN, WELKOM } from '../../../game/spellen/reizen/teksten.js';
+import nl from '../../../game/spellen/reizen/taal/nl.js';
+import en from '../../../game/spellen/reizen/taal/en.js';
 
 /** een rij die opschrijft wat er gezegd wordt: [tijd, tekst, seconden] */
 function proef(o = {}) {
@@ -101,11 +102,14 @@ test('een volle rij houdt het belangrijkste', () => {
 });
 
 test('de teksten: genoeg, kort, uniek en netjes', () => {
-  const T = Object.values(TEKSTEN).flat(),
-    alles = [...T, ...Object.values(WELKOM).flat()];
+  for (const taal of [nl, en]) keur(taal);
+});
+function keur({ zin, welkom }) {
+  const T = Object.values(zin).flat(),
+    alles = [...T, ...welkom];
   assert.ok(T.length >= 60 && T.length <= 80, `${T.length} regels`);
   assert.equal(new Set(alles).size, alles.length);
-  for (const [soort, L] of Object.entries(TEKSTEN)) assert.ok(L.length >= 2, soort);
+  for (const [soort, L] of Object.entries(zin)) assert.ok(L.length >= 2, soort);
   for (const t of alles) {
     assert.ok(t.length <= 75, `te lang: ${t}`);
     assert.ok(leestijd(t) < 7.5);
@@ -113,4 +117,4 @@ test('de teksten: genoeg, kort, uniek en netjes', () => {
     assert.doesNotMatch(t, /!!|\.\.\.|[—–<>]/);
     assert.doesNotMatch(t.replaceAll('{halte}', ''), /[{}]/, t);
   }
-});
+}

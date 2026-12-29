@@ -81,12 +81,12 @@ export const haalbaar = p =>
 
 export const xpTotaal = () => Object.values(S.steden).reduce((a, s) => a + (+s?.xp || 0), 0);
 const stapXp = n => Math.min(500, 100 + 40 * (n - 1));
-/** niveau, hoeveel je daarbinnen hebt en hoeveel de stap is */
+/** niveau, hoeveel je daarbinnen hebt, hoeveel de stap is en welk deel daarvan af is */
 export function niveau(xp = xpTotaal()) {
   let n = 1,
     r = Math.floor(xp);
   while (r >= stapXp(n)) r -= stapXp(n++);
-  return { n, in: r, nodig: stapXp(n), xp: Math.floor(xp) };
+  return { n, in: r, nodig: stapXp(n), deel: r / stapXp(n), xp: Math.floor(xp) };
 }
 
 export function geefXP(n) {
@@ -156,7 +156,7 @@ function doelen(teller, n) {
     D.stand.v[i] = (D.stand.v[i] || 0) + n;
     if (D.stand.v[i] >= q.doel) {
       D.stand.k[i] = true;
-      groei.beurt.dag.push(q.tekst);
+      groei.beurt.dag.push(q.teller);
       if (!stil) meld('dag', q);
       geefXP(DAG_XP);
       tel('dag_klaar');

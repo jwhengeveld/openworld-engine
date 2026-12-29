@@ -3,6 +3,7 @@ import { G } from '../../engine/kern/core.js';
 import { say, bubbles } from '../../engine/leven/actors.js';
 import { pl } from '../../engine/speler/player.js';
 import { $, tik, vul } from './basis.js';
+import { t } from './taal/index.js';
 
 // ---- het gespreksvenster: de ballon staat boven wie praat, de antwoorden onderin
 export let gesprek = null;
@@ -18,7 +19,10 @@ export function maakPaneel() {
   paneel.innerHTML = '<small></small><p hidden></p><div></div>';
   ($('hud') || document.body).append(paneel);
 }
-/** begin een gesprek: wie = { h, naam }, g = { k: { a: […] } }, m = geheugen voor deze figuur */
+/**
+ * begin een gesprek: wie = { h, naam }, m = geheugen voor deze figuur, g = { id, k } uit gesprekken.js (de zinnen staan in taal/),
+ * of zonder id met de zinnen erin: { k: { a: ['zin', ['antwoord', 'b', m => effect]] } }
+ */
 export function praat(wie, g, m, na) {
   sluit(true);
   gesprek = { wie, g, m, na, knoop: 'a', tekst: '', t: 0 };
@@ -28,12 +32,13 @@ function toon() {
   const q = gesprek,
     kn = q.g.k[q.knoop];
   if (!kn) return sluit();
-  const [t, ...keuzes] = kn;
-  q.tekst = vul(t, { naam: q.wie.naam, ...q.g.vul });
+  const Z = q.g.id && t.lijst(`gesprek.${q.g.id}.${q.knoop}`),
+    [zin, ...keuzes] = Z ? [Z[0], ...kn.map((k, i) => [Z[i + 1], ...k])] : kn;
+  q.tekst = vul(zin, { naam: q.wie.naam, ...q.g.vul });
   q.wie.h.said = G.time + 30;
   say(q.wie.h, q.tekst, 90);
   tik();
-  const L = keuzes.length ? keuzes : [['Tot ziens', null]];
+  const L = keuzes.length ? keuzes : [[t('totZiens'), null]];
   q.keuzes = L;
   paneel.children[0].textContent = q.wie.naam;
   paneel.children[2].replaceChildren(

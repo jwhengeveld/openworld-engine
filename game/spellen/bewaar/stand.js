@@ -1,6 +1,8 @@
 // Het formaat van "waar je was": nakijken wat er in de opslag staat, oude versies bijwerken en er een gewone zin van maken.
 // Alleen rekenwerk, zonder spel of scherm (toets: tools/test/los/bewaar.test.mjs).
 
+import { t as woord } from './taal/index.js';
+
 /** versie van de bewaarde stand. Verandert het formaat, hoog dit op en werk de oude stand bij in `overgang` */
 export const VERSIE = 1;
 /** groter dan dit bewaart een spel niet: de opslag van de browser is klein */
@@ -71,19 +73,23 @@ export const zelfde = (a, b) => {
 export function geleden(t, nu = Date.now()) {
   const m = (nu - t) / 6e4;
   if (!(t > 0) || m < 0) return '';
-  if (m < 2) return 'net nog';
-  if (m < 60) return `${Math.floor(m)} minuten geleden`;
-  if (m < 60 * 22) return `${Math.max(1, Math.round(m / 60))} uur geleden`;
+  if (m < 2) return woord('geleden.net');
+  if (m < 60) return woord('geleden.minuten', { n: Math.floor(m) });
+  if (m < 60 * 22) return woord('geleden.uren', { n: Math.max(1, Math.round(m / 60)) });
   const d = Math.max(1, Math.round(m / 1440));
-  return d === 1 ? 'gisteren' : d < 14 ? `${d} dagen geleden` : `${Math.round(d / 7)} weken geleden`;
+  return d === 1
+    ? woord('geleden.gisteren')
+    : d < 14
+      ? woord('geleden.dagen', { n: d })
+      : woord('geleden.weken', { n: Math.round(d / 7) });
 }
 const groot = t => t.replace(/^./, c => c.toUpperCase());
 /** `eigenTekst` komt van het spel zelf en staat dan op de plaats van de straat.
  * "Rondlopen, Zuidstedeweg in Merwestein, met de auto. 2 uur geleden" */
-export function zin(o, naam = o.naam || 'Spelen', eigenTekst = '', nu = Date.now()) {
+export function zin(o, naam = o.naam || woord('spelen'), eigenTekst = '', nu = Date.now()) {
   const { straat, wijk } = o.waar,
-    waar = straat && wijk ? `${straat} in ${wijk}` : straat || (wijk && `in ${wijk}`),
-    op = o.spel === 'vrij' && { auto: 'met de auto', fiets: 'op de fiets' }[o.hoe.soort],
-    wat = eigenTekst ? [naam, eigenTekst] : o.eigen ? [naam, waar, op] : [naam, 'vanaf het begin'];
+    waar = straat && wijk ? woord('straatWijk', { straat, wijk }) : straat || (wijk && woord('inWijk', { wijk })),
+    op = o.spel === 'vrij' && ['auto', 'fiets'].includes(o.hoe.soort) && woord(`hoe.${o.hoe.soort}`),
+    wat = eigenTekst ? [naam, eigenTekst] : o.eigen ? [naam, waar, op] : [naam, woord('vanafBegin')];
   return [wat.filter(Boolean).join(', '), groot(geleden(o.t, nu))].filter(Boolean).join('. ');
 }

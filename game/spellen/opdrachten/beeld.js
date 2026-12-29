@@ -8,6 +8,8 @@ import { kiesFig, figInfo } from '../../engine/leven/mensen.js';
 import { drawKit } from '../../engine/leven/life.js';
 import { haak } from '../../engine/kern/haken.js';
 import { input, on } from '../../engine/kern/input.js';
+import { getal } from '../../engine/kern/taal/taal.js';
+import { t } from './taal/index.js';
 
 // ---- mensen
 const hoogte = (x, z) => ground(x, z).h;
@@ -409,7 +411,7 @@ export function wijs(doel, pl) {
   const a = Math.atan2(fx * (doel.z - pl.z) - fz * (doel.x - pl.x), fx * (doel.x - pl.x) + fz * (doel.z - pl.z));
   wijzer.hidden = false;
   wijzer.firstChild.style.transform = `rotate(${a.toFixed(3)}rad)`;
-  wijzer.lastChild.textContent = d < 950 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`;
+  wijzer.lastChild.textContent = d < 950 ? `${Math.round(d)} m` : `${getal(d / 1000, 1)} km`;
 }
 /** een witte flits: de foto is genomen */
 export function flits() {
@@ -420,18 +422,16 @@ export function flits() {
 /** het logboek: wat je deed, nieuwste bovenaan */
 export function logboek(regels, kop) {
   if (!boek) {
-    boek = el('div', 'opd-boek', '<h3></h3><ul></ul><button type="button">Sluiten</button>');
+    boek = el('div', 'opd-boek', '<h3></h3><ul></ul><button type="button"></button>');
     boek.lastChild.onclick = () => {
       boek.hidden = true;
     };
     hud().append(boek);
   }
   tekst(boek.firstChild, kop);
+  tekst(boek.lastChild, t('logboek.sluiten'));
   boek.children[1].replaceChildren(
-    ...(regels.length
-      ? regels
-      : [['Nog niets. Iemand met een uitroepteken boven zijn hoofd helpt je op weg.', '']]
-    ).map(([a, b]) => {
+    ...(regels.length ? regels : [[t('logboek.leeg'), '']]).map(([a, b]) => {
       const li = el('li', '', '<span></span><b></b>');
       tekst(li.firstChild, a);
       tekst(li.lastChild, b);

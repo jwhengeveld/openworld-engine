@@ -11,6 +11,7 @@ import { sfx } from '../../engine/geluid/audio.js';
 import { puff } from '../../engine/effect/fx.js';
 import { $ } from '../stadextra.js';
 import { postNieuws } from './nieuws.js';
+import { t } from './taal/index.js';
 
 // ---- 7. DRIFT & NEAR-MISS COMBO + BACKFIRE
 let driftPts = 0,
@@ -40,8 +41,8 @@ export function stapDrift(dt) {
       driftPts += dt * sp * 14 * driftMult;
       driftMult = Math.min(4, 1 + Math.floor(driftPts / 320));
       comboT = 1.6;
-      comboTxt = `Drift ${Math.round(driftPts)}`;
-      comboSub = `${driftMult > 1 ? driftMult + ' keer zoveel, ' : ''}nitro erbij`;
+      comboTxt = t('drift.tel', { punten: Math.round(driftPts) });
+      comboSub = driftMult > 1 ? t('drift.keer', { x: driftMult }) : t('drift.nitro');
     } else if (driftPts > 180 && comboT > 0) {
       comboT -= dt;
       if (comboT <= 0) {
@@ -50,8 +51,8 @@ export function stapDrift(dt) {
         addMoney(euro);
         const st = streetAt(pl.x, pl.z) || STAD.naam;
         if (saveDriftRecord(pts, st) && ['vrij', 'race', 'gta'].includes(G.gameMode))
-          ui.toast(`Nieuw driftrecord: ${pts} punten (${st})`, 'drec');
-        if (pts > 900) postNieuws(`Spectaculaire drift van ${pts} punten in ${st}!`);
+          ui.toast(t('drift.record', { punten: pts, straat: st }), 'drec');
+        if (pts > 900) postNieuws(t('drift.nieuws', { punten: pts, straat: st }));
         driftPts = 0;
         driftMult = 1;
       }
@@ -73,8 +74,8 @@ export function stapDrift(dt) {
           pl.nitro = Math.min(1, (pl.nitro || 0) + 0.18);
           driftPts += 200;
           comboT = 1.8;
-          comboTxt = 'Rakelings!';
-          comboSub = '200 punten en nitro';
+          comboTxt = t('drift.rakelings');
+          comboSub = t('drift.rakelingsBij');
           G.rumble?.(0.2, 0.4, 80);
           sfx.checkpoint?.();
         }

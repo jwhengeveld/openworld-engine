@@ -1,6 +1,8 @@
 // De reservekopie: alles wat het spel in deze browser bewaart (alle steden) als één klein tekstbestand, en weer terug.
 // Alleen rekenwerk op iets met getItem, setItem, removeItem, key en length, zoals localStorage (toets: tools/test/los/bewaar.test.mjs).
 
+import { t as woord } from './taal/index.js';
+
 export const SOORT = 'openworld-voortgang',
   VERSIE = 1,
   /** wat er stond voordat er iets teruggezet werd */
@@ -58,13 +60,11 @@ export const maakBestand = (bak, { bekend = [], engine = '', nu = Date.now() } =
 
 /** leest een bestand: { sleutels, gemaakt } of { fout: wat er mis is } */
 export function leesBestand(tekst, bekend = []) {
-  if (typeof tekst !== 'string' || tekst.length > GROOTST)
-    return { fout: 'Dit bestand is te groot om van het spel te zijn.' };
+  if (typeof tekst !== 'string' || tekst.length > GROOTST) return { fout: woord('fout.groot') };
   const o = json(tekst.replace(/^\uFEFF/, ''));
-  if (!o || o.soort !== SOORT || !isObj(o.sleutels))
-    return { fout: 'Dit is geen bestand met voortgang, of het is beschadigd.' };
-  if (!Number.isInteger(o.v) || o.v < 1) return { fout: 'Dit is geen bestand met voortgang, of het is beschadigd.' };
-  if (o.v > VERSIE) return { fout: 'Dit bestand komt uit een nieuwere versie van het spel. Werk het spel eerst bij.' };
+  if (!o || o.soort !== SOORT || !isObj(o.sleutels)) return { fout: woord('fout.stuk') };
+  if (!Number.isInteger(o.v) || o.v < 1) return { fout: woord('fout.stuk') };
+  if (o.v > VERSIE) return { fout: woord('fout.nieuwer') };
   const alle = Object.entries(o.sleutels).filter(([, t]) => typeof t === 'string'),
     ids = stadIds(
       alle.map(([k]) => k),
@@ -72,7 +72,7 @@ export function leesBestand(tekst, bekend = []) {
       bekend
     ),
     goed = alle.filter(([k]) => hoortErbij(k, ids));
-  if (!goed.length) return { fout: 'In dit bestand staat geen voortgang.' };
+  if (!goed.length) return { fout: woord('fout.leeg') };
   const t = Date.parse(o.gemaakt);
   return { sleutels: Object.fromEntries(goed), gemaakt: Number.isFinite(t) ? t : 0 };
 }

@@ -7,16 +7,14 @@ import { ui } from '../../engine/kern/melding.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { say } from '../../engine/leven/actors.js';
 import { raster, wakker, verdwijn, omhoog } from '../../engine/leven/spul/spul.js';
+import { getal } from '../../engine/kern/taal/taal.js';
+import { t } from './taal/index.js';
 
 const BALLEN = new Set(['voetbal', 'basketbal', 'strandbal', 'tennisbal', 'pompoen', 'kool']),
   AFVAL = new Set(['blikje', 'fles', 'tennisbal', 'badeend', 'schep', 'laars', 'ballon', 'kool', 'frisbee']),
-  kies = L => L[(Math.random() * L.length) | 0];
-const T = {
-  doel: ['Doelpunt.', 'Hij zit.', 'Doelpunt. De keeper was er niet.', 'Raak.'],
-  poort: ['Tussen de pionnen. Dat telt.', 'Doelpunt, tussen twee pionnen.', 'Netjes ertussendoor.'],
-  bak: ['In de bak.', 'Opgeruimd.', 'Raak, in de prullenbak.'],
-  mens: ['Hé!', 'Die is niet van mij.', 'Oei.', 'Mag dat?', 'Bijna gevangen.', 'Uit!'],
-};
+  kies = L => L[(Math.random() * L.length) | 0],
+  /** 14 of 14,5: zoals de taal het schrijft */
+  meter = m => getal(m, Number.isInteger(m) ? 0 : 1);
 
 /** de records van dit apparaat, per stad */
 const KEY = sleutel('spul'),
@@ -63,7 +61,7 @@ function doel(o) {
   R.doel++;
   bewaar();
   sfx.ok?.();
-  ui.toast(kies(T.doel), 'spul-doel');
+  ui.toast(kies(t.lijst('doel')), 'spul-doel');
   return true;
 }
 /** tussen twee pionnen die overeind staan, een tot vijf meter uit elkaar */
@@ -78,7 +76,7 @@ function poort(o) {
         b = P[j],
         d = Math.hypot(a.x - b.x, a.z - b.z);
       if (d < 0.9 || d > 5 || o.y > a.y + 1 || !kruist(o, a.x, a.z, b.x, b.z)) continue;
-      ui.toast(kies(T.poort), 'spul-doel');
+      ui.toast(kies(t.lijst('poort')), 'spul-doel');
       sfx.ok?.();
       return true;
     }
@@ -97,7 +95,7 @@ function bak(o) {
   bewaar();
   sfx.blikje?.(1);
   sfx.klots?.(0.6);
-  ui.toast(kies(T.bak), 'spul-bak');
+  ui.toast(kies(t.lijst('bak')), 'spul-bak');
   return true;
 }
 function stap() {
@@ -119,25 +117,24 @@ function stap() {
 }
 let omT = -99,
   omN = 0;
-function gebeurt(id, wat, o, getal, extra) {
-  if (wat === 'ligt' && extra === 'schop' && BALLEN.has(id) && getal > 12) {
-    const m = Math.round(getal * 10) / 10,
-      t = String(m).replace('.', ',');
+function gebeurt(id, wat, o, ver, extra) {
+  if (wat === 'ligt' && extra === 'schop' && BALLEN.has(id) && ver > 12) {
+    const m = Math.round(ver * 10) / 10;
     if (m > R.ver) {
-      ui.toast(R.ver ? `${t} meter. Zo ver kwam je nog niet` : `${t} meter ver`, 'spul-ver');
+      ui.toast(R.ver ? t('ver.verder', { m: meter(m) }) : t('ver.eerste', { m: meter(m) }), 'spul-ver');
       roep('spul', id, 'record', o, m);
       R.ver = m;
       bewaar();
-    } else if (m > 18) ui.toast(`${t} meter. Je record is ${String(R.ver).replace('.', ',')}`, 'spul-ver');
-  } else if (wat === 'mens' && extra && hash2(extra.x | 0, G.time | 0) < 0.8) say(extra, kies(T.mens), 1.8);
+    } else if (m > 18) ui.toast(t('ver.record', { m: meter(m), oud: meter(R.ver) }), 'spul-ver');
+  } else if (wat === 'mens' && extra && hash2(extra.x | 0, G.time | 0) < 0.8) say(extra, kies(t.lijst('mens')), 1.8);
   else if (id === 'kliko' && wat === 'recht') {
     sfx.ok?.();
-    ui.toast(getal > 4 ? 'Hij staat weer. Alleen niet bij hetzelfde huis' : 'Hij staat weer. Netjes', 'spul-kliko');
+    ui.toast(t(ver > 4 ? 'kliko.anders' : 'kliko.netjes'), 'spul-kliko');
   } else if (id === 'kliko' && wat === 'om') {
     omN = G.time - omT < 12 ? omN + 1 : 1;
     omT = G.time;
     if (omN === 3) {
-      ui.toast('Drie kliko’s om. Het is vast oefening voor iets', 'spul-kliko');
+      ui.toast(t('kliko.drie'), 'spul-kliko');
       roep('spul', id, 'reeks', o, omN);
     }
   }

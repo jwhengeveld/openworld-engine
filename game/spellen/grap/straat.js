@@ -1,4 +1,4 @@
-// Voorbijgangers reageren op wat jij net deed: op de stoep rijden, uit het water komen, een kliko omschoppen, aanbellen. De teksten staan in teksten/straat.js;
+// Voorbijgangers reageren op wat jij net deed: op de stoep rijden, uit het water komen, een kliko omschoppen, aanbellen. De teksten staan in taal/ onder gedaan (over jou) en erbij (bij plek, weer en uur);
 // praat.js bewaakt de rust: nooit door een ander heen, en niet twee keer kort na elkaar dezelfde regel.
 import { G, kaartKlas, cls, terrain, CLS } from '../../engine/kern/core.js';
 import { haak } from '../../engine/kern/haken.js';
@@ -6,13 +6,14 @@ import { pl } from '../../engine/speler/player.js';
 import { inside } from '../../engine/wereld/shops.js';
 import { REGELS } from '../praat/teksten.js';
 import { zeg, actief } from '../praat/praat.js';
-import { GEDAAN, ERBIJ } from './teksten/straat.js';
+import nl from './taal/nl.js';
+import { t as tekst } from './taal/index.js';
 
 const rust = {};
 let wacht = null;
 /** iemand in de buurt zegt hier straks iets over; lukt dat niet binnen een paar tellen (niemand dichtbij), dan niet */
 export function reageer(cat, na = 0.8, { r = 16, pauze = 35, voor = false } = {}) {
-  if (!GEDAAN[cat] || (rust[cat] || 0) > G.time) return;
+  if (!nl.gedaan[cat] || (rust[cat] || 0) > G.time) return;
   if (!voor && wacht && wacht.van > G.time - 1) return; // `voor`: wat er van kwam is leuker dan de trap zelf
   wacht = { cat, van: G.time + na, tot: G.time + na + 8, r, pauze };
 }
@@ -60,8 +61,9 @@ const BAL = new Set(['voetbal', 'basketbal', 'strandbal', 'tennisbal', 'ballon']
   };
 
 export function bouwStraat() {
-  for (const [k, L] of Object.entries(ERBIJ)) (REGELS[k] ||= []).push(...L);
-  for (const [k, L] of Object.entries(GEDAAN)) (REGELS[k] ||= []).push(...L);
+  // een functie, dan volgt de regel de taal van de speler
+  for (const k in nl.erbij) (REGELS[k] ||= []).push(() => tekst.lijst(`erbij.${k}`));
+  for (const k in nl.gedaan) (REGELS[k] ||= []).push(() => tekst.lijst(`gedaan.${k}`));
   haak('spul', (soort, wat) => {
     if (!actief()) return;
     if (wat === 'schop') reageer(BAL.has(soort) ? 'balschop' : STUK[soort], 0.7);

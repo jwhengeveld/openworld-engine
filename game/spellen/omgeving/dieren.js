@@ -5,6 +5,7 @@ import { birds } from '../../engine/leven/dieren.js';
 import { people, say } from '../../engine/leven/actors.js';
 import { puff } from '../../engine/effect/fx.js';
 import * as B from './basis.js';
+import { t as tekst } from './taal/index.js';
 
 /** waar de hond van een wandelaar loopt (zelfde plek als bij het tekenen) */
 function hondVan(h) {
@@ -37,7 +38,7 @@ function aai(h) {
   B.kijkNaar(p.x, p.z);
   let geblaft = false;
   B.begin({
-    txt: 'Klaar',
+    txt: tekst('klaar'),
     houd: { x: pl.x, z: pl.z, h: pl.h, pose: 2 },
     stap(dt, t) {
       h.v = 0;
@@ -45,7 +46,7 @@ function aai(h) {
       B.bezig.houd.h = B.naar(nu.x, nu.z);
       if (!geblaft && t > 1) {
         geblaft = true;
-        say({ x: nu.x, y: h.y - 1.1, z: nu.z }, 'Woef!', 1.4);
+        say({ x: nu.x, y: h.y - 1.1, z: nu.z }, tekst('woef'), 1.4);
         say(h, B.zin('hondBaas'), 4);
         B.zeg('hond');
       }
@@ -84,7 +85,7 @@ function strooi(L, doel) {
   B.kijkNaar(doel.x, doel.z);
   voer = { ...doel, t: 0, L, tik: 0 };
   B.begin({
-    txt: 'Klaar',
+    txt: tekst('klaar'),
     houd: { x: pl.x, z: pl.z, h: pl.h, pose: 0 },
     stap: (dt, t) => t > 3 && B.klaar(),
   });
@@ -166,7 +167,7 @@ function jaag(q) {
     b.y1 = ground(b.x1, b.z1).h;
     b.T = L / 6.5;
   }
-  B.begin({ txt: 'Klaar', houd: { x: pl.x, z: pl.z, h: pl.h, pose: 0 }, stap: (dt, t) => t > 0.8 && B.klaar() });
+  B.begin({ txt: tekst('klaar'), houd: { x: pl.x, z: pl.z, h: pl.h, pose: 0 }, stap: (dt, t) => t > 0.8 && B.klaar() });
   B.sfx.stapje();
   B.sfx.flap();
   B.zeg('duif');
@@ -177,18 +178,18 @@ function jaag(q) {
 export function bouwDieren() {
   B.soort(() => {
     const k = hondBij(1.8);
-    return k && { d: k.d - 1, txt: 'De hond aaien', go: () => aai(k.h) };
+    return k && { d: k.d - 1, txt: tekst('aaien'), go: () => aai(k.h) };
   });
   B.soort(() => {
     const L = eendenBij(22);
     if (!L.length) return null;
     L.sort((a, b) => Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z));
     const doel = oeverNaar(L[0]);
-    return doel && { d: 0.7, txt: 'Eenden voeren', go: () => strooi(L, doel) };
+    return doel && { d: 0.7, txt: tekst('voeren'), go: () => strooi(L, doel) };
   });
   B.soort(() => {
     const q = duivenBij(9);
-    return q && { d: 1.6, txt: 'Duiven opjagen', go: () => jaag(q) };
+    return q && { d: 1.6, txt: tekst('opjagen'), go: () => jaag(q) };
   });
   B.elkBeeld(stapVoer);
 }

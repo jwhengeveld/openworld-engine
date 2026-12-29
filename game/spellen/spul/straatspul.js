@@ -1,6 +1,6 @@
 // Wat er op straat slingert: blikjes, flessen, dozen, pionnen, containers, karren en pallets.
 import * as T from 'three';
-import { soort } from '../../engine/leven/spul/spul.js';
+import { soort } from './soort.js';
 
 const PI = Math.PI,
   ZWART = [0.02, 0.02, 0.022],
@@ -10,7 +10,6 @@ const PI = Math.PI,
 
 export function meldStraatspul() {
   soort('blikje', {
-    naam: 'Blikje',
     vorm: 'rol',
     maat: [0.034, 0.06, 0.034],
     kg: 0.02,
@@ -33,7 +32,6 @@ export function meldStraatspul() {
     },
   });
   soort('fles', {
-    naam: 'Plastic fles',
     vorm: 'rol',
     maat: [0.034, 0.12, 0.034],
     kg: 0.04,
@@ -52,7 +50,6 @@ export function meldStraatspul() {
     },
   });
   soort('doos', {
-    naam: 'Kartonnen doos',
     maat: [0.21, 0.16, 0.16],
     kg: 0.5,
     stuiter: 0.12,
@@ -68,7 +65,6 @@ export function meldStraatspul() {
     },
   });
   soort('krat', {
-    naam: 'Krat',
     maat: [0.2, 0.14, 0.15],
     kg: 1.6,
     stuiter: 0.22,
@@ -96,7 +92,6 @@ export function meldStraatspul() {
     },
   });
   soort('pion', {
-    naam: 'Pion',
     maat: [0.19, 0.3, 0.19],
     kg: 0.9,
     stuiter: 0.35,
@@ -115,7 +110,6 @@ export function meldStraatspul() {
     },
   });
   soort('kliko', {
-    naam: 'Kliko',
     maat: [0.36, 0.54, 0.29],
     kg: 14,
     stuiter: 0.2,
@@ -152,7 +146,6 @@ export function meldStraatspul() {
     },
   });
   soort('vuilniszak', {
-    naam: 'Vuilniszak',
     vorm: 'doos',
     maat: [0.23, 0.25, 0.22],
     kg: 4,
@@ -179,7 +172,6 @@ export function meldStraatspul() {
     },
   });
   soort('winkelwagen', {
-    naam: 'Winkelwagen',
     maat: [0.46, 0.5, 0.28],
     kg: 16,
     stuiter: 0.15,
@@ -224,7 +216,6 @@ export function meldStraatspul() {
     },
   });
   soort('stoepbord', {
-    naam: 'Stoepbord',
     maat: [0.26, 0.45, 0.29],
     kg: 5,
     stuiter: 0.15,
@@ -250,7 +241,6 @@ export function meldStraatspul() {
     },
   });
   soort('autoband', {
-    naam: 'Autoband',
     vorm: 'rol',
     maat: [0.31, 0.1, 0.31],
     kg: 8,
@@ -272,7 +262,6 @@ export function meldStraatspul() {
     },
   });
   soort('pallet', {
-    naam: 'Pallet',
     omkeerbaar: true,
     maat: [0.6, 0.075, 0.4],
     kg: 18,
@@ -296,7 +285,6 @@ export function meldStraatspul() {
     },
   });
   soort('paraplu', {
-    naam: 'Vergeten paraplu',
     vorm: 'rol',
     maat: [0.04, 0.42, 0.04],
     kg: 0.4,

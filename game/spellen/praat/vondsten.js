@@ -8,11 +8,15 @@ import { things } from '../../engine/leven/life.js';
 import { inside } from '../../engine/wereld/shops.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { puff } from '../../engine/effect/fx.js';
-import { BORDJES, FLESSEN } from './gesprekken.js';
 import { bankjes, waterkant, lot } from './figuren.js';
 import { mem, bewaar, actief, tik } from './basis.js';
 import { bezig } from './venster.js';
 import { zeg, mag } from './omstanders.js';
+import { t } from './taal/index.js';
+
+/** bankjes met een naambordje (je vindt ze alleen als je dichtbij komt) en briefjes in een flessenpost aan het water */
+const BORDJES = 6,
+  FLESSEN = 3;
 
 // ---- verrassingen: wie goed kijkt, vindt ze
 const vinden = [];
@@ -21,25 +25,24 @@ export function bouwVondsten() {
       .slice(7)
       .filter(b => b.d > 25 && b.d < 900) /* de eerste bankjes zijn van de vaste figuren */,
     kies6 = [];
-  for (let i = 0; i < B.length && kies6.length < BORDJES.length; i++)
+  for (let i = 0; i < B.length && kies6.length < BORDJES; i++)
     if (lot(i, 9) < 0.25 && kies6.every(q => Math.hypot(q.x - B[i].x, q.z - B[i].z) > 60)) kies6.push(B[i]);
-  kies6.forEach((b, i) =>
-    vinden.push({ soort: 'bordje', i, x: b.x, y: b.y, z: b.z, txt: 'Bordje lezen', tekst: BORDJES[i] })
-  );
-  for (let i = 0; i < FLESSEN.length; i++) {
+  kies6.forEach((b, i) => vinden.push({ soort: 'bordje', i, x: b.x, y: b.y, z: b.z }));
+  for (let i = 0; i < FLESSEN; i++) {
     const w = waterkant(4 + i * 9);
     if (w && vinden.every(v => Math.hypot(v.x - w.x, v.z - w.z) > 40))
-      vinden.push({ soort: 'fles', i, x: w.x, z: w.z, y: null, txt: 'Flessenpost openen', tekst: FLESSEN[i] });
+      vinden.push({ soort: 'fles', i, x: w.x, z: w.z, y: null });
   }
   for (const v of vinden)
     things.push({
       x: v.x,
       z: v.z,
       r: v.soort === 'bordje' ? 1.5 : 2.2,
-      txt: () => v.txt,
+      txt: () => t(v.soort === 'fles' ? 'lees.fles' : 'lees.bordje'),
       on: () => actief() && !(v.soort === 'fles' && mem.vlag['fles' + v.i]) && !bezig(),
       go() {
-        ui.toast(v.tekst, 'vondst');
+        const L = t.lijst(v.soort === 'fles' ? 'fles' : 'bordje');
+        ui.toast(L[v.i % L.length], 'vondst');
         tik();
         const k = v.soort + v.i;
         if (!mem.vlag[k]) {
@@ -53,7 +56,7 @@ export function bouwVondsten() {
             if (n === kies6.length && n > 2) {
               addMoney(15);
               sfx.win();
-              setTimeout(() => ui.toast('Alle naambordjes gelezen. +€ 15'), 4200);
+              setTimeout(() => ui.toast(t('alleBordjes', { e: 15 })), 4200);
             }
           }
         }
@@ -133,7 +136,7 @@ export function stapDuif(dt) {
   if (duif.t < 40 && !duif.said) {
     duif.said = 1;
     zeg('duifvolgt');
-    setTimeout(() => duif.aan && say(duif, 'Roekoe.', 2.5), 2600);
+    setTimeout(() => duif.aan && say(duif, t('koer'), 2.5), 2600);
   }
 }
 

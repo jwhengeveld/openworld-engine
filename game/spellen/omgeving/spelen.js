@@ -1,9 +1,10 @@
 // De speeltuin: schommelen op het rek dat er al staat, en op speelplekken een glijbaan en een wipkip erbij.
-import { ground, cls, collide, plekken, lerp, clamp, angDiff } from '../../engine/kern/core.js';
+import { ground, cls, collide, elkOok, lerp, clamp, angDiff } from '../../engine/kern/core.js';
 import { pl } from '../../engine/speler/player.js';
 import { poles, speel } from '../../engine/wereld/props.js';
 import { Scatter } from '../../engine/bouw/geo.js';
 import * as B from './basis.js';
+import { t as tekst } from './taal/index.js';
 import * as M from './modellen.js';
 
 /** een onderdeel dat op de plek van een stilstaand ding komt en kan bewegen */
@@ -54,7 +55,7 @@ function schommel(q, item) {
     volgende = 6,
     hoek = 0;
   const b = {
-    txt: 'Afstappen',
+    txt: tekst('afstappen'),
     houd: zit(0, zwaai(0)),
     stap(dt, t) {
       const uitslag = Math.min(0.7, t * 0.12);
@@ -89,7 +90,7 @@ function wip(q) {
   let volgende = 3,
     vorig = 0;
   B.begin({
-    txt: 'Afstappen',
+    txt: tekst('afstappen'),
     houd: { x: q.x, z: q.z, y: q.y - 0.27, h: q.h, pose: 3 },
     stap(dt, t) {
       const a = Math.min(0.28, t * 0.2) * Math.sin(t * 5);
@@ -117,7 +118,7 @@ function glij(q) {
   const op = (x, hoog, pose) => ({ ...wereld(q, q.h, x, 0), y: q.y + hoog, h: q.h, pose });
   const van = wereld(q, q.h, -1.5, 0);
   B.begin({
-    txt: 'Eraf',
+    txt: tekst('eraf'),
     los: true,
     terug: false,
     houd: op(-1.5, 0, 0),
@@ -157,16 +158,17 @@ function glij(q) {
 let kippen;
 export function bouwSpelen(sc) {
   maakBewegers(sc);
-  const P = plekken('speel'),
-    schom = [],
-    glijen = [],
-    wippen = [];
-  for (let i = 0; i < P.length; i += 5) {
-    const q = { x: P[i], y: P[i + 1], z: P[i + 2], h: P[i + 3] },
-      soort = (i / 5) % 3;
+  const rek = B.rooster([]),
+    glijen = new Set(),
+    wippen = new Set(),
+    glijbanen = new Scatter(sc, M.glijbaanGeo(), [], { R: 160, cap: 40 });
+  kippen = new Scatter(sc, M.kipGeo(), [], { R: 120, cap: 40 });
+  elkOok('speel', (x, y, z, h, i) => {
+    const q = { x, y, z, h },
+      soort = i % 3;
     if (soort === 0) {
-      schom.push(q.x, q.y, q.z, q.h, 0);
-      continue;
+      rek.add(q);
+      return () => rek.del(q);
     }
     // een eigen toestel erbij, alleen waar het past: niet op de weg, niet in het water, niet in een muur
     const vrij = (soort === 1 ? [-1.5, 0, 1.8] : [0]).every(a => {
@@ -174,26 +176,27 @@ export function bouwSpelen(sc) {
         c = cls(w.x, w.z);
       return c !== 1 && c !== 3 && c !== 17 && !collide({ x: w.x, z: w.z }, 0.5, q.y);
     });
-    if (!vrij) continue;
-    if (soort === 1) glijen.push(q);
-    else wippen.push(q);
-  }
-  const items = L => L.map(q => [q.x, q.y, q.z, q.h, 1]);
-  const gi = items(glijen),
-    wi = items(wippen);
-  wippen.forEach((q, i) => (q.item = wi[i]));
-  new Scatter(sc, M.glijbaanGeo(), gi, { R: 160, cap: 40 });
-  kippen = new Scatter(sc, M.kipGeo(), wi, { R: 120, cap: 40 });
-  for (const q of glijen) poles.add({ x: q.x - Math.cos(q.h) * 0.45, z: q.z + Math.sin(q.h) * 0.45, y: q.y, r: 0.35 });
-  for (const q of wippen) poles.add({ x: q.x, z: q.z, y: q.y, r: 0.3 });
-
-  const rek = B.rooster(schom);
+    if (!vrij) return;
+    const item = [x, y, z, h, 1],
+      op = soort === 1 ? glijbanen : kippen,
+      p = soort === 1 ? { x: x - Math.cos(h) * 0.45, z: z + Math.sin(h) * 0.45, y, r: 0.35 } : { x, z, y, r: 0.3 };
+    op.add(item);
+    poles.add(p);
+    q.item = item;
+    const L = soort === 1 ? glijen : wippen;
+    L.add(q);
+    return () => {
+      op.weg(item);
+      poles.del(p);
+      L.delete(q);
+    };
+  });
   B.soort(() => {
     const k = B.dichtbij(rek, 2);
     if (!k) return null;
     let item = null;
     speel.sc?.near(k.o.x, k.o.z, 0.5, it => (item = it));
-    return { d: k.d - 0.9, txt: 'Schommelen', go: () => schommel(k.o, item) };
+    return { d: k.d - 0.9, txt: tekst('schommelen'), go: () => schommel(k.o, item) };
   });
   const dicht = (L, r, dx = 0) => {
     let b = null,
@@ -211,10 +214,10 @@ export function bouwSpelen(sc) {
   };
   B.soort(() => {
     const k = dicht(wippen, 1.4);
-    return k && { d: k.d - 0.4, txt: 'Op de wipkip', go: () => wip(k.o) };
+    return k && { d: k.d - 0.4, txt: tekst('wipkip'), go: () => wip(k.o) };
   });
   B.soort(() => {
     const k = dicht(glijen, 1.5, -1.3);
-    return k && { d: k.d - 0.4, txt: 'Van de glijbaan', go: () => glij(k.o) };
+    return k && { d: k.d - 0.4, txt: tekst('glijbaan'), go: () => glij(k.o) };
   });
 }

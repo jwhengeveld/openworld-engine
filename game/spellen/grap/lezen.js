@@ -13,18 +13,11 @@ import { TEKSTEN, borden, maakKlaar, spoor } from './plaatsen.js';
 import { stand, bewaar, kenmerk } from './staat.js';
 import { teken } from './toetsen.js';
 import { vernieuw } from './vel.js';
+import { vulTekst } from '../../engine/kern/taal/taal.js';
+import { t as woord } from './taal/index.js';
 import { reageer } from './straat.js';
 
-const KNOP = {
-    briefje: 'Briefje lezen',
-    voordeur: 'Bordje lezen',
-    krijt: 'Krijtbord lezen',
-    bank: 'Plaatje lezen',
-    verboden: 'Bord lezen',
-    halte: 'Mededeling lezen',
-    plaquette: 'Steen lezen',
-  },
-  BEREIK = { briefje: 1.5, voordeur: 1.7, krijt: 1.3, bank: 1.4, verboden: 1.7, halte: 2, plaquette: 1.7 };
+const BEREIK = { briefje: 1.5, voordeur: 1.7, krijt: 1.3, bank: 1.4, verboden: 1.7, halte: 2, plaquette: 1.7 };
 let vel = null,
   open = null,
   tot = 0,
@@ -50,9 +43,10 @@ function zoek() {
 }
 
 function lees(o) {
-  const [soort, ruw] = TEKSTEN[o.t],
-    vul = q => q.replaceAll('{stad}', STAD.naam).replaceAll('{straat}', streetAt(pl.x, pl.z) || 'deze straat'),
-    kop = Array.isArray(ruw) ? vul(ruw[0]) : soort === 'halte' ? 'Mededeling' : '',
+  const [soort, maak, vast] = TEKSTEN[o.t],
+    ruw = maak(),
+    vul = q => vulTekst(q, { stad: STAD.naam, straat: streetAt(pl.x, pl.z) || woord('dezeStraat') }),
+    kop = Array.isArray(ruw) ? vul(ruw[0]) : soort === 'halte' ? woord('mededeling') : '',
     tekst = vul(Array.isArray(ruw) ? ruw[1] : ruw);
   vel.className = soort;
   vel.children[0].textContent = kop;
@@ -63,7 +57,7 @@ function lees(o) {
   tot = G.time + 3.4 + tekst.length * 0.06;
   o.rust = G.time + 20; // even geen knop: dan kun je ook zitten, aanbellen of instappen
   sfx.ritsel?.(0.5);
-  onthoud(o, soort, Array.isArray(ruw) ? ruw.join() : ruw);
+  onthoud(o, soort, vast);
   if (Math.random() < 0.3) reageer('lezen', 1.5);
 }
 function onthoud(o, soort, ruw) {
@@ -108,7 +102,7 @@ export function bouwLezen() {
       return doel ? BEREIK[doel.s] : 0;
     },
     on: () => !!doel && (doel.rust || 0) <= G.time && pl.mode === 'walk' && actief() && !bezig(),
-    txt: () => KNOP[doel.s],
+    txt: () => woord.groep('knop')[doel.s],
     go: () => lees(doel),
   });
   // bij een voordeur gaat het bordje even voor de bel; daarna is de knop weer van de deur
@@ -116,7 +110,7 @@ export function bouwLezen() {
     'ding',
     () =>
       doel?.s === 'voordeur' && doel.rust === undefined && actief() && !bezig() && pl.mode === 'walk'
-        ? { t: 'ding', o: { go: () => lees(doel) }, txt: KNOP.voordeur }
+        ? { t: 'ding', o: { go: () => lees(doel) }, txt: woord('knop.voordeur') }
         : null,
     true
   );

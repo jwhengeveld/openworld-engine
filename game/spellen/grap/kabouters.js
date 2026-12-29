@@ -11,7 +11,7 @@ import { actief, bezig } from '../praat/praat.js';
 import { figuren } from '../praat/figuren.js';
 import { stand, bewaar } from './staat.js';
 import { teken } from './toetsen.js';
-import { KABOUTERS } from './teksten/kabouters.js';
+import { t as tekst } from './taal/index.js';
 
 const JAS = [
   [0.06, 0.16, 0.42],
@@ -86,13 +86,14 @@ export function bouwKabouters(scene) {
     },
     r: 2.2,
     on: () => actief() && !bezig() && !(plek.rust > G.time),
-    txt: () => 'Kabouters tellen',
+    txt: () => tekst('knop.tellen'),
     go: telze,
   });
 }
 function telze() {
   plek.rust = G.time + 12;
-  ui.toast(KABOUTERS[(Math.random() * KABOUTERS.length) | 0], 'kabouters');
+  const L = tekst.lijst('kabouters');
+  ui.toast(L[(Math.random() * L.length) | 0], 'kabouters');
   sfx.klots?.(0.5);
   // het kaartje van het geheim komt pas als je dit gelezen hebt
   geteld = G.time + 4;

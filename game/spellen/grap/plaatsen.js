@@ -4,25 +4,35 @@ import { net, nearest, FEET } from '../../engine/wereld/net.js';
 import { shops } from '../../engine/wereld/shops.js';
 import { START } from '../../engine/speler/player.js';
 import { STAD } from '../../engine/kern/stad.js';
-import { BRIEFJES } from './teksten/briefjes.js';
-import { VOORDEUR } from './teksten/voordeur.js';
-import { KRIJT } from './teksten/krijt.js';
-import { BANK } from './teksten/bank.js';
-import { VERBODEN } from './teksten/verboden.js';
-import { HALTE } from './teksten/halte.js';
-import { PLAQUETTE } from './teksten/plaquette.js';
+import nl from './taal/nl.js';
+import { vulTekst } from '../../engine/kern/taal/taal.js';
+import { t as tekst } from './taal/index.js';
 import { EIGEN_TEKST } from './eigen.js';
 
 /** alles wat er te lezen is: { s: soort, x, y, z, h: kant waar de tekst naartoe wijst, t: nummer in TEKSTEN, klaar } */
 export const borden = new Hash(16);
-/** alle teksten op volgorde van de tekenplaat: [soort, tekst of [kop, regel]] */
+/** alle teksten op volgorde van de tekenplaat: [soort, () => tekst of [kop, regel] in de taal van de speler, de vaste Nederlandse tekst: daaraan
+ * herkent de voortgang wat je las, in elke taal] */
 export const TEKSTEN = [];
 const vanaf = {},
   gebruikt = new Map(),
   aantal = {};
-const erbij = (soort, L) => {
-  vanaf[soort] = [TEKSTEN.length, L.length];
-  for (const t of L) TEKSTEN.push([soort.split(':')[0], t]);
+/** bij een verbod staat de kop voor de | */
+const knip = q => (q.includes('|') ? q.split('|') : q);
+/** `vul` geeft per regel wat er ingevuld wordt */
+const erbij = (soort, sleutel, bron, vul = () => null) => {
+  vanaf[soort] = [TEKSTEN.length, bron.length];
+  bron.forEach((q, i) => {
+    const maak = (r, streken) => {
+      const v = vul(i, streken);
+      return knip(v ? vulTekst(r, v) : r);
+    };
+    TEKSTEN.push([
+      soort.split(':')[0],
+      () => maak(tekst.lijst(`hangt.${sleutel}`)[i] ?? q, tekst.lijst('streek')),
+      String(maak(q, nl.streek)),
+    ]);
+  });
 };
 export const soortenHier = () => Object.keys(aantal);
 
@@ -123,7 +133,6 @@ export function bijDeur(x, y, z, h, lot) {
 
 /** drie briefjes die naar elkaar verwijzen: het eerste vlak bij het begin, de tekst volgt uit waar ze hangen */
 export const spoor = [];
-const STREEK = ['oosten', 'zuidoosten', 'zuiden', 'zuidwesten', 'westen', 'noordwesten', 'noorden', 'noordoosten'];
 function hangSpoor() {
   const lampen = [];
   elk('lamp', (x, y, z, h, i) => {
@@ -144,17 +153,16 @@ function hangSpoor() {
     if (!K.length) return (spoor.length = 0);
     spoor.push((van = K[0]));
   }
-  const wijs = (a, b) => {
+  const wijs = (a, b, streken) => {
     const dx = b.x - a.x,
       dz = b.z - a.z;
-    return `naar het ${STREEK[Math.round(Math.atan2(dz, dx) / 0.7854 + 8) % 8]}, ongeveer ${Math.round(Math.hypot(dx, dz) / 7.5) * 10} stappen`;
+    return {
+      streek: streken[Math.round(Math.atan2(dz, dx) / 0.7854 + 8) % 8],
+      m: Math.round(Math.hypot(dx, dz) / 7.5) * 10,
+    };
   };
   const [a, b, c] = spoor;
-  erbij('briefje:spoor', [
-    `Briefje 1 van 3. Het volgende hangt ${wijs(a, b)}. Wie dit leest, is al op een derde.`,
-    `Briefje 2 van 3. Nummer drie hangt ${wijs(b, c)}. Nummer één praat de hele tijd over je.`,
-    'Briefje 3 van 3. Eindelijk. Wij dachten dat er nooit iemand zou komen. Kijk omhoog.',
-  ]);
+  erbij('briefje:spoor', 'spoor', nl.hangt.spoor, (i, L) => (i === 0 ? wijs(a, b, L) : i === 1 ? wijs(b, c, L) : null));
   spoor.forEach((l, i) => {
     // hangt hier al een gewoon briefje, dan maakt dat plaats
     borden.near(l.x, l.z, 1, o => {
@@ -178,7 +186,8 @@ const kaartGoed = (x, z) => !!nearest(x, z, FEET, 14);
 function eigenTeksten() {
   if (!EIGEN_TEKST.length) return;
   const a = TEKSTEN.length;
-  for (const [, s, t] of EIGEN_TEKST) TEKSTEN.push([s, t]);
+  for (const [plek, s, t, n = 0] of EIGEN_TEKST)
+    TEKSTEN.push(typeof t === 'function' ? [s, t, `${plek} ${s} ${n}`] : [s, () => t, String(t)]);
   EIGEN_TEKST.forEach(([plek, s, , n = 0], i) => {
     const P = Array.isArray(plek) ? plek : (STAD.plekken || []).find(p => p[0] === plek)?.slice(2);
     if (!P) return;
@@ -222,13 +231,9 @@ export function maakKlaar(o) {
 
 /** tijdens het laden: alles een plek geven. De voordeuren komen later, als de panden er zijn */
 export function hangOp() {
-  erbij('briefje', BRIEFJES);
-  erbij('voordeur', VOORDEUR);
-  for (const k in KRIJT) erbij('krijt:' + k, KRIJT[k]);
-  erbij('bank', BANK);
-  erbij('verboden', VERBODEN);
-  erbij('halte', HALTE);
-  erbij('plaquette', PLAQUETTE);
+  for (const k in nl.hangt)
+    if (k === 'krijt') for (const w in nl.hangt.krijt) erbij('krijt:' + w, 'krijt.' + w, nl.hangt.krijt[w]);
+    else if (k !== 'spoor') erbij(k, k, nl.hangt[k]);
   opPalen();
   opStoep();
   langsPaden();

@@ -1,7 +1,10 @@
 // Eén tekenplaat met alle leesteksten en één net waarin alleen staat wat dichtbij hangt: samen één tekening, één materiaal en geen nieuwe spullen tijdens het spelen.
 import * as T from 'three';
 import { G, patch, hash2 } from '../../engine/kern/core.js';
+import { haak } from '../../engine/kern/haken.js';
 import { STAD } from '../../engine/kern/stad.js';
+import { vulTekst } from '../../engine/kern/taal/taal.js';
+import { t as woord } from './taal/index.js';
 import { TEKSTEN, borden, maakKlaar } from './plaatsen.js';
 
 /** per soort: maat op de plaat in punten, breedte en hoogte in meters, inkt, vlak en lettertype */
@@ -67,7 +70,7 @@ function tekenVel(g, soort, t, B, H) {
     g.fillRect(B / 2 - 24, 3, 48, 13);
   }
   if (V.kop) {
-    const kop = Array.isArray(t) ? t[0] : 'Mededeling';
+    const kop = Array.isArray(t) ? t[0] : woord('mededeling');
     g.fillStyle = V.kop;
     g.fillRect(0, 0, B, 46);
     g.fillStyle = '#fff';
@@ -112,24 +115,33 @@ function maakPlaat() {
   c.height = Math.round(H * k);
   const g = c.getContext('2d');
   g.scale(k, k);
-  Object.entries(EFFEN).forEach(([naam, kleur], i) => {
-    g.fillStyle = kleur;
-    g.fillRect(0, i * 24, 22, 24);
-    vast[naam] = [10 / B, (i * 24 + 11) / H, 12 / B, (i * 24 + 13) / H];
-  });
-  TEKSTEN.forEach(([s, t], i) => {
-    const [vx, vy, b, h] = vak[i];
-    g.save();
-    g.translate(vx, vy);
-    const vul = q => q.replaceAll('{stad}', STAD.naam).replaceAll('{straat}', 'deze straat');
-    tekenVel(g, s, Array.isArray(t) ? t.map(vul) : vul(t), b, h);
-    g.restore();
-    uvs[i] = [(vx + 1) / B, (vy + 1) / H, (vx + b - 1) / B, (vy + h - 1) / H];
-  });
+  const teken = () => {
+    Object.entries(EFFEN).forEach(([naam, kleur], i) => {
+      g.fillStyle = kleur;
+      g.fillRect(0, i * 24, 22, 24);
+      vast[naam] = [10 / B, (i * 24 + 11) / H, 12 / B, (i * 24 + 13) / H];
+    });
+    TEKSTEN.forEach(([s, maak], i) => {
+      const t = maak(),
+        [vx, vy, b, h] = vak[i];
+      g.save();
+      g.translate(vx, vy);
+      const vul = q => vulTekst(q, { stad: STAD.naam, straat: woord('dezeStraat') });
+      tekenVel(g, s, Array.isArray(t) ? t.map(vul) : vul(t), b, h);
+      g.restore();
+      uvs[i] = [(vx + 1) / B, (vy + 1) / H, (vx + b - 1) / B, (vy + h - 1) / H];
+    });
+  };
+  teken();
   const t = new T.CanvasTexture(c);
   t.colorSpace = T.SRGBColorSpace;
   t.flipY = false;
   t.anisotropy = G.q.simpel ? 2 : 8;
+  // een andere taal: dezelfde vakken, andere woorden
+  haak('taal', () => {
+    teken();
+    t.needsUpdate = true;
+  });
   return t;
 }
 

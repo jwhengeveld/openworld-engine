@@ -7,20 +7,9 @@ import { live } from '../../engine/kern/live.js';
 import { net } from '../../engine/wereld/net.js';
 import { adres, winkels, vrij, afst, kies, hussel } from './plaatsen.js';
 import { persoon, kijk, zeg } from './beeld.js';
-import { niveau, klaar, mislukt, dicht, ver, bij, knop, heen, schok } from './basis.js';
-
-const WAREN = {
-  bakker: ['een warm roggebrood', 'een zak verse krentenbollen', 'twaalf saucijzenbroodjes'],
-  eten: ['een pan tomatensoep', 'drie porties friet', "een doos loempia's"],
-  cafe: ['vier koppen koffie', 'een appeltaart uit de oven', 'een kan warme chocolademelk'],
-};
-const DEUR = [
-  'Precies op tijd. Mijn maag begon al te vergaderen.',
-  'Heerlijk. Ik zeg tegen niemand dat ik het zelf niet gebakken heb.',
-  'Dank je. De kat had al een servetje om.',
-  'O, wat ruikt dat goed. Jij mag blijven bellen.',
-];
-const KOUD = ['Lauw. Maar het gebaar is warm.', 'Koud geworden. Dan noemen we het een salade.'];
+import { maakSoort, niveau, klaar, mislukt, dicht, ver, bij, knop, heen, schok } from './basis.js';
+import { t as tekst } from './taal/index.js';
+import { hoofd } from './taal/index.js';
 
 /** iemand in de deur die het aanneemt: tekent zichzelf tot hij vertrekt */
 const klant = p => {
@@ -28,22 +17,18 @@ const klant = p => {
   return persoon(s.x, s.z, {});
 };
 
-export const bezorg = {
+export const bezorg = maakSoort({
   id: 'bezorg',
-  titel: 'Warm bezorgd',
   waar: 'winkel',
   zaken: ['bakker', 'eten', 'cafe'],
-  wie: ['De bakkersjongen', 'De kok', 'Mevrouw van de toonbank'],
   keten: 'taart',
-  knop: 'Iets warms bezorgen',
-  wat: 'Breng het warm aan de deur. Hoe warmer, hoe meer fooi.',
   maak(o) {
     const doel = adres(o.x, o.z, 100 + o.n * 40, 260 + o.n * 80);
-    const wat = kies(WAREN[o.kind] || WAREN.eten);
+    const wat = kies(tekst.lijst('waren.' + (tekst.heeft('waren.' + o.kind) ? o.kind : 'eten')));
     return {
       doel,
       wat,
-      intro: `${wat[0].toUpperCase() + wat.slice(1)} voor ${doel.naam}. Breng het voor het koud is!`,
+      intro: tekst('bezorg.intro', { wat: hoofd(wat), naam: doel.naam }),
     };
   },
   begin(j) {
@@ -62,18 +47,18 @@ export const bezorg = {
       j.weer = W.name;
       setWeather('regen', false);
       j.koud = 1.25;
-      ui.toast('Het begint te regenen. Je jas eromheen!', 'bui');
+      ui.toast(tekst('bezorg.regen'), 'bui');
     }
     j.warm -= (dt / j.t0) * (j.koud || 1);
-    if (j.warm <= 0) return mislukt(j, `Steenkoud. ${j.doel.naam} heeft inmiddels boterhammen met kaas.`);
+    if (j.warm <= 0) return mislukt(j, tekst('bezorg.steenkoud', { naam: j.doel.naam }));
     T_.push([j.doel.x, j.doel.z, 2.4, 1, 1]);
     kijk(j.man, pl.x, pl.z);
     if (!bij(j.doel, 5)) return;
     if (j.verhuisd) {
       j.verhuisd = false;
       const n = adres(j.doel.x, j.doel.z, 70, 190, [j.d, j.doel]);
-      zeg(j.man, 'Die woont hier niet meer!', 4);
-      ui.toast(`Verhuisd! Nu naar ${n.naam}`, 'verhuisd');
+      zeg(j.man, tekst('bezorg.weg'), 4);
+      ui.toast(tekst('bezorg.verhuisd', { naam: n.naam }), 'verhuisd');
       j.doel = n;
       j.man = klant(n);
       j.warm = Math.min(1, j.warm + afst(n, { x: pl.x, z: pl.z }) / 2.4 / j.t0);
@@ -81,14 +66,14 @@ export const bezorg = {
       sfx.tick();
       return;
     }
-    const zin = kies(j.warm > 0.35 ? DEUR : KOUD),
+    const zin = kies(tekst.lijst(j.warm > 0.35 ? 'bezorg.deur' : 'bezorg.koud')),
       d = afst(j.d, j.doel);
     klaar(j, 30 + d * 0.12 + j.warm * 60, zin);
   },
   hud(j) {
     const p = Math.max(0, Math.round(j.warm * 100));
     return {
-      d: `Naar ${j.doel.naam}, ${p > 60 ? 'dampend' : p > 30 ? 'nog warm' : 'koelt af'}`,
+      d: tekst(p > 60 ? 'bezorg.hud.heet' : p > 30 ? 'bezorg.hud.warm' : 'bezorg.hud.koel', { naam: j.doel.naam }),
       s: `${p}%`,
       low: p < 25,
       dist: ver(j.doel),
@@ -100,41 +85,22 @@ export const bezorg = {
   eind(j) {
     if (j.weer) setWeather(j.weer, false);
   },
-};
+});
 
-const LIJST = {
-  bakker: ['een half bruin', 'krentenbollen'],
-  super: ['hagelslag', 'een pak melk', 'wc-papier'],
-  drogist: ['pleisters', 'tandpasta'],
-  eten: ['een bakje mayonaise', 'twee kroketten'],
-  slager: ['gehakt'],
-  bloemen: ['een bosje tulpen'],
-  boeken: ['een puzzelboekje'],
-  dier: ['een zak vogelzaad'],
-  kleding: ['een paar sokken'],
-  wonen: ['gloeilampjes'],
-  sport: ['een tennisbal'],
-  cafe: ['een zakje koffiebonen'],
-  kapper: ['een potje gel'],
-};
-export const boodschappen = {
+export const boodschappen = maakSoort({
   id: 'boodschappen',
-  titel: 'Het boodschappenlijstje',
   waar: 'huis',
-  wie: ['De buurvrouw', 'Opa van nummer 3', 'De buurman'],
   keten: 'markt',
   act: 'zwaai',
-  knop: 'Boodschappen doen voor de buurt',
-  wat: 'Langs drie winkels in de volgorde die jij handig vindt, en dan terug.',
   maak(o) {
     const n = o.n > 2 ? 4 : 3,
       L = [],
       soorten = new Set();
     for (const w of winkels(o.x, o.z, 15, 380)) {
       if (L.length >= n) break;
-      if (!LIJST[w.kind] || soorten.has(w.kind) || L.some(q => afst(q, w) < 25)) continue;
+      if (!tekst.heeft('lijst.' + w.kind) || soorten.has(w.kind) || L.some(q => afst(q, w) < 25)) continue;
       soorten.add(w.kind);
-      L.push({ x: w.x, z: w.z, naam: w.naam, kind: w.kind, wat: kies(LIJST[w.kind]) });
+      L.push({ x: w.x, z: w.z, naam: w.naam, kind: w.kind, wat: kies(tekst.lijst('lijst.' + w.kind)) });
     }
     while (L.length < n) {
       const a = adres(o.x, o.z, 70, 260, L);
@@ -144,12 +110,10 @@ export const boodschappen = {
         z: a.z,
         naam: a.naam,
         kind: 'huis',
-        wat: kies(['een ei (lenen)', 'een kopje suiker', 'de grote pan']),
+        wat: kies(tekst.lijst('lijst.huis')),
       });
     }
-    return L.length < 2
-      ? null
-      : { L, intro: `Mijn lijstje: ${L.map(q => q.wat).join(', ')}. De volgorde mag je zelf weten.` };
+    return L.length < 2 ? null : { L, intro: tekst('boodschappen.intro', { lijst: L.map(q => q.wat).join(', ') }) };
   },
   begin(j) {
     j.L = j.d.L.map(q => ({ ...q }));
@@ -166,9 +130,7 @@ export const boodschappen = {
         klaar(
           j,
           40 + j.len * 0.08 + (j.t < j.len / 3 + 40 ? 30 : 0),
-          j.op
-            ? 'Alles er, zelfs met die omweg. Jij mag de volgende keer weer.'
-            : 'Alles er! En geen enkele zak chips extra. Knap.'
+          tekst(j.op ? 'boodschappen.omweg' : 'boodschappen.goed')
         );
       return;
     }
@@ -179,13 +141,13 @@ export const boodschappen = {
     for (const q of rest) T_.push([q.x, q.z, 1.6, q === n ? 1 : 0.5, 1]);
     for (const q of rest)
       if (bij(q, 5))
-        return knop(j, q.kind === 'huis' ? `Vragen om ${q.wat}` : `Kopen: ${q.wat}`, () => {
+        return knop(j, tekst(q.kind === 'huis' ? 'boodschappen.vraag' : 'boodschappen.koop', { wat: q.wat }), () => {
           if (j.op && j.L.some(x => x.ok)) {
             j.op = false;
             const w =
               winkels(q.x, q.z, 30, 400, [q.kind]).find(w => !j.L.some(x => afst(x, w) < 25)) ||
               adres(q.x, q.z, 60, 220, j.L);
-            ui.toast(`${q.wat[0].toUpperCase() + q.wat.slice(1)} is op. Probeer ${w.naam}`, 'op');
+            ui.toast(tekst('boodschappen.op', { wat: hoofd(q.wat), naam: w.naam }), 'op');
             Object.assign(q, { x: w.x, z: w.z, naam: w.naam });
             sfx.tick();
             return;
@@ -202,9 +164,9 @@ export const boodschappen = {
           s: `${j.L.length - rest.length}/${j.L.length}`,
           dist: ver(j.n || j.d),
         }
-      : { d: 'Breng de tas terug', s: '', dist: ver(j.d) };
+      : { d: tekst('boodschappen.terug'), s: '', dist: ver(j.d) };
   },
-};
+});
 
 /** huizen langs een straat met een naam: om de achttien meter, om en om links en rechts */
 function wijk(x, z, n) {
@@ -247,21 +209,17 @@ function wijk(x, z, n) {
   }
   return null;
 }
-export const krant = {
+export const krant = maakSoort({
   id: 'krant',
-  titel: 'De krantenwijk',
   waar: 'huis',
-  wie: ['De krantenbaas', 'De wijkverdeler'],
   keten: 'tijdrit',
   fig: 'ma12',
-  knop: 'Een krantenwijk lopen',
-  wat: 'Een straat vol brievenbussen en een klok. Je hoeft niet te stoppen: erlangs is genoeg.',
   maak(o) {
     const w = wijk(o.x, o.z, 6 + o.n * 3);
     return (
       w && {
         ...w,
-        intro: `${w.L.length} kranten voor de ${w.naam}. Erlangs lopen of fietsen is genoeg, de bus doet de rest.`,
+        intro: tekst('krant.intro', { n: w.L.length, straat: w.naam }),
       }
     );
   },
@@ -303,27 +261,19 @@ export const krant = {
       } else h.v = 0;
       if (!j.blaf) {
         j.blaf = 1;
-        zeg({ x: h.x, z: h.z }, 'Woef!', 3);
-        ui.toast('Deze hond vindt de krant ook interessant', 'hond');
+        zeg({ x: h.x, z: h.z }, tekst('krant.woef'), 3);
+        ui.toast(tekst('krant.hond'), 'hond');
       }
     }
-    if (!rest.length)
-      return klaar(
-        j,
-        40 + j.L.length * 8 + j.tijd,
-        j.hond
-          ? 'Alle kranten bezorgd, en de hond heeft de sportpagina gelezen.'
-          : 'Alle kranten in de bus, en niet één in de heg. Meestal.'
-      );
+    if (!rest.length) return klaar(j, 40 + j.L.length * 8 + j.tijd, tekst(j.hond ? 'krant.klaarHond' : 'krant.klaar'));
     if (j.tijd <= 0) {
-      if (n >= j.L.length * 0.7)
-        return klaar(j, 20 + n * 6, `${n} van de ${j.L.length}. De rest krijgt morgen twee kranten.`);
-      return mislukt(j, `Maar ${n} van de ${j.L.length} bezorgd. De telefoon van de krant staat roodgloeiend.`);
+      if (n >= j.L.length * 0.7) return klaar(j, 20 + n * 6, tekst('krant.bijna', { n, tot: j.L.length }));
+      return mislukt(j, tekst('krant.mis', { n, tot: j.L.length }));
     }
   },
   hud(j) {
     return {
-      d: `${j.L.filter(q => q.ok).length} van ${j.L.length} kranten, ${j.d.naam}`,
+      d: tekst('krant.hud', { n: j.L.filter(q => q.ok).length, tot: j.L.length, straat: j.d.naam }),
       time: j.tijd,
       low: j.tijd < 20,
       dist: j.n && ver(j.n),
@@ -344,24 +294,20 @@ export const krant = {
     if (j.vlucht.length > 2) j.vlucht.shift();
     if (j.hond) pen.dier(j.hond);
   },
-};
+});
 
-export const taart = {
+export const taart = maakSoort({
   id: 'taart',
-  titel: 'De verjaardagstaart',
   waar: 'winkel',
   zaken: ['bakker', 'super'],
-  wie: ['De banketbakker', 'De taartenmevrouw'],
   keten: 'optocht',
-  knop: 'Een taart heel overbrengen',
-  wat: 'Niet rennen, niet hard remmen, niet tegen paaltjes. Binnen de tijd én heel.',
   maak(o) {
     const doel = adres(o.x, o.z, 140 + o.n * 30, 320 + o.n * 60);
     const jaar = 6 + ((Math.random() * 85) | 0);
     return {
       doel,
       jaar,
-      intro: `Een taart met drie lagen voor ${doel.naam}: ${jaar} kaarsjes, nou ja, eentje. Rustig aan!`,
+      intro: tekst('taart.intro', { naam: doel.naam, jaar }),
     };
   },
   begin(j) {
@@ -382,18 +328,18 @@ export const taart = {
         j.heel -= (v - 4) * dt * 2.4;
         if (!j.ren) {
           j.ren = 1;
-          ui.toast('Niet rennen met taart!', 'ren');
+          ui.toast(tekst('taart.ren'), 'ren');
         }
       }
     }
-    if (j.heel < 40) return mislukt(j, 'Het is nu een toetje. Een heel groot toetje, in een doos.');
-    if (j.tijd <= 0) return mislukt(j, 'Het feest is voorbij. Ze hebben met een eierkoek gezongen.');
+    if (j.heel < 40) return mislukt(j, tekst('taart.toetje'));
+    if (j.tijd <= 0) return mislukt(j, tekst('taart.voorbij'));
     T_.push([j.doel.x, j.doel.z, 2.4, 1, 1]);
     kijk(j.man, pl.x, pl.z);
     if (j.wissel && ver(j.doel) < afst(j.d, j.doel) * 0.5) {
       j.wissel = false;
       const n = adres(j.doel.x, j.doel.z, 60, 160, [j.d, j.doel]);
-      ui.toast(`Berichtje: het feest is bij de overburen, ${n.naam}`, 'wissel');
+      ui.toast(tekst('taart.wissel', { naam: n.naam }), 'wissel');
       j.doel = n;
       j.man = klant(n);
       j.tijd += afst({ x: pl.x, z: pl.z }, n) / 2;
@@ -401,23 +347,17 @@ export const taart = {
       sfx.ring?.();
     }
     if (bij(j.doel, 5))
-      klaar(
-        j,
-        50 + afst(j.d, j.doel) * 0.1 + (j.heel - 40) * 1.2,
-        j.heel > 90
-          ? 'Geen kreukje! Jij mag volgend jaar weer, dan is het een toren.'
-          : 'Een beetje scheef, maar dat was de taart van vorig jaar ook.'
-      );
+      klaar(j, 50 + afst(j.d, j.doel) * 0.1 + (j.heel - 40) * 1.2, tekst(j.heel > 90 ? 'taart.heel' : 'taart.scheef'));
   },
   bots(j, v) {
     if (v > 2) {
       j.heel -= v * 2.5;
-      ui.toast('Au, de slagroom!', 'au');
+      ui.toast(tekst('taart.au'), 'au');
     }
   },
   hud(j) {
     return {
-      d: `Taart naar ${j.doel.naam}, ${Math.round(j.heel)}% heel`,
+      d: tekst('taart.hud', { naam: j.doel.naam, p: Math.round(j.heel) }),
       time: j.tijd,
       low: j.heel < 60 || j.tijd < 20,
       dist: ver(j.doel),
@@ -430,34 +370,20 @@ export const taart = {
       f = pl.mode === 'walk' ? 0.38 : pl.mode === 'bike' ? 0.6 : -0.2;
     pen.ding('taart', pl.x + Math.cos(a) * f, pl.z - Math.sin(a) * f, a, h, pl.mode === 'walk' ? 0.75 : 1);
   },
-};
+});
 
-const SPULLEN = [
-  'de lamp van oma',
-  'een doos vol sokken',
-  'de cactus',
-  'het aquarium (zonder vissen)',
-  'drie dozen puzzels',
-  'de schemerlamp',
-  'een doos met opschrift DIVERSEN',
-  'het verzameld serviesgoed',
-];
-export const verhuizen = {
+export const verhuizen = maakSoort({
   id: 'verhuizen',
-  titel: 'De verhuizing',
   waar: 'huis',
-  wie: ['De verhuizer', 'Meneer met de dozen', 'De nieuwe buurvrouw'],
   keten: 'boodschappen',
-  knop: 'Helpen verhuizen',
-  wat: 'Dozen van het ene huis naar het andere. Te voet passen er twee op je arm, op de fiets drie, in de auto vier.',
   maak(o) {
     const naar = adres(o.x, o.z, 80, 200 + o.n * 40);
     const n = 3 + o.n;
     return {
       naar,
       n,
-      wat: hussel([...SPULLEN]).slice(0, n),
-      intro: `${n} dozen naar ${naar.naam}. Op de fiets passen er drie tegelijk, zegt mijn schoonzus.`,
+      wat: hussel(tekst.lijst('verhuizen.spullen').slice()).slice(0, n),
+      intro: tekst('verhuizen.intro', { n, naam: naar.naam }),
     };
   },
   begin(j) {
@@ -476,29 +402,23 @@ export const verhuizen = {
     j.doel = doel;
     T_.push([doel.x, doel.z, 2.2, 1, 1]);
     if (bij(van, 6) && j.hier > 0 && j.mee < past)
-      return knop(j, `Inladen: ${j.d.wat[j.d.n - j.hier]}`, () => {
+      return knop(j, tekst('verhuizen.in', { wat: j.d.wat[j.d.n - j.hier] }), () => {
         j.hier--;
         j.mee++;
         sfx.schuif?.();
       });
     if (bij(naar, 6) && j.mee > 0)
-      return knop(j, `Uitladen (${j.mee})`, () => {
+      return knop(j, tekst('verhuizen.uit', { n: j.mee }), () => {
         j.daar += j.mee;
         j.mee = 0;
         sfx.plop?.();
         if (j.daar >= j.d.n)
-          klaar(
-            j,
-            40 + j.d.n * 15 + (j.t < j.par ? 40 : 0),
-            j.t < j.par
-              ? 'Vlotter dan een echte verhuisploeg, en je dronk niet eens koffie.'
-              : 'Alles staat er. Alleen de cactus kijkt wat verwijtend.'
-          );
+          klaar(j, 40 + j.d.n * 15 + (j.t < j.par ? 40 : 0), tekst(j.t < j.par ? 'verhuizen.vlot' : 'verhuizen.klaar'));
       });
   },
   hud(j) {
     return {
-      d: j.doel === j.d ? 'Haal een doos op' : `Breng naar ${j.d.naar.naam}`,
+      d: j.doel === j.d ? tekst('verhuizen.haal') : tekst('verhuizen.breng', { naam: j.d.naar.naam }),
       s: `${j.daar}/${j.d.n}`,
       dist: ver(j.doel || j.d),
     };
@@ -515,4 +435,4 @@ export const verhuizen = {
       for (let i = 0; i < j.mee; i++)
         pen.ding('doos', pl.x + Math.cos(pl.h) * 0.95, pl.z - Math.sin(pl.h) * 0.95, pl.h, 0.55 + i * 0.34, 0.75);
   },
-};
+});

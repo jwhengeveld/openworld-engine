@@ -1,9 +1,10 @@
 // Op een bankje gaan zitten: de camera kijkt rustig rond, en na een tijdje komt er een duif of een buurman bij.
-import { G, ground, plekken, clamp } from '../../engine/kern/core.js';
+import { G, ground, clamp } from '../../engine/kern/core.js';
 import { pl } from '../../engine/speler/player.js';
 import { seated } from '../../engine/leven/life.js';
 import { say, outfit } from '../../engine/leven/actors.js';
 import * as B from './basis.js';
+import { t as tekst } from './taal/index.js';
 
 let banken;
 /** de buurman of duif die erbij komt */
@@ -20,11 +21,11 @@ function ga(q) {
   // de kant waar je staat, tenzij daar al iemand zit
   const links = (pl.x - q.x) * Math.sin(q.h) + (pl.z - q.z) * Math.cos(q.h) < 0 ? -0.45 : 0.45;
   const s = [links, -links, 0].find(k => vrij(zitplek(q, k)));
-  if (s === undefined) return B.ui.toast('Deze bank is vol. Gezellig, maar vol.');
+  if (s === undefined) return B.ui.toast(tekst('bankVol'));
   const p = zitplek(q, s);
   let bezoek = 7;
   B.begin({
-    txt: 'Opstaan',
+    txt: tekst('opstaan'),
     houd: { ...p, y: q.y - 0.4, h: q.h, pose: 3 },
     stap(dt, t) {
       B.draaiCamera(dt, B.achter(q.h) + Math.sin(t * 0.16) * 1.3 + Math.PI * 0.12, -0.16);
@@ -105,10 +106,10 @@ function stapBezoek(dt) {
 }
 
 export function bouwBank() {
-  banken = B.rooster(plekken('bank'));
+  banken = B.rooster('bank');
   B.soort(() => {
     const k = B.dichtbij(banken, 1.7);
-    return k && { d: k.d - 0.5, txt: 'Gaan zitten', go: () => ga(k.o) };
+    return k && { d: k.d - 0.5, txt: tekst('zitten'), go: () => ga(k.o) };
   });
   B.elkBeeld(stapBezoek);
   B.tekenMensen(mens => {

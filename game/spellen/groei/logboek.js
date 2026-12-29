@@ -2,6 +2,7 @@
 import { G } from '../../engine/kern/core.js';
 import { STAD, STAD_ID, eigenSleutel, sleutel } from '../../engine/kern/stad.js';
 import { haak } from '../../engine/kern/haken.js';
+import { getal as cijfers, snelheid, datum } from '../../engine/kern/taal/taal.js';
 import { S as sv, fmt } from '../../engine/kern/voortgang.js';
 import { pl } from '../../engine/speler/player.js';
 import { menu } from '../ui.js';
@@ -18,20 +19,15 @@ import { SOORTEN, BELONINGEN } from './beloningen.js';
 import { groei, niveau, dag, week, haalbaar, heeft, spellen } from './groei.js';
 import { gekozen, kies } from './beloon.js';
 import { el, balk } from './meld.js';
+import { dagTekst, weekTekst } from './dagen.js';
+import { t } from './taal/index.js';
+import { getal, km, euro, klein } from './taal/index.js';
 
-const TABS = [
-  ['vandaag', 'Vandaag'],
-  ['prestaties', 'Prestaties'],
-  ['vrij', 'Vrijspelen'],
-  ['records', 'Records'],
-  ['plekken', 'Plekken'],
-];
+const TABS = ['vandaag', 'prestaties', 'vrij', 'records', 'plekken'];
 let tab = 'vandaag',
   vak = null;
-const getal = n => Math.floor(n).toLocaleString('nl-NL'),
-  km = m => `${(m / 1000).toLocaleString('nl-NL', { maximumFractionDigits: 1 })} km`;
-const knop = (t, f, c) => {
-  const b = el('button', t, c);
+const knop = (tekst, f, c) => {
+  const b = el('button', tekst, c);
   b.type = 'button';
   b.onclick = f;
   return b;
@@ -48,8 +44,8 @@ const css = c =>
 const naamVan = id => GAME_MODES.find(m => m.id === id)?.naam || id;
 const stand = (nu, doel, teller) =>
   teller?.endsWith('_m') || teller === 'meters'
-    ? `${km(Math.min(nu, doel))} van ${km(doel)}`
-    : `${getal(Math.min(nu, doel))} van ${getal(doel)}`;
+    ? t('van', { nu: km(Math.min(nu, doel)), doel: km(doel) })
+    : t('van', { nu: getal(Math.min(nu, doel)), doel: getal(doel) });
 
 function kop() {
   const N = niveau(),
@@ -57,12 +53,16 @@ function kop() {
     bord = el('div', undefined, 'gr-bord');
   bord.append(el('b', gekozen('titel').naam), el('span', STAD.naam));
   const n = el('div', undefined, 'gr-niveau');
-  n.append(el('b', `Niveau ${N.n}`), balk(N.in / N.nodig), el('span', `${getal(N.in)} van ${getal(N.nodig)} ervaring`));
+  n.append(
+    el('b', t('niveau', { n: N.n })),
+    balk(N.deel),
+    el('span', t('ervaring', { n: t('van', { nu: getal(N.in), doel: getal(N.nodig) }) }))
+  );
   const behaald = PRESTATIES.filter(p => S.prest[p.id]).length,
     andere = Object.keys(S.steden).length > 1;
   if (lees(sleutel('rijbewijs')))
     n.append(
-      knop('Rijbewijs op zak: bekijken', () => {
+      knop(t('kop.rijbewijs'), () => {
         menu(false);
         bekijkRijbewijs();
       })
@@ -70,7 +70,7 @@ function kop() {
   n.append(
     el(
       'span',
-      `${getal(stad().xp)} verdiend in ${STAD.naam}${andere ? `, ${getal(N.xp)} in alle steden samen` : ''}. ${behaald} ${behaald === 1 ? 'prestatie' : 'prestaties'}.`
+      `${t(andere ? 'kop.verdiendAlle' : 'kop.verdiend', { xp: getal(stad().xp), stad: STAD.naam, alles: getal(N.xp) })} ${t('kop.prestaties', { n: behaald })}`
     )
   );
   k.append(bord, n);
@@ -80,18 +80,18 @@ function kop() {
 /** een regel met een doel: tekst, stand, balk en eventueel een knop */
 function doelRij(tekst, nu, doel, teller, klaar, loon, actie) {
   const li = el('li', undefined, klaar ? 'klaar' : ''),
-    t = el('div');
-  t.append(
+    vak = el('div');
+  vak.append(
     el('b', tekst),
-    el('span', klaar ? 'Gehaald' : `${stand(nu, doel, teller)} · ${loon}`),
+    el('span', klaar ? t('gehaald') : `${stand(nu, doel, teller)} · ${loon}`),
     balk(klaar ? 1 : nu / doel)
   );
-  li.append(t);
+  li.append(vak);
   if (actie && !klaar) li.append(actie);
   return li;
 }
 function naarSpel(id) {
-  return knop(id === G.gameMode ? 'Verder spelen' : `Speel ${naamVan(id).toLowerCase()}`, () => {
+  return knop(id === G.gameMode ? t('verder') : t('speel', { spel: klein(naamVan(id)) }), () => {
     menu(false);
     if (id !== G.gameMode) G.switchMode?.(id);
   });
@@ -103,20 +103,14 @@ function vandaagTab() {
     W = week(),
     WL = el('ul', undefined, 'gr-doelen');
   for (const q of D.doelen)
-    L.append(doelRij(q.tekst, q.nu, q.doel, q.teller, q.klaar, '80 ervaring', naarSpel(q.spel)));
-  WL.append(doelRij(W.tekst, W.nu, W.doel, W.teller, W.klaar, '300 ervaring'));
+    L.append(doelRij(dagTekst(q), q.nu, q.doel, q.teller, q.klaar, t('ervaring', { n: 80 }), naarSpel(q.spel)));
+  WL.append(doelRij(weekTekst(W), W.nu, W.doel, W.teller, W.klaar, t('ervaring', { n: 300 })));
   u.append(
-    el('h3', 'Vandaag'),
+    el('h3', t('dagKop')),
     L,
-    el('h3', 'Deze week'),
+    el('h3', t('weekKop')),
     WL,
-    el(
-      'p',
-      D.doelen.every(q => q.klaar)
-        ? 'Alles van vandaag is binnen. Morgen staat er weer iets nieuws.'
-        : 'Morgen staan er drie andere. Sla je een dag over, dan mis je niets.',
-      'gr-zacht'
-    )
+    el('p', D.doelen.every(q => q.klaar) ? t('allesBinnen') : t('morgen'), 'gr-zacht')
   );
   const dicht = PRESTATIES.filter(p => !S.prest[p.id] && !p.geheim && haalbaar(p))
     .map(p => [p, Math.min(1, (S.tel[p.teller] || 0) / p.doel)])
@@ -125,29 +119,25 @@ function vandaagTab() {
   if (dicht.length) {
     const P = el('ul', undefined, 'gr-doelen');
     for (const [p] of dicht)
-      P.append(
-        doelRij(
-          `${p.naam}: ${p.tekst}`,
-          S.tel[p.teller] || 0,
-          p.doel,
-          p.teller,
-          false,
-          ['', 'makkelijk', 'lastig', 'zeldzaam'][p.rang]
-        )
-      );
-    u.append(el('h3', 'Bijna'), P);
+      P.append(doelRij(`${p.naam}: ${p.tekst}`, S.tel[p.teller] || 0, p.doel, p.teller, false, t(`rang.${p.rang}`)));
+    u.append(el('h3', t('bijna')), P);
   }
   return u;
 }
 
+/** 2026-12-29 zoals de taal een dag schrijft: 29-12-2026 */
+const dagMaand = d => {
+  const [j, m, dag] = d.split('-').map(Number);
+  return datum(new Date(j, m - 1, dag), { day: '2-digit', month: '2-digit', year: 'numeric' });
+};
 function groep(p) {
   return p.stad
     ? 'Nieuwegein'
     : p.spel
       ? naamVan(p.spel)
       : /^(spellen|alle_spellen|dag_klaar|week_klaar|niveau)$/.test(p.teller)
-        ? 'Doorzetten'
-        : 'Rondlopen';
+        ? t('doorzetten')
+        : t('rondlopen');
 }
 function prestatiesTab() {
   const u = el('div'),
@@ -167,13 +157,7 @@ function prestatiesTab() {
     const g = groep(p);
     (G_.get(g) || G_.set(g, []).get(g)).push(p);
   }
-  u.append(
-    el(
-      'p',
-      `${al} van ${totaal}${verborgen ? `. ${verborgen} zijn verborgen: die kom je vanzelf tegen` : ''}.`,
-      'gr-zacht'
-    )
-  );
+  u.append(el('p', t(verborgen ? 'standVerborgen' : 'stand', { al, totaal, n: verborgen }), 'gr-zacht'));
   for (const [g, L] of G_) {
     const ul = el('ul', undefined, 'gr-prest');
     for (const p of L) {
@@ -190,23 +174,23 @@ function prestatiesTab() {
         el(
           'small',
           ja
-            ? `Gehaald op ${ja.split('-').reverse().join('-')}`
+            ? t('gehaaldOp', { datum: dagMaand(ja) })
             : p.doel > 1 && p.teller !== 'stil'
               ? stand(nu, p.doel, p.teller)
               : ''
         )
       );
-      if (loon) li.append(el('small', `${ja ? 'Gaf' : 'Geeft'}: ${loon.naam.toLowerCase()}`));
+      if (loon) li.append(el('small', t(ja ? 'gaf' : 'geeft', { wat: klein(loon.naam) })));
       ul.append(li);
     }
-    u.append(el('h3', `${g} (${L.filter(p => S.prest[p.id]).length} van ${L.length})`), ul);
+    u.append(el('h3', t('groepKop', { groep: g, nu: L.filter(p => S.prest[p.id]).length, doel: L.length })), ul);
   }
   return u;
 }
 
 function vrijTab() {
   const u = el('div');
-  for (const [soort, naam, uitleg] of SOORTEN) {
+  for (const { id: soort, naam, uitleg } of SOORTEN) {
     const rij = el('div', undefined, 'gr-keus');
     rij.setAttribute('role', 'group');
     rij.setAttribute('aria-label', naam);
@@ -224,13 +208,14 @@ function vrijTab() {
       }
       k.append(el('b', b.naam));
       if (!ja) {
+        const prest = PRESTATIES.find(p => p.id === b.prest);
         k.disabled = true;
         k.append(
           el(
             'small',
             b.prest
-              ? `Prestatie: ${PRESTATIES.find(p => p.id === b.prest)?.geheim ? 'verborgen' : PRESTATIES.find(p => p.id === b.prest)?.naam}`
-              : `Vanaf niveau ${b.bij}`
+              ? t('nodig', { naam: prest?.geheim ? t('verborgen') : prest?.naam })
+              : t('vanafNiveau', { n: b.bij })
           )
         );
       }
@@ -258,69 +243,66 @@ const lees = k => {
   };
 function records() {
   const R = [],
-    rij = (spel, wat, hoeveel) => hoeveel && R.push([spel, wat, hoeveel]);
-  for (const r of streetRaces) rij('Straatrace', r.naam, sv.sr?.[r.id] && fmt(sv.sr[r.id]));
+    rij = (spel, wat, hoeveel) => hoeveel && R.push([spel, wat, hoeveel]),
+    lopen = t('rondlopen');
+  for (const r of streetRaces) rij(t('record.race'), r.naam, sv.sr?.[r.id] && fmt(sv.sr[r.id]));
   for (const b of BANEN)
     for (const k of KLASSEN) {
       const q = json(eigenSleutel('ng-kart-', 'kart-') + `rec-${b.id}-${k.id}`);
-      if (q?.race) rij('Karten', `${b.naam}, ${k.naam.toLowerCase()}`, fmt(q.race));
+      if (q?.race) rij(t('record.kart'), `${b.naam}, ${klein(k.naam)}`, fmt(q.race));
     }
   const d = json(eigenSleutel('ng-diensten', 'diensten')) || {};
   for (const [id, score] of Object.entries(d)) {
-    const q = id.match(/^(tram|bus)(\w+?)([01ab])?$/);
-    rij(
-      'Tram en bus',
-      q ? `${q[1] === 'tram' ? 'Tram' : 'Bus'} ${q[2]}${/[1b]/.test(q[3]) ? ', terug' : ''}` : id,
-      `${score} punten`
-    );
+    const q = id.match(/^(tram|bus)(\w+?)([01ab])?$/),
+      lijn = q ? t(q[1] === 'tram' ? 'record.tram' : 'record.bus', { lijn: q[2] }) : id;
+    rij(t('record.ov'), q && /[1b]/.test(q[3]) ? t('record.terug', { lijn }) : lijn, t('punten', { n: score }));
   }
   const rb = json(sleutel('rijbewijs'));
-  rij('Rijles', 'Rijbewijs', rb && `${rb.datum}, ${rb.punten} punten`);
+  rij(
+    t('record.rijles'),
+    t('record.rijbewijs'),
+    rb &&
+      t('record.pas', {
+        // een ouder rijbewijs heeft alleen de Nederlandse tekst
+        datum: rb.dag ? datum(new Date(rb.dag), { day: 'numeric', month: 'long', year: 'numeric' }) : rb.datum,
+        n: rb.punten,
+      })
+  );
   const st = json(sleutel('rijles')) || {};
-  for (const l of lessenKeuze()) rij('Rijles', l.t, st[l.w] && '\u2605'.repeat(st[l.w]) + '\u2606'.repeat(3 - st[l.w]));
-  for (const [k, n] of [
-    ['tik', 'Tikkertje'],
-    ['bevries', 'Bevriestikkertje'],
-    ['ketting', 'Kettingtikkertje'],
-    ['verstop', 'Verstoppertje'],
-    ['vlag', 'Vlaggenroof'],
-    ['middag', 'Speelmiddag'],
-  ]) {
+  for (const l of lessenKeuze())
+    rij(t('record.rijles'), l.t, st[l.w] && '\u2605'.repeat(st[l.w]) + '\u2606'.repeat(3 - st[l.w]));
+  for (const k of ['tik', 'bevries', 'ketting', 'verstop', 'vlag', 'middag']) {
     const v = Math.max(+lees(sleutel(`buiten-${k}0`)) || 0, +lees(sleutel(`buiten-${k}1`)) || 0);
-    rij('Buitenspelen', n, v && `${getal(v)} punten`);
+    rij(t('record.buiten'), t(`record.${k}`), v && t('punten', { n: getal(v) }));
   }
   const pr = +lees(sleutel('politie-record'));
-  rij('Politie', 'Beste dienst', pr && `€ ${getal(pr)}`);
+  rij(t('record.politie'), t('record.dienst'), pr && euro(pr));
   const br = +lees(sleutel('brandweer-cijfer'));
-  rij('Brandweer', 'Beste cijfer', br && br.toFixed(1).replace('.', ','));
+  rij(t('record.brandweer'), t('record.cijfer'), br && cijfers(+br.toFixed(1), 1));
   const sl = +lees(sleutel('sloop-best'));
-  rij('Slopen', 'Meeste punten', sl && getal(sl));
+  rij(t('record.sloop'), t('record.meeste'), sl && getal(sl));
   const dr = +lees(eigenSleutel('ng-drone-race', 'drone-race'));
-  rij('Fotodrone', 'Poortjes', dr && fmt(dr));
+  rij(t('record.drone'), t('record.poortjes'), dr && fmt(dr));
   for (const p of PLEKKEN) {
     const v = +lees(sleutel('vleugelpak-' + p.id));
-    rij('Vleugelpak', p.naam, v && `${getal(v)} punten`);
+    rij(t('record.vleugelpak'), p.naam, v && t('punten', { n: getal(v) }));
   }
-  for (const [t, n] of [
-    ['sport', 'Sportvliegtuig'],
-    ['jet', 'Straaljager'],
-    ['heli', 'Helikopter'],
-  ]) {
-    const v = +lees(eigenSleutel('ng-vlucht-', 'vlucht-') + t);
-    rij('Vliegen', `Ringen, ${n.toLowerCase()}`, v && fmt(v));
+  for (const k of ['sport', 'jet', 'heli']) {
+    const v = +lees(eigenSleutel('ng-vlucht-', 'vlucht-') + k);
+    rij(t('record.vliegen'), t(`record.${k}`), v && fmt(v));
   }
-  for (const r of game.races) rij('Rondlopen', r.naam, sv[r.id] && fmt(sv[r.id]));
-  rij('Rondlopen', 'Sterrenronde', sv.speurtocht?.beste && fmt(sv.speurtocht.beste));
-  rij('Rondlopen', 'Langste drift', sv.bestDrift && `${getal(sv.bestDrift)} punten`);
-  rij('Rondlopen', 'Verste sprong', sv.bestJump && `${sv.bestJump.toFixed(1).replace('.', ',')} m`);
-  rij('Rondlopen', 'Langst doorgefietst', S.tel.fiets_reeks > 100 && km(S.tel.fiets_reeks));
-  rij('Rondlopen', 'Hoogste snelheid', S.tel.snelheid && `${S.tel.snelheid} km/u`);
+  for (const r of game.races) rij(lopen, r.naam, sv[r.id] && fmt(sv[r.id]));
+  rij(lopen, t('record.sterren'), sv.speurtocht?.beste && fmt(sv.speurtocht.beste));
+  rij(lopen, t('record.drift'), sv.bestDrift && t('punten', { n: getal(sv.bestDrift) }));
+  rij(lopen, t('record.sprong'), sv.bestJump && `${cijfers(+sv.bestJump.toFixed(1), 1)} m`);
+  rij(lopen, t('record.fiets'), S.tel.fiets_reeks > 100 && km(S.tel.fiets_reeks));
+  rij(lopen, t('record.snelheid'), S.tel.snelheid && snelheid(S.tel.snelheid));
   return R;
 }
 function recordsTab() {
   const u = el('div'),
     R = records();
-  if (!R.length) u.append(el('p', 'Nog geen records. Elk spel dat je uitspeelt zet er een neer.', 'gr-zacht'));
+  if (!R.length) u.append(el('p', t('record.geen'), 'gr-zacht'));
   for (const spel of new Set(R.map(r => r[0]))) {
     const L = el('dl', undefined, 'gr-rec');
     for (const [, wat, hoeveel] of R.filter(r => r[0] === spel)) L.append(el('dt', wat), el('dd', hoeveel));
@@ -329,22 +311,22 @@ function recordsTab() {
   const T = S.tel,
     D = el('dl', undefined, 'gr-rec');
   for (const [n, v] of [
-    ['Gelopen', T.loop_m],
-    ['Gefietst', T.fiets_m],
-    ['Gereden', T.auto_m],
-    ['Gezwommen', T.zwem_m],
+    [t('record.gelopen'), T.loop_m],
+    [t('record.gefietst'), T.fiets_m],
+    [t('record.gereden'), T.auto_m],
+    [t('record.gezwommen'), T.zwem_m],
   ])
     if (v > 50) D.append(el('dt', n), el('dd', km(v)));
-  if (D.children.length) u.append(el('h3', 'Onderweg, alle steden'), D);
+  if (D.children.length) u.append(el('h3', t('record.onderweg')), D);
   const steden = Object.entries(S.steden).filter(([, s]) => s?.xp > 0);
   if (steden.length > 1) {
     const L = el('dl', undefined, 'gr-rec');
     for (const [id, s] of steden)
       L.append(
         el('dt', id === STAD_ID ? STAD.naam : id.replace(/^./, c => c.toUpperCase())),
-        el('dd', `${getal(s.xp)} ervaring`)
+        el('dd', t('ervaring', { n: getal(s.xp) }))
       );
-    u.append(el('h3', 'Per stad'), L);
+    u.append(el('h3', t('record.perStad')), L);
   }
   return u;
 }
@@ -355,9 +337,7 @@ function plekkenTab() {
   u.append(
     el(
       'p',
-      PLACES.length
-        ? `${al} van ${PLACES.length} plekken in ${STAD.naam} ontdekt.`
-        : 'Deze stad heeft nog geen plekken om te ontdekken. Speel Rondlopen, dan komen ze.',
+      PLACES.length ? t('plek.stand', { al, totaal: PLACES.length, stad: STAD.naam }) : t('plek.geen'),
       'gr-zacht'
     )
   );
@@ -368,9 +348,9 @@ function plekkenTab() {
       li = el('li', undefined, ja ? 'klaar' : ''),
       d = ver(p);
     li.append(
-      el('b', ja ? p[1] : 'Nog niet ontdekt'),
+      el('b', ja ? p[1] : t('plek.dicht')),
       el('span', d < 1000 ? `${Math.round(d / 10) * 10} m` : km(d)),
-      knop('Route', () => {
+      knop(t('plek.route'), () => {
         goTo(p[2], p[3], 1);
         menu(true, 'kaart');
       })
@@ -393,8 +373,8 @@ function teken(focus) {
   if (!vak?.classList.contains('on')) return;
   const nav = el('div', undefined, 'gr-tabs');
   nav.setAttribute('role', 'tablist');
-  for (const [id, t] of TABS) {
-    const b = knop(t, () => {
+  for (const id of TABS) {
+    const b = knop(t(`tab.${id}`), () => {
       tab = id;
       vak.scrollTop = 0;
       teken('tab:' + id);
@@ -405,40 +385,16 @@ function teken(focus) {
     nav.append(b);
   }
   const top = vak.scrollTop;
-  vak.replaceChildren(el('h2', 'Logboek'), kop(), nav, MAAK[tab]());
+  vak.replaceChildren(el('h2', t('logboek')), kop(), nav, MAAK[tab]());
   vak.scrollTop = top;
   if (focus) vak.querySelector(`[data-k="${focus}"]`)?.focus({ preventScroll: true });
-}
-
-// ---- controller: stick of richtingsknoppen verplaatsen de aandacht, A drukt (B sluit het menu al)
-let oud = {};
-function pad() {
-  if (!vak.classList.contains('on') || document.getElementById('menu').hidden) return;
-  requestAnimationFrame(pad);
-  const g = [...(navigator.getGamepads?.() || [])].find(Boolean);
-  if (!g) return;
-  const k = i => !!g.buttons[i]?.pressed,
-    nu = {
-      voor: k(13) || k(15) || g.axes[1] > 0.6 || g.axes[0] > 0.6,
-      terug: k(12) || k(14) || g.axes[1] < -0.6 || g.axes[0] < -0.6,
-      a: k(0),
-    };
-  const L = [...document.querySelectorAll('#menu nav button, #t-logboek button:not(:disabled)')],
-    i = L.indexOf(document.activeElement);
-  if ((nu.voor && !oud.voor) || (nu.terug && !oud.terug)) {
-    const q = L[i < 0 ? 0 : (i + (nu.voor ? 1 : L.length - 1)) % L.length];
-    q?.focus();
-    q?.scrollIntoView({ block: 'nearest' });
-  }
-  if (nu.a && !oud.a && i >= 0) document.activeElement.click();
-  oud = nu;
 }
 
 export function startLogboek() {
   const nav = document.querySelector('#menu nav'),
     menuEl = document.getElementById('menu');
   if (!nav || !menuEl) return;
-  const b = knop('Logboek', () => open());
+  const b = knop(t('logboek'), () => open());
   b.dataset.t = 'logboek';
   nav.insertBefore(b, nav.querySelector('[data-t="stel"]'));
   vak = el('div', undefined, 'tab');
@@ -452,15 +408,17 @@ export function startLogboek() {
     if (z === zicht) return;
     zicht = z;
     if (z) {
-      oud = { a: true };
       teken();
-      requestAnimationFrame(pad);
     }
   }).observe(menuEl, { attributes: true, subtree: true, attributeFilter: ['class', 'hidden'] });
   addEventListener('keydown', e => {
     if (e.code !== 'F2' || !G.speelt?.() || e.repeat) return;
     e.preventDefault();
     menu(!zicht, 'logboek');
+  });
+  haak('taal', () => {
+    b.textContent = t('logboek');
+    if (zicht) teken();
   });
   groei.luister.push(w => {
     if (w === 'wis' && zicht) teken();

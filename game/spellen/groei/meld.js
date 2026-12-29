@@ -1,6 +1,7 @@
 // Wat je van het logboek ziet tijdens het spelen: je niveau rechtsboven, een rustig kaartje bij iets nieuws, en onder elke uitslag wat de beurt opleverde.
 import { G } from '../../engine/kern/core.js';
 import { STAD } from '../../engine/kern/stad.js';
+import { haak } from '../../engine/kern/haken.js';
 import { ui } from '../../engine/kern/melding.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { sluitUitslag } from '../uitslag.js';
@@ -8,9 +9,12 @@ import { menu } from '../ui.js';
 import { GAME_MODES } from '../modes.js';
 import { groei, niveau, dag, neemBeurt, spellen } from './groei.js';
 import { S } from './opslag.js';
+import { dagTekst, weekTekst } from './dagen.js';
+import { t } from './taal/index.js';
+import { getal, klein } from './taal/index.js';
 
-export const el = (t, x, c) => {
-  const q = document.createElement(t);
+export const el = (soort, x, c) => {
+  const q = document.createElement(soort);
   if (x !== undefined) q.textContent = x;
   if (c) q.className = c;
   return q;
@@ -22,7 +26,6 @@ export function balk(f) {
   b.append(s);
   return b;
 }
-const getal = n => n.toLocaleString('nl-NL');
 
 let pil,
   plus,
@@ -34,9 +37,9 @@ let pil,
 function pilStand() {
   if (!pil) return;
   const N = niveau();
-  pil.querySelector('b').textContent = `Niveau ${N.n}`;
-  pil.querySelector('s').style.transform = `scaleX(${(N.in / N.nodig).toFixed(3)})`;
-  pil.title = `Logboek: nog ${N.nodig - N.in} ervaring tot niveau ${N.n + 1}`;
+  pil.querySelector('b').textContent = t('niveau', { n: N.n });
+  pil.querySelector('s').style.transform = `scaleX(${N.deel.toFixed(3)})`;
+  pil.title = t('meld.pil', { xp: N.nodig - N.in, n: N.n + 1 });
 }
 function erbij(n) {
   plusSom += n;
@@ -66,7 +69,7 @@ function volgende() {
     return;
   }
   if (rij.length > 4)
-    rij = [...rij.slice(0, 2), ['Nog meer nieuws', `${rij.length - 2} dingen erbij`, 'Alles staat in je logboek']];
+    rij = [...rij.slice(0, 2), [t('meld.meer'), t('meld.meerAantal', { n: rij.length - 2 }), t('meld.meerWaar')]];
   const [kop, naam, regel, klank] = rij.shift();
   kaart.replaceChildren(el('small', kop), el('b', naam), el('span', regel || ''));
   kaart.classList.add('aan');
@@ -86,30 +89,27 @@ function kaartje(...k) {
 
 const vrij = L =>
   L.length
-    ? `Vrijgespeeld: ${L.map(b => b.naam.toLowerCase())
-        .slice(0, 3)
-        .join(', ')}`
+    ? t('meld.vrij', {
+        wat: L.slice(0, 3)
+          .map(b => klein(b.naam))
+          .join(', '),
+      })
     : '';
 export function ingehaald(n, p) {
-  kaartje(
-    'Logboek',
-    `Niveau ${n}`,
-    `Wat je al deed telt mee${p ? `: ${p} ${p === 1 ? 'prestatie' : 'prestaties'}` : ''}. Kijk in het menu bij Logboek`,
-    'ok'
-  );
+  kaartje(t('logboek'), t('niveau', { n }), p ? t('meld.ingehaaldPrestaties', { n: p }) : t('meld.ingehaald'), 'ok');
 }
 export function nieuweDag(D) {
   if (D.doelen.every(q => q.klaar)) return;
-  ui.toast('Er staan nieuwe dagdoelen in je logboek', 'groeidag');
+  ui.toast(t('meld.nieuweDag'), 'groeidag');
 }
 
 function hoor(wat, x) {
   if (wat === 'xp') erbij(x);
   else if (wat === 'niveau')
-    kaartje('Niveau omhoog', `Niveau ${x.n}`, vrij(x.nieuw) || `Ga zo door in ${STAD.naam}`, 'win');
-  else if (wat === 'prestatie') kaartje('Prestatie', x.p.naam, vrij(x.nieuw) || x.p.tekst, 'ok');
-  else if (wat === 'dag') kaartje('Dagdoel gehaald', x.tekst, '+80 ervaring', 'ok');
-  else if (wat === 'week') kaartje('Weekopdracht gehaald', x.tekst, '+300 ervaring', 'win');
+    kaartje(t('meld.omhoog'), t('niveau', { n: x.n }), vrij(x.nieuw) || t('meld.gaDoor', { stad: STAD.naam }), 'win');
+  else if (wat === 'prestatie') kaartje(t('prestatie'), x.p.naam, vrij(x.nieuw) || x.p.tekst, 'ok');
+  else if (wat === 'dag') kaartje(t('meld.dag'), dagTekst(x), t('plusErvaring', { n: 80 }), 'ok');
+  else if (wat === 'week') kaartje(t('meld.week'), weekTekst(x), t('plusErvaring', { n: 300 }), 'win');
   pilStand();
 }
 
@@ -121,12 +121,12 @@ function probeer() {
     kan = spellen().filter(s => s !== nu && !NIET.includes(s)),
     naam = id => GAME_MODES.find(m => m.id === id)?.naam;
   const d = dag().doelen.find(q => !q.klaar && kan.includes(q.spel));
-  if (d) return { id: d.spel, t: naam(d.spel), waarom: `Dagdoel: ${d.tekst.toLowerCase()}` };
+  if (d) return { id: d.spel, spel: naam(d.spel), waarom: t('uit.waarom', { doel: klein(dagTekst(d)) }) };
   const nieuw = kan.filter(s => !S.tel['gespeeld_' + s]),
     L = nieuw.length ? nieuw : kan;
   if (!L.length) return null;
   const id = L[Math.floor(Math.random() * L.length)];
-  return { id, t: naam(id), waarom: nieuw.length ? 'Deze speelde je nog niet' : '' };
+  return { id, spel: naam(id), waarom: nieuw.length ? t('uit.nieuw') : '' };
 }
 export function uitslagBlok(paneel, knoppen) {
   const b = neemBeurt(),
@@ -135,24 +135,27 @@ export function uitslagBlok(paneel, knoppen) {
     blok = el('div', undefined, 'gr-uit');
   const kop = el('p', undefined, 'gr-xp');
   kop.append(
-    el('b', `+${getal(b.xp)} ervaring`),
-    el('span', b.niveau ? `Nu niveau ${b.niveau}` : `Niveau ${N.n}, nog ${getal(N.nodig - N.in)}`)
+    el('b', t('plusErvaring', { n: getal(b.xp) })),
+    el('span', b.niveau ? t('uit.niveau', { n: b.niveau }) : t('uit.nog', { n: N.n, xp: getal(N.nodig - N.in) }))
   );
-  blok.append(kop, balk(N.in / N.nodig));
+  blok.append(kop, balk(N.deel));
   const L = el('ul');
   for (const p of b.prest.slice(0, 2)) {
     const li = el('li');
-    li.append(el('span', 'Prestatie'), el('b', p.naam));
+    li.append(el('span', t('prestatie')), el('b', p.naam));
     L.append(li);
   }
-  if (b.prest.length > 2) L.append(el('li', `En nog ${b.prest.length - 2} in je logboek`));
+  if (b.prest.length > 2) L.append(el('li', t('uit.meer', { n: b.prest.length - 2 })));
   /* alleen wat er nu toe doet: wat deze beurt afkwam en het eerste dat nog open staat */ const open = D.doelen.find(
       q => !q.klaar
     ),
-    toon = D.doelen.filter(q => b.dag.includes(q.tekst) || q === open || (!q.klaar && q.nu > 0)).slice(0, 3);
+    toon = D.doelen.filter(q => b.dag.includes(q.teller) || q === open || (!q.klaar && q.nu > 0)).slice(0, 3);
   for (const q of toon) {
     const li = el('li', undefined, q.klaar ? 'klaar' : '');
-    li.append(el('span', q.klaar ? 'Dagdoel' : `${getal(Math.floor(q.nu))} van ${getal(q.doel)}`), el('b', q.tekst));
+    li.append(
+      el('span', q.klaar ? t('uit.dagdoel') : t('van', { nu: getal(q.nu), doel: getal(q.doel) })),
+      el('b', dagTekst(q))
+    );
     L.append(li);
   }
   blok.append(L);
@@ -163,7 +166,7 @@ export function uitslagBlok(paneel, knoppen) {
   else paneel.append(blok);
   const v = probeer();
   if (v && knoppen) {
-    const k = el('button', `Probeer nu: ${v.t}`, 'gr-probeer');
+    const k = el('button', t('uit.probeer', { spel: v.spel }), 'gr-probeer');
     k.type = 'button';
     if (v.waarom) k.title = v.waarom;
     k.onclick = () => {
@@ -192,5 +195,6 @@ export function startMeld() {
   kaart.setAttribute('role', 'status');
   document.getElementById('hud')?.append(kaart);
   groei.luister.push(hoor);
+  haak('taal', pilStand);
   pilStand();
 }

@@ -17,6 +17,7 @@ import { puff, sparks, splash } from '../../engine/effect/fx.js';
 import { ontplof, losWiel } from '../../engine/effect/knal.js';
 import { deuk, lanceer, massa } from '../../engine/speler/botsen.js';
 import { ui } from '../../engine/kern/melding.js';
+import { t as tekst } from './taal/index.js';
 import {
   WEAPONS,
   hou,
@@ -87,7 +88,6 @@ export function buildCombat(sc) {
   scene.add(muzzleLight);
   bouwWapens(sc);
   haak('figuren', () => tekenGevecht(G.R.cam));
-  G.padVuur = () => gewapend();
   G.raakAuto = raakAuto;
   G.combatAan = () => combat.enabled;
   haak('handen', () =>
@@ -177,10 +177,10 @@ export function herlaad() {
     const n = [5, 2, 1, 0, 6, 4, 3].find(k => k !== i && (combat.mag[k] > 0 || combat.extra[k] > 0));
     if (n !== undefined) {
       selectWeapon(n);
-      ui.toast(`${w.naam} is leeg, je pakt je ${WEAPONS[n].naam.toLowerCase()}`, 'ammo');
+      ui.toast(tekst('wapenLeeg', { leeg: w.naam, nieuw: WEAPONS[n].naam.toLowerCase() }), 'ammo');
     } else if (G.time - leegT > 12) {
       leegT = G.time;
-      ui.toast('Al je munitie is op. Zoek een voorraadkist', 'ammo');
+      ui.toast(tekst('allesOp'), 'ammo');
     }
     return false;
   }
@@ -273,7 +273,7 @@ export function triggerExplosion(x, y, z, radius = 11, power = 1.0) {
       k = 1 - Math.max(0, d - radius * 0.33) / (radius * 0.67);
     if (k > 0 && (pl.mode === 'walk' || pl.mode === 'car' || pl.mode === 'bike')) {
       const auto = pl.mode === 'car';
-      damagePlayer((auto ? 30 : 88) * k * power, 'Te dicht bij de ontploffing');
+      damagePlayer((auto ? 30 : 88) * k * power, tekst('ontploffing'));
       if (auto) {
         pl.vx += (dx / d) * 7 * k;
         pl.vz += (dz / d) * 7 * k;
@@ -288,7 +288,7 @@ export function triggerExplosion(x, y, z, radius = 11, power = 1.0) {
   combat.kills += zKills;
 
   if (G.gameMode === 'gta') {
-    heatUp(0.75, `Explosie gemeld in ${STAD.naam}!`);
+    heatUp(0.75, tekst('meld.explosie', { stad: STAD.naam }));
     G.onSloopBonus?.(3);
   } else if (G.gameMode === 'sloop') {
     G.onSloopBonus?.(3);
@@ -450,7 +450,7 @@ export function fireWeapon(cam) {
     wi = combat.weaponIdx,
     voet = pl.mode === 'walk';
   if (!voet) {
-    if (!trek) ui.toast('Stap eerst uit om te schieten', 'autoschot');
+    if (!trek) ui.toast(tekst('stapUit'), 'autoschot');
     return false;
   }
   if (!w.auto && trek) return false;
@@ -645,7 +645,11 @@ export function fireWeapon(cam) {
   // de meldkamer telt per seconde, niet per kogel
   if (G.gameMode === 'gta' && !(combat.meldT > G.time)) {
     combat.meldT = G.time + 1.1;
-    heatUp(autoRaak ? 0.26 : 0.13, autoRaak ? `Auto beschoten in ${STAD.naam}!` : 'Schietpartij gemeld!', true);
+    heatUp(
+      autoRaak ? 0.26 : 0.13,
+      autoRaak ? tekst('meld.beschoten', { stad: STAD.naam }) : tekst('meld.schoten'),
+      true
+    );
   }
   return true;
 }
@@ -741,7 +745,7 @@ export function damagePlayer(amount, reason = '') {
 export function healPlayer(amount) {
   combat.hp = Math.min(combat.maxHp, combat.hp + amount);
   sfx.ok?.();
-  ui.toast(`Je gezondheid gaat ${amount} omhoog`, 'heal');
+  ui.toast(tekst('gezond', { n: amount }), 'heal');
 }
 
 export function updateCombat(dt, cam, wantFire = false) {

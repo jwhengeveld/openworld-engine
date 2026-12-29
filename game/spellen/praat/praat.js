@@ -1,5 +1,5 @@
 // De stad praat terug: vaste figuren met gesprekken, voorbijgangers die iets zeggen, kleine verzoeken en verrassingen.
-// Teksten staan in teksten.js (losse opmerkingen) en gesprekken.js (figuren en gesprekken). Geen nieuwe materialen of lichten:
+// Teksten staan in taal/; teksten.js (losse opmerkingen) en gesprekken.js (figuren en gesprekken) zeggen wanneer. Geen nieuwe materialen of lichten:
 // figuren zijn gewone mensen van de engine en ballonnen zijn die van say().
 // basis.js: geheugen en teksten; venster.js: het gesprek; omstanders.js: voorbijgangers; vondsten.js: verrassingen.
 import { G, ground } from '../../engine/kern/core.js';
@@ -27,6 +27,7 @@ import {
 import { mem, bewaar, actief, tik } from './basis.js';
 import { gesprek, maakPaneel, praat, kies, bezig, metWie, kiezend, stapVenster, klaar } from './venster.js';
 import { zeg, zetPlekken, stapOmstanders, mag } from './omstanders.js';
+import { t } from './taal/index.js';
 import { duif, bouwVondsten, stapBank, stapDuif, stapGlim } from './vondsten.js';
 export { mem, bewaar, actief, tik, vul } from './basis.js';
 export { praat, kies, sluit, bezig, metWie, kiezend } from './venster.js';
@@ -50,11 +51,11 @@ function geheugen(id) {
     geef: e => {
       addMoney(e);
       sfx.ok();
-      ui.toast(`+€ ${e}`, 'praatgeld' + e);
+      ui.toast(t('erbij', { e }), 'praatgeld' + e);
     },
     betaal: e => {
       if (S.euro < e) {
-        ui.toast('Je hebt geen geld bij je. Het wordt opgeschreven, zonder rente', 'praatpof');
+        ui.toast(t('pof'), 'praatpof');
         return false;
       }
       addMoney(-e);
@@ -63,7 +64,7 @@ function geheugen(id) {
     extra: wat => {
       if (wat !== 'vaart') return;
       pl.boost = Math.max(pl.boost || 0, 60);
-      ui.toast('Je benen hebben er zin in. Een minuut extra snel rennen', 'praatvaart');
+      ui.toast(t('vaart'), 'praatvaart');
     },
     verzoek: s =>
       verzoek(
@@ -118,7 +119,12 @@ export function bouwPraat() {
   bouwVondsten();
   bouwVerzoek();
   for (const f of figuren.filter(q => !q.los)) {
-    f.wie = { h: f.h, naam: f.def.naam[0].toUpperCase() + f.def.naam.slice(1) };
+    f.wie = {
+      h: f.h,
+      get naam() {
+        return f.def.naam[0].toUpperCase() + f.def.naam.slice(1);
+      },
+    };
     things.push({
       get x() {
         return f.h.x;
@@ -128,7 +134,7 @@ export function bouwPraat() {
       },
       r: f.def.vogel ? 2.4 : 2.2,
       on: () => actief() && !f.weg && f.gezet && !kiezend(f.wie) && Math.abs(f.h.y - pl.y) < 1.8,
-      txt: () => (metWie() === f.wie ? 'Verder' : `Praat met ${f.def.naam}`),
+      txt: () => (metWie() === f.wie ? t('verder') : t('praatMet', { wie: f.def.naam })),
       go: () => spreekAan(f),
     });
   }

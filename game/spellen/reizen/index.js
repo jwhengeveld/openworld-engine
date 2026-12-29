@@ -11,7 +11,7 @@ import { S as LOG, bewaar } from '../groei/opslag.js';
 import { tel, zet } from '../groei/groei.js';
 import { toonKaartje } from './kaartje.js';
 import { stapPraatjes, reisPraat } from './praatjes.js';
-import { WELKOM } from './teksten.js';
+import { t as tekst } from './taal/index.js';
 
 let beeld = null,
   t = 0,
@@ -41,7 +41,7 @@ function heleLijn() {
   if (gestapt) return;
   gestapt = 1;
   tel('mee_heel');
-  G.big?.('De hele lijn', `Van ${reis.st[0]} tot ${reis.st.at(-1)}`);
+  G.big?.(tekst('heel'), tekst('vanTot', { van: reis.st[0], tot: reis.st.at(-1) }));
 }
 function opReis(wat, r, a, b) {
   reisPraat(wat, a, b);
@@ -55,7 +55,8 @@ function opReis(wat, r, a, b) {
         setView('3d');
         Object.assign(pl, { fp: true, yaw: y, pitch: p });
       }
-      if (reis.soort === 'bus') ui.toast(`${kies(WELKOM.bus)}. Lijn ${reis.lijn} naar ${reis.naar}`);
+      if (reis.soort === 'bus')
+        ui.toast(tekst('ingestapt', { zin: kies(tekst.lijst('welkom')), lijn: reis.lijn, naar: reis.naar }));
       break;
     case 'halte':
       if (reis.heel) heleLijn();

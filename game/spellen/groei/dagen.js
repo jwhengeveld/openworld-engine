@@ -1,45 +1,47 @@
 // Dagdoelen en de weekopdracht. Ze volgen uit de datum en de stad: zonder server, en iedereen in dezelfde stad krijgt dezelfde.
-// [spel, teller, doel, tekst]; een spel dat de stad niet heeft, valt weg. Zombies en de geheime modus doen niet mee.
+// [spel, teller, doel]; de tekst staat in taal/ bij dag.<teller> of week.<teller>. Een spel dat de stad niet heeft, valt weg. Zombies en de geheime modus doen niet mee.
+import { t } from './taal/index.js';
+
 const DAG = [
-  ['vrij', 'loop_m', 1500, 'Loop 1,5 kilometer'],
-  ['vrij', 'fiets_m', 3000, 'Fiets 3 kilometer'],
-  ['vrij', 'bezoek', 3, 'Ga langs 3 bekende plekken'],
-  ['vrij', 'ster', 2, 'Vind 2 gouden sterren'],
-  ['vrij', 'pakket', 1, 'Rond een pakketronde af'],
-  ['vrij', 'opdracht', 2, 'Rond 2 opdrachten af'],
-  ['vrij', 'eend', 3, 'Bekijk 3 eenden van dichtbij'],
-  ['vrij', 'zwem_m', 40, 'Zwem 40 meter'],
-  ['vrij', 'auto_m', 5000, 'Rijd 5 kilometer'],
-  ['vrij', 'taxi', 2, 'Breng 2 taxiklanten weg'],
-  ['vrij', 'grap_gelezen', 5, 'Lees 5 nieuwe briefjes of bordjes'],
-  ['vrij', 'grap_kabouters', 1, 'Vind de vijf kabouters van vandaag'],
-  ['vrij', 'gesprek', 3, 'Maak 3 gesprekjes'],
-  ['race', 'race_klaar', 1, 'Rijd een straatrace uit'],
-  ['race', 'race_podium', 1, 'Haal het podium in een straatrace'],
-  ['kart', 'kart_klaar', 1, 'Rijd een kartrace uit'],
-  ['kart', 'kart_podium', 1, 'Haal het podium bij het karten'],
-  ['ov', 'halte', 5, 'Bedien 5 haltes met tram of bus'],
-  ['ov', 'ov_rit', 1, 'Rijd een lijn uit'],
-  ['rijles', 'les_klaar', 1, 'Rijd een rijles uit'],
-  ['rijles', 'les_foutloos', 1, 'Rijd een les zonder fouten'],
-  ['buiten', 'buiten_potje', 2, 'Speel 2 spelletjes buiten'],
-  ['buiten', 'buiten_win', 1, 'Win een spelletje buiten'],
-  ['politie', 'pol_zaak', 2, 'Los 2 zaken op bij de politie'],
-  ['brandweer', 'brand_melding', 2, 'Blus 2 branden'],
-  ['ambulance', 'ambu_patient', 2, 'Breng 2 patiënten naar het ziekenhuis'],
-  ['vliegen', 'ring', 6, 'Vlieg door 6 ringen'],
-  ['vliegen', 'landing', 1, 'Doe een landing'],
-  ['drone', 'foto_gemaakt', 3, 'Maak 3 drone-foto’s'],
-  ['vleugelpak', 'sprong', 1, 'Maak een sprong in het vleugelpak'],
-  ['sloop', 'sloop_ronde', 1, 'Speel een rondje slopen'],
-  ['bezorgen', 'bez_klaar', 1, 'Rond een bezorgdienst af'],
+  ['vrij', 'loop_m', 1500],
+  ['vrij', 'fiets_m', 3000],
+  ['vrij', 'bezoek', 3],
+  ['vrij', 'ster', 2],
+  ['vrij', 'pakket', 1],
+  ['vrij', 'opdracht', 2],
+  ['vrij', 'eend', 3],
+  ['vrij', 'zwem_m', 40],
+  ['vrij', 'auto_m', 5000],
+  ['vrij', 'taxi', 2],
+  ['vrij', 'grap_gelezen', 5],
+  ['vrij', 'grap_kabouters', 1],
+  ['vrij', 'gesprek', 3],
+  ['race', 'race_klaar', 1],
+  ['race', 'race_podium', 1],
+  ['kart', 'kart_klaar', 1],
+  ['kart', 'kart_podium', 1],
+  ['ov', 'halte', 5],
+  ['ov', 'ov_rit', 1],
+  ['rijles', 'les_klaar', 1],
+  ['rijles', 'les_foutloos', 1],
+  ['buiten', 'buiten_potje', 2],
+  ['buiten', 'buiten_win', 1],
+  ['politie', 'pol_zaak', 2],
+  ['brandweer', 'brand_melding', 2],
+  ['ambulance', 'ambu_patient', 2],
+  ['vliegen', 'ring', 6],
+  ['vliegen', 'landing', 1],
+  ['drone', 'foto_gemaakt', 3],
+  ['vleugelpak', 'sprong', 1],
+  ['sloop', 'sloop_ronde', 1],
+  ['bezorgen', 'bez_klaar', 1],
 ];
 const WEEK = [
-  ['verschillend', 5, 'Speel 5 verschillende spellen'],
-  ['meters', 25000, 'Leg 25 kilometer af, hoe je maar wilt'],
-  ['bezoek', 15, 'Ga langs 15 bekende plekken'],
-  ['opdracht', 10, 'Rond 10 opdrachten of klussen af'],
-  ['loop_m', 6000, 'Loop 6 kilometer'],
+  ['verschillend', 5],
+  ['meters', 25000],
+  ['bezoek', 15],
+  ['opdracht', 10],
+  ['loop_m', 6000],
 ];
 /** getallen uit een tekst: dezelfde tekst, dezelfde rij */
 function toeval(t) {
@@ -72,10 +74,13 @@ export function dagdoelen(stad, datum, spellen) {
     uit.push(d);
     rest = rest.filter(q => q[0] !== d[0]);
   }
-  return uit.map(([spel, teller, doel, tekst]) => ({ spel, teller, doel, tekst }));
+  return uit.map(([spel, teller, doel]) => ({ spel, teller, doel }));
 }
 export function weekopdracht(stad, week, spellen) {
   const L = WEEK.filter(w => w[0] !== 'verschillend' || spellen.length >= 5),
-    [teller, doel, tekst] = L[(toeval(`${stad}|${week}`)() * L.length) | 0];
-  return { teller, doel, tekst };
+    [teller, doel] = L[(toeval(`${stad}|${week}`)() * L.length) | 0];
+  return { teller, doel };
 }
+/** wat er te doen is, voor een dagdoel en voor de weekopdracht */
+export const dagTekst = q => t(`dag.${q.teller}`);
+export const weekTekst = q => t(`week.${q.teller}`);

@@ -5,6 +5,7 @@ import { G } from '../../engine/kern/core.js';
 import { pl } from '../../engine/speler/player.js';
 import { ui } from '../../engine/kern/melding.js';
 import { sfx } from '../../engine/geluid/audio.js';
+import { geld } from '../../engine/kern/taal/taal.js';
 import { KLUS } from '../klus.js';
 import { game, stopJob, goTo, setWay, startKlus } from '../game.js';
 import { adres, winkels, vrij, kanStaan, kies, hussel, meters } from './plaatsen.js';
@@ -14,6 +15,8 @@ import { bezorg, boodschappen, krant, taart, verhuizen } from './bezorgen.js';
 import { hond, kat, eenden } from './dieren.js';
 import { tijdrit, winkelwagen, kabouter, ijs } from './rennen.js';
 import { thuis, wijzen, foto, optocht, markt } from './mensen.js';
+import { t as tekst } from './taal/index.js';
+import { klein, inZin } from './taal/index.js';
 
 export const SOORTEN = Object.fromEntries(
   [
@@ -75,7 +78,8 @@ export function maakAanbod(id, x, z, min, max) {
     console.warn('opdracht ' + id, e);
   }
   if (!d) return null;
-  Object.assign(d, { soort: s, wie: kies(s.wie), x: p.x, z: p.z });
+  const wieNr = (Math.random() * s.wie.length) | 0;
+  Object.assign(d, { soort: s, wie: s.wie[wieNr], wieNr, x: p.x, z: p.z });
   d.k = persoon(p.x, p.z, { fig: s.fig, act: s.act });
   return d;
 }
@@ -108,16 +112,18 @@ const VAKKEN = aanbod.map((_, i) => ({
     return aanbod[i]?.z ?? 1e6;
   },
   get n() {
-    return aanbod[i]?.soort.titel || 'Opdracht';
+    return aanbod[i]?.soort.titel || tekst('opdracht');
   },
   get knop() {
-    return aanbod[i] ? `${aanbod[i].wie}: ${aanbod[i].soort.knop.toLowerCase()}` : '';
+    return aanbod[i] ? tekst('aanbod', { wie: aanbod[i].wie, wat: klein(aanbod[i].soort.knop) }) : '';
   },
   get wat() {
     return aanbod[i]?.soort.wat || '';
   },
   stand: () =>
-    aanbod[i] ? `${aanbod[i].wie}, ${meters(Math.hypot(aanbod[i].x - pl.x, aanbod[i].z - pl.z))} verderop` : '',
+    aanbod[i]
+      ? tekst('verderop', { wie: aanbod[i].wie, d: meters(Math.hypot(aanbod[i].x - pl.x, aanbod[i].z - pl.z)) })
+      : '',
   begin(j) {
     const d = aanbod[i];
     aanbod[i] = null;
@@ -161,8 +167,8 @@ na.klaar = d => {
   const n = zetAanbod(3, d.soort.keten);
   if (!n) return '';
   n.keten = Math.min(5, (d.keten || 0) + 1);
-  n.intro = `Jij bent toch die helper? ${n.intro}`;
-  return `${n.wie} heeft ook iets voor je: ${n.soort.titel.toLowerCase()}. Kijk op de kaart.`;
+  n.intro = tekst('helper', { zin: n.intro });
+  return tekst('ookIets', { wie: n.wie, titel: inZin(n.soort.titel) });
 };
 
 export function bouwOpdrachten(scene) {
@@ -218,19 +224,12 @@ export function stapOpdrachten(dt) {
     zetAanbod(0);
   if (!gestart && aanbod[0]) {
     gestart = true;
-    ui.toast(
-      `${aanbod[0].wie} heeft hulp nodig, ${meters(ver(aanbod[0]))} verderop. Zoek het uitroepteken`,
-      'opdracht'
-    );
+    ui.toast(tekst('hulpNodig', { wie: aanbod[0].wie, d: meters(ver(aanbod[0])) }), 'opdracht');
   }
   const d = aanbod.find(d => d && ver(d) < 16);
   if (d && G.time > gezegd) {
     gezegd = G.time + 14;
-    zeg(
-      d.k,
-      kies(['Hé, heb je even?', 'Jij ziet eruit als iemand met tijd.', 'Psst! Kom eens.', 'Kun je me helpen?']),
-      3.5
-    );
+    zeg(d.k, kies(tekst.lijst('roep')), 3.5);
     sfx.tick();
   }
 }
@@ -241,10 +240,10 @@ export function wijsOpdracht() {
     .filter(Boolean)
     .sort((a, b) => Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z));
   const d = L[0] || zetAanbod(0);
-  if (!d) return ui.toast('Even niemand in de buurt. Loop een stukje verder', 'opdracht');
+  if (!d) return ui.toast(tekst('niemand'), 'opdracht');
   wijst = d;
   goTo(d.x, d.z, 1);
-  ui.toast(`${d.wie}: ${d.soort.titel.toLowerCase()}. De weg staat op je kaart`, 'opdracht');
+  ui.toast(tekst('wijs', { wie: d.wie, titel: inZin(d.soort.titel) }), 'opdracht');
 }
 
 export const opdrachtMarkers = () =>
@@ -261,8 +260,8 @@ export function belAanbod() {
     lijn: d.intro,
     opd: d,
     opties: [
-      { label: 'Ik kom eraan', sub: d.soort.wat },
-      { label: 'Iets anders graag', sub: 'Belt iemand anders' },
+      { label: tekst('telefoon.ja'), sub: d.soort.wat },
+      { label: tekst('telefoon.nee'), sub: tekst('telefoon.ander') },
     ],
   };
 }
@@ -275,7 +274,7 @@ export function neemTelefoon(m, keus) {
   if (!aanbod.includes(m.opd)) aanbod[3] = m.opd;
   wijst = m.opd;
   goTo(m.opd.x, m.opd.z, 1);
-  ui.toast(`Ga naar ${m.opd.wie.toLowerCase()}. De weg staat op je kaart`, 'opdracht');
+  ui.toast(tekst('gaNaar', { wie: klein(m.opd.wie) }), 'opdracht');
   return true;
 }
 
@@ -285,8 +284,8 @@ export function toonLogboek() {
     n = Object.values(s.n).reduce((a, b) => a + b, 0),
     soorten = Object.keys(s.n).filter(k => SOORTEN[k]).length;
   logboek(
-    s.log.map(([naam, eur]) => [naam, `€ ${eur}`]),
-    `Logboek: ${n} klussen, ${soorten} van ${Object.keys(SOORTEN).length} soorten`
+    s.log.map(([naam, eur]) => [SOORTEN[naam]?.titel || naam, geld(eur)]),
+    tekst('logboek.kop', { n, soorten, tot: Object.keys(SOORTEN).length })
   );
 }
 

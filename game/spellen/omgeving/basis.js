@@ -1,5 +1,5 @@
 // Het raamwerk van de handelingen in de stad: wie iets kan doen meldt een soort aan, hier wordt de dichtstbijzijnde gekozen en bijgehouden wat de speler nu doet.
-import { G, ground, Hash, angDiff } from '../../engine/kern/core.js';
+import { G, ground, Hash, angDiff, elkOok } from '../../engine/kern/core.js';
 import { haak, roep } from '../../engine/kern/haken.js';
 import { input } from '../../engine/kern/input.js';
 import { ui } from '../../engine/kern/melding.js';
@@ -12,7 +12,7 @@ import { things } from '../../engine/leven/life.js';
 import { pakDing } from '../../engine/leven/spul/spul.js';
 import { cars } from '../../engine/leven/actors.js';
 import { geefXP } from '../groei/groei.js';
-import { TEKSTEN } from './teksten.js';
+import { t as tekst } from './taal/index.js';
 
 const soorten = [],
   beelden = [],
@@ -44,11 +44,12 @@ export const naar = (x, z) => Math.atan2(-(z - pl.z), x - pl.x);
 /** draait de speler naar een plek */
 export const kijkNaar = (x, z) => (pl.h = naar(x, z));
 
-// ---- teksten: elke lijst gaat geschud langs, dus niet steeds dezelfde zin
-const zakken = {};
+// ---- teksten (taal/, onder zin): elke lijst gaat geschud langs, dus niet steeds dezelfde zin
+let zakken = {};
+haak('taal', () => (zakken = {}));
 export function zin(naam) {
   let z = zakken[naam];
-  if (!z?.length) z = zakken[naam] = TEKSTEN[naam].slice();
+  if (!z?.length) z = zakken[naam] = tekst.lijst(`zin.${naam}`).slice();
   return z.splice((Math.random() * z.length) | 0, 1)[0];
 }
 export const zeg = naam => ui.toast(zin(naam));
@@ -189,6 +190,15 @@ function ding() {
 // ---- vaste plekken: uit een lijst [x, y, z, richting, …] in een rooster, zodat alleen de buurt wordt nagekeken
 export function rooster(lijst) {
   const H = new Hash(12);
+  if (typeof lijst === 'string') {
+    // een soort straatmeubilair: ook wat er later bij komt met een vak van een live stad
+    elkOok(lijst, (x, y, z, h, i) => {
+      const o = { x, y, z, h, i };
+      H.add(o);
+      return () => H.del(o);
+    });
+    return H;
+  }
   for (let i = 0; i < lijst.length; i += 5)
     H.add({ x: lijst[i], y: lijst[i + 1], z: lijst[i + 2], h: lijst[i + 3], i: i / 5 });
   return H;

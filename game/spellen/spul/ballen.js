@@ -1,6 +1,6 @@
 // Ballen en ander lichtgewicht speelgoed dat rolt, zweeft of drijft.
 import * as T from 'three';
-import { soort } from '../../engine/leven/spul/spul.js';
+import { soort } from './soort.js';
 
 const PI = Math.PI,
   WIT = [0.86, 0.86, 0.84],
@@ -27,7 +27,6 @@ function vlak(b, n, r) {
 
 export function meldBallen() {
   soort('voetbal', {
-    naam: 'Voetbal',
     vorm: 'bol',
     maat: [0.115],
     kg: 0.43,
@@ -44,7 +43,6 @@ export function meldBallen() {
     },
   });
   soort('basketbal', {
-    naam: 'Basketbal',
     vorm: 'bol',
     maat: [0.13],
     kg: 0.6,
@@ -65,7 +63,6 @@ export function meldBallen() {
     },
   });
   soort('strandbal', {
-    naam: 'Strandbal',
     vorm: 'bol',
     maat: [0.21],
     kg: 0.12,
@@ -89,7 +86,6 @@ export function meldBallen() {
     },
   });
   soort('tennisbal', {
-    naam: 'Tennisbal',
     vorm: 'bol',
     maat: [0.036],
     kg: 0.06,
@@ -105,7 +101,6 @@ export function meldBallen() {
     },
   });
   soort('ballon', {
-    naam: 'Ballon',
     vorm: 'bol',
     maat: [0.16],
     kg: 0.03,
@@ -132,7 +127,6 @@ export function meldBallen() {
     },
   });
   soort('frisbee', {
-    naam: 'Frisbee',
     vorm: 'rol',
     maat: [0.135, 0.018, 0.135],
     kg: 0.17,
@@ -158,7 +152,6 @@ export function meldBallen() {
     },
   });
   soort('badeend', {
-    naam: 'Badeendje',
     vorm: 'doos',
     maat: [0.075, 0.07, 0.055],
     kg: 0.08,

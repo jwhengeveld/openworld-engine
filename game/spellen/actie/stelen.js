@@ -7,19 +7,8 @@ import { sfx } from '../../engine/geluid/audio.js';
 import { moving, people, outfit, maakAgent, loopVerder, say } from '../../engine/leven/actors.js';
 import { dress } from '../../engine/leven/life.js';
 import { heatUp, neemPolitieAuto } from './politie.js';
+import { t as tekst } from './taal/index.js';
 
-const DIEF_ROEP = [
-  'HÉ! MIJN AUTO!',
-  'STOP DE DIEF! Ik bel 112!',
-  'Mijn leasebak! En mijn broodtrommel ligt er nog in!',
-  'Hallo?! Ik moet nog boodschappen doen!',
-  'DIEFSTAL! Ik heb je kenteken!',
-];
-const AGENT_ROEP = [
-  'POLITIE! STAP ONMIDDELLIJK UIT!',
-  'MEVROUW/MENEER, dat is een dienstauto!',
-  'Meldkamer, mijn eigen wagen is gekaapt!',
-];
 const kies = a => a[(Math.random() * a.length) | 0];
 const vanPolitie = c => c.state === 'cop' || c.bel === 9 || c.kit === 'balk';
 /** heeft iemand op straat het gezien? */
@@ -66,7 +55,7 @@ function zetEruit(c, agent = false) {
     })
   );
   loopVerder(h, sx, sz);
-  say(h, kies(agent ? AGENT_ROEP : DIEF_ROEP), 4.5);
+  say(h, kies(tekst.lijst(agent ? 'roep.agent' : 'roep.bestuurder')), 4.5);
 }
 
 export const stelen = {
@@ -74,10 +63,10 @@ export const stelen = {
   mag: c => ['park', 'ai', 'cop', 'wreck'].includes(c.state),
   tekst(c) {
     const politie = vanPolitie(c);
-    if (c.state === 'ai') return politie ? 'Politieauto kapen!' : 'Auto stelen (bestuurder eruit)';
-    if (c.state === 'cop') return 'Politieauto kapen!';
-    if (c.state === 'park' && !c.gestolen) return politie ? 'Politieauto stelen!' : 'Auto openbreken & stelen';
-    return 'Instappen';
+    if (c.state === 'ai') return tekst(politie ? 'pak.kaap' : 'pak.eruit');
+    if (c.state === 'cop') return tekst('pak.kaap');
+    if (c.state === 'park' && !c.gestolen) return tekst(politie ? 'pak.politie' : 'pak.openbreken');
+    return tekst('pak.instappen');
   },
   /** de speler stapt in; geeft de snelheid terug waarmee de auto nog doorrolt */
   pak(c) {
@@ -86,12 +75,8 @@ export const stelen = {
     if (c.state === 'ai') {
       zetEruit(c);
       sfx.alarm?.();
-      heatUp(politie ? 1.5 : 0.85, politie ? 'Politieauto gekaapt op straat!' : `Autodiefstal gemeld in ${STAD.naam}!`);
-      G.nieuws?.(
-        politie
-          ? `BREKEND: Politieauto gekaapt midden in ${STAD.naam}!`
-          : 'Melding van carjacking: bestuurder op straat achtergelaten.'
-      );
+      heatUp(politie ? 1.5 : 0.85, politie ? tekst('meld.gekaapt') : tekst('meld.diefstal', { stad: STAD.naam }));
+      G.nieuws?.(politie ? tekst('nieuws.gekaapt', { stad: STAD.naam }) : tekst('nieuws.eruit'));
       G.egg?.('dief');
       return rol;
     }
@@ -99,20 +84,20 @@ export const stelen = {
       neemPolitieAuto(c);
       zetEruit(c, true);
       sfx.alarm?.();
-      heatUp(1.6, 'Politieauto gekaapt! Alle eenheden uitgerukt!');
-      G.nieuws?.('BREKEND: Dienstauto van de politie gestolen!');
+      heatUp(1.6, tekst('meld.uitgerukt'));
+      G.nieuws?.('dienstauto');
       G.egg?.('dief');
       return rol;
     }
     if (c.state !== 'park' || c.gestolen) return 0;
     if (politie) {
       sfx.alarm?.();
-      heatUp(1.2, 'Politieauto gestolen!');
+      heatUp(1.2, tekst('meld.politieauto'));
       return 0;
     }
     if (Math.random() < 0.35) sfx.alarm?.();
-    if (getuige(c.x, c.z, 35)) heatUp(0.35, 'Geparkeerde auto opengebroken!');
-    else ui.toast('Auto gestolen. Trap het gas in', 'dief');
+    if (getuige(c.x, c.z, 35)) heatUp(0.35, tekst('meld.opengebroken'));
+    else ui.toast(tekst('gestolen'), 'dief');
     return 0;
   },
 };

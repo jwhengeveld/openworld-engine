@@ -10,19 +10,13 @@ import { ui } from '../../engine/kern/melding.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { pick } from '../stadextra.js';
 import { postNieuws } from './nieuws.js';
+import { t } from './taal/index.js';
 
 // ---- 4. TAXI-DIENST
 let taxi = null;
 let taxiGoalM = null,
   taxiFareM = null;
 export const activeTaxi = () => taxi;
-const TAXI_ZINNEN = [
-  '"Naar het centrum graag, en trap maar door."',
-  '"Ik heb een afspraak die eigenlijk gisteren was."',
-  '"Geen radiozender over rotondes, alsjeblieft."',
-  '"Snel! Mijn frikandelbroodje wordt koud!"',
-  '"Volg die blauwe bus!"',
-];
 
 function maakTaxiPlek() {
   const cand = PLACES.filter(p => {
@@ -36,11 +30,11 @@ function maakTaxiPlek() {
 
 export function startTaxi() {
   if (pl.mode !== 'car') {
-    ui.toast('Stap eerst in een auto voor de taxi-dienst');
+    ui.toast(t('taxi.eerstIn'));
     return false;
   }
   if (taxi) {
-    stopTaxi('Taxi-dienst gestopt');
+    stopTaxi(t('taxi.gestopt'));
     return true;
   }
   const a = Math.random() * Math.PI * 2,
@@ -60,8 +54,8 @@ export function startTaxi() {
     t: 75,
     ritten: S.taxi || 0,
   };
-  ui.toast('Taxi-dienst gestart! Haal de klant op (gele T op de kaart)');
-  postNieuws(`Ongewone taxiservice waargenomen in de straten van ${STAD.naam}.`);
+  ui.toast(t('taxi.gestart'));
+  postNieuws('taxi');
   return true;
 }
 
@@ -103,7 +97,7 @@ export function bouwTaxi(sc) {
 export function stapTaxi(dt) {
   if (taxi) {
     if (pl.mode !== 'car') {
-      stopTaxi('Taxi-dienst beëindigd (uitgestapt)');
+      stopTaxi(t('taxi.uitgestapt'));
     } else {
       taxi.t -= dt;
       if (!taxi.aboard) {
@@ -114,7 +108,7 @@ export function stapTaxi(dt) {
           taxi.aboard = true;
           taxi.t = 70;
           sfx.ok();
-          ui.toast(`Klant ingestapt: ${pick(TAXI_ZINNEN)} Naar ${taxi.naam}`);
+          ui.toast(t('taxi.ingestapt', { zin: pick(t.lijst('taxi.zinnen')), plek: taxi.naam }));
         }
       } else {
         taxiFareM.visible = false;
@@ -127,13 +121,13 @@ export function stapTaxi(dt) {
           save();
           sfx.win();
           G.egg?.('taxi');
-          ui.toast(`Afgezet bij ${taxi.naam}! +€ ${fooi}`);
+          ui.toast(t('taxi.afgezet', { plek: taxi.naam, e: fooi }));
           stopTaxi();
         }
       }
       if (taxi && taxi.t <= 0) {
         sfx.bad();
-        stopTaxi(`Te laat! De klant ${STAD.tram ? 'neemt de sneltram wel' : 'gaat wel lopen'}.`);
+        stopTaxi(STAD.tram ? t('taxi.laatTram') : t('taxi.laatLopen'));
       }
     }
   }

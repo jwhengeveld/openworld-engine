@@ -6,6 +6,7 @@ import { S, save, addMoney } from '../../engine/kern/voortgang.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { game, stopJob, setWay, goTo } from '../game.js';
 import { briefje, vraagWeg } from './beeld.js';
+import { t } from './taal/index.js';
 
 /** wat er bewaard wordt: hoe vaak je elke soort deed en het logboek */
 export const stand = () => {
@@ -14,6 +15,14 @@ export const stand = () => {
   s.log ||= [];
   return s;
 };
+/** de titel, de knop, de uitleg en wie het vraagt staan in taal/, bij soort.<id> */
+export const maakSoort = s =>
+  Object.defineProperties(s, {
+    titel: { get: () => t(`soort.${s.id}.titel`) },
+    knop: { get: () => t(`soort.${s.id}.knop`) },
+    wat: { get: () => t(`soort.${s.id}.wat`) },
+    wie: { get: () => t.lijst(`soort.${s.id}.wie`) },
+  });
 export const niveau = id => 1 + Math.min(2, ((stand().n[id] || 0) / 2) | 0);
 
 /** de gebeurtenis waar niveaus, prestaties en dagopdrachten op aansluiten */
@@ -22,10 +31,11 @@ export function gedaan(soort, id, punten) {
     window.dispatchEvent(new CustomEvent('ng-gedaan', { detail: { soort, id, punten, stad: STAD.id } }));
   } catch {}
 }
-export function noteer(id, naam, eur) {
+/** in het logboek staat de soort; wat er van vroeger in staat is een Nederlandse titel */
+export function noteer(id, eur) {
   const s = stand();
   s.n[id] = (s.n[id] || 0) + 1;
-  s.log.unshift([naam, eur, Date.now()]);
+  s.log.unshift([id, eur, Date.now()]);
   s.log.length = Math.min(s.log.length, 40);
   save();
 }
@@ -35,9 +45,9 @@ export const na = { klaar: null };
 export function klaar(j, eur, zin) {
   eur = Math.max(5, Math.round((eur + (j.d.keten || 0) * 10) / 5) * 5);
   addMoney(eur);
-  noteer(j.d.soort.id, j.d.soort.titel, eur);
+  noteer(j.d.soort.id, eur);
   sfx.win?.();
-  G.big?.('Gelukt', `${j.d.soort.titel}. € ${eur} erbij`, 'win');
+  G.big?.(t('gelukt'), t('erbij', { titel: j.d.soort.titel, e: eur }), 'win');
   const soort = j.d.soort;
   vraagWeg();
   stopJob();
@@ -51,7 +61,7 @@ export function mislukt(j, zin) {
   const wie = j.d.wie;
   stopJob();
   setWay(null);
-  briefje(wie, zin, 'Niets aan de hand. Vraag gerust nog een keer.');
+  briefje(wie, zin, t('nogEens'));
 }
 
 // ---- kleine hulp voor de spelregels

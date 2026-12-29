@@ -5,7 +5,7 @@ import { say, bubbles } from '../../engine/leven/actors.js';
 import { pl } from '../../engine/speler/player.js';
 import { season } from '../../engine/beeld/sky.js';
 import { reis } from '../../engine/ov/reis.js';
-import { TEKSTEN } from './teksten.js';
+import { t as tekst } from './taal/index.js';
 
 let laatst = null,
   zomaarT = 14,
@@ -38,12 +38,12 @@ export const rij = new Praatrij({
     const h = spreker();
     if (!h || bubbles.length) return false;
     laatst = h;
-    const zin = t.replaceAll('{halte}', reis.st[reis.i] || 'de halte');
+    const zin = t.replaceAll('{halte}', reis.st[reis.i] || tekst('deHalte'));
     say(h, r.soort === 'doet' ? `(${zin})` : zin, s);
   },
 });
 /** T: de naam van de lijst; de rest is een regel zoals in praatrij.js */
-const zeg = (T, o = {}) => rij.zeg({ soort: T, tekst: TEKSTEN[T], koel: 90, houdbaar: 10, ...o });
+const zeg = (T, o = {}) => rij.zeg({ soort: T, tekst: tekst.lijst(`zin.${T}`), koel: 90, houdbaar: 10, ...o });
 
 /** wat er nu over de rit te zeggen valt, van bijzonder naar gewoon */
 function onderwerpen() {

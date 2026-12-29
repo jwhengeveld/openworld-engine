@@ -14,6 +14,7 @@ import { puff } from '../../engine/effect/fx.js';
 import { goTo } from '../game.js';
 import { praat, actief, mem, bewaar, tik, bezig, metWie, kiezend } from './praat.js';
 import { figuren, maakFiguur, stapFiguur, willekeurig, stoep, waterkant, kijk, inUren } from './figuren.js';
+import { t } from './taal/index.js';
 
 const pick = a => a[(Math.random() * a.length) | 0],
   schud = a =>
@@ -27,10 +28,10 @@ let taak = null,
   volgende = 40;
 /** de figuur die even verschijnt om iets te vragen */
 export const voorbijganger = { f: null, zoek: (a, b) => willekeurig(a, b) };
-export const taakRegel = t => {
+export const taakRegel = zin => {
   if (el) {
-    if (el.textContent !== t) el.textContent = t;
-    el.hidden = !t;
+    if (el.textContent !== zin) el.textContent = zin;
+    el.hidden = !zin;
   }
 };
 
@@ -39,12 +40,22 @@ export function bouwVerzoek() {
   el.id = 'praat-taak';
   el.hidden = true;
   (document.getElementById('links') || document.getElementById('hud') || document.body).append(el);
-  const f = (vrager = maakFiguur('vraag', 40, { naam: 'iemand', uren: [7, 23] }));
+  const f = (vrager = maakFiguur('vraag', 40, {
+    get naam() {
+      return t('wie.vraag.naam');
+    },
+    uren: [7, 23],
+  }));
   f.los = true;
   f.weg = true;
   figuren.push(f);
   voorbijganger.f = f;
-  f.wie = { h: f.h, naam: 'Voorbijganger' };
+  f.wie = {
+    h: f.h,
+    get naam() {
+      return t('voorbijganger');
+    },
+  };
   things.push({
     get x() {
       return f.h.x;
@@ -54,7 +65,7 @@ export function bouwVerzoek() {
     },
     r: 2,
     on: () => actief() && !f.weg && !kiezend(f.wie) && Math.abs(f.h.y - pl.y) < 1.8,
-    txt: () => (metWie() === f.wie ? 'Verder' : 'Praat met de voorbijganger'),
+    txt: () => (metWie() === f.wie ? t('verder') : t('praatVoorbij')),
     go: () => vraagHet(f),
   });
   things.push({
@@ -66,7 +77,7 @@ export function bouwVerzoek() {
     },
     r: 2.4,
     on: () => actief() && taak?.soort === 'sleutels' && !taak.gevonden,
-    txt: () => 'Sleutels oprapen',
+    txt: () => t('sleutels.raap'),
     go: raap,
   });
 }
@@ -76,7 +87,7 @@ export function stopVerzoek() {
 }
 
 /** klaar: een bedankje, wat geld, en de rest van de stad mag het weten */
-function klaar(naam, bedrag, woord) {
+function klaar(naam, bedrag) {
   taak = null;
   taakRegel('');
   addMoney(bedrag);
@@ -85,23 +96,14 @@ function klaar(naam, bedrag, woord) {
   save();
   bewaar();
   sfx.win?.();
-  ui.toast(`${woord || 'Dank je!'} +€ ${bedrag}`, 'praatklaar' + mem.opgelost);
+  ui.toast(t(`klaar.${naam}`, { e: bedrag }), 'praatklaar' + mem.opgelost);
   dispatchEvent(
     new CustomEvent('ng-gedaan', { detail: { soort: 'praatje', id: naam, punten: bedrag, stad: STAD_ID } })
   );
 }
 
 // ---- de weg wijzen
-const ZAKEN = [
-  ['bakker', 'de bakker'],
-  ['super', 'een supermarkt'],
-  ['drogist', 'de drogist'],
-  ['bloemen', 'een bloemenwinkel'],
-  ['kapper', 'een kapper'],
-  ['boeken', 'een boekwinkel'],
-  ['cafe', 'een café'],
-  ['optiek', 'een opticien'],
-];
+const ZAKEN = ['bakker', 'super', 'drogist', 'bloemen', 'kapper', 'boeken', 'cafe', 'optiek'];
 const dichtstbij = k => {
   let b = null,
     bd = 1e9;
@@ -125,7 +127,7 @@ function andereStraten(niet) {
   }
   return [...L];
 }
-const WINDSTREKEN = ['het noorden', 'het oosten', 'het zuiden', 'het westen'];
+const WINDSTREKEN = ['noord', 'oost', 'zuid', 'west'];
 /** in welke richting ligt (x, z)? z is min noord */
 const streek = (x, z) => {
   const dx = x - pl.x,
@@ -133,42 +135,40 @@ const streek = (x, z) => {
   return Math.abs(dx) > Math.abs(dn) ? WINDSTREKEN[dx > 0 ? 1 : 3] : WINDSTREKEN[dn > 0 ? 0 : 2];
 };
 function wegVraag(f) {
-  const kan = schud(ZAKEN.filter(([k]) => dichtstbij(k)));
-  let vraag, goed, fout, doel, waar;
-  for (const [k, woord] of kan) {
+  const kan = schud(ZAKEN.filter(dichtstbij));
+  let vraag, goed, fout;
+  for (const k of kan) {
     const s = dichtstbij(k),
       st = streetAt(s.x + s.nx * 3, s.z + s.nz * 3),
       L = st ? andereStraten(st) : [];
     if (L.length) {
-      vraag = `Pardon, weet jij waar ${woord} is? De dichtstbijzijnde.`;
+      vraag = t('weg.straat', { wat: t(`zaak.${k}`) });
       goed = st;
       fout = L;
-      doel = s;
-      waar = woord;
       break;
     }
   }
   if (!goed) {
-    const w = waterkant();
-    const s = kan.length ? dichtstbij(kan[0][0]) : w;
+    const s = kan.length ? dichtstbij(kan[0]) : waterkant();
     if (!s) return null;
-    waar = kan.length ? kan[0][1] : 'water';
-    vraag = `Pardon, welke kant moet ik op voor ${waar}?`;
-    goed = streek(s.x, s.z);
-    fout = schud(WINDSTREKEN.filter(q => q !== goed)).slice(0, 2);
-    doel = s;
+    vraag = t('weg.kant', { wat: t(`zaak.${kan[0] || 'water'}`) });
+    const k = streek(s.x, s.z);
+    goed = t(`streek.${k}`);
+    fout = schud(WINDSTREKEN.filter(q => q !== k))
+      .slice(0, 2)
+      .map(q => t(`streek.${q}`));
   }
-  const juist = () => klaar('weg', 8, 'Dat is precies wat ik zocht!'),
+  const juist = () => klaar('weg', 8),
     mis = () => {
       taak = null;
     };
-  const optie = (t, ok) => [t[0].toUpperCase() + t.slice(1), ok ? 'goed' : 'fout', m => (ok ? juist() : mis())];
-  const L = schud([optie(goed, true), ...fout.map(t => optie(t, false))]);
+  const optie = (zin, ok) => [zin[0].toUpperCase() + zin.slice(1), ok ? 'goed' : 'fout', m => (ok ? juist() : mis())];
+  const L = schud([optie(goed, true), ...fout.map(q => optie(q, false))]);
   return {
     k: {
       a: [vraag, ...L],
-      goed: ['Daar loop ik nu heen. Jij kent de stad als je eigen broekzak.', ['Graag gedaan', null]],
-      fout: ['Dan loop ik die kant op en zie ik wel. Een stukje wandelen kan geen kwaad.', ['Succes', null]],
+      goed: [t('weg.goed'), [t('graag'), null]],
+      fout: [t('weg.fout'), [t('succes'), null]],
     },
   };
 }
@@ -185,17 +185,17 @@ function sleutelVraag(f) {
   return {
     k: {
       a: [
-        'Ik ben mijn sleutels kwijt. Ze liggen vast hier in de buurt. Er zit een sleutelhanger aan in de vorm van een kaasje.',
+        t('sleutels.vraag'),
         [
-          'Ik kijk even',
+          t('sleutels.ja'),
           null,
           () => {
             taak = { soort: 'sleutels', p, wie: f };
-            taakRegel('Zoek de sleutels in de buurt. Kijk naar de duif');
+            taakRegel(t('sleutels.zoek'));
           },
         ],
         [
-          'Nu niet, sorry',
+          t('sleutels.nee'),
           null,
           () => {
             taak = null;
@@ -211,18 +211,14 @@ function raap() {
   taak.p = { x: taak.p.x, z: taak.p.z };
   sfx.ok?.();
   tik();
-  ui.toast('Sleutels gevonden! Met kaasje en al', 'sleutels');
-  taakRegel('Breng de sleutels terug');
+  ui.toast(t('sleutels.gevonden'), 'sleutels');
+  taakRegel(t('sleutels.breng'));
 }
 // ---- op de duif passen
 function duifVraag(f) {
   return {
     k: {
-      a: [
-        'Wil je even op mijn duif passen? Hij heet Gerrit en hij loopt graag weg. Ik ben zo terug.',
-        ['Ik pas op Gerrit', null, () => startDuif(f)],
-        ['Liever niet', null],
-      ],
+      a: [t('duif.vraag'), [t('duif.ja'), null, () => startDuif(f)], [t('duif.nee'), null]],
     },
   };
 }
@@ -231,7 +227,7 @@ function startDuif(f) {
   taak.cx = taak.x;
   taak.cz = taak.z;
   if (f.los) taak.verstop = true;
-  taakRegel('Blijf bij Gerrit');
+  taakRegel(t('duif.blijf'));
 }
 
 export function verzoek(soort, f) {
@@ -247,12 +243,12 @@ function vraagHet(f) {
         f.wie,
         {
           k: {
-            a: ['Mijn kaasje! En mijn sleutels! Jij bent goud waard. Hier, voor de moeite.', ['Graag gedaan', null]],
+            a: [t('sleutels.dank'), [t('graag'), null]],
           },
         },
         {},
         () => {
-          klaar('sleutels', 10, 'Dank je wel!');
+          klaar('sleutels', 10);
           vertrek();
         }
       );
@@ -260,16 +256,13 @@ function vraagHet(f) {
       f.wie,
       {
         k: {
-          a: [
-            'Nog niet gevonden? Geen haast. Ik sta hier en bedenk waar ik ze het laatst zag. Daar dus.',
-            ['Ik zoek verder', null],
-          ],
+          a: [t('sleutels.nog'), [t('sleutels.verder'), null]],
         },
       },
       {}
     );
   }
-  if (f.gesteld) return praat(f.wie, { k: { a: ['Nog een fijne dag, hè?', ['Jij ook', null]] } }, {}, vertrek);
+  if (f.gesteld) return praat(f.wie, { k: { a: [t('fijneDag'), [t('jijOok'), null]] } }, {}, vertrek);
   const keus = schud([wegVraag, wegVraag, sleutelVraag, duifVraag, groetVraag]);
   let g = null;
   for (const m of keus) if ((g = m(f))) break;
@@ -302,11 +295,11 @@ function verschijn() {
 export function groetVoor(f) {
   if (taak?.soort !== 'groet' || taak.voor !== f.id) return null;
   return {
-    k: { a: [`Groeten van ${taak.van}? Wat lief. Doe de groeten terug, en dit voor het lopen.`, ['Doe ik', null]] },
+    k: { a: [t('groet.dank'), [t('groet.ja'), null]] },
   };
 }
 export function groetKlaar() {
-  if (taak?.soort === 'groet') klaar('groet', 9, 'Groet bezorgd!');
+  if (taak?.soort === 'groet') klaar('groet', 9);
 }
 function groetVraag(f) {
   const kan = figuren.filter(
@@ -324,17 +317,17 @@ function groetVraag(f) {
   return {
     k: {
       a: [
-        `Zou jij ${o.def.naam} de groeten willen doen? Ik durf zelf niet, ik heb nog een schaal te leen.`,
+        t('groet.vraag', { wie: o.def.naam }),
         [
-          'Doe ik',
+          t('groet.ja'),
           null,
           () => {
-            taak = { soort: 'groet', voor: o.id, van: 'je buurman', wie: f };
+            taak = { soort: 'groet', voor: o.id, wie: f };
             goTo(o.h.x, o.h.z, o.def.naam);
-            taakRegel(`Doe ${o.def.naam} de groeten`);
+            taakRegel(t('groet.taak', { wie: o.def.naam }));
           },
         ],
-        ['Een andere keer', null],
+        [t('groet.nee'), null],
       ],
     },
   };
@@ -352,7 +345,7 @@ export function stapVerzoek(dt) {
       verschijn()
     ) {
       volgende = G.time + 190 + Math.random() * 120;
-      say(f.h, pick(['Pardon!', 'Heb je heel even?', 'Hé, mag ik iets vragen?', 'Joehoe!']), 4);
+      say(f.h, pick(t.lijst('roep')), 4);
       tik();
     }
   }
@@ -388,11 +381,11 @@ export function stapVerzoek(dt) {
     taak.y = ground(nx, nz, taak.y + 0.5).h;
     const d = Math.hypot(taak.cx - pl.x, taak.cz - pl.z);
     taak.weg = d > 9 ? taak.weg + dt : 0;
-    taakRegel(d > 9 ? 'Gerrit mist je' : `Blijf bij Gerrit (nog ${Math.max(0, Math.ceil(taak.t))} tellen)`);
+    taakRegel(d > 9 ? t('duif.mist') : t('duif.tel', { n: Math.max(0, Math.ceil(taak.t)) }));
     if (taak.weg > 6) {
       taak = null;
       taakRegel('');
-      ui.toast('Gerrit heeft zichzelf opgepast. Hij redt zich wel', 'gerrit');
+      ui.toast(t('duif.zelf'), 'gerrit');
       if (vrager.gesteld) vertrek(0);
       return;
     }
@@ -404,15 +397,12 @@ export function stapVerzoek(dt) {
         w.wie,
         {
           k: {
-            a: [
-              'Daar ben ik weer. En Gerrit is er nog! Dat is meer dan ik meestal haal. Dank je wel.',
-              ['Lieve duif', null],
-            ],
+            a: [t('duif.dank'), [t('duif.lief'), null]],
           },
         },
         {},
         () => {
-          klaar('duif', 12, 'Goed opgepast!');
+          klaar('duif', 12);
           if (w.los) vertrek();
         }
       );

@@ -5,7 +5,7 @@ import { say, bubbles, people, riders } from '../../engine/leven/actors.js';
 import { seated, stalls } from '../../engine/leven/life.js';
 import { shops, inside } from '../../engine/wereld/shops.js';
 import { season } from '../../engine/beeld/sky.js';
-import { REGELS } from './teksten.js';
+import { regelsBij } from './teksten.js';
 import { pick, mem, tik, vul, straat } from './basis.js';
 import { bezig } from './venster.js';
 
@@ -13,7 +13,7 @@ import { bezig } from './venster.js';
 const recent = [],
   OVERAL = ['stad', 'straat'];
 export function regel(cat, extra) {
-  const L = (REGELS[cat] || []).filter(t => !t.includes('{straat}') || straat());
+  const L = regelsBij(cat).filter(t => !t.includes('{straat}') || straat());
   if (!L.length) return null;
   const vers = L.filter(t => !recent.includes(t)),
     t = pick(vers.length ? vers : L);

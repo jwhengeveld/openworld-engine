@@ -6,6 +6,7 @@ import { GB, propMat } from '../../engine/bouw/geo.js';
 import { botM } from '../../engine/leven/mensen.js';
 import { puff } from '../../engine/effect/fx.js';
 import { sfx } from '../../engine/geluid/audio.js';
+import { t as tekst } from './taal/index.js';
 const PI = Math.PI,
   STAAL = [0.055, 0.058, 0.064],
   ZWART = [0.018, 0.019, 0.021],
@@ -16,7 +17,9 @@ const PI = Math.PI,
 export const WEAPONS = [
   {
     id: 'pistol',
-    naam: 'Pistool',
+    get naam() {
+      return tekst('wapen.pistol');
+    },
     key: '4',
     mag: 15,
     extra: 90,
@@ -37,7 +40,9 @@ export const WEAPONS = [
   },
   {
     id: 'shotgun',
-    naam: 'Hagelgeweer',
+    get naam() {
+      return tekst('wapen.shotgun');
+    },
     key: '5',
     mag: 7,
     extra: 35,
@@ -60,7 +65,9 @@ export const WEAPONS = [
   },
   {
     id: 'smg',
-    naam: 'Machinepistool',
+    get naam() {
+      return tekst('wapen.smg');
+    },
     key: '6',
     mag: 30,
     extra: 180,
@@ -82,7 +89,9 @@ export const WEAPONS = [
   },
   {
     id: 'rpg',
-    naam: 'Raketwerper',
+    get naam() {
+      return tekst('wapen.rpg');
+    },
     key: '7',
     mag: 1,
     extra: 8,
@@ -103,7 +112,9 @@ export const WEAPONS = [
   },
   {
     id: 'grenade',
-    naam: 'Handgranaat',
+    get naam() {
+      return tekst('wapen.grenade');
+    },
     key: '8',
     mag: 1,
     extra: 11,
@@ -122,7 +133,9 @@ export const WEAPONS = [
   },
   {
     id: 'geweer',
-    naam: 'Aanvalsgeweer',
+    get naam() {
+      return tekst('wapen.geweer');
+    },
     key: '9',
     mag: 30,
     extra: 150,
@@ -144,7 +157,9 @@ export const WEAPONS = [
   },
   {
     id: 'precisie',
-    naam: 'Precisiegeweer',
+    get naam() {
+      return tekst('wapen.precisie');
+    },
     key: '0',
     mag: 5,
     extra: 25,

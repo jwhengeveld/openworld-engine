@@ -4,6 +4,7 @@ import { json, rand, cls, collide, ground, terrain, overdekt } from '../../engin
 import { net, nearest, nearSegs, streetAt, FEET } from '../../engine/wereld/net.js';
 import { shops } from '../../engine/wereld/shops.js';
 import { PLACES, game } from '../game.js';
+import { t as tekst } from './taal/index.js';
 
 export const kies = L => L[(Math.random() * L.length) | 0];
 export const hussel = L => {
@@ -68,7 +69,7 @@ function opStraat(x, z, min, max) {
   if (!L.length) return null;
   const [m, e] = kies(L),
     s = straatNaam(e);
-  return { x: m[0], z: m[2], straat: s, naam: `de ${s}` };
+  return { x: m[0], z: m[2], straat: s, naam: tekst('deStraat', { straat: s }) };
 }
 
 /** een huis met straat en nummer op die afstand; kent de stad daar geen adressen, dan een punt langs een straat */
@@ -89,27 +90,11 @@ export function adres(x, z, min, max, niet = []) {
     if (p) return p;
   }
   const s = vrij(x + min, z, 0.6, 40);
-  return { ...s, straat: streetAt(s.x, s.z), naam: streetAt(s.x, s.z) || 'daar verderop' };
+  return { ...s, straat: streetAt(s.x, s.z), naam: streetAt(s.x, s.z) || tekst('daar') };
 }
 
-/** welke soort zaak is dit, in gewoon Nederlands */
-export const ZAAK = {
-  bakker: 'de bakker',
-  super: 'de supermarkt',
-  eten: 'de eetzaak',
-  cafe: 'het café',
-  kleding: 'de kledingzaak',
-  sport: 'de sportzaak',
-  kapper: 'de kapper',
-  wonen: 'de woonwinkel',
-  drogist: 'de drogist',
-  slager: 'de slager',
-  bloemen: 'de bloemist',
-  boeken: 'de boekhandel',
-  dier: 'de dierenwinkel',
-  optiek: 'de opticien',
-  telecom: 'de telefoonwinkel',
-};
+/** welke soort zaak is dit, in gewone woorden */
+const zaakNaam = k => tekst(tekst.heeft('zaak.' + k) ? 'zaak.' + k : 'zaak.winkel');
 /** de winkels waar je buiten voor de deur kunt staan */
 export function winkels(x, z, min, max, soorten) {
   const L = [];
@@ -127,7 +112,8 @@ export function winkels(x, z, min, max, soorten) {
     if (d < min || d > max || rand(p.x, p.z) < 30) continue;
     if (!openLucht(p.x, p.z)) continue;
     const s = streetAt(p.x, p.z) || streetAt(S.x + S.nx * 12, S.z + S.nz * 12);
-    p.naam = `${ZAAK[S.kind] || 'de winkel'}${s ? ` aan de ${s}` : ''}`;
+    const zaak = zaakNaam(S.kind);
+    p.naam = s ? tekst('zaakAan', { zaak, straat: s }) : zaak;
     p.straat = s;
     L.push(p);
   }
@@ -161,20 +147,14 @@ export function langs(pad, stap) {
   if (e && (!L.length || Math.hypot(e[0] - L.at(-1).x, e[1] - L.at(-1).z) > stap * 0.4)) L.push({ x: e[0], z: e[1] });
   return L;
 }
-/** de richting in woorden */
-export const windstreek = (dx, dz) =>
-  [
-    'het oosten',
-    'het noordoosten',
-    'het noorden',
-    'het noordwesten',
-    'het westen',
-    'het zuidwesten',
-    'het zuiden',
-    'het zuidoosten',
-  ][Math.round(Math.atan2(-dz, dx) / (Math.PI / 4) + 8) % 8];
+/** de windstreken tegen de klok in, vanaf het oosten */
+export const WIND = ['o', 'no', 'n', 'nw', 'w', 'zw', 'z', 'zo'];
+export const windNaam = w => tekst(`wind.${w}`);
+/** de windstreek van een richting, en dezelfde in woorden */
+export const wind = (dx, dz) => WIND[Math.round(Math.atan2(-dz, dx) / (Math.PI / 4) + 8) % 8];
+export const windstreek = (dx, dz) => windNaam(wind(dx, dz));
 export const meters = d =>
-  d < 950 ? `${Math.round(d / 10) * 10} meter` : `${(d / 1000).toFixed(1).replace('.', ',')} kilometer`;
+  d < 950 ? tekst('meter', { m: Math.round(d / 10) * 10 }) : tekst('kilometer', { km: d / 1000 });
 /** water om eenden heen te brengen of bij te staan */
 export function waterBij(x, z, min, max) {
   const L = water.filter(w => {
@@ -183,12 +163,12 @@ export function waterBij(x, z, min, max) {
   });
   const naar = (tx, tz) => {
     const q = nearest(tx, tz, () => true, 60);
-    return q ? { x: q.x, z: q.z, naam: 'het water' } : null;
+    return q ? { x: q.x, z: q.z, naam: tekst('water') } : null;
   };
   if (L.length) {
     const w = kies(L),
       p = naar(w.x, w.z);
-    if (p) return { ...p, naam: w.naam || 'het water' };
+    if (p) return { ...p, naam: w.naam || tekst('water') };
   }
   for (let r = min; r < max; r += 15)
     for (let a = 0; a < 6.28; a += 0.3) {
@@ -196,7 +176,7 @@ export function waterBij(x, z, min, max) {
         Z = z + Math.sin(a) * r;
       if (cls(X, Z) === 17) {
         const q = nearest(X, Z, () => true, 40);
-        if (q) return { x: q.x, z: q.z, naam: 'de sloot' };
+        if (q) return { x: q.x, z: q.z, naam: tekst('sloot') };
       }
     }
   return null;

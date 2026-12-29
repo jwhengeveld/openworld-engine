@@ -10,6 +10,7 @@ import { puff, sparks } from '../../engine/effect/fx.js';
 import { fractureBurst } from '../../engine/effect/sloop.js';
 import { scene } from '../stadextra.js';
 import { postNieuws } from './nieuws.js';
+import { t } from './taal/index.js';
 
 export const vaten = [];
 const derbyVaten = [];
@@ -158,8 +159,8 @@ function ontplofVat(v) {
   if (dp < 60) {
     G.shake?.(dp < 15 ? 0.85 : 0.45);
     if (dp < 30) G.rumble?.(0.9, 0.7, 260);
-    G.heatUp?.(1, 'Explosie!');
-    postNieuws(`Knallen gemeld in ${STAD.naam}! Hulpdiensten rukken uit.`);
+    G.heatUp?.(1, t('explosie'));
+    postNieuws('knallen');
   }
   if (G.gameMode === 'sloop') G.onSloopBonus?.(2.5);
   // Kettingreactie: naburige vaten binnen 6.5 m ontploffen na 0.18 s

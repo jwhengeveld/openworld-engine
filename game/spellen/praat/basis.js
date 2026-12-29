@@ -4,6 +4,7 @@ import { STAD, sleutel } from '../../engine/kern/stad.js';
 import { pl } from '../../engine/speler/player.js';
 import { streetAt } from '../../engine/wereld/net.js';
 import { OVOORDEEL } from './gesprekken.js';
+import { t } from './taal/index.js';
 
 export const $ = i => document.getElementById(i),
   pick = a => a[(Math.random() * a.length) | 0];
@@ -54,18 +55,18 @@ export function tik(v = 1) {
 
 // ---- invullen
 export const straat = (x = pl.x, z = pl.z) => streetAt(x, z) || '';
-export const vul = (t, extra = {}) =>
-  t.replace(
+export const vul = (zin, extra = {}) =>
+  zin.replace(
     /\{(\w+)\}/g,
     (m, k) =>
       extra[k] ??
       (k === 'stad'
         ? STAD.naam
         : k === 'straat'
-          ? straat() || 'deze straat'
+          ? straat() || t('dezeStraat')
           : k === 'ovoordeel'
             ? OVOORDEEL(mem.ov?.c ?? 0.8)
             : k === 'hint'
-              ? G.aanwijzing?.() || 'Kijk eens omhoog'
+              ? G.aanwijzing?.() || t('kijkOmhoog')
               : m)
   );

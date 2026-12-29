@@ -1,6 +1,6 @@
 // Wat er in tuinen, op de markt en in de speeltuin staat: potten, emmers, kabouters, groente en speelgoed.
 import * as T from 'three';
-import { soort } from '../../engine/leven/spul/spul.js';
+import { soort } from './soort.js';
 
 const PI = Math.PI,
   HOUT = [0.42, 0.28, 0.13],
@@ -14,7 +14,6 @@ const EMMERS = [
 
 export function meldTuinspul() {
   soort('emmer', {
-    naam: 'Emmer',
     vorm: 'rol',
     maat: [0.14, 0.14, 0.14],
     kg: 0.5,
@@ -39,7 +38,6 @@ export function meldTuinspul() {
     },
   });
   soort('gieter', {
-    naam: 'Gieter',
     maat: [0.2, 0.15, 0.09],
     kg: 0.7,
     trap: 5.5,
@@ -59,7 +57,6 @@ export function meldTuinspul() {
     },
   });
   soort('plantenpot', {
-    naam: 'Plantenpot',
     vorm: 'rol',
     maat: [0.14, 0.2, 0.14],
     kg: 3,
@@ -102,7 +99,6 @@ export function meldTuinspul() {
     },
   });
   soort('kabouter', {
-    naam: 'Tuinkabouter',
     maat: [0.11, 0.29, 0.11],
     kg: 2.4,
     stuiter: 0.18,
@@ -130,7 +126,6 @@ export function meldTuinspul() {
     },
   });
   soort('skateboard', {
-    naam: 'Skateboard',
     maat: [0.39, 0.055, 0.1],
     kg: 2.2,
     stuiter: 0.15,
@@ -160,7 +155,6 @@ export function meldTuinspul() {
     },
   });
   soort('bezem', {
-    naam: 'Bezem',
     maat: [0.66, 0.045, 0.16],
     kg: 0.9,
     stuiter: 0.2,
@@ -176,7 +170,6 @@ export function meldTuinspul() {
     },
   });
   soort('pompoen', {
-    naam: 'Pompoen',
     vorm: 'bol',
     maat: [0.15],
     kg: 4,
@@ -205,7 +198,6 @@ export function meldTuinspul() {
     },
   });
   soort('kool', {
-    naam: 'Kool',
     vorm: 'bol',
     maat: [0.115],
     kg: 1.4,
@@ -232,7 +224,6 @@ export function meldTuinspul() {
     },
   });
   soort('laars', {
-    naam: 'Rubberlaars',
     maat: [0.14, 0.16, 0.055],
     kg: 0.7,
     stuiter: 0.3,
@@ -254,7 +245,6 @@ export function meldTuinspul() {
     },
   });
   soort('schep', {
-    naam: 'Schepje',
     maat: [0.17, 0.02, 0.045],
     kg: 0.15,
     trap: 6,
@@ -271,7 +261,6 @@ export function meldTuinspul() {
   });
   // een klein doel van buizen; staat vast, een bal erin telt
   soort('doeltje', {
-    naam: 'Doel',
     maat: [0.45, 0.75, 1.2],
     kg: 60,
     dragen: false,

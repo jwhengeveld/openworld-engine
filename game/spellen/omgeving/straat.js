@@ -1,5 +1,5 @@
 // Het straatmeubilair: prullenbak, lantaarnpaal, verkeerslicht, halte, brievenbus, glasbak, verdeelkast, kunstwerk en vlaggenmast.
-import { G, plekken, angDiff } from '../../engine/kern/core.js';
+import { G, angDiff } from '../../engine/kern/core.js';
 import { addMoney } from '../../engine/kern/voortgang.js';
 import { pl } from '../../engine/speler/player.js';
 import { poles } from '../../engine/wereld/props.js';
@@ -7,6 +7,7 @@ import { lights, nearest, CARS } from '../../engine/wereld/net.js';
 import { gebaar } from '../../engine/leven/mensen.js';
 import { puff } from '../../engine/effect/fx.js';
 import * as B from './basis.js';
+import { t as tekst } from './taal/index.js';
 
 /** de dichtstbijzijnde paal van een soort die nog overeind staat */
 function paal(soort, r) {
@@ -27,7 +28,7 @@ function paal(soort, r) {
 function reik(q, tijd, pose = 2) {
   B.kijkNaar(q.x, q.z);
   B.begin({
-    txt: 'Klaar',
+    txt: tekst('klaar'),
     houd: { x: pl.x, z: pl.z, h: pl.h, pose },
     stap: (dt, t) => t > tijd && B.klaar(),
   });
@@ -58,7 +59,7 @@ function leun(q) {
     z = q.z + ((pl.z - q.z) / d) * 0.34;
   let volgende = 6;
   B.begin({
-    txt: 'Niet meer leunen',
+    txt: tekst('nietLeunen'),
     houd: { x, z, h: Math.atan2(-(z - q.z), x - q.x), pose: 0 },
     stap(dt, t) {
       pl.lean = 0;
@@ -117,7 +118,7 @@ const DINGEN = [
   [
     'brievenbus',
     1.3,
-    'Iets op de post doen',
+    'post',
     q => {
       reik(q, 1);
       B.sfx.plof();
@@ -128,7 +129,7 @@ const DINGEN = [
   [
     'container',
     1.9,
-    'Fles in de glasbak doen',
+    'glasbak',
     q => {
       reik(q, 1.1);
       B.sfx.klok();
@@ -141,7 +142,7 @@ const DINGEN = [
   [
     'kast',
     1.2,
-    'Op het kastje kloppen',
+    'kastje',
     q => {
       reik(q, 0.9);
       B.sfx.stapje();
@@ -153,7 +154,7 @@ const DINGEN = [
   [
     'kunst',
     2.4,
-    'Het kunstwerk bekijken',
+    'kunstwerk',
     q => {
       reik(q, 2.6, 0);
       gebaar(pl, 'schouders');
@@ -164,7 +165,7 @@ const DINGEN = [
   [
     'vlag',
     1.3,
-    'Aan het vlaggentouw trekken',
+    'vlaggentouw',
     q => {
       reik(q, 1.2);
       B.sfx.tring();
@@ -177,32 +178,32 @@ const DINGEN = [
 export function bouwStraat() {
   B.soort(() => {
     const k = paal('prullenbak', 1.3);
-    return k && { d: k.d - 0.2, txt: 'In de prullenbak kijken', go: () => bak(k.o) };
+    return k && { d: k.d - 0.2, txt: tekst('prullenbak'), go: () => bak(k.o) };
   });
   B.soort(() => {
     const k = paal('lamp', 0.9);
-    return k && { d: k.d + 0.4, txt: 'Tegen de paal leunen', go: () => leun(k.o) };
+    return k && { d: k.d + 0.4, txt: tekst('leunen'), go: () => leun(k.o) };
   });
   B.soort(() => {
     const k = paal('verkeerslicht', 1.3);
-    return k && { d: k.d, txt: 'Op de oversteekknop drukken', go: () => knop(k.o) };
+    return k && { d: k.d, txt: tekst('oversteekknop'), go: () => knop(k.o) };
   });
   B.elkBeeld(stapKnop);
-  for (const [naam, r, txt, doe] of DINGEN) {
-    const H = B.rooster(plekken(naam));
+  for (const [naam, r, wat, doe] of DINGEN) {
+    const H = B.rooster(naam);
     B.soort(() => {
       const k = B.dichtbij(H, r);
-      return k && { d: k.d, txt, go: () => doe(k.o) };
+      return k && { d: k.d, txt: tekst(`ding.${wat}`), go: () => doe(k.o) };
     });
   }
-  const abri = B.rooster(plekken('abri'));
+  const abri = B.rooster('abri');
   B.soort(() => {
     const k = B.dichtbij(abri, 2.2);
     if (!k) return null;
     const al = gelezen.has(k.o);
     return {
       d: k.d,
-      txt: al ? 'Op de knop van de halte drukken' : 'De vertrektijden lezen',
+      txt: tekst(al ? 'halteKnop' : 'vertrektijden'),
       go() {
         reik(k.o, al ? 0.8 : 2, al ? 2 : 0);
         if (al) {

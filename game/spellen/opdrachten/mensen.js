@@ -4,40 +4,43 @@ import { pl } from '../../engine/speler/player.js';
 import { ui } from '../../engine/kern/melding.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { navigate, streetAt, nearest } from '../../engine/wereld/net.js';
-import { adres, vrij, kanStaan, langs, afst, kies, hussel, bekend, winkels, windstreek, meters } from './plaatsen.js';
+import {
+  adres,
+  vrij,
+  kanStaan,
+  langs,
+  afst,
+  kies,
+  hussel,
+  bekend,
+  winkels,
+  WIND,
+  windNaam,
+  wind,
+  windstreek,
+  meters,
+} from './plaatsen.js';
 import { persoon, kijk, loop, Spoor, zeg, vraag, flits } from './beeld.js';
-import { klaar, mislukt, dicht, ver, bij, knop, heen } from './basis.js';
+import { maakSoort, klaar, mislukt, dicht, ver, bij, knop, heen } from './basis.js';
+import { t as tekst } from './taal/index.js';
 
-const PRAAT = [
-  'Vroeger was dit allemaal weiland. Zegt mijn opa, die nooit vroeger wil zeggen.',
-  'Ik ben niet verdwaald. Ik was op een langere route.',
-  'Weet jij waarom de stoeptegels altijd net wiebelen als het geregend heeft?',
-  'Als we een bankje zien, wil ik er niet op. Ik wil alleen weten dat het er is.',
-  'Ik had vanmorgen één sok aan. Nu twee. Een goede dag.',
-  'Kijk, daar woont iemand met drie vogelhuisjes. Ambitieus.',
-  'Mijn boodschappen heb ik thuis. Ik hoop dat ze daar nog zijn.',
-];
-export const thuis = {
+export const thuis = maakSoort({
   id: 'thuis',
-  titel: 'Even thuisbrengen',
   waar: 'huis',
-  wie: ['Oma Riet', 'Meneer Van Dalen', 'Een jongetje met een rugzak'],
   keten: 'bezorg',
   act: 'zwaai',
-  knop: 'Iemand thuisbrengen',
-  wat: 'Loop samen op. Niet te ver vooruit, en onderweg even luisteren.',
   maak(o) {
     const huis = adres(o.x, o.z, 90, 200 + o.n * 40);
-    return { huis, plu: Math.random() < 0.4, intro: `Wil je met me mee lopen naar ${huis.naam}? Alleen is zo stil.` };
+    return { huis, plu: Math.random() < 0.4, intro: tekst('thuis.intro', { naam: huis.naam }) };
   },
   begin(j) {
-    j.man = persoon(j.d.x, j.d.z, { fig: j.d.wie === 'Een jongetje met een rugzak' ? 'mk01' : undefined, sp: 3.4 });
+    j.man = persoon(j.d.x, j.d.z, { fig: j.d.wieNr === 2 ? 'mk01' : undefined, sp: 3.4 });
     j.spoor = new Spoor(j.man.x, j.man.z);
     j.f = 0;
     j.doel = j.d.huis;
     j.zin = 6;
     j.gewacht = 0;
-    j.praat = hussel([...PRAAT]);
+    j.praat = hussel(tekst.lijst('thuis.praat').slice());
     heen(j.doel);
   },
   stap(j, dt, T_) {
@@ -52,7 +55,7 @@ export const thuis = {
       kijk(k, pl.x, pl.z);
       if ((j.roep = (j.roep || 0) - dt) < 0) {
         j.roep = 5;
-        zeg(k, pl.mode !== 'walk' ? 'Ik loop liever. Stap je uit?' : 'Wacht eens even, ik heb korte benen!', 3);
+        zeg(k, tekst(pl.mode !== 'walk' ? 'thuis.stapUit' : 'thuis.wacht'), 3);
         j.gewacht++;
       }
     } else if (a > 1.8) {
@@ -71,28 +74,26 @@ export const thuis = {
       j.f = 1;
       j.terug = adres(k.x, k.z, 35, 80, [j.d.huis]);
       j.doel = j.terug;
-      zeg(k, `Mijn paraplu! Die ligt nog bij ${j.terug.naam}.`, 6);
+      zeg(k, tekst('thuis.paraplu', { naam: j.terug.naam }), 6);
       sfx.tick();
     }
     if (j.f === 1 && bij(j.doel, 4) && afst(k, j.doel) < 8) {
       j.f = 2;
       j.doel = j.d.huis;
-      zeg(k, 'Daar is hij. Nu naar huis, voor het droog blijft.', 4);
+      zeg(k, tekst('thuis.daar'), 4);
       sfx.ok();
     }
     if (j.f !== 1 && bij(j.d.huis, 5) && afst(k, j.d.huis) < 8)
       klaar(
         j,
         40 + afst(j.d, j.d.huis) * 0.2 + (j.gewacht ? 0 : 30),
-        j.gewacht
-          ? 'Thuis! De volgende keer neem ik skeelers mee.'
-          : 'Thuis! En je bent geen moment weggelopen. Koekje?'
+        tekst(j.gewacht ? 'thuis.klaarWacht' : 'thuis.klaar')
       );
   },
   hud(j) {
     return {
-      d: j.f === 1 ? `Eerst de paraplu: ${j.doel.naam}` : `Samen naar ${j.doel.naam}`,
-      s: pl.mode !== 'walk' ? 'Te voet' : ver(j.man) > 17 ? 'Wacht' : '',
+      d: tekst(j.f === 1 ? 'thuis.hud.plu' : 'thuis.hud.samen', { naam: j.doel.naam }),
+      s: pl.mode !== 'walk' ? tekst('thuis.hud.voet') : ver(j.man) > 17 ? tekst('thuis.hud.wacht') : '',
       low: ver(j.man) > 17,
       dist: ver(j.doel),
     };
@@ -100,29 +101,25 @@ export const thuis = {
   teken(j, pen) {
     pen.mens(j.man);
   },
-};
+});
 
 const AFSTANDEN = [
-  [120, 'Twee minuten: nog geen 150 meter'],
-  [320, 'Een flink eindje: rond de 300 meter'],
-  [1e9, 'Ver: meer dan 450 meter'],
+  [120, 'wijzen.dichtbij'],
+  [320, 'wijzen.eindje'],
+  [1e9, 'wijzen.ver'],
 ];
-export const wijzen = {
+export const wijzen = maakSoort({
   id: 'wijzen',
-  titel: 'De weg wijzen',
   waar: 'huis',
-  wie: ['Een toerist', 'Een meneer met een papieren kaart', 'Een verdwaalde bezorger'],
   keten: 'foto',
   act: 'zwaai',
-  knop: 'De weg wijzen',
-  wat: 'Drie vragen over waar iets is. Kijk op de kaart als je wilt: dat doet iedereen.',
   maak(o) {
     const P = [...bekend(o.x, o.z, 90, 900).slice(0, 4), ...winkels(o.x, o.z, 90, 700).slice(0, 4)];
     while (P.length < 3) {
       const a = adres(o.x, o.z, 90, 600, P);
       P.push(a);
     }
-    return { P: hussel(P).slice(0, 3), intro: 'Pardon, ik ben hier nieuw. Weet jij de weg? Ik heb drie vragen.' };
+    return { P: hussel(P).slice(0, 3), intro: tekst('wijzen.intro') };
   },
   begin(j) {
     j.i = 0;
@@ -135,44 +132,34 @@ export const wijzen = {
     const d = j.d,
       p = d.P[j.i],
       dist = Math.hypot(p.x - d.x, p.z - d.z),
-      richting = windstreek(p.x - d.x, p.z - d.z);
+      richting = wind(p.x - d.x, p.z - d.z);
     if (j.v === 0) {
-      const R = [
-          'het noorden',
-          'het noordoosten',
-          'het oosten',
-          'het zuidoosten',
-          'het zuiden',
-          'het zuidwesten',
-          'het westen',
-          'het noordwesten',
-        ],
-        i = R.indexOf(richting),
-        opt = hussel([richting, R[(i + 3) % 8], R[(i + 5) % 8]]);
+      const i = WIND.indexOf(richting),
+        opt = hussel([richting, WIND[(i + 3) % 8], WIND[(i + 5) % 8]]);
       vraag(
         d.wie,
-        `Welke kant is ${p.naam} op, vanaf hier?`,
-        opt.map(t => t.replace('het ', 'Naar het ')),
-        k => this.antwoord(j, opt[k] === richting, `Het is naar ${richting}.`)
+        tekst('wijzen.kant', { naam: p.naam }),
+        opt.map(w => tekst('wijzen.naar', { w: windNaam(w) })),
+        k => this.antwoord(j, opt[k] === richting, tekst('wijzen.misKant', { w: windNaam(richting) }))
       );
     } else {
       const goed = AFSTANDEN.findIndex(a => dist < (a[0] === 120 ? 180 : a[0] === 320 ? 420 : 1e9));
       vraag(
         d.wie,
-        `En hoe ver is dat ongeveer?`,
-        AFSTANDEN.map(a => a[1]),
-        k => this.antwoord(j, k === goed, `Het is ${meters(dist)}.`)
+        tekst('wijzen.hoeVer'),
+        AFSTANDEN.map(([, sleutel]) => tekst(sleutel)),
+        k => this.antwoord(j, k === goed, tekst('wijzen.misVer', { d: meters(dist) }))
       );
     }
   },
-  antwoord(j, goed, hoe) {
+  antwoord(j, goed, mis) {
     if (goed) {
       j.goed++;
       sfx.ok();
-      zeg(j.man, kies(['Dank je!', 'Wat handig, een mens die het weet.', 'Ik noteer het.']), 3);
+      zeg(j.man, kies(tekst.lijst('wijzen.goed')), 3);
     } else {
       sfx.tick();
-      zeg(j.man, `Hm. ${hoe} Dat zag ik op de achterkant van mijn kaart.`, 4);
+      zeg(j.man, mis, 4);
     }
     j.v ^= 1;
     if (!j.v) j.i++;
@@ -181,36 +168,26 @@ export const wijzen = {
   stap(j, dt, T_) {
     kijk(j.man, pl.x, pl.z);
     T_.push([j.d.x, j.d.z, 1.4, 0.6, 1]);
-    if (!dicht(j.d, 14)) return mislukt(j, 'De toerist is inmiddels zelf op pad gegaan. Dat wordt nog wat.');
+    if (!dicht(j.d, 14)) return mislukt(j, tekst('wijzen.weg'));
     if (j.pauze > 0 && (j.pauze -= dt) <= 0) {
       if (j.i < j.d.P.length) this.stel(j);
       else if (j.goed >= 4)
-        klaar(
-          j,
-          30 + j.goed * 20,
-          j.goed === 6
-            ? 'Alle zes goed! Ben jij soms de stadsplattegrond?'
-            : `${j.goed} van de 6 goed. Ik kom er wel, via een mooie omweg.`
-        );
-      else mislukt(j, `${j.goed} van de 6 goed. De toerist gaat toch maar naar de tramhalte vragen.`);
+        klaar(j, 30 + j.goed * 20, j.goed === 6 ? tekst('wijzen.alles') : tekst('wijzen.klaar', { n: j.goed }));
+      else mislukt(j, tekst('wijzen.mis', { n: j.goed }));
     }
   },
   hud(j) {
-    return { d: `Vraag ${Math.min(6, j.i * 2 + j.v + 1)} van 6`, s: `${j.goed} goed` };
+    return { d: tekst('wijzen.hud', { n: Math.min(6, j.i * 2 + j.v + 1) }), s: tekst('wijzen.stand', { n: j.goed }) };
   },
   teken(j, pen) {
     pen.mens(j.man);
   },
-};
+});
 
-export const foto = {
+export const foto = maakSoort({
   id: 'foto',
-  titel: 'De fotowedstrijd',
   waar: 'huis',
-  wie: ['De fotoclub', 'De redacteur van de wijkkrant'],
   keten: 'wijzen',
-  knop: 'Meedoen met de fotowedstrijd',
-  wat: 'Een raadsel, geen route. Vind de plek en druk af. Hoe minder hulp, hoe mooier de prijs.',
   maak(o) {
     let p = bekend(o.x, o.z, 90, 400 + o.n * 200)[0];
     if (p) p.soort = 'plek';
@@ -219,12 +196,17 @@ export const foto = {
       p.soort = 'huis';
     }
     const s = streetAt(p.x, p.z) || p.straat || '',
-      d = Math.hypot(p.x - o.x, p.z - o.z);
+      met = {
+        d: meters(Math.hypot(p.x - o.x, p.z - o.z)),
+        w: windstreek(p.x - o.x, p.z - o.z),
+        letter: s && s[0].toUpperCase(),
+      };
     return {
       p,
       straat: s,
-      raad: `De foto moet ${meters(d)} richting ${windstreek(p.x - o.x, p.z - o.z)} genomen worden${s ? `, in een straat die met een ${s[0].toUpperCase()} begint` : ''}.`,
-      intro: 'Wij zoeken de mooiste foto. Waar? Dat is de wedstrijd. Luister goed naar het raadsel.',
+      raad: tekst(s ? 'foto.raadStraat' : 'foto.raad', met),
+      zoek: tekst(s ? 'foto.zoekStraat' : 'foto.zoek', met),
+      intro: tekst('foto.intro'),
     };
   },
   begin(j) {
@@ -238,12 +220,12 @@ export const foto = {
       r = Math.max(14, (p.straal || 0) * 0.8);
     if (j.tips === 0 && j.t > 45 && d.straat) {
       j.tips = 1;
-      ui.toast(`Tip: het is aan de ${d.straat}`, 'tip1');
+      ui.toast(tekst('foto.tip', { straat: d.straat }), 'tip1');
       sfx.tick();
     }
     if (j.tips < 2 && j.t > 95) {
       j.tips = 2;
-      ui.toast(`Laatste tip: ${p.naam}. De weg staat op je kaart`, 'tip2');
+      ui.toast(tekst('foto.laatsteTip', { naam: p.naam }), 'tip2');
       sfx.tick();
     }
     if (j.tips >= 2) {
@@ -251,32 +233,22 @@ export const foto = {
       T_.push([p.x, p.z, 3, 0.7, 1]);
     }
     if (dicht(p, r) && (pl.mode === 'walk' || Math.abs(pl.v) < 4))
-      knop(j, 'Foto maken', () => {
+      knop(j, tekst('foto.maak'), () => {
         flits();
         sfx.tick();
-        klaar(
-          j,
-          160 - j.tips * 50 + afst(d, p) * 0.05,
-          j.tips
-            ? 'Mooie foto. De jury vond de tip op je lens wel zichtbaar.'
-            : 'Zonder één tip! De jury is stil, en die zijn nooit stil.'
-        );
+        klaar(j, 160 - j.tips * 50 + afst(d, p) * 0.05, tekst(j.tips ? 'foto.klaarTip' : 'foto.klaar'));
       });
   },
   hud(j) {
-    return { d: j.d.raad.replace('De foto moet ', 'Zoek de plek: ').replace(' genomen worden', ''), s: '' };
+    return { d: j.d.zoek, s: '' };
   },
-};
+});
 
-export const optocht = {
+export const optocht = maakSoort({
   id: 'optocht',
-  titel: 'De optocht',
   waar: 'huis',
-  wie: ['De voorzitter van de optocht', 'De tamboer-maître'],
   keten: 'markt',
   act: 'zwaai',
-  knop: 'De optocht voorgaan',
-  wat: 'Jij loopt voorop. Niet te snel en niet te langzaam, en de hele route volgen.',
   maak(o) {
     let eind = null,
       pad = null;
@@ -290,7 +262,7 @@ export const optocht = {
       eind,
       P: langs(pad, 18),
       len: pad.len,
-      intro: `De hele buurt staat klaar en niemand weet de weg. Loop jij voorop naar ${eind.naam}? Rustig tempo, we hebben een tuba.`,
+      intro: tekst('optocht.intro', { naam: eind.naam }),
     };
   },
   begin(j) {
@@ -313,16 +285,16 @@ export const optocht = {
     let buiten = '';
     if (j.wacht > 0) {
       j.wacht -= dt;
-      if (v > 0.5) buiten = 'Stil staan! De eend steekt over';
-      if (j.wacht <= 0) ui.toast('De eend is over. Verder!', 'eendweg');
-    } else if (pl.mode !== 'walk') buiten = 'Een optocht loopt. Stap uit';
-    else if (v > 4) buiten = 'Te snel! De tuba kan dit niet bijhouden';
+      if (v > 0.5) buiten = tekst('optocht.stil');
+      if (j.wacht <= 0) ui.toast(tekst('optocht.over'), 'eendweg');
+    } else if (pl.mode !== 'walk') buiten = tekst('optocht.stapUit');
+    else if (v > 4) buiten = tekst('optocht.snel');
     else if (v < 0.6) {
       j.stil += dt;
-      if (j.stil > 3) buiten = 'Te langzaam: de voorste begint aan zijn boterham';
+      if (j.stil > 3) buiten = tekst('optocht.langzaam');
     } else j.stil = 0;
     const verWeg = ver(j.L[0]) > 16;
-    if (verWeg && !buiten) buiten = 'De optocht is je kwijt';
+    if (verWeg && !buiten) buiten = tekst('optocht.kwijt');
     j.klacht = buiten;
     if (j.t > 3) j.stem = Math.max(0, Math.min(100, j.stem + (buiten ? -9 : 3) * dt));
     if (buiten && (j.roep = (j.roep || 0) - dt) < 0) {
@@ -331,11 +303,7 @@ export const optocht = {
     }
     if (!buiten && !(j.wacht > 0) && (j.hoorn = (j.hoorn || 0) - dt) < 0) {
       j.hoorn = 6 + Math.random() * 4;
-      zeg(
-        j.L[2 + ((Math.random() * 4) | 0)],
-        kies(['Toet!', 'Boem!', 'Tadaa!', 'Waar is de koek?', 'Leve de voorste!']),
-        2
-      );
+      zeg(j.L[2 + ((Math.random() * 4) | 0)], kies(tekst.lijst('optocht.roep')), 2);
     }
     if (j.wacht > 0)
       for (const k of j.L) {
@@ -358,22 +326,16 @@ export const optocht = {
       if (j.i === j.eend) {
         j.wacht = 4.5;
         sfx.kwak?.();
-        ui.toast('Stop! Er steekt een eend over', 'eend');
+        ui.toast(tekst('optocht.eend'), 'eend');
       }
       if (j.i >= P.length)
-        return klaar(
-          j,
-          40 + j.d.len * 0.2 + j.stem * 0.8,
-          j.stem > 80
-            ? 'Wat een optocht! Er staat morgen een foto van jou in het krantje, onscherp.'
-            : 'We zijn er. De tuba is er ook, iets later.'
-        );
+        return klaar(j, 40 + j.d.len * 0.2 + j.stem * 0.8, tekst(j.stem > 80 ? 'optocht.klaar' : 'optocht.klaarLaat'));
     }
-    if (j.stem <= 0) mislukt(j, 'De optocht is uiteengevallen bij de snackbar. Volgend jaar beter.');
+    if (j.stem <= 0) mislukt(j, tekst('optocht.mis'));
   },
   hud(j) {
     return {
-      d: j.klacht || `Voorop naar ${j.d.eind.naam}`,
+      d: j.klacht || tekst('optocht.hud', { naam: j.d.eind.naam }),
       s: `${Math.round(j.stem)}%`,
       low: j.stem < 40,
       dist: ver(j.d.eind),
@@ -387,14 +349,10 @@ export const optocht = {
       j.eb.x += 0.012;
     } else j.eb = null;
   },
-};
+});
 
-const KRAMEN = [
-  ['kaas', 'Kaas'],
-  ['bloemen', 'Bloemen'],
-  ['vis', 'Haring'],
-  ['wafels', 'Stroopwafels'],
-];
+const KRAMEN = ['kaas', 'bloemen', 'vis', 'wafels'],
+  waar = id => tekst('kraam.' + id);
 /** een strook ruimte voor vier kramen naast elkaar */
 function plein(o) {
   for (let t = 0; t < 40; t++) {
@@ -415,26 +373,22 @@ function plein(o) {
   }
   return null;
 }
-export const markt = {
+export const markt = maakSoort({
   id: 'markt',
-  titel: 'De markt opbouwen',
   waar: 'huis',
-  wie: ['De marktmeester', 'De kaasboer'],
   keten: 'ijs',
-  knop: 'De markt helpen opbouwen',
-  wat: 'Elke kist hoort bij zijn kraam. Kijk goed wat er op de toonbank staat. Rennen met kisten eindigt op de grond.',
   maak(o) {
     const p = plein(o);
     return (
       p && {
         ...p,
         n: 6 + o.n * 2,
-        intro: 'De kramen staan, de spullen niet. Elke kist naar de goede kraam, en loop ermee, ren niet.',
+        intro: tekst('markt.intro'),
       }
     );
   },
   begin(j) {
-    j.kramen = hussel([...KRAMEN]).map((k, i) => ({ ...j.d.L[i], id: k[0], naam: k[1], n: 1 }));
+    j.kramen = hussel([...KRAMEN]).map((k, i) => ({ ...j.d.L[i], id: k, n: 1 }));
     const L = [];
     for (let i = 0; i < j.d.n; i++) L.push(KRAMEN[i % 4]);
     j.kist = hussel(L);
@@ -453,17 +407,17 @@ export const markt = {
       j.kist.push(h);
       j.fout++;
       sfx.plof?.();
-      ui.toast(`Kist ${h[1].toLowerCase()} gevallen! Hij ligt weer op de stapel`, 'val');
+      ui.toast(tekst('markt.val', { wat: waar(h) }), 'val');
       return;
     }
     if (!h) {
       heen(s);
       T_.push([s.x, s.z, 1.6, 1, 1]);
       if (bij(s, 3.5) && j.kist.length)
-        knop(j, `Kist pakken: ${j.kist.at(-1)[1].toLowerCase()}`, () => {
+        knop(j, tekst('markt.pak', { wat: waar(j.kist.at(-1)) }), () => {
           j.hand = j.kist.pop();
           sfx.schuif?.();
-          zeg(j.man, kies(['Voorzichtig!', 'Die is zwaar van de verwachtingen.', 'Niet schudden.']), 2.5);
+          zeg(j.man, kies(tekst.lijst('markt.pas')), 2.5);
         });
       return;
     }
@@ -472,11 +426,11 @@ export const markt = {
     let k = j.kramen[0];
     for (const q of j.kramen) if (ver(q) < ver(k)) k = q;
     if (!bij(k, 2.4)) return;
-    knop(j, 'Kist neerzetten', () => {
-      if (k.id !== h[0]) {
+    knop(j, tekst('markt.zet'), () => {
+      if (k.id !== h) {
         j.fout++;
         sfx.bad?.();
-        ui.toast(`Dat is de kraam met ${k.naam.toLowerCase()}. Jij hebt ${h[1].toLowerCase()}`, 'fout' + j.fout);
+        ui.toast(tekst('markt.fout', { kraam: waar(k.id), wat: waar(h) }), 'fout' + j.fout);
         return;
       }
       j.hand = null;
@@ -484,18 +438,12 @@ export const markt = {
       j.gedaan++;
       sfx.ok();
       if (j.gedaan >= j.d.n)
-        klaar(
-          j,
-          40 + j.d.n * 12 + Math.max(0, 60 - j.fout * 20),
-          j.fout
-            ? 'De markt staat. Er ligt nog één haring tussen de tulpen, dat merkt niemand.'
-            : 'Alles op zijn plek. Je mag een stroopwafel proeven. Eén.'
-        );
+        klaar(j, 40 + j.d.n * 12 + Math.max(0, 60 - j.fout * 20), tekst(j.fout ? 'markt.klaarFout' : 'markt.klaar'));
     });
   },
   hud(j) {
     return {
-      d: j.hand ? `Breng de kist ${j.hand[1].toLowerCase()} naar de goede kraam` : 'Pak een kist van de stapel',
+      d: j.hand ? tekst('markt.breng', { wat: waar(j.hand) }) : tekst('markt.haal'),
       s: `${j.gedaan}/${j.d.n}`,
       dist: j.hand ? null : ver(j.d.stapel),
     };
@@ -515,7 +463,7 @@ export const markt = {
     const s = j.d.stapel;
     for (let i = 0; i < Math.min(8, j.kist.length); i++)
       pen.ding('doos', s.x + (i % 3) * 0.55 - 0.55, s.z, 0, ((i / 3) | 0) * 0.42);
-    if (j.hand) pen.ding(j.hand[0], pl.x + Math.cos(pl.h) * 0.42, pl.z - Math.sin(pl.h) * 0.42, pl.h, 1, 0.7);
+    if (j.hand) pen.ding(j.hand, pl.x + Math.cos(pl.h) * 0.42, pl.z - Math.sin(pl.h) * 0.42, pl.h, 1, 0.7);
     pen.mens(j.man);
   },
-};
+});

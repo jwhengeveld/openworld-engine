@@ -2,6 +2,8 @@
 import { $, el, set, show } from '../scherm/basis.js';
 import { reis, drukStop } from '../../engine/ov/reis.js';
 import { uitlegToets } from '../../engine/kern/toetsen.js';
+import { taal } from '../../engine/kern/taal/taal.js';
+import { t } from './taal/index.js';
 
 const N = 5;
 let K = null,
@@ -27,11 +29,11 @@ function bouw() {
     haltes = Array.from({ length: N }, () => el('li', {}, el('s'), el('span'))),
     baan = el('ol', { className: 'rz-baan' }, ...haltes, pop),
     kbd = el('kbd'),
-    tekst = el('span', { textContent: 'Stop' }),
+    tekst = el('span'),
     knop = el('button', { type: 'button', className: 'rz-stop' }, tekst, kbd),
     e = el(
       'section',
-      { id: 'reis', hidden: true, ariaLabel: 'Meerijden' },
+      { id: 'reis', hidden: true, ariaLabel: t('meerijden') },
       el('div', { className: 'rz-info' }, el('p', { className: 'rz-kop' }, lijn, naar, wat), baan),
       knop
     );
@@ -58,13 +60,13 @@ export function toonKaartje(aan) {
   const { st, i } = reis,
     van = Math.max(0, Math.min(st.length - N, i - 1)),
     eind = i === st.length - 1,
-    k = [reis.lijn, reis.naar, van, i, st.length, reis.soort].join('|');
+    k = [taal(), reis.lijn, reis.naar, van, i, st.length, reis.soort].join('|');
   if (k !== sleutel) {
     sleutel = k;
     set(K.lijn, reis.lijn);
     K.lijn.style.background = hex(reis.kleur);
     K.lijn.style.color = inkt(reis.kleur);
-    set(K.naar, `naar ${reis.naar}`);
+    set(K.naar, t('naar', { naar: reis.naar }));
     K.haltes.forEach((h, j) => {
       const n = st[van + j];
       show(h, n !== undefined);
@@ -72,12 +74,12 @@ export function toonKaartje(aan) {
       h.className = van + j < i ? 'was' : van + j === i ? 'nu' : '';
     });
   }
-  set(K.wat, reis.staat ? `Halte ${st[i]}` : `${reis.stop ? 'Stopt bij' : eind ? 'Eindpunt' : 'Volgende'}: ${st[i]}`);
+  set(K.wat, t(reis.staat ? 'halte' : reis.stop ? 'stoptBij' : eind ? 'eindpunt' : 'volgende', { halte: st[i] }));
   const n = Math.min(N, st.length);
   K.baan.style.setProperty('--n', n);
   K.pop.style.left = `${(((reis.staat || !i ? i : i - 1 + reis.f) - van + 0.5) / n) * 100}%`;
   K.e.classList.toggle('stopt', reis.stop && !reis.staat);
-  set(K.tekst, reis.stop && !reis.staat ? 'Stopt' : 'Stop');
+  set(K.tekst, reis.stop && !reis.staat ? t('stopt') : t('stop'));
   set(K.kbd, uitlegToets('H'));
   K.knop.disabled = reis.staat;
 }

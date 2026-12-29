@@ -1,5 +1,5 @@
 // Andere kleren, een andere lakkleur en de auto weer heel of rechtop.
-import { uitlegToets } from '../../engine/kern/toetsen.js';
+import { knopOf } from '../../engine/kern/invoer/acties.js';
 import { STAD } from '../../engine/kern/stad.js';
 import { G, ground } from '../../engine/kern/core.js';
 import { cars } from '../../engine/leven/actors.js';
@@ -12,30 +12,36 @@ import { repareer } from '../../engine/speler/botsen.js';
 import { setWeather, setSeason } from '../../engine/beeld/sky.js';
 import { zetLive } from '../../engine/kern/live.js';
 import { postNieuws } from './nieuws.js';
+import { t } from './taal/index.js';
 
 // ---- 2. GECUREERDE SFEER-LOOKS (geïnspireerd op osm_3d_model looks.js [MIT])
 export const LOOKS = [
-  { id: 'nu', naam: `Echt ${STAD.naam} (Nu)`, live: true },
-  { id: 'avond', naam: 'Gouden Avondzon', hour: 19.3, wx: 'helder', sz: 'zomer' },
-  { id: 'neon', naam: 'Neon Nacht-Race', hour: 23.2, wx: 'helder', sz: 'zomer' },
-  { id: 'winter', naam: 'Noordse Winterochtend', hour: 9.2, wx: 'regen', sz: 'winter' },
-  { id: 'mist', naam: 'Mysterieuze Mist', hour: 7.4, wx: 'mist', sz: 'herfst' },
-  { id: 'zondag', naam: 'Zomerse Zondag', hour: 13.5, wx: 'wolken', sz: 'lente' },
-];
+  { id: 'nu', live: true },
+  { id: 'avond', hour: 19.3, wx: 'helder', sz: 'zomer' },
+  { id: 'neon', hour: 23.2, wx: 'helder', sz: 'zomer' },
+  { id: 'winter', hour: 9.2, wx: 'regen', sz: 'winter' },
+  { id: 'mist', hour: 7.4, wx: 'mist', sz: 'herfst' },
+  { id: 'zondag', hour: 13.5, wx: 'wolken', sz: 'lente' },
+].map(l => ({
+  ...l,
+  get naam() {
+    return t('look.' + l.id, { stad: STAD.naam });
+  },
+}));
 let lookIdx = 0;
 export function volgendeLook() {
   lookIdx = (lookIdx + 1) % LOOKS.length;
   const L = LOOKS[lookIdx];
   if (L.live) {
     zetLive(true);
-    ui.toast(`Sfeer: ${L.naam}`, 'look');
+    ui.toast(t('sfeer', { naam: L.naam }), 'look');
   } else {
     zetLive(false);
     setSeason(L.sz, true);
     setWeather(L.wx, true);
     G.hour = L.hour;
-    ui.toast(`Sfeer: ${L.naam}`, 'look');
-    postNieuws(`Weerbericht: ${STAD.naam} schakelt over naar "${L.naam}".`);
+    ui.toast(t('sfeer', { naam: L.naam }), 'look');
+    postNieuws(t('weerbericht', { stad: STAD.naam, naam: L.naam }));
   }
   return L.naam;
 }
@@ -58,7 +64,7 @@ const LAK = [
 let lakIdx = 0;
 export function lakKleur(gratis = false) {
   if (pl.mode !== 'car' || !pl.car) {
-    ui.toast('Stap eerst in een auto om de lak te spuiten');
+    ui.toast(t('auto.eerstIn'));
     return false;
   }
   lakIdx = (lakIdx + 1) % LAK.length;
@@ -78,7 +84,7 @@ export function lakKleur(gratis = false) {
       LAK[lakIdx],
       0.55
     );
-  if (gratis) ui.toast('Lak vernieuwd!');
+  if (gratis) ui.toast(t('auto.lak'));
   return true;
 }
 
@@ -97,12 +103,7 @@ export function vastTik() {
     pl.muur = 0;
     if (G.time - vastT < 25) return;
     vastT = G.time;
-    ui.toast(
-      G.mobile
-        ? 'Zit je vast? Kies Auto rechtzetten bij Keuzes'
-        : `Zit je vast? Druk op ${uitlegToets('K')} om terug op de weg te komen`,
-      'vast'
-    );
+    ui.toast(G.mobile ? t('auto.vast.aanraak') : t('auto.vast.toets', { toets: knopOf('K') }), 'vast');
   }
 }
 G.rechtzetten = () => autoHerstel();
@@ -122,6 +123,6 @@ export function autoHerstel() {
   pl.car.pitch = pl.car.roll = 0;
   repareer(pl.car);
   cars.move(pl.car);
-  ui.toast('Auto gemaakt en rechtgezet op de rijbaan');
+  ui.toast(t('auto.recht'));
   return true;
 }

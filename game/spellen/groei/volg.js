@@ -21,6 +21,7 @@ import { S, stad, bewaar } from './opslag.js';
 import { groei, tel, zet, geefXP, gespeeld, dag, niveau, stil_ } from './groei.js';
 import { beloonStap } from './beloon.js';
 import { uitslagBlok, nieuweDag, ingehaald } from './meld.js';
+import { gegevens, telBeurt } from './uitkomst.js';
 
 const vorige = new Map();
 /** hoeveel is deze teller gestegen sinds de vorige keer (de eerste keer en na een nieuwe ronde: niets) */
@@ -117,65 +118,15 @@ function lesStand() {
   if (p) zet('rijbewijs', 1);
   if (L.length && L.every(q => st[q.w])) zet('lessen_alle', 1);
 }
-function rijles(kop, baan) {
-  if (['Les gehad', 'Goed gedaan', 'Foutloos'].includes(kop)) {
-    tel('les_klaar');
-    if (kop === 'Foutloos') {
-      tel('les_foutloos');
-      if (baan.startsWith('Parkeren')) tel('park_foutloos');
-    }
-  } else if (kop === 'Geslaagd' && baan.startsWith('100 ')) tel('examen_top');
-  lesStand();
-}
-
 // ---- einde van een beurt
-const getal = t => +String(t ?? '').replace(/\D/g, '') || 0;
 /** info en paneel van uitslag.js; maakt de tellingen op en zet onder de uitslag wat het opleverde */
 function uitslag(info, paneel, knoppen) {
-  const { kop = '', baan = '', rijen = [], tekst = '', meta } = info,
-    m = G.gameMode;
-  if (kop === 'Controle' || kop === 'Alles wissen?') return; // een vraag, geen einde
+  const m = G.gameMode,
+    u = gegevens(m, info, dienstState.log);
+  if (u.vraag) return; // een vraag, geen einde
   stap();
-  if (m === 'race' && !info.kop) {
-    const p = rijen.findIndex(r => r.ik) + 1;
-    tel('race_klaar');
-    if (p === 1) tel('race_win');
-    if (p && p <= 3) tel('race_podium');
-    if (/sneller dan eerst/.test(tekst)) tel('race_record');
-  } else if (m === 'split') tel('split_klaar');
-  else if (m === 'rijles') rijles(kop, baan);
-  else if (m === 'buiten' && meta) {
-    tel('buiten_potje');
-    if (meta.gewonnen) {
-      tel('buiten_win');
-      tel('buiten_win_' + (meta.spel === 'verstop' || meta.spel === 'vlag' ? meta.spel : 'tik'));
-    }
-    if (meta.middag) tel('buiten_middag');
-  } else if (m === 'politie') tel('pol_dienst');
-  else if (m === 'brandweer') {
-    tel('brand_dienst');
-    const q = baan.match(/(\d+) van de (\d+)/);
-    if (q && q[1] === q[2]) tel('brand_perfect');
-  } else if (m === 'ambulance') {
-    tel('ambu_dienst');
-    if (kop === 'Topdienst') tel('ambu_top');
-  } else if (m === 'vliegen') {
-    if (baan.startsWith('Landing')) {
-      tel('landing');
-      if (+(baan.match(/(\d+) van 100/)?.[1] || 0) >= 85) tel('landing_top');
-    } else if (baan.includes('ringen')) tel('ring_ronde');
-  } else if (m === 'drone') {
-    if (baan.includes('poortjes')) tel('drone_race');
-  } else if (m === 'vleugelpak') {
-    tel('sprong');
-    if (getal(rijen.find(r => r.naam === 'Landing')?.tijd) === 1000) tel('sprong_midden');
-    geefXP(Math.min(40, Math.floor(getal(rijen.find(r => r.naam === 'Totaal')?.tijd) / 100)));
-  } else if (m === 'sloop') {
-    tel('sloop_ronde');
-    const p = getal(rijen[0]?.tijd);
-    zet('sloop_punten', p);
-    geefXP(Math.min(60, Math.floor(p / 200)));
-  } else if (m === 'vrij' && /sterren$/.test(kop)) tel('sterronde');
+  telBeurt(m, info, u, { tel, zet, geefXP });
+  if (m === 'rijles') lesStand();
   gespeeld(m);
   uitslagBlok(paneel, knoppen);
 }

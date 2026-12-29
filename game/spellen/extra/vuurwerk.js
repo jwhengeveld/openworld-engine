@@ -10,6 +10,7 @@ import { ui } from '../../engine/kern/melding.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { puff } from '../../engine/effect/fx.js';
 import { postNieuws } from './nieuws.js';
+import { t } from './taal/index.js';
 import { pick } from '../stadextra.js';
 
 let vuurwerkPos = null;
@@ -29,8 +30,8 @@ export function startVuurwerk(x, z) {
   showLeft = 10;
   showT = 0.1;
   G.egg?.('vuurwerk');
-  ui.toast('Vuurwerkshow gestart! Kijk omhoog!');
-  postNieuws(`Spontane vuurwerkshow boven het water in ${STAD.naam}!`);
+  ui.toast(t('vuurwerk.gestart'));
+  postNieuws('vuurwerk');
   return true;
 }
 
@@ -75,7 +76,7 @@ export function bouwVuurwerk(sc) {
       x: vuurwerkPos[0],
       z: vuurwerkPos[1],
       r: 3.2,
-      txt: () => 'Vuurwerkshow starten!',
+      txt: () => t('vuurwerk.knop'),
       go() {
         startVuurwerk(vuurwerkPos[0], vuurwerkPos[1]);
       },

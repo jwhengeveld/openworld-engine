@@ -4,6 +4,7 @@ import { pl } from '../../engine/speler/player.js';
 import { season } from '../../engine/beeld/sky.js';
 import { puff } from '../../engine/effect/fx.js';
 import * as B from './basis.js';
+import { t as tekst } from './taal/index.js';
 import * as M from './modellen.js';
 
 const SOORT = {
@@ -26,7 +27,7 @@ function bouw(naam) {
   m.scale.setScalar(0.05);
   let tik = 0;
   B.begin({
-    txt: 'Stoppen',
+    txt: tekst('stoppen'),
     houd: { x: pl.x, z: pl.z, h: pl.h, pose: 2 },
     stap(dt, t) {
       m.scale.setScalar(Math.min(1, 0.05 + t / 3));
@@ -60,7 +61,7 @@ export function bouwBouwsels(sc) {
   B.elkBeeld(dt => (stil = pl.v < 0.2 ? stil + dt : 0));
   B.soort(() => {
     if (season.name !== 'winter' || stil < 1.2 || cls(pl.x, pl.z) !== CLS.grass || staat('sneeuwpop', 8)) return null;
-    return ruimte() ? { d: 5, txt: 'Sneeuwpop maken', go: () => bouw('sneeuwpop') } : null;
+    return ruimte() ? { d: 5, txt: tekst('sneeuwpop'), go: () => bouw('sneeuwpop') } : null;
   });
   B.soort(() => {
     if (season.name !== 'zomer' && season.name !== 'lente') return null;
@@ -78,6 +79,6 @@ export function bouwBouwsels(sc) {
       // prettier-ignore
       if (cls(a, b) !== CLS.sand) return null;
     if (stil < 0.4 || staat('zand', 6) || !ruimte()) return null;
-    return { d: 3, txt: 'Zandkasteel bouwen', go: () => bouw('zand') };
+    return { d: 3, txt: tekst('zandkasteel'), go: () => bouw('zand') };
   });
 }

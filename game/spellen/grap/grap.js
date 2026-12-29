@@ -1,4 +1,4 @@
-// Humor, leeswerk en geheimen die in elke stad zitten. Teksten staan los in teksten/, per soort een bestand; hier komt alles samen.
+// Humor, leeswerk en geheimen die in elke stad zitten. Teksten staan per taal in taal/; hier komt alles samen.
 import { G } from '../../engine/kern/core.js';
 import { actief } from '../praat/praat.js';
 import { bouwEi } from './ei.js';

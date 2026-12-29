@@ -5,6 +5,7 @@ import { treeHash } from '../../engine/wereld/nature.js';
 import { pl } from '../../engine/speler/player.js';
 import { splash } from '../../engine/effect/fx.js';
 import * as B from './basis.js';
+import { t as tekst } from './taal/index.js';
 import * as M from './modellen.js';
 
 /** staat er niets in de weg tussen de speler en een plek op het water? Een hoge muur of een boom wel, een leuning niet */
@@ -46,7 +47,7 @@ function keil(w) {
   pl.h = w.h;
   const sprongen = 1 + Math.floor(Math.random() * Math.random() * 7.5);
   worp = { w, x0: pl.x, z0: pl.z, d: 0.4, t: 0, T: 0.45, van: pl.y + 1.1, lang: w.rand + 1.6, n: 0, doel: sprongen };
-  B.begin({ txt: 'Klaar', houd: { x: pl.x, z: pl.z, h: pl.h, pose: 0 }, stap: (dt, t) => t > 1 && B.klaar() });
+  B.begin({ txt: tekst('klaar'), houd: { x: pl.x, z: pl.z, h: pl.h, pose: 0 }, stap: (dt, t) => t > 1 && B.klaar() });
   B.sfx.swoosh();
   B.daad('keil', w);
 }
@@ -72,9 +73,12 @@ function stapWorp(dt) {
     steen.visible = false;
     worp = null;
     if (nat) B.sfx.klots();
-    const uitslag = `${s.n} keer gekeild.`;
     B.ui.toast(
-      !s.n ? 'Tegen de kant. Dat telt niet.' : nat ? `${uitslag} ${B.zin('keil')}` : `${uitslag} Toen kwam de kant.`
+      !s.n
+        ? tekst('keil.mis')
+        : nat
+          ? tekst('keil.nat', { n: s.n, zin: B.zin('keil') })
+          : tekst('keil.kant', { n: s.n })
     );
     if (s.n >= 5) B.daad('keilmeester', s.n);
     return;
@@ -108,7 +112,7 @@ function vis(w) {
   vist = true;
   const opnieuw = () => (beet = B.bezig.t + 4 + Math.random() * 7);
   B.begin({
-    txt: () => (hapt > 0 ? 'Ophalen!' : 'Stoppen met vissen'),
+    txt: () => (hapt > 0 ? tekst('ophalen') : tekst('visStop')),
     houd: { x: pl.x, z: pl.z, h: w.h, pose: 0 },
     e() {
       if (hapt <= 0) return B.klaar();
@@ -154,7 +158,7 @@ function zit(w) {
   const p = vooruit(w, Math.max(0, w.rand - 0.55));
   let volgende = 7;
   B.begin({
-    txt: 'Opstaan',
+    txt: tekst('opstaan'),
     houd: { x: p.x, z: p.z, y: ground(p.x, p.z, pl.y + 0.6).h - 0.72, h: w.h, pose: 3 },
     stap(dt, t) {
       B.draaiCamera(dt, B.achter(w.h) + 0.35, -0.22);
@@ -192,12 +196,12 @@ export function bouwWater(sc) {
     const w = waterBij();
     if (!w) return null;
     const soort = (hash2(Math.floor(pl.x / 14), Math.floor(pl.z / 14)) * 3) | 0,
-      [txt, doe] = [
-        ['Steentje keilen', keil],
-        ['Vissen', vis],
-        ['Aan de waterkant zitten', zit],
+      [wat, doe] = [
+        ['keilen', keil],
+        ['vissen', vis],
+        ['waterkant', zit],
       ][soort];
-    return { d: 1.2, txt, go: () => doe(w) };
+    return { d: 1.2, txt: tekst(`ding.${wat}`), go: () => doe(w) };
   });
   B.elkBeeld(dt => {
     stapWorp(dt);

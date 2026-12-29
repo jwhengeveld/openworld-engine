@@ -5,7 +5,9 @@ import { sfx } from '../../engine/geluid/audio.js';
 import { navigate } from '../../engine/wereld/net.js';
 import { adres, vrij, waterBij, afst, kies, windstreek } from './plaatsen.js';
 import { persoon, kijk, loop, Spoor, zeg } from './beeld.js';
-import { klaar, mislukt, dicht, ver, bij, knop, heen, niveau } from './basis.js';
+import { maakSoort, klaar, mislukt, dicht, ver, bij, knop, heen, niveau } from './basis.js';
+import { vulTekst } from '../../engine/kern/taal/taal.js';
+import { t as tekst } from './taal/index.js';
 
 const HONDEN = [
   ['Bobbie', [0.32, 0.2, 0.08]],
@@ -20,24 +22,14 @@ const KATTEN = [
   ['Mevrouw Snor', [0.07, 0.07, 0.08]],
   ['Tijger', [0.3, 0.2, 0.12]],
 ];
-const GEZIEN = [
-  'Ik zag hem richting {w} rennen, met een worst in zijn bek.',
-  'Een hond? Ja! Hij groette me nog. Daarna naar {w}.',
-  'Hij bleef even bij de prullenbak en ging toen naar {w}.',
-  'Hij rende naar {w}, achter een blaadje aan. Een heel interessant blaadje.',
-];
 /** een vrij hoekje een eindje van een adres: daar zit het dier */
 const hoekje = (p, d = 9) => vrij(p.x + (Math.random() - 0.5) * d * 2, p.z + (Math.random() - 0.5) * d * 2, 0.5, 20);
 
-export const hond = {
+export const hond = maakSoort({
   id: 'hond',
-  titel: 'Hond kwijt',
   waar: 'huis',
-  wie: ['Het baasje', 'Een bezorgde meneer', 'Mevrouw met een lege riem'],
   keten: 'kat',
   act: 'zwaai',
-  knop: 'Helpen de hond te zoeken',
-  wat: 'Vraag rond wie hem zag. Ren niet op hem af, anders denkt hij dat het tikkertje is.',
   maak(o) {
     const [naam, c] = kies(HONDEN),
       sporen = [];
@@ -53,7 +45,7 @@ export const hond = {
       c,
       sporen,
       eind,
-      intro: `${naam} is weg! De deur stond open en hij heeft een vrije middag genomen. Vraag bij ${sporen[0].naam}.`,
+      intro: tekst('hond.intro', { hond: naam, naam: sporen[0].naam }),
     };
   },
   begin(j) {
@@ -75,14 +67,11 @@ export const hond = {
       heen(d.sporen[j.i]);
       T_.push([p.x, p.z, 1.6, 1, 1]);
       if (bij(p, 4))
-        knop(j, 'Heb je een hond gezien?', () => {
+        knop(j, tekst('hond.vraag'), () => {
           const n = d.sporen[j.i + 1] || d.eind,
-            z = kies(GEZIEN).replace('{w}', windstreek(n.x - p.x, n.z - p.z));
+            z = vulTekst(kies(tekst.lijst('hond.gezien')), { w: windstreek(n.x - p.x, n.z - p.z) });
           zeg(p, z, 6);
-          ui.toast(
-            j.i + 1 < d.sporen.length ? `Vraag verder bij ${n.naam}` : `Zoek rond ${n.naam}. Luister naar geblaf`,
-            'spoor' + j.i
-          );
+          ui.toast(tekst(j.i + 1 < d.sporen.length ? 'hond.verder' : 'hond.zoek', { naam: n.naam }), 'spoor' + j.i);
           sfx.tick();
           if (++j.i >= d.sporen.length) {
             j.f = 1;
@@ -100,14 +89,14 @@ export const hond = {
         T_.push([d.eind.x, d.eind.z, 7, 0.5, 1]);
         if (dist < 40 && (j.blaf = (j.blaf || 0) - dt) < 0) {
           j.blaf = 4.5;
-          zeg(h, 'Woef!', 2);
+          zeg(h, tekst('hond.woef'), 2);
           sfx.tick();
         }
       } else {
         heen(null);
         j.f = 2;
-        zeg(h, 'Woef?', 2);
-        ui.toast(`Daar is ${d.naam}! Rustig lopen, niet rennen`, 'daar');
+        zeg(h, tekst('hond.woefVraag'), 2);
+        ui.toast(tekst('hond.daar', { hond: d.naam }), 'daar');
       }
     } else if (j.f === 2) {
       heen(null);
@@ -121,20 +110,17 @@ export const hond = {
           0.5,
           20
         );
-        zeg(h, 'Woef woef!', 2);
-        ui.toast(
-          j.weg < 3 ? `${d.naam} denkt dat het een spelletje is. Lopen!` : 'Nog een keer en hij is moe. Lopen!',
-          'ren' + j.weg
-        );
+        zeg(h, tekst('hond.woefWoef'), 2);
+        ui.toast(j.weg < 3 ? tekst('hond.spel', { hond: d.naam }) : tekst('hond.moe'), 'ren' + j.weg);
       } else {
         h.v = 0;
         kijk(h, pl.x, pl.z);
         if (dist < 2.2 && (pl.mode === 'walk' || Math.abs(pl.v) < 2)) {
           j.f = 3;
           j.spoor = new Spoor(h.x, h.z);
-          zeg(h, 'Woef!', 2);
+          zeg(h, tekst('hond.woef'), 2);
           sfx.win?.();
-          ui.toast(`${d.naam} gaat met je mee. Breng hem naar huis`, 'mee');
+          ui.toast(tekst('hond.mee', { hond: d.naam }), 'mee');
         }
       }
     } else {
@@ -147,51 +133,49 @@ export const hond = {
         klaar(
           j,
           70 + d.sporen.length * 30 - j.weg * 8,
-          j.weg
-            ? `${d.naam}! Je bent helemaal buiten adem. Jullie allebei.`
-            : `${d.naam} is thuis. Hij doet alsof hij nooit weg is geweest.`
+          tekst(j.weg ? 'hond.klaarRen' : 'hond.klaar', { hond: d.naam })
         );
     }
   },
   hud(j) {
     const d = j.d;
     return j.f === 0
-      ? { d: `Vraag bij ${d.sporen[j.i].naam}`, s: `${j.i + 1}/${d.sporen.length}`, dist: ver(j.getuigen[j.i]) }
+      ? {
+          d: tekst('hond.hud.vraag', { naam: d.sporen[j.i].naam }),
+          s: `${j.i + 1}/${d.sporen.length}`,
+          dist: ver(j.getuigen[j.i]),
+        }
       : j.f === 1
-        ? { d: `Zoek rond ${d.eind.naam}`, s: 'Woef?' }
+        ? { d: tekst('hond.hud.zoek', { naam: d.eind.naam }), s: tekst('hond.woefVraag') }
         : j.f === 2
-          ? { d: `Loop rustig naar ${d.naam}`, s: '', dist: ver(j.dier) }
-          : { d: `Breng ${d.naam} naar huis`, s: '', dist: ver(d) };
+          ? { d: tekst('hond.hud.loop', { hond: d.naam }), s: '', dist: ver(j.dier) }
+          : { d: tekst('hond.hud.thuis', { hond: d.naam }), s: '', dist: ver(d) };
   },
   teken(j, pen) {
     if (j.f === 0) j.getuigen.slice(j.i).forEach(p => pen.mens(p));
     if (j.dier) pen.dier(j.dier);
   },
-};
+});
 
 const GRAAD = [
-  [8, 'Gloeiend heet'],
-  [20, 'Heet'],
-  [38, 'Warm'],
-  [70, 'Lauw'],
-  [1e9, 'Koud'],
+  [8, 'gloeiend'],
+  [20, 'heet'],
+  [38, 'warm'],
+  [70, 'lauw'],
+  [1e9, 'koud'],
 ];
-export const kat = {
+export const kat = maakSoort({
   id: 'kat',
-  titel: 'De kat zoeken',
   waar: 'huis',
-  wie: ['Het kattenbaasje', 'Een buurjongen', 'Mevrouw in pantoffels'],
   keten: 'eenden',
   act: 'zwaai',
-  knop: 'De kat gaan zoeken',
-  wat: 'Geen aanwijzingen, wel warm en koud. Ergens in de buurt zit ze heel tevreden te zijn.',
   maak(o) {
     const [naam, c] = kies(KATTEN);
     return {
       naam,
       c,
       mis: Math.random() < 0.4,
-      intro: `${naam} is al sinds het ontbijt zoek. Ze zit nooit verder dan een paar straten. Volg je gevoel: warm of koud.`,
+      intro: tekst('kat.intro', { kat: naam }),
     };
   },
   begin(j) {
@@ -215,12 +199,7 @@ export const kat = {
     if (j.gevonden) {
       heen(d);
       T_.push([d.x, d.z, 2.2, 1, 2]);
-      if (bij(d, 6))
-        klaar(
-          j,
-          90 + afst(d, j.dier) * 0.2 - Math.min(30, j.t / 10),
-          `${d.naam}! Ze kijkt alsof wíj al die tijd zoek waren.`
-        );
+      if (bij(d, 6)) klaar(j, 90 + afst(d, j.dier) * 0.2 - Math.min(30, j.t / 10), tekst('kat.klaar', { kat: d.naam }));
       return;
     }
     const h = j.dier,
@@ -232,15 +211,15 @@ export const kat = {
     }
     if (a < 24 && (j.miauw = (j.miauw || 0) - dt) < 0) {
       j.miauw = 3.5;
-      zeg(h, a < 10 ? 'Miauw!' : 'Miauw?', 1.8);
+      zeg(h, tekst(a < 10 ? 'kat.miauw' : 'kat.miauwVraag'), 1.8);
       sfx.tick();
     }
     if (bij(h, 2.6))
-      knop(j, 'De kat optillen', () => {
+      knop(j, tekst('kat.til'), () => {
         if (d.mis) {
           d.mis = false;
-          zeg(h, 'Miauw. (Ik ben Sjors.)', 4);
-          ui.toast(`Dit is Sjors van de buren. ${d.naam} heeft een andere snuit. Verder zoeken`, 'sjors');
+          zeg(h, tekst('kat.sjors'), 4);
+          ui.toast(tekst('kat.mis', { kat: d.naam }), 'sjors');
           j.sjors = h;
           j.dier = j.plek();
           j.oud = 1e9;
@@ -249,14 +228,14 @@ export const kat = {
         }
         j.gevonden = true;
         sfx.win?.();
-        ui.toast(`Gevonden! ${d.naam} mag in je armen. Terug naar huis`, 'gevonden');
+        ui.toast(tekst('kat.gevonden', { kat: d.naam }), 'gevonden');
       });
   },
   hud(j) {
-    if (j.gevonden) return { d: `Breng ${j.d.naam} thuis`, s: '', dist: ver(j.d) };
+    if (j.gevonden) return { d: tekst('kat.hud.thuis', { kat: j.d.naam }), s: '', dist: ver(j.d) };
     const a = ver(j.dier),
-      g = GRAAD.find(q => a < q[0])[1];
-    return { d: j.trend ? `Zoek ${j.d.naam}, je wordt ${j.trend}` : `Zoek ${j.d.naam}`, s: g, low: false };
+      g = tekst('kat.graad.' + GRAAD.find(q => a < q[0])[1]);
+    return { d: tekst('kat.hud.' + (j.trend || 'zoek'), { kat: j.d.naam }), s: g, low: false };
   },
   teken(j, pen) {
     if (j.sjors) pen.dier(j.sjors);
@@ -272,16 +251,12 @@ export const kat = {
       );
     } else pen.dier(j.dier);
   },
-};
+});
 
-export const eenden = {
+export const eenden = maakSoort({
   id: 'eenden',
-  titel: 'Eenden overzetten',
   waar: 'water',
-  wie: ['De eendenfluisteraar', 'Een meisje met brood', 'De man van het park'],
   keten: 'hond',
-  knop: 'De eenden naar het water brengen',
-  wat: 'Loop rustig voorop, dan volgen ze. Ren je, dan blijven ze verbaasd staan.',
   maak(o) {
     /* eerst water zoeken, dan de eenden daar een stukje vandaan neerzetten */
     const w = waterBij(o.x, o.z, 20, 300) || waterBij(o.x, o.z, 300, 900);
@@ -300,7 +275,7 @@ export const eenden = {
       start,
       n,
       len: pad.len,
-      intro: `Moeder eend wil met ${n} kuikens naar ${w.naam}. Ze volgt iedereen die rustig loopt. Jou dus, als je rustig loopt.`,
+      intro: tekst('eenden.intro', { n, naam: w.naam }),
     };
   },
   begin(j) {
@@ -322,9 +297,9 @@ export const eenden = {
       if (a < 5) {
         j.f = 1;
         j.spoor = new Spoor(ma.x, ma.z);
-        zeg(ma, 'Kwak.', 2);
+        zeg(ma, tekst('eenden.kwak'), 2);
         sfx.kwak?.();
-        ui.toast('Ze kijken je aan. Loop rustig naar het water', 'kwak');
+        ui.toast(tekst('eenden.kijken'), 'kwak');
         heen(j.d.water);
       }
       return;
@@ -334,9 +309,9 @@ export const eenden = {
     T_.push([j.d.water.x, j.d.water.z, 3, 1, 1]);
     if (snel > 4.2 && a < 14) {
       if (j.schrik <= 0) {
-        zeg(ma, 'KWAK!', 2);
+        zeg(ma, tekst('eenden.kwakHard'), 2);
         sfx.kwak?.();
-        ui.toast('Te snel! Moeder eend houdt niet van haast', 'kwak2');
+        ui.toast(tekst('eenden.snel'), 'kwak2');
         j.kwijt++;
       }
       j.schrik = 2.5;
@@ -348,7 +323,7 @@ export const eenden = {
       loop(ma, q.x, q.z, dt, Math.min(2.6, a));
     } else if (a >= 16 && (j.roep = (j.roep || 0) - dt) < 0) {
       j.roep = 4;
-      zeg(ma, 'Kwak?', 2);
+      zeg(ma, tekst('eenden.kwakVraag'), 2);
       sfx.kwak?.();
     }
     let voor = ma;
@@ -363,18 +338,16 @@ export const eenden = {
       klaar(
         j,
         60 + j.d.n * 10 + j.d.len * 0.1 + (j.kwijt ? 0 : 30),
-        j.kwijt
-          ? 'Ze zijn er. Moeder eend geeft je een zes, met een toelichting.'
-          : 'Alle kuikens in het water. Moeder eend knikt naar je. Dat doet ze niet vaak.'
+        tekst(j.kwijt ? 'eenden.klaarKwijt' : 'eenden.klaar')
       );
     }
   },
   hud(j) {
     return j.f === 0
-      ? { d: 'Ga naar de eenden', s: `${j.d.n} kuikens`, dist: ver(j.ma) }
+      ? { d: tekst('eenden.hud.ga'), s: tekst('eenden.hud.kuikens', { n: j.d.n }), dist: ver(j.ma) }
       : {
-          d: `Loop voorop naar ${j.d.water.naam}`,
-          s: j.schrik > 0 ? 'Wacht' : ver(j.ma) > 16 ? 'Terug' : '',
+          d: tekst('eenden.hud.loop', { naam: j.d.water.naam }),
+          s: j.schrik > 0 ? tekst('eenden.hud.wacht') : ver(j.ma) > 16 ? tekst('eenden.hud.terug') : '',
           low: j.schrik > 0 || ver(j.ma) > 16,
           dist: Math.hypot(j.d.water.x - pl.x, j.d.water.z - pl.z),
         };
@@ -383,4 +356,4 @@ export const eenden = {
     pen.vogel(bird, j.ma, 1.3);
     for (const k of j.kuikens) pen.vogel(bird, k, 0.55);
   },
-};
+});

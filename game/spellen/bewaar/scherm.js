@@ -8,6 +8,9 @@ import { bewaar as bewaarLogboek } from '../groei/opslag.js';
 import { niveau } from '../groei/groei.js';
 import { el } from '../scherm/basis.js';
 import { keur, geleden } from './stand.js';
+import { haak } from '../../engine/kern/haken.js';
+import { datum, geld } from '../../engine/kern/taal/taal.js';
+import { t as woord } from './taal/index.js';
 import { RESERVE, maakBestand, leesBestand, inhoud, zetTerug, verzamel } from './bestand.js';
 
 /** de webweergave van de Android-app kan geen bestand opslaan: daar gaat het via kopiëren en plakken */
@@ -37,8 +40,8 @@ async function maak() {
   G.bewaarNu?.();
   return maakBestand(localStorage, await opties());
 }
-const datum = t =>
-  new Date(t).toLocaleString('nl-NL', {
+const moment = t =>
+  datum(new Date(t), {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -51,7 +54,7 @@ async function bewaarAlsBestand() {
   try {
     tekst = await maak();
   } catch {
-    return zeg('Dat lukt hier niet: dit apparaat laat het spel niets bewaren.');
+    return zeg(woord('kanNiet'));
   }
   houdVast(true);
   if (IN_ANDROID) return kopieerVenster(tekst);
@@ -64,7 +67,7 @@ async function bewaarAlsBestand() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  zeg('Het bestand staat bij je downloads. Bewaar het op een plek die je terugvindt.');
+  zeg(woord('gedownload'));
 }
 
 // ---- het venster
@@ -86,26 +89,25 @@ function kopieerVenster(tekst) {
   const vak = el('textarea', { value: tekst, readOnly: true, rows: 5 }),
     uit = el('p', { role: 'status' });
   const d = venster(
-    'Voortgang bewaren',
+    woord('bewaren'),
     el('p', {
-      textContent:
-        'Kopieer deze tekst en bewaar hem in een bericht of notitie. Bij Voortgang terugzetten plak je hem weer in.',
+      textContent: woord('kopieerUitleg'),
     }),
     vak,
     uit,
     el(
       'div',
       { className: 'bw-voet' },
-      knop('Sluiten', () => d.close(), 'bw-terug'),
+      knop(woord('sluiten'), () => d.close(), 'bw-terug'),
       knop(
-        'Kopiëren',
+        woord('kopieren'),
         async () => {
           try {
             await navigator.clipboard.writeText(tekst);
-            uit.textContent = 'Gekopieerd.';
+            uit.textContent = woord('gekopieerd');
           } catch {
             vak.select();
-            uit.textContent = 'De tekst is geselecteerd. Houd hem ingedrukt en kies Kopiëren.';
+            uit.textContent = woord('geselecteerd');
           }
         },
         'bw-ga'
@@ -117,20 +119,20 @@ function kopieerVenster(tekst) {
 /** "Nieuwegein: € 240, 12 plekken gevonden, niveau 4" */
 function regels(sleutels) {
   const L = inhoud(sleutels, Object.keys(steden));
-  if (!L.length) return el('p', { textContent: 'Nog geen voortgang, alleen instellingen.' });
+  if (!L.length) return el('p', { textContent: woord('leeg') });
   return el(
     'ul',
     {},
     ...L.map(s => {
       const stand = keur(s.stand),
-        w = [`€ ${s.euro}`];
-      if (s.plekken) w.push(`${s.plekken} ${s.plekken === 1 ? 'plek' : 'plekken'} gevonden`);
-      if (s.xp) w.push(`niveau ${niveau(s.xp).n}`);
-      if (stand) w.push(geleden(stand.t) ? `${geleden(stand.t)} gespeeld` : 'op een ander apparaat gespeeld');
+        w = [geld(s.euro)];
+      if (s.plekken) w.push(woord('plekken', { n: s.plekken }));
+      if (s.xp) w.push(woord('niveau', { nr: niveau(s.xp).n }));
+      if (stand) w.push(geleden(stand.t) ? woord('gespeeld', { wanneer: geleden(stand.t) }) : woord('anderApparaat'));
       return el(
         'li',
         {},
-        el('b', { textContent: steden[s.id] || stand?.stad || 'Zelfgemaakte stad' }),
+        el('b', { textContent: steden[s.id] || stand?.stad || woord('zelfgemaakt') }),
         el('span', { textContent: w.join(', ') })
       );
     })
@@ -148,14 +150,14 @@ async function vraagTerug(tekst) {
     G.bewaarNu?.();
     nu = verzamel(localStorage, o.bekend);
   } catch {
-    return 'Dat lukt hier niet: dit apparaat laat het spel niets bewaren.';
+    return woord('kanNiet');
   }
   const uit = el('p', { role: 'status' });
   const ga = knop(
-    'Terugzetten',
+    woord('zetTerug'),
     () => {
       if (!zetTerug(localStorage, b.sleutels, o)) {
-        uit.textContent = 'Het past niet in de opslag van deze browser. Er is niets veranderd.';
+        uit.textContent = woord('pastNiet');
         return;
       }
       opSlot();
@@ -164,27 +166,26 @@ async function vraagTerug(tekst) {
     'bw-ga'
   );
   const d = venster(
-    'Voortgang terugzetten?',
+    woord('terugVraag'),
     el(
       'div',
       { className: 'bw-twee' },
       el(
         'section',
         {},
-        el('h3', { textContent: b.gemaakt ? `Bestand van ${datum(b.gemaakt)}` : 'In het bestand' }),
+        el('h3', { textContent: b.gemaakt ? woord('bestandVan', { datum: moment(b.gemaakt) }) : woord('inBestand') }),
         regels(b.sleutels)
       ),
-      el('section', {}, el('h3', { textContent: 'Dit komt in de plaats van' }), regels(nu))
+      el('section', {}, el('h3', { textContent: woord('inPlaatsVan') }), regels(nu))
     ),
     el('p', {
-      textContent:
-        'Het spel laadt daarna opnieuw. Wat er nu staat blijft bewaard: je kunt het bij de instellingen terughalen.',
+      textContent: woord('laadtOpnieuw'),
     }),
     uit,
     el(
       'div',
       { className: 'bw-voet' },
-      knop('Annuleren', () => d.close(), 'bw-terug'),
+      knop(woord('annuleren'), () => d.close(), 'bw-terug'),
       ga
     )
   );
@@ -205,20 +206,20 @@ function kiesBestand() {
   i.click();
 }
 function plakVenster() {
-  const vak = el('textarea', { rows: 5, placeholder: 'Plak hier de tekst' }),
+  const vak = el('textarea', { rows: 5, placeholder: woord('plakHier') }),
     uit = el('p', { role: 'status' });
-  vak.setAttribute('aria-label', 'Bewaarde tekst');
+  vak.setAttribute('aria-label', woord('bewaardeTekst'));
   const d = venster(
-    'Voortgang terugzetten',
-    el('p', { textContent: 'Plak de tekst die je eerder kopieerde. Je ziet eerst wat erin zit.' }),
+    woord('terugzetten'),
+    el('p', { textContent: woord('plakUitleg') }),
     vak,
     uit,
     el(
       'div',
       { className: 'bw-voet' },
-      knop('Annuleren', () => d.close(), 'bw-terug'),
+      knop(woord('annuleren'), () => d.close(), 'bw-terug'),
       knop(
-        'Verder',
+        woord('verderKnop'),
         async () => {
           uit.textContent = await vraagTerug(vak.value.trim());
         },
@@ -227,6 +228,15 @@ function plakVenster() {
     )
   );
 }
+
+const VAST = [];
+/** een vaste tekst bij de instellingen: wisselt mee met de taal */
+function vast(e, sleutel) {
+  VAST.push([e, sleutel]);
+  e.textContent = woord(sleutel);
+  return e;
+}
+haak('taal', () => VAST.forEach(([e, sleutel]) => (e.textContent = woord(sleutel))));
 
 /** zet de knoppen bij de instellingen; de bestaande knop om te wissen verhuist mee */
 export function initBewaar(wisKnop) {
@@ -239,19 +249,19 @@ export function initBewaar(wisKnop) {
     vak = el(
       'div',
       { id: 's-voortgang' },
-      el('h3', { textContent: 'Voortgang' }),
-      el('p', {
-        textContent:
-          'Waar je bent, je geld en je logboek worden vanzelf bewaard op dit apparaat. Wil je zeker zijn, of verder op een ander apparaat? Bewaar alles dan ook als bestand.',
-      }),
-      knop('Voortgang bewaren als bestand', bewaarAlsBestand),
+      vast(el('h3'), 'kop'),
+      vast(el('p'), 'uitleg'),
+      vast(knop('', bewaarAlsBestand), 'alsBestand'),
       ' ',
-      knop('Voortgang terugzetten', kiesBestand),
+      vast(knop('', kiesBestand), 'terugzetten'),
       ' '
     );
   if (reserve)
     vak.append(
-      knop('Terug naar wat er eerst stond', async () => zeg(await vraagTerug(reserve))),
+      vast(
+        knop('', async () => zeg(await vraagTerug(reserve))),
+        'reserve'
+      ),
       ' '
     );
   vak.append(wisKnop, regel);

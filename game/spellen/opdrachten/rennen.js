@@ -5,7 +5,9 @@ import { sfx } from '../../engine/geluid/audio.js';
 import { navigate } from '../../engine/wereld/net.js';
 import { adres, vrij, langs, afst, kies } from './plaatsen.js';
 import { persoon, kijk, zeg } from './beeld.js';
-import { klaar, mislukt, dicht, ver, bij, knop, heen, tijd } from './basis.js';
+import { maakSoort, klaar, mislukt, dicht, ver, bij, knop, heen, tijd } from './basis.js';
+import { t as tekst } from './taal/index.js';
+import { hoofd } from './taal/index.js';
 
 /** een lijn over de paden van hier via een paar adressen, en terug in de buurt */
 function rondje(o, n, min, max) {
@@ -23,19 +25,15 @@ function rondje(o, n, min, max) {
   return pad;
 }
 const MEDAILLE = [
-  ['Goud', 120],
-  ['Zilver', 80],
-  ['Brons', 50],
+  ['goud', 120],
+  ['zilver', 80],
+  ['brons', 50],
 ];
-export const tijdrit = {
+export const tijdrit = maakSoort({
   id: 'tijdrit',
-  titel: 'Rondje op tijd',
   waar: 'huis',
-  wie: ['De trainer', 'De vrouw met de stopwatch', 'De wielerclub'],
   keten: 'winkelwagen',
   fig: 'fa09',
-  knop: 'Een rondje op tijd fietsen',
-  wat: 'Door alle poortjes, zo snel als je kunt. Goud, zilver of brons. Alleen de auto mag niet.',
   maak(o) {
     let P = null;
     for (let t = 0; t < 6 && !P; t++) {
@@ -48,7 +46,7 @@ export const tijdrit = {
     return {
       P,
       len,
-      intro: `Een rondje van ${len} meter. Te voet of op de fiets, de klok begint bij het eerste poortje.`,
+      intro: tekst('tijdrit.intro', { n: len }),
     };
   },
   begin(j) {
@@ -69,52 +67,45 @@ export const tijdrit = {
       j.T = [j.d.len / (b ? 6.5 : 5) + 4, j.d.len / (b ? 5 : 3.8) + 8, j.d.len / (b ? 3.5 : 2.4) + 20];
     }
     if (dicht(p, 6)) {
-      if (pl.mode === 'car') ui.toast('Uitstappen: met de auto telt het niet', 'auto');
+      if (pl.mode === 'car') ui.toast(tekst('tijdrit.auto'), 'auto');
       else {
         j.i++;
         sfx.checkpoint?.();
         if (j.i >= P.length) {
           const m = j.T.findIndex(t => j.klok <= t);
-          if (m < 0) return mislukt(j, `${tijd(j.klok)}. Netjes gereden, maar de stopwatch was al naar huis.`);
-          return klaar(
-            j,
-            MEDAILLE[m][1] + j.d.len * 0.06,
-            `${MEDAILLE[m][0]} in ${tijd(j.klok)}. ${['De trainer moest even gaan zitten.', 'Nog een boterham en het is goud.', 'Brons is ook een metaal.'][m]}`
-          );
+          if (m < 0) return mislukt(j, tekst('tijdrit.laat', { tijd: tijd(j.klok) }));
+          return klaar(j, MEDAILLE[m][1] + j.d.len * 0.06, tekst('tijdrit.' + MEDAILLE[m][0], { tijd: tijd(j.klok) }));
         }
       }
     }
-    if (j.T && j.klok > j.T[2] + 20) mislukt(j, 'De trainer is koffie gaan drinken. Kom nog eens terug.');
+    if (j.T && j.klok > j.T[2] + 20) mislukt(j, tekst('tijdrit.koffie'));
   },
   hud(j) {
     const P = j.d.P,
       m = j.T ? j.T.findIndex(t => j.klok <= t) : 0;
     return {
-      d: `Poortje ${j.i + 1} van ${P.length}${!j.T ? ', de klok start bij het eerste' : m < 0 ? '' : `, ${MEDAILLE[m][0].toLowerCase()} tot ${tijd(j.T[m])}`}`,
+      d: tekst('tijdrit.hud.' + (!j.T ? 'start' : m < 0 ? 'los' : MEDAILLE[m][0]), {
+        n: j.i + 1,
+        tot: P.length,
+        tijd: j.T && m >= 0 ? tijd(j.T[m]) : '',
+      }),
       time: j.T ? j.klok : null,
       s: '',
       dist: ver(P[j.i]),
     };
   },
-};
+});
 
-export const winkelwagen = {
+export const winkelwagen = maakSoort({
   id: 'winkelwagen',
-  titel: 'Weggerold',
   waar: 'winkel',
   zaken: ['super', 'drogist', 'wonen', 'bakker'],
-  wie: ['De vakkenvuller', 'De bedrijfsleider', 'De karrenjongen'],
   keten: 'kabouter',
-  knop: 'De winkelwagens vangen',
-  wat: 'Ze rollen. Niemand weet waarom. Haal ze in en pak ze vast.',
   maak(o) {
     const n = Math.min(3, o.n);
     return {
       n,
-      intro:
-        n > 1
-          ? `${n} winkelwagens zijn tegelijk vertrokken. Dat is geen ongeluk meer, dat is een plan.`
-          : 'Een winkelwagen is ervandoor, met een euro erin. Vang hem!',
+      intro: n > 1 ? tekst('winkelwagen.introVeel', { n }) : tekst('winkelwagen.intro'),
     };
   },
   begin(j) {
@@ -144,7 +135,7 @@ export const winkelwagen = {
     const c = j.kar,
       a = ver(c);
     j.tijd -= dt;
-    if (j.tijd <= 0) return mislukt(j, 'De kar is de horizon overgestoken. Ooit stuurt hij een kaartje.');
+    if (j.tijd <= 0) return mislukt(j, tekst('winkelwagen.weg'));
     c.moe += dt;
     const sp = (a < 18 ? 5.9 : 3.6) * (c.moe > 16 ? 0.66 : 1) * Math.min(1, c.moe / 2);
     c.f += (sp * dt) / 2;
@@ -176,39 +167,29 @@ export const winkelwagen = {
       j.gevangen++;
       sfx.ok();
       if (j.gevangen >= j.d.n)
-        return klaar(
-          j,
-          40 + j.d.n * 35 + j.tijd,
-          j.d.n > 1
-            ? "Alle karren terug. Je mag de euro's houden, zei niemand."
-            : 'Gevangen! Hij doet alsof er niets gebeurd is.'
-        );
-      ui.toast(`Gevangen. Nog ${j.d.n - j.gevangen}`, 'kar');
+        return klaar(j, 40 + j.d.n * 35 + j.tijd, tekst(j.d.n > 1 ? 'winkelwagen.klaarVeel' : 'winkelwagen.klaar'));
+      ui.toast(tekst('winkelwagen.nog', { n: j.d.n - j.gevangen }), 'kar');
       this.nieuw(j, { x: c.x, z: c.z });
     }
   },
   hud(j) {
-    return { d: 'Vang de winkelwagen', time: j.tijd, low: j.tijd < 20, s: '', dist: ver(j.kar) };
+    return { d: tekst('winkelwagen.hud'), time: j.tijd, low: j.tijd < 20, s: '', dist: ver(j.kar) };
   },
   teken(j, pen) {
     const c = j.kar;
     pen.ding('kar', c.x, c.z, c.h, Math.abs(Math.sin(c.moe * 17)) * 0.02);
   },
-};
+});
 
-export const kabouter = {
+export const kabouter = maakSoort({
   id: 'kabouter',
-  titel: 'Kabouters kwijt',
   waar: 'huis',
-  wie: ['De tuinliefhebber', 'Meneer met de schoffel', 'Mevrouw van de voortuin'],
   keten: 'foto',
-  knop: 'De tuinkabouters zoeken',
-  wat: 'Ze zijn op pad. Loop ze tegemoet en raap ze op. Eentje werkt niet mee.',
   maak(o) {
     const n = 3 + o.n * 2;
     return {
       n,
-      intro: `Mijn ${n} kabouters zijn vannacht vertrokken. Ver kunnen ze niet zijn, ze hebben korte beentjes.`,
+      intro: tekst('kabouter.intro', { n }),
     };
   },
   begin(j) {
@@ -230,12 +211,7 @@ export const kabouter = {
     if (!b) {
       heen(j.d);
       T_.push([j.d.x, j.d.z, 2.2, 1, 2]);
-      if (bij(j.d, 6))
-        klaar(
-          j,
-          30 + j.n * 18 + Math.max(0, 90 - j.t / 2),
-          'Allemaal terug. Ze zeggen niets, maar je ziet dat ze genoten hebben.'
-        );
+      if (bij(j.d, 6)) klaar(j, 30 + j.n * 18 + Math.max(0, 90 - j.t / 2), tekst('kabouter.klaar'));
       return;
     }
     j.b = b;
@@ -243,43 +219,37 @@ export const kabouter = {
     if (ver(b) < 3.2 && j.hup && j.L.length < j.n) {
       j.hup = 0;
       const p = vrij(b.x + (b.x - pl.x) * 3, b.z + (b.z - pl.z) * 3, 0.45, 10);
-      zeg(b, 'Nee hoor!', 2.5);
+      zeg(b, tekst('kabouter.nee'), 2.5);
       b.x = p.x;
       b.z = p.z;
       sfx.plop?.();
-      ui.toast('Die ene springt weg. Natuurlijk', 'hup');
+      ui.toast(tekst('kabouter.hup'), 'hup');
       return;
     }
     if (ver(b) < 1.7) {
       j.L.splice(j.L.indexOf(b), 1);
       sfx.ok();
-      ui.toast(
-        j.L.length ? `Kabouter in je tas. Nog ${j.L.length}` : 'Dat was de laatste. Breng ze thuis',
-        'kab' + j.L.length
-      );
+      ui.toast(j.L.length ? tekst('kabouter.nog', { n: j.L.length }) : tekst('kabouter.laatste'), 'kab' + j.L.length);
     }
   },
   hud(j) {
     return j.L.length
-      ? { d: `Nog ${j.L.length} van ${j.n} kabouters, dichtstbij`, s: j.b ? `${Math.round(ver(j.b))} m` : '' }
-      : { d: 'Breng ze naar huis', s: 'Allemaal gevonden', dist: ver(j.d) };
+      ? { d: tekst('kabouter.hud', { n: j.L.length, tot: j.n }), s: j.b ? `${Math.round(ver(j.b))} m` : '' }
+      : { d: tekst('kabouter.thuis'), s: tekst('kabouter.alles'), dist: ver(j.d) };
   },
   teken(j, pen) {
     for (const k of j.L) pen.ding('kabouter', k.x, k.z, k.h);
   },
-};
+});
 
-const SMAKEN = ['aardbei', 'vanille', 'chocola'];
-export const ijs = {
+const SMAKEN = ['aardbei', 'vanille', 'chocola'],
+  smaakNaam = s => tekst('smaak.' + s);
+export const ijs = maakSoort({
   id: 'ijs',
-  titel: 'De ijsronde',
   waar: 'huis',
-  wie: ['De ijsman', 'De ijsmevrouw'],
   keten: 'winkelwagen',
-  knop: 'IJsjes rondbrengen',
-  wat: 'Haal een ijsje bij de kar en breng het voor het smelt. Zoveel mogelijk in twee minuten.',
   maak() {
-    return { intro: 'Warm weer, veel klanten, maar ik kan de kar niet verlaten. Jij wel. Kies de goede smaak!' };
+    return { intro: tekst('ijs.intro') };
   },
   begin(j) {
     j.klanten = [];
@@ -315,7 +285,7 @@ export const ijs = {
       if (h.t <= 0) {
         j.hand = null;
         sfx.bad?.();
-        ui.toast('Gesmolten. Het was mooi zolang het duurde', 'smelt');
+        ui.toast(tekst('ijs.smelt'), 'smelt');
       }
     }
     for (const k of j.klanten) {
@@ -323,7 +293,7 @@ export const ijs = {
       k.wacht -= dt;
       if ((k.zegt = (k.zegt || 0) - dt) < 0 && ver(k) < 30) {
         k.zegt = 5;
-        zeg(k, `${k.smaak[0].toUpperCase() + k.smaak.slice(1)}!`, 2.5);
+        zeg(k, tekst('ijs.roep', { smaak: hoofd(smaakNaam(k.smaak)) }), 2.5);
       }
       T_.push([k.x, k.z, 1.2, h && h.smaak === k.smaak ? 1 : 0.4, 1]);
     }
@@ -335,16 +305,16 @@ export const ijs = {
     T_.push([j.kar.x, j.kar.z, 2, h ? 0.4 : 1, 2]);
     if (bij(j.kar, 3.5)) {
       const i = h ? (SMAKEN.indexOf(h.smaak) + 1) % 3 : SMAKEN.indexOf(j.klanten[0]?.smaak ?? SMAKEN[0]);
-      knop(j, h ? `Ruilen voor ${SMAKEN[i]}` : `IJsje scheppen: ${SMAKEN[i]}`, () => {
+      knop(j, tekst(h ? 'ijs.ruil' : 'ijs.schep', { smaak: smaakNaam(SMAKEN[i]) }), () => {
         j.hand = { smaak: SMAKEN[i], t: 30 };
         sfx.plop?.();
       });
     } else if (h) {
       const k = j.klanten.find(k => bij(k, 2.8));
       if (k)
-        knop(j, 'IJsje geven', () => {
+        knop(j, tekst('ijs.geef'), () => {
           if (k.smaak !== h.smaak) {
-            zeg(k, `Ik zei ${k.smaak}!`, 3);
+            zeg(k, tekst('ijs.zei', { smaak: smaakNaam(k.smaak) }), 3);
             return;
           }
           j.klanten.splice(j.klanten.indexOf(k), 1);
@@ -352,21 +322,17 @@ export const ijs = {
           j.n++;
           sfx.kassa?.();
           this.erbij(j);
-          ui.toast(`${j.n} van de ${j.doel} ijsjes`, 'ijs' + j.n);
+          ui.toast(tekst('ijs.stand', { n: j.n, tot: j.doel }), 'ijs' + j.n);
         });
     }
-    if (j.n >= j.doel)
-      return klaar(j, 80 + j.n * 15 + j.tijd / 2, `${j.n} blije klanten en nul plakkerige stoepen. Nou ja, één.`);
-    if (j.tijd <= 0)
-      return j.n >= 3
-        ? klaar(j, j.n * 20, `${j.n} ijsjes verkocht. De rest van de voorraad eet ik zelf wel op.`)
-        : mislukt(j, 'Bijna alles is gesmolten. De kar ruikt nu heerlijk.');
+    if (j.n >= j.doel) return klaar(j, 80 + j.n * 15 + j.tijd / 2, tekst('ijs.klaar', { n: j.n }));
+    if (j.tijd <= 0) return j.n >= 3 ? klaar(j, j.n * 20, tekst('ijs.half', { n: j.n })) : mislukt(j, tekst('ijs.mis'));
   },
   hud(j) {
     return {
       d: j.hand
-        ? `${j.hand.smaak}: smelt over ${Math.ceil(j.hand.t)} s. ${j.n} van ${j.doel} klanten`
-        : `Haal een ijsje bij de kar. ${j.n} van ${j.doel} klanten`,
+        ? tekst('ijs.hudHand', { smaak: smaakNaam(j.hand.smaak), s: Math.ceil(j.hand.t), n: j.n, tot: j.doel })
+        : tekst('ijs.hudHaal', { n: j.n, tot: j.doel }),
       time: j.tijd,
       low: j.hand?.t < 8 || j.tijd < 20,
     };
@@ -377,4 +343,4 @@ export const ijs = {
     if (j.hand && pl.mode === 'walk')
       pen.ding('ijsje', pl.x + Math.cos(pl.h) * 0.3, pl.z - Math.sin(pl.h) * 0.3, 0, 1.15);
   },
-};
+});

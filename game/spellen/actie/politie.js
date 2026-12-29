@@ -13,6 +13,7 @@ import { pl } from '../../engine/speler/player.js';
 import { inside } from '../../engine/wereld/shops.js';
 import { S, save, addMoney } from '../../engine/kern/voortgang.js';
 import { ui } from '../../engine/kern/melding.js';
+import { t as tekst } from './taal/index.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { sparks, spoorWiel, wisWiel } from '../../engine/effect/fx.js';
 
@@ -45,19 +46,8 @@ let barrierGeo = null;
 const redCd = new Map();
 
 const MAX_HEAT = 5;
-const MSG_SLOOP = [
-  'Vernieling van gemeentelijk eigendom!',
-  'Die lantaarnpaal had nog maar twintig jaar te gaan!',
-  'Meldkamer: verdachte ruimt de straatmeubilair-inventaris op',
-  'Verkeersborden tellen ook als overheidseigendom!',
-];
-const MSG_START = [
-  `Meldkamer ${STAD.naam}: een surveillancewagen kijkt mee`,
-  'Politie gealarmeerd! Zwaailicht gaat aan',
-  `Meerdere eenheden opgeroepen in ${STAD.naam}!`,
-  'Wegversperringen! De snelle interventie-eenheid rijdt mee',
-  `Meest gezocht in ${STAD.naam}! Alles rijdt uit!`,
-];
+/** wat de meldkamer zegt bij 1 tot 5 sterren */
+const bijSter = n => (n ? tekst(`ster.${n}`, { stad: STAD.naam }) : '');
 
 export const NO_POLICE_MODES = new Set([
   'vrij',
@@ -95,7 +85,7 @@ export function setPolitieEnabled(on, toast = false) {
       if (!c.driven) verwijderCop(c);
     }
   }
-  if (toast) ui.toast(v ? 'De politie let weer op' : 'De politie doet even niet mee', 'poltog');
+  if (toast) ui.toast(tekst(v ? 'politie.aan' : 'politie.uit'), 'poltog');
   return v;
 }
 
@@ -164,11 +154,11 @@ export function buildPolitie(sc) {
 
   haak('gesloopt', (o, sp) => {
     const k = o.breek?.soort === 'lamp' || o.breek?.soort === 'verkeerslicht' ? 0.48 : 0.28;
-    heatUp(k, pick(MSG_SLOOP));
+    heatUp(k, pick(tekst.lijst('sloop')));
     if (S.sloop === undefined) S.sloop = 0;
     S.sloop++;
-    if (S.sloop === 3) G.nieuws?.(`Melding: verdachte rijdt lantaarnpalen omver in ${STAD.naam}.`);
-    else if (S.sloop === 5) G.nieuws?.('Gemeentewerken vraagt extra palen aan: al 5 objecten gesloopt!');
+    if (S.sloop === 3) G.nieuws?.(tekst('nieuws.palen', { stad: STAD.naam }));
+    else if (S.sloop === 5) G.nieuws?.('palen');
     if (S.sloop >= 10) G.egg?.('sloper');
   });
 }
@@ -201,15 +191,15 @@ export function heatUp(k, why = '', geweld = false) {
 
   if (n > o && G.time - lastHeatToast > 1.8) {
     lastHeatToast = G.time;
-    const msg = MSG_START[n - 1] || '';
+    const msg = bijSter(n);
     ui.toast(why ? `${why.replace(/[.!]?$/, '.')} ${msg}` : msg, 'pol');
     G.nieuws?.(
       n >= 5
-        ? `BREKEND: 5-sterren klopjacht in ${STAD.naam}! Alle eenheden uitgerukt.`
+        ? tekst('nieuws.klopjacht', { stad: STAD.naam })
         : n === 3
-          ? `Politiehelikopter cirkelt nu boven ${STAD.naam}!`
+          ? tekst('nieuws.heli', { stad: STAD.naam })
           : n === 4
-            ? 'Politie plaatst wegblokkades na wilde achtervolging!'
+            ? tekst('nieuws.blokkade')
             : why || msg
     );
     if (n >= 2 && lastStar < 2) sfx.checkpoint?.();
@@ -235,7 +225,7 @@ export function klimOp(k) {
   }
   lastStar = n;
   updateStars();
-  ui.toast(`Nog een ster: je blijft te lang in beeld. ${MSG_START[n - 1]}`, 'pol');
+  ui.toast(tekst('nogEenSter', { zin: bijSter(n) }), 'pol');
   if (n === 2) sfx.checkpoint?.();
 }
 
@@ -264,7 +254,7 @@ function kijkUit(dt) {
   zoek.r = clamp(22 + zoek.t * 7, 22, 150);
   if (zoektNog() !== was) {
     $('stars')?.classList.toggle('zoekt', !was);
-    ui.toast(was ? 'Ze hebben je weer gezien' : 'Ze zijn je kwijt. Blijf uit de cirkel op de kaart', 'polzoek');
+    ui.toast(tekst(was ? 'gezien' : 'kwijt'), 'polzoek');
   }
 }
 /** kies een voertuigtype voor een nieuwe politie-eenheid (80% opvallend OOV, 20% onopvallend VROS) */
@@ -435,12 +425,7 @@ function spawnWegblokkade() {
     blok.meshes.push(sm);
     blok.spike = { x: sm.position.x, z: sm.position.z, nx, nz, w: 1.9, hit: false };
   }
-  ui.toast(
-    Math.ceil(heat) >= 5
-      ? 'Wegversperring met spijkermat! Kies het vrije gat!'
-      : 'Verderop staat een wegversperring. Zoek het gat',
-    'blok'
-  );
+  ui.toast(Math.ceil(heat) >= 5 ? tekst('spijkermat') : tekst('versperring'), 'blok');
 }
 
 function ruimBlok(b) {
@@ -505,7 +490,7 @@ function updateCop(c, dt, idx, star) {
 
   // reactie op speler tijdens rustige surveillance
   if (!c.chase && dP < 36 && pl.mode === 'car' && Math.abs(pl.v) > 25 && !inside.on) {
-    heatUp(1.1, 'Met veel te hoge snelheid langs de politie!');
+    heatUp(1.1, tekst('meld.teHard'));
   }
 
   // stun / aanrijding verwerken
@@ -751,7 +736,7 @@ export function updatePolitie(dt) {
       Math.abs(pl.v) > 14
     ) {
       hetePlek.t = 0;
-      heatUp(1, 'Je reed te snel terug door de hete plaats delict!');
+      heatUp(1, tekst('meld.plaatsDelict'));
     }
   }
 
@@ -770,7 +755,7 @@ export function updatePolitie(dt) {
         sfx.hit?.(0.8);
         sparks(pl.x, pl.y + 0.2, pl.z, 22);
         G.shake?.(0.45);
-        ui.toast('Lekke band door de spijkermat! Nog 10 seconden hobbelen', 'lek');
+        ui.toast(tekst('lek'), 'lek');
       }
     }
     if (star < 4 || b.t > 55 || Math.hypot(b.x - pl.x, b.z - pl.z) > 290) {
@@ -844,8 +829,8 @@ export function updatePolitie(dt) {
       if (signal(l, dx, dz) === 0) {
         redCd.set(l.i, G.time);
         sfx.piep?.();
-        if (heat < 1) heatUp(0.9, 'Door rood licht gereden!'); // zitten ze al achter je aan, dan maakt een rood licht niet meer uit
-        G.nieuws?.('Automobilist scheurt door rood licht bij kruispunt.');
+        if (heat < 1) heatUp(0.9, tekst('meld.rood')); // zitten ze al achter je aan, dan maakt een rood licht niet meer uit
+        G.nieuws?.('rood');
       }
     });
   }
@@ -897,11 +882,7 @@ export function updatePolitie(dt) {
         const boete = Math.min(S.euro, 15 * star);
         addMoney(-boete);
         if (!politieHaken.gepakt?.(star, boete))
-          G.big?.(
-            'Aangehouden',
-            `€ ${boete} boete (${star} ${star === 1 ? 'ster' : 'sterren'}). De sleutels krijg je zo terug.`,
-            'cop'
-          );
+          G.big?.(tekst('aangehouden'), tekst('boete', { e: boete, n: star }), 'cop');
         if (star >= 3) G.slowMo?.(0.35, 1.1);
         sfx.bad();
         G.egg?.('bekeurd');
@@ -932,7 +913,7 @@ export function updatePolitie(dt) {
         if (escape >= 1) {
           const bel = 15 * star;
           addMoney(bel);
-          G.big?.('Ontsnapt', politieHaken.ontsnapt?.(star, bel) || `De meldkamer geeft het op. € ${bel} erbij`, 'win');
+          G.big?.(tekst('ontsnapt'), politieHaken.ontsnapt?.(star, bel) || tekst('opgegeven', { e: bel }), 'win');
           if (star >= 3) G.slowMo?.(0.35, 1.1);
           sfx.win();
           G.egg?.('ontsnapt');
@@ -981,12 +962,12 @@ export function updatePolitie(dt) {
 export function politieHud() {
   const star = Math.ceil(heat);
   if (star < 1) return null;
-  if (busted > 0.03) return { txt: 'Je wordt aangehouden', p: busted, cls: 'bust' };
+  if (busted > 0.03) return { txt: tekst('hud.aangehouden'), p: busted, cls: 'bust' };
   if (zoektNog())
     return {
-      txt: Math.hypot(pl.x - zoek.x, pl.z - zoek.z) > zoek.r || inside.on ? 'Je ontsnapt' : 'Ze zoeken je',
+      txt: Math.hypot(pl.x - zoek.x, pl.z - zoek.z) > zoek.r || inside.on ? tekst('hud.ontsnapt') : tekst('hud.zoeken'),
       p: escape,
       cls: 'esc',
     };
-  return { txt: star >= 5 ? 'Meest gezocht' : 'Achtervolging', p: star / MAX_HEAT, cls: 'chase' };
+  return { txt: tekst(star >= 5 ? 'hud.gezocht' : 'hud.jacht'), p: star / MAX_HEAT, cls: 'chase' };
 }
