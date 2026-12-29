@@ -5,7 +5,7 @@
       "id": "nieuwegein",
       "naam": "Nieuwegein",
       "regio": "Utrecht, NL",
-      "versie": "2.1.0",
+      "versie": "2.2.0",
       "grootte": 389912,
       "sha256": "92dd553b4ba4db69def8736631c372700876b52f528b0c00b477ccb5b471214e",
       "pad": "romfs/cities/nieuwegein/world.bin"
@@ -14,7 +14,7 @@
       "id": "ijsselstein",
       "naam": "IJsselstein",
       "regio": "Utrecht, NL",
-      "versie": "1.2.0",
+      "versie": "1.3.0",
       "grootte": 246840,
       "sha256": "ffc4c423b6a1b07512afa48882707f635d3527e5fbac1db6984000a1b718933c",
       "pad": "romfs/cities/ijsselstein/world.bin"
