@@ -225,7 +225,7 @@ function pakketRij(m, aanbod, stand) {
         bronNaam(m.updateUrl),
       ]
         .filter(Boolean)
-        .join(' · '),
+        .join(', '),
       over(m),
       m.spellen?.length && t('pak.spellen', { lijst: m.spellen.map(s => s.naam).join(', ') }),
       ...Object.entries(st?.nietHier || {}).map(([id, r]) => `${m.spellen.find(s => s.id === id)?.naam || id}: ${r}`),
@@ -260,7 +260,7 @@ function aanbodRij(q) {
       ({ k: p }) => {
         if (p.soort !== q.soort || p.stad.id !== q.id) throw new Error(t('stadkeuze.andersDan'));
         maat = p.totaal + p.codeBestanden.reduce((n, b) => n + b.grootte, 0);
-        klein.textContent = [...vast, mb(maat)].join(' · ');
+        klein.textContent = [...vast, mb(maat)].join(', ');
       },
       e => {
         klein.textContent = zonderNet() ? t('stadkeuze.maatOnbekend') : String(e?.message || e);
@@ -282,7 +282,7 @@ async function modusRijen() {
     rijen = M.alleExtraModi().map(m =>
       rij(
         m.naam,
-        [[t('pak.versie', { v: m.versie || '1.0.0' }), t('beheer.zelf')].join(' · ')],
+        [[t('pak.versie', { v: m.versie || '1.0.0' }), t('beheer.zelf')].join(', ')],
         [
           knop(t('pak.spelen'), async () => {
             const { ui } = await import('../../engine/kern/melding.js');
@@ -365,7 +365,7 @@ async function teken() {
               [
                 [s.versie && t('pak.versie', { v: s.versie }), s.regio, t('beheer.ingebouwd')]
                   .filter(Boolean)
-                  .join(' · '),
+                  .join(', '),
                 over(s),
               ],
               [stadKnop(s)]
