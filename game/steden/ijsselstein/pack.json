@@ -6,7 +6,7 @@
   "versie": "1.2.0",
   "engineMin": "2.0.0",
   "aantalBestanden": 163,
-  "totaalBytes": 34441749,
+  "totaalBytes": 34441751,
   "bestanden": [
     {
       "pad": "fun.js",
@@ -30,8 +30,8 @@
     },
     {
       "pad": "stad.json",
-      "grootte": 27433,
-      "hash": "d7b371951481e5c8"
+      "grootte": 27435,
+      "hash": "bf9552f29b1af8a1"
     },
     {
       "pad": "zender.js",
