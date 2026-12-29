@@ -201,6 +201,15 @@ function lists() {
     )
   );
 }
+/* een site met een keuzescherm voor steden (tools/site.mjs zet dan <meta name="stadkeuze">): vanuit het menu daarheen terug */
+{
+  const naar = document.querySelector('meta[name=stadkeuze]')?.content,
+    p = $('m-stad');
+  if (naar && p) {
+    p.hidden = false;
+    p.firstElementChild.href = naar;
+  }
+}
 /** de lijst met spellen is veranderd terwijl het menu openstaat (kinderslot) */
 G.verversMenu = () => open && lists();
 export function menu(v = !open, tab) {

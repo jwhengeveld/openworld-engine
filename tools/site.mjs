@@ -181,6 +181,14 @@ async function bouw() {
     I && !I.startpagina
       ? ''
       : `<a id="naar-start" href="../" style="position:fixed;z-index:5;top:max(14px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));display:none;align-items:center;min-height:44px;padding:0 16px;border-radius:6px;background:rgba(6,28,72,.86);color:#fff;font-weight:700;text-decoration:none">Over dit spel en de maker</a>\n<style>body.start #naar-start{display:flex!important}</style>\n`;
+  // bij de voorpagina van de engine is dat de plek om een andere stad te kiezen: ook het menu in het spel wijst daarheen
+  const terugNaar =
+    I?.startpagina === 'engine'
+      ? terug
+          .replace('href="../"', 'href="../#steden"')
+          .replace(/>[^<]*<\/a>/, '>Andere stad of plaats</a>')
+          .replace(/^/, '<meta name="stadkeuze" content="../#steden">\n')
+      : terug;
   // alle onderdelen van het spel meteen aankondigen: anders ontdekt de browser ze pas laag voor laag, met elke keer een ronde over het net
   const JS = new Map(spel.filter(s => s.pad.endsWith('.js')).map(s => [s.pad, s.data.toString()])),
     kaart = JSON.parse(
@@ -215,7 +223,9 @@ async function bouw() {
     [...delen].map(p => `<link rel="modulepreload" href="${p}">\n`).join('') +
     gegevens;
   const metSite = h =>
-    h.replace(/<\/head>/i, () => kopregels + vooraf + '</head>').replace(/(<body[^>]*>)/i, (_, b) => b + '\n' + terug);
+    h
+      .replace(/<\/head>/i, () => kopregels + vooraf + '</head>')
+      .replace(/(<body[^>]*>)/i, (_, b) => b + '\n' + terugNaar);
   // in de lichte starter gaat het commentaar uit de code: dat scheelt een kwart van wat een speler van de eigen host haalt
   const online = (licht?.bestanden || spel).map(s =>
     s.pad === 'index.html'
