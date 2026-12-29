@@ -17,7 +17,8 @@ BUILD		:= build
 SOURCES		:= source
 DATA		:= data
 INCLUDES	:= include
-ROMFS		:= romfs
+# in het programma zitten geen steden (die haalt het startscherm op), behalve bij een eigen keuze (EIGEN=1)
+ROMFS		:= $(BUILD)/romfs
 
 APP_TITLE	:= Nieuwegein 3D
 APP_AUTHOR	:= Jan Willem Hengeveld
@@ -59,7 +60,9 @@ export LIBPATHS	:= $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
 all: $(BUILD)
 
 $(BUILD):
-	@[ -d $@ ] || mkdir -p $@
+	@rm -rf $(ROMFS) && mkdir -p $(ROMFS)
+	@cp romfs/spel.json $(ROMFS)/
+	$(if $(EIGEN),@cp -r romfs/cities $(ROMFS)/)
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
 nsp-kit: all

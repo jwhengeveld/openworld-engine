@@ -17,6 +17,8 @@ Stad g_steden[MAX_STEDEN];
 int g_n_steden = 0;
 static StadInfo s_lijst[MAX_STEDEN];
 static int s_n_lijst = 0;
+static StadInfo s_aanbod[MAX_STEDEN];
+static int s_n_aanbod = 0;
 static char s_sd[128], s_rom[128];
 
 bool steden_id_goed(const char* id) {
@@ -55,6 +57,7 @@ static bool lees_info(const char* o, StadInfo* s) {
     const long long n = json_getal(json_veld(o, "grootte"));
     s->grootte = n > 0 && n <= WLD_MAX_BYTES ? (uint32_t)n : 0;
     s->proef = json_waar(json_veld(o, "proef"));
+    s->uit_pakket = json_waar(json_veld(o, "pakket"));
     return true;
 }
 int steden_lijst(const char* json) {
@@ -132,6 +135,18 @@ static void zoek_in(const char* basis, Plek plek, bool proef) {
     }
     closedir(d);
 }
+void steden_aanbod(const StadInfo* lijst, int n) {
+    s_n_aanbod = n < 0 ? 0 : n > MAX_STEDEN ? MAX_STEDEN : n;
+    memcpy(s_aanbod, lijst, (size_t)s_n_aanbod * sizeof(StadInfo));
+}
+// De plek in g_steden, met een nieuwe regel als die er nog niet was; -1 als de lijst vol is.
+static int regel_voor(const char* id) {
+    int k = steden_index(id);
+    if (k >= 0 || g_n_steden >= MAX_STEDEN) return k;
+    memset(&g_steden[k = g_n_steden++], 0, sizeof(Stad));
+    snprintf(g_steden[k].id, sizeof(g_steden[k].id), "%.31s", id);
+    return k;
+}
 static int op_naam(const void* a, const void* b) { return strcasecmp(((const Stad*)a)->naam, ((const Stad*)b)->naam); }
 void steden_zoek(void) {
     g_n_steden = 0;
@@ -139,27 +154,36 @@ void steden_zoek(void) {
     zoek_in(s_rom, PLEK_ROM, false);
     if (!g_n_steden) { zoek_in(s_sd, PLEK_SD, true); zoek_in(s_rom, PLEK_ROM, true); }
     for (int i = 0; i < s_n_lijst; i++) {
-        int k = steden_index(s_lijst[i].id);
-        if (k < 0) {
-            if (g_n_steden >= MAX_STEDEN) continue;
-            memset(&g_steden[k = g_n_steden++], 0, sizeof(Stad));
-            memcpy(g_steden[k].id, s_lijst[i].id, sizeof(g_steden[k].id));
-        }
+        const int k = regel_voor(s_lijst[i].id);
+        if (k < 0) continue;
         g_steden[k].in_lijst = true;
         g_steden[k].daar = s_lijst[i];
     }
+    for (int i = 0; i < s_n_aanbod; i++) {
+        const StadInfo* a = &s_aanbod[i];
+        const int k = regel_voor(a->id);
+        if (k < 0) continue;
+        Stad* s = &g_steden[k];
+        // het pakket gaat voor, tenzij de gewone lijst een hogere versie heeft
+        if (a->sw == SW_JA && (!s->in_lijst || versie_vergelijk(a->versie, s->daar.versie) >= 0)) {
+            s->in_lijst = true;
+            s->daar = *a;
+        } else if (!s->in_lijst) s->daar = *a;
+    }
     for (int i = 0; i < g_n_steden; i++) {
         Stad* s = &g_steden[i];
-        const StadInfo* n = s->in_lijst ? &s->daar : &s->hier;
+        const StadInfo* n = s->in_lijst || s->plek == PLEK_GEEN ? &s->daar : &s->hier;
         snprintf(s->naam, sizeof(s->naam), "%s", n->naam);
         snprintf(s->regio, sizeof(s->regio), "%s", n->regio);
     }
     qsort(g_steden, (size_t)g_n_steden, sizeof(Stad), op_naam);
 }
 Stand steden_stand(const Stad* s) {
-    if (s->plek == PLEK_GEEN) return STAND_OP_TE_HALEN;
+    if (s->plek == PLEK_GEEN) return s->in_lijst ? STAND_OP_TE_HALEN : STAND_NIET_TE_HALEN;
     if (!s->in_lijst || !s->hier.versie[0]) return STAND_OP_TOESTEL;
     const int v = versie_vergelijk(s->daar.versie, s->hier.versie);
+    // uit een pakket, en het pakket is nu niet te zien: dan niet terug naar de kaart van de gewone bron
+    if (s->hier.uit_pakket && !s->daar.basis[0]) return v > 0 ? STAND_NIEUWERE : STAND_OP_TOESTEL;
     return v > 0 || (v == 0 && strcmp(s->daar.sha256, s->hier.sha256)) ? STAND_NIEUWERE : STAND_OP_TOESTEL;
 }
 
@@ -169,7 +193,7 @@ static void in_map(const char* id, const char* naam, char* uit) { snprintf(uit, 
 void steden_begin(const char* sd, const char* rom) {
     snprintf(s_sd, sizeof(s_sd), "%s", sd);
     snprintf(s_rom, sizeof(s_rom), "%s", rom);
-    s_n_lijst = 0;
+    s_n_lijst = s_n_aanbod = 0;
     char p[PAD], bin[PAD];
     snprintf(p, sizeof(p), "%s/cities", s_sd);
     DIR* d = opendir(p);
@@ -215,6 +239,7 @@ bool steden_zet(const StadInfo* s) {
         schrijf_tekst(f, "regio", s->regio);
         schrijf_tekst(f, "versie", s->versie);
         schrijf_tekst(f, "sha256", s->sha256);
+        if (s->basis[0]) fputs("  \"pakket\": true,\n", f);
         fprintf(f, "  \"grootte\": %u\n}\n", (unsigned)s->grootte);
         if (fclose(f)) remove(info);
     }

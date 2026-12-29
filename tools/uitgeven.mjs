@@ -2,6 +2,8 @@
 // node tools/compileer.mjs uitgeven <pakketmap>                         werkt lijst, leesmij en bladzijde van een pakketmap bij
 // node tools/compileer.mjs uitgeven <stad> <map> [--zonder-code] [--als <id>]   zet een stad uit game/steden/ in een pakketmap, nieuw of bestaand;
 //                                                                     met --als onder een andere id, zodat ze naast de stad van het spel kan staan
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { geldigId, groepVan } from '../game/engine/kern/bron/nakijken.js';
@@ -28,8 +30,37 @@ const bronnenVan = stad => [
     : []),
 ];
 
+/** maakt <doel>/world.bin uit de gegevens van een stad (vraagt Python met numpy en Pillow) */
+function maakKaart({ wortel, bronId, doel }) {
+  const r = spawnSync('python3', ['-B', join(wortel, 'switch/tools/export_map.py'), '--stad', bronId, '--uit', doel], {
+    encoding: 'utf8',
+  });
+  if (r.status !== 0) throw new Error((r.stderr || r.error?.message || '').trim().split('\n').pop());
+}
+
+/**
+ * De kaart voor de Switch: switch/world.bin met switch/lijst.json (versie, grootte, controlegetal). Die staat naast
+ * het pakket en niet in pack.json. Geeft een lijst met opmerkingen; lukt het niet, dan blijft wat er stond.
+ */
+export function zetSwitch({ wortel, bronId, uit, id, versie, maak = maakKaart }) {
+  const data = join(wortel, 'game/steden', bronId, 'data'),
+    doel = join(uit, 'switch');
+  if (!['net.bin', 'basis.bin'].every(n => existsSync(join(data, n))))
+    return [`geen kaart voor de Switch: ${bronId} heeft geen data/net.bin en data/basis.bin`];
+  try {
+    mkdirSync(doel, { recursive: true });
+    maak({ wortel, bronId, doel });
+    const b = readFileSync(join(doel, 'world.bin')),
+      lijst = { formaat: 1, id, versie, grootte: b.length, sha256: createHash('sha256').update(b).digest('hex') };
+    writeFileSync(join(doel, 'lijst.json'), JSON.stringify(lijst, null, 2) + '\n');
+    return [];
+  } catch (e) {
+    return [`de kaart voor de Switch is niet bijgewerkt: ${e.message}`];
+  }
+}
+
 /** zet een stad uit game/steden/ in een pakketmap. Wat de maker daar zelf bij zette (code, spellen, velden in pack.json) blijft staan */
-export function geefUit({ id: bronId, naar, wortel, code = true, als = '' }) {
+export function geefUit({ id: bronId, naar, wortel, code = true, als = '', kaart }) {
   const id = als || bronId;
   if (!geldigId(id)) throw new Error(`"${id}" kan geen id zijn: kleine letters, cijfers en streepjes`);
   const van = join(wortel, 'game/steden', bronId || '-');
@@ -112,10 +143,14 @@ export function geefUit({ id: bronId, naar, wortel, code = true, als = '' }) {
     ['licenties.txt', 'game/licenties.txt'], // waar de gegevens vandaan komen, ook per stad
   ])
     if (!existsSync(join(uit, naam))) copyFileSync(join(wortel, bron), join(uit, naam));
-  const r = werkBij(uit),
+  const switchLet = zetSwitch({ wortel, bronId, uit, id, versie: p.versie, maak: kaart }),
+    r = werkBij(uit),
     extra = onder(uit).filter(q => /\.m?js$/.test(q) && !q.includes('/') && !nu.has(q));
   return {
     ...r,
-    let: extra.length ? [`staat wel in het pakket en niet in game/steden/${bronId}: ${extra.join(', ')}`] : [],
+    let: [
+      ...switchLet,
+      ...(extra.length ? [`staat wel in het pakket en niet in game/steden/${bronId}: ${extra.join(', ')}`] : []),
+    ],
   };
 }

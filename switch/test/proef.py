@@ -67,6 +67,32 @@ def lijst():
     return json.dumps({'formaat': 1, 'steden': steden}, ensure_ascii=False).encode()
 
 
+def pakket(id_, data, **anders):
+    """een stadsrepository met switch/lijst.json en switch/world.bin"""
+    lijstje = {'formaat': 1, 'id': id_, 'versie': '1.0.0', 'grootte': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
+    lijstje.update(anders)
+    BESTANDEN[f'/pakket/{id_}/switch/lijst.json'] = json.dumps(lijstje).encode()
+    BESTANDEN[f'/pakket/{id_}/switch/world.bin'] = data
+
+
+def aanbod(adres, ids):
+    L = [{'soort': 'stad', 'id': i, 'naam': i.capitalize(), 'regio': 'Aanbod', 'pakket': f'{adres}/pakket/{i}/'} for i in ids]
+    return L
+
+
+def zet_aanbod(adres):
+    pakket('dorp', GOED)
+    pakket('half', GOED)
+    pakket('knoei', GOED, sha256='0' * 64, pad='../../geheim')
+    pakket('vreemd', GOED, id='ander')
+    L = aanbod(adres, ['dorp', 'half', 'knoei', 'vreemd', 'omweg', 'zonder'])
+    L += [{'soort': 'spel', 'id': 'spelletje', 'naam': 'Spel', 'pakket': 'iemand/spel'},
+          {'soort': 'stad', 'id': 'elders', 'naam': 'Elders', 'pakket': 'https://voorbeeld.nl/stad/'},
+          {'soort': 'stad', 'id': '../x', 'naam': 'Fout', 'pakket': 'iemand/x'}, 7]
+    BESTANDEN['/aanbod.json'] = json.dumps({'formaat': 1, 'pakketten': L}).encode()
+    BESTANDEN['/menu/aanbod.json'] = json.dumps({'formaat': 1, 'pakketten': aanbod(adres, ['zonder'])}).encode()
+
+
 def nro(versie):
     """een .nro met alleen de kop, het ASET-deel en een NACP met de versie"""
     code = bytearray(b'\7' * 0x1000)
@@ -130,13 +156,17 @@ class Bron(http.server.BaseHTTPRequestHandler):
                 self.send_response(302)
                 self.send_header('Location', '/kring' if p == '/kring' else '/steden/ijsselstein.bin')
                 self.end_headers()
-            elif p in ('/afgebroken', '/traag', '/menu/traag.bin'):
+            elif p == '/pakket/omweg/switch/lijst.json':
+                self.send_response(302)
+                self.send_header('Location', '/pakket/dorp/switch/lijst.json')
+                self.end_headers()
+            elif p in ('/afgebroken', '/traag', '/menu/traag.bin', '/pakket/half/switch/world.bin'):
                 self.send_response(200)
                 self.send_header('Content-Length', str(len(GOED)))
                 self.end_headers()
-                for i in range(0, len(GOED) // 2 if p == '/afgebroken' else len(GOED), 2000):
+                for i in range(0, len(GOED) // 2 if 'traag' not in p else len(GOED), 2000):
                     self.wfile.write(GOED[i:i + 2000])
-                    time.sleep(0.05 if p != '/afgebroken' else 0)
+                    time.sleep(0.05 if 'traag' in p else 0)
             else:
                 data = b'x' * 2_000_000 if p == '/te-groot/cities.json' else BESTANDEN.get(p)
                 self.send_response(200 if data is not None else 404)
@@ -169,7 +199,7 @@ def main():
         with tempfile.TemporaryDirectory() as werk:
             sys.exit(rijden(werk, True))
     beelden = sys.argv[sys.argv.index('--beelden') + 1] if '--beelden' in sys.argv else None
-    los = [os.path.join(BRON, n + '.c') for n in ('steden', 'net', 'json', 'sha256', 'wereld', 'bestand', 'overzicht', 'spelgegevens', 'starter')]
+    los = [os.path.join(BRON, n + '.c') for n in ('steden', 'aanbod', 'net', 'json', 'sha256', 'wereld', 'bestand', 'overzicht', 'spelgegevens', 'starter')]
     spel = [os.path.join(BRON, n + '.c') for n in ('app', 'menu', 'spel', 'tekenen', 'letters', 'bijwerken', 'hud', 'keuze', 'kwaliteit', 'stadkaart', 'verkeersnet')]
     bij = [os.path.join(BRON, n + '.c') for n in ('bijwerken', 'keuze')]
     with tempfile.TemporaryDirectory() as werk:
@@ -181,6 +211,7 @@ def main():
         server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Bron)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         adres = f'http://127.0.0.1:{server.server_port}'
+        zet_aanbod(adres)
 
         # in de map van het programma zitten Nieuwegein en de proefstad; IJsselstein moet van de bron komen
         for n in ('nieuwegein', 'kaal'):

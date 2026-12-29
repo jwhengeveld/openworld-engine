@@ -2,7 +2,7 @@
 and trees from game/steden/<id>/ into compact NGW1 binary format:
   - switch/romfs/cities/<id>/world.bin  (multi-city RomFS & SD-card city pack)
   - switch/romfs/cities/<id>/stad.json  (naam, regio, versie en controlegetal voor het startscherm)
-  - switch/romfs/nieuwegein_world.bin   (legacy path when --stad nieuwegein)
+With --uit <map> only world.bin is written there (tools/uitgeven.mjs, for a city package).
 """
 import argparse
 import gzip
@@ -20,6 +20,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 def parse_args():
     p = argparse.ArgumentParser(description='Exporteer stad naar Switch NGW1 world.bin')
     p.add_argument('--stad', default='nieuwegein', help='Stad-id onder game/steden/')
+    p.add_argument('--uit', help='zet alleen world.bin in deze map (voor een stadspakket); romfs blijft zoals het is')
     return p.parse_args()
 
 
@@ -29,9 +30,8 @@ STAD_DIR = os.path.join(ROOT, 'game', 'steden', STAD_ID)
 STAD_JSON = json.load(open(os.path.join(STAD_DIR, 'stad.json'), encoding='utf-8'))
 DATA_DIR = os.path.normpath(os.path.join(ROOT, 'game', STAD_JSON['data'])) if STAD_JSON.get('data') else os.path.join(STAD_DIR, 'data')
 
-OUT_BIN = os.path.join(ROOT, 'switch', 'romfs', 'cities', STAD_ID, 'world.bin')
+OUT_BIN = os.path.join(ARGS.uit or os.path.join(ROOT, 'switch', 'romfs', 'cities', STAD_ID), 'world.bin')
 os.makedirs(os.path.dirname(OUT_BIN), exist_ok=True)
-LEGACY_BIN = os.path.join(ROOT, 'switch', 'romfs', 'nieuwegein_world.bin') if STAD_ID == 'nieuwegein' else None
 
 # World bounds from stad.json venster
 V = STAD_JSON.get('venster', {'x': -2500.0, 'z': -4000.0, 'w': 6000.0, 'h': 7750.0})
@@ -362,12 +362,12 @@ for tx, tz in trees:
 
 with open(OUT_BIN, 'wb') as f:
     f.write(buf)
-if LEGACY_BIN:
-    with open(LEGACY_BIN, 'wb') as f:
-        f.write(buf)
 
 print(f'kandidaten: {len(cands)}; vakken van {BLOCK_B * 2} m; marge wegen {marge}')
 print(f'Wrote {OUT_BIN} ({STAD_ID}): {len(buf)/1024:.1f} KB | roads={len(roads)} bldgs={len(buildings)} waters={len(waters)} trees={len(trees)}')
+
+if ARGS.uit:
+    raise SystemExit(0)
 
 # 4. Het briefje bij de stad: het startscherm leest hier de naam en de versie uit
 lijst_pad = os.path.join(ROOT, 'game', 'steden', 'steden.json')

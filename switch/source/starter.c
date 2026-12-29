@@ -40,6 +40,19 @@ bool nro_versie(const char* pad, char uit[16]) {
     return ok && versie_goed(uit);
 }
 
+long long nro_romfs(const char* pad) {
+    char v[16];
+    if (!nro_versie(pad, v)) return -1;  // kijkt ook na dat elk deel binnen het bestand ligt
+    FILE* f = fopen(pad, "rb");
+    if (!f) return -1;
+    unsigned char k[0x20], a[0x38];
+    long long uit = -1;
+    if (fread(k, 1, sizeof(k), f) == sizeof(k) && !fseek(f, (long)u32(k + 0x18), SEEK_SET) && fread(a, 1, sizeof(a), f) == sizeof(a) && u64(a + 0x30))
+        uit = (long long)(u32(k + 0x18) + u64(a + 0x28));
+    fclose(f);
+    return uit;
+}
+
 static void lees_proef(const char* sd, char versie[16], int* keer) {
     char p[PAD], t[64];
     in_map(sd, "proef.txt", p);

@@ -59,6 +59,10 @@ Het aanbod zegt alleen wáár een pakket staat. Wat er binnenkomt wordt daarna n
 
 Een starter met `"pakketlijst": "uit"` (`site/bronnen/<naam>.json`) toont ook het aanbod niet.
 
+## Op de Switch
+
+De [Switch-versie](../switch/README.md) leest hetzelfde aanbod, maar neemt alleen `soort: "stad"`. Een stad is er te kiezen als in haar repository `switch/lijst.json` en `switch/world.bin` staan; `node tools/compileer.mjs uitgeven <stad> <map>` zet die erbij. Ze horen niet in `pack.json`. Het pakket moet voor de Switch als `eigenaar/naam` of op `raw.githubusercontent.com` of `github.io` staan.
+
 ## Proberen zonder te pushen
 
 `?aanbod=<adres>` in het adres van het spel, of `<meta name="aanbod" content="…">` in de pagina, laat het spel een ander bestand lezen. Dat mag alleen een adres op de eigen host of op de eigen computer zijn. De proefserver geeft het bestand uit de hoofdmap:

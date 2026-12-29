@@ -40,7 +40,7 @@ static void bron_pad(char* uit, size_t n) { snprintf(uit, n, "%s/bron.txt", s_sd
 bool app_begin(const char* sd, const char* rom, AppToestel t) {
     char bron[220];
     snprintf(s_sd, sizeof(s_sd), "%s", sd);
-    steden_begin(sd, rom);
+    steden_begin(sd, t.oude_steden ? t.oude_steden : rom);
     spelgegevens_begin(sd, rom);
     keuze_lees(sd);
     bijwerken_begin(sd, t.zelf_bijwerken);
@@ -88,7 +88,11 @@ static bool laad_spel(void) {
             menu_melding("Deze stad is niet te lezen", "Het bestand is beschadigd. Verwijder het en haal de stad opnieuw op.");
             return false;
         }
-    } else wereld_nood(&g_wereld);
+    } else {
+        menu_startscherm(TAB_STAD);
+        menu_melding("Nog geen stad", "Haal eerst een stad op. Daarvoor is internet nodig.");
+        return false;
+    }
     vnet_bouw(&g_wereld);
     int banen[SG_BANEN_LIJST];
     const int n = banen_van(g_keuze.stad, banen);

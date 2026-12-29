@@ -2,7 +2,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "nieuwegein_map.h"
 
 void wereld_vrij(Wereld* w) {
     free(w->roads); free(w->bldgs); free(w->waters); free(w->trees);
@@ -46,26 +45,4 @@ bool wereld_lees(Wereld* w, const char* pad) {
     wereld_vrij(w);
     *w = n;
     return true;
-}
-
-void wereld_nood(Wereld* w) {
-    wereld_vrij(w);
-    w->n_roads = NG_ROAD_COUNT; w->n_bldgs = NG_BLDG_COUNT; w->n_waters = NG_WATER_COUNT; w->n_trees = NG_TREE_COUNT;
-    w->roads = malloc(sizeof(WldRoad) * NG_ROAD_COUNT);
-    w->bldgs = malloc(sizeof(WldBldg) * NG_BLDG_COUNT);
-    w->waters = malloc(sizeof(WldWater) * NG_WATER_COUNT);
-    w->trees = malloc(sizeof(WldTree) * NG_TREE_COUNT);
-    if (!w->roads || !w->bldgs || !w->waters || !w->trees) { wereld_vrij(w); return; }
-    for (uint32_t i = 0; i < w->n_roads; i++) {
-        float c = (NG_ROADS[i].k <= 1) ? 0.24f : 0.30f;
-        w->roads[i] = (WldRoad){NG_ROADS[i].x0, NG_ROADS[i].z0, NG_ROADS[i].x1, NG_ROADS[i].z1, NG_ROADS[i].w, c, c, c + 0.02f};
-    }
-    static const float bc[5][3] = {{0.58f,0.34f,0.24f},{0.68f,0.64f,0.58f},{0.42f,0.44f,0.48f},{0.66f,0.50f,0.32f},{0.34f,0.36f,0.40f}};
-    for (uint32_t i = 0; i < w->n_bldgs; i++) {
-        const float* c = bc[NG_BLDGS[i].style % 5];
-        w->bldgs[i] = (WldBldg){NG_BLDGS[i].x, NG_BLDGS[i].z, NG_BLDGS[i].w, NG_BLDGS[i].d, NG_BLDGS[i].h, c[0], c[1], c[2]};
-    }
-    for (uint32_t i = 0; i < w->n_waters; i++)
-        w->waters[i] = (WldWater){NG_WATERS[i][0], NG_WATERS[i][1], NG_WATERS[i][2], NG_WATERS[i][3]};
-    for (uint32_t i = 0; i < w->n_trees; i++) w->trees[i] = (WldTree){NG_TREES[i].x, NG_TREES[i].z};
 }

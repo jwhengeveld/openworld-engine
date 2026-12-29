@@ -27,7 +27,7 @@ bool net_bron_goed(const char* adres);
 // De map op de SD-kaart waar spel/ en programma/ in komen.
 void net_map(const char* sd);
 
-// Haalt overzicht.json; is dat er niet, dan cities.json zoals vroeger.
+// Haalt overzicht.json (is dat er niet, dan cities.json zoals vroeger) en daarna het aanbod met de lijstjes van de steden.
 bool net_haal_lijst(void);
 bool net_haal_deel(NetTaak taak, const Deel* d);
 bool net_haal_stad(const StadInfo* s);
@@ -40,5 +40,7 @@ void net_voortgang(uint32_t* nu, uint32_t* totaal);
 const char* net_fout(void);
 // Pas geldig na NET_KLAAR van TAAK_LIJST.
 const char* net_lijst(void);
+// Pas geldig na NET_KLAAR van TAAK_LIJST: de steden uit het aanbod, of -1 als het niet te halen was.
+int net_aanbod(const StadInfo** uit);
 // Rondt een afgelopen taak af; daarna is er weer plek voor een nieuwe.
 void net_weg(void);
