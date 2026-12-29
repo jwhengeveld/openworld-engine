@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="css/begin.css">
 <link rel="stylesheet" href="css/menu.css">
 <link rel="stylesheet" href="css/uitslag.css">
-<script type="importmap">{"imports":{"three":"./engine/beeld/drie.js","three/webgpu":"./vendor/three.webgpu.js","three/tsl":"./vendor/three.tsl.js","three/addons/":"./vendor/addons/","trystero/mqtt":"./vendor/trystero-mqtt.js"}}</script>
+<script type="importmap">{"imports":{"three":"./engine/beeld/drie.js","three/webgpu":"./vendor/three.webgpu.js","three/tsl":"./vendor/three.tsl.js","three/addons/":"./vendor/addons/","openworld":"./spellen/ingang.js","openworld/":"./","trystero/mqtt":"./vendor/trystero-mqtt.js"}}</script>
 </head>
 <body class="start">
 <canvas id="c" aria-label="Spelbeeld"></canvas>
@@ -105,7 +105,7 @@
 </div>
 <div id="stick"><i></i></div>
 <div id="t-pad" aria-label="Stuurstick"><span class="tp-arr tp-u">▲</span><span class="tp-arr tp-d">▼</span><span class="tp-arr tp-l">◀</span><span class="tp-arr tp-r">▶</span><i id="t-knob"></i></div>
-<div id="touch" aria-label="Aanraakbesturing"><button type="button" id="t-gas" data-k="gas" data-hold="1" class="t-pri" hidden>Gas</button><button type="button" id="t-brake" data-k="brake" data-hold="1" hidden>Rem</button><button type="button" id="t-act" data-k="KeyE" class="t-act">Actie</button><button type="button" id="t-hb" data-k="hb" data-hold="1">Spring</button><button type="button" id="t-aim" data-k="aim" data-hold="1" hidden>Richt</button><button type="button" id="t-fire" data-k="fire" data-hold="1" class="t-fire" hidden>Vuur</button><button type="button" id="t-nit" data-k="ShiftLeft" data-hold="1">Ren</button><button type="button" id="t-horn" data-k="KeyH">Claxon</button><button type="button" id="t-cam" data-k="KeyV">Beeld</button><button type="button" id="t-map" data-k="KeyM">Kaart</button><button type="button" id="t-keus" data-k="KeyI">Keuzes</button><button type="button" id="t-menu" data-k="Escape">Menu</button></div>
+<div id="touch" aria-label="Aanraakbesturing"><button type="button" id="t-gas" data-k="gas" data-hold="1" class="t-pri" hidden>Gas</button><button type="button" id="t-brake" data-k="brake" data-hold="1" hidden>Rem</button><button type="button" id="t-act" data-k="KeyE" class="t-act">Actie</button><button type="button" id="t-hb" data-k="hb" data-hold="1">Spring</button><button type="button" id="t-aim" data-k="aim" data-hold="1" hidden>Richt</button><button type="button" id="t-fire" data-k="fire" data-hold="1" class="t-fire" hidden>Vuur</button><button type="button" id="t-nit" data-k="ShiftLeft" data-hold="1">Ren</button><button type="button" id="t-horn" data-k="KeyH">Claxon</button><button type="button" id="t-weg" data-k="KeyK" hidden>Op weg</button><button type="button" id="t-cam" data-k="KeyV">Beeld</button><button type="button" id="t-map" data-k="KeyM">Kaart</button><button type="button" id="t-keus" data-k="KeyI">Keuzes</button><button type="button" id="t-menu" data-k="Escape">Menu</button></div>
 
 <section id="menu" hidden aria-label="Menu">
   <nav><button data-t="kaart">Kaart</button><button data-t="modus">Spel kiezen</button><button data-t="doen">Te doen</button><button data-t="stel">Instellingen</button><button data-t="toets">Besturing</button><button data-t="over">Over</button><button id="nav-mp" type="button">Samen spelen</button><button id="back" class="op-hoofd"><b>Terug<span> naar het spel</span></b></button></nav>
@@ -148,9 +148,9 @@
         <button type="button" id="upd-stad">Is er een nieuwere versie van de stad?</button>
         <button type="button" id="upd-apply" hidden>Nu bijwerken</button>
       </div>
-      <div class="upd-url"><input type="url" id="upd-pack-url" placeholder="Adres van een stad (pack.json)" aria-label="Adres van een stadspakket"><button type="button" id="upd-pack-btn">Stad toevoegen</button></div>
-      <div class="upd-url"><input type="url" id="upd-mode-url" placeholder="Adres van een spel (json)" aria-label="Adres van een spelpakket"><button type="button" id="upd-mode-btn">Spel toevoegen</button></div>
+      <div class="upd-btns"><button type="button" id="upd-voeg">Stad of spel van iemand anders toevoegen</button></div>
       <div id="upd-lijst"></div>
+      <div class="upd-url"><input type="url" id="upd-mode-url" placeholder="Eenvoudig spel zonder code (json)" aria-label="Adres van een eenvoudig spel zonder code"><button type="button" id="upd-mode-btn">Ophalen</button></div>
       <p id="upd-msg" role="status"></p>
     </details>
     <h3>Overig</h3>

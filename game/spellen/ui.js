@@ -245,6 +245,9 @@ export function updateUI(dt, cam) {
                 : 'Vuur')
       );
   }
+  /* vastgereden of in het water: met een tik terug op de rijbaan (toets K) */
+  const tw = $('t-weg');
+  if (tw) show(tw, pl.mode === 'car' && !document.getElementById('race-uit'));
   const th = $('t-horn');
   if (th)
     set(
