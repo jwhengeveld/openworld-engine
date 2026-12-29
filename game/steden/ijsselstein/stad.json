@@ -3,7 +3,7 @@
   "naam": "IJsselstein",
   "regio": "Utrecht, NL",
   "bron": "nl",
-  "versie": "1.0.521134",
+  "versie": "1.0.521238",
   "engineMin": "2.0.0",
   "rijdt": "rechts",
   "taal": "nl",
@@ -11,7 +11,7 @@
   "plek": [52.02, 5.0428],
   "rd": [131360, 448017],
   "tegel": 250,
-  "venster": {"x": -1000, "z": -1000, "w": 2000, "h": 2000},
+  "venster": {"x": -2000, "z": -1250, "w": 3000, "h": 2750},
   "startWeg": [-6, -28],
   "start": [-5.6, -27.9],
   "races": [{"id": "centrum", "naam": "Rondje IJsselstein", "rondes": 2, "prijs": [60, 35, 20, 10], "wp": [[195, 192], [-35, 237], [-228, -11], [-70, -246], [243, -108], [195, 192]]}, {"id": "ronde1", "naam": "Ronde Mr. Abbink Spainkstraat", "rondes": 1, "prijs": [60, 35, 20, 10], "wp": [[210, 257], [-55, 584], [-378, 427], [-384, 93], [-63, -32], [210, 257]]}, {"id": "ronde2", "naam": "Ronde Agterhof", "rondes": 1, "prijs": [60, 35, 20, 10], "wp": [[243, -108], [-102, 188], [-574, -14], [-472, -571], [46, -592], [243, -108]]}, {"id": "ronde3", "naam": "Ronde Jan van der Heydenweg", "rondes": 1, "prijs": [60, 35, 20, 10], "wp": [[475, 366], [38, 350], [-85, -148], [292, -403], [685, -107], [475, 366]]}],
@@ -23,5 +23,6 @@
   "boeven": [{"title": "Overval op een juwelier", "suspect": "Rico V.", "car": "mustang", "col": [0.78, 0.04, 0.03]}, {"title": "Autodiefstal", "suspect": "Karel B.", "car": "tt", "col": [0.92, 0.56, 0.02]}, {"title": "Doorgereden na een aanrijding", "suspect": "Dirk de W.", "car": "merc", "col": [0.05, 0.12, 0.4]}],
   "depots": [["Centrum", -6, -28]],
   "dichtheid": 5610,
-  "lagen": ["borden", "drukte"]
+  "lagen": ["borden", "drukte", "kunst"],
+  "ov": true
 }

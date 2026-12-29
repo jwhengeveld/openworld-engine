@@ -106,7 +106,7 @@ def schrijf_json(pad, j):
         f.write('\n')
 
 
-# naam, script, wat het doet, soort: True = ophalen, 'extra' = ophalen mag mislukken (de stad werkt ook zonder), False = rekenen. De volgorde telt: grond heeft de daken nodig, knip de winkels, objecten de muren en de grond.
+# naam, script, wat het doet, soort: True = ophalen, 'extra' = ophalen mag mislukken (de stad werkt ook zonder), False = rekenen, 'mag' = rekenen dat mag mislukken. De volgorde telt: grond heeft de daken nodig, knip de winkels, objecten de muren en de grond.
 STAPPEN = (
     ('raster', 'fetch_raster.py', 'luchtfoto en hoogtekaart ophalen', True),
     ('bgt', 'fetch_bgt.py', 'grond, water, panden en straatmeubilair ophalen', True),
@@ -114,6 +114,7 @@ STAPPEN = (
     ('drukte', 'bronnen/drukte_cbs.py', 'inwoners per hectare ophalen', 'extra'),
     ('automix', 'bronnen/automix_rdw.py', 'soorten en kleuren auto\'s ophalen', 'extra'),
     ('kunst', 'bronnen/kunst_wikidata.py', 'beelden en monumenten ophalen', 'extra'),
+    ('ov', 'bronnen/ov_ophalen.py', 'tram-, bus- en treinlijnen ophalen', 'extra'),
     ('overture', 'fetch_overture.py', 'wegen, adressen en zaken ophalen', True),
     ('gebouwen', 'fetch_3dtiles.py', 'gebouwmodellen ophalen', True),
     ('uitpakken', 'decode_3dtiles.mjs', 'gebouwmodellen uitpakken', True),
@@ -123,11 +124,14 @@ STAPPEN = (
     ('grond', 'ground.py', 'straten, stoepen, groen en belijning', False),
     ('openen', 'knip.py', 'winkels openknippen', False),
     ('dingen', 'objects.py', 'bomen, meubilair, hekken, wegennet en vaarroutes', False),
+    ('spoor', 'bronnen/ov_spoor.py', 'trams en treinen op hun spoor, perrons en overwegen', 'mag'),
+    ('regeling', 'ov.py', 'dienstregeling, en de buslijnen over de weg', 'mag'),
     ('tegels', 'tegels.py', 'alles in tegels van 250 m', False),
     ('muren', 'dichtmuren.py', 'open gevels dichtzetten', False),
     ('hemel', 'hemel.py', 'licht en schaduw', False),
     ('plekken', 'spelplekken.py', 'speelplekken kiezen', False),
 )
+BIJ = {'regeling': ('bronnen/ov_wegen.py', 'bronnen/ov_ophalen.py')}   # scripts die een stap invoert en die niet voor alle stappen tellen
 NODIG = ('numpy', 'scipy', 'shapely', 'pyproj', 'rasterio', 'pyarrow', 'requests', 'PIL')
 
 
@@ -234,8 +238,9 @@ def bouw(sid, args):
     print(f"{stad['naam']}: {v['w'] / 1000:g} x {v['h'] / 1000:g} km, brongegevens in {data}")
     for i, (naam, script, wat, haalt) in enumerate(STAPPEN, 1):
         # een ophaalstap hangt alleen van het gebied af; een rekenstap ook van de scripts en van alles ervoor
-        sleutel = 'opgehaald' if haalt else hash_van(vorig, deel, os.path.join(T, script))
-        if not haalt:
+        rekent = haalt in (False, 'mag')
+        sleutel = hash_van(vorig, deel, os.path.join(T, script), *(os.path.join(T, b) for b in BIJ.get(naam, ()))) if rekent else 'opgehaald'
+        if rekent:
             vorig = sleutel
         if opnieuw and namen.index(naam) >= namen.index(opnieuw):
             sleutel_oud = None
@@ -257,7 +262,7 @@ def bouw(sid, args):
                     print('      ' + regel.rstrip()[:240], flush=True)
         if p.wait():
             staart = open(lp).read().rstrip()
-            if haalt == 'extra':
+            if haalt in ('extra', 'mag'):
                 gemist.append(naam)
                 print('        overgeslagen, de stad werkt ook zonder: ' + (staart.replace('GESTOPT: ', '').strip().splitlines() or ['geen melding'])[0], flush=True)
                 continue
@@ -268,13 +273,26 @@ def bouw(sid, args):
         s = time.time() - t1
         stand['stappen'][naam] = dict(sleutel=sleutel, duur=round(s, 1))
         schrijf_json(pad, stand)
-        gedaan += haalt is not True
+        gedaan += haalt is not True   # ook een extra bron verandert de stad
         print(f'        klaar in {duur(s)}', flush=True)
     stad = json.load(open(os.path.join(sdir, 'stad.json'), encoding='utf-8'))
     # extra bestanden die een stad mag hebben: het spel haalt alleen op wat hier staat, dus een stad zonder geeft geen fout in de browser
     lagen = [n for n, f in (('borden', 'borden.json'), ('drukte', 'drukte.png'), ('kleurkaarten', 'gevelkleur.png')) if os.path.exists(os.path.join(sdir, 'data', f))]
+    try:   # beelden en gedenktekens alleen als er echt iets gevonden is: een leeg bestand kost anders bij elke start een verzoek
+        with open(os.path.join(sdir, 'data', 'kunst.json'), encoding='utf-8') as f:
+            if json.load(f).get('punten'):
+                lagen.append('kunst')
+    except (OSError, ValueError, AttributeError):
+        pass
     if stad.get('lagen', []) != lagen:
         stad['lagen'] = lagen
+        schrijf_stad(os.path.join(sdir, 'stad.json'), stad)
+        gedaan += 1
+    ov = os.path.exists(os.path.join(sdir, 'data', 'ov.json'))   # met een dienstregeling rijden de echte lijnen en komt het spel Tram en bus in het menu
+    if bool(stad.get('ov')) != ov:
+        stad.pop('ov', None)
+        if ov:
+            stad['ov'] = True
         schrijf_stad(os.path.join(sdir, 'stad.json'), stad)
         gedaan += 1
     if gedaan:   # de browser bewaart tegels per versie: zonder een nieuwe versie zie je de oude stad
@@ -363,6 +381,10 @@ def cmd_direct(args):
     if stad and stad.get('data'):
         sys.exit(f'{sid} leent de kaart van een andere stad ("data" in stad.json) en kan niet gebouwd worden.')
     try:
+        if args.venster:   # een eigen rechthoek: de oorsprong hoeft niet in het midden te liggen
+            v = [int(a) for a in args.venster.split(',')]
+            if len(v) != 4 or any(a % 250 for a in v) or min(v[2:]) < 500 or max(v[2:]) > 10000:
+                sys.exit('--venster is x,z,breedte,hoogte in meters vanaf de oorsprong (z = zuid), in stappen van 250; breedte en hoogte tussen 500 en 10000.')
         if stad is None or args.plek or args.km:
             km = args.km or (stad['venster']['w'] / 1000 if stad else 2)
             h = round(km * 500 / 250) * 250   # halve zijde op hele tegels
@@ -389,6 +411,8 @@ def cmd_direct(args):
                 prov, wijzers = buurplaatsen(lat, lon, rd, stad['naam'])
                 stad.update(regio=(regio or prov) + ', NL' if regio or prov else '', wijzers=wijzers)
             stad.update(plek=[round(lat, 5), round(lon, 5)], rd=rd, tegel=250, venster={'x': -h, 'z': -h, 'w': 2 * h, 'h': 2 * h})
+        if args.venster:
+            stad['venster'] = dict(zip('xzwh', v))
         if args.naam:
             stad['naam'] = args.naam
     except Bronfout as e:
@@ -480,6 +504,7 @@ def main():
     pd.add_argument('--naam', default='', help='naam zoals spelers hem zien')
     pd.add_argument('--plek', default='', help='breedte,lengte van het midden, of een plaatsnaam of adres; zonder --plek telt de naam')
     pd.add_argument('--km', type=float, default=0, help='zijde van het vierkant in kilometers (standaard 2)')
+    pd.add_argument('--venster', default='', help='eigen rechthoek in plaats van een vierkant: x,z,breedte,hoogte in meters vanaf de oorsprong (z = zuid), in stappen van 250; begint x of z met een min, schrijf dan --venster=-2000,…')
     pd.set_defaults(func=cmd_direct)
 
     pb = sub.add_parser('build', help='Toon of draai de stappen die de tegels maken')
