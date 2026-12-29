@@ -23,6 +23,26 @@
         "en": "All of IJsselstein, with the old town centre, the two St Nicholas churches, De Windotter windmill, tram 21 and the tall TV mast."
       },
       "pakket": "jwhengeveld/openworld-ijsselstein"
+    },
+    {
+      "soort": "uitbreiding",
+      "id": "kabouters",
+      "naam": "Kabouters",
+      "beschrijving": "Iedereen op straat is een kabouter: een stuk kleiner en met een rode puntmuts.",
+      "beschrijvingen": {
+        "en": "Everyone in the street is a gnome: much smaller and wearing a red pointed hat."
+      },
+      "pakket": "jwhengeveld/openworld-kabouters"
+    },
+    {
+      "soort": "uitbreiding",
+      "id": "sportwagens",
+      "naam": "Sportwagens",
+      "beschrijving": "Op straat rijden en staan alleen sportieve wagens.",
+      "beschrijvingen": {
+        "en": "Only sporty cars drive and park in the streets."
+      },
+      "pakket": "jwhengeveld/openworld-sportwagens"
     }
   ]
 }

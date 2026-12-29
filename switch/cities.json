@@ -5,7 +5,7 @@
       "id": "nieuwegein",
       "naam": "Nieuwegein",
       "regio": "Utrecht, NL",
-      "versie": "2.2.0",
+      "versie": "2.3.0",
       "grootte": 389912,
       "sha256": "92dd553b4ba4db69def8736631c372700876b52f528b0c00b477ccb5b471214e",
       "pad": "romfs/cities/nieuwegein/world.bin"

@@ -9,10 +9,10 @@
     "en": "Only sporty cars drive and park in the streets."
   },
   "versie": "1.0.0",
-  "engineMin": "2.4.2",
-  "engineMax": "2.4.2",
+  "engineMin": "2.5.0",
   "maker": {
-    "naam": "jwhengeveld"
+    "naam": "Jan Willem Hengeveld",
+    "github": "jwhengeveld"
   },
   "contact": "https://github.com/jwhengeveld/openworld-engine/issues",
   "repository": "https://github.com/jwhengeveld/openworld-sportwagens",
@@ -32,6 +32,10 @@
   "aantalBestanden": 1,
   "totaalBytes": 278,
   "bestanden": [
-    { "pad": "uitbreiding.js", "grootte": 278, "hash": "cdc66689c14e8cb230897e73546cdcfbeaaad748b43c8ec329fa3b38a44a04b8" }
+    {
+      "pad": "uitbreiding.js",
+      "grootte": 278,
+      "hash": "cdc66689c14e8cb230897e73546cdcfbeaaad748b43c8ec329fa3b38a44a04b8"
+    }
   ]
 }

@@ -55,6 +55,19 @@
     async begin(meld) {
       await zorg();
       await loop('beginscherm', meld);
+      // het beheerscherm achter de stadsnaam: elke tab moet met het kruisje te doen zijn en met de terugknop dicht
+      const k = $('stad-kies');
+      await via('beheer: steden', k, meld);
+      for (const n of ['spellen', 'uitbreidingen']) {
+        const was = F.boven()?.el;
+        await kies(k);
+        if (!(await totdat(() => $('bh-tab-' + n), 5000))) return meld('beheer: ' + n, { fout: 'ging niet open' });
+        await kies($('bh-tab-' + n));
+        await slaap(400);
+        await loop('beheer: ' + n, meld);
+        await terug();
+        if (F.boven()?.el !== was) await meld('beheer: ' + n, { fout: 'ging niet dicht met de terugknop' });
+      }
     },
     async menu(meld) {
       await zorg();
