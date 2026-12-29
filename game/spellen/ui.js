@@ -19,6 +19,7 @@ import { dist, scherp, onder, overlay, arrow } from './scherm/kaartje.js';
 import { labels } from './scherm/wolkjes.js';
 import { helpMee } from './scherm/uitleg.js';
 import { $, show, set, el } from './scherm/basis.js';
+import { t as tekst } from './taal/index.js';
 
 export { tekenKaartje, buildMap } from './scherm/kaartje.js';
 export { updateBubbles } from './scherm/wolkjes.js';
@@ -36,16 +37,17 @@ Object.defineProperties(
       set(e.children[1], j.d);
       set(e.children[2], j.time == null ? j.s || '' : fmt(j.time));
       e.children[2].className = j.low ? 'low' : '';
-      set(e.children[3], j.dist == null ? '' : `Nog ${dist(j.dist)}`);
+      set(e.children[3], j.dist == null ? '' : tekst('klus.nog', { d: dist(j.dist) }));
     },
     dest() {},
     card(p, n) {
       if (G.gameMode && G.gameMode !== 'vrij') {
-        if (!['vliegen', 'race', 'kart', 'drone', 'split'].includes(G.gameMode)) ui.toast(`Ontdekt: ${p[1]}`);
+        if (!['vliegen', 'race', 'kart', 'drone', 'split'].includes(G.gameMode))
+          ui.toast(tekst('ontdekt.kort', { plek: p[1] }));
         return;
       }
       const c = $('card');
-      c.children[0].textContent = `Ontdekt: ${n} van ${PLACES.length}`;
+      c.children[0].textContent = tekst('ontdekt.tel', { n, tot: PLACES.length });
       c.children[1].textContent = p[1];
       c.children[2].textContent = p[5];
       c.hidden = false;
@@ -137,19 +139,15 @@ export function updateUI(dt, cam) {
   }
   if (st < 0) {
     st = 0.4;
-    set($('sign'), pl.mode === 'tram' ? (pl.tram?.bus ? 'Bus' : 'Tram') : streetAt(px, pz));
+    set($('sign'), pl.mode === 'tram' ? (pl.tram?.bus ? tekst('ov.bus') : tekst('ov.tram')) : streetAt(px, pz));
     checkWijk(px, pz);
     const h = G.hour;
     set($('clock'), `${String(h | 0).padStart(2, '0')}:${String(((((h % 1) * 60) / 5) * 5) | 0).padStart(2, '0')}`);
     set(
       $('wx'),
-      {
-        helder: G.night > 0.5 ? 'helder' : 'zonnig',
-        wolken: 'wolken',
-        bewolkt: 'bewolkt',
-        regen: season.wit ? 'sneeuw' : 'regen',
-        mist: 'mist',
-      }[W.name] + (live.aan && live.weer ? ' ' + weerTekst() : '')
+      tekst.groep('weer')[
+        W.name === 'helder' && !(G.night > 0.5) ? 'zonnig' : W.name === 'regen' && season.wit ? 'sneeuw' : W.name
+      ] + (live.aan && live.weer ? ' ' + weerTekst() : '')
     );
     $('clock').classList.toggle('live', live.aan);
   }
@@ -203,7 +201,8 @@ export function updateUI(dt, cam) {
   // Context-afhankelijke knoppenlabels & zichtbaarheid voor tablet-besturing
   const veh =
     pl.mode === 'car' || pl.mode === 'bike' || pl.mode === 'tram' || pl.mode === 'plane' || pl.mode === 'boat';
-  const tg = $('t-gas'),
+  const K = tekst.groep('knop'), // onthouden tot de speler een andere taal kiest
+    tg = $('t-gas'),
     tb = $('t-brake'),
     thb = $('t-hb'),
     tnit = $('t-nit'),
@@ -214,19 +213,19 @@ export function updateUI(dt, cam) {
     set(
       thb,
       pl.mode === 'car'
-        ? 'Drift'
+        ? K.drift
         : pl.mode === 'boat'
-          ? 'Zeil'
+          ? K.zeil
           : pl.swim
-            ? 'Klim'
+            ? K.klim
             : pl.mode === 'plane'
-              ? 'Rook'
+              ? K.rook
               : pl.mode === 'tram'
-                ? 'Noodrem'
-                : 'Spring'
+                ? K.noodrem
+                : K.spring
     );
   if (tnit)
-    set(tnit, pl.mode === 'car' || pl.mode === 'plane' ? 'Nitro' : pl.swim || pl.mode === 'bike' ? 'Sneller' : 'Ren');
+    set(tnit, pl.mode === 'car' || pl.mode === 'plane' ? K.nitro : pl.swim || pl.mode === 'bike' ? K.sneller : K.ren);
   if (tfr) {
     const gm = G.gameMode;
     const eigen = gm === 'kart' || gm === 'brandweer' || gm === 'politie',
@@ -237,12 +236,12 @@ export function updateUI(dt, cam) {
         tfr,
         G.spelKnop?.() ||
           /* een spel noemt zelf wat de knop nu doet */ (gm === 'kart'
-            ? 'Item'
+            ? K.item
             : gm === 'brandweer'
-              ? 'Water'
+              ? K.water
               : gm === 'politie'
-                ? 'Halt'
-                : 'Vuur')
+                ? K.halt
+                : K.vuur)
       );
   }
   /* vastgereden of in het water: met een tik terug op de rijbaan (toets K) */
@@ -254,15 +253,15 @@ export function updateUI(dt, cam) {
       th,
       pl.mode === 'car'
         ? G.spelSirene?.() || pl.car?.bel === 9 || pl.car?.kit === 'balk'
-          ? 'Sirene'
-          : 'Claxon'
+          ? K.sirene
+          : K.claxon
         : document.body.classList.contains('reist')
-          ? 'Stop'
+          ? K.stop
           : pl.mode === 'bike' || pl.mode === 'tram'
-            ? 'Bel'
+            ? K.bel
             : pl.mode === 'walk'
-              ? 'Groet'
-              : 'Claxon'
+              ? K.groet
+              : K.claxon
     );
 }
 let UT = 0;
@@ -281,7 +280,14 @@ G.uitslag = (id, titel, u, opnieuw) => {
       localStorage.setItem(eigenSleutel('ng-diensten', 'diensten'), JSON.stringify(B));
     } catch {}
   }
-  e.innerHTML = `<h3></h3><p>${u.score > oud ? (oud ? `Nieuw record, dat was ${oud}` : 'Je eerste score op deze lijn') : `Je record is ${oud}`}</p><strong>${u.score}</strong><dl><dt>Op tijd</dt><dd>${u.optijd[0]} van ${u.optijd[1]}</dd><dt>Haltes bediend</dt><dd>${u.haltes[0]} van ${u.haltes[1]}</dd><dt>Soepel gereden</dt><dd>${u.zacht}%</dd><dt>Aan de snelheid gehouden</dt><dd>${u.snel}%</dd></dl><div></div>`;
+  const van = ([n, tot]) => tekst('dienst.van', { n, tot }),
+    regels = [
+      [tekst('dienst.optijd'), van(u.optijd)],
+      [tekst('dienst.haltes'), van(u.haltes)],
+      [tekst('dienst.zacht'), u.zacht + '%'],
+      [tekst('dienst.snel'), u.snel + '%'],
+    ];
+  e.innerHTML = `<h3></h3><p>${u.score > oud ? (oud ? tekst('dienst.nieuw', { oud }) : tekst('dienst.eerste')) : tekst('dienst.record', { oud })}</p><strong>${u.score}</strong><dl>${regels.map(([n, w]) => `<dt>${n}</dt><dd>${w}</dd>`).join('')}</dl><div></div>`;
   e.querySelector('h3').textContent = titel;
   const k = (t, f) => {
     const b = el('button');
@@ -294,8 +300,8 @@ G.uitslag = (id, titel, u, opnieuw) => {
     e.lastElementChild.append(b);
   };
   G.losMuis?.();
-  if (opnieuw) k('Nog een keer', opnieuw);
-  k('Doorrijden');
+  if (opnieuw) k(tekst('dienst.weer'), opnieuw);
+  k(tekst('dienst.door'));
   roep('uitslagOv', u, e);
   e.hidden = false;
   clearTimeout(UT);

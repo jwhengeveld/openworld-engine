@@ -8,6 +8,7 @@ import { droogPad } from './fietsers.js';
 import { people, cx, cz, cars } from './actors.js';
 import { gone } from './aanvoer.js';
 import { say } from './tekenen.js';
+import { t as tekst } from '../taal/index.js';
 
 /** voetgangers buiten blijven buiten (binnen lopen de bezoekers uit gasten.js), droog en niet in de lengte over het spoor */
 export const FEETB = (k, e) =>
@@ -215,7 +216,7 @@ G.uitstap = c => {
   if (loopVerder(h, -s, -k)) {
     h.paniek = 9;
     h.duik = 0;
-    say(h, pk(['Mijn auto!', 'Wegwezen!', 'Dit dekt de verzekering vast niet']), 2.6);
+    say(h, pk(tekst.lijst('leven.mijnauto')), 2.6);
   }
 };
 /** schoten en klappen: wie wegloopt gaat rennen, wie ernaartoe loopt duikt ineen */

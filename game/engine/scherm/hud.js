@@ -1,6 +1,9 @@
 // De onderdelen op het scherm tijdens het spelen. Twee stijlen: 'bord' (echte Nederlandse borden en meters) en 'race' (vette schuine letters).
 import { uitlegToets } from '../kern/toetsen.js';
 import { G, clamp } from '../kern/core.js';
+import { haak } from '../kern/haken.js';
+import { KMU } from '../kern/taal/taal.js';
+import { t as tekst } from '../taal/index.js';
 const $ = id => document.getElementById(id),
   el = (t, p = {}, ...c) => {
     const e = Object.assign(document.createElement(t), p);
@@ -69,7 +72,7 @@ function meter(top) {
     o += `<line x1="${(145 + (g ? 111 : 120) * c).toFixed(1)}" y1="${(145 + (g ? 111 : 120) * s).toFixed(1)}" x2="${(145 + 128 * c).toFixed(1)}" y2="${(145 + 128 * s).toFixed(1)}" stroke-width="${g ? 5 : 2.5}"/>`;
     if (i % 4 === 0) o += `<text x="${(145 + 90 * c).toFixed(0)}" y="${(152 + 90 * s).toFixed(0)}">${q}</text>`;
   }
-  return `<svg viewBox="0 0 290 270" aria-hidden="true"><circle cx="145" cy="145" r="134" fill="#0c1319" fill-opacity=".86"/><path d="${boog(138, 140, 400)}" class="rand"/><path d="${boog(138, 140, 400)}" class="nit" pathLength="100"/><g class="deel">${o}</g><g class="wijzer"><line x1="123" y1="145" x2="258" y2="145"/></g><circle cx="145" cy="145" r="13" fill="#e8edf0"/><text class="v" x="145" y="226">0</text><text class="e" x="145" y="246">km/u</text><text class="g" x="145" y="108"></text></svg>`;
+  return `<svg viewBox="0 0 290 270" aria-hidden="true"><circle cx="145" cy="145" r="134" fill="#0c1319" fill-opacity=".86"/><path d="${boog(138, 140, 400)}" class="rand"/><path d="${boog(138, 140, 400)}" class="nit" pathLength="100"/><g class="deel">${o}</g><g class="wijzer"><line x1="123" y1="145" x2="258" y2="145"/></g><circle cx="145" cy="145" r="13" fill="#e8edf0"/><text class="v" x="145" y="226">0</text><text class="e" x="145" y="246">${KMU()}</text><text class="g" x="145" y="108"></text></svg>`;
 }
 /** s: { v km/u, top, gear, rpm, nitro (0..1 of null), nitroAan } of null als er niets te rijden valt */
 export function tempo(s) {
@@ -77,7 +80,7 @@ export function tempo(s) {
   show(e, !!s);
   if (!s) return;
   if (!V) {
-    e.innerHTML = `<div class="m"></div><div class="r"><div class="toer">${'<i></i>'.repeat(18)}</div><p><em></em><b>0</b><span>km/u</span></p><div class="nb"><s></s></div></div>`;
+    e.innerHTML = `<div class="m"></div><div class="r"><div class="toer">${'<i></i>'.repeat(18)}</div><p><em></em><b>0</b><span>${KMU()}</span></p><div class="nb"><s></s></div></div>`;
     V = {
       m: e.firstChild,
       toer: [...e.querySelectorAll('.toer i')],
@@ -180,7 +183,7 @@ export function ovBalk(h) {
   const m = /^Nog (.+)$/.exec(h.d);
   set(d.children[0], m ? m[1] : h.d);
   d.children[0].classList.toggle('zin', !m);
-  set(d.children[1], `${m ? 'tot ' : ''}${h.stop}, ${h.n === 1 ? '1 reiziger' : h.n + ' reizigers'}`);
+  set(d.children[1], tekst(m ? 'ov.tot' : 'ov.bij', { stop: h.stop, reizigers: tekst('ov.reizigers', { n: h.n }) }));
   show(d.children[2], h.c < 0.85);
   d.children[2].firstChild.style.transform = `scaleX(${h.c.toFixed(2)})`;
   const t = $('ov-tijd'),
@@ -223,7 +226,7 @@ export function toonStand(i) {
   const k = e._k;
   set(k.groot, String(i.groot));
   set(k.eenheid, i.eenheid || '');
-  k.eenheid?.classList.toggle('vast', /^e /.test(i.eenheid || ''));
+  k.eenheid?.classList.toggle('vast', /^(e|er|\.|st|nd|rd|th) /.test(i.eenheid || ''));
   set(k.t, i.t);
   set(k.s, i.s);
   (i.rij || []).forEach((q, n) => set(k['r' + n], String(q[1])));
@@ -292,22 +295,22 @@ export function keuzes(aan) {
   e.querySelector('button')?.focus({ preventScroll: true });
 }
 // ---- vliegen: koers, hoogte
-const WIND = { 0: 'N', 45: 'NO', 90: 'O', 135: 'ZO', 180: 'Z', 225: 'ZW', 270: 'W', 315: 'NW' };
 /** toont of verbergt de vluchtmeters met kompas, hoogte en waarschuwingen */
 export function vlucht(p) {
   const e = $('vlucht');
   show(e, !!p);
   if (!p) return;
   if (!e.firstChild) {
+    const wind = tekst('vlucht.wind').split(' '); // N, NO, O … met de klok mee
     let o = '';
     for (let g = -180; g <= 540; g += 15) {
       const q = (g + 360) % 360,
         x = (g + 180) * 5;
       o += `<line x1="${x}" y1="0" x2="${x}" y2="${g % 45 ? 9 : 15}"/>`;
-      if (g % 45 === 0) o += `<text x="${x}" y="36" class="w">${WIND[q]}</text>`;
+      if (g % 45 === 0) o += `<text x="${x}" y="36" class="w">${wind[q / 45]}</text>`;
       else if (g % 30 === 0) o += `<text x="${x}" y="32">${q}</text>`;
     }
-    e.innerHTML = `<div class="koers"><svg width="3600" height="42">${o}</svg></div><i></i><div class="hoog"><b></b><span>meter hoog</span></div><div class="gas"><s></s><span>Gas</span></div><p class="let" hidden></p>`;
+    e.innerHTML = `<div class="koers"><svg width="3600" height="42">${o}</svg></div><i></i><div class="hoog"><b></b><span>${tekst('vlucht.hoog')}</span></div><div class="gas"><s></s><span>${tekst('vlucht.gas')}</span></div><p class="let" hidden></p>`;
     e._s = e.querySelector('svg');
     e._h = e.querySelector('b');
     e._g = e.querySelector('.gas');
@@ -324,7 +327,14 @@ export function vlucht(p) {
   const warn = !!p.optrekken || !!p.overtrek;
   show(e._l, warn);
   if (warn) {
-    set(e._l, p.optrekken ? 'Optrekken' : 'Te langzaam. Geef gas of duik');
+    set(e._l, tekst(p.optrekken ? 'vlucht.optrekken' : 'vlucht.traag'));
     e._l.style.color = p.optrekken ? '#ff3b30' : '';
   }
 }
+// een andere taal: de meters die hun tekst bewaren bouwen zich bij het volgende beeld opnieuw op
+haak('taal', () => {
+  V = null;
+  schaal = 0;
+  stand = '';
+  $('vlucht')?.replaceChildren();
+});

@@ -6,6 +6,8 @@ import { tegelOp } from '../engine/kern/core.js';
 import { opTegel } from '../engine/wereld/world.js';
 import { pakketAdres, pakketBytes } from '../engine/kern/bron/pakket.js';
 import { schrijf, leesObject } from '../engine/kern/bewaren.js';
+import { taal, vulTekst } from '../engine/kern/taal/taal.js';
+import { haak as bijHaak } from '../engine/kern/haken.js';
 
 // ---- de stad en de wereld
 export { STAD, STAD_ID };
@@ -43,6 +45,8 @@ export { on } from '../engine/kern/input.js';
 export { ui } from '../engine/kern/melding.js';
 export { sfx } from '../engine/geluid/audio.js';
 export { laadEigen, speel, lus } from '../engine/geluid/klank.js';
+// ---- de taal van de speler (docs/TAAL.md); de teksten zelf haal je met tekst()
+export { taal, getal, afstand, geld, snelheid, datum, opsomming } from '../engine/kern/taal/taal.js';
 // ---- een spel maken (docs/SPELLEN.md)
 export { toonUitslag, sluitUitslag } from './uitslag.js';
 export { klok, ver, telwoord, LAAG } from './deel.js';
@@ -78,19 +82,20 @@ export function voorPakket(id, meta) {
     haal: naam => leesObject(`${STAD_ID}-pakket-${id}-${naam}`),
     /** de volledige naam van een spel uit dit pakket, voor G.switchMode(spelId('vlaggen')) */
     spelId: kort => `${id}/${kort}`,
-    /** een tekst uit teksten/<taal>.json in de taal van de speler; {naam} wordt ingevuld uit `met`. Zonder vertaling komt de sleutel zelf terug */
-    tekst: (sleutel, met = {}) =>
-      String(woorden[sleutel] ?? sleutel).replace(/\{(\w+)\}/g, (heel, k) => (k in met ? met[k] : heel)),
+    /** een tekst uit teksten/<taal>.json in de taal van de speler; {naam} wordt ingevuld uit `met`, en { one, other } is een meervoud op `n`.
+        Zonder vertaling komt de sleutel zelf terug */
+    tekst: (sleutel, met = {}) => vulTekst(woorden[sleutel] ?? sleutel, met),
     /** voor het spel zelf: haalt de teksten binnen voordat de code van het pakket geladen wordt */
     async klaarzetten() {
       const T = meta?.teksten || (!meta && STAD.teksten) || {},
         talen = Object.keys(T);
       if (!talen.length) return;
-      const wil = (navigator.languages || ['nl']).flatMap(t => [t, t.split('-')[0]]),
-        taal = wil.find(t => T[t]) || talen[0];
-      woorden = { ...(taal === talen[0] ? null : await mijn.lees(T[talen[0]])), ...(await mijn.lees(T[taal])) };
+      const wil = [taal(), ...(navigator.languages || ['nl'])].flatMap(t => [t, t.split('-')[0]]),
+        mijnTaal = wil.find(t => T[t]) || talen[0];
+      woorden = { ...(mijnTaal === talen[0] ? null : await mijn.lees(T[talen[0]])), ...(await mijn.lees(T[mijnTaal])) };
     },
   };
+  bijHaak('taal', () => void mijn.klaarzetten()); // de speler wisselt tijdens het spelen
   return mijn;
 }
 export const vanStad = voorPakket(STAD_ID, null);

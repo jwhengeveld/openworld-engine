@@ -8,6 +8,7 @@ import { nearest, streetAt, FEET } from '../../engine/wereld/net.js';
 import { toonUitslag, sluitUitslag } from '../uitslag.js';
 import { klok, ver } from '../deel.js';
 import { beginBij } from '../start/start.js';
+import { t } from './taal/index.js'; // alle teksten staan in taal/nl.js, en.js, de.js en fr.js
 
 let zuil,
   spel = null; // spel: { aantal, gehaald, over, doel } zolang er een ronde loopt
@@ -30,28 +31,40 @@ function klaar(gewonnen) {
   zuil.visible = false;
   sfx[gewonnen ? 'win' : 'bad']();
   toonUitslag({
-    kop: gewonnen ? 'Alle vlaggen!' : 'De tijd is om',
-    baan: 'Vlaggen halen',
+    kop: t(gewonnen ? 'gewonnen' : 'tijdOm'),
+    baan: t('naam'),
     meta: { gewonnen },
     rijen: [
-      { naam: 'Vlaggen', tijd: `${gehaald} van ${aantal}`, ik: true },
-      { naam: 'Tijd over', tijd: klok(over) },
+      { naam: t('vlaggen'), tijd: t('van', { gehaald, aantal }), ik: true },
+      { naam: t('tijdOver'), tijd: klok(over) },
     ],
     knoppen: [
-      ['Nog een keer', () => G.switchMode('voorbeeld')],
-      ['Rondlopen', () => G.switchMode('vrij')],
+      [t('weer'), () => G.switchMode('voorbeeld')],
+      [t('rondlopen'), () => G.switchMode('vrij')],
     ],
   });
 }
 
 export default {
   id: 'voorbeeld',
-  naam: 'Vlaggen halen',
-  desc: 'Het voorbeeldspel: haal alle vlaggen voordat de tijd om is.',
+  // een getter: de taal is pas bekend als het spel begint, en de speler kan wisselen
+  get naam() {
+    return t('naam');
+  },
+  get desc() {
+    return t('desc');
+  },
   beeld: false, // geen tex/spel/voorbeeld-klein.webp: de tegel toont de tekening
   tekening: 'M7 21V4M7 5h10l-3 3.5 3 3.5H7',
   instellingen: [
-    { sleutel: 'aantal', naam: 'Aantal vlaggen', std: 3, opties: [3, 5, 8].map(n => ({ w: n, t: `${n}` })) },
+    {
+      sleutel: 'aantal',
+      get naam() {
+        return t('aantal');
+      },
+      std: 3,
+      opties: [3, 5, 8].map(n => ({ w: n, t: `${n}` })),
+    },
     beginBij('voet'), // de speler staat dan al in de gekozen straat als start() komt
   ],
   bouw(scene) {
@@ -86,13 +99,13 @@ export default {
     if (afstand() > 4) return;
     if (++spel.gehaald === spel.aantal) return klaar(true);
     sfx.ok();
-    ui.toast(`Nog ${spel.aantal - spel.gehaald} te gaan`, 'voorbeeld');
+    ui.toast(t('nog', { n: spel.aantal - spel.gehaald }), 'voorbeeld');
     nieuwDoel();
   },
   stand: () =>
     spel && {
       groot: spel.gehaald,
-      eenheid: `van ${spel.aantal} vlaggen`,
+      eenheid: t('vanVlaggen', { n: spel.aantal }),
       t: klok(spel.over),
       s: `${streetAt(spel.doel.x, spel.doel.z)} ${ver(afstand())}`,
     },

@@ -2,7 +2,7 @@
 import { roep } from '../kern/haken.js';
 import { STAD } from '../kern/stad.js';
 import * as T from 'three';
-import { ground, collide, G, rand, plekken, hash2, TG, tk, clamp } from '../kern/core.js';
+import { ground, collide, G, rand, elkOok, hash2, TG, tk, clamp } from '../kern/core.js';
 import { afTegel } from '../wereld/world.js';
 import { GB } from '../bouw/geo.js';
 import { outfit, say, bubbles, drawHuman } from './actors.js';
@@ -13,6 +13,8 @@ import { sfx } from '../geluid/audio.js';
 import { ui } from '../kern/melding.js';
 import { S, addMoney } from '../kern/voortgang.js';
 import { season } from '../beeld/sky.js';
+import { vulTekst } from '../kern/taal/taal.js';
+import { t as tekst } from '../taal/index.js';
 import { works } from '../wereld/detail.js';
 import { bouwMarkt, KRAAM, plekken as kraamPlek, kraamBeeld } from '../wereld/markt.js';
 import { drawSchepen } from './schepen.js';
@@ -47,36 +49,25 @@ export const PLACE = b => {
   return b.y;
 };
 // ================= mensen die ergens zitten of staan
-const LINE_BENCH = [
-    'Ik wacht hier al sinds de tram uit 1983',
-    'Lekker hè, dat uitzicht op die rotonde',
-    'Ik tel duiven. Ik ben bij veertig. Dezelfde duif, denk ik',
-    'Kom je hier vaker? Ik wel. Ik zit vast aan de verf',
-    'Zeg, heb jij mijn hond gezien? Nee? Ik heb ook geen hond',
-    'Vroeger was dit allemaal weiland. En toen beton. En nu bomen op beton',
-  ],
-  LINE_TER = [
-    'Twee koffie en één stroopwafel. Of andersom',
-    'Ober! Er zit een duif in mijn soep. O nee, dat is de soep',
-    'Het is hier net Parijs, maar dan met parkeergelegenheid',
-    'Ik neem altijd hetzelfde. Dat is ook een persoonlijkheid',
-    'Zullen we splitten? Jij betaalt, ik kijk',
-  ];
 const weg = k => {
   for (let i = seated.length - 1; i >= 0; i--) if (seated[i].k === k) seated.splice(i, 1);
 };
 function people() {
-  const B = plekken('bank');
-  for (let i = 0; i < B.length / 5; i++) {
-    const q = B.subarray(i * 5, i * 5 + 5);
-    if (hash2(i, 41) > 0.42 || rand(q[0], q[2]) < 0) continue;
+  elkOok('bank', (...q) => {
+    const i = q.pop();
+    if (hash2(i, 41) > 0.42 || rand(q[0], q[2]) < 0) return;
+    const L = [];
     for (const z of hash2(i, 5) < 0.35 ? [-0.45, 0.4] : [hash2(i, 6) - 0.5]) {
       const a = q[3],
         x = q[0] + Math.sin(a) * z - Math.cos(a) * 0.02,
         Z = q[2] + Math.cos(a) * z + Math.sin(a) * 0.02;
-      seated.push({ ...outfit(), x, y: q[1] - 0.4, z: Z, h: a, ph: i, pose: 3, L: LINE_BENCH });
+      L.push({ ...outfit(), x, y: q[1] - 0.4, z: Z, h: a, ph: i, pose: 3, L: 'bank' });
     }
-  }
+    seated.push(...L);
+    return () => {
+      for (const m of L) if (seated.includes(m)) seated.splice(seated.indexOf(m), 1);
+    };
+  });
   // terrasgasten komen en gaan met hun tegel
   G.opTerras = (k, L) => {
     for (const [x, y, z, h] of L)
@@ -92,19 +83,12 @@ function people() {
             pose: 3,
             ter: 1,
             k,
-            L: LINE_TER,
+            L: 'terras',
           });
   };
   afTegel.push(t => weg(t.k));
 }
 // ================= markt
-const LINE_WERK = [
-  'Wij kijken eerst of het gat goed ligt',
-  'Pauze. Al sinds dinsdag',
-  'Hij graaft, wij adviseren',
-  'Dit gat is over een week klaar. Dan maken we het dicht',
-  'De tekening ligt nog in het andere gat',
-];
 function crew() {
   G.opWerk = w => {
     for (let k = 0; k < 4; k++) {
@@ -120,7 +104,7 @@ function crew() {
         ph: k,
         pose: 2,
         k: w.k,
-        L: LINE_WERK,
+        L: 'werk',
       });
     }
   };
@@ -150,13 +134,8 @@ function market() {
       pose: 2,
       act: 'praat',
       st: s,
-      L: [
-        `${D.n}! Voor maar ${D.p} euro!`,
-        'Drie halen, vier betalen!',
-        'Kijken kost niks. Aankomen wel',
-        'Voor u, speciaal: de normale prijs',
-        'Mevrouw! Meneer! Allebei!',
-      ],
+      L: 'kraam',
+      met: { waar: D.n, prijs: D.p },
     });
     for (let k = 0; k < 3; k++)
       if (hash2(i, 9 + k) < 0.62)
@@ -170,14 +149,7 @@ function market() {
           act: pick(['luister', 'schouders', 'praat']),
           kit: pick(['tas', 'tas', 'rugzak', null]),
           kc: pick(CC),
-          L: [
-            'Is dit biologisch? Nee? Mooi, doe maar',
-            'Ik kijk alleen maar',
-            'Kan ik pinnen met een tikkie?',
-            'Vorige week was het goedkoper. En ik jonger',
-            'Doe mij maar hetzelfde als die mevrouw. Minus die mevrouw',
-            'Heeft u hier ook een zakje bij? En een zakje voor het zakje?',
-          ],
+          L: 'klant',
         });
     things.push({
       ...op(voor + 0.1, 0),
@@ -186,7 +158,7 @@ function market() {
       go() {
         if (S.euro < D.p) {
           sfx.bad();
-          ui.toast('Geen geld, geen wafel. Zo hard is de markt');
+          ui.toast(tekst('leven.blut'));
           return;
         }
         addMoney(-D.p);
@@ -288,7 +260,8 @@ export function updateLife(dt) {
         const h = pick(c);
         if (!h.said || G.time - h.said > 25) {
           h.said = G.time;
-          say(h, pick(h.L));
+          // een stad geeft haar eigen zinnen als lijst; die van de engine staan in de catalogus
+          say(h, vulTekst(pick(Array.isArray(h.L) ? h.L : tekst.lijst('leven.' + h.L)), h.met));
           talk = 4;
         }
       }

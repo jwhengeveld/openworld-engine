@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Rooktest: start het spel echt in een browser en probeert elk spel van een stad. Geen pakketten nodig, alleen Node 22+ en Chrome of Chromium
 // (we spreken zelf het Chrome DevTools Protocol). node tools/test/rook.mjs [stad] [--gl] [--tablet] [--alle] [--beeld map] [--json]
-// [--sec 3] [--q laag|middel|hoog] [--wacht 600] [--code woord] [--geboren d-m-jjjj]
+// [--sec 3] [--q laag|middel|hoog] [--wacht 600] [--code woord] [--geboren d-m-jjjj] [--taal nl|en|de|fr]
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -12,14 +12,14 @@ import { fileURLToPath } from 'node:url';
 const HIER = path.dirname(fileURLToPath(import.meta.url)),
   GAME = path.join(HIER, '../../game');
 const A = process.argv.slice(2),
-  MET = new Set(['stad', 'beeld', 'sec', 'q', 'wacht', 'code', 'geboren']),
+  MET = new Set(['stad', 'beeld', 'sec', 'q', 'wacht', 'code', 'geboren', 'taal']),
   O = {},
   los = [];
 for (let i = 0; i < A.length; i++) {
   const n = A[i].startsWith('--') ? A[i].slice(2) : null;
   if (n === null) los.push(A[i]);
   else if (MET.has(n)) O[n] = A[++i];
-  else if (['gl', 'tablet', 'alle', 'json', 'help'].includes(n)) O[n] = true;
+  else if (['gl', 'tablet', 'alle', 'json', 'controller', 'help'].includes(n)) O[n] = true;
   else stopMet(`Onbekende optie --${n}`);
 }
 function stopMet(t) {
@@ -28,7 +28,7 @@ function stopMet(t) {
 }
 if (O.help) {
   console.log(
-    'node tools/test/rook.mjs [stad] [--gl] [--tablet] [--alle] [--beeld <map>] [--json] [--sec 3] [--q middel] [--wacht 600] [--code <woord>] [--geboren d-m-jjjj]'
+    'node tools/test/rook.mjs [stad] [--gl] [--tablet] [--alle] [--beeld <map>] [--json] [--sec 3] [--q middel] [--wacht 600] [--code <woord>] [--taal nl|en|de|fr] [--geboren d-m-jjjj]'
   );
   process.exit(0);
 }
@@ -415,6 +415,20 @@ async function speel(id, soort) {
   }
 }
 
+/** --controller: een deel van padronde.js; elk scherm is een regel */
+async function padDeel(deel) {
+  const meldingen = await js(
+    `(async () => { const L = []; await window.padronde.${deel}((naam, u) => void L.push([naam, u])); return L; })()`,
+    wacht
+  );
+  for (const [naam, u] of meldingen) {
+    const r = rij(naam, { gestart: true, reden: u.fout ? '' : `${u.bereikt} van ${u.alle} bereikt` });
+    if (u.fout) r.fouten.add(u.fout);
+    for (const n of u.niet || []) r.fouten.add('niet te bereiken met het kruisje: ' + n);
+    rijen.push(r);
+    zeg(`${r.fouten.size ? 'FOUT' : 'goed'} ${naam} ${r.reden}`);
+  }
+}
 async function draai() {
   const basis = await startServer();
   stuur = await verbind(await startChrome(programma), hoor);
@@ -439,7 +453,10 @@ async function draai() {
     });
   }
   // ?offline: geen live gegevens, dan zegt de uitslag iets over het spel en niet over de verbinding
-  const url = `${basis}/index.html?stad=${encodeURIComponent(stad)}&offline&sz=zomer${O.q ? `&q=${O.q}` : ''}${O.gl ? '&gl' : ''}`;
+  const url = `${basis}/index.html?stad=${encodeURIComponent(stad)}&offline&sz=zomer${O.q ? `&q=${O.q}` : ''}${O.gl ? '&gl' : ''}&taal=${O.taal || 'nl'}`;
+  if (O.controller)
+    for (const f of ['nepcontroller.js', 'padronde.js'])
+      await stuur('Page.addScriptToEvaluateOnNewDocument', { source: fs.readFileSync(path.join(HIER, f), 'utf8') });
   zeg(`Stad ${stad}${O.gl ? ', WebGL' : ''}${O.tablet ? ', tablet' : ''}: laden...`);
   const t0 = Date.now();
   await stuur('Page.navigate', { url });
@@ -454,6 +471,7 @@ async function draai() {
   info.laden = Math.round((Date.now() - t0) / 100) / 10;
   info.gpu = await js(`[NG.G.gpu, NG.G.gpuName].filter(Boolean).join(' ')`);
   zeg(`Geladen in ${info.laden} s (${info.gpu}).`);
+  if (O.controller) await padDeel('begin');
   await js(`NG.G.set.dyn = false, NG.start(), 0`);
   if (!(await totdat(`!!NG.G.speelt()`, 60000))) {
     laden.fouten.add('het spel begint niet na NG.start()');
@@ -465,6 +483,7 @@ async function draai() {
   laden.gestart = true;
   rijen.push(laden);
 
+  if (O.controller) return padDeel('spel');
   const menu = await js(`NG.modes.map(m => m.id)`),
     alle = fs
       .readdirSync(path.join(GAME, 'spellen'), { withFileTypes: true })

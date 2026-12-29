@@ -1,4 +1,5 @@
 // Straatraces: 4 routes op het echte wegennet, 3 AI-racers, 3D checkpoint-poorten en records.
+import { knopOf } from '../../engine/kern/invoer/acties.js';
 import { toonUitslag, sluitUitslag } from '../uitslag.js';
 import { STAD } from '../../engine/kern/stad.js';
 import * as T from 'three';
@@ -16,13 +17,14 @@ import { ui } from '../../engine/kern/melding.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { sparks } from '../../engine/effect/fx.js';
 import { heatUp } from '../actie/politie.js';
-import { uitlegToets } from '../../engine/kern/toetsen.js';
 import { stapRakelings } from './rakelings.js';
 import { maakLijn, vasteLijn, volgPunt, denk, hoogteLijn } from './racelijn.js';
 import { LIJNEN } from './lijnen.js';
 import { saveRaceGhost, loadRaceGhost } from '../../engine/samen/records.js';
 import { input } from '../../engine/kern/input.js';
 import { bouwUitdaging, startDuel, stapDuel, stopDuel, eindDuel, naUitslag } from './uitdaging.js';
+import { rang, getal } from '../../engine/kern/taal/taal.js';
+import { t } from './taal/index.js';
 
 export const streetRaces = [];
 let scene = null,
@@ -602,7 +604,9 @@ function updateGates() {
     gateCur.rotation.y = cur.h;
     const eind = active.cp === C.length - 1;
     zetBord(
-      !eind ? `Punt ${active.cp + 1} van ${C.length}` : active.lap + 1 < active.r.rondes ? 'Laatste ronde' : 'Finish',
+      !eind
+        ? t('puntVan', { nr: active.cp + 1, tot: C.length })
+        : t(active.lap + 1 < active.r.rondes ? 'laatste' : 'finish'),
       eind
     );
   }
@@ -646,7 +650,7 @@ function slipstroom(a, dt) {
   pl.nitro = Math.min(1, (pl.nitro || 0) + 0.14 * a.zuig * dt);
   if (a.zuig > 0.6 && !a.zuigTip) {
     a.zuigTip = 1;
-    ui.toast('Slipstroom: vlak achter een ander rijd je harder', 'race');
+    ui.toast(t('slipstroom'), 'race');
   }
 }
 function updateRival(c, dt, a) {
@@ -749,15 +753,11 @@ function stapKoers(a, dt, cur) {
   const voorbij = cur && afstand < 45 && (q * l.len) / l.n > cur.ls + 45;
   a.wegT = voorbij || afstand > 40 ? a.wegT + dt : 0;
   if (!a.wegT || !a.gemeld) a.gemeld = 0;
-  if (a.fout > 1.2)
-    ui.toast(
-      `Verkeerde kant op. Keer om, of ${opAanraak() ? 'kies bij Keuzes: Terug op de baan' : `zet je terug met ${uitlegToets('K')}`}`,
-      'baan'
-    );
+  if (a.fout > 1.2) ui.toast(opAanraak() ? t('verkeerd.aanraak') : t('verkeerd.toets', { toets: knopOf('K') }), 'baan');
   else if (a.wegT > 2 && (voorbij ? 2 : 1) > a.gemeld) {
     a.gemeld = voorbij ? 2 : 1;
     /* één keer per uitstapje, niet elk beeld */ ui.toast(
-      `${voorbij ? 'Controlepunt gemist' : 'Je bent van de baan'}. ${opAanraak() ? 'Kies bij Keuzes: Terug op de baan' : `${uitlegToets('K')} zet je terug`}`,
+      `${t(voorbij ? 'gemist' : 'eraf')} ${opAanraak() ? t('zetTerug.aanraak') : t('zetTerug.toets', { toets: knopOf('K') })}`,
       'baan'
     );
   }
@@ -768,11 +768,11 @@ function stapVast(a, dt) {
   a.stil =
     pl.mode === 'car' && Math.hypot(pl.vx, pl.vz) < 2 && (Math.abs(input.y) > 0.2 || pl.muur > 0.5) ? a.stil + dt : 0;
   if (a.stil < 3 && a.wegT < 7) return;
-  if (G.rechtzetten?.()) ui.toast('Je staat weer op de baan', 'baan');
+  if (G.rechtzetten?.()) ui.toast(t('weerOp'), 'baan');
   a.stil = a.wegT = 0;
 }
 /** een verschil in seconden, op zijn Nederlands */
-export const sec = v => `${Math.abs(v).toFixed(1).replace('.', ',')} s`;
+export const sec = v => `${getal(Math.abs(v), 1)} s`;
 
 /** duw twee auto's uit elkaar als ze elkaar raken: langwerpig, dus er vlak naast rijden mag */
 function raak(c, x, z) {
@@ -852,7 +852,11 @@ export function updateRaces(dt) {
         G.big?.(String(n), a.r.naam, 'win');
         sfx.countdown?.(false);
       } else {
-        G.big?.('Start!', opAanraak() ? 'Tik op Nitro voor extra vaart' : 'Shift geeft nitro', 'win');
+        G.big?.(
+          t('start'),
+          opAanraak() ? t('startNitro.aanraak') : t('startNitro.toets', { toets: knopOf('Shift') }),
+          'win'
+        );
         sfx.countdown?.(true);
       }
     }
@@ -946,7 +950,7 @@ export function updateRaces(dt) {
   a.copT -= dt;
   if (a.copT <= 0 && Math.abs(pl.v) > 26) {
     a.copT = 9;
-    heatUp(0.45, 'Illegale straatrace gesignaleerd!');
+    heatUp(0.45, t('illegaal'));
   }
 
   // checkpoint gehaald?
@@ -981,7 +985,10 @@ export function updateRaces(dt) {
         const vorige = a.t - a.ronden.reduce((s, q) => s + q, 0);
         a.ronden.push(vorige);
         ui.toast(
-          `${a.lap + 1 < a.r.rondes ? `Ronde ${a.lap + 1}` : 'Laatste ronde'}. Vorige ronde in ${fmt(vorige)}`,
+          t('vorige', {
+            ronde: a.lap + 1 < a.r.rondes ? t('ronde', { nr: a.lap + 1 }) : t('laatste'),
+            tijd: fmt(vorige),
+          }),
           'ronde'
         );
       } else {
@@ -1015,12 +1022,12 @@ export function updateRaces(dt) {
         // wie nog rijdt, krijgt de tijd die hij met zijn eigen tempo zou halen
         const rijen = a.rivals
           .map(c => ({
-            naam: NAAM[c.type] || 'Tegenstander',
+            naam: NAAM[c.type] || t('tegenstander'),
             kleur: c.col,
             t: c.klaar ?? a.t + Math.max(0.1, (a.r.len - meters(a, c)) / 24),
           }))
           .sort((p, q) => p.t - q.t);
-        rijen.splice(pos - 1, 0, { naam: 'Jij', kleur: pl.car?.col || [1, 1, 1], t: a.t, ik: 1 });
+        rijen.splice(pos - 1, 0, { naam: t('jij'), kleur: pl.car?.col || [1, 1, 1], t: a.t, ik: 1 });
         for (const q of rijen) q.tijd = fmt(q.t);
         const nr = streetRaces.indexOf(a.r),
           volgende = streetRaces[(nr + 1) % streetRaces.length];
@@ -1030,17 +1037,25 @@ export function updateRaces(dt) {
             toonUitslag({
               baan: a.r.naam,
               rijen,
-              tekst: `€ ${prijs} verdiend${a.rakel ? `, waarvan € ${extra} voor ${a.rakel} keer rakelings langs` : ''}. ${rec ? `Dit is je beste tijd${oudste ? `, ${sec(oudste - a.t)} sneller dan eerst` : ''}. Je schim rijdt de volgende keer mee.` : `Je beste tijd is ${fmt(S.sr[a.r.id])}, je kwam ${sec(a.t - S.sr[a.r.id])} tekort.`}`,
+              tekst: [
+                a.rakel ? t('verdiendRakel', { e: prijs, extra, n: a.rakel }) : t('verdiend', { e: prijs }),
+                !rec
+                  ? t('tekort', { tijd: fmt(S.sr[a.r.id]), sec: sec(a.t - S.sr[a.r.id]) })
+                  : oudste
+                    ? t('besteSneller', { sec: sec(oudste - a.t) })
+                    : t('beste'),
+              ].join(' '),
               knoppen: [
-                ['Nog een keer', () => startStreetRace(a.r.id)],
-                [`Door naar ${volgende.naam}`, () => startStreetRace(volgende.id)],
-                ['Vrij rondrijden'],
+                [t('weer'), () => startStreetRace(a.r.id)],
+                [t('doorNaar', { baan: volgende.naam }), () => startStreetRace(volgende.id)],
+                [t('vrij')],
               ],
             });
             naUitslag(duel, rit);
           }
         }, 900);
-        if (G.gameMode !== 'race') G.big?.(`${pos}e plaats`, `${fmt(a.t)}, € ${prijs} erbij`, 'win');
+        if (G.gameMode !== 'race')
+          G.big?.(t('plaats', { nr: pos, rang: rang(pos) }), t('erbij', { tijd: fmt(a.t), e: prijs }), 'win');
         return;
       }
     }
@@ -1061,15 +1076,17 @@ export function raceHud() {
   const pos = active.pos;
   return {
     plek: pos,
-    t: `${active.r.naam}, ${pos}e van 4`,
+    t: `${active.r.naam}, ${pos}${t('plekVan4', { rang: rang(pos) })}`,
     verschil:
       active.delta === null || active.t - active.deltaT > 4
         ? ''
-        : `${sec(active.delta)} ${active.delta <= 0 ? 'sneller' : 'langzamer'} dan je beste`,
+        : t(active.delta <= 0 ? 'sneller' : 'langzamer', { sec: sec(active.delta) }),
     d:
       active.cd > 0
-        ? 'Klaar voor de start'
-        : `${active.r.rondes > 1 ? `Ronde ${active.lap + 1} van ${active.r.rondes}, punt` : 'Punt'} ${active.cp + 1} van ${C.length}`,
+        ? t('klaar')
+        : active.r.rondes > 1
+          ? t('rondePunt', { r: active.lap + 1, rondes: active.r.rondes, nr: active.cp + 1, tot: C.length })
+          : t('puntVan', { nr: active.cp + 1, tot: C.length }),
     time: active.t,
     m: cur ? Math.hypot(cur.x - pl.x, cur.z - pl.z) : 0,
     up: true,

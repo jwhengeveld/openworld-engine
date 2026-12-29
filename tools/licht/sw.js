@@ -1,7 +1,8 @@
 // Bewaart de starter (pagina, code, lijsten) in de browser, zodat het spel ook zonder verbinding begint. De zware bestanden bewaart het spel zelf.
-// tools/licht.mjs vult VERSIE en LIJST (pad -> controlegetal) in.
+// tools/licht.mjs vult VERSIE en LIJST (pad -> controlegetal) in. TALEN zijn de catalogi van de andere talen: alleen wie zo'n taal speelt bewaart die.
 const VERSIE = '__VERSIE__',
-  LIJST = __LIJST__;
+  LIJST = __LIJST__,
+  TALEN = __TALEN__;
 const KAST = 'starter-' + VERSIE,
   BASIS = new URL('./', self.location.href).href,
   sleutel = p => new Request(BASIS + p);
@@ -29,8 +30,12 @@ async function vul() {
     rij = Object.entries(LIJST),
     vorig = {};
   for (const k of oud) {
-    const r = await (await caches.open(k)).match(sleutel('~lijst'));
+    const kast = await caches.open(k),
+      r = await kast.match(sleutel('~lijst'));
     if (r) for (const [p, h] of Object.entries(await r.json())) vorig[p] = [k, h];
+    // een taal die de speler al had gaat mee naar de nieuwe versie
+    for (const [p, h] of Object.entries(TALEN))
+      if ((await kast.match(sleutel(p))) && !rij.some(q => q[0] === p)) rij.push([p, h]);
   }
   const werk = async () => {
     for (let x; (x = rij.shift());) {
@@ -52,7 +57,7 @@ async function vul() {
     }
   };
   await Promise.all(Array.from({ length: 6 }, werk));
-  await nieuw.put(sleutel('~lijst'), new Response(JSON.stringify(LIJST)));
+  await nieuw.put(sleutel('~lijst'), new Response(JSON.stringify({ ...LIJST, ...TALEN })));
 }
 
 self.addEventListener('fetch', e => {
@@ -65,6 +70,7 @@ self.addEventListener('fetch', e => {
   }
   u.search = u.hash = '';
   const p = decodeURIComponent(u.href.slice(BASIS.length));
+  if (Object.hasOwn(TALEN, p)) return e.respondWith(taal(p, e.request));
   if (!Object.hasOwn(LIJST, p)) return;
   // 'no-store' betekent: kijk of er iets nieuws is. Dan eerst het net
   e.respondWith(
@@ -72,6 +78,16 @@ self.addEventListener('fetch', e => {
   );
 });
 const uitKast = async (p, vraag) => (await (await caches.open(KAST)).match(sleutel(p))) || fetch(vraag);
+
+/** een catalogus: uit de kast, en anders van het net en meteen bewaren (als hij bij deze versie hoort) */
+async function taal(p, vraag) {
+  const kast = await caches.open(KAST),
+    er = await kast.match(sleutel(p));
+  if (er) return er;
+  const r = await fetch(vraag);
+  if (r.ok && !r.redirected && (await getal(r.clone())).startsWith(TALEN[p])) await kast.put(sleutel(p), r.clone());
+  return r;
+}
 
 /** staat er een nieuwe versie klaar en is dit het enige venster, neem die dan nu: pagina en code horen bij dezelfde versie */
 async function pagina(vraag) {

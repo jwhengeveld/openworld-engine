@@ -10,6 +10,7 @@ import { raster, stand, wek, zwerf, rechtop, zetNeer } from './lijst.js';
 import { staatRecht, steun, straal } from './natuurkunde.js';
 import { begin, schop, tuimel } from './raken.js';
 import { klink } from './klank.js';
+import { t } from '../../taal/index.js';
 
 const KORT = 0.22,
   VOL = 1.1;
@@ -36,11 +37,7 @@ export function volgVinger() {
     );
 }
 /** is de doe-toets nog ingedrukt (toetsenbord, vinger of controller)? */
-const vast = () => {
-  if (ingedrukt('KeyE') || vinger) return true;
-  for (const g of navigator.getGamepads?.() || []) if (g?.connected && g.buttons[3]?.pressed) return true;
-  return false;
-};
+const vast = () => ingedrukt('KeyE') || !!vinger;
 const kracht = () => clamp((hand.laad - KORT) / (VOL - KORT), 0, 1);
 /** mag je hier iets in je handen nemen? */
 const vrij = pl => stand.aan && pl.mode === 'walk' && !pl.swim && !pl.lift && !inside.on && !G.combatAan?.();
@@ -53,14 +50,7 @@ export function handDing(pl) {
   return {
     t: 'ding',
     o: { go: drukE },
-    txt:
-      k >= 0
-        ? k < 0.4
-          ? 'Loslaten: zacht gooien'
-          : k < 0.85
-            ? 'Loslaten: gooien'
-            : 'Loslaten: zo ver mogelijk'
-        : `${n} neerzetten, vasthouden om te gooien`,
+    txt: k >= 0 ? t(k < 0.4 ? 'hand.zacht' : k < 0.85 ? 'hand.gooi' : 'hand.ver') : t('hand.neer', { ding: n }),
   };
 }
 /** het voorwerp vlak voor de speler dat hij kan pakken of rechtop zetten */
@@ -81,8 +71,8 @@ export function pakDing(pl) {
   });
   if (!b) return null;
   return b.s.dragen
-    ? { t: 'ding', o: { go: () => pak(b, pl) }, txt: `${b.s.naam} oppakken` }
-    : { t: 'ding', o: { go: () => zetRecht(b) }, txt: `${b.s.naam} rechtop zetten` };
+    ? { t: 'ding', o: { go: () => pak(b, pl) }, txt: t('hand.pak', { ding: b.s.naam }) }
+    : { t: 'ding', o: { go: () => zetRecht(b) }, txt: t('hand.recht', { ding: b.s.naam }) };
 }
 function pak(o, pl) {
   hand.o = o;

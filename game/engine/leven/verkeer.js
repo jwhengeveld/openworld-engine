@@ -11,6 +11,7 @@ import { cars, cx, cz, fx, fz, moving, riders } from './actors.js';
 import { nearPeds } from './voetgangers.js';
 import { gone } from './aanvoer.js';
 import { say } from './tekenen.js';
+import { t as tekst } from '../taal/index.js';
 
 // ---------- spelen met route-volgers
 // te voet bij het spoor: een pad dat in de lengte over de rails loopt doet niet mee, en op de rails blijft niemand stilstaan
@@ -119,7 +120,7 @@ export const BUSC = [
           : r < 0.113
             ? { type: 'brand', nood: 1, col: [0.45, 0.008, 0.008] }
             : r < 0.125
-              ? { type: 'sprinter', nood: 1, bel: 8, col: [0.86, 0.58, 0.01], kit: 'balk' }
+              ? { type: 'ambu', nood: 1 }
               : r < 0.14 && G.politieEnabled !== false
                 ? { type: 'gran', nood: Math.random() < 0.4 ? 1 : 0, bel: 9, col: [0.9, 0.91, 0.92], kit: 'balk' }
                 : {};
@@ -379,17 +380,7 @@ export function drive(c, dt, i, pl) {
     }
     if (c.pl && c.wait > 2.5) {
       G.honk?.(c);
-      if (Math.random() < 0.5)
-        say(
-          c,
-          pk([
-            'Rijd eens door, joh!',
-            'Hallo, het is groen in mijn hoofd!',
-            'Mooie parkeerplek, midden op de weg!',
-            'Mijn oma fietst harder!',
-          ]),
-          2.8
-        );
+      if (Math.random() < 0.5) say(c, pk(tekst.lijst('leven.toeter')), 2.8);
       c.wait = -4;
     }
   } else c.pl = false;

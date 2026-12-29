@@ -5,6 +5,7 @@ import { TYPES } from '../../engine/bouw/geo.js';
 import { pl } from '../../engine/speler/player.js';
 import { ui } from '../../engine/kern/melding.js';
 import { sfx } from '../../engine/geluid/audio.js';
+import { t } from './taal/index.js';
 const gehad = new WeakMap();
 let reeks = 0,
   over = 0;
@@ -46,7 +47,7 @@ export function stapRakelings(dt) {
     pl.nitro = Math.min(1, (pl.nitro || 0) + 0.05 * Math.min(5, reeks));
     sfx.swoosh?.();
     G.rumble?.(0.2, 0.5, 90);
-    ui.toast(reeks > 1 ? `Net langs, ${reeks} op rij` : 'Net langs, nitro erbij', 'rakel' + reeks);
+    ui.toast(reeks > 1 ? t('rakelRij', { nr: reeks }) : t('rakel'), 'rakel' + reeks);
   });
   return erbij;
 }

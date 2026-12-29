@@ -6,6 +6,7 @@ import { sfx } from '../geluid/audio.js';
 import { ui } from '../kern/melding.js';
 import { pool, anim, dierGeo } from './bouwpakket.js';
 import { waterPts, pick, PI, PLACE } from './life.js';
+import { t as tekst } from '../taal/index.js';
 
 // ================= dieren
 export const birds = [],
@@ -216,7 +217,7 @@ export function updBirds(dt, cx, cz) {
       if (!g.mad) {
         g.mad = 1;
         sfx.gak?.();
-        say(g, pick(['GAK! GAK!', 'GAK (dit gras is van mij)', 'Gak. Gak gak GAK!']));
+        say(g, pick(tekst.lijst('leven.gans')));
         G.ev?.('gans');
       }
       v = 4.4;
@@ -228,7 +229,7 @@ export function updBirds(dt, cx, cz) {
         pl.vy = 2.6;
         pl.air = 0.2;
         sfx.gak?.();
-        ui.toast(pick(['Gebeten door een gans. Vertel dit aan niemand', 'De gans wint. De gans wint altijd']));
+        ui.toast(pick(tekst.lijst('leven.gebeten')));
         g.x -= (dx / d) * 1.6;
         g.z -= (dz / d) * 1.6;
       }

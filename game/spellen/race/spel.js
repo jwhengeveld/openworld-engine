@@ -1,4 +1,5 @@
 // Straatrace: vier circuits door de stad tegen drie tegenstanders (race.js, racelijn.js, rakelings.js). Je beste rit rijdt als schim mee.
+import { knopOf } from '../../engine/kern/invoer/acties.js';
 import { G, ground } from '../../engine/kern/core.js';
 import { pl, applyHandlingPreset, enterCar } from '../../engine/speler/player.js';
 import { cars, makeCar } from '../../engine/leven/actors.js';
@@ -15,6 +16,8 @@ import { S as beurs } from '../../engine/kern/voortgang.js';
 import { setPolitieEnabled } from '../actie/politie.js';
 import { politie } from '../start/start.js';
 import { leesAdres, opStartscherm, daagUitMetBeste } from './uitdaging.js';
+import { taal, rang } from '../../engine/kern/taal/taal.js';
+import { t as tekst } from './taal/index.js';
 const AUTOS = [
   ['mustang', 'Mustang', '#e40'],
   ['tt', 'Audi TT', '#f5ab08'],
@@ -24,30 +27,44 @@ const AUTOS = [
 ];
 
 export default {
-  reizen: 'In een race ga je er zelf heen.', // op de kaart niet meteen ergens heen
+  reizen: () => tekst('reizen'), // op de kaart niet meteen ergens heen
   regels: { autoVast: true, nitroTempo: 0.12, hud: 'race', deuren: false, spul: false },
   tekening: 'M6 21V3M6 4h13l-3 4 3 4H6',
   id: 'race',
   heeft: 'races',
-  naam: 'Straatrace',
-  desc: `Race bij avondzon over ${telwoord(STAD.races?.length)} ${STAD.races?.length === 1 ? 'circuit' : 'circuits'} tegen drie tegenstanders. Je beste rit rijdt als schim met je mee.`,
+  get naam() {
+    return tekst('naam');
+  },
+  get desc() {
+    const n = STAD.races?.length;
+    return tekst('desc', { n, aantal: taal() === 'nl' ? telwoord(n) : n });
+  },
   instellingen: [
     {
       sleutel: 'baan',
-      naam: 'Baan',
+      get naam() {
+        return tekst('baan');
+      },
       opties: () => streetRaces.map(r => ({ w: r.id, t: r.naam, kaart: { lijn: r.P } })),
     },
-    { sleutel: 'auto', naam: 'Auto', std: 'mustang', opties: AUTOS.map(([w, t, kleur]) => ({ w, t, kleur })) },
+    {
+      sleutel: 'auto',
+      get naam() {
+        return tekst('auto');
+      },
+      std: 'mustang',
+      opties: AUTOS.map(([w, t, kleur]) => ({ w, t, kleur })),
+    },
     politie(() => (G.set.politie === false ? 'uit' : 'aan')),
   ],
   bouw() {
     leesAdres(AUTOS.map(a => a[0]));
   },
-  extra: () => (Object.keys(beurs.sr || {}).length ? [['Daag iemand uit', daagUitMetBeste]] : []),
+  extra: () => (Object.keys(beurs.sr || {}).length ? [[tekst('daag'), daagUitMetBeste]] : []),
   record: w => {
     opStartscherm(w);
     const t = beurs.sr?.[w.baan];
-    return t ? `Je beste rit hier: ${klok(t, true)}` : 'Hier heb je nog geen tijd staan';
+    return t ? tekst('besteHier', { tijd: klok(t, true) }) : tekst('geenTijd');
   },
   start(w = {}) {
     zetLive(false);
@@ -74,38 +91,42 @@ export default {
     startStreetRace(w.baan);
     ui.toast(
       opAanraak()
-        ? 'Nitro en Drift zitten rechtsonder. Een andere baan of auto vind je bij Keuzes'
-        : 'Shift geeft nitro, met spatie drift je. Een andere baan of auto kies je met I',
+        ? tekst('begin.aanraak')
+        : tekst('begin.toetsen', { nitro: knopOf('Shift'), drift: knopOf('Spatie'), keuzes: knopOf('I') }),
       'mode'
     );
   },
   stop: () => stopStreetRace(),
   stand() {
     const a = activeRace();
-    if (!a) return { t: 'Kies een baan', toets: ['I', 'Banen en auto’s'] };
+    if (!a) return { t: tekst('kies'), toets: ['I', tekst('banenEnAutos')] };
     const h = raceHud();
     return {
       groot: h.plek,
-      eenheid: 'e van 4',
+      eenheid: tekst('plekVan4', { rang: rang(h.plek) }),
       t: h.verschil,
       rechts: {
         groot: klok(a.t, true),
         s:
           a.cd > 0
-            ? 'Klaar voor de start'
+            ? tekst('klaar')
             : a.r.rondes > 1
-              ? `Ronde ${a.lap + 1} van ${a.r.rondes}`
-              : `Punt ${a.cp + 1} van ${a.r.C.length}, ${h.m > 100 ? Math.round(h.m / 50) * 50 : Math.round(h.m / 10) * 10} m`,
+              ? tekst('rondeVan', { nr: a.lap + 1, tot: a.r.rondes })
+              : tekst('puntVanMeter', {
+                  nr: a.cp + 1,
+                  tot: a.r.C.length,
+                  m: h.m > 100 ? Math.round(h.m / 50) * 50 : Math.round(h.m / 10) * 10,
+                }),
       },
     };
   },
   keuzes: () => [
     {
-      kop: 'Baan',
+      kop: tekst('baan'),
       opties: streetRaces.map(r => ({ t: r.naam, aan: activeRace()?.r.id === r.id, f: () => startStreetRace(r.id) })),
     },
     {
-      kop: 'Auto',
+      kop: tekst('auto'),
       opties: [
         ['mustang', 'Mustang'],
         ['tt', 'Audi TT'],
@@ -115,10 +136,10 @@ export default {
       ].map(([id, t]) => ({ t, f: () => switchRaceCar(id) })),
     },
     {
-      kop: 'Onderweg',
+      kop: tekst('onderweg'),
       opties: [
         {
-          t: 'Terug op de baan',
+          t: tekst('terug'),
           f: () => {
             if (activeRace()) autoHerstel();
           },
@@ -145,10 +166,10 @@ export default {
   hulp: m =>
     m === 'car'
       ? [
-          ['Nitro', 'Shift'],
-          ['Driften', 'Spatie'],
-          ['Terug op de baan', 'K'],
-          ['Andere baan', 'I'],
+          [tekst('nitro'), 'Shift'],
+          [tekst('driften'), 'Spatie'],
+          [tekst('terug'), 'K'],
+          [tekst('andereBaan'), 'I'],
         ]
       : null,
 };

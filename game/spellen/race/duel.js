@@ -8,12 +8,14 @@ import { haak } from '../../engine/kern/haken.js';
 import { ui } from '../../engine/kern/melding.js';
 import { klok, spelLink, deelLink } from '../deel.js';
 import { verpak, pakUit, schoonNaam } from './uitdaagcode.js';
+import { getal } from '../../engine/kern/taal/taal.js';
+import { t } from './taal/index.js';
 
-export const NIET = 'Deze uitdaging is niet te lezen';
+export const NIET = () => t('duel.niet');
 
-export const el = (n, t, c) => {
+export const el = (n, tekst, c) => {
   const q = document.createElement(n);
-  if (t !== undefined) q.textContent = t;
+  if (tekst !== undefined) q.textContent = tekst;
   if (c) q.className = c;
   if (n === 'button') q.type = 'button';
   return q;
@@ -25,8 +27,8 @@ export const el = (n, t, c) => {
   document.head.append(l);
 }
 /** 83,4 → "1:23,4" */
-export const tijdTekst = t => klok(t + 0.001, true);
-export const sec = v => `${Math.abs(v).toFixed(1).replace('.', ',')} s`;
+export const tijdTekst = s => klok(s + 0.001, true);
+export const sec = v => `${getal(Math.abs(v), 1)} s`;
 /** een stad die in de browser is gemaakt of van elders komt heeft een ander niet */
 const eigenMaak = () => !!(STAD.live || STAD._viaUrl || STAD._uitPakket || /^live-/.test(STAD_ID));
 
@@ -43,9 +45,9 @@ export function leesLink() {
 /** de banen van de stad en het laden van het spel afwachten */
 export const geladen = () =>
   new Promise(klaar => {
-    const t = setInterval(() => {
+    const wacht = setInterval(() => {
       if (window.ready && G.kiesSpel && !document.getElementById('play')?.disabled) {
-        clearInterval(t);
+        clearInterval(wacht);
         setTimeout(klaar, 50);
       }
     }, 100);
@@ -60,8 +62,8 @@ export function opScherm(melding, u, keuzes) {
     if (!keus.querySelector('#uitdaag-melding')) {
       const p = el('p', melding);
       p.id = 'uitdaag-melding';
-      if (u && !u.rit) p.append(el('small', 'Alleen zijn tijden kwamen mee: je rijdt tegen de klok.'));
-      if (u?.onmogelijk) p.append(el('small', 'Die tijd is sneller dan kan, dus verslaan telt niet mee.'));
+      if (u && !u.rit) p.append(el('small', t('duel.alleenTijden')));
+      if (u?.onmogelijk) p.append(el('small', t('duel.teSnel')));
       keus.prepend(p);
     }
     const voor = keuzes?.() || [];
@@ -122,9 +124,9 @@ export function maakStand(ouder, klas) {
     toon(v, naam, anders) {
       const [b, s] = p.children;
       const tekst =
-        v === null ? anders : Math.abs(v) < 0.05 ? `gelijk met ${naam}` : (v < 0 ? 'voor op ' : 'achter op ') + naam;
-      const getal = v === null || Math.abs(v) < 0.05 ? '' : sec(v) + ' ';
-      if (b.textContent !== getal) b.textContent = getal;
+        v === null ? anders : t(Math.abs(v) < 0.05 ? 'duel.gelijk' : v < 0 ? 'duel.voor' : 'duel.achter', { naam });
+      const verschil = v === null || Math.abs(v) < 0.05 ? '' : sec(v) + ' ';
+      if (b.textContent !== verschil) b.textContent = verschil;
       if (s.textContent !== tekst) s.textContent = tekst;
       p.classList.toggle('voor', v !== null && v < -0.05);
       p.classList.toggle('achter', v !== null && v > 0.05);
@@ -145,17 +147,15 @@ export function uitkomstRegel({ u, verschil: v }) {
   const p = el(
     'p',
     Math.abs(v) < 0.05
-      ? `Gelijk met ${u.naam}: allebei ${tijdTekst(u.tijd)}.`
-      : v < 0
-        ? `Gewonnen van ${u.naam}: ${sec(v)} sneller.`
-        : `${u.naam} wint: je kwam ${sec(v)} tekort.`
+      ? t('duel.uitGelijk', { naam: u.naam, tijd: tijdTekst(u.tijd) })
+      : t(v < 0 ? 'duel.uitGewonnen' : 'duel.uitVerloren', { naam: u.naam, sec: sec(v) })
   );
   p.id = 'duel-uit';
-  if (u.onmogelijk) p.append(el('small', ' Die tijd is sneller dan kan, dus dit telt niet mee.'));
+  if (u.onmogelijk) p.append(el('small', ' ' + t('duel.teltNiet')));
   return p;
 }
 export function uitdaagKnop(terug, rit) {
-  const b = el('button', terug ? 'Daag terug uit' : 'Daag iemand uit');
+  const b = el('button', t(terug ? 'duel.daagTerug' : 'daag'));
   b.id = 'duel-knop';
   b.onclick = () => deelScherm(rit, () => b.focus());
   return b;
@@ -166,7 +166,7 @@ const NAAMSLEUTEL = sleutel('uitdaagnaam');
  *  rit: { soort, baan, baanNaam, auto, tijd, len, tussen, samples } */
 export function deelScherm(rit, klaar) {
   if (eigenMaak()) {
-    ui.toast('In een stad die je zelf hebt laten maken kun je niemand uitdagen: een ander heeft die stad niet', 'mode');
+    ui.toast(t('duel.eigenStad'), 'mode');
     return void klaar?.();
   }
   document.getElementById('uitdaag')?.remove();
@@ -175,10 +175,10 @@ export function deelScherm(rit, klaar) {
     naam = el('input'),
     link = el('input'),
     status = el('p', '', 'ud-status'),
-    deel = el('button', navigator.share ? 'Delen' : 'Kopieer de link', 'ud-deel op-hoofd'),
-    dicht = el('button', 'Sluiten', 'op-rustig'),
+    deel = el('button', t(navigator.share ? 'duel.delen' : 'duel.kopieer'), 'ud-deel op-hoofd'),
+    dicht = el('button', t('duel.sluiten'), 'op-rustig'),
     voet = el('div', undefined, 'op-voet'),
-    label = el('label', 'Je naam');
+    label = el('label', t('duel.jeNaam'));
   e.id = 'uitdaag';
   naam.maxLength = 14;
   naam.autocomplete = 'off';
@@ -188,15 +188,15 @@ export function deelScherm(rit, klaar) {
   } catch {}
   link.readOnly = true;
   link.hidden = true;
-  link.setAttribute('aria-label', 'De link');
+  link.setAttribute('aria-label', t('duel.deLink'));
   status.setAttribute('role', 'status');
   label.append(naam);
   voet.append(dicht, deel);
   e.append(
-    el('h2', 'Daag iemand uit'),
-    el('p', `${rit.baanNaam || ''}, jouw tijd ${tijdTekst(rit.tijd)}`),
+    el('h2', t('daag')),
+    el('p', t('duel.jouwTijd', { baan: rit.baanNaam || '', tijd: tijdTekst(rit.tijd) })),
     label,
-    el('p', 'Alleen letters, cijfers en spaties. Je naam en je rit staan in de link zelf.', 'ud-klein'),
+    el('p', t('duel.naamUitleg'), 'ud-klein'),
     link,
     status,
     voet
@@ -220,7 +220,7 @@ export function deelScherm(rit, klaar) {
   deel.onclick = async () => {
     const n = schoonNaam(naam.value);
     if (!n) {
-      status.textContent = 'Vul eerst je naam in';
+      status.textContent = t('duel.vulNaam');
       return naam.focus();
     }
     try {
@@ -231,16 +231,15 @@ export function deelScherm(rit, klaar) {
       url = spelLink(soort, 'u=' + code);
     link.value = url;
     link.hidden = false;
-    const hoe = await deelLink(url, `${n} daagt je uit: ${tijdTekst(rit.tijd)} op ${rit.baanNaam}`);
+    const hoe = await deelLink(url, t('duel.daagtUit', { naam: n, tijd: tijdTekst(rit.tijd), baan: rit.baanNaam }));
     status.textContent =
       (hoe === 'gedeeld'
-        ? 'Gedeeld.'
+        ? t('duel.gedeeld')
         : hoe === 'gekopieerd'
-          ? 'De link is gekopieerd. Plak hem in een bericht.'
+          ? t('duel.gekopieerd')
           : hoe === 'gestopt'
-            ? 'Niet gedeeld. De link staat hierboven.'
-            : 'Kopiëren lukt hier niet. Selecteer de link hierboven en kopieer hem zelf.') +
-      (stap ? '' : ' Je rit paste er niet bij: je vriend rijdt tegen je tijden.');
+            ? t('duel.gestopt')
+            : t('duel.lukteNiet')) + (stap ? '' : ' ' + t('duel.pasteNiet'));
     if (!hoe) link.select();
   };
   dicht.onclick = sluit;

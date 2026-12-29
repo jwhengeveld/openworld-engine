@@ -21,6 +21,7 @@ import {
   uitdaagKnop,
   deelScherm,
 } from './duel.js';
+import { t } from './taal/index.js';
 
 let banen = null, // de banen van deze stad (race.js)
   auto = null, // de auto van de ander
@@ -47,14 +48,13 @@ export async function leesAdres(autos) {
   const u = link.u;
   await geladen();
   const baan = u && u.stad === STAD_ID && autos.includes(u.auto) && banen?.find(r => r.id === u.baan);
-  if (!baan) melding = NIET;
-  else if (Math.abs(u.len - baan.wegLen) > Math.max(60, baan.wegLen * 0.05))
-    melding = 'De baan is sinds deze uitdaging veranderd, dus die gaat niet door';
+  if (!baan) melding = NIET();
+  else if (Math.abs(u.len - baan.wegLen) > Math.max(60, baan.wegLen * 0.05)) melding = t('duel.veranderd');
   else {
     uitdaging = u;
-    melding = `${u.naam} daagt je uit: ${tijdTekst(u.tijd)} op ${baan.naam}`;
+    melding = t('duel.daagtUit', { naam: u.naam, tijd: tijdTekst(u.tijd), baan: baan.naam });
   }
-  if (!banen?.length) return void ui.toast(NIET, 'mode'); // een stad zonder races heeft ook geen startscherm
+  if (!banen?.length) return void ui.toast(NIET(), 'mode'); // een stad zonder races heeft ook geen startscherm
   if (!G.speelt?.()) G.kiesSpel('race');
 }
 
@@ -165,7 +165,7 @@ export async function daagUitMetBeste() {
     tijd = S.sr?.[id],
     terug = () => (!G.speelt?.() || G.gameMode === 'race' ? G.kiesSpel('race') : null);
   if (!r || !tijd) {
-    ui.toast('Rijd eerst een tijd op deze baan, dan kun je iemand uitdagen', 'mode');
+    ui.toast(t('duel.eerst'), 'mode');
     return terug();
   }
   const g = await loadRaceGhost(id).catch(() => null);

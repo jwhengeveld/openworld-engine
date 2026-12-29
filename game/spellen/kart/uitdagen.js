@@ -58,7 +58,7 @@ async function leesAdres() {
   const u = link.u;
   await geladen();
   const b = u && u.stad === STAD_ID && KLASSEN.some(k => k.id === u.auto) && BANEN.find(q => q.id === u.baan);
-  if (!b) melding = NIET;
+  if (!b) melding = NIET();
   else if (Math.abs(u.len - lengte(b)) > Math.max(60, lengte(b) * 0.05))
     melding = 'De baan is sinds deze uitdaging veranderd, dus die gaat niet door';
   else {

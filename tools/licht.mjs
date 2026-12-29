@@ -136,10 +136,16 @@ export async function maakSw(bestanden, code, stad) {
       p.startsWith('bron/engine.') ||
       p.startsWith(`bron/${stad}.`),
     lijst = Object.fromEntries(bestanden.filter(s => mee(s.pad)).map(s => [s.pad, hash(s.data)])),
-    tekst = JSON.stringify(lijst);
+    // de catalogi van de andere talen (*/taal/en.js): die haalt de starter pas als iemand zo speelt
+    talen = Object.fromEntries(
+      bestanden.filter(s => /(^|\/)taal\/(?!nl\.)[a-z]{2}\.js$/.test(s.pad)).map(s => [s.pad, hash(s.data)])
+    ),
+    tekst = JSON.stringify(lijst),
+    taalTekst = JSON.stringify(talen);
   return (await readFile(join(HIER, 'licht/sw.js'), 'utf8'))
-    .replace('__VERSIE__', hash(tekst).slice(0, 10))
-    .replace('__LIJST__', () => tekst);
+    .replace('__VERSIE__', hash(tekst + taalTekst).slice(0, 10))
+    .replace('__LIJST__', () => tekst)
+    .replace('__TALEN__', () => taalTekst);
 }
 
 /** vraagt van elk deel de kleinste, de grootste en een middelste aan elke bron */
