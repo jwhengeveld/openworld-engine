@@ -2,7 +2,7 @@
 // Zo sluiten alle vlakken altijd op elkaar aan, ook waar de kaart gaten of dubbele stukken heeft. Per blok van 12,5 m, zodat de grond de hoogte volgt.
 import { vul, dun, opp, doos, binnen, rechthoek, driehoeken, vulLeeg, glad, Raster, rang } from './meetkunde.js';
 import { Net3 } from './pakker.js';
-export const RIJ = new Set([1, 2, 3, 4, 7, 8, 9, 19]),
+export const RIJ = new Set([1, 2, 3, 4, 7, 8, 9, 19, 26]),
   ZAK = new Float32Array(32);
 for (const [c, o] of [
   [1, -0.1],
@@ -13,6 +13,7 @@ for (const [c, o] of [
   [8, -0.08],
   [9, -0.03],
   [19, -0.05],
+  [26, -0.1],
   [10, 0.02],
   [11, 0.03],
   [12, 0.03],
@@ -47,9 +48,18 @@ const kleur0 = k => KLEUR[k] || [128, 128, 128],
   N = 1000,
   B = 50;
 
+const naamVlak = v => v.id + '|' + v.k + '|' + v.n;
 /** kleur (uit de luchtfoto, zonder schaduw en witte auto's) en richting van elk vlak */
 export function kleurVlakken(K, r) {
+  // een vlak dat over meer kaartbladen loopt komt in stukken binnen: het krijgt overal dezelfde kleur en richting
+  const eerste = new Map();
+  for (const v of K.vl) if (v.id) (eerste.get(naamVlak(v)) || eerste.set(naamVlak(v), []).get(naamVlak(v))).push(v);
+  const zelfde = [...eerste.values()].filter(l => l.length > 1),
+    volgt = new Set(zelfde.flatMap(l => l.slice(1))),
+    ringen = new Map(zelfde.map(l => [l[0], l.flatMap(v => v.R)]));
   for (const v of K.vl) {
+    if (volgt.has(v)) continue;
+    const R = ringen.get(v) || v.R;
     v.d ??= doos(v.R);
     v.kl ??= kleur0(v.k);
     if (v.k === 17 || v.k === 18 || v.vast) {
@@ -60,11 +70,11 @@ export function kleurVlakken(K, r) {
     v.ho = q ? Math.round((((Math.atan2(q.u[1], q.u[0]) + Math.PI) % Math.PI) / Math.PI) * 127) : 0;
     if (!K.foto) continue;
     const L = [],
-      [a, b, c, d] = v.d;
+      [a, b, c, d] = R === v.R ? v.d : doos(R);
     for (let i = 0; i < 90 && L.length < 40; i++) {
       const x = a + r() * (c - a),
         y = b + r() * (d - b);
-      if (binnen(v.R, x, y)) {
+      if (binnen(R, x, y)) {
         const p = K.foto(x, y);
         if (p) L.push(p);
       }
@@ -74,6 +84,12 @@ export function kleurVlakken(K, r) {
     const M = L.slice((L.length * 0.4) | 0, Math.max((L.length * 0.88) | 0, ((L.length * 0.4) | 0) + 1));
     v.kl = [0, 1, 2].map(i => Math.round(M.reduce((s, p) => s + p[i], 0) / M.length));
   }
+  for (const l of zelfde)
+    for (const v of l.slice(1)) {
+      v.d ??= doos(v.R);
+      v.kl = l[0].kl;
+      v.ho = l[0].ho;
+    }
 }
 
 /** klassen op 0,5 m over het hele gebied: K.kl (maaiveld, met gebouwen als 18) en K.top (bruggen en viaducten) */
@@ -150,7 +166,8 @@ export function hoogtes(K, dtm, dsm, pad) {
   const L = K.land.A;
   // waterpeil: elk aaneengesloten water ligt vlak
   const peil = new Float32Array(n).fill(NaN);
-  for (const C of plassen(nat, w, h)) {
+  const C_ = plassen(nat, w, h);
+  for (const C of C_) {
     const v = [],
       o = [];
     for (const i of C) {
@@ -164,6 +181,7 @@ export function hoogtes(K, dtm, dsm, pad) {
         : (o.length ? rang(o, 0.05) : L[C[0]]) - (dsm ? 0.3 : 0.7);
     for (const i of C) peil[i] = p;
   }
+  naadPeil(K, C_, nat, dsm, L, peil, w, h, x0, y1);
   const P0 = peil.slice();
   K.peilen = P0;
   vulLeeg(peil, w, h);
@@ -230,6 +248,65 @@ export function hoogtes(K, dtm, dsm, pad) {
   K.dek = er ? R(dek) : null;
   K.pad = pad;
 }
+/** Een stad wordt in vakken gemaakt, en elk vak meet zijn eigen waterpeil. Op de naad (K.naad: { x: [...], y: [...] }) meten beide buren daarom hetzelfde stukje water, en loopt het peil daar vloeiend naartoe */
+function naadPeil(K, plas, nat, dsm, land, peil, w, h, x0, y1) {
+  if (!K.naad || !(K.naad.x.length || K.naad.y.length)) return;
+  const BIJ = 25,
+    VER = 120,
+    A = [];
+  for (const staand of [true, false])
+    for (const lijn of staand ? K.naad.x : K.naad.y) {
+      const v = Math.round(staand ? lijn - x0 : y1 - lijn), // eerste vakje voorbij de naad
+        n = staand ? h : w,
+        at = (i, d) => (staand ? i * w + v + d : (v + d) * w + i);
+      if (v < BIJ || v >= (staand ? w : h) - BIJ) continue;
+      for (let i = 0; i < n; i++) {
+        if (!nat[at(i, 0)] || !nat[at(i, -1)]) continue;
+        let j = i;
+        while (j + 1 < n && nat[at(j + 1, 0)] && nat[at(j + 1, -1)]) j++;
+        const S = [],
+          O = [];
+        for (let q = i; q <= j; q++)
+          for (let d = -BIJ; d < BIJ; d++) {
+            const k = at(q, d);
+            if (nat[k]) {
+              if (dsm && dsm[k] === dsm[k]) S.push(dsm[k]);
+            } else if (nat[at(q, d + 1)] || nat[at(q, d - 1)]) O.push(land[k]);
+          }
+        const e =
+          S.length > 12
+            ? Math.min(rang(S, 0.04), O.length ? rang(O, 0.1) - 0.15 : 1e9)
+            : O.length
+              ? rang(O, 0.05) - 0.3
+              : NaN;
+        if (e === e) A.push({ staand, v, i, j, e, k: at(i, 0) });
+        i = j;
+      }
+    }
+  if (!A.length) return;
+  const bij = new Map(A.map(a => [a.k, a]));
+  for (const C of plas) {
+    const L = C.filter(i => bij.has(i)).map(i => bij.get(i));
+    if (!L.length) continue;
+    for (const i of C) {
+      const c = i % w,
+        r = (i / w) | 0;
+      let t = 0,
+        s = 0;
+      for (const a of L) {
+        const u = a.staand ? c + 0.5 - a.v : r + 0.5 - a.v,
+          q = a.staand ? r : c,
+          d = Math.hypot(u, Math.max(a.i - q, 0, q - a.j));
+        if (d < VER) {
+          const g = (1 - d / VER) ** 2 / (0.02 + (d / VER) ** 2);
+          t += g;
+          s += g * a.e;
+        }
+      }
+      if (t) peil[i] = (peil[i] + s) / (1 + t);
+    }
+  }
+}
 function plassen(M, w, h) {
   const uit = [],
     Z = new Uint8Array(M.length);
@@ -264,10 +341,19 @@ export function grondTegel(K, ix, iy) {
     T = { G, W };
   const rest = { k: 10, kl: kleur0(10), ho: 0 };
   L.unshift(null);
+  // stukken van één vlak uit verschillende kaartbladen zijn hier weer één: op de naad ligt in het echt geen grens
+  const EEN = new Map(),
+    nr = i => {
+      const v = L[i];
+      if (!v.id) return i;
+      const n = naamVlak(v);
+      if (!EEN.has(n)) EEN.set(n, i);
+      return EEN.get(n);
+    };
   let top = 0;
   for (let i = 1; i < L.length; i++)
     if (L[i].n > 0) top++;
-    else vul(id, N, N, X0, Y1, CEL, L[i].R, i, L[i].d);
+    else vul(id, N, N, X0, Y1, CEL, L[i].R, nr(i), L[i].d);
   L.push(rest);
   {
     let q = [];
@@ -409,7 +495,7 @@ export function grondTegel(K, ix, iy) {
   laag(id, false, L);
   if (top) {
     id.fill(0);
-    for (let i = 1; i < L.length - 1; i++) if (L[i].n > 0) vul(id, N, N, X0, Y1, CEL, L[i].R, i, L[i].d);
+    for (let i = 1; i < L.length - 1; i++) if (L[i].n > 0) vul(id, N, N, X0, Y1, CEL, L[i].R, nr(i), L[i].d);
     laag(id, true, L);
   }
   T.punt = punt;
@@ -559,6 +645,7 @@ function omtrek(id, L, X0, Y1, op, vlak, zij) {
         li = (x, y, d) => (d === 0 ? cel(x, y - 1) : d === 1 ? cel(x - 1, y - 1) : d === 2 ? cel(x - 1, y) : cel(x, y)),
         re = (x, y, d) => (d === 0 ? cel(x, y) : d === 1 ? cel(x, y - 1) : d === 2 ? cel(x - 1, y - 1) : cel(x - 1, y));
       const knoop = (x, y) => {
+        if (!(x % B) && !(y % B)) return true; // de hoek van het blok: anders snijdt het vereenvoudigen hem af en valt een smalle strook langs de rand weg
         const a = cel(x - 1, y - 1),
           b = cel(x, y - 1),
           c = cel(x - 1, y),

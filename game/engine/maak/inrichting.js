@@ -1,8 +1,10 @@
 // Wegennet, bomen, straatmeubilair, hekken en geparkeerde auto's. Wat de kaart kent staat op zijn echte plek; lantaarns en straatnaamborden komen zo nodig volgens vaste regels langs de weg (als in tools/aanvullen.py).
 import { RAILHOOG } from './trein.js';
-import { vul, strook, rechthoek, binnen, zwaar, glad, opp } from './meetkunde.js';
+import { vul, strook, rechthoek, binnen, zwaar, glad, opp, doos } from './meetkunde.js';
 import { streep } from './grond.js';
 export const SOORT = {
+  motorway: 0,
+  motorway_link: 0,
   trunk: 0,
   trunk_link: 0,
   primary: 0,
@@ -23,6 +25,8 @@ export const SOORT = {
   track: 10,
   bridleway: 10,
 };
+/** verharding: daar kan een straat liggen */
+export const HARD = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 14, 15, 16]);
 const RIJ = new Set([1, 2, 3, 4, 7, 8]),
   KANT = new Set([5, 6, 10, 11, 12, 14, 15, 16, 23, 2, 13]);
 /** punten om de `stap` m langs een lijn (de hoeken blijven staan) */
@@ -52,6 +56,19 @@ function langste(p, f) {
   }
   return b.length > 3 ? b : null;
 }
+/** alle stukken van een lijn waarvoor f(x, y) klopt: een straat die het gebied uit gaat en weer terugkomt, heeft er meer dan een */
+function stukken(p, f) {
+  const uit = [];
+  let q = [];
+  for (let i = 0; i <= p.length; i += 2) {
+    if (i < p.length && f(p[i], p[i + 1])) q.push(p[i], p[i + 1]);
+    else {
+      if (q.length > 3) uit.push(q);
+      q = [];
+    }
+  }
+  return uit;
+}
 const zOp = (K, x, y, brug) => {
   if (brug && K.dek) {
     const d = K.dek.op(x, y);
@@ -63,9 +80,20 @@ const zOp = (K, x, y, brug) => {
 /** zet de wegen uit de kaartgegevens om naar het wegennet met knopen en namen */
 export function wegen(K, W) {
   const { V } = K,
-    in_ = m => (x, y) => x > V.x + m && x < V.x + V.w - m && -y > V.z + m && -y < V.z + V.h - m,
+    in_ = m =>
+      K.binnen
+        ? (x, y) => K.binnen(x - m, y - m) && K.binnen(x + m, y + m) && K.binnen(x - m, y + m) && K.binnen(x + m, y - m)
+        : (x, y) => x > V.x + m && x < V.x + V.w - m && -y > V.z + m && -y < V.z + V.h - m,
+    erin = in_(4),
     tel = new Map(),
     L = [];
+  /** dwars door een huis kan niet; van een straat met een naam blijven de stukken ervoor en erachter staan */
+  const omPand = (q, nm) => {
+    let n = 0;
+    const f = verdeel(q, 1);
+    for (let i = 0; i < f.length; i += 2) if (K.wie(f[i], f[i + 1])) n++;
+    return n <= 4 ? [q] : nm ? stukken(verdeel(q, 2), (x, y) => !K.wie(x, y)).filter(s => lang(s) > 8) : [];
+  };
   K.names = [''];
   K.edges = [];
   const NM = new Map([['', 0]]),
@@ -89,13 +117,14 @@ export function wegen(K, W) {
     )
       continue;
     const k = SOORT[t.highway];
-    if (k <= 6 && /^(no|private)$/.test(t.access || t.motor_vehicle || '') && k !== 6) continue;
+    if (k < 6 && !t.name && /^(no|private)$/.test(t.access || t.motor_vehicle || '')) continue;
     L.push([w, k]);
     for (const n of w.nodes || []) tel.set(n, (tel.get(n) || 0) + 1);
   }
   for (const [w, k] of L) {
     const t = w.tags,
-      nm = t.name || '';
+      snel = /^motorway/.test(t.highway),
+      nm = t.name || (snel && t.ref ? t.ref.split(';')[0].replace(/ /g, '') : '');
     if (!NM.has(nm)) {
       NM.set(nm, K.names.length);
       K.names.push(nm);
@@ -108,51 +137,54 @@ export function wegen(K, W) {
     let b = 0;
     for (let i = 1; i < n; i++) {
       if (i < n - 1 && !(tel.get(N[i]) > 1)) continue;
-      let q = P.slice(b * 2, i * 2 + 2);
+      const heel = P.slice(b * 2, i * 2 + 2);
       b = i;
-      if (lang(q) < 0.3) continue;
-      q = langste(verdeel(q, 6), in_(4));
-      if (!q) continue;
-      if (een < 0) {
-        const r = [];
-        for (let i = q.length - 2; i >= 0; i -= 2) r.push(q[i], q[i + 1]);
-        q = r;
+      if (lang(heel) < 0.3) continue;
+      for (let q of stukken(verdeel(heel, 6), erin).flatMap(q => omPand(q, nm))) {
+        if (een < 0) {
+          const r = [];
+          for (let i = q.length - 2; i >= 0; i -= 2) r.push(q[i], q[i + 1]);
+          q = r;
+        }
+        /* uit de lijst aangevuld: alleen als de grondkaart daar ook een weg heeft */ if (w.bag) {
+          let g = 0;
+          const f = verdeel(q, 1);
+          for (let i = 0; i < f.length; i += 2) if (HARD.has(K.op(f[i], f[i + 1]) || K.opTop(f[i], f[i + 1]))) g++;
+          if (g * 2 < f.length * 0.6) continue;
+        }
+        const p = [],
+          r = [];
+        const nodig = k <= 6 ? 0.86 : k === 7 ? 0.42 : 0.36;
+        for (let i = 0; i < q.length; i += 2) {
+          const j = Math.min(i, q.length - 4),
+            dx = q[j + 2] - q[j],
+            dy = q[j + 3] - q[j + 1],
+            l = Math.hypot(dx, dy) || 1;
+          let d = 3.4;
+          for (let s = 0.5; s < 3.4; s += 0.25)
+            if (
+              K.wie(q[i] - (dy / l) * s, q[i + 1] + (dx / l) * s) ||
+              K.wie(q[i] + (dy / l) * s, q[i + 1] - (dx / l) * s)
+            ) {
+              d = s - 0.1;
+              break;
+            }
+          p.push(q[i], q[i + 1], zOp(K, q[i], q[i + 1], brug));
+          r.push(Math.max(0, Math.min(2.5, d - nodig)));
+        }
+        K.edges.push({
+          a: knoop(q[0], q[1]),
+          b: knoop(q[q.length - 2], q[q.length - 1]),
+          k,
+          o: een ? 1 : 0,
+          n: NM.get(nm),
+          q,
+          p,
+          r,
+          brug,
+          snel,
+        });
       }
-      let pand = 0;
-      const f = verdeel(q, 1);
-      for (let i = 0; i < f.length; i += 2) if (K.wie(f[i], f[i + 1])) pand++;
-      if (pand > 4) continue;
-      const p = [],
-        r = [];
-      const nodig = k <= 6 ? 0.86 : k === 7 ? 0.42 : 0.36;
-      for (let i = 0; i < q.length; i += 2) {
-        const j = Math.min(i, q.length - 4),
-          dx = q[j + 2] - q[j],
-          dy = q[j + 3] - q[j + 1],
-          l = Math.hypot(dx, dy) || 1;
-        let d = 3.4;
-        for (let s = 0.5; s < 3.4; s += 0.25)
-          if (
-            K.wie(q[i] - (dy / l) * s, q[i + 1] + (dx / l) * s) ||
-            K.wie(q[i] + (dy / l) * s, q[i + 1] - (dx / l) * s)
-          ) {
-            d = s - 0.1;
-            break;
-          }
-        p.push(q[i], q[i + 1], zOp(K, q[i], q[i + 1], brug));
-        r.push(Math.max(0, Math.min(2.5, d - nodig)));
-      }
-      K.edges.push({
-        a: knoop(q[0], q[1]),
-        b: knoop(q[q.length - 2], q[q.length - 1]),
-        k,
-        o: een ? 1 : 0,
-        n: NM.get(nm),
-        q,
-        p,
-        r,
-        brug,
-      });
     }
   }
   K.nodes = KN.size;
@@ -207,8 +239,8 @@ export function wegen(K, W) {
     return b;
   };
 }
-/** strepen op het midden van de weg en zebra's; T(x, y) = tegel */
-export function strepen(K, T, punten) {
+/** strepen op het midden van de weg; T(x, y) = tegel */
+export function strepen(K, T) {
   const asf = (e, x, y) => (e.brug ? K.opTop(x, y) || K.op(x, y) : K.op(x, y)) === 1;
   for (const e of K.edges) {
     if (e.k > 4 || e.o) continue;
@@ -231,6 +263,11 @@ export function strepen(K, T, punten) {
       }
     }
   }
+}
+/** Zebra's als vlakken in de grond (klasse 26): zo liggen ze precies op de straat, ook als die bol of schuin is. Na `klassen` en `wegen`, voor `grondTegel`.
+ *  Dezelfde oversteek staat vaak twee of drie keer op de kaart (stoep, fietspad, andere rijbaan): die krijgt er één */
+export function zebras(K, punten) {
+  const er = [];
   for (const o of punten) {
     if (
       o.tags?.highway !== 'crossing' ||
@@ -242,20 +279,19 @@ export function strepen(K, T, punten) {
     )
       continue;
     const [x, y] = o.xy,
-      w = K.dichtst(x, y, e => e.k < 7, 6),
-      t = w && T(x, y);
-    if (!t) continue;
-    for (let s = -7; s <= 7; s++) {
-      const cx = x - w.dy * s,
-        cy = y + w.dx * s,
-        k = K.op(cx, cy);
-      if (
-        (k === 1 || k === 2) &&
-        [1, 2].includes(K.op(cx + w.dx * 1.6, cy + w.dy * 1.6)) &&
-        [1, 2].includes(K.op(cx - w.dx * 1.6, cy - w.dy * 1.6))
-      )
-        streep(K, t, [cx - w.dx * 1.9, cy - w.dy * 1.9], [cx + w.dx * 1.9, cy + w.dy * 1.9], 0.5, w.e.brug);
-    }
+      w = K.dichtst(x, y, e => e.k < 7, 6);
+    if (!w || er.some(q => Math.abs((x - q[0]) * q[2] + (y - q[1]) * q[3]) < 5.5 && Math.abs((y - q[1]) * q[2] - (x - q[0]) * q[3]) < 8)) continue; // prettier-ignore
+    er.push([x, y, w.dx, w.dy]);
+    const brug = w.e.brug && K.opTop(x, y),
+      op = brug ? K.opTop : K.op,
+      weg = (a, b) => [1, 2].includes(op(a, b)),
+      punt = (s, t) => [x - w.dy * s + w.dx * t, y + w.dx * s + w.dy * t];
+    for (let s = -7; s <= 7; s++)
+      if ([-1.9, 0, 1.9].every(t => weg(...punt(s - 0.25, t)) && weg(...punt(s + 0.25, t)))) {
+        const R = [[...punt(s - 0.25, -1.9), ...punt(s - 0.25, 1.9), ...punt(s + 0.25, 1.9), ...punt(s + 0.25, -1.9)]];
+        if (opp(R[0]) < 0) R[0] = R[0].flatMap((_, i) => (i % 2 ? [] : [R[0][6 - i], R[0][7 - i]]));
+        K.vl.push({ R, k: 26, n: brug ? 1 : 0, d: doos(R), kl: [232, 232, 228], ho: 0, vast: 1 });
+      }
   }
 }
 

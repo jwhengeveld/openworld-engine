@@ -21,11 +21,15 @@ Lees voor de opbouw van de engine `docs/ENGINE.md` en voor de spellen `docs/SPEL
 
 ## Live: in de browser
 
-Een stad die nog niet bestaat, maakt het spel zelf in de browser. Kies bij de stadskiezer "Een andere plek…" en typ een plaats of adres, of open `?plek=<breedte>,<lengte>`. Extra: `&km=1`, `1.5` of `2` voor de zijde van het gebied (standaard 1,5; op een tablet 1), `&naam=…` voor de naam en `&opnieuw=1` om opnieuw te bouwen.
+Een stad die nog niet bestaat, maakt het spel zelf in de browser. Kies bij de stadskiezer "Een andere plek…" en typ een plaats of adres, of open `?plek=<breedte>,<lengte>`. Extra: `&km=1`, `1.5` of `2` voor alleen een vierkant van die maat, `&naam=…` voor de naam en `&opnieuw=1` om opnieuw te bouwen.
 
 In Nederland komen de gegevens uit de BGT, de 3D Basisvoorziening, het AHN, de luchtfoto en OpenStreetMap. Daarbuiten uit OpenStreetMap en Terrain Tiles; hoogtes en daken zijn daar vaak geschat. Antwoordt een bron niet, dan gaat de bouw door met wat er wel is.
 
-Het werk gebeurt in een hulpdraad (`game/engine/maak/`), die dezelfde bestanden schrijft als `tools/maak_stad.py`. De stad blijft in de browser bewaard: de tweede keer start hij meteen. De laatste acht plekken blijven staan. Verander je de bouw, verhoog dan `VERSIE` in `game/engine/maak/live.js`; bewaarde plekken worden dan opnieuw gemaakt.
+**Welk gebied.** In Nederland krijg je de hele plaats waar het beginpunt in ligt, volgens de officiële straatlijst (BAG, via de Locatieserver van PDOK). Ligt er veel buitengebied omheen, dan alleen de bebouwde kom en de kernen die erbij passen. Een computer maakt hooguit 400 tegels (25 km²), een tablet of telefoon 40 (2,5 km²): meer kost te veel tijd en geheugen. Van een grotere stad, zoals Zwolle, komt het deel rond het beginpunt. Buiten Nederland is er geen straatlijst; daar wordt het een vierkant van 2,5 km, op een tablet 1 km. De grenzen staan bovenin `live.js`, de keuze in `straten.js`.
+
+**Controle op straten.** Een weg zonder naam krijgt zijn naam uit de straatlijst, en een straat die OpenStreetMap mist komt erbij als er verharding ligt. Na het bouwen wordt elke straatnaam uit de bronnen in het wegennet opgezocht. De uitkomst staat in de console en bij `straten` in `stad.json`, met per ontbrekende straat de reden: nog niet aangelegd, of op de kaart onder een andere naam.
+
+Het werk gebeurt in een hulpdraad (`game/engine/maak/`), die de stad in vakken van 1250 m over andere hulpdraden verdeelt en dezelfde bestanden schrijft als `tools/maak_stad.py`. De stad blijft in de browser bewaard: de tweede keer start hij meteen. De laatste acht plekken blijven staan. Verander je de bouw, verhoog dan `VERSIE` in `game/engine/maak/live.js`; bewaarde plekken worden dan opnieuw gemaakt.
 
 Een live stad heeft geen winkels of eigen plekken. Wil je die wel, gebruik dan het script. Treinen zijn er wel: ligt er spoor, dan rijden er treinen met overwegen, en in Nederland komt er een station op de echte plek, met perrons en vertrekborden, en vertrekken de treinen op de tijd van het bord.
 
@@ -40,13 +44,15 @@ Een live stad heeft geen winkels of eigen plekken. Wil je die wel, gebruik dan h
 De kaartgegevens van OpenStreetMap komen van gedeelde, gratis servers (Overpass en Nominatim). Voor een site met veel spelers is een eigen server of tussenopslag nodig; de adressen staan bovenin `game/engine/maak/bronnen.js`.
 ### Gemeten
 
-Op één Mac met een snelle verbinding, 29 december 2026, in een lege browser (niets bewaard):
+Op één Mac met een snelle verbinding, 29 december 2026. Het laden van het spel zelf komt er nog bij, en een deel van de kaartbladen kan al in de browser gestaan hebben:
 
-| Plek | Maat | Klaar om te spelen |
-|---|---|---|
-| Zutphen | 1 × 1 km | 15 s |
-| Leeuwarden | 2 × 2 km | 43 s |
-| Gent (België, alleen OpenStreetMap) | 1,5 × 1,5 km | 20 s |
+| Plek | Maat | Straten met naam (in de stad / in de bronnen) | Bouwen |
+|---|---|---|---|
+| Veenendaal | hele plaats, 22 km² | 808 / 821 | 36 s |
+| Culemborg | bebouwde kom, 17,8 km² | 671 / 684 | 30 s |
+| Heerde | dorp en omgeving, 17,2 km² | 214 / 216 | 36 s |
+| Zwolle | 25 km² rond het centrum | 1060 / 1087 | 49 s |
+| Gent (België, alleen OpenStreetMap) | 2,5 × 2,5 km | 672 / 674 | 18 s |
 
 Op een tragere computer of verbinding duurt het langer; op een telefoon is niet gemeten.
 

@@ -407,32 +407,47 @@ function lijnen(g, k) {
   }
   g.restore();
 }
+/** Straatnamen langs de weg. Elke naam is een rij stippen over de lengte van de tekst: raakt er een een andere naam, dan schuift hij langs de straat of blijft hij weg */
 function straatnamen(g, k, rx, rz, bezet, tekst) {
-  const gezien = [];
+  const gezien = [],
+    vol = new Map(),
+    m = 13 / k,
+    vak = (x, z) => Math.floor(x / m) + '_' + Math.floor(z / m),
+    vrij = (x, z) => {
+      if (bezet.some(o => Math.abs(o[0] - x) < o[2] && Math.abs(o[1] - z) < o[3] + 6 / k)) return false;
+      for (const i of [-m, 0, m])
+        for (const j of [-m, 0, m])
+          if (vol.get(vak(x + i, z + j))?.some(o => Math.hypot(o[0] - x, o[1] - z) < m)) return false;
+      return true;
+    };
   for (const s of B.straten()) {
     const n = net.names[s.n];
     if (s.L < (40 / k) * 0.8) break;
-    const i = s.p.length >> 1,
-      a = s.p[i - 1],
-      b = s.p[i],
-      x = (a[0] + b[0]) / 2,
-      z = (a[2] + b[2]) / 2;
-    if (
-      Math.abs(x - V.x) > rx ||
-      Math.abs(z - V.z) > rz ||
-      gezien.some(o => Math.hypot(o[0] - x, o[1] - z) < (o[2] === n ? (260 / k) * 0.6 : 46 / k)) ||
-      bezet.some(o => Math.abs(o[0] - x) < o[2] && Math.abs(o[1] - z) < o[3] + 6 / k)
-    )
-      continue;
-    gezien.push([x, z, n]);
-    let r = Math.atan2(b[2] - a[2], b[0] - a[0]);
-    if (r > Math.PI / 2) r -= Math.PI;
-    if (r < -Math.PI / 2) r += Math.PI;
-    g.save();
-    g.translate(x, z);
-    g.rotate(r);
-    tekst(n, 0, 0, 11.5, '#33404f');
-    g.restore();
+    for (const deel of [0.5, 0.3, 0.7]) {
+      const i = Math.max(1, Math.min(s.p.length - 1, Math.floor(s.p.length * deel))),
+        a = s.p[i - 1],
+        b = s.p[i],
+        x = (a[0] + b[0]) / 2,
+        z = (a[2] + b[2]) / 2;
+      if (Math.abs(x - V.x) > rx || Math.abs(z - V.z) > rz) continue;
+      if (gezien.some(o => o[2] === n && Math.hypot(o[0] - x, o[1] - z) < 156 / k)) break;
+      let r = Math.atan2(b[2] - a[2], b[0] - a[0]);
+      if (r > Math.PI / 2) r -= Math.PI;
+      if (r < -Math.PI / 2) r += Math.PI;
+      const half = (n.length * 3.1) / k,
+        st = Math.max(1, Math.ceil(half / m)),
+        P = [];
+      for (let q = -st; q <= st; q++) P.push([x + (Math.cos(r) * half * q) / st, z + (Math.sin(r) * half * q) / st]);
+      if (!P.every(p => vrij(p[0], p[1]))) continue;
+      for (const p of P) (vol.get(vak(p[0], p[1])) || vol.set(vak(p[0], p[1]), []).get(vak(p[0], p[1]))).push(p);
+      gezien.push([x, z, n]);
+      g.save();
+      g.translate(x, z);
+      g.rotate(r);
+      tekst(n, 0, 0, 11.5, '#33404f');
+      g.restore();
+      break;
+    }
   }
 }
 

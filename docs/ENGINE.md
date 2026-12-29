@@ -417,20 +417,26 @@ Haalt een computer het niet, dan stapt `zetTrap` in `spel.js` vanzelf omlaag: ee
 | Bestand | Wat |
 |---|---|
 | `bestanden.js` | Schrijft de gebouwde stad weg als gewone stadsbestanden. |
-| `bouw.js` | Een hele stad bouwen, van begin tot eind. |
+| `bouw.js` | Een hele stad bouwen, van begin tot eind: gebied kiezen, vakken verdelen, en alles wat over de naden heen gaat. |
 | `bronnen.js` | Open kaartgegevens ophalen. |
 | `grond.js` | De grond: straat, stoep, gras en water per tegel. |
+| `heel.js` | Alle vakken samen aflezen als één stad. |
 | `inrichting.js` | Wegennet, bomen, straatmeubilair, hekken en geparkeerde auto's. |
 | `lezers.js` | Leest de bestandsvormen van de kaartdiensten. |
 | `live.js` | Een plek kiezen en daar een stad maken (`?plek=`). |
 | `meetkunde.js` | Rekenwerk met vlakken en rasters. |
+| `opslag.js` | Bestanden ingepakt bewaren in de browser, en plaatjes lezen en schrijven. |
 | `ov.js` | Bus en tram: lijnen en haltes op het wegennet leggen en `data/ov.json` schrijven. |
 | `ov/lijn.js` | Rekenwerk voor één lijn: wegen in volgorde, knippen op de rand, haltes en geschatte rijtijd. |
 | `ov/tijden.js` | Van vertrektijden naar een dienstregeling voor een week. |
 | `pakker.js` | Schrijft het pakketformaat dat `wereld/tegel/pak.js` leest. |
 | `panden.js` | Gebouwen: van driehoeken naar gevels en daken. |
 | `plekken.js` | Speelplekken kiezen uit het wegennet. |
+| `straten.js` | De officiële straatlijst: welk gebied bij de plaats hoort, ontbrekende straten aanvullen en controleren. |
 | `trein.js` | Doorgaande sporen, perrons, overwegen en het grind onder de rails. |
+| `vak.js` | Eén vak van 1250 m bouwen, met een strook van de buren erbij. |
+| `vakken.js` | De vakken over hulpdraden verdelen. |
+| `vakwerker.js` | Hulpdraad die vakken bouwt. |
 | `vlakken.js` | Van kaartgegevens naar grondvlakken en panden. |
 | `werker.js` | Hulpdraad waarin de stad wordt gebouwd. |
 | `zoeken.js` | Een adres of plaats opzoeken. |

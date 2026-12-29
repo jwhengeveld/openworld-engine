@@ -12,7 +12,7 @@ export function plekken(K, naam, ziek, zaad) {
       else buur.set(a, [x]);
     }; // hier is z = -noord
   for (const e of K.edges) {
-    if (e.k > 5) continue;
+    if (e.k > 5 || e.snel) continue; // geen race of ster op de snelweg
     const p = [];
     for (let i = 0; i < e.q.length; i += 2) p.push([e.q[i], -e.q[i + 1]]);
     let L = 0;

@@ -1,260 +1,191 @@
-// Een hele stad van niets tot spelbestanden. Draait in de hulpdraad (werker.js), maar kent zelf geen browser: plaatjes en opslag komen van buiten.
+// Een hele stad van niets tot spelbestanden. Draait in de hulpdraad (werker.js), maar kent zelf geen browser: plaatjes, opslag en de verdeling over hulpdraden komen van buiten.
+// Hier staat wat over de hele stad gaat: welk gebied, het wegennet, bus en tram, treinen, speelplekken. De grond en de gebouwen worden per vak gemaakt (vak.js).
 import {
   plaats,
   naarRd,
   inNederland,
-  bgt,
-  ahn,
+  kentBgt,
+  ahnGrof,
   luchtfoto,
-  gebouwen3d,
   nwb,
   osm,
-  terrarium,
   ovKaart,
   vertrektijden,
 } from './bronnen.js';
-import { toeval, zwaar, rang, Raster } from './meetkunde.js';
-import { klassen, hoogtes, kleurVlakken, grondTegel } from './grond.js';
-import { vanBgt, vanOsm, pandenNl, pandenOsm, zee } from './vlakken.js';
-import { panden } from './panden.js';
-import { treinen, grind, perrongrond } from './trein.js';
+import { zwaar, rang, Raster } from './meetkunde.js';
+import { treinen } from './trein.js';
 import { laadSpoorkaart } from '../spoor/kaart.js';
 import { openbaarVervoer, straatspoor } from './ov.js';
 import { DAGDELEN } from './ov/tijden.js';
-import { wegen, strepen, dingen, groen, hekken, geparkeerd, lijnen } from './inrichting.js';
+import { wegen, lijnen } from './inrichting.js';
+import { toeval } from './meetkunde.js';
 import { plekken } from './plekken.js';
-import { verdeelTegels, tegelBestand, basis, water, verte, geparkeerdBestand, net, hemel, verf } from './bestanden.js';
-const PAD = 20;
+import { basis, water, geparkeerdBestand, net, hemel, verfKaart } from './bestanden.js';
+import { straatlijst, gebied, aanvullen, controle } from './straten.js';
+import { geheel } from './heel.js';
+import { vak } from './vak.js';
+const T = 250,
+  VAK = 5, // tegels per vak: even groot als de bestanden met de verre stad, dan hoort elk bestand bij één vak
+  STROOK = 50;
 const json = o => new TextEncoder().encode(JSON.stringify(o));
-/** o: { id, la, lo, m: zijde in meters, naam } ; h: { stap(tekst, deel 0..1), klaar(naam, ms), foto(stukken) -> {w, h, d: rgba, jpg}, jpeg(w, h, rgba), schrijf(pad, bytes) } -> { stad, tijd, mist } */
-export async function bouw({ id, la, lo, m, naam, regio, versie = 1 }, h) {
+/** het vierkant van m bij m om het beginpunt, in tegels */
+const vierkant = m => {
+  const a = Math.floor(m / T / 2),
+    n = Math.round(m / T),
+    L = [];
+  for (let y = -a; y < n - a; y++) for (let x = -a; x < n - a; x++) L.push([x, y]);
+  return L;
+};
+const venster = L => {
+  const X = L.map(t => t[0]),
+    Y = L.map(t => t[1]),
+    x = Math.min(...X),
+    y = Math.max(...Y);
+  return { x: x * T, z: -(y + 1) * T, w: (Math.max(...X) + 1 - x) * T, h: (y + 1 - Math.min(...Y)) * T };
+};
+/** verdeelt de tegels in vakken, het vak van het beginpunt eerst; heel: alles in één keer (buiten Nederland) */
+function verdeel(TL, heel) {
+  const M = new Map();
+  for (const t of TL) {
+    const k = heel ? '' : Math.floor(t[0] / VAK) + '_' + Math.floor(t[1] / VAK);
+    (M.get(k) || M.set(k, []).get(k)).push(t);
+  }
+  const L = [...M.values()].map(T_ => ({ T: T_, C: venster(T_) })),
+    ver = q => Math.hypot(q.C.x + q.C.w / 2, q.C.z + q.C.h / 2),
+    s = heel ? 0 : STROOK,
+    er = new Set(TL.map(t => t.join('_')));
+  for (const q of L) {
+    q.V = { x: q.C.x - s, z: q.C.z - s, w: q.C.w + 2 * s, h: q.C.h + 2 * s };
+    /* de zijden waar een buurvak ligt */ const kant = f => q.T.some(t => er.has(f(t).join('_')) && !q.T.some(u => u.join() === f(t).join())); // prettier-ignore
+    q.naad = { x: [], y: [] };
+    if (kant(t => [t[0] - 1, t[1]])) q.naad.x.push(q.C.x);
+    if (kant(t => [t[0] + 1, t[1]])) q.naad.x.push(q.C.x + q.C.w);
+    if (kant(t => [t[0], t[1] + 1])) q.naad.y.push(-q.C.z);
+    if (kant(t => [t[0], t[1] - 1])) q.naad.y.push(-q.C.z - q.C.h);
+  }
+  return L.sort((a, b) => ver(a) - ver(b));
+}
+/** o: { id, la, lo, m: zijde in meters, of 0 voor de hele plaats, max: hoeveel tegels hooguit, naam } ;
+ *  h: { stap(tekst, deel 0..1), foto(stukken) -> { w, h, d }, fotoJpeg(stukken), jpeg(w, h, rgba), schrijf(pad, bytes) -> aantal bytes, vakken(opdrachten, osm, stap) } -> { stad, tijd, mist, straten } */
+export async function bouw({ id, la, lo, m, max = 400, naam, regio, px, versie = 1 }, h) {
   const T0 = Date.now(),
     tijd = {},
-    mist = [],
-    af = Math.floor(m / 250 / 2) * 250,
-    V = { x: -af, z: -af, w: m, h: m },
-    nl = inNederland(la, lo);
+    mist = new Set();
   let nu = T0;
   const meet = n => {
-    const t = Date.now();
-    tijd[n] = t - nu;
-    nu = t;
-  };
-  let rd = nl ? naarRd(la, lo).map(Math.round) : null,
-    P = plaats(la, lo, rd);
-  const zo = T0 % 1e9 && Math.abs(Math.round(la * 1e4) * 31 + Math.round(lo * 1e4));
-  const r = toeval(zo);
-  // ---- ophalen, alles tegelijk. De balk telt mee met wat er binnenkomt
-  const bij = {},
-    deel = (n, v) => {
-      bij[n] = Math.min(1, (bij[n] || 0) + v);
-      const W = nl ? { kaart: 3, pand: 3, hoogte: 2, foto: 1, wegen: 2 } : { wegen: 8, hoogte: 1 };
-      let a = 0,
-        b = 0;
-      for (const k in W) {
-        a += W[k];
-        b += W[k] * (bij[k] || 0);
-      }
-      return b / a;
-    },
-    wat = {
-      kaart: 'Straten en water ophalen',
-      pand: 'Gebouwen ophalen',
-      hoogte: 'Hoogte van de grond ophalen',
-      foto: 'Kleuren ophalen',
-      wegen: nl ? 'Wegen en bomen ophalen' : 'Straten en gebouwen ophalen',
-      ov: 'Bus en tram ophalen',
-    };
-  const bron = (n, p, nodig) => {
       const t = Date.now();
-      return p.then(
-        v => {
-          tijd['haal ' + n] = Date.now() - t;
-          const q = deel(n, 1),
-            open = Object.keys(wat).find(k => (nl || k === 'wegen' || k === 'hoogte' || k === 'ov') && !(bij[k] >= 1));
-          h.stap(wat[open || n], q * 0.55);
-          return v;
-        },
-        e => {
-          tijd['haal ' + n] = Date.now() - t;
-          deel(n, 1);
-          if (nodig) throw e;
-          mist.push(n);
-          return null;
-        }
-      );
+      tijd[n] = t - nu;
+      nu = t;
     },
-    tel = n => v => h.stap(wat[n], deel(n, v) * 0.55),
-    /** bus en tram, zodra de wegen er zijn: twee grote vragen tegelijk weigert de kaartserver soms */ vervoer = L =>
-      L?.some(e => e.type === 'way' && e.nodes && e.id)
-        ? Promise.all([bron('ov', ovKaart(P, V)), vertrektijden(P, V, DAGDELEN).catch(() => null)])
-        : null;
-  h.stap(nl ? wat.kaart : wat.wegen, 0.01);
-  let B = null,
-    G3 = null,
-    dtm = null,
-    dsm = null,
-    foto = null,
-    O = null,
-    terr = null,
-    OV = null;
-  if (nl) {
-    const half = v => {
-        deel('hoogte', 0.5);
-        return v;
-      },
-      eerst = await Promise.all([
-        bron('kaart', bgt(rd, V, tel('kaart'))),
-        bron('pand', gebouwen3d(P, V, tel('pand'))),
-        bron(
-          'hoogte',
-          Promise.all([
-            ahn('dtm', rd, V, PAD).then(half),
-            ahn('dsm', rd, V, PAD)
-              .then(half)
-              .catch(() => null),
-          ])
-        ),
-        h.foto ? bron('foto', luchtfoto(rd, V, h.px || 2048)) : null,
-        bron(
-          'wegen',
-          osm(P, V, false, 28).catch(() => nwb(rd, V))
-        ).then(L => {
-          OV = vervoer(L);
-          return L;
-        }),
-      ]);
-    B = eerst[0];
-    G3 = eerst[1];
-    [dtm, dsm] = eerst[2] || [];
-    O = eerst[4] || [];
-    if (eerst[3]) foto = eerst[3];
-    if (B && !B.wegdeel?.length && !B.waterdeel?.length) B = null; // net over de grens: daar kent Nederland geen kaart van
-    if (!B) {
-      rd = null;
-      P = plaats(la, lo, null);
-      G3 = dtm = dsm = foto = null;
-      bij.wegen = bij.hoogte = 0;
-    }
-  }
-  if (!B) {
-    [O, terr] = await Promise.all([
-      bron('wegen', osm(P, V, true, 55), true).then(L => {
-        OV ??= vervoer(L);
-        return L;
-      }),
-      bron('hoogte', terrarium(P, V)),
-    ]);
-    if (!O.some(e => e.tags?.highway)) throw Error('hier zijn geen straten');
-  }
-  // is de rest er al, dan hooguit 12 tellen op bus en tram wachten; daarna komt de stad er zonder
-  OV = await Promise.race([OV, new Promise(r => setTimeout(r, 12e3, 'laat'))]);
-  if (OV === 'laat') {
-    OV = null;
-    if (!mist.includes('ov')) mist.push('ov');
-  }
-  for (const e of O) if (/^(busway|bus_guideway)$/.test(e.tags?.highway)) e.tags.highway = 'service'; // een vrije busbaan hoort bij de weg
-  meet('ophalen');
-  // ---- grond
-  h.stap('De grond neerleggen', 0.56);
-  const n = m + 2 * PAD,
-    K = { V, hek: [], basis: 0, dsm: !!dsm };
-  if (!dtm) {
-    dtm = { d: new Float32Array(n * n) };
-    if (terr) {
-      for (let j = 0; j < n; j++)
-        for (let i = 0; i < n; i++) dtm.d[j * n + i] = terr(V.x - PAD + i + 0.5, -V.z + PAD - j - 0.5);
-    }
-  }
-  const D = dtm.d,
-    S = dsm?.d;
-  {
-    const L = [];
-    for (let i = 0; i < D.length; i += 97) if (D[i] === D[i]) L.push(D[i]);
-    const lo = L.length ? rang(L, 0.03) : 0,
-      hi = L.length ? rang(L, 0.97) : 0;
-    if (lo < -12 || hi > 25) {
-      K.basis = Math.round(lo - 2);
-      for (let i = 0; i < D.length; i++) D[i] -= K.basis;
-      if (S) for (let i = 0; i < S.length; i++) S[i] -= K.basis;
-    }
-  } // het spel rekent rond nul: in een hoge streek zakt alles even ver
-  if (foto) {
-    const f = await h.foto(foto).catch(() => null);
-    if (f) {
-      foto = f.jpg;
-      const { w: fw, h: fh, d } = f,
-        s = fw / V.w;
-      K.foto = (x, y) => {
-        const c = ((x - V.x) * s) | 0,
-          q = ((-V.z - y) * s) | 0;
-        if (x < V.x || y > -V.z || c >= fw || q >= fh) return null;
-        const o = (q * fw + c) * 4;
-        return [d[o], d[o + 1], d[o + 2]];
-      };
-    }
-  }
-  let los = { osm: O, bgt: B, dsm: S, speel: [] },
-    PD = null;
-  if (B) {
-    K.vl = vanBgt(B);
-    for (const f of B.functioneelgebied || [])
-      if (/speel/.test(f.a.plus_type || f.a.type || '') && f.soort === 3) los.speel.push([f.g[0]]);
-  } else {
-    const q = vanOsm(O, V);
-    K.vl = q.vl;
-    los.speel = q.speel;
-    const z = zee(K, q.kust);
-    if (z) {
-      K.vl.push(z);
-      K.zee = true;
-    }
-    const T = new Raster(D, n, n, V.x - PAD, -V.z + PAD, 1);
-    K.land = T;
-    PD = pandenOsm(K, O, V);
-  }
-  klassen(K);
-  const spoor = rd && O.some(e => e.tags?.railway === 'rail' && e.p) ? await laadSpoorkaart().catch(() => null) : null;
-  grind(K, O, spoor, rd);
-  meet('vlakken');
-  hoogtes(K, D, S, PAD);
-  perrongrond(K, O);
-  K.hoog = (x, y, k) => (k === 17 ? K.peil.op(x, y) : K.land.op(x, y));
-  if (S) {
-    const A = new Raster(S, n, n, V.x - PAD, -V.z + PAD, 1);
-    K.dsmOp = v => {
-      const [a, b, c, d] = v.d,
-        L = [];
-      for (let y = b + 0.5; y < d; y += Math.max(1, (d - b) / 12))
-        for (let x = a + 0.5; x < c; x += Math.max(1, (c - a) / 12))
-          if (K.op(x, y) === 18) {
-            const z = A.bij(x, y);
-            if (z === z && z !== undefined) L.push(z);
-          }
-      return L.length > 1 ? rang(L, 0.5) : NaN;
+    klok = (n, p) => {
+      const t = Date.now();
+      return p.finally(() => (tijd['haal ' + n] = Date.now() - t));
     };
+  // ---- welk gebied
+  h.stap('De plek opzoeken', 0.01);
+  let rd = inNederland(la, lo) ? naarRd(la, lo).map(Math.round) : null,
+    lijst = null;
+  if (rd) {
+    const [er, l] = await Promise.all([
+      kentBgt(rd).catch(() => false),
+      straatlijst(rd, la, lo).catch(() => (mist.add('straatnamen'), null)),
+    ]);
+    if (er) lijst = l;
+    else rd = null; // net over de grens: daar kent Nederland geen kaart van
   }
-  kleurVlakken(K, r);
-  meet('hoogte en kleur');
-  // ---- gebouwen
-  h.stap('Gebouwen neerzetten', 0.64);
-  if (B) PD = pandenNl(K, G3, B, O);
-  K.P = PD;
-  const aantal = panden(K, PD);
-  meet('gebouwen');
-  if (nl && !G3) mist.includes('pand') || mist.push('pand');
-  // ---- wegen en alles wat erlangs staat
-  h.stap('Wegen verbinden', 0.74);
+  const P = plaats(la, lo, rd),
+    G = !m && rd && lijst ? gebied(lijst.L, max) : null,
+    // zonder straatlijst een vierkant dat elke computer aankan
+    TL = G?.T || vierkant(m || (rd ? Math.min(3000, Math.floor(Math.sqrt(max)) * T) : max > 100 ? 2500 : 1000)),
+    V = venster(TL),
+    zaad = Math.abs(Math.round(la * 1e4) * 31 + Math.round(lo * 1e4)),
+    VK = verdeel(TL, !rd),
+    IN = new Set(TL.map(t => t.join('_'))),
+    in_ = (x, y) => IN.has(Math.floor(x / T) + '_' + Math.floor(y / T));
+  if (G && lijst.plaats) naam = lijst.plaats; // wie een straat zoekt, krijgt de hele plaats waar die straat ligt
+  meet('gebied');
+  // ---- ophalen wat de hele stad nodig heeft; de vakken halen intussen hun eigen stuk
+  h.stap('De kaart ophalen', 0.02);
+  let aangevuld = [[], []];
+  const [grofR, kaartOsm] = [
+      rd ? await klok('hoogte', ahnGrof(rd, V)).catch(() => null) : null,
+      klok(
+        'wegen',
+        rd
+          ? osm(P, V, false, 28).catch(() => (mist.add('wegen'), nwb(rd, V).catch(() => []))) // valt de kaartserver uit, dan de wegen van het Rijk; later nog eens proberen
+          : osm(P, V, true, 55)
+      ).then(O => {
+        if (!O.some(e => e.tags?.highway) && !rd) throw Error('hier zijn geen straten');
+        for (const e of O) if (/^(busway|bus_guideway)$/.test(e.tags?.highway)) e.tags.highway = 'service'; // een vrije busbaan hoort bij de weg
+        if (lijst) aangevuld = aanvullen(O, lijst.L, in_);
+        return O;
+      }),
+    ],
+    fotoStad = rd && h.fotoJpeg ? klok('foto', luchtfoto(rd, V, px || 2048).then(h.fotoJpeg)).catch(() => null) : null,
+    ovStad = kaartOsm.then(
+      /* twee grote vragen tegelijk weigert de kaartserver soms */ L =>
+        L.some(e => e.type === 'way' && e.nodes && e.id)
+          ? Promise.all([
+              klok('ov', ovKaart(P, V)).catch(() => (mist.add('ov'), null)),
+              vertrektijden(P, V, DAGDELEN).catch(() => null),
+            ])
+          : null,
+      () => null
+    );
+  let nul = 0;
+  if (grofR || !rd) {
+    let L = [];
+    if (grofR) L = [...grofR.d].filter(z => z === z);
+    const lo_ = L.length ? rang(L, 0.03) : 0,
+      hi = L.length ? rang(L, 0.97) : 0;
+    if (lo_ < -12 || hi > 25) nul = Math.round(lo_ - 2);
+  } // het spel rekent rond nul: in een hoge streek zakt alles even ver
+  const grofK = grofR && new Raster(grofR.d, grofR.w, grofR.h, V.x, -V.z, 10),
+    grof = grofK
+      ? (x, y) => {
+          const z = grofK.bij(Math.max(V.x, Math.min(V.x + V.w - 1, x)), Math.max(-V.z - V.h + 1, Math.min(-V.z, y)));
+          return z === z && z !== undefined ? z - nul : 0;
+        }
+      : () => 0;
+  // ---- de vakken
+  const N = VK.length,
+    staat = new Array(N).fill(0),
+    toon = (i, d) => {
+      staat[i] = Math.min(1, d);
+      const af = staat.filter(v => v >= 0.99).length,
+        som = staat.reduce((a, b) => a + b, 0) / N;
+      h.stap(N > 1 && af ? `${af} van de ${N} stukken klaar` : som < 0.3 ? 'De kaart ophalen' : 'Straten en gebouwen neerzetten', 0.04 + som * 0.82); // prettier-ignore
+    },
+    opdracht = VK.map((q, i) => ({ ...q, rd, la, lo, basis: nul, zaad: zaad + i * 7919, px: rd ? Math.min(2048, Math.round(((px || 2048) / 2000) * Math.max(q.V.w, q.V.h))) : 0 })); // prettier-ignore
+  let L;
+  if (h.vakken) L = await h.vakken(opdracht, kaartOsm, toon);
+  else {
+    L = [];
+    for (const [i, o] of opdracht.entries())
+      L.push(await vak(o, kaartOsm, { foto: h.foto, schrijf: h.schrijf, stap: d => toon(i, d) }));
+  }
+  for (const q of L) for (const n of q.mist) mist.add(n);
+  const O = await kaartOsm;
+  meet('vakken');
+  for (const q of L) for (const n in q.tijd) tijd['vak ' + n] = (tijd['vak ' + n] || 0) + q.tijd[n];
+  // ---- wat over de naden heen gaat
+  h.stap('Wegen verbinden', 0.87);
+  const K = geheel(V, L, grof),
+    r = toeval(zaad);
   wegen(K, O);
-  if (!K.edges.length && rd) {
-    O.push(...(await nwb(rd, V).catch(() => [])));
-    wegen(K, O);
-  }
-  dingen(K, los, r);
-  hekken(K, los);
-  geparkeerd(K, los, r);
+  h.kijk?.(K, L, O);
+  const straten = controle(K, O, lijst?.L, in_);
+  Object.assign(straten, {
+    plaats: lijst?.plaats,
+    gebied: G?.hoe || 'vierkant',
+    naam: aangevuld[0],
+    nieuw: aangevuld[1].filter(n => K.names.includes(n)),
+  });
+  meet('wegennet');
+  const OV = await Promise.race([ovStad, new Promise(r => setTimeout(r, 12e3, 'laat'))]); // hooguit 12 tellen op bus en tram wachten; daarna komt de stad er zonder
+  if (OV === 'laat') mist.add('ov');
   let ov = null;
-  if (OV?.[0])
+  if (OV?.[0] && OV !== 'laat')
     try {
       ov = openbaarVervoer(K, O, ...OV, naam, P.naar);
       if (ov.abri.length) (K.ding.abri ??= []).push(...ov.abri);
@@ -262,42 +193,26 @@ export async function bouw({ id, la, lo, m, naam, regio, versie = 1 }, h) {
       h.meld?.('bus en tram: ' + (e.stack || e)); // zonder bus en tram is het nog steeds een stad
     }
   meet('bus en tram');
-  meet('wegen en spullen');
-  h.stap('Bomen planten', 0.8);
-  groen(K, los, r);
-  meet('bomen');
   // ---- wegschrijven
-  const TL = [],
-    TG = new Map();
-  for (let y = -af / 250; y < (m - af) / 250; y++) for (let x = -af / 250; x < (m - af) / 250; x++) TL.push([x, y]);
-  let k = 0,
-    bytes = 0;
+  h.stap('Alles bewaren', 0.9);
+  let bytes = L.reduce((s, q) => s + q.bytes, 0);
   const zet = async (p, b) => {
-    bytes += b.length;
-    await h.schrijf(p, b);
+    bytes += (await h.schrijf(p, b)) || 0;
   };
-  for (const [x, y] of TL) {
-    h.stap('Straten leggen', 0.83 + (0.12 * k++) / TL.length);
-    TG.set(x + '_' + y, grondTegel(K, x, y));
-  }
-  strepen(K, (x, y) => TG.get(Math.floor(x / 250) + '_' + Math.floor(y / 250)), O);
-  meet('straten');
-  h.stap('Alles bewaren', 0.95);
-  verdeelTegels(K);
-  for (const [x, y] of TL) await zet(`data/t/${x}_${y}.bin`, tegelBestand(K, TG.get(x + '_' + y), x, y));
-  await zet('data/basis.bin', basis(K, TL));
-  await zet('data/water.bin', water(TL.map(([x, y]) => [x, y, TG.get(x + '_' + y).W])));
-  TG.clear();
-  const ver = [];
-  for (const [a, b, q] of verte(K)) {
-    ver.push([a, b]);
-    await zet(`data/ver_${a}_${b}.bin`, q);
-  }
+  await zet('data/basis.bin', basis(K, L, TL, grofK && grof));
+  await zet('data/water.bin', water(L.flatMap(q => q.water)));
   await zet('data/parked.bin', geparkeerdBestand(K));
-  const L = lijnen(K, los, r);
-  straatspoor(K, L.rails);
-  const [nb, wj] = net(K, L, ver);
-  if (L.rails.length) Object.assign(wj, treinen(K, los.osm, L.rails, spoor, rd));
+  const LN = lijnen(K, { osm: O }, r);
+  straatspoor(K, LN.rails);
+  const [nb, wj] = net(
+    K,
+    LN,
+    L.flatMap(q => q.ver)
+  );
+  if (LN.rails.length) {
+    const spoor = rd && O.some(e => e.tags?.railway === 'rail' && e.p) ? await laadSpoorkaart().catch(() => null) : null; // prettier-ignore
+    Object.assign(wj, treinen(K, O, LN.rails, spoor, rd));
+  }
   if (ov?.ov) {
     Object.assign(wj, { lijnen: ov.lijnen, haltes: ov.haltes });
     await zet('data/ov.json', json(ov.ov));
@@ -306,58 +221,62 @@ export async function bouw({ id, la, lo, m, naam, regio, versie = 1 }, h) {
   await zet('data/world.json', json(wj));
   await zet('data/winkels.json', json({ merken: {}, puien: [], gangen: {}, vloer: [], eigen: [], leeg: {} }));
   await zet('data/kunst.json', json({ punten: [] }));
-  meet('bewaren');
-  h.stap('Licht en schaduw', 0.98);
-  const [a, b] = hemel(K);
+  h.stap('Licht en schaduw', 0.95);
+  const [a, b] = hemel(K, L, grofK && grof);
   await zet('data/hemel.webp', a);
   await zet('data/hoog.webp', b);
-  if (K.foto) await zet('data/ortho.jpg', foto);
-  else if (h.jpeg) await zet('data/ortho.jpg', await h.jpeg(m, m, verf(K)));
-  meet('licht');
-  const zk = O.find(e => e.tags?.amenity === 'hospital' && (e.xy || e.p)),
+  const foto = await fotoStad;
+  if (foto) await zet('data/ortho.jpg', foto);
+  else {
+    if (rd) mist.add('foto');
+    if (h.jpeg) await zet('data/ortho.jpg', await (L[0].verf && L.length === 1 ? h.jpeg(V.w, V.h, L[0].verf) : h.jpeg(V.w / 2, V.h / 2, verfKaart(K)))); // prettier-ignore
+  }
+  meet('bewaren');
+  const zk = O.find(e => e.tags?.amenity === 'hospital' && (e.xy || e.p) && in_(...(e.xy || zwaar(e.p)))),
     zp = zk && (zk.xy || zwaar(zk.p)),
+    aantal = L.reduce((s, q) => s + q.aantal.panden, 0),
     stad = {
       id,
       naam,
       regio,
-      bron: B ? 'nl' : 'osm',
+      bron: rd ? 'nl' : 'osm',
       live: versie,
       versie: `${versie}.0.${Math.floor(T0 / 1000)}`,
       engineMin: '2.0.0',
       plek: [la, lo],
       ...(rd ? { rd } : {}),
-      tegel: 250,
+      tegel: T,
       venster: V,
-      ...plekken(
-        K,
-        naam,
-        zp && Math.abs(zp[0]) < m / 2 && Math.abs(zp[1]) < m / 2 ? { x: zp[0], z: -zp[1] } : null,
-        zo
-      ),
-      dichtheid: Math.round(aantal / ((m * m) / 1e6)),
+      ...plekken(K, naam, zp ? { x: zp[0], z: -zp[1] } : null, zaad),
+      dichtheid: Math.round(aantal / (TL.length / 16)),
       lagen: [],
       ...(ov?.ov
         ? { ov: true, ovTijden: ov.ov.geschat ? (ov.verslag.echteTijden ? 'deels' : 'geschat') : 'echt' }
         : {}),
       ...(ov?.bussen.length ? { bussen: ov.bussen } : {}),
-      ...(K.basis ? { nul: K.basis } : {}),
-      mist,
+      ...(nul ? { nul } : {}),
+      mist: [...mist],
+      straten: { gebied: straten.gebied, bron: straten.bron, stad: straten.stad, mist: straten.mist },
+      km2: TL.length / 16,
     };
   await zet('stad.json', json(stad));
   tijd.totaal = Date.now() - T0;
   return {
     stad,
     tijd,
-    mist,
+    mist: stad.mist,
     bytes,
+    straten,
     ov: ov?.verslag,
     aantal: {
+      km2: TL.length / 16,
+      vakken: N,
+      tegels: TL.length,
       panden: aantal,
       bomen: K.boom.length,
       wegen: K.edges.length,
       autos: K.auto.length,
-      struiken: K.struik.length,
-      tegels: TL.length,
+      struiken: L.reduce((s, q) => s + q.aantal.struiken, 0),
     },
   };
 }

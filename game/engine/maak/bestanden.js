@@ -138,27 +138,29 @@ const VOOR = new Uint8Array(32);
   [18, 5],
   [19, 9],
 ].forEach(([k, v]) => (VOOR[k] = v));
-/** basis.bin: grove kaart en hoogte van het hele gebied, en de bomen */
-export function basis(K, tegels) {
+/** Het grove beeld van één vak, over de rechthoek C: klassen per 2 m en hoogtes per 10 m (water als negatief merkteken in `nat`) */
+export function basisVak(K, C) {
   const { V } = K,
-    w = V.w / 2,
-    h = V.h / 2,
+    w = C.w / 2,
+    h = C.h / 2,
+    c0 = (C.x - V.x) * 2,
+    r0 = (C.z - V.z) * 2,
     A = new Uint8Array(w * h);
   for (let r = 0; r < h; r++)
     for (let c = 0; c < w; c++) {
       let b = 0;
       for (let j = 0; j < 4; j++)
         for (let i = 0; i < 4; i++) {
-          const o = (r * 4 + j) * K.W2 + c * 4 + i,
+          const o = (r0 + r * 4 + j) * K.W2 + c0 + c * 4 + i,
             k = K.top[o] || K.kl[o];
           if (!b || VOOR[k] > VOOR[b]) b = k;
         }
-      A[r * w + c] = (r && c && r < h - 1 && c < w - 1) || (K.zee && b === 17) ? b : 10;
+      A[r * w + c] = b;
     }
-  const n = V.w / 10,
-    m = V.h / 10,
+  const n = C.w / 10,
+    m = C.h / 10,
     H = new Float32Array(n * m),
-    rand = [];
+    nat = new Uint8Array(n * m);
   for (let r = 0; r < m; r++)
     for (let c = 0; c < n; c++) {
       let z = 0,
@@ -166,55 +168,104 @@ export function basis(K, tegels) {
         q = 0;
       for (let j = 1; j < 10; j += 2)
         for (let i = 1; i < 10; i += 2) {
-          const x = V.x + c * 10 + i,
-            y = -V.z - r * 10 - j,
+          const x = C.x + c * 10 + i,
+            y = -C.z - r * 10 - j,
             k = K.op(x, y),
             g = K.hoog(x, y, k);
           z += g / 25;
           if (g < l) l = g;
-          if (k === 17) q++;
+          if (k === 17) q = 1;
         }
       H[r * n + c] = q ? l - 1.6 : z;
-      if (!q && (!r || !c || r === m - 1 || c === n - 1)) rand.push(H[r * n + c]);
+      nat[r * n + c] = q;
     }
+  return { A, H, nat };
+}
+/** Vakken samenvoegen tot basis.bin. L: [{ C, T, basis }]; tegels: alle tegels; land(x, y): de grove hoogte waar geen vak ligt */
+export function basis(K, L, tegels, land) {
+  const { V } = K,
+    w = V.w / 2,
+    h = V.h / 2,
+    A = new Uint8Array(w * h).fill(10),
+    n = V.w / 10,
+    m = V.h / 10,
+    H = new Float32Array(n * m),
+    er = new Uint8Array(n * m),
+    rand = [];
+  for (const { C, T, basis: b } of L)
+    for (const [ix, iy] of T) {
+      const x = ix * 250,
+        z = -(iy + 1) * 250,
+        zet = (uit, bron, s, W, w, k) => {
+          for (let r = 0; r < k; r++) {
+            const o = ((z - C.z) / s + r) * w + (x - C.x) / s;
+            uit.set(bron.subarray(o, o + k), ((z - V.z) / s + r) * W + (x - V.x) / s);
+          }
+        };
+      zet(A, b.A, 2, w, C.w / 2, 125);
+      zet(H, b.H, 10, n, C.w / 10, 25);
+      zet(er, b.nat.map(v => v + 1), 10, n, C.w / 10, 25); // prettier-ignore
+    }
+  const buitenste = (r, c, h, w) => !r || !c || r === h - 1 || c === w - 1;
+  for (let r = 0; r < h; r++)
+    for (let c = 0; c < w; c++) if (buitenste(r, c, h, w) && !(K.zee && A[r * w + c] === 17)) A[r * w + c] = 10;
+  for (let i = 0; i < H.length; i++) {
+    const r = (i / n) | 0,
+      c = i % n;
+    if (!er[i]) H[i] = land?.(V.x + c * 10 + 5, -V.z - r * 10 - 5) ?? NaN;
+    if (buitenste(r, c, m, n) && er[i] !== 2 && H[i] === H[i]) rand.push(H[i]);
+  }
   const md = rand.length ? rang(rand, 0.5) : 0;
   K.randhoogte = md;
-  for (let r = 0; r < m; r++)
-    for (let c = 0; c < n; c++)
-      if (
-        (!r || !c || r === m - 1 || c === n - 1) &&
+  for (let i = 0; i < H.length; i++) {
+    const r = (i / n) | 0,
+      c = i % n;
+    if (
+      H[i] !== H[i] ||
+      (buitenste(r, c, m, n) &&
         !(
           K.zee &&
           A[(r ? (r === m - 1 ? h - 1 : r * 5 + 2) : 0) * w + (c ? (c === n - 1 ? w - 1 : c * 5 + 2) : 0)] === 17
-        )
-      )
-        H[r * n + c] = md; // de buitenste strook loopt door tot de horizon: gras, en aan de kust zee
-  const x0 = V.x - 100,
-    x1 = V.x + V.w + 100,
-    z0 = V.z - 100,
-    z1 = V.z + V.h + 100,
-    G = [
-      [x0, z0],
-      [x1, z0],
-      [x1, z1],
-      [x0, z1],
-    ],
+        ))
+    )
+      H[i] = md; // de buitenste strook loopt door tot de horizon: gras, en aan de kust zee
+  }
+  // hoe ver je nog kunt lopen: tot 100 m voorbij de laatste tegel, ook waar het gebied geen rechthoek is
+  const er_ = new Set(tegels.map(t => t.join('_'))),
     R = [];
   for (let r = 0; r < V.h / 25; r++)
     for (let c = 0; c < V.w / 25; c++) {
       const x = V.x + 12.5 + c * 25,
-        z = V.z + 12.5 + r * 25;
-      R.push(Math.round(Math.min(x - x0, x1 - x, z - z0, z1 - z)));
+        y = -V.z - 12.5 - r * 25,
+        ix = Math.floor(x / 250),
+        iy = Math.floor(y / 250),
+        in_ = er_.has(ix + '_' + iy);
+      let d = 750;
+      for (let i = -3; i <= 3; i++)
+        for (let j = -3; j <= 3; j++)
+          if (er_.has(ix + i + '_' + (iy + j)) !== in_) {
+            const dx = Math.max((ix + i) * 250 - x, 0, x - (ix + i + 1) * 250),
+              dy = Math.max((iy + j) * 250 - y, 0, y - (iy + j + 1) * 250);
+            d = Math.min(d, Math.hypot(dx, dy));
+          }
+      R.push(Math.round(100 + (in_ ? d : -d)));
     }
-  const B = [],
-    L = [];
+  const G = [
+      [V.x - 100, V.z - 100],
+      [V.x + V.w + 100, V.z - 100],
+      [V.x + V.w + 100, V.z + V.h + 100],
+      [V.x - 100, V.z + V.h + 100],
+    ],
+    B = [],
+    M = [];
   for (const [k, l] of [...groep(K.boom, v => v)].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
-    L.push([...k.split('_').map(Number), B.length, l.length]);
-    B.push(...l);
+    M.push([...k.split('_').map(Number), B.length, l.length]);
+    for (const b of l) B.push(b);
   }
-  return new PakUit({ venster: [V.x, V.z, V.w, V.h], tegel: 250, tegels, grens: G, speel: G, bomen: L })
+  K.kaart = A;
+  return new PakUit({ venster: [V.x, V.z, V.w, V.h], tegel: 250, tegels, grens: G, speel: G, bomen: M })
     .bij('kaart', A, w)
-    .bij('hoogte', vlak16(H.map(v => Math.round(v * 100))), n)
+    .bij('hoogte', vlak16(Int16Array.from(H, v => Math.round(v * 100))), n)
     .bij('rand', vlak16(R), V.w / 25)
     .bij(
       'boom',
@@ -237,16 +288,15 @@ export function basis(K, tegels) {
     )
     .bytes();
 }
-/** schrijft alle watervlakken uit lijst L samen als één bestand */
+/** alle watervlakken samen als één bestand; L: [{ t: tegel, nv, ni, b: ingepakte stukken }] */
 export function water(L) {
-  const p = new PakUit({ b: [] }),
-    D = [];
-  for (const [ix, iy, w] of L)
-    if (w.nv) {
-      p.h.b.push([ix, iy, w.nv, w.ix.length]);
-      D.push(...w.water());
-    }
-  return p.bij('water', D).bytes();
+  const p = new PakUit({ b: L.map(w => [...w.t, w.nv, w.ni]) });
+  return p
+    .bij(
+      'water',
+      L.flatMap(w => w.b)
+    )
+    .bytes();
 }
 /** gebouwen voor in de verte, per vijf bij vijf tegels: [[a, b, bytes]] */
 export function verte(K) {
@@ -344,8 +394,8 @@ export function net(K, L, ver) {
     },
   ];
 }
-/** hemel.webp en hoog.webp (de inhoud is een gewone BMP, de browser kijkt naar de inhoud): hoeveel hemel er te zien is en hoe hoog alles is, per 2 m */
-export function hemel(K) {
+/** hoeveel hemel er te zien is en hoe hoog alles is, per 2 m, over de rechthoek C van een vak. K.V is ruimer, zodat ook de huizen van de buren meetellen */
+export function hemelVak(K, C) {
   const { V } = K,
     w = V.w / 2,
     h = V.h / 2,
@@ -433,43 +483,86 @@ export function hemel(K) {
     if (huis[i]) v0[i] = v1[i] = vb[i] = NaN;
   }
   const zacht = [v0, vb, v1].map(a => glad(vulLeeg(a, w, h), w, h, 1, 1)),
-    I = new Uint8Array(n * 3),
-    O = new Uint8Array(n * 3),
+    cw = C.w / 2,
+    ch = C.h / 2,
+    c0 = (C.x - V.x) / 2,
+    r0 = (C.z - V.z) / 2,
+    I = new Uint8Array(cw * ch * 3),
+    O = new Float32Array(cw * ch * 2);
+  for (let r = 0; r < ch; r++)
+    for (let c = 0; c < cw; c++) {
+      const i = (r0 + r) * w + c0 + c,
+        o = r * cw + c;
+      for (let k = 0; k < 3; k++)
+        I[o * 3 + k] = Math.round(
+          255 * Math.max(0, Math.min(1, k === 2 ? Math.max(zacht[2][i], zacht[0][i]) : zacht[k][i]))
+        );
+      O[o * 2] = Math.max(G[i], huis[i] ? D[i] : B[i] > 2.2 ? G[i] + B[i] * 0.6 : G[i]);
+      O[o * 2 + 1] = G[i];
+    }
+  return { I, O };
+}
+/** hemel.webp en hoog.webp (de inhoud is een gewone BMP, de browser kijkt naar de inhoud) uit de vakken L: [{ C, T, hemel }] */
+export function hemel(K, L, land) {
+  const { V } = K,
+    w = V.w / 2,
+    h = V.h / 2,
+    n = w * h,
     md = K.randhoogte,
-    b8 = (v, s) => Math.max(0, Math.min(255, Math.round((v + 4) / s)));
+    b8 = (v, s) => Math.max(0, Math.min(255, Math.round((v + 4) / s))),
+    I = new Uint8Array(n * 3).fill(255),
+    O = new Uint8Array(n * 3);
+  if (L.reduce((s, q) => s + q.T.length, 0) * 62500 < V.w * V.h)
+    for (let r = 0; r < h; r++)
+      for (let c = 0; c < w; c++) {
+        const z = land?.(V.x + c * 2 + 1, -V.z - r * 2 - 1) ?? md,
+          i = (r * w + c) * 3;
+        O[i] = b8(z, 0.3);
+        O[i + 1] = O[i + 2] = b8(z, 0.1);
+      }
+  for (const { C, T, hemel: q } of L)
+    for (const [ix, iy] of T) {
+      const c0 = (ix * 250 - V.x) / 2,
+        r0 = (-(iy + 1) * 250 - V.z) / 2,
+        dc = (V.x - C.x) / 2,
+        dr = (V.z - C.z) / 2;
+      for (let r = r0; r < r0 + 125; r++)
+        for (let c = c0; c < c0 + 125; c++) {
+          const o = (r + dr) * (C.w / 2) + c + dc,
+            i = (r * w + c) * 3,
+            f = Math.min(1, Math.min(r, c, h - 1 - r, w - 1 - c) / 24),
+            s = f * f * (3 - 2 * f);
+          for (let k = 0; k < 3; k++) I[i + k] = Math.round(255 - (255 - q.I[o * 3 + k]) * s);
+          O[i] = b8(q.O[o * 2], 0.3);
+          O[i + 1] = O[i + 2] = b8(q.O[o * 2 + 1], 0.1);
+        }
+    }
   for (let r = 0; r < h; r++)
     for (let c = 0; c < w; c++) {
-      const i = r * w + c,
-        d = Math.min(r, c, h - 1 - r, w - 1 - c),
-        f = Math.min(1, d / 24),
-        s = f * f * (3 - 2 * f),
-        g = d < 4 ? md : G[i];
-      for (let k = 0; k < 3; k++)
-        I[i * 3 + k] = Math.round(
-          255 * (1 - (1 - Math.max(0, Math.min(1, k === 2 ? Math.max(zacht[2][i], zacht[0][i]) : zacht[k][i]))) * s)
-        );
-      O[i * 3] = b8(d < 4 ? md : Math.max(g, huis[i] ? D[i] : B[i] > 2.2 ? G[i] + B[i] * 0.6 : g), 0.3);
-      O[i * 3 + 1] = O[i * 3 + 2] = b8(g, 0.1);
+      if (r > 3 && r < h - 4 && c === 4) c = w - 4;
+      const i = (r * w + c) * 3;
+      O[i] = b8(md, 0.3);
+      O[i + 1] = O[i + 2] = b8(md, 0.1);
     }
   return [bmp(I, w, h), bmp(O, w, h)];
 }
-/** geen luchtfoto: de kaart van boven geschilderd, 1 m per punt */
-export function verf(K) {
-  const w = K.V.w,
-    h = K.V.h,
-    d = new Uint8ClampedArray(w * h * 4);
-  for (let r = 0; r < h; r++)
-    for (let c = 0; c < w; c++) {
-      const x = K.V.x + c + 0.5,
-        y = -K.V.z - r - 0.5,
+/** geen luchtfoto: de rechthoek C van boven geschilderd, 1 m per punt */
+export function verfVak(K, C) {
+  const d = new Uint8ClampedArray(C.w * C.h * 4);
+  for (let r = 0; r < C.h; r++)
+    for (let c = 0; c < C.w; c++) {
+      const x = C.x + c + 0.5,
+        y = -C.z - r - 0.5,
         p = K.wie(x, y),
         k = K.opTop(x, y) || K.op(x, y),
-        q = p ? K.P[p - 1].dakkl || [120, 96, 88] : KLEUR[k] || [120, 120, 118],
-        o = (r * w + c) * 4;
-      d[o] = q[0];
-      d[o + 1] = q[1];
-      d[o + 2] = q[2];
-      d[o + 3] = 255;
+        q = p ? K.P[p - 1].dakkl || [120, 96, 88] : KLEUR[k] || [120, 120, 118];
+      d.set([...q, 255], (r * C.w + c) * 4);
     }
+  return d;
+}
+/** hetzelfde voor de hele stad uit de grove kaart (na `basis`): 2 m per punt, als de luchtfoto van een Nederlandse plaats niet kwam */
+export function verfKaart(K) {
+  const d = new Uint8ClampedArray(K.kaart.length * 4);
+  for (let i = 0; i < K.kaart.length; i++) d.set([...(K.kaart[i] === 18 ? [120, 96, 88] : KLEUR[K.kaart[i]] || [120, 120, 118]), 255], i * 4); // prettier-ignore
   return d;
 }

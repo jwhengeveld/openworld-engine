@@ -1,8 +1,11 @@
-// Een stad die nog niet bestaat ter plekke maken: ?plek=<breedte>,<lengte> (met &km=1 en &naam=... als je wilt, &opnieuw=1 om hem opnieuw te bouwen), of kiezen met "Een andere plek".
+// Een stad die nog niet bestaat ter plekke maken: ?plek=<breedte>,<lengte> (de hele plaats; met &km=1 alleen een vierkant van 1 km, &naam=... voor de naam, &opnieuw=1 om hem opnieuw te bouwen), of kiezen met "Een andere plek".
 // Dit draait op de hoofddraad voordat het spel geladen is; het werk zelf gebeurt in werker.js.
 import { cityPackGet } from '../kern/cache.js';
 import { zoek } from './zoeken.js';
-/** hoger maken als de bouw verandert: dan worden bewaarde plekken bij ?plek= opnieuw gemaakt */ const VERSIE = 9;
+/** hoger maken als de bouw verandert: dan worden bewaarde plekken bij ?plek= opnieuw gemaakt */ const VERSIE = 10;
+/** Hoeveel tegels van 250 m een plaats hooguit krijgt. Computer: 25 km², genoeg voor een hele plaats als Veenendaal (21 km²); meer duurt langer dan een minuut en kost te veel geheugen. Tablet en telefoon: 2,5 km² */
+const RUIM = 400,
+  KLEIN = 40;
 const $ = i => document.getElementById(i),
   kap = (v, a, b) => Math.max(a, Math.min(b, v));
 /** ?plek= uit het adres, of null */
@@ -12,19 +15,21 @@ export function leesPlek(P) {
   const la = Math.round(m[1] * 1e4) / 1e4,
     lo = Math.round(m[2] * 1e4) / 1e4,
     zuinig = matchMedia('(pointer:coarse)').matches || (navigator.deviceMemory || 8) < 8;
-  const km = P.get('km') ? kap(Math.round(+P.get('km') * 2) / 2 || 1, 1, 2) : zuinig ? 1 : 1.5,
-    g = v => (v < 0 ? 'm' : '') + Math.round(Math.abs(v) * 1e4); // een tablet krijgt een kleiner stuk: dat bouwt sneller en past beter in het geheugen
+  const km = P.get('km') ? kap(Math.round(+P.get('km') * 2) / 2 || 1, 1, 2) : 0, // zonder km: de hele plaats
+    g = v => (v < 0 ? 'm' : '') + Math.round(Math.abs(v) * 1e4);
   return {
     la,
     lo,
     m: km * 1000,
+    max: zuinig ? KLEIN : RUIM, // een tablet krijgt een kleiner stuk: dat bouwt sneller en past beter in het geheugen
+    zuinig,
     naam: (P.get('naam') || '')
       .replace(/[<>&"]/g, '')
       .trim()
       .slice(0, 40),
-    id: `live-${g(la)}-${g(lo)}-${km * 10}`,
+    id: `live-${g(la)}-${g(lo)}-${km ? km * 10 : zuinig ? 98 : 99}`,
     opnieuw: P.has('opnieuw'),
-    px: zuinig ? 2048 : km > 1 ? 4096 : 3072,
+    px: zuinig ? 2048 : 4096,
   };
 }
 /** de stad van deze plek: uit de opslag, of nu gemaakt */
@@ -43,16 +48,16 @@ export async function maakPlek(o) {
   const kop = document.querySelector('#laden h1');
   if (kop) kop.textContent = o.naam || 'Een nieuwe plek';
   document.querySelector('.trammetje')?.style.setProperty('display', 'none');
-  const H = ['Kaart ophalen', 'Gebouwen', 'Wegen en bomen', 'Straten', 'Bewaren'],
-    G = [0.56, 0.74, 0.83, 0.95, 1.01];
+  const H = ['Kaart ophalen', 'Straten en gebouwen', 'Wegen verbinden', 'Bewaren'],
+    G = [0.25, 0.87, 0.9, 1.01];
   $('l-haltes')?.replaceChildren(...H.map(n => Object.assign(document.createElement('li'), { textContent: n })));
   const t0 = Date.now(),
     toon = (tekst, deel) => {
       $('l-wat').textContent = tekst;
       $('l-hoe').textContent =
-        Date.now() - t0 > 45e3
+        Date.now() - t0 > 80e3
           ? 'Het duurt iets langer dan anders. De kaart antwoordt traag.'
-          : 'Deze stad bestaat nog niet en wordt nu voor je gemaakt. Dat duurt meestal minder dan een minuut en hoeft maar één keer.';
+          : 'Deze stad bestaat nog niet en wordt nu voor je gemaakt. Dat duurt meestal ongeveer een minuut en hoeft maar één keer.';
       $('l-pct').textContent = Math.round(deel * 100) + '%';
       $('laden').style.setProperty('--p', deel.toFixed(3));
       const n = G.findIndex(g => deel < g);
@@ -66,7 +71,7 @@ export async function maakPlek(o) {
       stop = setTimeout(() => {
         w.terminate();
         nee(Error('traag'));
-      }, 240e3),
+      }, 480e3),
       uit = f => {
         clearTimeout(stop);
         w.terminate();
@@ -91,7 +96,15 @@ export async function maakPlek(o) {
   if (kop) kop.textContent = r.stad.naam;
   window.ngLive = { ...r, stad: undefined, wacht: Date.now() - t0 };
   console.info(`${r.stad.naam} is gemaakt in ${((Date.now() - t0) / 1000).toFixed(1)} s`, r.tijd, r.aantal, r.mist);
+  meldStraten(r.straten);
   return { ...r.stad, id: o.id, _uitPakket: true };
+}
+/** staat elke straat uit de bronnen ook in de stad? Wat ontbreekt komt in de console */
+function meldStraten(s) {
+  if (!s) return;
+  console.info(`Straten: ${s.stad} van de ${s.bron} namen in dit gebied staan op de kaart (${s.gebied})`);
+  if (s.naam.length || s.nieuw.length) console.info('Aangevuld uit de BAG:', { naam: s.naam, weg: s.nieuw });
+  if (s.mist.length) console.warn('Deze straten ontbreken:\n' + s.mist.join('\n'));
 }
 /** wat er tegen de speler gezegd wordt als het maken mislukt */
 export const maakFout = e => {
@@ -197,9 +210,9 @@ export async function bouwStil(o) {
         w.terminate();
         ok(v);
       },
-      t = setTimeout(() => uit(false), 240e3);
+      t = setTimeout(() => uit(false), 480e3);
     w.onmessage = ({ data: d }) => (d.klaar || d.fout) && uit(!!d.klaar);
     w.onerror = () => uit(false);
-    w.postMessage({ ...o, versie: VERSIE });
+    w.postMessage({ ...o, stil: true, versie: VERSIE });
   });
 }

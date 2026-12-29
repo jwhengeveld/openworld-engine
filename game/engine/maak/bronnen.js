@@ -123,9 +123,55 @@ async function haal(url, { keer = 2, sec = 20, ...o } = {}) {
       await new Promise(r => setTimeout(r, 400 * i));
     }
 }
-const tekst = async (u, o) => new TextDecoder().decode(await haal(u, o));
+/** ophalen wat meer vakken van een stad nodig hebben: een hulpdraad vraagt het via `deler.haal` aan de draad die de vakken verdeelt, dan gaat elk stuk maar één keer over het net */
+export const deler = { haal: null };
+const samen = u => (deler.haal ? deler.haal(u) : haal(u));
+/** hetzelfde stuk maar één keer ophalen: `n` tegelijk, en de laatste `mb` megabyte blijft bij de hand */
+export function deelHaal(n = 24, mb = 150) {
+  const M = new Map(),
+    R = [];
+  let open = 0,
+    vol = 0;
+  const door = () => {
+    while (open < n && R.length) {
+      const [u, ok, nee] = R.shift();
+      open++;
+      haal(u)
+        .then(b => {
+          vol += b.length;
+          for (const [k, q] of M) {
+            if (vol <= mb * 1e6) break;
+            if (q.b && k !== u) {
+              vol -= q.b;
+              M.delete(k);
+            }
+          }
+          const q = M.get(u);
+          if (q) q.b = b.length;
+          ok(b);
+        }, nee)
+        .finally(() => {
+          open--;
+          door();
+        });
+    }
+  };
+  return u => {
+    let q = M.get(u);
+    if (!q) {
+      M.set(u, (q = { b: 0 }));
+      q.p = new Promise((ok, nee) => R.push([u, ok, nee]));
+      q.p.catch(() => M.delete(u));
+      door();
+    }
+    return q.p;
+  };
+}
+/** haalt een tekst op */
+export const tekst = async (u, o) => new TextDecoder().decode(await haal(u, o));
+const tekstSamen = async u => new TextDecoder().decode(await samen(u));
 /** een lijst afwerken met hooguit n tegelijk */
-async function rij(L, n, f) {
+export async function rij(L, n, f) {
   const uit = new Array(L.length);
   let i = 0;
   await Promise.all(
@@ -163,6 +209,79 @@ export const BGTLAGEN = new Set([
   'straatmeubilair',
   'functioneelgebied',
 ]);
+/** Een kaartblad loopt een stukje door over zijn rand. Hier wordt alles precies op de rand (0 tot 1) afgeknipt: punten erbuiten vervallen, lijnen worden stukken, vlakken blijven dicht.
+ *  Losse hoekpunten naar de rand schuiven mag niet: dan draait elke schuine kant mee en ligt een weg bij de naad als een punt over zijn buren */
+export function opBlad(g, soort) {
+  const uit = [];
+  for (const p of g) {
+    if (soort === 1) {
+      const q = [];
+      for (let i = 0; i < p.length; i += 2)
+        if (p[i] >= 0 && p[i] < 1 && p[i + 1] >= 0 && p[i + 1] < 1) q.push(p[i], p[i + 1]);
+      if (q.length) uit.push(q);
+      continue;
+    }
+    if (p.every(v => v >= 0 && v <= 1)) {
+      uit.push(p.slice());
+      continue;
+    }
+    if (soort === 2) {
+      let q = [];
+      for (let i = 0; i + 3 < p.length; i += 2) {
+        const a = [p[i], p[i + 1]],
+          d = [p[i + 2] - a[0], p[i + 3] - a[1]];
+        let t0 = 0,
+          t1 = 1;
+        for (const k of [0, 1]) {
+          if (!d[k]) {
+            if (a[k] < 0 || a[k] > 1) t1 = -1;
+            continue;
+          }
+          const u = -a[k] / d[k],
+            v = (1 - a[k]) / d[k];
+          t0 = Math.max(t0, Math.min(u, v));
+          t1 = Math.min(t1, Math.max(u, v));
+        }
+        if (t1 > t0) {
+          if (t0 > 0 || !q.length) {
+            if (q.length) uit.push(q);
+            q = [a[0] + d[0] * t0, a[1] + d[1] * t0];
+          }
+          q.push(a[0] + d[0] * t1, a[1] + d[1] * t1);
+        }
+        if (t1 < 1 && q.length) {
+          uit.push(q);
+          q = [];
+        }
+      }
+      if (q.length) uit.push(q);
+      continue;
+    }
+    let q = p;
+    for (const [k, rand, om] of [
+      [0, 0, 1],
+      [0, 1, -1],
+      [1, 0, 1],
+      [1, 1, -1],
+    ]) {
+      const r = [];
+      for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) {
+        const a = (q[j + k] - rand) * om,
+          b = (q[i + k] - rand) * om;
+        if (a >= 0 !== b >= 0) {
+          const t = a / (a - b),
+            c = [q[j] + (q[i] - q[j]) * t, q[j + 1] + (q[i + 1] - q[j + 1]) * t];
+          c[k] = rand;
+          r.push(c[0], c[1]);
+        }
+        if (b >= 0) r.push(q[i], q[i + 1]);
+      }
+      q = r;
+    }
+    if (q.length >= 6) uit.push(q);
+  }
+  return uit;
+}
 /** de Basisregistratie Grootschalige Topografie: per laag [{ soort, a, g }] in meters. `rand` = zijden die op de grens van een kaartblad liggen, bestaan alleen op papier */
 export async function bgt(rd, V, tel) {
   const c0 = Math.floor((rd[0] + V.x + 285401.92) / BM),
@@ -176,7 +295,7 @@ export async function bgt(rd, V, tel) {
   await rij(L, 12, async ([r, c]) => {
     let m;
     try {
-      m = mvt(await haal(`${BGT}${r}/${c}?f=mvt`), BGTLAGEN);
+      m = mvt(await samen(`${BGT}${r}/${c}?f=mvt`), BGTLAGEN);
     } catch (e) {
       mis++;
       return;
@@ -188,14 +307,13 @@ export async function bgt(rd, V, tel) {
     for (const n in m)
       for (const f of m[n]) {
         if (f.a.status && f.a.status !== 'bestaand') continue;
-        const g = f.g.map(p => {
-          const q = new Array(p.length);
-          for (let i = 0; i < p.length; i += 2) {
-            q[i] = x + Math.max(0, Math.min(1, p[i])) * BM;
-            q[i + 1] = y - Math.max(0, Math.min(1, p[i + 1])) * BM;
+        const g = opBlad(f.g, f.soort);
+        if (!g.length) continue;
+        for (const q of g)
+          for (let i = 0; i < q.length; i += 2) {
+            q[i] = x + q[i] * BM;
+            q[i + 1] = y - q[i + 1] * BM;
           }
-          return q;
-        });
         (uit[n] ??= []).push({ soort: f.soort, a: f.a, g });
       }
   });
@@ -203,6 +321,17 @@ export async function bgt(rd, V, tel) {
   uit.mis = mis;
   return uit;
 }
+/** kent de Nederlandse kaart deze plek? Net over de grens zijn de bladen leeg */
+export async function kentBgt(rd) {
+  const L = await bgt(rd, { x: -100, z: -100, w: 200, h: 200 });
+  return !!(L.wegdeel?.length || L.waterdeel?.length || L.begroeidterreindeel?.length);
+}
+/** de grond op 10 m, voor een heel gebied in één keer: { w, h, d } */
+export const ahnGrof = (rd, V) =>
+  haal(
+    `https://service.pdok.nl/rws/ahn/wcs/v1_0?service=WCS&version=2.0.1&request=GetCoverage&coverageId=dtm_05m&format=image/tiff&subset=x(${rd[0] + V.x},${rd[0] + V.x + V.w})&subset=y(${rd[1] - V.z - V.h},${rd[1] - V.z})&scaleFactor=0.05`,
+    { sec: 20 }
+  ).then(tiff);
 /** Actueel Hoogtebestand Nederland op 1 m: { w, h, d } vanaf (V.x - pad, noord) */
 export const ahn = (soort, rd, V, pad) => {
   const x = rd[0] + V.x - pad,
@@ -217,13 +346,15 @@ export const luchtfoto = (rd, V, px) => {
   const n = px > 2048 ? 2 : 1,
     w = V.w / n,
     h = V.h / n,
-    m = Math.round(px / n),
+    lang = Math.max(V.w, V.h),
+    mw = Math.round((px * V.w) / lang / n),
+    mh = Math.round((px * V.h) / lang / n),
     L = [];
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) L.push([c, r]);
   return Promise.all(
     L.map(async ([c, r]) => {
       const b = await haal(
-        `https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0?service=WMS&version=1.3.0&request=GetMap&layers=Actueel_orthoHR&styles=&crs=EPSG:28992&bbox=${rd[0] + V.x + c * w},${rd[1] - V.z - (r + 1) * h},${rd[0] + V.x + (c + 1) * w},${rd[1] - V.z - r * h}&width=${m}&height=${m}&format=image/jpeg`,
+        `https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0?service=WMS&version=1.3.0&request=GetMap&layers=Actueel_orthoHR&styles=&crs=EPSG:28992&bbox=${rd[0] + V.x + c * w},${rd[1] - V.z - (r + 1) * h},${rd[0] + V.x + (c + 1) * w},${rd[1] - V.z - r * h}&width=${mw}&height=${mh}&format=image/jpeg`,
         { sec: 25 }
       );
       if (b[0] !== 255) throw Error('geen luchtfoto');
@@ -244,18 +375,18 @@ export async function gebouwen3d(P, V, tel) {
     const W = [];
     if (u) {
       u = new URL(u, basis).href;
-      if (/\.json/.test(u.split('?')[0])) W.push(tekst(u).then(q => loop(JSON.parse(q).root, u, k)));
+      if (/\.json/.test(u.split('?')[0])) W.push(tekstSamen(u).then(q => loop(JSON.parse(q).root, u, k)));
       else if (!t.children?.length) L.push([u, k]);
     }
     for (const c of t.children || []) W.push(loop(c, basis, k));
     await Promise.all(W);
   };
-  await loop(JSON.parse(await tekst(B3)).root, B3 + '/', [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  await loop(JSON.parse(await tekstSamen(B3)).root, B3 + '/', [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   const uit = new Map();
   let mis = 0;
   await rij(L, 8, async ([u, k]) => {
     try {
-      const g = glb(await haal(u)),
+      const g = glb(await samen(u)),
         op = [1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1],
         id = g.tabel('identificatie'),
         jaar = g.tabel('oorspronkelijkBouwjaar'),
@@ -337,14 +468,22 @@ function bol(x, y, z) {
   }
   return [la / RAD, Math.atan2(y, x) / RAD, p / Math.cos(la) - n];
 }
-/** terugval voor het wegennet: Nationaal Wegenbestand (Rijkswaterstaat, CC0), in dezelfde vorm als de wegen uit OpenStreetMap */
+/** terugval voor het wegennet: Nationaal Wegenbestand (Rijkswaterstaat, CC0), in dezelfde vorm als de wegen uit OpenStreetMap. De dienst geeft hooguit 1000 wegvakken per keer */
 export async function nwb(rd, V) {
-  const j = JSON.parse(
-    await tekst(
-      `https://service.pdok.nl/rws/nationaal-wegenbestand-wegen/wfs/v1_0?service=WFS&version=2.0.0&request=GetFeature&typeNames=wegvakken&outputFormat=application/json&srsName=EPSG:28992&count=6000&bbox=${rd[0] + V.x},${rd[1] - V.z - V.h},${rd[0] + V.x + V.w},${rd[1] - V.z},EPSG:28992`
-    )
-  );
-  return j.features.flatMap(f => {
+  const N = 1000,
+    F = [],
+    blad = async i =>
+      JSON.parse(
+        await tekst(
+          `https://service.pdok.nl/rws/nationaal-wegenbestand-wegen/wfs/v1_0?service=WFS&version=2.0.0&request=GetFeature&typeNames=wegvakken&outputFormat=application/json&srsName=EPSG:28992&count=${N}&startIndex=${i * N}&bbox=${rd[0] + V.x},${rd[1] - V.z - V.h},${rd[0] + V.x + V.w},${rd[1] - V.z},EPSG:28992`
+        )
+      ).features;
+  for (let i = 0; i < 30; i += 4) {
+    const L = await Promise.all([0, 1, 2, 3].map(k => blad(i + k)));
+    for (const l of L) F.push(...l);
+    if (L.some(l => l.length < N)) break;
+  }
+  return F.flatMap(f => {
     const a = f.properties,
       L = f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates,
       fiets = /fiets/i.test(a.wgtypeOms || '') || a.bstCode === 'FP';
@@ -447,7 +586,7 @@ export async function osm(P, V, alles, sec = 40) {
     (alles
       ? `(way[building];relation[building];way[natural~"^(water|wood|scrub|grassland|heath|sand|beach|bare_rock|wetland|glacier)$"];relation[natural~"^(water|wood|scrub|grassland|sand|beach)$"];way[landuse];relation[landuse~"^(forest|grass|meadow|reservoir|basin)$"];way[leisure~"^(park|garden|pitch|playground|golf_course|track|swimming_pool)$"];relation[leisure=park];way[amenity=parking];way["area:highway"];way[waterway=riverbank];relation[waterway=riverbank];way[place=square];way[man_made=pier];);out body geom qt;`
       : '') +
-    'nwr["addr:housenumber"]["addr:street"];out tags center 900;';
+    `nwr["addr:housenumber"]["addr:street"];out tags center ${Math.round(Math.min(6000, Math.max(900, V.w * V.h * 2e-4)))};`;
   const L = await overpass(q, sec, alles);
   for (const e of L) {
     for (const k in e.tags) if (/[<>]/.test(e.tags[k])) e.tags[k] = e.tags[k].replace(/[<>]/g, '');

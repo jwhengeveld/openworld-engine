@@ -63,7 +63,7 @@ export function vanBgt(b) {
       if (f.soort !== 3) continue;
       const k = BGT[l](f.a),
         n = f.a.relatieve_hoogteligging || 0;
-      if (k) for (const R of delen(f.g)) L.push({ R, k, n: n > 0 ? n : Math.min(0, n) });
+      if (k) for (const R of delen(f.g)) L.push({ R, k, n: n > 0 ? n : Math.min(0, n), id: f.a.lokaal_id });
     }
   for (const f of b.pand || [])
     if (f.soort === 3 && !(f.a.relatieve_hoogteligging < 0))
