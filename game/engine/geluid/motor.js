@@ -1,22 +1,184 @@
 // Motorgeluid: elke cilinder ontsteekt apart en klinkt door een uitlaat met een echte lengte. Alles wordt berekend, er is geen opname bij.
-import { clamp, lerp } from '../kern/core.js'; import { regels } from '../kern/spelregels.js';
+import { clamp, lerp } from '../kern/core.js';
+import { regels } from '../kern/spelregels.js';
 
 /** cil = tijdstippen van ontsteking binnen één cyclus (0..1), bank = welke uitlaat, slag = 4- of 2-takt, L = uitlaatlengte in meters, demp = hoe dof, plof = kans op knallen bij gas los, tik = kleppen of diesel, turbo = fluit, volt = elektrisch */
-const rij = n => Array.from({ length: n }, (_, i) => i / n), nul = n => Array(n).fill(0);
+const rij = n => Array.from({ length: n }, (_, i) => i / n),
+  nul = n => Array(n).fill(0);
 const M = {
-  vier: { cil: rij(4), bank: nul(4), L: [1.5], stat: 820, rood: 6300, demp: .34, ruis: .5, tik: .16, plof: 0, turbo: .15, luid: .9 },
-  klein: { cil: [0, .33, .67], bank: nul(3), L: [1.25], stat: 880, rood: 6000, demp: .36, ruis: .45, tik: .2, plof: 0, turbo: .1, luid: .85 },
-  sport: { cil: rij(4), bank: nul(4), L: [1.05], stat: 900, rood: 7000, demp: .62, ruis: .75, tik: .12, plof: .75, turbo: .55, luid: 1 },
-  zes: { cil: rij(6), bank: [0, 1, 0, 1, 0, 1], L: [1.3, 1.42], stat: 760, rood: 6600, demp: .52, ruis: .55, tik: .1, plof: .45, turbo: .3, luid: 1 },
-  v8: { cil: rij(8), bank: [0, 1, 1, 0, 1, 0, 0, 1], ongelijk: [1.1, .8, .62, 1.12, .7, 1.02, .86, .66], L: [1.9, 2.12], stat: 690, rood: 5800, demp: .66, ruis: .6, tik: .12, plof: .6, turbo: 0, luid: 1.15 },
-  boxer: { cil: [0, .235, .5, .735], bank: [0, 0, 1, 1], ongelijk: [1, .8, .95, .84], L: [.8, .92], stat: 860, rood: 4400, demp: .5, ruis: .7, tik: .42, plof: .25, turbo: 0, luid: .95 },
-  een: { cil: [0], bank: [0], L: [.6], stat: 950, rood: 5600, demp: .55, ruis: .4, tik: .3, plof: .1, turbo: 0, luid: .8 },
-  diesel: { cil: rij(4), bank: nul(4), L: [1.9], stat: 780, rood: 4300, demp: .3, ruis: .45, tik: .75, plof: 0, turbo: .5, luid: .95 },
-  zwaar: { cil: rij(6), bank: nul(6), ongelijk: [1, .93, 1.05, .9, 1, .95], L: [3.1], stat: 560, rood: 2300, demp: .3, ruis: .55, tik: .85, plof: 0, turbo: .8, luid: 1.2 },
-  kart: { cil: [0], bank: [0], L: [.5], stat: 1900, rood: 9800, demp: .7, ruis: .5, tik: .15, plof: .35, turbo: 0, slag: 2, luid: .8 },
-  stroom: { volt: 1, cil: [0], bank: [0], L: [1], stat: 0, rood: 12000, demp: .3, ruis: 0, tik: 0, plof: 0, turbo: 0, luid: .7 },
+  vier: {
+    cil: rij(4),
+    bank: nul(4),
+    L: [1.5],
+    stat: 820,
+    rood: 6300,
+    demp: 0.34,
+    ruis: 0.5,
+    tik: 0.16,
+    plof: 0,
+    turbo: 0.15,
+    luid: 0.9,
+  },
+  klein: {
+    cil: [0, 0.33, 0.67],
+    bank: nul(3),
+    L: [1.25],
+    stat: 880,
+    rood: 6000,
+    demp: 0.36,
+    ruis: 0.45,
+    tik: 0.2,
+    plof: 0,
+    turbo: 0.1,
+    luid: 0.85,
+  },
+  sport: {
+    cil: rij(4),
+    bank: nul(4),
+    L: [1.05],
+    stat: 900,
+    rood: 7000,
+    demp: 0.62,
+    ruis: 0.75,
+    tik: 0.12,
+    plof: 0.75,
+    turbo: 0.55,
+    luid: 1,
+  },
+  zes: {
+    cil: rij(6),
+    bank: [0, 1, 0, 1, 0, 1],
+    L: [1.3, 1.42],
+    stat: 760,
+    rood: 6600,
+    demp: 0.52,
+    ruis: 0.55,
+    tik: 0.1,
+    plof: 0.45,
+    turbo: 0.3,
+    luid: 1,
+  },
+  v8: {
+    cil: rij(8),
+    bank: [0, 1, 1, 0, 1, 0, 0, 1],
+    ongelijk: [1.1, 0.8, 0.62, 1.12, 0.7, 1.02, 0.86, 0.66],
+    L: [1.9, 2.12],
+    stat: 690,
+    rood: 5800,
+    demp: 0.66,
+    ruis: 0.6,
+    tik: 0.12,
+    plof: 0.6,
+    turbo: 0,
+    luid: 1.15,
+  },
+  boxer: {
+    cil: [0, 0.235, 0.5, 0.735],
+    bank: [0, 0, 1, 1],
+    ongelijk: [1, 0.8, 0.95, 0.84],
+    L: [0.8, 0.92],
+    stat: 860,
+    rood: 4400,
+    demp: 0.5,
+    ruis: 0.7,
+    tik: 0.42,
+    plof: 0.25,
+    turbo: 0,
+    luid: 0.95,
+  },
+  een: {
+    cil: [0],
+    bank: [0],
+    L: [0.6],
+    stat: 950,
+    rood: 5600,
+    demp: 0.55,
+    ruis: 0.4,
+    tik: 0.3,
+    plof: 0.1,
+    turbo: 0,
+    luid: 0.8,
+  },
+  diesel: {
+    cil: rij(4),
+    bank: nul(4),
+    L: [1.9],
+    stat: 780,
+    rood: 4300,
+    demp: 0.3,
+    ruis: 0.45,
+    tik: 0.75,
+    plof: 0,
+    turbo: 0.5,
+    luid: 0.95,
+  },
+  zwaar: {
+    cil: rij(6),
+    bank: nul(6),
+    ongelijk: [1, 0.93, 1.05, 0.9, 1, 0.95],
+    L: [3.1],
+    stat: 560,
+    rood: 2300,
+    demp: 0.3,
+    ruis: 0.55,
+    tik: 0.85,
+    plof: 0,
+    turbo: 0.8,
+    luid: 1.2,
+  },
+  kart: {
+    cil: [0],
+    bank: [0],
+    L: [0.5],
+    stat: 1900,
+    rood: 9800,
+    demp: 0.7,
+    ruis: 0.5,
+    tik: 0.15,
+    plof: 0.35,
+    turbo: 0,
+    slag: 2,
+    luid: 0.8,
+  },
+  stroom: {
+    volt: 1,
+    cil: [0],
+    bank: [0],
+    L: [1],
+    stat: 0,
+    rood: 12000,
+    demp: 0.3,
+    ruis: 0,
+    tik: 0,
+    plof: 0,
+    turbo: 0,
+    luid: 0.7,
+  },
 };
-const WIE = { c3: 'klein', micra: 'klein', leon: 'vier', a2: 'klein', mini: 'sport', mini21: 'sport', gran: 'vier', prius: 'stroom', tesla: 'stroom', etron: 'stroom', merc: 'zes', tt: 'sport', patrol: 'zes', sprinter: 'diesel', t221: 'boxer', t2: 'boxer', isetta: 'een', mustang: 'v8', bus: 'zwaar', hgv: 'zwaar', brand: 'zwaar', cola: 'zwaar' };
+const WIE = {
+  c3: 'klein',
+  micra: 'klein',
+  leon: 'vier',
+  a2: 'klein',
+  mini: 'sport',
+  mini21: 'sport',
+  gran: 'vier',
+  prius: 'stroom',
+  tesla: 'stroom',
+  etron: 'stroom',
+  merc: 'zes',
+  tt: 'sport',
+  patrol: 'zes',
+  sprinter: 'diesel',
+  t221: 'boxer',
+  t2: 'boxer',
+  isetta: 'een',
+  mustang: 'v8',
+  bus: 'zwaar',
+  hgv: 'zwaar',
+  brand: 'zwaar',
+  cola: 'zwaar',
+};
 const soortMotor = t => M[WIE[t]] || M.vier;
 
 /** draait in de geluidsdraad, dus mag niets van buiten gebruiken */
@@ -46,21 +208,83 @@ const KERN = `registerProcessor('ng-motor', class extends AudioWorkletProcessor 
     return true; }
 });`;
 
-let ac, kn = null, uit, soort = null, toeren = 0, gas = 0, vorige = 0, start = 0, ooit = null;
+let ac,
+  kn = null,
+  uit,
+  soort = null,
+  toeren = 0,
+  gas = 0,
+  vorige = 0,
+  start = 0,
+  ooit = null;
 /** klaarzetten; geeft pas geluid als de browser een geluidsdraad heeft (anders blijft het oude motorgeluid in audio.js gelden) */
 export async function maakMotor(a, doel) {
-  ac = a; if (!ac.audioWorklet) return false; try { const u = URL.createObjectURL(new Blob([KERN], { type: 'text/javascript' })); await ac.audioWorklet.addModule(u); URL.revokeObjectURL(u); kn = new AudioWorkletNode(ac, 'ng-motor', { numberOfInputs: 0, outputChannelCount: [1] }); uit = ac.createGain(); uit.gain.value = 1.5; kn.connect(uit).connect(doel); return true; } catch (e) { console.warn('motorgeluid', e.message); kn = null; return false; } }
+  ac = a;
+  if (!ac.audioWorklet) return false;
+  try {
+    const u = URL.createObjectURL(new Blob([KERN], { type: 'text/javascript' }));
+    await ac.audioWorklet.addModule(u);
+    URL.revokeObjectURL(u);
+    kn = new AudioWorkletNode(ac, 'ng-motor', { numberOfInputs: 0, outputChannelCount: [1] });
+    uit = ac.createGain();
+    uit.gain.value = 1.5;
+    kn.connect(uit).connect(doel);
+    return true;
+  } catch (e) {
+    console.warn('motorgeluid', e.message);
+    kn = null;
+    return false;
+  }
+}
 /** zegt of het berekende motorgeluid beschikbaar is */
 export const heeftMotor = () => !!kn;
-const zet = (n, v, t = .03) => kn.parameters.get(n).setTargetAtTime(v, ac.currentTime, t);
+const zet = (n, v, t = 0.03) => kn.parameters.get(n).setTargetAtTime(v, ac.currentTime, t);
 /** één keer per beeld: rijdt de speler een auto, dan het geluid daarbij */
 export function stapMotor(dt, pl, sfx) {
-  if (!kn) return; const c = pl.mode === 'car' && pl.car, eigen = regels.besturing?.motor, m = !c ? null : M[eigen] || soortMotor(c.type); if (c !== ooit) { ooit = c; if (c) { start = .001; toeren = 0; if (!m.volt && !eigen) sfx.start?.(m === M.zwaar || m === M.diesel); } }
-  if (m && m !== soort) { soort = m; kn.port.postMessage(m); } if (!m) { zet('aan', 0, .12); return; }
-  if (start) { start += dt; if (start > .62 || m.volt || eigen) start = 0; } const v = Math.abs(pl.v), thr = clamp(pl.thr || 0, 0, 1), nu = typeof pl.gear === 'number' ? pl.gear : 0; let r;
-  if (m.volt) r = v * 250; else if (eigen) r = lerp(m.stat, m.rood, clamp(v / 30 + (v < 4 ? thr * .22 : 0) + (pl.nitroOn ? .1 : 0), 0, 1.06)); else r = lerp(m.stat, m.rood, clamp(((pl.rpm || .18) - .18) / .82, 0, 1)) + (pl.nitroOn ? m.rood * .05 : 0);
-  if (pl.fly && thr > .2 && !m.volt) r = Math.min(m.rood * 1.04, r + m.rood * .35); if ((pl.skid || 0) > .5 && thr > .5 && !m.volt) r = Math.min(m.rood, r * 1.12);
-  if (nu !== vorige) { if (nu > vorige && vorige > 0) gas = -.35; else if (nu && nu < vorige) toeren *= 1.12; vorige = nu; }
-  const wil = start ? 0 : thr; gas = lerp(gas, wil, 1 - Math.exp(-dt * (wil > gas ? 9 : 14))); toeren = lerp(toeren, start ? m.stat * .35 : r, 1 - Math.exp(-dt * (m === M.zwaar ? 4.5 : r < toeren ? 7 : 10))); if (!m.volt && toeren >= m.rood * .985 && thr > .6) toeren *= .965 + Math.random() * .02;
-  zet('toeren', toeren); zet('gas', clamp(gas, 0, 1)); zet('binnen', pl.fp ? 1 : 0, .08); zet('aan', start ? 0 : .20 + .10 * clamp(gas, 0, 1) + .05 * clamp(v / 40, 0, 1), start ? .02 : .06); }
-
+  if (!kn) return;
+  const c = pl.mode === 'car' && pl.car,
+    eigen = regels.besturing?.motor,
+    m = !c ? null : M[eigen] || soortMotor(c.type);
+  if (c !== ooit) {
+    ooit = c;
+    if (c) {
+      start = 0.001;
+      toeren = 0;
+      if (!m.volt && !eigen) sfx.start?.(m === M.zwaar || m === M.diesel);
+    }
+  }
+  if (m && m !== soort) {
+    soort = m;
+    kn.port.postMessage(m);
+  }
+  if (!m) {
+    zet('aan', 0, 0.12);
+    return;
+  }
+  if (start) {
+    start += dt;
+    if (start > 0.62 || m.volt || eigen) start = 0;
+  }
+  const v = Math.abs(pl.v),
+    thr = clamp(pl.thr || 0, 0, 1),
+    nu = typeof pl.gear === 'number' ? pl.gear : 0;
+  let r;
+  if (m.volt) r = v * 250;
+  else if (eigen) r = lerp(m.stat, m.rood, clamp(v / 30 + (v < 4 ? thr * 0.22 : 0) + (pl.nitroOn ? 0.1 : 0), 0, 1.06));
+  else r = lerp(m.stat, m.rood, clamp(((pl.rpm || 0.18) - 0.18) / 0.82, 0, 1)) + (pl.nitroOn ? m.rood * 0.05 : 0);
+  if (pl.fly && thr > 0.2 && !m.volt) r = Math.min(m.rood * 1.04, r + m.rood * 0.35);
+  if ((pl.skid || 0) > 0.5 && thr > 0.5 && !m.volt) r = Math.min(m.rood, r * 1.12);
+  if (nu !== vorige) {
+    if (nu > vorige && vorige > 0) gas = -0.35;
+    else if (nu && nu < vorige) toeren *= 1.12;
+    vorige = nu;
+  }
+  const wil = start ? 0 : thr;
+  gas = lerp(gas, wil, 1 - Math.exp(-dt * (wil > gas ? 9 : 14)));
+  toeren = lerp(toeren, start ? m.stat * 0.35 : r, 1 - Math.exp(-dt * (m === M.zwaar ? 4.5 : r < toeren ? 7 : 10)));
+  if (!m.volt && toeren >= m.rood * 0.985 && thr > 0.6) toeren *= 0.965 + Math.random() * 0.02;
+  zet('toeren', toeren);
+  zet('gas', clamp(gas, 0, 1));
+  zet('binnen', pl.fp ? 1 : 0, 0.08);
+  zet('aan', start ? 0 : 0.2 + 0.1 * clamp(gas, 0, 1) + 0.05 * clamp(v / 40, 0, 1), start ? 0.02 : 0.06);
+}

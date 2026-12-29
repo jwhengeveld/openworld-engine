@@ -23,14 +23,18 @@ export async function parseGlb(buffer) {
   const version = view.getUint32(4, true);
   if (version !== 2) throw new Error(`Niet-ondersteunde GLB-versie: ${version}`);
 
-  let offset = 12, json = null, bin = null;
+  let offset = 12,
+    json = null,
+    bin = null;
   while (offset + 8 <= buffer.byteLength) {
     const chunkLen = view.getUint32(offset, true);
     const chunkType = view.getUint32(offset + 4, true);
     const start = offset + 8;
-    if (chunkType === 0x4e4f534a) { // JSON
+    if (chunkType === 0x4e4f534a) {
+      // JSON
       json = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, start, chunkLen)));
-    } else if (chunkType === 0x004e4942) { // BIN
+    } else if (chunkType === 0x004e4942) {
+      // BIN
       bin = buffer.slice(start, start + chunkLen);
     }
     offset = start + chunkLen;
@@ -74,9 +78,17 @@ export async function parseGlb(buffer) {
       for (let j = 0; j < n; j++) {
         const p = o + j * elemSize;
         out[i * n + j] =
-          elemSize === 4 ? (Arr === Float32Array ? dv.getFloat32(p, true) : dv.getUint32(p, true)) :
-          elemSize === 2 ? (Arr === Uint16Array ? dv.getUint16(p, true) : dv.getInt16(p, true)) :
-          (Arr === Uint8Array ? dv.getUint8(p) : dv.getInt8(p));
+          elemSize === 4
+            ? Arr === Float32Array
+              ? dv.getFloat32(p, true)
+              : dv.getUint32(p, true)
+            : elemSize === 2
+              ? Arr === Uint16Array
+                ? dv.getUint16(p, true)
+                : dv.getInt16(p, true)
+              : Arr === Uint8Array
+                ? dv.getUint8(p)
+                : dv.getInt8(p);
       }
     }
     return { array: out, itemSize: n, normalized: !!acc.normalized };
@@ -87,10 +99,15 @@ export async function parseGlb(buffer) {
   if (json.textures && json.images) {
     for (const tex of json.textures) {
       const img = json.images[tex.source];
-      if (!img || img.bufferView === undefined) { textures.push(null); continue; }
+      if (!img || img.bufferView === undefined) {
+        textures.push(null);
+        continue;
+      }
       try {
         const s = getSlice(img.bufferView);
-        const blob = new Blob([new Uint8Array(s.buf, s.byteOffset, s.byteLength)], { type: img.mimeType || 'image/png' });
+        const blob = new Blob([new Uint8Array(s.buf, s.byteOffset, s.byteLength)], {
+          type: img.mimeType || 'image/png',
+        });
         const bmp = await createImageBitmap(blob);
         const t = new T.Texture(bmp);
         t.flipY = false; // glTF-conventie
@@ -109,10 +126,10 @@ export async function parseGlb(buffer) {
     const bf = pbr.baseColorFactor || [1, 1, 1, 1];
     const mat = new T.MeshStandardMaterial({
       color: new T.Color(bf[0], bf[1], bf[2]),
-      roughness: pbr.roughnessFactor ?? .72,
+      roughness: pbr.roughnessFactor ?? 0.72,
       metalness: pbr.metallicFactor ?? 0,
       opacity: bf[3] ?? 1,
-      transparent: (bf[3] ?? 1) < .99 || m.alphaMode === 'BLEND',
+      transparent: (bf[3] ?? 1) < 0.99 || m.alphaMode === 'BLEND',
       side: m.doubleSided ? T.DoubleSide : T.FrontSide,
     });
     const bi = pbr.baseColorTexture?.index;
@@ -132,7 +149,7 @@ export async function parseGlb(buffer) {
     }
     return mat;
   });
-  const defaultMat = new T.MeshStandardMaterial({ color: 0xd8dce0, roughness: .7, metalness: 0 });
+  const defaultMat = new T.MeshStandardMaterial({ color: 0xd8dce0, roughness: 0.7, metalness: 0 });
 
   const buildMesh = meshDef => {
     const g = new T.Group();
@@ -140,7 +157,12 @@ export async function parseGlb(buffer) {
     for (const prim of meshDef.primitives || []) {
       const geo = new T.BufferGeometry();
       const attr = prim.attributes || {};
-      const mapAttr = [['POSITION', 'position'], ['NORMAL', 'normal'], ['TEXCOORD_0', 'uv'], ['COLOR_0', 'color']];
+      const mapAttr = [
+        ['POSITION', 'position'],
+        ['NORMAL', 'normal'],
+        ['TEXCOORD_0', 'uv'],
+        ['COLOR_0', 'color'],
+      ];
       for (const [gk, tk] of mapAttr) {
         if (attr[gk] === undefined) continue;
         const a = readAccessor(attr[gk]);
@@ -162,7 +184,7 @@ export async function parseGlb(buffer) {
         if (idx) geo.setIndex(new T.BufferAttribute(idx.array, 1));
       }
       if (!geo.attributes.normal) geo.computeVertexNormals();
-      const mat = prim.material !== undefined ? (mats[prim.material] || defaultMat) : defaultMat;
+      const mat = prim.material !== undefined ? mats[prim.material] || defaultMat : defaultMat;
       if (geo.attributes.color) mat.vertexColors = true;
       const m = new T.Mesh(geo, mat);
       m.castShadow = m.receiveShadow = true;

@@ -4,15 +4,20 @@ import { cityPackGet, cacheOpruimen, eigenAdres } from './engine/kern/cache.js';
 import { laadEngineInfo } from './engine/kern/updates.js';
 
 const P = new URLSearchParams(location.search);
-const kaal = /^[a-z0-9-]+$/, vraag = P.get('stad'), vraagUrl = P.get('stadUrl');
+const kaal = /^[a-z0-9-]+$/,
+  vraag = P.get('stad'),
+  vraagUrl = P.get('stadUrl');
 // een link mag het spel geen stad van elders laten laden
 const stadUrl = vraagUrl && eigenAdres(vraagUrl) ? vraagUrl : null;
 if (vraagUrl && !stadUrl) console.warn('?stadUrl= genegeerd: alleen het eigen adres of localhost mag');
 // zonder ?stad= eerst de stad van het adres (ijsselstein.voorbeeld.nl opent IJsselstein, als die stad bij de site zit), dan de stad van de site
 // (tools/site.mjs zet beide in de pagina), anders Nieuwegein
-const meta = n => document.querySelector(`meta[name=${n}]`)?.content, vast = meta('stad'), opAdres = (meta('steden') || '').split(',').find(s => s && s === location.hostname.split('.')[0]);
+const meta = n => document.querySelector(`meta[name=${n}]`)?.content,
+  vast = meta('stad'),
+  opAdres = (meta('steden') || '').split(',').find(s => s && s === location.hostname.split('.')[0]);
 // ?plek=<breedte>,<lengte>: een stad die er nog niet is, gemaakt in de browser zelf (engine/maak)
-const maak = P.has('plek') || /^live-/.test(vraag) ? await import('./engine/maak/live.js') : null, plek = maak?.leesPlek(P);
+const maak = P.has('plek') || /^live-/.test(vraag) ? await import('./engine/maak/live.js') : null,
+  plek = maak?.leesPlek(P);
 const id = plek?.id || [vraag, opAdres, vast].find(s => s && kaal.test(s)) || 'nieuwegein';
 
 async function haalStadJson(stadId) {
@@ -27,13 +32,29 @@ async function haalStadJson(stadId) {
       const sr = await fetch(basis + 'stad.json', { cache: 'no-store' });
       if (!sr.ok) throw new Error('stad.json ontbreekt in ' + stadUrl);
       const sd = await sr.json();
-      return { ...sd, _viaUrl: true, id: j.id || sd.id || id, versie: j.versie || sd.versie || '1.0.0', basisUrl: basis + (sd.data ? '' : 'data/'), updateUrl: stadUrl };
+      return {
+        ...sd,
+        _viaUrl: true,
+        id: j.id || sd.id || id,
+        versie: j.versie || sd.versie || '1.0.0',
+        basisUrl: basis + (sd.data ? '' : 'data/'),
+        updateUrl: stadUrl,
+      };
     }
-    return { ...j, _viaUrl: true, id: j.id || id, basisUrl: j.basisUrl || stadUrl.replace(/[^/]*$/, '') + 'data/', updateUrl: j.updateUrl || stadUrl };
+    return {
+      ...j,
+      _viaUrl: true,
+      id: j.id || id,
+      basisUrl: j.basisUrl || stadUrl.replace(/[^/]*$/, '') + 'data/',
+      updateUrl: j.updateUrl || stadUrl,
+    };
   }
   // een stad die bij het spel hoort komt van de server; staat hij daar niet (of is er geen verbinding), dan uit de los geïnstalleerde pakketten
-  let r = null; try { r = await fetch(`steden/${stadId}/stad.json`, { signal: AbortSignal.timeout?.(30000) }); } catch {}
-  if (r?.ok) return { ...await r.json(), id: stadId };
+  let r = null;
+  try {
+    r = await fetch(`steden/${stadId}/stad.json`, { signal: AbortSignal.timeout?.(30000) });
+  } catch {}
+  if (r?.ok) return { ...(await r.json()), id: stadId };
   const raw = await cityPackGet(stadId, 'stad.json');
   if (raw) return { ...JSON.parse(new TextDecoder().decode(raw)), id: stadId, _uitPakket: true };
   throw new Error('deze stad is er niet: ' + stadId);
@@ -41,21 +62,34 @@ async function haalStadJson(stadId) {
 
 /** index.html is voor Nieuwegein geschreven: haal weg wat alleen daarover gaat, de bronnen en licenties blijven staan */
 function anderePagina(stad) {
-  document.querySelector('meta[name=description]')?.setAttribute('content', `${stad.naam} als openwereldspel in de browser.`);
+  document
+    .querySelector('meta[name=description]')
+    ?.setAttribute('content', `${stad.naam} als openwereldspel in de browser.`);
   if (!stad.ov) document.querySelector('.trammetje')?.style.setProperty('display', 'none');
-  const WEG = [[' van Cityplaza', ''], [/Plekinformatie:[\s\S]*$/, ''], ['De winkels en Cityplaza zijn', 'De winkels zijn'], [' Fort Jutphaas: beschrijving uit het Monumentenregister.', ''], ['gemeente Nieuwegein', 'gemeente']];
-  for (const p of document.querySelectorAll('#t-over p')) for (const [a, b] of WEG) if (typeof a === 'string' ? p.innerHTML.includes(a) : a.test(p.innerHTML)) p.innerHTML = p.innerHTML.replace(a, b);
+  const WEG = [
+    [' van Cityplaza', ''],
+    [/Plekinformatie:[\s\S]*$/, ''],
+    ['De winkels en Cityplaza zijn', 'De winkels zijn'],
+    [' Fort Jutphaas: beschrijving uit het Monumentenregister.', ''],
+    ['gemeente Nieuwegein', 'gemeente'],
+  ];
+  for (const p of document.querySelectorAll('#t-over p'))
+    for (const [a, b] of WEG)
+      if (typeof a === 'string' ? p.innerHTML.includes(a) : a.test(p.innerHTML))
+        p.innerHTML = p.innerHTML.replace(a, b);
 }
 
 try {
-  const [stad] = await Promise.all([haalStadJson(id), laadEngineInfo()]); globalThis.STAD = stad;
+  const [stad] = await Promise.all([haalStadJson(id), laadEngineInfo()]);
+  globalThis.STAD = stad;
   const vreemd = stad._uitPakket || stadUrl; // van buiten: alleen gegevens, nooit code
   if (stad.id !== 'nieuwegein') {
     document.title = stad.naam;
     for (const e of document.querySelectorAll('h1, .plaats')) {
       if (e.textContent.trim() === 'Nieuwegein') e.textContent = stad.naam;
     }
-    anderePagina(stad); if (stad.live) maak?.bronnen(stad);
+    anderePagina(stad);
+    if (stad.live) maak?.bronnen(stad);
   }
   stad.hal = typeof stad.hal === 'string' && !vreemd ? (await import(`./steden/${stad.id}/${stad.hal}`)).default : null;
   const { speel } = await import('./spel.js');
@@ -66,7 +100,19 @@ try {
   console.error(e);
   window.ngErr = String(e?.stack || e);
   const weg = String(e?.message).startsWith('deze stad is er niet');
-  (await import('./engine/scherm/start.js')).laadFout(plek && !globalThis.STAD ? maak.maakFout(e) : weg ? `Er is geen stad "${id}". Kijk of het adres klopt.` : 'Er ging iets mis bij het ophalen van de stad.');
+  (await import('./engine/scherm/start.js')).laadFout(
+    plek && !globalThis.STAD
+      ? maak.maakFout(e)
+      : weg
+        ? `Er is geen stad "${id}". Kijk of het adres klopt.`
+        : 'Er ging iets mis bij het ophalen van de stad.'
+  );
   // opnieuw proberen helpt niet bij een stad die niet bestaat: de knop gaat naar de gewone stad
-  if (weg || plek && /geen straten/.test(e?.message)) { const k = document.getElementById('l-weer'); k.textContent = 'Naar de gewone stad'; k.onclick = () => { location.search = ''; }; }
+  if (weg || (plek && /geen straten/.test(e?.message))) {
+    const k = document.getElementById('l-weer');
+    k.textContent = 'Naar de gewone stad';
+    k.onclick = () => {
+      location.search = '';
+    };
+  }
 }

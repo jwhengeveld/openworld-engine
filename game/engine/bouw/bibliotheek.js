@@ -15,12 +15,20 @@ export const BIBLIOTHEEK = {
     'boot-roei': 'data/bibliotheek/boot-roei.glb',
   },
   gevels: [
-    'brick-1', 'brick-2', 'brick-3', 'brick-4',
-    'stone-1', 'stone-2',
-    'render-1', 'render-2',
-    'modern-1', 'modern-2',
-    'concrete-1', 'industrial-1',
-    'house-brick-1', 'shop-1',
+    'brick-1',
+    'brick-2',
+    'brick-3',
+    'brick-4',
+    'stone-1',
+    'stone-2',
+    'render-1',
+    'render-2',
+    'modern-1',
+    'modern-2',
+    'concrete-1',
+    'industrial-1',
+    'house-brick-1',
+    'shop-1',
   ],
   normals: ['bricks', 'metalsheet', 'bump'],
   waterNormal: 'tex/bibliotheek/waternormals.jpg',
@@ -36,7 +44,13 @@ export async function laadModel(id) {
   const pad = BIBLIOTHEEK.modellen[id];
   if (!pad) throw new Error(`Onbekend bibliotheekmodel: ${id}`);
   if (!modelCache.has(id)) {
-    modelCache.set(id, laadGlb(pad).catch(e => { modelCache.delete(id); throw e; }));
+    modelCache.set(
+      id,
+      laadGlb(pad).catch(e => {
+        modelCache.delete(id);
+        throw e;
+      })
+    );
   }
   const orig = await modelCache.get(id);
   return orig.clone(true);

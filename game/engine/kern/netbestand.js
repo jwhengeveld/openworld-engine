@@ -6,12 +6,53 @@ import { pak } from './laden.js';
 let NP = null;
 const plk = new Map();
 /** laadt het netbestand van de stad met wegennet en straatmeubilair */
-export const laadNet = async () => NP = await pak('net');
+export const laadNet = async () => (NP = await pak('net'));
 /** plekken van een soort straatmeubilair: [x, y, z, richting, 1] per stuk */
-export function plekken(n) { let a = plk.get(n); if (a) return a; if (!NP.heeft('i_' + n)) return new Float32Array(0); const q = NP.punten('i_' + n), m = q.length / 4; a = new Float32Array(m * 5); for (let i = 0; i < m; i++) { a[i * 5] = q[i * 4]; a[i * 5 + 1] = q[i * 4 + 2]; a[i * 5 + 2] = q[i * 4 + 1]; a[i * 5 + 3] = q[i * 4 + 3]; a[i * 5 + 4] = 1; } plk.set(n, a); return a; }
+export function plekken(n) {
+  let a = plk.get(n);
+  if (a) return a;
+  if (!NP.heeft('i_' + n)) return new Float32Array(0);
+  const q = NP.punten('i_' + n),
+    m = q.length / 4;
+  a = new Float32Array(m * 5);
+  for (let i = 0; i < m; i++) {
+    a[i * 5] = q[i * 4];
+    a[i * 5 + 1] = q[i * 4 + 2];
+    a[i * 5 + 2] = q[i * 4 + 1];
+    a[i * 5 + 3] = q[i * 4 + 3];
+    a[i * 5 + 4] = 1;
+  }
+  plk.set(n, a);
+  return a;
+}
 /** roept f aan voor elk stuk straatmeubilair van soort n met plek en richting */
-export const elk = (n, f) => { const a = plekken(n); for (let i = 0; i < a.length; i += 5) f(a[i], a[i + 1], a[i + 2], a[i + 3], i / 5); };
+export const elk = (n, f) => {
+  const a = plekken(n);
+  for (let i = 0; i < a.length; i += 5) f(a[i], a[i + 1], a[i + 2], a[i + 3], i / 5);
+};
 /** welk naambord hoort bij welke plek */
-export function bordNr() { if (!NP.heeft('i_naam')) return new Int16Array(0); /* een kaart zonder naamborden */ NP.punten('i_naam'); const n = NP.h.s.i_naam[2], a = new Int16Array(n); vlak16(NP.b, NP.na, n, 1, a); return a; }
+export function bordNr() {
+  if (!NP.heeft('i_naam')) return new Int16Array(0);
+  /* een kaart zonder naamborden */ NP.punten('i_naam');
+  const n = NP.h.s.i_naam[2],
+    a = new Int16Array(n);
+  vlak16(NP.b, NP.na, n, 1, a);
+  return a;
+}
 /** pakt het wegennet uit tot wegen, soorten, punten en ruimte naast de weg */
-export const wegen = () => { const [o0, , n] = NP.deel('weg'), a = new Uint16Array(n * 4), k = new Uint8Array(n * 2); vlak8(NP.b, vlak16(NP.b, o0, n, 4, a), n, 2, k); const [p0, , m] = NP.deel('punt'), P = new Float32Array(m * 3), z = new Int16Array(m), r = new Uint8Array(m); vlak8(NP.b, vlak16(NP.b, vlak24(NP.b, p0, m, 2, P, 0, 3, .01), m, 1, z), m, 1, r); for (let i = 0; i < m; i++) { P[i * 3 + 1] = -P[i * 3 + 1]; P[i * 3 + 2] = z[i] / 100; } return { a, k, P, r }; };
+export const wegen = () => {
+  const [o0, , n] = NP.deel('weg'),
+    a = new Uint16Array(n * 4),
+    k = new Uint8Array(n * 2);
+  vlak8(NP.b, vlak16(NP.b, o0, n, 4, a), n, 2, k);
+  const [p0, , m] = NP.deel('punt'),
+    P = new Float32Array(m * 3),
+    z = new Int16Array(m),
+    r = new Uint8Array(m);
+  vlak8(NP.b, vlak16(NP.b, vlak24(NP.b, p0, m, 2, P, 0, 3, 0.01), m, 1, z), m, 1, r);
+  for (let i = 0; i < m; i++) {
+    P[i * 3 + 1] = -P[i * 3 + 1];
+    P[i * 3 + 2] = z[i] / 100;
+  }
+  return { a, k, P, r };
+};

@@ -15,8 +15,10 @@ const DK = `vec4 schade(float f){ float q=floor((f+.5)/16.); return vec4(mod(q,1
 vec4 plekS(vec3 p,vec4 s,vec3 L){ float x=p.x/L.x,z=(p.z-L.y)/.95,m=1.-pow(min(abs(x),1.),4.); return s*vec4(smoothstep(.38,1.,x),smoothstep(.38,1.,-x),smoothstep(.35,.95,z)*m,smoothstep(.35,.95,-z)*m); }
 vec3 deukP(vec3 p,vec4 s,vec3 L){ vec4 w=plekS(p,s,L); float r=.5+.5*sin(p.y*8.3+p.z*6.1+s.x*4.)*sin(p.x*5.7+p.y*4.9+s.z*5.),e=.5+.5*sin(p.z*13.+p.x*11.)*sin(p.y*15.); vec3 q=p; q.x-=(w.x-w.y)*(.10+.24*r+.07*e); q.z-=(w.z-w.w)*(.05+.15*r+.05*e); q.y-=(w.x+w.y)*.07*r*step(.45,p.y); return q; }
 vec3 deukN(vec3 p,vec3 n,vec4 s,vec3 L){ vec4 w=plekS(p,s,L); float k=min(1.,w.x+w.y+w.z+w.w); return normalize(n+k*.55*vec3(sin(p.y*13.+p.z*9.),sin(p.x*12.+p.z*11.),sin(p.x*10.+p.y*14.))); }`;
-const VN = 'int wk=int(aK.y+.5); if(wk>0)objectNormal=wiel(objectNormal,0.,wk,iS,iD.y); else if(iD.z>15.5)objectNormal=deukN(position,objectNormal,schade(iD.z),uL);';
-const VB = 'vT=uv; vC=aC; vK=vec2(floor(aK.x/16.+.001),mod(aK.x+.1,16.)); vMA=aK.zw/255.; vO=position; vI=vec3(iD.x,iD.y>5.?1.:iD.y<-5.?-1.:0.,iD.z); vL=iD.w; vNo=normal; if(wk>0)transformed=wiel(position,1.,wk,iS,iD.y); else if(iD.z>15.5)transformed=deukP(position,schade(iD.z),uL);';
+const VN =
+  'int wk=int(aK.y+.5); if(wk>0)objectNormal=wiel(objectNormal,0.,wk,iS,iD.y); else if(iD.z>15.5)objectNormal=deukN(position,objectNormal,schade(iD.z),uL);';
+const VB =
+  'vT=uv; vC=aC; vK=vec2(floor(aK.x/16.+.001),mod(aK.x+.1,16.)); vMA=aK.zw/255.; vO=position; vI=vec3(iD.x,iD.y>5.?1.:iD.y<-5.?-1.:0.,iD.z); vL=iD.w; vNo=normal; if(wk>0)transformed=wiel(position,1.,wk,iS,iD.y); else if(iD.z>15.5)transformed=deukP(position,schade(iD.z),uL);';
 const FH = `uniform sampler2D tC,tN,tP,tL; uniform vec3 uL; uniform vec4 uBel,uRas,uNood; varying vec3 vNo; flat in float vL; varying vec2 vT; varying vec4 vC; varying vec3 vO; varying vec2 vMA; flat in vec2 vK; flat in vec3 vI; float gR,gM,gC,gAl,gF,gW; vec3 gE; vec2 gN;
 float vlak(vec2 p,vec2 b,float r){vec2 d=abs(p)-b+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}
 vec3 kent(vec2 u,float id,out float g){ // geel kenteken met echte letters
@@ -64,14 +66,126 @@ const SC = `if(gF>.01){ vec3 c=vO*260.; float f=clamp(1.3-length(fwidth(c))*.9,0
 const GL = `if(gF>.01&&uNight<.9){ vec3 nw=normalize((vec4(normal,0.)*viewMatrix).xyz),R=reflect(normalize(vW-cameraPosition),nw); float s=pow(max(dot(R,uSun),0.),18.); if(s>.01){ vec3 c=vO*190.; float f=clamp(1.5-length(fwidth(c))*.8,0.,1.); float h=h21(floor(c.xy)+floor(c.z)*7.13); outgoingLight+=uSunCol*(diffuseColor.rgb*.8+.12)*(s*gF*(1.-uNight)*zonvrij(vW)*mix(.20,step(.93,h)*2.8,f)); } }`;
 const AO = `{ float ao_=vMA.y,nv=clamp(dot(normalize((vec4(normal,0.)*viewMatrix).xyz),normalize(cameraPosition-vW)),0.,1.); vec3 aA=mix(ao_*vec3(1.),vec3(1.),.25*diffuseColor.rgb); reflectedLight.indirectDiffuse*=ao_*aA; float so=clamp(pow(nv+ao_,exp2(-16.*roughnessFactor-1.))-1.+ao_,0.,1.); reflectedLight.indirectSpecular*=so; reflectedLight.directDiffuse*=mix(1.,ao_,.35); ccIndirect*=smoothstep(.05,.55,ao_); }`;
 let platen;
-function plaat() { // letters voor de kentekens: 0-18 letters, 21 L, 23 N, 24-33 cijfers
-  if (platen) return platen; const c = document.createElement('canvas'), W = 96, H = 128; c.width = W * 8; c.height = H * 5; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; const L = 'BDFGHJKLNPRSTVXZMWC'.padEnd(21) + 'L N' + '0123456789'; [...L].forEach((t, i) => { if (t === ' ') return; g.save(); g.translate((i % 8 + .5) * W, (Math.floor(i / 8) + 1) * H - 14); g.font = `700 ${H * 1.12}px Overpass, Arial, sans-serif`; const w = g.measureText(t).width; g.scale(Math.min(1, W * .84 / w), 1); g.fillText(t, 0, 0); g.restore(); });
-  platen = new T.CanvasTexture(c); platen.flipY = false; platen.anisotropy = G.aniso || 8; platen.generateMipmaps = true; platen.minFilter = T.LinearMipmapLinearFilter; return platen; }
+function plaat() {
+  // letters voor de kentekens: 0-18 letters, 21 L, 23 N, 24-33 cijfers
+  if (platen) return platen;
+  const c = document.createElement('canvas'),
+    W = 96,
+    H = 128;
+  c.width = W * 8;
+  c.height = H * 5;
+  const g = c.getContext('2d');
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#fff';
+  g.textAlign = 'center';
+  g.textBaseline = 'alphabetic';
+  const L = 'BDFGHJKLNPRSTVXZMWC'.padEnd(21) + 'L N' + '0123456789';
+  [...L].forEach((t, i) => {
+    if (t === ' ') return;
+    g.save();
+    g.translate(((i % 8) + 0.5) * W, (Math.floor(i / 8) + 1) * H - 14);
+    g.font = `700 ${H * 1.12}px Overpass, Arial, sans-serif`;
+    const w = g.measureText(t).width;
+    g.scale(Math.min(1, (W * 0.84) / w), 1);
+    g.fillText(t, 0, 0);
+    g.restore();
+  });
+  platen = new T.CanvasTexture(c);
+  platen.flipY = false;
+  platen.anisotropy = G.aniso || 8;
+  platen.generateMipmaps = true;
+  platen.minFilter = T.LinearMipmapLinearFilter;
+  return platen;
+}
 /** materiaal voor carrosserie en alles wat ondoorzichtig is, en het glas; alle wagens delen twee shaders */
-let lakM = null, glasM = null;
-function basisM() { const un = { tC: eigenTex('tC'), tN: eigenTex('tN'), tL: eigenTex('tL'), tP: { value: plaat() }, uBel: eigenWaarde('uBel', new T.Vector4(), 'vec4'), uRas: eigenWaarde('uRas', new T.Vector4(1, 1, 1, 1), 'vec4'), uL: eigenWaarde('uL', new T.Vector3(), 'vec3'), uNood: eigenWaarde('uNood', new T.Vector4(), 'vec4') }; for (const i of AS) un['uA' + i] = eigenWaarde('uA' + i, new T.Vector4(0, 0, 0, 1), 'vec4');
-  lakM = patch(new T.MeshPhysicalMaterial({ roughness: .4, clearcoat: 1, clearcoatRoughness: .04 }), { key: 'wagen', cut: false, refl: '1.', snow: 'step(vI.y,-.5)*step(.45,vO.y)*step(vK.x,4.5)', vHead: VH + DK, vNormal: VN, vBegin: VB, fHead: DK + FH, fColor: FC, fRough: 'roughnessFactor=mix(gR,gR*.65,uWet);', fNormal: FN+SC+DR, fEnd: GL, fEmis: 'metalnessFactor=gM; totalEmissiveRadiance+=gE; totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,.55)*vMA.y*(.30+.70*clamp((vec4(normal,0.)*viewMatrix).y,0.,1.));', fMat: 'material.clearcoat=gC; material.clearcoatRoughness=mix(.045,.03,uWet);', fAo: AO, uniforms: un, simpel: { refl: '.4', fRough: 'roughnessFactor=max(.45,gR);', fNormal: '', fEnd: '', fEmis: 'metalnessFactor=gM*.6; totalEmissiveRadiance+=gE;' } });
-  glasM = patch(new T.MeshStandardMaterial({ roughness: .03, transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor }), { refl: '1.', key: 'wagenglas', cut: false, snow: '0.', vHead: VH + DK, vNormal: VN, vBegin: VB, fHead: DK + FH, fColor: FC, fRough: 'roughnessFactor=gR;', fNormal: DR, fEmis: 'metalnessFactor=0.; totalEmissiveRadiance+=gE; { float nv=clamp(dot(normalize((vec4(normal,0.)*viewMatrix).xyz),normalize(cameraPosition-vW)),0.,1.); diffuseColor.a=clamp(gAl+(1.-gAl)*smoothstep(.62,.0,nv)*.62,0.,1.); diffuseColor.rgb*=diffuseColor.a; }', uniforms: un, simpel: { refl: '.5', fRough: 'roughnessFactor=max(.3,gR);', fNormal: '' } }); }
+let lakM = null,
+  glasM = null;
+function basisM() {
+  const un = {
+    tC: eigenTex('tC'),
+    tN: eigenTex('tN'),
+    tL: eigenTex('tL'),
+    tP: { value: plaat() },
+    uBel: eigenWaarde('uBel', new T.Vector4(), 'vec4'),
+    uRas: eigenWaarde('uRas', new T.Vector4(1, 1, 1, 1), 'vec4'),
+    uL: eigenWaarde('uL', new T.Vector3(), 'vec3'),
+    uNood: eigenWaarde('uNood', new T.Vector4(), 'vec4'),
+  };
+  for (const i of AS) un['uA' + i] = eigenWaarde('uA' + i, new T.Vector4(0, 0, 0, 1), 'vec4');
+  lakM = patch(new T.MeshPhysicalMaterial({ roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.04 }), {
+    key: 'wagen',
+    cut: false,
+    refl: '1.',
+    snow: 'step(vI.y,-.5)*step(.45,vO.y)*step(vK.x,4.5)',
+    vHead: VH + DK,
+    vNormal: VN,
+    vBegin: VB,
+    fHead: DK + FH,
+    fColor: FC,
+    fRough: 'roughnessFactor=mix(gR,gR*.65,uWet);',
+    fNormal: FN + SC + DR,
+    fEnd: GL,
+    fEmis:
+      'metalnessFactor=gM; totalEmissiveRadiance+=gE; totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,.55)*vMA.y*(.30+.70*clamp((vec4(normal,0.)*viewMatrix).y,0.,1.));',
+    fMat: 'material.clearcoat=gC; material.clearcoatRoughness=mix(.045,.03,uWet);',
+    fAo: AO,
+    uniforms: un,
+    simpel: {
+      refl: '.4',
+      fRough: 'roughnessFactor=max(.45,gR);',
+      fNormal: '',
+      fEnd: '',
+      fEmis: 'metalnessFactor=gM*.6; totalEmissiveRadiance+=gE;',
+    },
+  });
+  glasM = patch(
+    new T.MeshStandardMaterial({
+      roughness: 0.03,
+      transparent: true,
+      depthWrite: false,
+      blending: T.CustomBlending,
+      blendSrc: T.OneFactor,
+      blendDst: T.OneMinusSrcAlphaFactor,
+    }),
+    {
+      refl: '1.',
+      key: 'wagenglas',
+      cut: false,
+      snow: '0.',
+      vHead: VH + DK,
+      vNormal: VN,
+      vBegin: VB,
+      fHead: DK + FH,
+      fColor: FC,
+      fRough: 'roughnessFactor=gR;',
+      fNormal: DR,
+      fEmis:
+        'metalnessFactor=0.; totalEmissiveRadiance+=gE; { float nv=clamp(dot(normalize((vec4(normal,0.)*viewMatrix).xyz),normalize(cameraPosition-vW)),0.,1.); diffuseColor.a=clamp(gAl+(1.-gAl)*smoothstep(.62,.0,nv)*.62,0.,1.); diffuseColor.rgb*=diffuseColor.a; }',
+      uniforms: un,
+      simpel: { refl: '.5', fRough: 'roughnessFactor=max(.3,gR);', fNormal: '' },
+    }
+  );
+}
 /** maakt de lak- en glasmaterialen voor een voertuig met zijn wielen, lampen en zwaailicht */
-export function mats(h, t, nood) { if (!lakM) basisM(); const p = { tC: t.C, tN: t.N, tL: t.L || WIT(), uBel: new T.Vector4(...(t.bel || [0, 0, 0, 0])), uRas: new T.Vector4(...(t.ras || [1, 1, 1, 1])), uL: new T.Vector3(h.hi[0], (h.lo[2] + h.hi[2]) / 2, h.hi[1]), uNood: new T.Vector4(h.lo[0], (h.hi[2] - h.lo[2]) / 2, nood ? 1 : 0, 0) };
-  for (const i of AS.slice(0, 5)) { const w = h.wiel[i]; p['uA' + i] = w ? new T.Vector4(...w.c, w.f ? -w.r : w.r) : new T.Vector4(0, 0, 0, 1); } p.uA5 = new T.Vector4(0, 0, 0, 1); p.uA6 = new T.Vector4(0, 0, 0, 0); if (h.trap) p.uA5.set(...h.trap, .345 * 2.3); if (h.stuur) p.uA6.set(...h.stuur, 1); return { a: variant(lakM, p), g: variant(glasM, p) }; }
+export function mats(h, t, nood) {
+  if (!lakM) basisM();
+  const p = {
+    tC: t.C,
+    tN: t.N,
+    tL: t.L || WIT(),
+    uBel: new T.Vector4(...(t.bel || [0, 0, 0, 0])),
+    uRas: new T.Vector4(...(t.ras || [1, 1, 1, 1])),
+    uL: new T.Vector3(h.hi[0], (h.lo[2] + h.hi[2]) / 2, h.hi[1]),
+    uNood: new T.Vector4(h.lo[0], (h.hi[2] - h.lo[2]) / 2, nood ? 1 : 0, 0),
+  };
+  for (const i of AS.slice(0, 5)) {
+    const w = h.wiel[i];
+    p['uA' + i] = w ? new T.Vector4(...w.c, w.f ? -w.r : w.r) : new T.Vector4(0, 0, 0, 1);
+  }
+  p.uA5 = new T.Vector4(0, 0, 0, 1);
+  p.uA6 = new T.Vector4(0, 0, 0, 0);
+  if (h.trap) p.uA5.set(...h.trap, 0.345 * 2.3);
+  if (h.stuur) p.uA6.set(...h.stuur, 1);
+  return { a: variant(lakM, p), g: variant(glasM, p) };
+}

@@ -85,7 +85,7 @@ Ideeën waar hulp welkom is:
 - snelheid op tablets en telefoons;
 - gevels, daken en groen die meer op de echte stad lijken.
 
-Afspraken: Nederlandse namen en commentaar, compacte code, geen bouwstap. Een stad of spel mag de engine gebruiken, de engine nooit een stad of spel. Draai vóór elke commit:
+Afspraken: Nederlandse namen en commentaar, kleine bestanden met één onderwerp, geen bouwstap; de opmaak doet `prettier`. Een stad of spel mag de engine gebruiken, de engine nooit een stad of spel. Draai vóór elke commit:
 
 ```
 python3 tools/test/imports.py && python3 tools/test/lagen.py && bash tools/test/namen.sh

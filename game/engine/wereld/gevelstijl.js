@@ -2,7 +2,7 @@
 import { inVak } from '../kern/core.js';
 
 // ================= GEVELS: baksteen/beton/plaat met echte maten; ramen met negge, kozijn, spiegelend glas en een kamer erachter
-export const STIJL = /* glsl */`float Sfh,Ssp,Sww,Swh,Ssill,Swall,Sframe; vec4 Sa; vec3 Sb;
+export const STIJL = /* glsl */ `float Sfh,Ssp,Sww,Swh,Ssill,Swall,Sframe; vec4 Sa; vec3 Sb;
 void sty(int s){ // maten per bouwstijl: verdiepingshoogte, raamafstand, raambreedte, raamhoogte, borstwering, materiaal, kozijnkleur
  if(s==0){ Sa=vec4(3.1,2.1,1.0,1.75); Sb=vec3(.75,9.,.95); } else if(s==1){ Sa=vec4(2.75,2.75,2.05,1.32); Sb=vec3(.90,9.,.90); } else if(s==2){ Sa=vec4(2.8,2.3,1.25,1.5); Sb=vec3(.85,9.,.92); } else if(s==3){ Sa=vec4(3.,2.2,1.25,2.2); Sb=vec3(.35,9.,.10); } else if(s==4){ Sa=vec4(2.8,3.4,2.7,1.55); Sb=vec3(.85,8.,.85); } else if(s==5){ Sa=vec4(3.,3.0,1.9,2.35); Sb=vec3(.25,9.,.12); } else if(s==6){ Sa=vec4(3.5,1.8,1.62,1.95); Sb=vec3(.95,8.,.30); } else if(s==7){ Sa=vec4(4.,3.6,3.2,2.9); Sb=vec3(.35,9.,.12); } else if(s==8){ Sa=vec4(4.5,6.,2.4,1.1); Sb=vec3(2.4,10.,.2); } else if(s==9){ Sa=vec4(2.6,3.,.0,.0); Sb=vec3(1.,11.,.9); } else if(s==10){ Sa=vec4(4.,1.5,1.44,3.55); Sb=vec3(.2,8.,.35); } else if(s==11){ Sa=vec4(3.7,2.4,2.2,1.9); Sb=vec3(.95,8.,.8); } else if(s==12){ Sa=vec4(9.,4.2,1.5,5.5); Sb=vec3(2.,9.,.6); } else { Sa=vec4(3.5,3.,1.6,1.6); Sb=vec3(1.,9.,.3); }
  Sfh=Sa.x;Ssp=Sa.y;Sww=Sa.z;Swh=Sa.w;Ssill=Sb.x;Swall=Sb.y;Sframe=Sb.z; }
@@ -13,7 +13,7 @@ vec4 gevelK(vec4 g){ float li=smoothstep(.19,.30,dot(g.rgb,vec3(.21,.72,.07)))*s
 vec3 brickCol(float h,float y,int s){ // Nieuwegeinse baksteen: jaren 70/80 bruin en rood, daarna geler
  vec3 a=vec3(.205,.105,.070),b=vec3(.265,.125,.080),c=vec3(.150,.090,.068),d=vec3(.330,.245,.155),e=vec3(.115,.085,.075),f=vec3(.40,.34,.26);
  if(s==0)return h<.6?mix(b,vec3(.24,.095,.06),h):c; if(y>2005.)return h<.35?e:h<.55?f:h<.8?vec3(.22,.13,.095):d; if(y>1988.)return h<.4?d:h<.7?b:a; return h<.30?a:h<.52?b:h<.74?c:h<.9?d:e;}`;
-export const GEVEL = /* glsl */`float blk(vec2 p,vec2 m,vec2 h){return step(abs(p.x-m.x),h.x)*step(abs(p.y-m.y),h.y);} // vlakje
+export const GEVEL = /* glsl */ `float blk(vec2 p,vec2 m,vec2 h){return step(abs(p.x-m.x),h.x)*step(abs(p.y-m.y),h.y);} // vlakje
 vec3 room(vec3 rd,vec2 p,vec2 sz,float id,float det,out float lit,out float lamp){ // kijk een kamer in: vloer, plafond, wanden, en meubels op halve diepte die meeschuiven
  float dp=3.2+2.*h11(id*3.1); vec3 ro=vec3(p,0.); vec3 bx=vec3(sz,dp); vec3 inv=1./(rd+vec3(1e-5)); vec3 t2=max((bx-ro)*inv,(vec3(0.)-ro)*inv); float t=min(min(t2.x,t2.y),t2.z); vec3 h=ro+rd*t;
  vec3 wc=mix(vec3(.66,.63,.57),mix(vec3(.50,.40,.31),vec3(.46,.55,.55),h11(id*7.7)),h11(id*5.3)); vec3 meub=mix(vec3(.07,.075,.085),vec3(h11(id*2.1),h11(id*2.7),h11(id*3.3))*.30+.04,step(.45,h11(id*8.9)));
@@ -227,7 +227,7 @@ void facade(inout vec3 col){
  if(s<=3&&abs(u-.07)<.045&&!top&&side<2.5&&v>0.){col=vec3(.30);gR=.45;nt=normalize(vec3((u-.07)*16.,0,1));} // regenpijp
  gR=mix(gR,gR*.72,uWet*.5); col*=mix(1.,.80,uWet); gNw=normalize(Tg*nt.x+Up*nt.y+N*max(nt.z,.2)); }`;
 // ================= DAKEN: pannen, bitumen, grind, sedum en staal, met de kleur uit de luchtfoto
-export const DAK = /* glsl */`
+export const DAK = /* glsl */ `
 vec3 dk(float c){ return pow(vec3(floor(c/2048.)/31.,floor(mod(c,2048.)/32.)/63.,mod(c,32.)/31.),vec3(2.2)); }
 void roof(inout vec3 col){ vec3 p=dk(vY); float u=vU.x/100.,v=vU.y/100.,W=vU.z/100.,H=vU.w/100.,hel=vS.y/3.,hb=h11(vS.w*1.37+.3),hs=h11(vS.z*2.31+.7); vec3 N=normalize(vGN); if(N.y<0.)N=-N; float dist=length(vW-uCam)+uIso*22.; vec3 a,n; float r; int s=int(vS.x+.5); float gl=lum(p);
  if(vK>1.5&&!(s>5&&hel<24.)&&hel>9.){ // dakpannen, rijen evenwijdig aan de goot
@@ -244,7 +244,7 @@ void roof(inout vec3 col){ vec3 p=dk(vY); float u=vU.x/100.,v=vU.y/100.,W=vU.z/1
   float pud=smoothstep(.62,.74,fbm(vW.xz*.16+hb*20.)); col*=1.-.32*pud; col*=.86+.24*fbm(uw*.12+hs*9.); r=mix(r,.22,pud*max(uWet,.25)); n.xy*=.8*(1.-pud*uWet); if(e<.14&&W>3.&&H>3.){ col=hs<.5?vec3(.42,.42,.41):vec3(.07,.07,.075); r=.45; n=vec3(0.,0.,1.); } else if(e<.42&&W>3.&&H>3.){ col*=.72; } gNw=normalize(vec3(n.x,1.,-n.y)); gR=r; }
  col*=mix(1.,.68,uWet); gR=mix(gR,gR*.5,uWet); }
 `;
-export const VER = /* glsl */`
+export const VER = /* glsl */ `
 vec3 dk(float c){ return pow(vec3(floor(c/2048.)/31.,floor(mod(c,2048.)/32.)/63.,mod(c,32.)/31.),vec3(2.2)); }
 float blok(float x,float b,float w){ float p=max(w,1e-4); return clamp((b*.5-abs(x))/p+.5,0.,1.); } // vlakje met breedte b, gemiddeld over w
 void ver(inout vec3 col){ int s=int(vS.x+.5); float hb=h11(vS.w*1.37+.3),hs=h11(vS.z*2.31+.7); vec4 gmv=texture2D(uGevelMat,${inVak('vW.xz')}); if(vK>.5){ vec3 p=dk(vY); float gl=lum(p),v=vU.y/100.,H=vU.w/100.; col=p*mix(.72,.55,smoothstep(.2,.6,gl)); if(vK>1.5){ float wm=p.r/max(p.b,.01); vec3 tc=panKleur(wm); col=mix(tc,p*.62,.18); col*=.9+.2*h21(floor(vec2(vU.x,vU.y)/vec2(140.,68.))); } col*=.88+.22*fbm(vU.xy*.004+hs*9.); col*=mix(1.,.7,uWet); gR=mix(.88,.5,uWet); return; }

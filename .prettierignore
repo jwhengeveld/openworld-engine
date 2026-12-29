@@ -1,0 +1,18 @@
+# alleen de eigen code wordt opgemaakt: bibliotheken, gegevens en gebouwde bestanden niet
+game/vendor
+game/data
+game/tex
+game/snd
+game/steden/*/data
+dist
+work
+android/android
+android/release
+desktop/dist
+desktop/release
+switch
+node_modules
+*.json
+*.html
+*.css
+*.md

@@ -6,17 +6,42 @@ import { STIJL, VER, GEVEL, DAK } from './gevelstijl.js';
 import { BITS } from './world.js';
 import { TB } from './stroom.js';
 
-export const LAY = ['asphalt', 'klinker', 'tegel', 'plein', 'bodem', 'grind', 'ballast', 'gras', 'beton', 'baksteen', 'damwand', 'hout', 'dakpan', 'bitumen'];
+export const LAY = [
+  'asphalt',
+  'klinker',
+  'tegel',
+  'plein',
+  'bodem',
+  'grind',
+  'ballast',
+  'gras',
+  'beton',
+  'baksteen',
+  'damwand',
+  'hout',
+  'dakpan',
+  'bitumen',
+];
 export let groundMat, bldMat, verMat;
 /** gaten uit de lijst als regel voor de shader */
-export const gf = v => { const s = String(v); return s.includes('.') ? s : s + '.'; }, 
+export const gf = v => {
+    const s = String(v);
+    return s.includes('.') ? s : s + '.';
+  },
   /** maakt shadercode die de grond binnen de opgegeven gaten weglaat */
-  gatCode = L => !L.length ? ';' : `if(${L.map(g => `(vW.x>${gf(g[0])}&&vW.x<${gf(g[1])}&&vW.z>${gf(g[2])}&&vW.z<${gf(g[3])}${g[4] === undefined ? '' : `&&vW.y<${gf(g[4])}`})`).join('||')})discard;`;
+  gatCode = L =>
+    !L.length
+      ? ';'
+      : `if(${L.map(g => `(vW.x>${gf(g[0])}&&vW.x<${gf(g[1])}&&vW.z>${gf(g[2])}&&vW.z<${gf(g[3])}${g[4] === undefined ? '' : `&&vW.y<${gf(g[4])}`})`).join('||')})discard;`;
 // ---- telefoonstand: dezelfde maten en kleuren, met een plaatje per beeldpunt in plaats van een stuk of zes en zonder de kleine slijtage
 const PLAAT = 'uniform sampler2DArray tA; float gR; ';
-const grondEenvoudig = () => ({ refl: 'gPud', snow: '.6', fNormal: '', fEnd: '',
+const grondEenvoudig = () => ({
+  refl: 'gPud',
+  snow: '.6',
+  fNormal: '',
+  fEnd: '',
   fHead: `flat in vec4 vC; flat in vec3 vAng; varying vec3 vGN; uniform sampler2D uOrtho; uniform sampler2D uStraat; ${PLAAT} float gPud;`,
-  fColor: /* glsl */`{ int c=int(vC.a+.5); if(c>=64)c-=64; else ${gatCode(GRONDGAT)} vec2 p=vW.xz; if(abs(vGN.y)<.5){ p=vec2(dot(vW.xz,vec2(-vGN.z,vGN.x)),vW.y); }
+  fColor: /* glsl */ `{ int c=int(vC.a+.5); if(c>=64)c-=64; else ${gatCode(GRONDGAT)} vec2 p=vW.xz; if(abs(vGN.y)<.5){ p=vec2(dot(vW.xz,vec2(-vGN.z,vGN.x)),vW.y); }
  vec3 tint=pow(vC.rgb,vec3(2.2)); vec2 ouv=${inVak('vW.xz')}; float ca=cos(vAng.x),sa=sin(vAng.x); vec2 q=mat2(ca,sa,-sa,ca)*vec2(p.x,-p.y); float vlek=vn(vW.xz*.23), L=lum(tint), veg=0.; vec3 a;
  if(c==13){ vec3 og=textureLod(uOrtho,ouv,1.).rgb; veg=smoothstep(.0,.008,og.g-max(og.r,og.b)*.98+(.5-vlek)*.05); } else if(c==10||c==23||c==8||c==0||c==11||c==12)veg=1.;
  if(veg>.5){ a=texture(tA,vec3(p/2.6,7.)).rgb; a=a*(.62+a.g*2.)*mix(vec3(.62,.72,.40),vec3(.82,.82,.46),vlek)*(c==11||c==12?.7:1.); }
@@ -34,20 +59,38 @@ const grondEenvoudig = () => ({ refl: 'gPud', snow: '.6', fNormal: '', fEnd: '',
   a*=t; if(abs(vGN.y)<.78&&(c==1||c==2||c==5||c==14))a=vec3(.30,.29,.27); }
  a*=.88+.24*vlek; if(uAut>.01&&vGN.y>.9)a=mix(a,vec3(.34,.16,.035),uAut*step(.86-.2*veg,h21(floor(vW.xz*7.)))*smoothstep(.3,.7,vlek)*.8);
  gPud=uWet>.25&&veg<.5?smoothstep(.62,.74,vn(vW.xz*.31+4.))*uWet*step(.9,vGN.y):0.; a*=mix(1.,.6,uWet*(1.-veg*.6)); a=mix(a,a*.45,gPud); gR=mix(.9,.05,gPud); diffuseColor.rgb=a; }`,
-  fRough: 'roughnessFactor=gR;', fEmis: 'totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,1.);' });
-const pandEenvoudig = () => ({ refl: 'gGl', fEnd: '', fHead: `varying vec4 vU; flat in vec4 vS; flat in float vK; flat in float vY; varying vec3 vGN; uniform sampler2D uGevel; uniform sampler2D uGevelMat; ${PLAAT} vec3 gEm; float gGl; ${STIJL}${VER}`,
-  fColor: gatCode(PANDGAT) + /* glsl */` gEm=vec3(0.); gGl=0.; gR=.85; ver(diffuseColor.rgb);
+  fRough: 'roughnessFactor=gR;',
+  fEmis: 'totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,1.);',
+});
+const pandEenvoudig = () => ({
+  refl: 'gGl',
+  fEnd: '',
+  fHead: `varying vec4 vU; flat in vec4 vS; flat in float vK; flat in float vY; varying vec3 vGN; uniform sampler2D uGevel; uniform sampler2D uGevelMat; ${PLAAT} vec3 gEm; float gGl; ${STIJL}${VER}`,
+  fColor:
+    gatCode(PANDGAT) +
+    /* glsl */ ` gEm=vec3(0.); gGl=0.; gR=.85; ver(diffuseColor.rgb);
  if(vK<.5){ float u=vU.x/100.,v=vU.y/100.-1.,W=vU.z/100.,fl=vS.y,side=mod(fl,4.); int s=int(vS.x+.5); if(gGl<.5)diffuseColor.rgb*=mix(1.,lum(texture(tA,vec3(vec2(u,-v)/vec2(1.76,.96),Swall<9.5?9.:8.)).rgb)/.2,.75);
   // voordeuren van rijtjeshuizen, op dezelfde plek als in het volle beeld
   if(s<=3&&side>.5&&side<1.5&&W>3.2&&v<2.5&&v>0.&&mod(floor(fl/8.),2.)<.5&&mod(floor(fl/16.),2.)<.5){ float hs=h11(vS.z*2.31+.7),nH=W>8.2?max(1.,floor(W/5.4+.35)):1.,hw=W/nH,hi=min(nH-1.,floor(u/hw)),lu=u-hi*hw,dx=mod(hi+step(.5,hs),2.)<.5?.48:hw-1.5; float dl=lu-dx; if(dl>-.09&&dl<1.11){ float d=h11(vS.z+hi*7.); diffuseColor.rgb=dl<0.||dl>1.02||v>2.06?vec3(.5,.49,.46):d<.3?vec3(.05,.12,.08):d<.55?vec3(.06,.09,.17):d<.8?vec3(.17,.08,.04):vec3(.42,.41,.38); gGl=v>2.14&&dl>0.&&dl<1.02||v>1.3&&v<1.85&&abs(dl-.51)<.18?.8:0.; diffuseColor.rgb*=1.-.8*gGl; } } }
  else diffuseColor.rgb*=.75+.25*lum(texture(tA,vec3(vU.xy/vec2(120.,-136.),vK>1.5?12.:13.)).rgb)/.2;`,
-  fRough: 'roughnessFactor=gR;', fNormal: 'normal=normalize((viewMatrix*vec4(normalize(vGN)*(dot(vGN,cameraPosition-vW)<0.?-1.:1.),0.)).xyz);', fEmis: 'totalEmissiveRadiance+=gEm+diffuseColor.rgb*lampLight(vW+vGN*2.5,.3);' });
+  fRough: 'roughnessFactor=gR;',
+  fNormal: 'normal=normalize((viewMatrix*vec4(normalize(vGN)*(dot(vGN,cameraPosition-vW)<0.?-1.:1.),0.)).xyz);',
+  fEmis: 'totalEmissiveRadiance+=gEm+diffuseColor.rgb*lampLight(vW+vGN*2.5,.3);',
+});
 /** maakt de materialen voor de grond en de gebouwen */
 export function materialen(uni) {
-  groundMat = G.groundMat = patch(new T.MeshStandardMaterial({ roughness: 1, metalness: 0 }), { key: 'ground', simpel: grondEenvoudig(), snow: 'gSn', envK: 'mix(.30,1.,uWet)', refl: 'smoothstep(.34,.16,gR)*step(.5,vGN.y)', uniforms: uni,
-    vHead: BITS + 'attribute uvec2 aP; attribute uvec2 aN; flat out vec4 vC; flat out vec3 vAng; varying vec3 vGN;', vBegin: 'vec2 q0=s16(aP.x),q1=s16(aP.y); vec4 q2=s8(aN.x); transformed=vec3(q0.x,q1.x,-q0.y)*.01; objectNormal=normalize(vec3(q2.x,q2.z,-q2.y)); vec4 q3=u8(aN.y); vC=vec4(q3.rgb/255.,q3.a); vAng=vec3(float(aN.x>>24u)*3.14159265/127.,float((aP.y>>16u)&255u),float(aP.y>>24u)/20.); vGN=objectNormal;',
+  groundMat = G.groundMat = patch(new T.MeshStandardMaterial({ roughness: 1, metalness: 0 }), {
+    key: 'ground',
+    simpel: grondEenvoudig(),
+    snow: 'gSn',
+    envK: 'mix(.30,1.,uWet)',
+    refl: 'smoothstep(.34,.16,gR)*step(.5,vGN.y)',
+    uniforms: uni,
+    vHead: BITS + 'attribute uvec2 aP; attribute uvec2 aN; flat out vec4 vC; flat out vec3 vAng; varying vec3 vGN;',
+    vBegin:
+      'vec2 q0=s16(aP.x),q1=s16(aP.y); vec4 q2=s8(aN.x); transformed=vec3(q0.x,q1.x,-q0.y)*.01; objectNormal=normalize(vec3(q2.x,q2.z,-q2.y)); vec4 q3=u8(aN.y); vC=vec4(q3.rgb/255.,q3.a); vAng=vec3(float(aN.x>>24u)*3.14159265/127.,float((aP.y>>16u)&255u),float(aP.y>>24u)/20.); vGN=objectNormal;',
     fHead: `flat in vec4 vC; flat in vec3 vAng; varying vec3 vGN; uniform sampler2D uOrtho; uniform sampler2D uStraat; uniform sampler2D uStraatMat; ${TB} float gPud,gSn;`,
-    fColor: /* glsl */`{ int c=int(vC.a+.5); if(c>=64)c-=64; else ${gatCode(GRONDGAT)} float lyr=vAng.y,sc=vAng.z; vec2 p=vW.xz; if(abs(vGN.y)<.5){ p=vec2(dot(vW.xz,vec2(-vGN.z,vGN.x)),vW.y); }
+    fColor: /* glsl */ `{ int c=int(vC.a+.5); if(c>=64)c-=64; else ${gatCode(GRONDGAT)} float lyr=vAng.y,sc=vAng.z; vec2 p=vW.xz; if(abs(vGN.y)<.5){ p=vec2(dot(vW.xz,vec2(-vGN.z,vGN.x)),vW.y); }
  vec3 tint=pow(vC.rgb,vec3(2.2)); vec2 ouv=${inVak('vW.xz')}; vec3 og=texture2D(uOrtho,ouv+(h22(floor(vW.xz*3.))-.5)*.0002,3.).rgb; float dist=length(vW-uCam)+uIso*22.; gPud=0.;
  float ca=cos(vAng.x),sa=sin(vAng.x); vec2 q=mat2(ca,sa,-sa,ca)*vec2(p.x,-p.y); vec3 a,n; float r; float veg=0.; gSn=1.;
  if(c==13){ // erf: tuinen, groen of tegels volgens de luchtfoto
@@ -108,17 +151,23 @@ export function materialen(uni) {
    }
    t=mix(vec3(lum(t)),t,1.06);
    a=(a/.23)*clamp(t,.03,.40);
-${(STAD.regenboog || []).map(([x, z, h, b, l]) => { const f = v => v.toFixed(4), bi = `mod(bi_*.5,6.)`; return `
+${(STAD.regenboog || [])
+  .map(([x, z, h, b, l]) => {
+    const f = v => v.toFixed(4),
+      bi = `mod(bi_*.5,6.)`;
+    return `
    // regenboogzebrapad: midden (x, z), looprichting h, halve breedte b, halve lengte l
    if((c==1||c==3||c==4||c==26)&&abs(vW.x-(${f(x)}))<18.&&abs(vW.z-(${f(z)}))<18.){
      vec2 rbD=vW.xz-vec2(${f(x)},${f(z)}); float rbU=dot(rbD,vec2(${f(Math.cos(h))},${f(Math.sin(h))})); float rbV=dot(rbD,vec2(${f(-Math.sin(h))},${f(Math.cos(h))}));
      if(abs(rbU)<${f(b)}&&abs(rbV)<${f(l)}){
        float stp=mod(rbV+${f(l)},1.0); float bi_=floor(rbV+${f(l)}); float wear=smoothstep(.26,.64,vn(vW.xz*6.5)*.6+vn(vW.xz*21.)*.4);
        vec3 rc0=mod(bi_,2.)<.5?vec3(.78,.78,.77):(${bi}<1.?vec3(.58,.025,.02):${bi}<2.?vec3(.72,.16,.01):${bi}<3.?vec3(.70,.48,.015):${bi}<4.?vec3(.02,.24,.045):${bi}<5.?vec3(.018,.11,.46):vec3(.16,.035,.28));
-       float edgeM=step(.06,stp)*step(stp,.94)*smoothstep(${f(b)},${f(b - .13)},abs(rbU));
+       float edgeM=step(.06,stp)*step(stp,.94)*smoothstep(${f(b)},${f(b - 0.13)},abs(rbU));
        a=mix(a,rc0*(.68+.32*wear),edgeM*(.64+.20*wear)); r=mix(r,.58,edgeM*.6);
      }
-   }`; }).join('')}
+   }`;
+  })
+  .join('')}
    if(abs(vGN.y)<.78&&(c==1||c==2||c==5||c==14)){ // scherpe lichte betonnen trottoirband langs de weg
      a=mix(a,vec3(.34,.33,.31)*(a/.23>.0?clamp(lum(a)/.20,.82,1.15):1.),.85); r=.72;
    }
@@ -148,16 +197,57 @@ ${(STAD.regenboog || []).map(([x, z, h, b, l]) => { const f = v => v.toFixed(4),
  if(gPud>.01&&uWet>.5){ vec2 rp=vW.xz*3.; vec2 ic=floor(rp),fc=fract(rp)-.5; float ph=fract(uTime*1.3+h21(ic)); float d=length(fc-(h22(ic)-.5)*.4); n.xy+=normalize(fc+1e-4)*sin(d*50.-ph*22.)*.10*smoothstep(ph*.5+.05,ph*.5,d)*(1.-ph)*gPud; }
  diffuseColor.rgb=a; gN=normalize(n); gR=clamp(r,.03,1.);
  if(abs(vGN.y)>.5&&(c!=1&&c!=3&&c!=6&&c!=15&&c!=10&&c!=13&&c!=23&&c!=0&&c!=8&&c!=11&&c!=12&&c!=26&&c<27)){ gN.xy=vec2(ca*gN.x-sa*gN.y,sa*gN.x+ca*gN.y); } }`,
-    fRough: 'roughnessFactor=gR;', fNormal: /* glsl */`{ vec3 N=normalize(vGN),Tg,B; if(abs(N.y)<.5){Tg=normalize(vec3(-N.z,0.,N.x));B=vec3(0,1,0);}else{Tg=normalize(vec3(1,0,0)-N*N.x);B=normalize(cross(N,Tg));B=-B;B=-B;} vec3 nw=normalize(Tg*gN.x+(abs(N.y)<.5?B:vec3(0,0,-1))*gN.y+N*gN.z); normal=normalize((viewMatrix*vec4(nw,0.)).xyz); }`, // nat wegdek: de lampen staan als uitgerekte strepen in het water (drie hoogten langs de spiegelstraal in de lampkaart)
-    fEmis: /* glsl */`{ totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,1.)+uAmb*(gPud*uDek*.22);
+    fRough: 'roughnessFactor=gR;',
+    fNormal: /* glsl */ `{ vec3 N=normalize(vGN),Tg,B; if(abs(N.y)<.5){Tg=normalize(vec3(-N.z,0.,N.x));B=vec3(0,1,0);}else{Tg=normalize(vec3(1,0,0)-N*N.x);B=normalize(cross(N,Tg));B=-B;B=-B;} vec3 nw=normalize(Tg*gN.x+(abs(N.y)<.5?B:vec3(0,0,-1))*gN.y+N*gN.z); normal=normalize((viewMatrix*vec4(nw,0.)).xyz); }`, // nat wegdek: de lampen staan als uitgerekte strepen in het water (drie hoogten langs de spiegelstraal in de lampkaart)
+    fEmis: /* glsl */ `{ totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,1.)+uAmb*(gPud*uDek*.22);
  if(uNight>.02&&uWet>.2&&vGN.y>.9){ vec3 V=normalize(cameraPosition-vW); vec3 nw=normalize((vec4(normal,0.)*viewMatrix).xyz); vec3 R=reflect(-V,nw); if(R.y>.02){ vec2 h=R.xz/max(R.y,.07); float l=0.; for(int i=0;i<4;i++){ vec2 u=(vW.xz+h*(3.6+float(i)*.9)-uLampR.xy)/uLampR.z+.5; float s=textureLod(uLampMap,clamp(u,.002,.998),0.).r*1.65; l+=s*s*s*s*s*s; }
-   float fr=.03+.97*pow(1.-clamp(V.y,0.,1.),4.); totalEmissiveRadiance+=vec3(1.,.72,.40)*min(l,2.5)*fr*uNight*(gPud*3.+uWet*.55*(1.-gPud))*smoothstep(.2,.8,uWet); } } }` });
-  const vh = BITS + 'attribute uvec3 aP; attribute uvec3 aN; varying vec4 vU; flat out vec4 vS; flat out float vK; flat out float vY; varying vec3 vGN; ', vb = 'vec2 q0=s16(aP.x),q1=s16(aP.y); vec4 q2=s8(aP.z); transformed=vec3(q0.x,q1.x,-q0.y)*.01; objectNormal=normalize(vec3(q2.x,q2.z,-q2.y)); vU=vec4(u16(aN.x),u16(aN.y)); vS=u8(aN.z); vK=q2.w; vY=u16(aP.y).y; vGN=objectNormal; ';
-  bldMat = patch(new T.MeshStandardMaterial({ roughness: 1, metalness: 0, side: T.DoubleSide }), { key: 'bld', simpel: pandEenvoudig(), envK: '(gR<.12?1.:.45)', refl: 'max(gGl,smoothstep(.5,.2,gR)*.8)', uniforms: uni, vHead: vh, vBegin: vb,
+   float fr=.03+.97*pow(1.-clamp(V.y,0.,1.),4.); totalEmissiveRadiance+=vec3(1.,.72,.40)*min(l,2.5)*fr*uNight*(gPud*3.+uWet*.55*(1.-gPud))*smoothstep(.2,.8,uWet); } } }`,
+  });
+  const vh =
+      BITS +
+      'attribute uvec3 aP; attribute uvec3 aN; varying vec4 vU; flat out vec4 vS; flat out float vK; flat out float vY; varying vec3 vGN; ',
+    vb =
+      'vec2 q0=s16(aP.x),q1=s16(aP.y); vec4 q2=s8(aP.z); transformed=vec3(q0.x,q1.x,-q0.y)*.01; objectNormal=normalize(vec3(q2.x,q2.z,-q2.y)); vU=vec4(u16(aN.x),u16(aN.y)); vS=u8(aN.z); vK=q2.w; vY=u16(aP.y).y; vGN=objectNormal; ';
+  bldMat = patch(new T.MeshStandardMaterial({ roughness: 1, metalness: 0, side: T.DoubleSide }), {
+    key: 'bld',
+    simpel: pandEenvoudig(),
+    envK: '(gR<.12?1.:.45)',
+    refl: 'max(gGl,smoothstep(.5,.2,gR)*.8)',
+    uniforms: uni,
+    vHead: vh,
+    vBegin: vb,
     fHead: `varying vec4 vU; flat in vec4 vS; flat in float vK; flat in float vY; varying vec3 vGN; uniform sampler2D uGevel; uniform sampler2D uGevelMat; ${TB} vec3 gEm; vec3 gNw; float gMet,gGl,gSh; ${STIJL}${GEVEL}${DAK}`,
-    fMat: 'if(gGl>.01){ material.specularColor=mix(material.specularColor,vec3(.17),gGl); material.specularColorBlended=mix(material.specularColor,diffuseColor.rgb,metalnessFactor); }', fAo: 'reflectedLight.directDiffuse*=gSh; reflectedLight.directSpecular*=gSh;', fColor: '' + gatCode(PANDGAT) + ' gEm=vec3(0.);gMet=0.;gGl=0.;gSh=1.; if(vK<.5){ facade(diffuseColor.rgb); } else { roof(diffuseColor.rgb); }', fRough: 'roughnessFactor=gR; metalnessFactor=gMet;', fNormal: 'normal=normalize((viewMatrix*vec4(gNw,0.)).xyz);',
-    fEmis: 'totalEmissiveRadiance+=gEm; if(vK<.5){ totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW+gNw*2.5,smoothstep(8.,1.,vU.y/100.-1.)*.55); }' });
+    fMat: 'if(gGl>.01){ material.specularColor=mix(material.specularColor,vec3(.17),gGl); material.specularColorBlended=mix(material.specularColor,diffuseColor.rgb,metalnessFactor); }',
+    fAo: 'reflectedLight.directDiffuse*=gSh; reflectedLight.directSpecular*=gSh;',
+    fColor:
+      '' +
+      gatCode(PANDGAT) +
+      ' gEm=vec3(0.);gMet=0.;gGl=0.;gSh=1.; if(vK<.5){ facade(diffuseColor.rgb); } else { roof(diffuseColor.rgb); }',
+    fRough: 'roughnessFactor=gR; metalnessFactor=gMet;',
+    fNormal: 'normal=normalize((viewMatrix*vec4(gNw,0.)).xyz);',
+    fEmis:
+      'totalEmissiveRadiance+=gEm; if(vK<.5){ totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW+gNw*2.5,smoothstep(8.,1.,vU.y/100.-1.)*.55); }',
+  });
   // verre stad: dezelfde maten en kleuren, maar gemiddeld waar een raam kleiner is dan een beeldpunt
-  verMat = patch(new T.MeshStandardMaterial({ roughness: 1, metalness: 0, side: T.DoubleSide }), { key: 'ver', envK: 'mix(.45,1.,gGl)', snow: 'step(.5,vK)', cut: false, uniforms: uni, vHead: vh + 'attribute uint aT; uniform sampler2D uMask; flat out float vT; ', vBegin: vb + 'uint tx=aT&255u,ty=aT>>8u; transformed+=vec3((float(tx)-127.5)*250.,0.,(127.5-float(ty))*250.); if(texelFetch(uMask,ivec2(int(tx)-' + (128 + TX0) + ',int(ty)-' + (128 + TY0) + '),0).r>.5){ transformed=vec3(0.,-60.,0.); } vT=float(aT);',
-    fHead: `varying vec4 vU; flat in vec4 vS; flat in float vK; flat in float vY; varying vec3 vGN; uniform sampler2D uGevel; uniform sampler2D uGevelMat; vec3 gEm; float gR,gGl; ${STIJL}${VER}`, fColor: 'gEm=vec3(0.); gGl=0.; gR=.85; ver(diffuseColor.rgb);', fRough: 'roughnessFactor=gR;', fNormal: 'vec3 vn0=normalize(vGN); if(dot(vn0,cameraPosition-vW)<0.)vn0=-vn0; normal=normalize((viewMatrix*vec4(vn0,0.)).xyz);', fEmis: 'totalEmissiveRadiance+=gEm; totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.42)*uNight*.10;' });
+  verMat = patch(new T.MeshStandardMaterial({ roughness: 1, metalness: 0, side: T.DoubleSide }), {
+    key: 'ver',
+    envK: 'mix(.45,1.,gGl)',
+    snow: 'step(.5,vK)',
+    cut: false,
+    uniforms: uni,
+    vHead: vh + 'attribute uint aT; uniform sampler2D uMask; flat out float vT; ',
+    vBegin:
+      vb +
+      'uint tx=aT&255u,ty=aT>>8u; transformed+=vec3((float(tx)-127.5)*250.,0.,(127.5-float(ty))*250.); if(texelFetch(uMask,ivec2(int(tx)-' +
+      (128 + TX0) +
+      ',int(ty)-' +
+      (128 + TY0) +
+      '),0).r>.5){ transformed=vec3(0.,-60.,0.); } vT=float(aT);',
+    fHead: `varying vec4 vU; flat in vec4 vS; flat in float vK; flat in float vY; varying vec3 vGN; uniform sampler2D uGevel; uniform sampler2D uGevelMat; vec3 gEm; float gR,gGl; ${STIJL}${VER}`,
+    fColor: 'gEm=vec3(0.); gGl=0.; gR=.85; ver(diffuseColor.rgb);',
+    fRough: 'roughnessFactor=gR;',
+    fNormal:
+      'vec3 vn0=normalize(vGN); if(dot(vn0,cameraPosition-vW)<0.)vn0=-vn0; normal=normalize((viewMatrix*vec4(vn0,0.)).xyz);',
+    fEmis: 'totalEmissiveRadiance+=gEm; totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.42)*uNight*.10;',
+  });
 }

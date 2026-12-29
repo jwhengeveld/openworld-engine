@@ -1,7 +1,7 @@
 // Persoonlijke records, race ghost-cars en optionele online leaderboard-hook (geïnspireerd op Dexie.js & Supabase).
-import { STAD } from '../kern/stad.js'; import { ghostGet, ghostPut } from '../kern/cache.js';
+import { STAD } from '../kern/stad.js';
+import { ghostGet, ghostPut } from '../kern/cache.js';
 import { S, save } from '../kern/voortgang.js';
-
 
 function syncOnlineScore(board, score, meta = {}) {
   const cfg = typeof window !== 'undefined' ? window.NG_SUPABASE : null;

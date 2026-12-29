@@ -1,9 +1,12 @@
 // Vertakkende telefoonmissies met een expliciete finite state machine
 // (geïnspireerd op statelyai/xstate & inkle/inkjs, zonder zware runtime-dependencies).
-import { STAD } from '../engine/kern/stad.js'; import { ground, G } from '../engine/kern/core.js';
-import { shops } from '../engine/wereld/shops.js'; import { nearest, streetAt, CARS } from '../engine/wereld/net.js';
+import { STAD } from '../engine/kern/stad.js';
+import { ground, G } from '../engine/kern/core.js';
+import { shops } from '../engine/wereld/shops.js';
+import { nearest, streetAt, CARS } from '../engine/wereld/net.js';
 import { pl } from '../engine/speler/player.js';
-import { S, save, addMoney } from '../engine/kern/voortgang.js'; import { goTo, setWay, game } from './game.js';
+import { S, save, addMoney } from '../engine/kern/voortgang.js';
+import { goTo, setWay, game } from './game.js';
 import { ui } from '../engine/kern/melding.js';
 import { sfx } from '../engine/geluid/audio.js';
 import { heatUp, wanted, setPolitieEnabled, isPolitieEnabled } from './actie/politie.js';
@@ -35,7 +38,14 @@ function genereerDynamischeMissies() {
   };
   if (pts.length < 2) {
     const s = STAD.start || [0, 0];
-    pts.push([s[0], s[1], STAD.naam || 'Startpunt'], ...[[180, -140], [-160, 120], [40, 220]].map(([dx, dz]) => [s[0] + dx, s[1] + dz, streetAt(s[0] + dx, s[1] + dz) || 'de overkant']));
+    pts.push(
+      [s[0], s[1], STAD.naam || 'Startpunt'],
+      ...[
+        [180, -140],
+        [-160, 120],
+        [40, 220],
+      ].map(([dx, dz]) => [s[0] + dx, s[1] + dz, streetAt(s[0] + dx, s[1] + dz) || 'de overkant'])
+    );
   }
   const pak = i => veilig(...pts[i % pts.length]);
   return [
@@ -84,27 +94,44 @@ function zorgMissies() {
 }
 
 // ---- wie er belt: in het vrije spel om en om een klus uit de buurt (opdrachten/) en een van de verhalen
-let verhaal = 0, beurt = 0;
-const opWeg = p => { const q = nearest(p[0], p[1], CARS, 160); return q ? [Math.round(q.x), Math.round(q.z), p[2]] : p; };
+let verhaal = 0,
+  beurt = 0;
+const opWeg = p => {
+  const q = nearest(p[0], p[1], CARS, 160);
+  return q ? [Math.round(q.x), Math.round(q.z), p[2]] : p;
+};
 /** de volgende oproep */
 function volgende() {
   const L = zorgMissies();
-  if (beurt++ % 2 === 0 && G.gameMode === 'vrij') { const m = belAanbod(); if (m) return m; }
+  if (beurt++ % 2 === 0 && G.gameMode === 'vrij') {
+    const m = belAanbod();
+    if (m) return m;
+  }
   return reken(L[verhaal++ % L.length]);
 }
 
 /** punten op de weg, en tijd en loon naar de echte afstand: de klok loopt pas na het ophalen */
 function reken(m) {
-  const pickup = opWeg(m.pickup), deliver = opWeg(m.deliver), mid = m.mid ? opWeg(m.mid) : null;
+  const pickup = opWeg(m.pickup),
+    deliver = opWeg(m.deliver),
+    mid = m.mid ? opWeg(m.mid) : null;
   const opties = m.opties.map(o => {
-    const d = o.altDeliver ? opWeg(o.altDeliver) : deliver, L = [pickup, mid, d].filter(Boolean);
+    const d = o.altDeliver ? opWeg(o.altDeliver) : deliver,
+      L = [pickup, mid, d].filter(Boolean);
     let len = 0;
     for (let i = 1; i < L.length; i++) len += Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]);
     const snel = o.snel ?? (m.opties.length > 1 && (o.heat > 0 || o.pay > Math.min(...m.opties.map(q => q.pay || 0))));
-    const time = Math.round((len * 1.3 / (snel ? 15 : 9) + 30 + (o.sloop || 0) * 20) / 5) * 5;
-    const pay = Math.max(o.pay || 0, Math.round(len * (snel ? .14 : .08) / 5 + 8) * 5);
+    const time = Math.round(((len * 1.3) / (snel ? 15 : 9) + 30 + (o.sloop || 0) * 20) / 5) * 5;
+    const pay = Math.max(o.pay || 0, Math.round((len * (snel ? 0.14 : 0.08)) / 5 + 8) * 5);
     const heat = G.set?.politie === false ? 0 : o.heat || 0;
-    const sub = [`€ ${pay}`, `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`, o.sloop ? `${o.sloop} palen omver` : '', heat ? 'politie achter je aan' : ''].filter(Boolean).join(' · ');
+    const sub = [
+      `€ ${pay}`,
+      `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`,
+      o.sloop ? `${o.sloop} palen omver` : '',
+      heat ? 'politie achter je aan' : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
     return { ...o, time, pay, heat, sub, ...(o.altDeliver ? { altDeliver: d } : {}) };
   });
   return { ...m, pickup, deliver, ...(mid ? { mid } : {}), opties };
@@ -122,7 +149,12 @@ let ringT = 0;
 let politieZelf = false;
 
 /** de politie alleen voor deze opdracht aangezet, daarna weer weg */
-function politieUit() { if (politieZelf) { politieZelf = false; setPolitieEnabled(false, false); } }
+function politieUit() {
+  if (politieZelf) {
+    politieZelf = false;
+    setPolitieEnabled(false, false);
+  }
+}
 
 function hidePhone() {
   const el = $('phone');
@@ -136,9 +168,18 @@ function showPhone(m) {
   el.querySelector('#ph-caller').textContent = m.beller;
   el.querySelector('#ph-title').textContent = m.naam;
   el.querySelector('#ph-line').textContent = m.lijn;
-  const b0 = el.querySelector('#ph-opt-0'), b1 = el.querySelector('#ph-opt-1');
-  if (b0) { b0.querySelector('b').innerHTML = '<kbd>1</kbd> '; b0.querySelector('b').append(m.opties[0].label); b0.querySelector('small').textContent = m.opties[0].sub; }
-  if (b1) { b1.querySelector('b').innerHTML = '<kbd>2</kbd> '; b1.querySelector('b').append(m.opties[1].label); b1.querySelector('small').textContent = m.opties[1].sub; }
+  const b0 = el.querySelector('#ph-opt-0'),
+    b1 = el.querySelector('#ph-opt-1');
+  if (b0) {
+    b0.querySelector('b').innerHTML = '<kbd>1</kbd> ';
+    b0.querySelector('b').append(m.opties[0].label);
+    b0.querySelector('small').textContent = m.opties[0].sub;
+  }
+  if (b1) {
+    b1.querySelector('b').innerHTML = '<kbd>2</kbd> ';
+    b1.querySelector('b').append(m.opties[1].label);
+    b1.querySelector('small').textContent = m.opties[1].sub;
+  }
 }
 
 export function buildMissies() {
@@ -153,13 +194,26 @@ export function buildMissies() {
 }
 
 export function activeMissie() {
-  return state === 'IDLE' ? null : { state, id: cur?.id, naam: cur?.naam, opt: opt?.label || null, timer, sloopLeft: Math.max(0, (opt?.sloop || 0) - (sloopStats.totaal - startSloop)) };
+  return state === 'IDLE'
+    ? null
+    : {
+        state,
+        id: cur?.id,
+        naam: cur?.naam,
+        opt: opt?.label || null,
+        timer,
+        sloopLeft: Math.max(0, (opt?.sloop || 0) - (sloopStats.totaal - startSloop)),
+      };
 }
 
 export function triggerMissie(id) {
   if (state !== 'IDLE' && state !== 'DONE') return false;
-  if (game.job) { ui.toast('Rond eerst je andere opdracht af', 'missie'); return false; }
-  const vast = id ? zorgMissies().find(x => x.id === id) : null, m = vast ? reken(vast) : volgende();
+  if (game.job) {
+    ui.toast('Rond eerst je andere opdracht af', 'missie');
+    return false;
+  }
+  const vast = id ? zorgMissies().find(x => x.id === id) : null,
+    m = vast ? reken(vast) : volgende();
   cur = m;
   opt = null;
   state = 'RINGING';
@@ -172,8 +226,13 @@ export function triggerMissie(id) {
 
 export function chooseMissie(idx) {
   if (state !== 'RINGING' || !cur) return false;
-  if (cur.opd) { // een klus uit de buurt: daarna loopt hij als gewone opdracht
-    const m = cur; hidePhone(); state = 'IDLE'; cur = null; sfx.ok?.();
+  if (cur.opd) {
+    // een klus uit de buurt: daarna loopt hij als gewone opdracht
+    const m = cur;
+    hidePhone();
+    state = 'IDLE';
+    cur = null;
+    sfx.ok?.();
     if (!neemTelefoon(m, idx)) autoRingT = 4;
     return true;
   }
@@ -191,7 +250,10 @@ export function chooseMissie(idx) {
 
 export function stopMissie(msg) {
   hidePhone();
-  if (state !== 'IDLE' && state !== 'RINGING') { setWay(null); ui.job(null); }
+  if (state !== 'IDLE' && state !== 'RINGING') {
+    setWay(null);
+    ui.job(null);
+  }
   politieUit();
   state = 'IDLE';
   cur = null;
@@ -207,7 +269,7 @@ function finishMissie(ok, why) {
     save();
     gedaan('telefoonrit', cur.id, opt.pay);
     G.big?.('Gelukt', `${cur.naam}. € ${opt.pay} erbij`, 'win');
-    G.slowMo?.(.46, .75);
+    G.slowMo?.(0.46, 0.75);
     sfx.win?.();
   } else {
     sfx.verloren?.();
@@ -217,15 +279,27 @@ function finishMissie(ok, why) {
   setWay(null);
   ui.job(null);
   state = 'DONE';
-  setTimeout(() => { if (state === 'DONE') { state = 'IDLE'; cur = null; opt = null; } }, 400);
+  setTimeout(() => {
+    if (state === 'DONE') {
+      state = 'IDLE';
+      cur = null;
+      opt = null;
+    }
+  }, 400);
 }
 
 export function updateMissies(dt) {
   if (state === 'IDLE') {
     // wie een tijdje vrij rondgaat, wordt vanzelf gebeld; daarna pas na een flinke pauze weer (in de geheime modus maar één keer)
-    const vrij = G.gameMode === 'vrij', rijdt = pl.mode === 'car' && Math.abs(pl.v) > 8;
-    if ((vrij || G.gameMode === 'gta' && !autoDone && rijdt) && !game.job && G.speelt?.() !== false && !document.body.classList.contains('uitslag-open')) {
-      autoRingT -= dt * (rijdt ? 1 : .5);
+    const vrij = G.gameMode === 'vrij',
+      rijdt = pl.mode === 'car' && Math.abs(pl.v) > 8;
+    if (
+      (vrij || (G.gameMode === 'gta' && !autoDone && rijdt)) &&
+      !game.job &&
+      G.speelt?.() !== false &&
+      !document.body.classList.contains('uitslag-open')
+    ) {
+      autoRingT -= dt * (rijdt ? 1 : 0.5);
       if (autoRingT <= 0) {
         autoDone = true;
         autoRingT = 240;
@@ -237,7 +311,10 @@ export function updateMissies(dt) {
   if (state === 'RINGING') {
     ringT -= dt;
     belT -= dt;
-    if (belT <= 0) { belT = 2.4; if (ringT > 22) sfx.ring?.(); }
+    if (belT <= 0) {
+      belT = 2.4;
+      if (ringT > 22) sfx.ring?.();
+    }
     if (ringT <= 0) stopMissie('Oproep gemist');
     return;
   }
@@ -257,7 +334,10 @@ export function updateMissies(dt) {
     if (Math.hypot(pl.x - target[0], pl.z - target[1]) < 22) {
       sfx.checkpoint?.();
       if (opt.heat > 0) {
-        if (!isPolitieEnabled()) { politieZelf = true; setPolitieEnabled(true, false); }
+        if (!isPolitieEnabled()) {
+          politieZelf = true;
+          setPolitieEnabled(true, false);
+        }
         heatUp(opt.heat, 'de politie is gebeld');
       }
       timer = opt.time;

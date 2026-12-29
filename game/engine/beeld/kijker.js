@@ -6,7 +6,12 @@ import { G, clamp, rayWalls, ground } from '../kern/core.js';
 const kijker = { aan: false, zoom: 6 };
 const RICHT = ['N', 'NO', 'O', 'ZO', 'Z', 'ZW', 'W', 'NW'];
 
-let el = null, elZ = null, elK = null, elA = null, elP = null, lastT = 0;
+let el = null,
+  elZ = null,
+  elK = null,
+  elA = null,
+  elP = null,
+  lastT = 0;
 
 function pakDom() {
   if (el) return el;
@@ -58,20 +63,23 @@ export function zoomKijker(factor) {
 
 function kompasVan(fx, fz) {
   // Noord = -Z, Oost = +X
-  const gr = ((Math.atan2(fx, -fz) * 180 / Math.PI) % 360 + 360) % 360;
+  const gr = ((((Math.atan2(fx, -fz) * 180) / Math.PI) % 360) + 360) % 360;
   return { gr: Math.round(gr), naam: RICHT[Math.round(gr / 45) % 8] };
 }
 
 function zoekPlek(ox, oz, fx, fz) {
   const L = STAD.plekken;
   if (!L || !L.length) return '';
-  let best = null, bd = 1200;
+  let best = null,
+    bd = 1200;
   for (const p of L) {
-    const dx = p[2] - ox, dz = p[3] - oz, d = Math.hypot(dx, dz);
+    const dx = p[2] - ox,
+      dz = p[3] - oz,
+      d = Math.hypot(dx, dz);
     if (d < 15 || d > bd) continue;
     const dot = (dx * fx + dz * fz) / d;
     // Kijkkegel ~10 graden (cos(10°) ≈ 0.985)
-    if (dot > .982) {
+    if (dot > 0.982) {
       bd = d;
       best = p[1];
     }
@@ -88,18 +96,20 @@ export function updateKijker(dt, pl) {
   }
   lastT -= dt;
   if (lastT > 0) return;
-  lastT = .08;
+  lastT = 0.08;
 
   const d = pakDom();
   if (!d) return;
   const fx = -Math.sin(pl.yaw) * Math.cos(pl.pitch);
   const fy = Math.sin(pl.pitch);
   const fz = -Math.cos(pl.yaw) * Math.cos(pl.pitch);
-  const ox = pl.x, oy = pl.y + 1.64, oz = pl.z;
+  const ox = pl.x,
+    oy = pl.y + 1.64,
+    oz = pl.z;
   const L = 600;
   const f = rayWalls(ox, oy, oz, ox + fx * L, oy + fy * L, oz + fz * L);
   let afst = f < 1 ? Math.round(f * L) : null;
-  if (afst === null && fy < -.02) {
+  if (afst === null && fy < -0.02) {
     // Grond-snijpunt benaderen
     const gy = ground(ox, oz, oy).h;
     const t = (gy - oy) / fy;

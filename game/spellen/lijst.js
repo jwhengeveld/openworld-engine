@@ -23,7 +23,27 @@ import voorbeeld from './voorbeeld/spel.js';
 /** het voorbeeldspel voor wie zelf een spel maakt: alleen in de kale proefstad, of met ?voorbeeld in het adres */
 const VOORBEELD = STAD_ID === 'kaal' || new URLSearchParams(location.search).has('voorbeeld');
 /** alle spellen, in de volgorde van het menu. Een nieuw spel: een map met spel.js erbij en hier één regel */
-export const SPELLEN = [vrij, buiten, race, kart, split, ov, rijles, bezorgen, politie, brandweer, ambulance, vliegen, drone, vleugelpak, sloop, zombie, gta, ...(VOORBEELD ? [voorbeeld] : [])], SPEL = Object.fromEntries(SPELLEN.map(s => [s.id, s]));
+export const SPELLEN = [
+    vrij,
+    buiten,
+    race,
+    kart,
+    split,
+    ov,
+    rijles,
+    bezorgen,
+    politie,
+    brandweer,
+    ambulance,
+    vliegen,
+    drone,
+    vleugelpak,
+    sloop,
+    zombie,
+    gta,
+    ...(VOORBEELD ? [voorbeeld] : []),
+  ],
+  SPEL = Object.fromEntries(SPELLEN.map(s => [s.id, s]));
 /** heeft: zonder dit lijstje in stad.json kan een stad het spel niet aan en blijft het uit het menu; geheim: staat niet in het menu */
 const ALLE = SPELLEN.filter(s => !s.geheim);
 export const GAME_MODES = [];

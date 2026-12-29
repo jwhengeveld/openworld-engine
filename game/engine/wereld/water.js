@@ -8,20 +8,30 @@ import { gf } from './grond.js';
 // ================= WATER
 /** laadt de watervlakken, maakt het watermateriaal en de oeverkaart */
 export async function water() {
-  const p = await pak('water'), [o0] = p.deel('water'); const oever = { value: null }; const m = patch(new T.MeshPhysicalMaterial({ color: 0x16242a, roughness: .045, metalness: 0, ior: 1.33, envMapIntensity: 1.15 }), { key: 'water', snow: '0.', envK: '.95', refl: '1.', uniforms: { uOever: oever, uMask: { value: masker } },
-    // uOever: r = water binnen 8 m (0,5 op de waterlijn, 1 midden op breed water), g = water binnen 24 m (laag = sloot)
-    fHead: /* glsl */`uniform sampler2D uOever; uniform sampler2D uMask; float gRuw,gKroos;
+  const p = await pak('water'),
+    [o0] = p.deel('water');
+  const oever = { value: null };
+  const m = patch(
+    new T.MeshPhysicalMaterial({ color: 0x16242a, roughness: 0.045, metalness: 0, ior: 1.33, envMapIntensity: 1.15 }),
+    {
+      key: 'water',
+      snow: '0.',
+      envK: '.95',
+      refl: '1.',
+      uniforms: { uOever: oever, uMask: { value: masker } },
+      // uOever: r = water binnen 8 m (0,5 op de waterlijn, 1 midden op breed water), g = water binnen 24 m (laag = sloot)
+      fHead: /* glsl */ `uniform sampler2D uOever; uniform sampler2D uMask; float gRuw,gKroos;
  vec3 vnd(vec2 p){ vec2 i=floor(p),f=fract(p); vec2 u=f*f*(3.-2.*f),du=6.*f*(1.-f); float a=h21(i),b=h21(i+vec2(1.,0.)),c=h21(i+vec2(0.,1.)),d=h21(i+vec2(1.,1.)); float k=a-b-c+d; return vec3(a+(b-a)*u.x+(c-a)*u.y+k*u.x*u.y, du*(vec2(b-a,c-a)+k*u.yx)); }
  vec2 golf(vec2 p,vec2 r,float L,float snel,float h,float fw){ vec2 s=vec2(-r.y,r.x); vec3 n=vnd(vec2((dot(p,r)-uTime*snel)/L,dot(p,s)/(L*2.1))); return (r*n.y+s*(n.z*.48))*h*smoothstep(L*.8,L*.2,fw); }
  float vlg(vec2 p){ return smoothstep(.32,.72,vn(p*.028-vec2(uTime*.055,uTime*.032))*.65+vn(p*.093-vec2(uTime*.12,uTime*.07))*.35); }
  vec2 kring(vec2 p,float z){ vec2 ic=floor(p),fc=fract(p)-.5; float ph=fract(uTime*1.15+h21(ic+z)); fc-=(h22(ic+z)-.5)*.3; float a=length(fc)-ph*.42; return normalize(fc+vec2(.0001,.0001))*sin(a*55.)*smoothstep(.09,.0,abs(a))*(1.-ph); }`,
-    fColor: /* glsl */`{ /* boven een tegel die niet binnenkwam (254 in het masker) steekt geen sloot door het effen vlak */ ivec2 tg=ivec2(int(floor((vW.x-(${gf(GEB.x)}))/250.)),int(floor((${gf(GEB.z + GEB.h)}-vW.z)/250.))); if(tg.x>=0&&tg.y>=0&&tg.x<${TNX}&&tg.y<${TNY}){ float mk=texelFetch(uMask,tg,0).r; if(mk>.99&&mk<.998)discard; }
+      fColor: /* glsl */ `{ /* boven een tegel die niet binnenkwam (254 in het masker) steekt geen sloot door het effen vlak */ ivec2 tg=ivec2(int(floor((vW.x-(${gf(GEB.x)}))/250.)),int(floor((${gf(GEB.z + GEB.h)}-vW.z)/250.))); if(tg.x>=0&&tg.y>=0&&tg.x<${TNX}&&tg.y<${TNY}){ float mk=texelFetch(uMask,tg,0).r; if(mk>.99&&mk<.998)discard; }
  vec2 ou=vec2((vW.x-(${gf(GEB.x)}))/${gf(GEB.w)},(vW.z-(${gf(GEB.z)}))/${gf(GEB.h)}); vec4 ov=textureLod(uOever,ou,0.); float diep=clamp((ov.r-.5)*2.,0.,1.); vec3 V=normalize(cameraPosition-vW);
  float mud=fbm(vW.xz*.03); vec3 midden=mix(vec3(.007,.022,.022),vec3(.016,.030,.018),mud); vec3 ondiep=mix(vec3(.052,.056,.026),vec3(.036,.050,.030),mud)*(.8+.4*fbm(vW.xz*.9));
  diffuseColor.rgb=mix(ondiep*(.55+.7*clamp(V.y*1.6,0.,1.)),midden,smoothstep(0.,.62,diep))*(.82+.42*vlg(vW.xz))*(.88+.24*fbm(vW.xz*.11));
  // kroos: vlekken in sloten, tegen de kant aan
  float sloot=smoothstep(.34,.14,ov.g)*(1.-uSnow)*(1.-uAut*.6); gKroos=0.; float fwk=length(fwidth(vW.xz)); if(sloot>.01){ float veld=smoothstep(.54,.72,fbm(vW.xz*.11+31.)+(fbm(vW.xz*1.3)-.5)*.22)*sloot; float blad=mix(smoothstep(.30,.52,vn(vW.xz*17.+vec2(uTime*.03,0.))),.62,smoothstep(.015,.07,fwk)); gKroos=veld*blad; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.125,.018)*(.72+.56*vn(vW.xz*2.7)),gKroos); } }`,
-    fNormal: /* glsl */`{ vec2 p=vW.xz; float fw=1.5*sqrt(length(dFdx(p))*length(dFdy(p))); vec4 ov=textureLod(uOever,vec2((p.x-(${gf(GEB.x)}))/${gf(GEB.w)},(p.y-(${gf(GEB.z)}))/${gf(GEB.h)}),0.); float open=smoothstep(.12,.55,ov.g), luw=mix(.55,1.,smoothstep(.45,.85,ov.r));
+      fNormal: /* glsl */ `{ vec2 p=vW.xz; float fw=1.5*sqrt(length(dFdx(p))*length(dFdy(p))); vec4 ov=textureLod(uOever,vec2((p.x-(${gf(GEB.x)}))/${gf(GEB.w)},(p.y-(${gf(GEB.z)}))/${gf(GEB.h)}),0.); float open=smoothstep(.12,.55,ov.g), luw=mix(.55,1.,smoothstep(.45,.85,ov.r));
  // windvlagen: velden met meer of minder rimpel die met de wind meeschuiven
  float vlaag=vlg(p);
  float kracht=(.45+1.1*uWind)*(.35+1.15*vlaag)*luw;
@@ -29,26 +39,155 @@ export async function water() {
  q*=kracht*(1.-gKroos);
  if(uWet>.6){ vec2 k=kring(p*2.1,0.)+kring(p*3.3+vec2(.37,.61),7.); q+=k*.17*smoothstep(.6,.8,uWet)*smoothstep(.16,.04,fw)*(1.-gKroos); }
  gRuw=mix(clamp(.028+smoothstep(.2,2.6,fw)*(.045+.11*vlaag),.028,.2),.55,gKroos);
- normal=normalize((viewMatrix*vec4(normalize(vec3(-q.x,1.,-q.y)),0.)).xyz); }`, fRough: 'roughnessFactor=gRuw;',
-    // glinstering: losse vonken in de baan van de zon, van ver een zachte streep
-    fEmis: /* glsl */`{ totalEmissiveRadiance+=lampLight(vW,.05)+uAmb*vec3(.075,.10,.095)*uDek;
- if(uSun.y>0.&&uDek<.6){ vec3 nw=normalize((vec4(normal,0.)*viewMatrix).xyz); vec3 H=normalize(normalize(cameraPosition-vW)+uSun); float fw=length(fwidth(vW.xz)); float sp=pow(max(dot(nw,H),0.),mix(700.,110.,smoothstep(.04,1.6,fw))); if(sp>.002){ float vonk=step(.83,vn(vW.xz*11.+vec2(uTime*2.3,-uTime*1.7)))*7.; totalEmissiveRadiance+=uSunCol*sp*mix(vonk,.55,smoothstep(.02,.12,fw))*(1.-uDek*1.6)*(1.-uNight)*(1.-gKroos)*zonvrij(vW)*.55; } } }` });
-  const bl = new Map(); let o = o0; for (const [ix, iy, nv, ni] of p.h.b) { const s = new Int16Array(nv * 3); o = vlak16(p.b, o, nv, 3, s); const I = rij(p.b, o, ni, true); o += ni * 3; const k = Math.floor(ix / 5) * 100 + Math.floor(iy / 5); let b = bl.get(k); if (!b) bl.set(k, b = { P: [], I: [], n: 0 }); const F = new Float32Array(nv * 3), ox = (ix + .5) * TEGEL, oz = -(iy + .5) * TEGEL; for (let i = 0; i < nv; i++) { F[i * 3] = ox + s[i * 3] / 100; F[i * 3 + 1] = s[i * 3 + 2] / 100; F[i * 3 + 2] = oz - s[i * 3 + 1] / 100; } for (let i = 0; i < ni; i++) I[i] += b.n; b.n += nv; b.P.push(F); b.I.push(I); }
-  G.waters = []; for (const b of bl.values()) { const P = new Float32Array(b.n * 3), N = new Float32Array(b.n * 3); let q = 0; for (const f of b.P) { P.set(f, q); q += f.length; } for (let i = 1; i < N.length; i += 3) N[i] = 1; const I = new Uint32Array(b.I.reduce((a, x) => a + x.length, 0)); q = 0; for (const f of b.I) { I.set(f, q); q += f.length; } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setIndex(new T.BufferAttribute(I, 1)); g.computeBoundingSphere(); const w = new T.Mesh(g, m); w.receiveShadow = true; w.matrixAutoUpdate = false; w.layers.enable(1); scene.add(w); G.waters.push(w); }
+ normal=normalize((viewMatrix*vec4(normalize(vec3(-q.x,1.,-q.y)),0.)).xyz); }`,
+      fRough: 'roughnessFactor=gRuw;',
+      // glinstering: losse vonken in de baan van de zon, van ver een zachte streep
+      fEmis: /* glsl */ `{ totalEmissiveRadiance+=lampLight(vW,.05)+uAmb*vec3(.075,.10,.095)*uDek;
+ if(uSun.y>0.&&uDek<.6){ vec3 nw=normalize((vec4(normal,0.)*viewMatrix).xyz); vec3 H=normalize(normalize(cameraPosition-vW)+uSun); float fw=length(fwidth(vW.xz)); float sp=pow(max(dot(nw,H),0.),mix(700.,110.,smoothstep(.04,1.6,fw))); if(sp>.002){ float vonk=step(.83,vn(vW.xz*11.+vec2(uTime*2.3,-uTime*1.7)))*7.; totalEmissiveRadiance+=uSunCol*sp*mix(vonk,.55,smoothstep(.02,.12,fw))*(1.-uDek*1.6)*(1.-uNight)*(1.-gKroos)*zonvrij(vW)*.55; } } }`,
+    }
+  );
+  const bl = new Map();
+  let o = o0;
+  for (const [ix, iy, nv, ni] of p.h.b) {
+    const s = new Int16Array(nv * 3);
+    o = vlak16(p.b, o, nv, 3, s);
+    const I = rij(p.b, o, ni, true);
+    o += ni * 3;
+    const k = Math.floor(ix / 5) * 100 + Math.floor(iy / 5);
+    let b = bl.get(k);
+    if (!b) bl.set(k, (b = { P: [], I: [], n: 0 }));
+    const F = new Float32Array(nv * 3),
+      ox = (ix + 0.5) * TEGEL,
+      oz = -(iy + 0.5) * TEGEL;
+    for (let i = 0; i < nv; i++) {
+      F[i * 3] = ox + s[i * 3] / 100;
+      F[i * 3 + 1] = s[i * 3 + 2] / 100;
+      F[i * 3 + 2] = oz - s[i * 3 + 1] / 100;
+    }
+    for (let i = 0; i < ni; i++) I[i] += b.n;
+    b.n += nv;
+    b.P.push(F);
+    b.I.push(I);
+  }
+  G.waters = [];
+  for (const b of bl.values()) {
+    const P = new Float32Array(b.n * 3),
+      N = new Float32Array(b.n * 3);
+    let q = 0;
+    for (const f of b.P) {
+      P.set(f, q);
+      q += f.length;
+    }
+    for (let i = 1; i < N.length; i += 3) N[i] = 1;
+    const I = new Uint32Array(b.I.reduce((a, x) => a + x.length, 0));
+    q = 0;
+    for (const f of b.I) {
+      I.set(f, q);
+      q += f.length;
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(P, 3));
+    g.setAttribute('normal', new T.BufferAttribute(N, 3));
+    g.setIndex(new T.BufferAttribute(I, 1));
+    g.computeBoundingSphere();
+    const w = new T.Mesh(g, m);
+    w.receiveShadow = true;
+    w.matrixAutoUpdate = false;
+    w.layers.enable(1);
+    scene.add(w);
+    G.waters.push(w);
+  }
   oever.value = oeverKaart(G.waters);
 }
 /** kaart van de oevers: het water van boven getekend (zo'n 6 m per beeldpunt) en twee keer vervaagd, zodat de shader weet hoe ver de kant is en hoe breed het water */
 function oeverKaart(wateren) {
-  const s = Math.max(4, GEB.w / 1024), W = Math.ceil(GEB.w / s), H = Math.ceil(GEB.h / s), fijn = new Uint8Array(4 * W * H), F = 2 * W, fx = F / GEB.w, fz = 2 * H / GEB.h, X = [0, 0, 0], Y = [0, 0, 0];
+  const s = Math.max(4, GEB.w / 1024),
+    W = Math.ceil(GEB.w / s),
+    H = Math.ceil(GEB.h / s),
+    fijn = new Uint8Array(4 * W * H),
+    F = 2 * W,
+    fx = F / GEB.w,
+    fz = (2 * H) / GEB.h,
+    X = [0, 0, 0],
+    Y = [0, 0, 0];
   // zelf inkleuren, vier monsters per beeldpunt: een tekendoek doet over zoveel driehoeken vele malen langer
-  for (const w of wateren) { const P = w.geometry.attributes.position.array, I = w.geometry.index.array; for (let i = 0; i < I.length; i += 3) { for (let k = 0; k < 3; k++) { const a = I[i + k] * 3; X[k] = (P[a] - GEB.x) * fx - .5; Y[k] = (P[a + 2] - GEB.z) * fz - .5; }
-    for (let y = Math.max(0, Math.ceil(Math.min(Y[0], Y[1], Y[2]))), y1 = Math.min(2 * H - 1, Math.floor(Math.max(Y[0], Y[1], Y[2]))); y <= y1; y++) { let l = 1e9, r = -1e9; for (let k = 0; k < 3; k++) { const j = k === 2 ? 0 : k + 1, a = Y[k], b = Y[j]; if (a !== b && (y - a) * (y - b) <= 0) { const x = X[k] + (X[j] - X[k]) * (y - a) / (b - a); if (x < l) l = x; if (x > r) r = x; } } for (let x = Math.max(0, Math.ceil(l)), x1 = Math.min(F - 1, Math.floor(r)); x <= x1; x++) fijn[y * F + x] = 1; } } }
-  const bron = new Uint8Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const o = 2 * y * F + 2 * x; bron[y * W + x] = (fijn[o] + fijn[o + 1] + fijn[o + F] + fijn[o + F + 1]) * 63.75; }
+  for (const w of wateren) {
+    const P = w.geometry.attributes.position.array,
+      I = w.geometry.index.array;
+    for (let i = 0; i < I.length; i += 3) {
+      for (let k = 0; k < 3; k++) {
+        const a = I[i + k] * 3;
+        X[k] = (P[a] - GEB.x) * fx - 0.5;
+        Y[k] = (P[a + 2] - GEB.z) * fz - 0.5;
+      }
+      for (
+        let y = Math.max(0, Math.ceil(Math.min(Y[0], Y[1], Y[2]))),
+          y1 = Math.min(2 * H - 1, Math.floor(Math.max(Y[0], Y[1], Y[2])));
+        y <= y1;
+        y++
+      ) {
+        let l = 1e9,
+          r = -1e9;
+        for (let k = 0; k < 3; k++) {
+          const j = k === 2 ? 0 : k + 1,
+            a = Y[k],
+            b = Y[j];
+          if (a !== b && (y - a) * (y - b) <= 0) {
+            const x = X[k] + ((X[j] - X[k]) * (y - a)) / (b - a);
+            if (x < l) l = x;
+            if (x > r) r = x;
+          }
+        }
+        for (let x = Math.max(0, Math.ceil(l)), x1 = Math.min(F - 1, Math.floor(r)); x <= x1; x++) fijn[y * F + x] = 1;
+      }
+    }
+  }
+  const bron = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const o = 2 * y * F + 2 * x;
+      bron[y * W + x] = (fijn[o] + fijn[o + 1] + fijn[o + F] + fijn[o + F + 1]) * 63.75;
+    }
   // vierkant gemiddelde met straal r: eerst langs de rijen, dan omlaag met een lopende som per kolom
-  const vaag = r => { const t = new Float32Array(W * H), u = new Uint8Array(W * H), som = new Float32Array(W), n = 2 * r + 1;
-    for (let y = 0; y < H; y++) { const o = y * W; let q = 0; for (let x = -r; x <= r; x++) q += bron[o + Math.max(0, x)]; for (let x = 0; x < W; x++) { t[o + x] = q / n; q += bron[o + Math.min(W - 1, x + r + 1)] - bron[o + Math.max(0, x - r)]; } }
-    for (let y = -r; y <= r; y++) { const o = Math.max(0, y) * W; for (let x = 0; x < W; x++) som[x] += t[o + x]; }
-    for (let y = 0; y < H; y++) { const o = y * W, erbij = Math.min(H - 1, y + r + 1) * W, eraf = Math.max(0, y - r) * W; for (let x = 0; x < W; x++) { u[o + x] = som[x] / n; som[x] += t[erbij + x] - t[eraf + x]; } } return u; };
-  const a = vaag(Math.max(1, Math.round(8 / s))), b = vaag(Math.round(24 / s)), uit = new Uint8Array(W * H * 2); for (let i = 0; i < W * H; i++) { uit[i * 2] = a[i]; uit[i * 2 + 1] = b[i]; }
-  const tex = new T.DataTexture(uit, W, H, T.RGFormat); tex.unpackAlignment = 1; tex.minFilter = tex.magFilter = T.LinearFilter; tex.needsUpdate = true; return tex;
+  const vaag = r => {
+    const t = new Float32Array(W * H),
+      u = new Uint8Array(W * H),
+      som = new Float32Array(W),
+      n = 2 * r + 1;
+    for (let y = 0; y < H; y++) {
+      const o = y * W;
+      let q = 0;
+      for (let x = -r; x <= r; x++) q += bron[o + Math.max(0, x)];
+      for (let x = 0; x < W; x++) {
+        t[o + x] = q / n;
+        q += bron[o + Math.min(W - 1, x + r + 1)] - bron[o + Math.max(0, x - r)];
+      }
+    }
+    for (let y = -r; y <= r; y++) {
+      const o = Math.max(0, y) * W;
+      for (let x = 0; x < W; x++) som[x] += t[o + x];
+    }
+    for (let y = 0; y < H; y++) {
+      const o = y * W,
+        erbij = Math.min(H - 1, y + r + 1) * W,
+        eraf = Math.max(0, y - r) * W;
+      for (let x = 0; x < W; x++) {
+        u[o + x] = som[x] / n;
+        som[x] += t[erbij + x] - t[eraf + x];
+      }
+    }
+    return u;
+  };
+  const a = vaag(Math.max(1, Math.round(8 / s))),
+    b = vaag(Math.round(24 / s)),
+    uit = new Uint8Array(W * H * 2);
+  for (let i = 0; i < W * H; i++) {
+    uit[i * 2] = a[i];
+    uit[i * 2 + 1] = b[i];
+  }
+  const tex = new T.DataTexture(uit, W, H, T.RGFormat);
+  tex.unpackAlignment = 1;
+  tex.minFilter = tex.magFilter = T.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
 }

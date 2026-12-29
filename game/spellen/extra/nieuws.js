@@ -3,7 +3,8 @@ import { G } from '../../engine/kern/core.js';
 import { $ } from '../stadextra.js';
 
 // ---- 1. LIVE "NIEUWEGEIN NIEUWS" TICKER
-let nieuwsT = 0, nieuwsCd = 0;
+let nieuwsT = 0,
+  nieuwsCd = 0;
 export function postNieuws(txt) {
   if (!txt || nieuwsCd > 0 || !['vrij', 'gta', undefined, ''].includes(G.gameMode)) return false;
   const el = $('news');
@@ -20,6 +21,9 @@ export function stapNieuws(dt) {
   nieuwsCd = Math.max(0, nieuwsCd - dt);
   if (nieuwsT > 0) {
     nieuwsT -= dt;
-    if (nieuwsT <= 0) { const e = $('news'); if (e) e.hidden = true; }
+    if (nieuwsT <= 0) {
+      const e = $('news');
+      if (e) e.hidden = true;
+    }
   }
 }

@@ -13,7 +13,13 @@ import { $ } from '../stadextra.js';
 import { postNieuws } from './nieuws.js';
 
 // ---- 7. DRIFT & NEAR-MISS COMBO + BACKFIRE
-let driftPts = 0, driftMult = 1, comboT = 0, comboTxt = '', comboSub = '', backfireCd = 0, wasNitro = false;
+let driftPts = 0,
+  driftMult = 1,
+  comboT = 0,
+  comboTxt = '',
+  comboSub = '',
+  backfireCd = 0,
+  wasNitro = false;
 const nearMissCd = new WeakMap();
 
 /** elk beeld: driften en rakelings langs auto's rijden levert punten en nitro op */
@@ -22,14 +28,15 @@ export function stapDrift(dt) {
   if (pl.mode === 'car') {
     const sp = Math.abs(pl.v);
     if (wasNitro && !pl.nitroOn && sp > 12 && backfireCd <= 0) {
-      backfireCd = .45;
+      backfireCd = 0.45;
       sfx.knal?.();
-      const co = Math.cos(pl.h), sn = -Math.sin(pl.h);
-      puff(2, pl.x - co * 2.2, pl.y + .35, pl.z - sn * 2.2, -co * 3, .4, -sn * 3, .28, .22, [7, 2.8, .4], 1);
+      const co = Math.cos(pl.h),
+        sn = -Math.sin(pl.h);
+      puff(2, pl.x - co * 2.2, pl.y + 0.35, pl.z - sn * 2.2, -co * 3, 0.4, -sn * 3, 0.28, 0.22, [7, 2.8, 0.4], 1);
     }
     wasNitro = !!pl.nitroOn;
 
-    if ((pl.skid || 0) > .34 && sp > 8) {
+    if ((pl.skid || 0) > 0.34 && sp > 8) {
       driftPts += dt * sp * 14 * driftMult;
       driftMult = Math.min(4, 1 + Math.floor(driftPts / 320));
       comboT = 1.6;
@@ -38,16 +45,22 @@ export function stapDrift(dt) {
     } else if (driftPts > 180 && comboT > 0) {
       comboT -= dt;
       if (comboT <= 0) {
-        const pts = Math.round(driftPts), euro = clamp(Math.round(pts / 180), 2, 35);
+        const pts = Math.round(driftPts),
+          euro = clamp(Math.round(pts / 180), 2, 35);
         addMoney(euro);
         const st = streetAt(pl.x, pl.z) || STAD.naam;
-        if (saveDriftRecord(pts, st) && ['vrij', 'race', 'gta'].includes(G.gameMode)) ui.toast(`Nieuw driftrecord: ${pts} punten (${st})`, 'drec');
+        if (saveDriftRecord(pts, st) && ['vrij', 'race', 'gta'].includes(G.gameMode))
+          ui.toast(`Nieuw driftrecord: ${pts} punten (${st})`, 'drec');
         if (pts > 900) postNieuws(`Spectaculaire drift van ${pts} punten in ${st}!`);
-        driftPts = 0; driftMult = 1;
+        driftPts = 0;
+        driftMult = 1;
       }
     } else {
       comboT = Math.max(0, comboT - dt);
-      if (comboT <= 0) { driftPts = 0; driftMult = 1; }
+      if (comboT <= 0) {
+        driftPts = 0;
+        driftMult = 1;
+      }
     }
 
     // Near-miss check langs rijdend verkeer
@@ -57,18 +70,20 @@ export function stapDrift(dt) {
         const d = Math.hypot(o.x - pl.x, o.z - pl.z);
         if (d < 3.6 && G.time - (nearMissCd.get(o) || -99) > 4) {
           nearMissCd.set(o, G.time);
-          pl.nitro = Math.min(1, (pl.nitro || 0) + .18);
+          pl.nitro = Math.min(1, (pl.nitro || 0) + 0.18);
           driftPts += 200;
           comboT = 1.8;
           comboTxt = 'Rakelings!';
           comboSub = '200 punten en nitro';
-          G.rumble?.(.2, .4, 80);
+          G.rumble?.(0.2, 0.4, 80);
           sfx.checkpoint?.();
         }
       });
     }
   } else {
-    comboT = 0; driftPts = 0; wasNitro = false;
+    comboT = 0;
+    driftPts = 0;
+    wasNitro = false;
   }
 
   const cEl = $('combo');

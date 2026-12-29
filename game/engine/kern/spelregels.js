@@ -6,7 +6,7 @@ const GEWOON = {
   /** je blijft de hele tijd in je auto: E laat je niet uitstappen */
   autoVast: false,
   /** hoe snel de nitro zich vanzelf vult, in delen per seconde */
-  nitroTempo: .05,
+  nitroTempo: 0.05,
   /** nitro raakt niet op */
   nitroVol: false,
   /** hoe de meters eruitzien: 'bord' (verkeersborden) of 'race' (schuine letters) */
@@ -29,4 +29,6 @@ const GEWOON = {
 export const regels = { ...GEWOON };
 
 /** bij het begin van een spel: alles terug naar gewoon, met daaroverheen wat dit spel opgeeft */
-export function zetRegels(van) { Object.assign(regels, GEWOON, van); }
+export function zetRegels(van) {
+  Object.assign(regels, GEWOON, van);
+}

@@ -13,9 +13,16 @@ import { postNieuws } from './nieuws.js';
 
 // ---- 4. TAXI-DIENST
 let taxi = null;
-let taxiGoalM = null, taxiFareM = null;
+let taxiGoalM = null,
+  taxiFareM = null;
 export const activeTaxi = () => taxi;
-const TAXI_ZINNEN = ['"Naar het centrum graag, en trap maar door."', '"Ik heb een afspraak die eigenlijk gisteren was."', '"Geen radiozender over rotondes, alsjeblieft."', '"Snel! Mijn frikandelbroodje wordt koud!"', '"Volg die blauwe bus!"'];
+const TAXI_ZINNEN = [
+  '"Naar het centrum graag, en trap maar door."',
+  '"Ik heb een afspraak die eigenlijk gisteren was."',
+  '"Geen radiozender over rotondes, alsjeblieft."',
+  '"Snel! Mijn frikandelbroodje wordt koud!"',
+  '"Volg die blauwe bus!"',
+];
 
 function maakTaxiPlek() {
   const cand = PLACES.filter(p => {
@@ -28,19 +35,30 @@ function maakTaxiPlek() {
 }
 
 export function startTaxi() {
-  if (pl.mode !== 'car') { ui.toast('Stap eerst in een auto voor de taxi-dienst'); return false; }
-  if (taxi) { stopTaxi('Taxi-dienst gestopt'); return true; }
-  const a = Math.random() * Math.PI * 2, r = 55 + Math.random() * 65;
+  if (pl.mode !== 'car') {
+    ui.toast('Stap eerst in een auto voor de taxi-dienst');
+    return false;
+  }
+  if (taxi) {
+    stopTaxi('Taxi-dienst gestopt');
+    return true;
+  }
+  const a = Math.random() * Math.PI * 2,
+    r = 55 + Math.random() * 65;
   const q = nearest(pl.x + Math.cos(a) * r, pl.z + Math.sin(a) * r, CARS, 80);
   if (!q) return false;
   const drop = maakTaxiPlek();
   taxi = {
     aboard: false,
-    fx: q.x, fz: q.z, fy: ground(q.x, q.z, q.y + 1).h,
-    dx: drop.x, dz: drop.z, dy: drop.y,
+    fx: q.x,
+    fz: q.z,
+    fy: ground(q.x, q.z, q.y + 1).h,
+    dx: drop.x,
+    dz: drop.z,
+    dy: drop.y,
     naam: drop.naam,
     t: 75,
-    ritten: S.taxi || 0
+    ritten: S.taxi || 0,
   };
   ui.toast('Taxi-dienst gestart! Haal de klant op (gele T op de kaart)');
   postNieuws(`Ongewone taxiservice waargenomen in de straten van ${STAD.naam}.`);
@@ -57,8 +75,26 @@ export function stopTaxi(msg) {
 /** de lichtbundels bij de klant en de bestemming van een taxirit */
 export function bouwTaxi(sc) {
   const beamGeo = new T.CylinderGeometry(1.1, 1.1, 16, 16, 1, true).translate(0, 8, 0);
-  taxiFareM = new T.Mesh(beamGeo, new T.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: .35, side: T.DoubleSide, depthWrite: false }));
-  taxiGoalM = new T.Mesh(beamGeo, new T.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: .35, side: T.DoubleSide, depthWrite: false }));
+  taxiFareM = new T.Mesh(
+    beamGeo,
+    new T.MeshBasicMaterial({
+      color: 0xffd24a,
+      transparent: true,
+      opacity: 0.35,
+      side: T.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  taxiGoalM = new T.Mesh(
+    beamGeo,
+    new T.MeshBasicMaterial({
+      color: 0x34d399,
+      transparent: true,
+      opacity: 0.35,
+      side: T.DoubleSide,
+      depthWrite: false,
+    })
+  );
   taxiFareM.visible = taxiGoalM.visible = false;
   sc.add(taxiFareM, taxiGoalM);
 }
@@ -66,11 +102,13 @@ export function bouwTaxi(sc) {
 /** elk beeld: de klant laten instappen, de klok laten lopen en afrekenen */
 export function stapTaxi(dt) {
   if (taxi) {
-    if (pl.mode !== 'car') { stopTaxi('Taxi-dienst beëindigd (uitgestapt)'); }
-    else {
+    if (pl.mode !== 'car') {
+      stopTaxi('Taxi-dienst beëindigd (uitgestapt)');
+    } else {
       taxi.t -= dt;
       if (!taxi.aboard) {
-        taxiFareM.visible = true; taxiGoalM.visible = false;
+        taxiFareM.visible = true;
+        taxiGoalM.visible = false;
         taxiFareM.position.set(taxi.fx, taxi.fy, taxi.fz);
         if (Math.hypot(pl.x - taxi.fx, pl.z - taxi.fz) < 8) {
           taxi.aboard = true;
@@ -79,10 +117,11 @@ export function stapTaxi(dt) {
           ui.toast(`Klant ingestapt: ${pick(TAXI_ZINNEN)} Naar ${taxi.naam}`);
         }
       } else {
-        taxiFareM.visible = false; taxiGoalM.visible = true;
+        taxiFareM.visible = false;
+        taxiGoalM.visible = true;
         taxiGoalM.position.set(taxi.dx, taxi.dy, taxi.dz);
         if (Math.hypot(pl.x - taxi.dx, pl.z - taxi.dz) < 11) {
-          const fooi = Math.max(15, Math.round(25 + taxi.t * .5));
+          const fooi = Math.max(15, Math.round(25 + taxi.t * 0.5));
           addMoney(fooi);
           S.taxi = (S.taxi || 0) + 1;
           save();
@@ -92,7 +131,10 @@ export function stapTaxi(dt) {
           stopTaxi();
         }
       }
-      if (taxi && taxi.t <= 0) { sfx.bad(); stopTaxi(`Te laat! De klant ${STAD.tram ? 'neemt de sneltram wel' : 'gaat wel lopen'}.`); }
+      if (taxi && taxi.t <= 0) {
+        sfx.bad();
+        stopTaxi(`Te laat! De klant ${STAD.tram ? 'neemt de sneltram wel' : 'gaat wel lopen'}.`);
+      }
     }
   }
 }

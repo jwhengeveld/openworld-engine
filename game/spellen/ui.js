@@ -25,47 +25,285 @@ export { updateBubbles } from './scherm/wolkjes.js';
 export { help, helpWissel } from './scherm/uitleg.js';
 export { menu, loadSet, saveSet, initUI } from './scherm/menu.js';
 let ct;
-Object.defineProperties(ui, Object.getOwnPropertyDescriptors({
-  job(j) { const e = $('job'); show(e, !!j); if (!j) return; set(e.children[0], j.t); set(e.children[1], j.d); set(e.children[2], j.time == null ? j.s || '' : fmt(j.time)); e.children[2].className = j.low ? 'low' : ''; set(e.children[3], j.dist == null ? '' : `Nog ${dist(j.dist)}`); },
-  dest() {}, card(p, n) { if (G.gameMode && G.gameMode !== 'vrij') { if (!['vliegen', 'race', 'kart', 'drone', 'split'].includes(G.gameMode)) ui.toast(`Ontdekt: ${p[1]}`); return; } const c = $('card'); c.children[0].textContent = `Ontdekt: ${n} van ${PLACES.length}`; c.children[1].textContent = p[1]; c.children[2].textContent = p[5]; c.hidden = false; c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; clearTimeout(ct); ct = setTimeout(() => c.hidden = true, 6000 + p[5].length * 45); },
-  get open() { return open || G.startOpen === true || G.kaartPauze === true; /* met het startscherm of de kaart open staat het spel ook stil */ }, menu }));
+Object.defineProperties(
+  ui,
+  Object.getOwnPropertyDescriptors({
+    job(j) {
+      const e = $('job');
+      show(e, !!j);
+      if (!j) return;
+      set(e.children[0], j.t);
+      set(e.children[1], j.d);
+      set(e.children[2], j.time == null ? j.s || '' : fmt(j.time));
+      e.children[2].className = j.low ? 'low' : '';
+      set(e.children[3], j.dist == null ? '' : `Nog ${dist(j.dist)}`);
+    },
+    dest() {},
+    card(p, n) {
+      if (G.gameMode && G.gameMode !== 'vrij') {
+        if (!['vliegen', 'race', 'kart', 'drone', 'split'].includes(G.gameMode)) ui.toast(`Ontdekt: ${p[1]}`);
+        return;
+      }
+      const c = $('card');
+      c.children[0].textContent = `Ontdekt: ${n} van ${PLACES.length}`;
+      c.children[1].textContent = p[1];
+      c.children[2].textContent = p[5];
+      c.hidden = false;
+      c.style.animation = 'none';
+      void c.offsetWidth;
+      c.style.animation = '';
+      clearTimeout(ct);
+      ct = setTimeout(() => (c.hidden = true), 6000 + p[5].length * 45);
+    },
+    get open() {
+      return (
+        open || G.startOpen === true || G.kaartPauze === true
+      ); /* met het startscherm of de kaart open staat het spel ook stil */
+    },
+    menu,
+  })
+);
 /** wijk op (x, z), voor het wijkbord */
 export const wijkAt = (x, z) => wijkvak(STAD.wijken, x, z) || STAD.naam;
-let curWijk = '', wijkCd = 0, wijkT = null;
+let curWijk = '',
+  wijkCd = 0,
+  wijkT = null;
 function checkWijk(px, pz) {
-  const w = wijkAt(px, pz), now = performance.now();
+  const w = wijkAt(px, pz),
+    now = performance.now();
   if (w !== curWijk && now - wijkCd > 6000) {
-    curWijk = w; wijkCd = now;
-    const e = $('wijk'); if (!e) return;
-    set(e.firstElementChild, w); set(e.lastElementChild, w === STAD.naam ? '' : STAD.naam); /* zonder wijken niet twee keer dezelfde naam */
+    curWijk = w;
+    wijkCd = now;
+    const e = $('wijk');
+    if (!e) return;
+    set(e.firstElementChild, w);
+    set(e.lastElementChild, w === STAD.naam ? '' : STAD.naam); /* zonder wijken niet twee keer dezelfde naam */
     e.classList.add('on');
     clearTimeout(wijkT);
     wijkT = setTimeout(() => e.classList.remove('on'), 3800);
   }
 }
-let mt = 0, st = 0, fr = 0, zoomS = 1.6;
+let mt = 0,
+  st = 0,
+  fr = 0,
+  zoomS = 1.6;
 export function updateUI(dt, cam) {
-  mt -= dt; st -= dt; if (mt > 0) return; mt = 1 / 20; helpMee(); const c = $('mini'), g = c.getContext('2d'), n = c.width, rot = pl.mode === 'drone' ? pl.yaw : G.viewYaw ?? pl.yaw; const zs = pl.mode === 'car' ? lerp(1.5, .8, clamp(Math.abs(pl.v) / 25, 0, 1)) : pl.mode === 'tram' ? .9 : 1.9; zoomS = lerp(zoomS, zs, .12); const px = pl.mode === 'drone' ? pl.dx : pl.x, pz = pl.mode === 'drone' ? pl.dz : pl.z; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#dde2d6'; g.fillRect(0, 0, n, n); g.translate(n / 2, n * .6); g.scale(zoomS, zoomS); g.rotate(rot); g.translate(-px, -pz); scherp(px, pz); g.imageSmoothingQuality = 'medium'; onder(g); overlay(g, zoomS / 1.4, rot); g.save(); g.translate(px, pz); g.scale(1 / zoomS, 1 / zoomS); g.rotate(-(pl.mode === 'drone' ? pl.yaw + Math.PI / 2 : pl.h)); arrow(g, 17); g.restore();
-  g.setTransform(1, 0, 0, 1, 0, 0); { const a = rot - Math.PI / 2, race = document.body.dataset.hud === 'race', R = n * .435, x = n / 2 + Math.cos(a) * (race ? R * .72 : R), y = n / 2 + Math.sin(a) * (race ? R * .7 : R); g.beginPath(); g.arc(x, y, 19, 0, 7); g.fillStyle = '#fff'; g.fill(); g.fillStyle = '#0b3f9e'; g.font = '800 25px Overpass,Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', x, y + 3); }
-  if (st < 0) { st = .4; set($('sign'), pl.mode === 'tram' ? 'Tram' : streetAt(px, pz)); checkWijk(px, pz); const h = G.hour; set($('clock'), `${String(h | 0).padStart(2, '0')}:${String((h % 1) * 60 / 5 * 5 | 0).padStart(2, '0')}`); set($('wx'), { helder: G.night > .5 ? 'helder' : 'zonnig', wolken: 'wolken', bewolkt: 'bewolkt', regen: season.wit ? 'sneeuw' : 'regen', mist: 'mist' }[W.name] + (live.aan && live.weer ? ' ' + weerTekst() : '')); $('clock').classList.toggle('live', live.aan); }
-  labels(cam); rit(); const c_ = pl.car, bus = G.busDienst; tempo(pl.mode === 'plane' ? { v: G.vlucht?.v || 0, top: G.vlucht?.top || 400, nitro: null } : pl.mode === 'boat' ? { v: Math.abs(pl.v) * 3.6, top: 48, gear: G.boatZeil ? 'Z' : 'M', nitro: null } : pl.mode === 'car' ? { v: Math.abs(pl.v) * 3.6, top: bus ? 100 : 240, gear: bus ? '' : pl.v < -.5 ? 'R' : pl.gear ?? 1, rpm: pl.rpm ?? .2, nitro: bus ? null : clamp(pl.nitro ?? 1, 0, 1), nitroAan: pl.nitroOn } : pl.mode === 'bike' ? { v: Math.abs(pl.v) * 3.6, top: 40 } : pl.mode === 'tram' ? { v: Math.abs(pl.v) * 3.6, top: 100 } : null); vlucht(pl.mode === 'plane' ? G.vlucht : null);
-  const ph = politieHud(), pu = $('pursuit'); show(pu, !!ph); if (ph) { pu.className = ph.cls; set(pu.firstElementChild, ph.txt); pu.querySelector('s').style.transform = `scaleX(${clamp(ph.p, 0, 1).toFixed(2)})`; }
-  const t = G.ovPrompt?.() || (G.inDienst?.() ? null : game.near && (pl.mode === 'walk' || Math.abs(pl.v) < 8) ? game.near : G.racePrompt?.() || nearThing()), p = $('prompt'); show(p, !!t?.txt && !(t.soft && Math.abs(pl.v) > .6)); if (t) { set(p.lastElementChild, t.txt); set(p.firstElementChild, uitlegToets('E')); p.classList.toggle('wait', t.t === 'wacht'); }
+  mt -= dt;
+  st -= dt;
+  if (mt > 0) return;
+  mt = 1 / 20;
+  helpMee();
+  const c = $('mini'),
+    g = c.getContext('2d'),
+    n = c.width,
+    rot = pl.mode === 'drone' ? pl.yaw : (G.viewYaw ?? pl.yaw);
+  const zs = pl.mode === 'car' ? lerp(1.5, 0.8, clamp(Math.abs(pl.v) / 25, 0, 1)) : pl.mode === 'tram' ? 0.9 : 1.9;
+  zoomS = lerp(zoomS, zs, 0.12);
+  const px = pl.mode === 'drone' ? pl.dx : pl.x,
+    pz = pl.mode === 'drone' ? pl.dz : pl.z;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.fillStyle = '#dde2d6';
+  g.fillRect(0, 0, n, n);
+  g.translate(n / 2, n * 0.6);
+  g.scale(zoomS, zoomS);
+  g.rotate(rot);
+  g.translate(-px, -pz);
+  scherp(px, pz);
+  g.imageSmoothingQuality = 'medium';
+  onder(g);
+  overlay(g, zoomS / 1.4, rot);
+  g.save();
+  g.translate(px, pz);
+  g.scale(1 / zoomS, 1 / zoomS);
+  g.rotate(-(pl.mode === 'drone' ? pl.yaw + Math.PI / 2 : pl.h));
+  arrow(g, 17);
+  g.restore();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  {
+    const a = rot - Math.PI / 2,
+      race = document.body.dataset.hud === 'race',
+      R = n * 0.435,
+      x = n / 2 + Math.cos(a) * (race ? R * 0.72 : R),
+      y = n / 2 + Math.sin(a) * (race ? R * 0.7 : R);
+    g.beginPath();
+    g.arc(x, y, 19, 0, 7);
+    g.fillStyle = '#fff';
+    g.fill();
+    g.fillStyle = '#0b3f9e';
+    g.font = '800 25px Overpass,Arial';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('N', x, y + 3);
+  }
+  if (st < 0) {
+    st = 0.4;
+    set($('sign'), pl.mode === 'tram' ? 'Tram' : streetAt(px, pz));
+    checkWijk(px, pz);
+    const h = G.hour;
+    set($('clock'), `${String(h | 0).padStart(2, '0')}:${String(((((h % 1) * 60) / 5) * 5) | 0).padStart(2, '0')}`);
+    set(
+      $('wx'),
+      {
+        helder: G.night > 0.5 ? 'helder' : 'zonnig',
+        wolken: 'wolken',
+        bewolkt: 'bewolkt',
+        regen: season.wit ? 'sneeuw' : 'regen',
+        mist: 'mist',
+      }[W.name] + (live.aan && live.weer ? ' ' + weerTekst() : '')
+    );
+    $('clock').classList.toggle('live', live.aan);
+  }
+  labels(cam);
+  rit();
+  const c_ = pl.car,
+    bus = G.busDienst;
+  tempo(
+    pl.mode === 'plane'
+      ? { v: G.vlucht?.v || 0, top: G.vlucht?.top || 400, nitro: null }
+      : pl.mode === 'boat'
+        ? { v: Math.abs(pl.v) * 3.6, top: 48, gear: G.boatZeil ? 'Z' : 'M', nitro: null }
+        : pl.mode === 'car'
+          ? {
+              v: Math.abs(pl.v) * 3.6,
+              top: bus ? 100 : 240,
+              gear: bus ? '' : pl.v < -0.5 ? 'R' : (pl.gear ?? 1),
+              rpm: pl.rpm ?? 0.2,
+              nitro: bus ? null : clamp(pl.nitro ?? 1, 0, 1),
+              nitroAan: pl.nitroOn,
+            }
+          : pl.mode === 'bike'
+            ? { v: Math.abs(pl.v) * 3.6, top: 40 }
+            : pl.mode === 'tram'
+              ? { v: Math.abs(pl.v) * 3.6, top: 100 }
+              : null
+  );
+  vlucht(pl.mode === 'plane' ? G.vlucht : null);
+  const ph = politieHud(),
+    pu = $('pursuit');
+  show(pu, !!ph);
+  if (ph) {
+    pu.className = ph.cls;
+    set(pu.firstElementChild, ph.txt);
+    pu.querySelector('s').style.transform = `scaleX(${clamp(ph.p, 0, 1).toFixed(2)})`;
+  }
+  const t =
+      G.ovPrompt?.() ||
+      (G.inDienst?.()
+        ? null
+        : game.near && (pl.mode === 'walk' || Math.abs(pl.v) < 8)
+          ? game.near
+          : G.racePrompt?.() || nearThing()),
+    p = $('prompt');
+  show(p, !!t?.txt && !(t.soft && Math.abs(pl.v) > 0.6));
+  if (t) {
+    set(p.lastElementChild, t.txt);
+    set(p.firstElementChild, uitlegToets('E'));
+    p.classList.toggle('wait', t.t === 'wacht');
+  }
   // Context-afhankelijke knoppenlabels & zichtbaarheid voor tablet-besturing
-  const veh = pl.mode === 'car' || pl.mode === 'bike' || pl.mode === 'tram' || pl.mode === 'plane' || pl.mode === 'boat';
-  const tg = $('t-gas'), tb = $('t-brake'), thb = $('t-hb'), tnit = $('t-nit'), tfr = $('t-fire');
+  const veh =
+    pl.mode === 'car' || pl.mode === 'bike' || pl.mode === 'tram' || pl.mode === 'plane' || pl.mode === 'boat';
+  const tg = $('t-gas'),
+    tb = $('t-brake'),
+    thb = $('t-hb'),
+    tnit = $('t-nit'),
+    tfr = $('t-fire');
   if (tg) show(tg, veh);
   if (tb) show(tb, veh);
-  if (thb) set(thb, pl.mode === 'car' ? 'Drift' : pl.mode === 'boat' ? 'Zeil' : pl.swim ? 'Klim' : pl.mode === 'plane' ? 'Rook' : pl.mode === 'tram' ? 'Noodrem' : 'Spring');
-  if (tnit) set(tnit, (pl.mode === 'car' || pl.mode === 'plane') ? 'Nitro' : (pl.swim || pl.mode === 'bike') ? 'Sneller' : 'Ren');
+  if (thb)
+    set(
+      thb,
+      pl.mode === 'car'
+        ? 'Drift'
+        : pl.mode === 'boat'
+          ? 'Zeil'
+          : pl.swim
+            ? 'Klim'
+            : pl.mode === 'plane'
+              ? 'Rook'
+              : pl.mode === 'tram'
+                ? 'Noodrem'
+                : 'Spring'
+    );
+  if (tnit)
+    set(tnit, pl.mode === 'car' || pl.mode === 'plane' ? 'Nitro' : pl.swim || pl.mode === 'bike' ? 'Sneller' : 'Ren');
   if (tfr) {
     const gm = G.gameMode;
-    const eigen = gm === 'kart' || gm === 'brandweer' || gm === 'politie', showF = eigen || !!(gm === 'gta' || gm === 'zombie') && !veh; /* schieten kan niet vanuit een voertuig */
+    const eigen = gm === 'kart' || gm === 'brandweer' || gm === 'politie',
+      showF = eigen || (!!(gm === 'gta' || gm === 'zombie') && !veh); /* schieten kan niet vanuit een voertuig */
     show(tfr, showF);
-    if (showF) set(tfr, G.spelKnop?.() || /* een spel noemt zelf wat de knop nu doet */ (gm === 'kart' ? 'Item' : gm === 'brandweer' ? 'Water' : gm === 'politie' ? 'Halt' : 'Vuur'));
+    if (showF)
+      set(
+        tfr,
+        G.spelKnop?.() ||
+          /* een spel noemt zelf wat de knop nu doet */ (gm === 'kart'
+            ? 'Item'
+            : gm === 'brandweer'
+              ? 'Water'
+              : gm === 'politie'
+                ? 'Halt'
+                : 'Vuur')
+      );
   }
-  const th = $('t-horn'); if (th) set(th, pl.mode === 'car' ? (G.spelSirene?.() || pl.car?.bel === 9 || pl.car?.kit === 'balk' ? 'Sirene' : 'Claxon') : pl.mode === 'bike' || pl.mode === 'tram' ? 'Bel' : pl.mode === 'walk' ? 'Groet' : 'Claxon'); }
+  const th = $('t-horn');
+  if (th)
+    set(
+      th,
+      pl.mode === 'car'
+        ? G.spelSirene?.() || pl.car?.bel === 9 || pl.car?.kit === 'balk'
+          ? 'Sirene'
+          : 'Claxon'
+        : pl.mode === 'bike' || pl.mode === 'tram'
+          ? 'Bel'
+          : pl.mode === 'walk'
+            ? 'Groet'
+            : 'Claxon'
+    );
+}
 let UT = 0;
 /** uitslag van een dienst met tram of bus; de beste score per lijn blijft bewaard */
-G.uitslag = (id, titel, u, opnieuw) => { const e = $('uitslag'); if (!e) return; let B = {}; try { B = JSON.parse(localStorage.getItem(eigenSleutel('ng-diensten', 'diensten')) || '{}'); } catch {} const oud = B[id] || 0; if (u.score > oud) { B[id] = u.score; try { localStorage.setItem(eigenSleutel('ng-diensten', 'diensten'), JSON.stringify(B)); } catch {} } e.innerHTML = `<h3></h3><p>${u.score > oud ? oud ? `Nieuw record, dat was ${oud}` : 'Je eerste score op deze lijn' : `Je record is ${oud}`}</p><strong>${u.score}</strong><dl><dt>Op tijd</dt><dd>${u.optijd[0]} van ${u.optijd[1]}</dd><dt>Haltes bediend</dt><dd>${u.haltes[0]} van ${u.haltes[1]}</dd><dt>Soepel gereden</dt><dd>${u.zacht}%</dd><dt>Aan de snelheid gehouden</dt><dd>${u.snel}%</dd></dl><div></div>`; e.querySelector('h3').textContent = titel; const k = (t, f) => { const b = el('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { e.hidden = true; f?.(); }; e.lastElementChild.append(b); }; G.losMuis?.(); if (opnieuw) k('Nog een keer', opnieuw); k('Doorrijden'); roep('uitslagOv', u, e); e.hidden = false; clearTimeout(UT); UT = setTimeout(() => { e.hidden = true; }, 30000); (u.score > oud ? sfx.win : sfx.ok)?.(); };
-function rit() { const h = tramHud() || G.busHud?.(), b = document.body.classList; b.toggle('rijdt', !!h); b.toggle('cabine', !!G.cabZicht?.()); b.toggle('binnen', !!(G.busBinnen || G.tramBinnen) && pl.mode !== 'plane' && pl.mode !== 'drone'); /* na een busrit blijft de vlag staan als je meteen gaat vliegen */ ovBalk(h); }
+G.uitslag = (id, titel, u, opnieuw) => {
+  const e = $('uitslag');
+  if (!e) return;
+  let B = {};
+  try {
+    B = JSON.parse(localStorage.getItem(eigenSleutel('ng-diensten', 'diensten')) || '{}');
+  } catch {}
+  const oud = B[id] || 0;
+  if (u.score > oud) {
+    B[id] = u.score;
+    try {
+      localStorage.setItem(eigenSleutel('ng-diensten', 'diensten'), JSON.stringify(B));
+    } catch {}
+  }
+  e.innerHTML = `<h3></h3><p>${u.score > oud ? (oud ? `Nieuw record, dat was ${oud}` : 'Je eerste score op deze lijn') : `Je record is ${oud}`}</p><strong>${u.score}</strong><dl><dt>Op tijd</dt><dd>${u.optijd[0]} van ${u.optijd[1]}</dd><dt>Haltes bediend</dt><dd>${u.haltes[0]} van ${u.haltes[1]}</dd><dt>Soepel gereden</dt><dd>${u.zacht}%</dd><dt>Aan de snelheid gehouden</dt><dd>${u.snel}%</dd></dl><div></div>`;
+  e.querySelector('h3').textContent = titel;
+  const k = (t, f) => {
+    const b = el('button');
+    b.type = 'button';
+    b.textContent = t;
+    b.onclick = () => {
+      e.hidden = true;
+      f?.();
+    };
+    e.lastElementChild.append(b);
+  };
+  G.losMuis?.();
+  if (opnieuw) k('Nog een keer', opnieuw);
+  k('Doorrijden');
+  roep('uitslagOv', u, e);
+  e.hidden = false;
+  clearTimeout(UT);
+  UT = setTimeout(() => {
+    e.hidden = true;
+  }, 30000);
+  (u.score > oud ? sfx.win : sfx.ok)?.();
+};
+function rit() {
+  const h = tramHud() || G.busHud?.(),
+    b = document.body.classList;
+  b.toggle('rijdt', !!h);
+  b.toggle('cabine', !!G.cabZicht?.());
+  b.toggle('binnen', !!(G.busBinnen || G.tramBinnen) && pl.mode !== 'plane' && pl.mode !== 'drone');
+  /* na een busrit blijft de vlag staan als je meteen gaat vliegen */ ovBalk(h);
+}

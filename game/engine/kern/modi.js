@@ -9,22 +9,30 @@ const extraModi = new Map();
 let verversCb = null;
 
 /** bewaart de functie die wordt aangeroepen als de lijst spelmodi verandert */
-export const zetModiVervers = fn => { verversCb = typeof fn === 'function' ? fn : null; };
-const meldVervers = () => { try { verversCb?.(); } catch {} };
+export const zetModiVervers = fn => {
+  verversCb = typeof fn === 'function' ? fn : null;
+};
+const meldVervers = () => {
+  try {
+    verversCb?.();
+  } catch {}
+};
 
 /**
  * Valideer een declaratieve spelmodusdefinitie. Geeft een genormaliseerd object terug of gooit een Error.
  */
 export function valideerModusDef(obj) {
   if (!obj || typeof obj !== 'object') throw new Error('Ongeldige spelmodusdefinitie (geen JSON-object)');
-  const id = String(obj.id || '').trim().toLowerCase();
+  const id = String(obj.id || '')
+    .trim()
+    .toLowerCase();
   if (!ID_RE.test(id)) throw new Error(`Ongeldig spelmodus-id: "${obj.id}" (gebruik a-z, 0-9 en -)`);
   const naam = String(obj.naam || '').trim();
   if (!naam) throw new Error(`Spelmodus "${id}" mist een naam`);
   const desc = String(obj.desc || '').trim();
   if (!desc) throw new Error(`Spelmodus "${id}" mist een beschrijving (desc)`);
   const heeftHooks = typeof obj.start === 'function' || typeof obj.update === 'function';
-  const type = obj.type ? String(obj.type).trim().toLowerCase() : (heeftHooks ? 'custom' : 'checkpoint');
+  const type = obj.type ? String(obj.type).trim().toLowerCase() : heeftHooks ? 'custom' : 'checkpoint';
   if (!heeftHooks && !MODUS_TYPEN.has(type)) {
     throw new Error(`Onbekend spelmodustype "${type}" (toegestaan: ${[...MODUS_TYPEN].join(', ')})`);
   }
@@ -58,12 +66,18 @@ export function registreerModus(def) {
  * Verwijder een extern geregistreerde spelmodus (en ruim zijn opgeslagen pakket op).
  */
 export async function verwijderModus(id) {
-  const clean = String(id || '').trim().toLowerCase();
+  const clean = String(id || '')
+    .trim()
+    .toLowerCase();
   const had = extraModi.delete(clean);
   if (typeof window !== 'undefined' && window.NG_DESKTOP?.deleteModePack) {
-    try { await window.NG_DESKTOP.deleteModePack(clean); } catch {}
+    try {
+      await window.NG_DESKTOP.deleteModePack(clean);
+    } catch {}
   } else {
-    try { await modePackDelete(clean); } catch {}
+    try {
+      await modePackDelete(clean);
+    } catch {}
   }
   meldVervers();
   return had;
@@ -111,7 +125,9 @@ export async function installeerModusPakket(manifestUrl) {
   const raw = await r.json();
   const def = valideerModusDef({ ...raw, bronUrl: url });
   if (typeof window !== 'undefined' && window.NG_DESKTOP?.installModePack && /^https?:\/\//i.test(url)) {
-    try { await window.NG_DESKTOP.installModePack(url); } catch {}
+    try {
+      await window.NG_DESKTOP.installModePack(url);
+    } catch {}
   } else {
     await modePackPut(def);
   }

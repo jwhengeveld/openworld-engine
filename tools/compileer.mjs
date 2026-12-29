@@ -21,7 +21,11 @@ const GAME_DIR = path.join(ROOT, 'game');
 const DIST_DIR = path.join(ROOT, 'work', 'dist');
 
 function readJson(p, fallback = null) {
-  try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return fallback; }
+  try {
+    return JSON.parse(fs.readFileSync(p, 'utf8'));
+  } catch {
+    return fallback;
+  }
 }
 
 function hasCmd(cmd, args = ['--version']) {
@@ -72,7 +76,9 @@ function cmdStatus() {
   const eng = readJson(path.join(GAME_DIR, 'engine', 'versie.json'), { versie: '?' });
   const cities = listCities();
   const hasElectronBuilder = fs.existsSync(path.join(ROOT, 'desktop', 'node_modules', '.bin', 'electron-builder'));
-  const hasCap = fs.existsSync(path.join(ROOT, 'android', 'node_modules', '.bin', 'cap')) || hasCmd('npx', ['--no-install', 'cap', '--version']);
+  const hasCap =
+    fs.existsSync(path.join(ROOT, 'android', 'node_modules', '.bin', 'cap')) ||
+    hasCmd('npx', ['--no-install', 'cap', '--version']);
   const hasSwitch = hasCmd('aarch64-none-elf-gcc', ['--version']) || !!process.env.DEVKITPRO;
 
   console.log(`Openworld Engine v${eng.versie} (API v${eng.apiVersie ?? '?'})`);
@@ -80,7 +86,9 @@ function cmdStatus() {
   console.log('\nToolchains:');
   console.log(`  browser : ${hasCmd('node') ? 'OK' : 'ONTBREEKT'} (node ${process.version})`);
   console.log(`  python3 : ${hasCmd('python3') ? 'OK' : 'ONTBREEKT'}`);
-  console.log(`  mac/win : ${hasElectronBuilder ? 'OK (desktop/node_modules)' : 'NIET GEÏNSTALLEERD (cd desktop && npm install)'}`);
+  console.log(
+    `  mac/win : ${hasElectronBuilder ? 'OK (desktop/node_modules)' : 'NIET GEÏNSTALLEERD (cd desktop && npm install)'}`
+  );
   console.log(`  android : ${hasCap ? 'OK (Capacitor)' : 'NIET GEÏNSTALLEERD (cd android && npm install)'}`);
   console.log(`  switch  : ${hasSwitch ? 'OK (devkitPro)' : 'NIET GEÏNSTALLEERD (devkitPro/libnx)'}`);
 }
@@ -90,9 +98,7 @@ function cmdPack(stadId) {
   if (!id) throw new Error('Geef een stad-id op: node tools/compileer.mjs pack <stad>');
   run('python3', ['tools/maak_stad.py', 'pack', id]);
   const stad = readJson(path.join(GAME_DIR, 'steden', id, 'stad.json'));
-  const dataDir = stad?.data
-    ? path.resolve(GAME_DIR, stad.data)
-    : path.join(GAME_DIR, 'steden', id, 'data');
+  const dataDir = stad?.data ? path.resolve(GAME_DIR, stad.data) : path.join(GAME_DIR, 'steden', id, 'data');
   if (fs.existsSync(path.join(dataDir, 'net.bin')) && fs.existsSync(path.join(dataDir, 'basis.bin'))) {
     run('python3', ['switch/tools/export_map.py', '--stad', id]);
   } else {
@@ -141,7 +147,9 @@ function cmdSwitch(stadId) {
     }
   }
   if (!process.env.DEVKITPRO && !hasCmd('aarch64-none-elf-gcc')) {
-    console.log('[switch] devkitPro/libnx niet gevonden; alleen RomFS world.bin bestanden zijn geëxporteerd naar switch/romfs/cities/.');
+    console.log(
+      '[switch] devkitPro/libnx niet gevonden; alleen RomFS world.bin bestanden zijn geëxporteerd naar switch/romfs/cities/.'
+    );
     return;
   }
   run('make', [], path.join(ROOT, 'switch'));
@@ -173,10 +181,18 @@ function cmdTest(rest) {
   stadId ||= (listCities().find(c => c.standaard) || listCities()[0])?.id;
   const json = vlaggen.includes('--json'); // dan blijft stdout voor de uitslag van de rooktest
   let fouten = 0;
-  for (const [label, fout] of statischeChecks([[`stad ${stadId}`, 'python3', ['tools/maak_stad.py', 'check', stadId]]])) {
-    if (fout) { console.error(`  [FOUT] ${label}: ${fout}`); fouten++; } else (json ? console.error : console.log)(`  [OK] ${label}`);
+  for (const [label, fout] of statischeChecks([
+    [`stad ${stadId}`, 'python3', ['tools/maak_stad.py', 'check', stadId]],
+  ])) {
+    if (fout) {
+      console.error(`  [FOUT] ${label}: ${fout}`);
+      fouten++;
+    } else (json ? console.error : console.log)(`  [OK] ${label}`);
   }
-  const r = spawnSync(process.execPath, [path.join(__dirname, 'test', 'rook.mjs'), stadId, ...vlaggen], { cwd: process.cwd(), stdio: 'inherit' });
+  const r = spawnSync(process.execPath, [path.join(__dirname, 'test', 'rook.mjs'), stadId, ...vlaggen], {
+    cwd: process.cwd(),
+    stdio: 'inherit',
+  });
   if (fouten) console.error(`\n${fouten} statische controle(s) mislukt.`);
   process.exitCode = r.status || (fouten || r.signal ? 1 : 0);
 }
@@ -184,7 +200,10 @@ function cmdTest(rest) {
 function cmdDoctor() {
   let fouten = 0;
   const ok = msg => console.log(`  [OK] ${msg}`);
-  const fail = msg => { console.error(`  [FOUT] ${msg}`); fouten++; };
+  const fail = msg => {
+    console.error(`  [FOUT] ${msg}`);
+    fouten++;
+  };
 
   console.log('Openworld Engine — Doctor');
   // 1. Versie-sync engine <-> desktop
@@ -197,7 +216,9 @@ function cmdDoctor() {
   }
 
   // 2. Architectuur & statische checks
-  for (const [label, fout] of statischeChecks()) if (fout) fail(`${label}: ${fout}`); else ok(label);
+  for (const [label, fout] of statischeChecks())
+    if (fout) fail(`${label}: ${fout}`);
+    else ok(label);
 
   // 3. Asset-bibliotheek manifest
   const manifestPath = path.join(GAME_DIR, 'data', 'bibliotheek', 'manifest.json');
@@ -265,7 +286,9 @@ try {
   else if (cmd === 'switch') cmdSwitch(stadFlag);
   else {
     console.error(`Onbekend commando: ${cmd}`);
-    console.error('Gebruik: status | doctor | test [stad] | pack <stad> | browser [--stad <id>] | mac | win | android | switch [--stad <id>]');
+    console.error(
+      'Gebruik: status | doctor | test [stad] | pack <stad> | browser [--stad <id>] | mac | win | android | switch [--stad <id>]'
+    );
     process.exit(1);
   }
 } catch (err) {

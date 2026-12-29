@@ -11,25 +11,89 @@ import { bouwKamer } from './kamer/bouwen.js';
 export { kleed } from './kamer/vormen.js';
 
 export const inside = { S: null, on: false, box: [], npc: [], W: 9, D: 11 };
-let grp, inMat, glasM, rt, rtB, uOutRef, etiket, schaduw, druk, portalCam, portalTel = 0;
+let grp,
+  inMat,
+  glasM,
+  rt,
+  rtB,
+  uOutRef,
+  etiket,
+  schaduw,
+  druk,
+  portalCam,
+  portalTel = 0;
 const Y0 = 400;
 
 // ---- materiaal: eigen licht, zodat het binnen altijd warm en helder is, wat voor weer het buiten ook is. Alle kamers delen een shader; maten en kleuren staan per voorwerp in userData.
-const KOPB = /* glsl */`uniform vec4 uWD,uLa; uniform vec3 uWarm,uWand,uDag; uniform float uBel; uniform sampler2D uOut;
+const KOPB = /* glsl */ `uniform vec4 uWD,uLa; uniform vec3 uWarm,uWand,uDag; uniform float uBel; uniform sampler2D uOut;
 /* wat een glanzend vlak in de kamer weerkaatst: wanden met spullen, lampen in een raster, en licht door de etalage */
 vec3 kaats(vec3 p,vec3 R,float ro){ vec3 iv=1./(R+vec3(1e-5)); float tx=((R.x>0.?uWD.x*.5:-uWD.x*.5)-p.x)*iv.x,ty=((R.y>0.?3.2:0.)-p.y)*iv.y,tz=((R.z>0.?uWD.y:0.)-p.z)*iv.z; float t=max(0.,min(tx,min(ty,tz))); vec3 q=p+R*t; vec3 c=uWand*.78; if(t>=ty-.001){ if(R.y>0.){ vec2 ce=vec2(uWD.x,uWD.y)/uLa.xy,g=abs(fract(vec2(q.x/ce.x+uLa.x*.5,q.z/ce.y))-.5)*ce; float pa=uLa.w<.5?smoothstep(.22+ro*.8,.12-ro*.2,g.x)*smoothstep(.75+ro*.8,.6-ro*.2,g.y):smoothstep(.24+ro*.9,.05-ro*.05,length(g))*1.1; c=vec3(uLa.w<.5?.42:.10)+3.4*pa; } else c=uWand*.36; }
  else { float k=vn(vec2(q.x+q.z,q.y*1.7)*2.6); c*=mix(.72,1.15,k)*smoothstep(-.6,1.5,q.y); if(tz<=tx&&R.z<0.) c=uWD.w>.5?uDag*(.55+.45*smoothstep(0.,2.2,q.y))*step(q.y,2.9):textureLod(uOut,vec2(.5-q.x/uWD.x,1.-clamp((q.y-.1)/2.8,.02,.98)),ro*7.).rgb*step(q.y,2.95); } return c; }`;
-const per = () => ({ uWD: perDing('uWD', new T.Vector4(9, 11, 3.2, 0)), uLa: perDing('uLa', new T.Vector4(2, 3, 2.95, 0)), uWarm: perDing('uWarm', new T.Color(1, .95, .87)), uWand: perDing('uWand', new T.Color(.6, .6, .6)), uDag: perDing('uDag', new T.Color(.5, .5, .5)), uMO: perDing('uMO', new T.Vector3()), uMT: perDing('uMT', new T.Vector4(1, 0, 0, 1)), uBel, uOut: uOutRef });
+const per = () => ({
+  uWD: perDing('uWD', new T.Vector4(9, 11, 3.2, 0)),
+  uLa: perDing('uLa', new T.Vector4(2, 3, 2.95, 0)),
+  uWarm: perDing('uWarm', new T.Color(1, 0.95, 0.87)),
+  uWand: perDing('uWand', new T.Color(0.6, 0.6, 0.6)),
+  uDag: perDing('uDag', new T.Color(0.5, 0.5, 0.5)),
+  uMO: perDing('uMO', new T.Vector3()),
+  uMT: perDing('uMT', new T.Vector4(1, 0, 0, 1)),
+  uBel,
+  uOut: uOutRef,
+});
 /** licht dat door de etalage valt: in de hal en buiten. Belichting: 's nachts staat het oog verder open, dan mag de winkel wat lager */
-export const dagHal = new T.Color(.5, .45, .4), dagBuiten = new T.Color(.6, .6, .65);
+export const dagHal = new T.Color(0.5, 0.45, 0.4),
+  dagBuiten = new T.Color(0.6, 0.6, 0.65);
 const uBel = { value: 1 };
 /** stemt de lichtkleuren binnen en buiten af op het huidige daglicht */
-export function binnenLicht() { const e = G.R?.r?.toneMappingExposure || .97, h = U.uHal.value, a = U.uAmb.value; uBel.value = clamp(.99 / e, .5, 1.25) * (1 + .10 * G.night); dagHal.setRGB(h.x * 1.5 + a.r * .5, h.y * 1.5 + a.g * .5, h.z * 1.5 + a.b * .5); dagBuiten.setRGB(a.r * 1.7 + .02, a.g * 1.7 + .018, a.b * 1.7 + .015); }
+export function binnenLicht() {
+  const e = G.R?.r?.toneMappingExposure || 0.97,
+    h = U.uHal.value,
+    a = U.uAmb.value;
+  uBel.value = clamp(0.99 / e, 0.5, 1.25) * (1 + 0.1 * G.night);
+  dagHal.setRGB(h.x * 1.5 + a.r * 0.5, h.y * 1.5 + a.g * 0.5, h.z * 1.5 + a.b * 0.5);
+  dagBuiten.setRGB(a.r * 1.7 + 0.02, a.g * 1.7 + 0.018, a.b * 1.7 + 0.015);
+}
 /** maakt de groep, tekendoelen en materialen voor het binnenzicht van winkels */
-export function buildInside(scene, uni) { grp = new T.Group(); grp.visible = false; scene.add(grp); const mkRt = () => new T.RenderTarget(1024, 512, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }); rt = mkRt(); rtB = mkRt(); uOutRef = { value: rt.texture }; etiket = etiketten(); druk = drukwerk(); const sc = document.createElement('canvas'); sc.width = 768; sc.height = 512; schaduw = new T.CanvasTexture(sc); schaduw.flipY = false; schaduw.colorSpace = T.NoColorSpace;
-  inMat = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { ...per(), tA: uni.tA, tN: uni.tN, uEt: { value: etiket }, uDr: { value: druk }, uLo: { value: logoVel() }, uSc: { value: schaduw }, uWa: { value: warenVel() }, uBo: { value: (waarM(uni), bordVel()) }, uPl: perDing('uPl', new T.Vector4(0, 0, 1, 1)) },
-    vertexShader: 'attribute vec4 aC,aR; uniform vec3 uMO; uniform vec4 uMT; varying vec3 vN,vC,vP,vL,vO; varying vec4 vR; flat out float vK; void main(){ vL=position; vN=normal; vC=aC.rgb*aC.rgb; vR=aR; vK=aC.a*255.; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vec3 d=cameraPosition-uMO; vO=vec3(dot(d.xz,uMT.xy),d.y,dot(d.xz,uMT.zw)); gl_Position=projectionMatrix*viewMatrix*w; }',
-    fragmentShader: KOPB + /* glsl */`uniform sampler2DArray tA; uniform sampler2DArray tN; uniform sampler2D uEt,uSc,uWa,uBo,uDr,uLo; uniform vec4 uPl; varying vec3 vN,vC,vP,vL,vO; varying vec4 vR; flat in float vK;
+export function buildInside(scene, uni) {
+  grp = new T.Group();
+  grp.visible = false;
+  scene.add(grp);
+  const mkRt = () =>
+    new T.RenderTarget(1024, 512, {
+      type: T.HalfFloatType,
+      generateMipmaps: true,
+      minFilter: T.LinearMipmapLinearFilter,
+    });
+  rt = mkRt();
+  rtB = mkRt();
+  uOutRef = { value: rt.texture };
+  etiket = etiketten();
+  druk = drukwerk();
+  const sc = document.createElement('canvas');
+  sc.width = 768;
+  sc.height = 512;
+  schaduw = new T.CanvasTexture(sc);
+  schaduw.flipY = false;
+  schaduw.colorSpace = T.NoColorSpace;
+  inMat = new T.ShaderMaterial({
+    side: T.DoubleSide,
+    uniforms: {
+      ...per(),
+      tA: uni.tA,
+      tN: uni.tN,
+      uEt: { value: etiket },
+      uDr: { value: druk },
+      uLo: { value: logoVel() },
+      uSc: { value: schaduw },
+      uWa: { value: warenVel() },
+      uBo: { value: (waarM(uni), bordVel()) },
+      uPl: perDing('uPl', new T.Vector4(0, 0, 1, 1)),
+    },
+    vertexShader:
+      'attribute vec4 aC,aR; uniform vec3 uMO; uniform vec4 uMT; varying vec3 vN,vC,vP,vL,vO; varying vec4 vR; flat out float vK; void main(){ vL=position; vN=normal; vC=aC.rgb*aC.rgb; vR=aR; vK=aC.a*255.; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vec3 d=cameraPosition-uMO; vO=vec3(dot(d.xz,uMT.xy),d.y,dot(d.xz,uMT.zw)); gl_Position=projectionMatrix*viewMatrix*w; }',
+    fragmentShader:
+      KOPB +
+      /* glsl */ `uniform sampler2DArray tA; uniform sampler2DArray tN; uniform sampler2D uEt,uSc,uWa,uBo,uDr,uLo; uniform vec4 uPl; varying vec3 vN,vC,vP,vL,vO; varying vec4 vR; flat in float vK;
 vec3 pcol(float h){ return h<.16?vec3(.62,.07,.05):h<.30?vec3(.80,.55,.08):h<.44?vec3(.08,.28,.55):h<.58?vec3(.12,.42,.16):h<.72?vec3(.72,.70,.66):h<.84?vec3(.55,.20,.42):vec3(.10,.10,.12); }
 /* stof met een patroon: 1 strepen, 2 verticaal, 3 ruit, 4 stippen, 5 bloemen, 6 denim, 7 luipaard, 8 kabels, 9 krijtstreep */
 vec3 stof(vec3 a,float p,vec2 u,float ds){ vec3 b=ds>.5?vec3(.80,.78,.73):a*.28; float px=fwidth(u.x)+fwidth(u.y),z=clamp(1.3-px*26.,0.,1.); if(p<1.5)return mix(a,b,smoothstep(.45-px*14.,.45+px*14.,abs(fract(u.y*18.)-.5)*1.4)*z+.35*(1.-z)); if(p<2.5)return mix(a,b,smoothstep(.45-px*14.,.45+px*14.,abs(fract(u.x*22.)-.5)*1.4)*z+.35*(1.-z)); if(p<3.5){ vec2 f=abs(fract(u*9.)-.5); vec3 c=mix(a,b,.5*step(.27,f.x)); c=mix(c,b,.5*step(.27,f.y)); return mix(c,vec3(.75,.55,.12),.6*step(.482,max(f.x,f.y))*z); } if(p<4.5){ vec2 g=u*24.; g.x+=.5*mod(floor(g.y),2.); return mix(a,b,smoothstep(.30,.22,length(fract(g)-.5))*z+.16*(1.-z)); }
@@ -67,11 +131,25 @@ void main(){ if(uCut>.01){ vec2 ch=normalize(cameraPosition.xz-uPlayer.xz+vec2(1
  { float dz=uWD.x*.5-abs(vL.x),da=uWD.y-vL.z,dw=min(dz,da); vec3 l=dz<da?normalize(vec3(-sign(vL.x)*.75,.85,.12)):normalize(vec3(.10,.85,-.75)); float u=dz<da?vL.z:vL.x,I=smoothstep(1.7,.25,dw)*(.72+.28*cos(u*5.0))*smoothstep(3.2,2.3,vL.y); float nl=max(dot(N,l),0.); L+=vec3(1.25)*nl*I; vec3 h=normalize(l+V); float nh=max(dot(Nr,h),0.),dd=nh*nh*(al*al-1.)+1.; sp+=vec3(min(al*al/(dd*dd),40.)*.010*nl*I); }
  L*=uWarm; vec3 dag=uWD.w>.5?uDag:textureLod(uOut,vec2(.5,.42),8.).rgb; vec3 wd=vec3(clamp(vL.x,-uWD.x*.38,uWD.x*.38),1.7,.0)-vL; float w2=dot(wd,wd)+.05; vec3 wl=wd/sqrt(w2); L+=dag*max(dot(N,wl)*.85+.15,0.)*max(-wl.z,0.)*uWD.x*2.2/(w2+uWD.x*1.2)*.9; L*=ao;
  float F=.04+.96*pow(1.-max(dot(N,V),0.),5.); F*=1.-ro*.75; vec3 rf=kaats(vL,reflect(-V,ro<.13?N:normalize(mix(N0,N,.12))),ro)*(.35+.65*ao); 
- vec3 f0=mix(vec3(F),a*(.72+.28*F)+.06*F,me); gl_FragColor=vec4((a*L*(1.-me)*1.12+sp*mix(vec3(1.),a*6.,me)*uWarm+rf*f0+a*em*3.4*uWarm)*uBel,1.); }` }); G.inMat = inMat;
+ vec3 f0=mix(vec3(F),a*(.72+.28*F)+.06*F,me); gl_FragColor=vec4((a*L*(1.-me)*1.12+sp*mix(vec3(1.),a*6.,me)*uWarm+rf*f0+a*em*3.4*uWarm)*uBel,1.); }`,
+  });
+  G.inMat = inMat;
   // glas: helder architectonisch etalageglas met contrast-afhankelijke binnenreflectie, randtint, lichte veeg en regendruppels
-  glasM = new T.ShaderMaterial({ side: T.DoubleSide, transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor, uniforms: per(),
-    vertexShader: 'attribute vec4 aC; uniform vec3 uMO; uniform vec4 uMT; varying vec3 vN,vP,vL,vO,vW; varying vec4 vC; void main(){ vL=position; vN=normal; vC=aC; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vW=vec3(uMT.x*normal.x+uMT.z*normal.z,normal.y,uMT.y*normal.x+uMT.w*normal.z); vec3 d=cameraPosition-uMO; vO=vec3(dot(d.xz,uMT.xy),d.y,dot(d.xz,uMT.zw)); gl_Position=projectionMatrix*viewMatrix*w; }',
-    fragmentShader: KOPB + /* glsl */`varying vec3 vN,vP,vL,vO,vW; varying vec4 vC; void main(){ if(uCut>.01&&vP.y>uPlayer.y+.95&&distance(vP.xz,uPlayer.xz)<9.)discard;
+  glasM = new T.ShaderMaterial({
+    side: T.DoubleSide,
+    transparent: true,
+    depthWrite: false,
+    blending: T.CustomBlending,
+    blendSrc: T.OneFactor,
+    blendDst: T.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: T.OneFactor,
+    blendDstAlpha: T.OneMinusSrcAlphaFactor,
+    uniforms: per(),
+    vertexShader:
+      'attribute vec4 aC; uniform vec3 uMO; uniform vec4 uMT; varying vec3 vN,vP,vL,vO,vW; varying vec4 vC; void main(){ vL=position; vN=normal; vC=aC; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vW=vec3(uMT.x*normal.x+uMT.z*normal.z,normal.y,uMT.y*normal.x+uMT.w*normal.z); vec3 d=cameraPosition-uMO; vO=vec3(dot(d.xz,uMT.xy),d.y,dot(d.xz,uMT.zw)); gl_Position=projectionMatrix*viewMatrix*w; }',
+    fragmentShader:
+      KOPB +
+      /* glsl */ `varying vec3 vN,vP,vL,vO,vW; varying vec4 vC; void main(){ if(uCut>.01&&vP.y>uPlayer.y+.95&&distance(vP.xz,uPlayer.xz)<9.)discard;
  vec3 V=normalize(vO-vL),N=normalize(vN),W=normalize(vW),Q=normalize(cameraPosition-vP); if(dot(N,V)<0.){N=-N;W=-W;}
  bool bui=vC.a>.5; float ndv=max(dot(N,V),0.), F=(bui?.038:.048)+(bui?.68:.76)*pow(1.-ndv,5.);
  float rainSpec=0.;
@@ -104,66 +182,261 @@ void main(){ if(uCut>.01){ vec2 ch=normalize(cameraPosition.xz-uPlayer.xz+vec2(1
  vec3 wash=bui?vec3(0.):vC.rgb*vC.rgb*uBel*.08;
  vec3 outCol=c*F*edgeTint+wash+vec3(veeg+rainSpec)*(bui?max(uDag,vec3(.08)):vec3(.45));
  float alpha=clamp(F*(bui?.42:.74)+(bui?.015:.048)+veeg+rainSpec*.20,0.,.78);
- gl_FragColor=vec4(outCol,alpha); }` }); }
+ gl_FragColor=vec4(outCol,alpha); }`,
+  });
+}
 /** plek voor de zachte vloerschaduw: 6 kamers op een plaat */
-const vakSc = i => new T.Vector4(i % 3 / 3, (i / 3 | 0) / 2, 1 / 3, 1 / 2);
-function vloerSchaduw(K, i) { const c = schaduw.image, g = c.getContext('2d'), M = 256, X = i % 3 * M, Y = (i / 3 | 0) * M; g.save(); g.beginPath(); g.rect(X, Y, M, M); g.clip(); g.fillStyle = '#fff'; g.fillRect(X, Y, M, M); g.fillStyle = '#000'; g.shadowColor = '#000'; g.shadowOffsetX = 2000; for (const [bl, al] of [[13, .42], [4, .5]]) { g.shadowBlur = bl; g.globalAlpha = al; for (const q of K.box) if (!q.dun) g.fillRect(X + ((q.x - q.w / 2) / K.W + .5) * M - 2000, Y + (q.z - q.d / 2) / K.D * M, q.w / K.W * M, q.d / K.D * M); } g.restore(); schaduw.needsUpdate = true; }
+const vakSc = i => new T.Vector4((i % 3) / 3, ((i / 3) | 0) / 2, 1 / 3, 1 / 2);
+function vloerSchaduw(K, i) {
+  const c = schaduw.image,
+    g = c.getContext('2d'),
+    M = 256,
+    X = (i % 3) * M,
+    Y = ((i / 3) | 0) * M;
+  g.save();
+  g.beginPath();
+  g.rect(X, Y, M, M);
+  g.clip();
+  g.fillStyle = '#fff';
+  g.fillRect(X, Y, M, M);
+  g.fillStyle = '#000';
+  g.shadowColor = '#000';
+  g.shadowOffsetX = 2000;
+  for (const [bl, al] of [
+    [13, 0.42],
+    [4, 0.5],
+  ]) {
+    g.shadowBlur = bl;
+    g.globalAlpha = al;
+    for (const q of K.box)
+      if (!q.dun)
+        g.fillRect(
+          X + ((q.x - q.w / 2) / K.W + 0.5) * M - 2000,
+          Y + ((q.z - q.d / 2) / K.D) * M,
+          (q.w / K.W) * M,
+          (q.d / K.D) * M
+        );
+  }
+  g.restore();
+  schaduw.needsUpdate = true;
+}
 
 /** ruimte op maat: eerst het glas dat het dichtst bij is; bij een gewone kamer een lage zoom */
-export const maakGroep = (K, i, extra) => { const g = new T.Group(), M = new T.Vector4(K.W, K.D, 3.2, K.echt ? 1 : 0), L = new T.Vector4(...K.lamp), wa = new T.Color(...K.warm), wd = new T.Color(...K.wand), pl = vakSc(i); vloerSchaduw(K, i); for (const [geo, mat] of [...K.geo.map(q => [q, inMat]), ...(K.glas ? [[K.glas, glasM]] : [])]) { geo.computeBoundingSphere(); const m = new T.Mesh(geo, mat); m.userData = { uWD: M, uLa: L, uWarm: wa, uWand: wd, uPl: pl, uDag: new T.Color(.5, .5, .5), uMO: new T.Vector3(), uMT: new T.Vector4(1, 0, 0, 1), ...extra }; m.matrixAutoUpdate = false; if (mat === glasM) m.renderOrder = 4; g.add(m); } return g; };
+export const maakGroep = (K, i, extra) => {
+  const g = new T.Group(),
+    M = new T.Vector4(K.W, K.D, 3.2, K.echt ? 1 : 0),
+    L = new T.Vector4(...K.lamp),
+    wa = new T.Color(...K.warm),
+    wd = new T.Color(...K.wand),
+    pl = vakSc(i);
+  vloerSchaduw(K, i);
+  for (const [geo, mat] of [...K.geo.map(q => [q, inMat]), ...(K.glas ? [[K.glas, glasM]] : [])]) {
+    geo.computeBoundingSphere();
+    const m = new T.Mesh(geo, mat);
+    m.userData = {
+      uWD: M,
+      uLa: L,
+      uWarm: wa,
+      uWand: wd,
+      uPl: pl,
+      uDag: new T.Color(0.5, 0.5, 0.5),
+      uMO: new T.Vector3(),
+      uMT: new T.Vector4(1, 0, 0, 1),
+      ...extra,
+    };
+    m.matrixAutoUpdate = false;
+    if (mat === glasM) m.renderOrder = 4;
+    g.add(m);
+  }
+  return g;
+};
 // ---- losse kamer op hoogte Y0, voor puien waar je niet echt in kunt
 /** rekent plek a, b ten opzichte van de winkelpui om naar wereld x, z */
-export const toW = (a, b) => { const S = inside.S; return [S.x + S.tx * a - S.nx * b, S.z + S.tz * a - S.nz * b]; };
+export const toW = (a, b) => {
+  const S = inside.S;
+  return [S.x + S.tx * a - S.nx * b, S.z + S.tz * a - S.nz * b];
+};
 /** rekent wereld x, z om naar plek langs en achter de winkelpui */
-export const toL = (x, z) => { const S = inside.S, dx = x - S.x, dz = z - S.z; return [dx * S.tx + dz * S.tz, -(dx * S.nx + dz * S.nz)]; };
-const pM = new T.Matrix4(), pE = new T.Vector3();
+export const toL = (x, z) => {
+  const S = inside.S,
+    dx = x - S.x,
+    dz = z - S.z;
+  return [dx * S.tx + dz * S.tz, -(dx * S.nx + dz * S.nz)];
+};
+const pM = new T.Matrix4(),
+  pE = new T.Vector3();
 /** rendert de echte 3D-straat buiten via een off-axis frustum op de etalageruit van de losse winkel */
 export function updateBinnenUit(R, cam, force = false) {
   if (!inside.on || !inside.S || !rt || !R) return;
-  if (!force && (++portalTel & 1)) return;
-  const S = inside.S, W = inside.W, r_ = R.r;
-  portalCam ||= new T.PerspectiveCamera(62, 2, .2, 2600);
+  if (!force && ++portalTel & 1) return;
+  const S = inside.S,
+    W = inside.W,
+    r_ = R.r;
+  portalCam ||= new T.PerspectiveCamera(62, 2, 0.2, 2600);
   const [ex, ez] = toL(cam.position.x, cam.position.z);
-  const ey = clamp(cam.position.y - Y0, .6, 2.75);
-  const ezC = Math.max(.30, ez), d = ezC + .18;
+  const ey = clamp(cam.position.y - Y0, 0.6, 2.75);
+  const ezC = Math.max(0.3, ez),
+    d = ezC + 0.18;
   portalCam.position.set(S.x + S.tx * ex - S.nx * ezC, S.y + ey, S.z + S.tz * ex - S.nz * ezC);
   pM.makeBasis(new T.Vector3(-S.tx, 0, -S.tz), new T.Vector3(0, 1, 0), new T.Vector3(-S.nx, 0, -S.nz));
   portalCam.quaternion.setFromRotationMatrix(pM);
-  portalCam.projectionMatrix.makePerspective(ex - W / 2, ex + W / 2, 2.9 - ey, .1 - ey, d, 2600);
+  portalCam.projectionMatrix.makePerspective(ex - W / 2, ex + W / 2, 2.9 - ey, 0.1 - ey, d, 2600);
   portalCam.projectionMatrixInverse.copy(portalCam.projectionMatrix).invert();
   portalCam.updateMatrixWorld(true);
-  const prevVis = grp.visible, zs = G.sky?.showSunDisc, s0 = zs?.value, sp = G.sky?.position.clone();
+  const prevVis = grp.visible,
+    zs = G.sky?.showSunDisc,
+    s0 = zs?.value,
+    sp = G.sky?.position.clone();
   const prevTarget = r_.getRenderTarget();
   // Ping-pong tussen rt en rtB zodat uOut nooit gelijktijdig RenderAttachment en TextureBinding is (WebGPU!)
   const wRt = uOutRef.value === rt.texture ? rtB : rt;
   grp.visible = false;
   G.csm?.stil();
-  if (sp) { G.sky.position.copy(portalCam.position); G.sky.updateMatrixWorld(); if (zs) zs.value = 0; }
+  if (sp) {
+    G.sky.position.copy(portalCam.position);
+    G.sky.updateMatrixWorld();
+    if (zs) zs.value = 0;
+  }
   // zelfde beeldvorm (kleur + beweging) als het hoofdbeeld, zodat alle materialen van de straat al klaarstaan
-  const mrt = R.pass?.getMRT() || null, m0 = r_.getMRT(); if (mrt && wRt.textures.length < 2) { const v = wRt.textures[0].clone(); v.name = 'velocity'; v.generateMipmaps = false; v.minFilter = T.LinearFilter; wRt.textures[0].name = 'output'; wRt.textures.push(v); }
-  r_.setRenderTarget(wRt); r_.setMRT(mrt);
+  const mrt = R.pass?.getMRT() || null,
+    m0 = r_.getMRT();
+  if (mrt && wRt.textures.length < 2) {
+    const v = wRt.textures[0].clone();
+    v.name = 'velocity';
+    v.generateMipmaps = false;
+    v.minFilter = T.LinearFilter;
+    wRt.textures[0].name = 'output';
+    wRt.textures.push(v);
+  }
+  r_.setRenderTarget(wRt);
+  r_.setMRT(mrt);
   r_.render(R.scene, portalCam);
-  r_.setMRT(m0); r_.setRenderTarget(prevTarget);
+  r_.setMRT(m0);
+  r_.setRenderTarget(prevTarget);
   uOutRef.value = wRt.texture;
-  if (sp) { G.sky.position.copy(sp); G.sky.updateMatrixWorld(); if (zs) zs.value = s0; }
+  if (sp) {
+    G.sky.position.copy(sp);
+    G.sky.updateMatrixWorld();
+    if (zs) zs.value = s0;
+  }
   grp.visible = prevVis;
 }
 /** bouwt de losse winkelkamer voor pui S en geeft de vloerhoogte terug */
 export function enterShop(S, R, outfit) {
-  const doos = G.doos, big = !doos && ['super', 'warenhuis', 'gym', 'boeken'].includes(S.kind), W = big ? 14 : 8.5, D = big ? 17 : 11; Object.assign(inside, { S, on: true, W, D, box: [], npc: [] });
+  const doos = G.doos,
+    big = !doos && ['super', 'warenhuis', 'gym', 'boeken'].includes(S.kind),
+    W = big ? 14 : 8.5,
+    D = big ? 17 : 11;
+  Object.assign(inside, { S, on: true, W, D, box: [], npc: [] });
   G.portalEye = { x: S.x, y: S.y + 1.6, z: S.z };
-  const K = { S, W, D, da: 0, dw: 1.5, op: [-W / 2, W / 2], hg: 2.95, echt: false, licht: G.mobile || G.q?.laag }; for (const _ of bouwKamer(K)); kamerPui(K);
-  while (grp.children.length) { const m = grp.children[0]; m.geometry.dispose(); grp.remove(m); } const M = new T.Matrix4().makeBasis(new T.Vector3(S.tx, 0, S.tz), new T.Vector3(0, 1, 0), new T.Vector3(-S.nx, 0, -S.nz)).setPosition(S.x, Y0, S.z), g = maakGroep(K, 5, { uMO: new T.Vector3(S.x, Y0, S.z), uMT: new T.Vector4(S.tx, S.tz, -S.nx, -S.nz) }); for (const m of [...g.children]) { m.matrix.copy(M); m.matrixWorldNeedsUpdate = true; m.frustumCulled = false; grp.add(m); } binnenLicht(); grp.visible = true;
+  const K = { S, W, D, da: 0, dw: 1.5, op: [-W / 2, W / 2], hg: 2.95, echt: false, licht: G.mobile || G.q?.laag };
+  for (const _ of bouwKamer(K));
+  kamerPui(K);
+  while (grp.children.length) {
+    const m = grp.children[0];
+    m.geometry.dispose();
+    grp.remove(m);
+  }
+  const M = new T.Matrix4()
+      .makeBasis(new T.Vector3(S.tx, 0, S.tz), new T.Vector3(0, 1, 0), new T.Vector3(-S.nx, 0, -S.nz))
+      .setPosition(S.x, Y0, S.z),
+    g = maakGroep(K, 5, { uMO: new T.Vector3(S.x, Y0, S.z), uMT: new T.Vector4(S.tx, S.tz, -S.nx, -S.nz) });
+  for (const m of [...g.children]) {
+    m.matrix.copy(M);
+    m.matrixWorldNeedsUpdate = true;
+    m.frustumCulled = false;
+    grp.add(m);
+  }
+  binnenLicht();
+  grp.visible = true;
   // Direct eerste live portal-frame renderen
   updateBinnenUit(R, { position: pE.set(S.x - S.nx * 1.7, Y0 + 1.64, S.z - S.nz * 1.7) }, true);
-  const E = .28; inside.box = K.box.filter(q => !q.dun).map(q => [q.x - q.w / 2 - E, q.z - q.d / 2 - E, q.x + q.w / 2 + E, q.z + q.d / 2 + E]); inside.till = K.till ? [K.till.x, K.till.z] : [0, D - 2.4]; inside.flip = 0; for (const p of K.npc) { const [x, z] = toW(p.x, p.z), wx = S.tx * p.dx - S.nx * p.dz, wz = S.tz * p.dx - S.nz * p.dz; inside.npc.push({ ...outfit(), x, z, y: Y0 + (p.y || 0) - (p.pose === 3 ? .42 : 0), h: Math.atan2(-wz, wx), ph: hash2(p.x * 9, p.z) * 6, pose: p.pose || 0, v: 0, vis: 1 }); } return Y0;
+  const E = 0.28;
+  inside.box = K.box
+    .filter(q => !q.dun)
+    .map(q => [q.x - q.w / 2 - E, q.z - q.d / 2 - E, q.x + q.w / 2 + E, q.z + q.d / 2 + E]);
+  inside.till = K.till ? [K.till.x, K.till.z] : [0, D - 2.4];
+  inside.flip = 0;
+  for (const p of K.npc) {
+    const [x, z] = toW(p.x, p.z),
+      wx = S.tx * p.dx - S.nx * p.dz,
+      wz = S.tz * p.dx - S.nz * p.dz;
+    inside.npc.push({
+      ...outfit(),
+      x,
+      z,
+      y: Y0 + (p.y || 0) - (p.pose === 3 ? 0.42 : 0),
+      h: Math.atan2(-wz, wx),
+      ph: hash2(p.x * 9, p.z) * 6,
+      pose: p.pose || 0,
+      v: 0,
+      vis: 1,
+    });
+  }
+  return Y0;
 }
 /** voorkant van de losse kamer: live 3D-portalruit + echt transparant etalageglas ervoor, stijlen en deur */
-function kamerPui(K) { const b = new GB(), gl = new GB(), w2 = K.W / 2, y1 = 2.9, H = 3.2, o = 0; for (const [x, y, u, v] of [[-w2, .1, 0, .02], [w2, .1, 1, .02], [w2, y1, 1, .98], [-w2, y1, 0, .98]]) { b.p.push(x, y, .012); b.n.push(0, 0, 1); b.c.push(1, 1, 1); b.r.push(.5, 1 - u, v); b.a.push(6); } b.i.push(o, o + 1, o + 2, o, o + 2, o + 3);
+function kamerPui(K) {
+  const b = new GB(),
+    gl = new GB(),
+    w2 = K.W / 2,
+    y1 = 2.9,
+    H = 3.2,
+    o = 0;
+  for (const [x, y, u, v] of [
+    [-w2, 0.1, 0, 0.02],
+    [w2, 0.1, 1, 0.02],
+    [w2, y1, 1, 0.98],
+    [-w2, y1, 0, 0.98],
+  ]) {
+    b.p.push(x, y, 0.012);
+    b.n.push(0, 0, 1);
+    b.c.push(1, 1, 1);
+    b.r.push(0.5, 1 - u, v);
+    b.a.push(6);
+  }
+  b.i.push(o, o + 1, o + 2, o, o + 2, o + 3);
   // echt transparant glas (glasM, a = 255 => buitenruit) voor Fresnel-reflectie en regendruppels over het portal heen
-  for (const [x, y] of [[-w2, .1], [w2, .1], [w2, y1], [-w2, y1]]) { gl.p.push(x, y, .025); gl.n.push(0, 0, 1); gl.c.push(.35, .40, .40); gl.r.push(.4, 0, 0); gl.a.push(255); } gl.i.push(0, 1, 2, 0, 2, 3);
-  b.col([.03, .032, .035]).mat(.4, .3); for (let k = 0; k <= Math.round(K.W / 2.1); k++) b.at(-w2 + k * K.W / Math.round(K.W / 2.1), H / 2, .03).box(.07, H, .1); b.at(0, 3.05, .04).box(K.W, .3, .12); b.at(0, .05, .04).box(K.W, .10, .1); b.at(0, 2.33, .04).box(K.W, .06, .1); K.geo.push(maakGeo(b)); K.glas = maakGeo(gl); }
+  for (const [x, y] of [
+    [-w2, 0.1],
+    [w2, 0.1],
+    [w2, y1],
+    [-w2, y1],
+  ]) {
+    gl.p.push(x, y, 0.025);
+    gl.n.push(0, 0, 1);
+    gl.c.push(0.35, 0.4, 0.4);
+    gl.r.push(0.4, 0, 0);
+    gl.a.push(255);
+  }
+  gl.i.push(0, 1, 2, 0, 2, 3);
+  b.col([0.03, 0.032, 0.035]).mat(0.4, 0.3);
+  for (let k = 0; k <= Math.round(K.W / 2.1); k++)
+    b.at(-w2 + (k * K.W) / Math.round(K.W / 2.1), H / 2, 0.03).box(0.07, H, 0.1);
+  b.at(0, 3.05, 0.04).box(K.W, 0.3, 0.12);
+  b.at(0, 0.05, 0.04).box(K.W, 0.1, 0.1);
+  b.at(0, 2.33, 0.04).box(K.W, 0.06, 0.1);
+  K.geo.push(maakGeo(b));
+  K.glas = maakGeo(gl);
+}
 /** verbergt de winkelkamer en geeft de pui terug waar je binnenging */
-export function exitShop() { inside.on = false; grp.visible = false; G.portalEye = null; return inside.S; }
+export function exitShop() {
+  inside.on = false;
+  grp.visible = false;
+  G.portalEye = null;
+  return inside.S;
+}
 /** botsing binnen de losse kamer */
-export function inCollide(p, r = .3) { let [a, b] = toL(p.x, p.z); const w = inside.W / 2 - r - .05; a = clamp(a, -w, w); b = clamp(b, r + .15, inside.D - r - .05); for (const q of inside.box) if (a > q[0] && a < q[2] && b > q[1] && b < q[3]) { const d = [a - q[0], q[2] - a, b - q[1], q[3] - b], m = d.indexOf(Math.min(...d)); m === 0 ? a = q[0] : m === 1 ? a = q[2] : m === 2 ? b = q[1] : b = q[3]; } [p.x, p.z] = toW(a, b); }
+export function inCollide(p, r = 0.3) {
+  let [a, b] = toL(p.x, p.z);
+  const w = inside.W / 2 - r - 0.05;
+  a = clamp(a, -w, w);
+  b = clamp(b, r + 0.15, inside.D - r - 0.05);
+  for (const q of inside.box)
+    if (a > q[0] && a < q[2] && b > q[1] && b < q[3]) {
+      const d = [a - q[0], q[2] - a, b - q[1], q[3] - b],
+        m = d.indexOf(Math.min(...d));
+      m === 0 ? (a = q[0]) : m === 1 ? (a = q[2]) : m === 2 ? (b = q[1]) : (b = q[3]);
+    }
+  [p.x, p.z] = toW(a, b);
+}

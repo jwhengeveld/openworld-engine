@@ -11,12 +11,148 @@ import { haal } from './werkers.js';
 /** maakt de verre grond met hoogtekaart en luchtfoto, en water als dat aan de rand ligt */
 export function verreGrond(uni) {
   // ligt er water aan de rand van het venster (zee, een breed meer), dan loopt dat buiten het venster door in plaats van weiland
-  const Z = new Uint8Array(64 * 4 * 4); for (let k = 0; k < 4; k++) for (let i = 0; i < 64; i++) { const u = (i + .5) / 64, x = k === 0 ? GEB.x + 30 : k === 1 ? GEB.x + GEB.w - 30 : GEB.x + u * GEB.w, z = k === 2 ? GEB.z + 30 : k === 3 ? GEB.z + GEB.h - 30 : GEB.z + u * GEB.h; Z[(k * 64 + i) * 4] = kaartKlas(x, z) === 17 ? 255 : 0; }
-  const zee = new T.DataTexture(Z, 64, 4); zee.minFilter = zee.magFilter = T.LinearFilter; zee.needsUpdate = true;
-  const m = patch(new T.MeshStandardMaterial({ roughness: 1 }), { key: 'verg', envK: '.3', cut: false, uniforms: { ...uni, uZee: { value: zee } }, vHead: 'uniform sampler2D uMask; float mk(vec2 p){ vec2 t=floor(vec2(p.x+' + -GEB.x + '.,' + (GEB.z + GEB.h) + '.-p.y)/250.); if(t.x<0.||t.y<0.||t.x>' + (TNX - 1) + '.||t.y>' + (TNY - 1) + '.)return 0.; return texelFetch(uMask,ivec2(int(t.x),int(t.y)),0).r; } ', vBegin: 'float mm=max(max(mk(transformed.xz+vec2(1.,1.)),mk(transformed.xz-vec2(1.,1.))),max(mk(transformed.xz+vec2(1.,-1.)),mk(transformed.xz+vec2(-1.,1.)))); float mi=min(min(mk(transformed.xz+vec2(21.,0.)),mk(transformed.xz-vec2(21.,0.))),min(mk(transformed.xz+vec2(0.,21.)),mk(transformed.xz-vec2(0.,21.)))); transformed.y-=mm*1.6+min(mm,mi)*14.;',
-    fHead: 'uniform sampler2D uOrtho; uniform sampler2D uZee;', fColor: 'vec2 ou=' + inVak('vW.xz') + '; vec3 oc; float bi=min(min(vW.x+' + -GEB.x + '.,' + (GEB.x + GEB.w) + '.-vW.x),min(vW.z+' + -GEB.z + '.,' + (GEB.z + GEB.h) + '.-vW.z)); vec3 wei=vec3(.070,.092,.038)*(.7+.6*fbm(vW.xz*.012))*mix(.8,1.25,step(.5,h21(floor(vW.xz/vec2(210.,95.))))); { vec2 nz=(vW.xz-vec2(' + GEB.x + '.,' + GEB.z + '.))/vec2(' + GEB.w + '.,' + GEB.h + '.); vec4 d=vec4(-nz.x,nz.x-1.,-nz.y,nz.y-1.); float m=max(max(d.x,d.y),max(d.z,d.w)); float k=d.x>=m?0.:d.y>=m?1.:d.z>=m?2.:3.; wei=mix(wei,vec3(.010,.020,.027),texture2D(uZee,vec2(clamp(k<2.?nz.y:nz.x,0.,1.),(k+.5)/4.)).r); } if(bi>1.){ oc=texture2D(uOrtho,ou).rgb; oc=mix(vec3(lum(oc)),oc,1.08); oc*=.62*(.82+.36*fbm(vW.xz*.7)); oc=mix(oc,wei,smoothstep(80.,1.,bi)); } else { oc=wei; } diffuseColor.rgb=mix(oc,oc*vec3(1.35,1.0,.6),uAut*.35); if(uKap>.01&&uKap<5e3)diffuseColor.rgb=mix(vec3(.030,.034,.040),diffuseColor.rgb,smoothstep(90.,160.,length(vW.xz-uPlayer.xz)));', fEmis: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.42)*uNight*.06;' });
-  const st = G.q.simpel ? 3 : G.mobile ? 2 : 1, V = 5, bw = GEB.w / V, bh = GEB.h / V, n = bw / 10 / st | 0, nz = bh / 10 / st | 0; for (let i = 0; i < V; i++) for (let j = 0; j < V; j++) { const P = new Float32Array((n + 1) * (nz + 1) * 3), ix = new Uint32Array(n * nz * 6), x0 = GEB.x + i * bw, z0 = GEB.z + j * bh, s = bw / n, sz = bh / nz; let q = 0, y0 = 1e9, y1 = -1e9; for (let b = 0; b <= nz; b++) for (let a = 0; a <= n; a++) { const y = grofT(x0 + a * s, z0 + b * sz) - .12; P.set([x0 + a * s, y, z0 + b * sz], (b * (n + 1) + a) * 3); y0 = Math.min(y0, y); y1 = Math.max(y1, y); if (a < n && b < nz) { const k = b * (n + 1) + a; ix.set([k, k + n + 1, k + 1, k + 1, k + n + 1, k + n + 2], q); q += 6; } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setIndex(new T.BufferAttribute(ix, 1)); g.computeVertexNormals(); g.boundingSphere = new T.Sphere(new T.Vector3(x0 + bw / 2, (y0 + y1) / 2, z0 + bh / 2), Math.hypot(bw, bh) / 2 + 20); const o = new T.Mesh(g, m); o.receiveShadow = false; o.layers.enable(1); o.matrixAutoUpdate = false; scene.add(o); }
-  const kader = new T.Shape([[-5e3, -5e3], [5e3, -5e3], [5e3, 5e3], [-5e3, 5e3]].map(([a, b]) => new T.Vector2(GEB.x + GEB.w / 2 + a * 1.4, -(GEB.z + GEB.h / 2) + b * 1.6))); kader.holes.push(new T.Path([[1, 1], [1, 0], [0, 0], [0, 1]].map(([a, b]) => new T.Vector2(GEB.x + 60 + a * (GEB.w - 120), -(GEB.z + 60 + b * (GEB.h - 120)))))); const rand = new T.Mesh(new T.ShapeGeometry(kader).rotateX(-Math.PI / 2), m); rand.position.y = -.9; rand.frustumCulled = false; rand.layers.enable(1); scene.add(rand);
+  const Z = new Uint8Array(64 * 4 * 4);
+  for (let k = 0; k < 4; k++)
+    for (let i = 0; i < 64; i++) {
+      const u = (i + 0.5) / 64,
+        x = k === 0 ? GEB.x + 30 : k === 1 ? GEB.x + GEB.w - 30 : GEB.x + u * GEB.w,
+        z = k === 2 ? GEB.z + 30 : k === 3 ? GEB.z + GEB.h - 30 : GEB.z + u * GEB.h;
+      Z[(k * 64 + i) * 4] = kaartKlas(x, z) === 17 ? 255 : 0;
+    }
+  const zee = new T.DataTexture(Z, 64, 4);
+  zee.minFilter = zee.magFilter = T.LinearFilter;
+  zee.needsUpdate = true;
+  const m = patch(new T.MeshStandardMaterial({ roughness: 1 }), {
+    key: 'verg',
+    envK: '.3',
+    cut: false,
+    uniforms: { ...uni, uZee: { value: zee } },
+    vHead:
+      'uniform sampler2D uMask; float mk(vec2 p){ vec2 t=floor(vec2(p.x+' +
+      -GEB.x +
+      '.,' +
+      (GEB.z + GEB.h) +
+      '.-p.y)/250.); if(t.x<0.||t.y<0.||t.x>' +
+      (TNX - 1) +
+      '.||t.y>' +
+      (TNY - 1) +
+      '.)return 0.; return texelFetch(uMask,ivec2(int(t.x),int(t.y)),0).r; } ',
+    vBegin:
+      'float mm=max(max(mk(transformed.xz+vec2(1.,1.)),mk(transformed.xz-vec2(1.,1.))),max(mk(transformed.xz+vec2(1.,-1.)),mk(transformed.xz+vec2(-1.,1.)))); float mi=min(min(mk(transformed.xz+vec2(21.,0.)),mk(transformed.xz-vec2(21.,0.))),min(mk(transformed.xz+vec2(0.,21.)),mk(transformed.xz-vec2(0.,21.)))); transformed.y-=mm*1.6+min(mm,mi)*14.;',
+    fHead: 'uniform sampler2D uOrtho; uniform sampler2D uZee;',
+    fColor:
+      'vec2 ou=' +
+      inVak('vW.xz') +
+      '; vec3 oc; float bi=min(min(vW.x+' +
+      -GEB.x +
+      '.,' +
+      (GEB.x + GEB.w) +
+      '.-vW.x),min(vW.z+' +
+      -GEB.z +
+      '.,' +
+      (GEB.z + GEB.h) +
+      '.-vW.z)); vec3 wei=vec3(.070,.092,.038)*(.7+.6*fbm(vW.xz*.012))*mix(.8,1.25,step(.5,h21(floor(vW.xz/vec2(210.,95.))))); { vec2 nz=(vW.xz-vec2(' +
+      GEB.x +
+      '.,' +
+      GEB.z +
+      '.))/vec2(' +
+      GEB.w +
+      '.,' +
+      GEB.h +
+      '.); vec4 d=vec4(-nz.x,nz.x-1.,-nz.y,nz.y-1.); float m=max(max(d.x,d.y),max(d.z,d.w)); float k=d.x>=m?0.:d.y>=m?1.:d.z>=m?2.:3.; wei=mix(wei,vec3(.010,.020,.027),texture2D(uZee,vec2(clamp(k<2.?nz.y:nz.x,0.,1.),(k+.5)/4.)).r); } if(bi>1.){ oc=texture2D(uOrtho,ou).rgb; oc=mix(vec3(lum(oc)),oc,1.08); oc*=.62*(.82+.36*fbm(vW.xz*.7)); oc=mix(oc,wei,smoothstep(80.,1.,bi)); } else { oc=wei; } diffuseColor.rgb=mix(oc,oc*vec3(1.35,1.0,.6),uAut*.35); if(uKap>.01&&uKap<5e3)diffuseColor.rgb=mix(vec3(.030,.034,.040),diffuseColor.rgb,smoothstep(90.,160.,length(vW.xz-uPlayer.xz)));',
+    fEmis: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.42)*uNight*.06;',
+  });
+  const st = G.q.simpel ? 3 : G.mobile ? 2 : 1,
+    V = 5,
+    bw = GEB.w / V,
+    bh = GEB.h / V,
+    n = (bw / 10 / st) | 0,
+    nz = (bh / 10 / st) | 0;
+  for (let i = 0; i < V; i++)
+    for (let j = 0; j < V; j++) {
+      const P = new Float32Array((n + 1) * (nz + 1) * 3),
+        ix = new Uint32Array(n * nz * 6),
+        x0 = GEB.x + i * bw,
+        z0 = GEB.z + j * bh,
+        s = bw / n,
+        sz = bh / nz;
+      let q = 0,
+        y0 = 1e9,
+        y1 = -1e9;
+      for (let b = 0; b <= nz; b++)
+        for (let a = 0; a <= n; a++) {
+          const y = grofT(x0 + a * s, z0 + b * sz) - 0.12;
+          P.set([x0 + a * s, y, z0 + b * sz], (b * (n + 1) + a) * 3);
+          y0 = Math.min(y0, y);
+          y1 = Math.max(y1, y);
+          if (a < n && b < nz) {
+            const k = b * (n + 1) + a;
+            ix.set([k, k + n + 1, k + 1, k + 1, k + n + 1, k + n + 2], q);
+            q += 6;
+          }
+        }
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.BufferAttribute(P, 3));
+      g.setIndex(new T.BufferAttribute(ix, 1));
+      g.computeVertexNormals();
+      g.boundingSphere = new T.Sphere(
+        new T.Vector3(x0 + bw / 2, (y0 + y1) / 2, z0 + bh / 2),
+        Math.hypot(bw, bh) / 2 + 20
+      );
+      const o = new T.Mesh(g, m);
+      o.receiveShadow = false;
+      o.layers.enable(1);
+      o.matrixAutoUpdate = false;
+      scene.add(o);
+    }
+  const kader = new T.Shape(
+    [
+      [-5e3, -5e3],
+      [5e3, -5e3],
+      [5e3, 5e3],
+      [-5e3, 5e3],
+    ].map(([a, b]) => new T.Vector2(GEB.x + GEB.w / 2 + a * 1.4, -(GEB.z + GEB.h / 2) + b * 1.6))
+  );
+  kader.holes.push(
+    new T.Path(
+      [
+        [1, 1],
+        [1, 0],
+        [0, 0],
+        [0, 1],
+      ].map(([a, b]) => new T.Vector2(GEB.x + 60 + a * (GEB.w - 120), -(GEB.z + 60 + b * (GEB.h - 120))))
+    )
+  );
+  const rand = new T.Mesh(new T.ShapeGeometry(kader).rotateX(-Math.PI / 2), m);
+  rand.position.y = -0.9;
+  rand.frustumCulled = false;
+  rand.layers.enable(1);
+  scene.add(rand);
 }
 /** verre stad op de achtergrond binnenhalen, dichtbij eerst */
-export async function verreStad(blokken, x, z, stap) { const L = blokken.map(([a, b]) => [Math.hypot((a + .5) * 1250 - x, -(b + .5) * 1250 - z), a, b]).sort((a, b) => a[0] - b[0]); G.ver = []; for (const [, a, b] of L) { try { const v = await haal(`ver_${a}_${b}`, 'ver'), g = woorden(v.v, v.ix, [['position', 3], ['normal', 3], ['aT', 1]]); g.boundingSphere = new T.Sphere(new T.Vector3((a + .5) * 1250, (v.y0 + v.y1) / 2, -(b + .5) * 1250), 905); for (const m of G.q.simpel ? verPerTegel(g, verMat) : [new T.Mesh(g, verMat)]) { m.matrixAutoUpdate = false; m.layers.enable(1); scene.add(m); G.ver.push(m); } await stap?.(); } catch (e) { console.warn('ver', a, b, e); } } }
+export async function verreStad(blokken, x, z, stap) {
+  const L = blokken
+    .map(([a, b]) => [Math.hypot((a + 0.5) * 1250 - x, -(b + 0.5) * 1250 - z), a, b])
+    .sort((a, b) => a[0] - b[0]);
+  G.ver = [];
+  for (const [, a, b] of L) {
+    try {
+      const v = await haal(`ver_${a}_${b}`, 'ver'),
+        g = woorden(v.v, v.ix, [
+          ['position', 3],
+          ['normal', 3],
+          ['aT', 1],
+        ]);
+      g.boundingSphere = new T.Sphere(new T.Vector3((a + 0.5) * 1250, (v.y0 + v.y1) / 2, -(b + 0.5) * 1250), 905);
+      for (const m of G.q.simpel ? verPerTegel(g, verMat) : [new T.Mesh(g, verMat)]) {
+        m.matrixAutoUpdate = false;
+        m.layers.enable(1);
+        scene.add(m);
+        G.ver.push(m);
+      }
+      await stap?.();
+    } catch (e) {
+      console.warn('ver', a, b, e);
+    }
+  }
+}

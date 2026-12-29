@@ -16,24 +16,33 @@ test('een kamercode houdt alleen letters, cijfers en streepjes over', () => {
 
 test('een onmogelijke plek van een andere speler wordt geweigerd', () => {
   for (const fout of ['hoi', null, [0, 0], [0, NaN, 0, 0], [1e7, 0, 0, 0]]) assert.equal(schoonPose(fout), null);
-  assert.deepEqual(schoonPose([1, 2, 3, .5, 9999, 5, 0]).slice(0, 6), [1, 2, 3, .5, 200, .7]);
+  assert.deepEqual(schoonPose([1, 2, 3, 0.5, 9999, 5, 0]).slice(0, 6), [1, 2, 3, 0.5, 200, 0.7]);
 });
 
 test('vreemde gegevens van een andere speler worden iets gewoons', () => {
-  const m = schoonMeta({ color: 'url(x)', carType: '__proto__', mode: 'raket', c1: [9, -1, .5], fig: '../x' });
-  assert.deepEqual([m.color, m.carType, m.mode, m.c1, m.fig], ['#ef4444', 'leon', 'walk', [1, 0, .5], 'ma06']);
+  const m = schoonMeta({ color: 'url(x)', carType: '__proto__', mode: 'raket', c1: [9, -1, 0.5], fig: '../x' });
+  assert.deepEqual([m.color, m.carType, m.mode, m.c1, m.fig], ['#ef4444', 'leon', 'walk', [1, 0, 0.5], 'ma06']);
 });
 
 test('een los spelpakket heeft een id, een naam en een beschrijving nodig', () => {
   const d = valideerModusDef({ id: 'Rondje', naam: 'Rondje', desc: 'Langs alle punten', aantal: 99 });
   assert.deepEqual([d.id, d.aantal, d.type], ['rondje', 30, 'checkpoint']);
-  for (const fout of [null, { id: 'x y', naam: 'a', desc: 'b' }, { id: 'rondje', desc: 'b' }, { id: 'rondje', naam: 'a' }]) assert.throws(() => valideerModusDef(fout));
+  for (const fout of [
+    null,
+    { id: 'x y', naam: 'a', desc: 'b' },
+    { id: 'rondje', desc: 'b' },
+    { id: 'rondje', naam: 'a' },
+  ])
+    assert.throws(() => valideerModusDef(fout));
 });
 
 test('haken gaan op volgorde, zijn af te melden, en een fout houdt de rest niet tegen', t => {
   t.mock.method(console, 'error', () => {});
-  const L = [], af = haak('proef', x => L.push('a' + x));
-  haak('proef', () => { throw new Error('stuk'); });
+  const L = [],
+    af = haak('proef', x => L.push('a' + x));
+  haak('proef', () => {
+    throw new Error('stuk');
+  });
   haak('proef', x => L.push('b' + x));
   haak('proef', x => L.push('voor' + x), true);
   roep('proef', 1);

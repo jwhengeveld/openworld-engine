@@ -4,8 +4,18 @@
 import * as T from 'three';
 import { G, U } from '../kern/core.js';
 
-let NS = 1600, mesh = null, posAttr, uvAttr, colAttr, timeAttr, uT, uL;
-let head = 0, dirtyStart = -1, dirtyEnd = -1, dirtyWrap = false;
+let NS = 1600,
+  mesh = null,
+  posAttr,
+  uvAttr,
+  colAttr,
+  timeAttr,
+  uT,
+  uL;
+let head = 0,
+  dirtyStart = -1,
+  dirtyEnd = -1,
+  dirtyWrap = false;
 const last = new Map();
 const MAX_STAP = 2.4;
 const VERVAL = 60; // seconden tot een spoor helemaal vervaagt
@@ -26,9 +36,14 @@ export function buildSporen(scene) {
   const tijd = new Float32Array(NS * 4);
   const ix = new Uint32Array(NS * 6);
   for (let i = 0; i < NS; i++) {
-    const v = i * 4, o = i * 6;
-    ix[o] = v; ix[o + 1] = v + 2; ix[o + 2] = v + 1;
-    ix[o + 3] = v + 1; ix[o + 4] = v + 2; ix[o + 5] = v + 3;
+    const v = i * 4,
+      o = i * 6;
+    ix[o] = v;
+    ix[o + 1] = v + 2;
+    ix[o + 2] = v + 1;
+    ix[o + 3] = v + 1;
+    ix[o + 4] = v + 2;
+    ix[o + 5] = v + 3;
   }
   /* bewust geen DynamicDrawUsage: daarmee gaan alle vier de rijen elk beeld in hun geheel naar de videokaart, ook zonder sporen. Nu alleen de stukken die veranderen (addUpdateRange) */
   posAttr = new T.BufferAttribute(pos, 3);
@@ -101,54 +116,55 @@ export function buildSporen(scene) {
  * @param {string} key unieke sleutel per voertuig+wiel (bijv. 'pl-L', 'cop3-R')
  * @param {'asfalt'|'nat'|'zacht'} soort ondergrondstijl
  */
-export function spoorWiel(key, x, y, z, sterkte = .6, soort = 'asfalt') {
-  if (!mesh || sterkte <= .01) {
+export function spoorWiel(key, x, y, z, sterkte = 0.6, soort = 'asfalt') {
+  if (!mesh || sterkte <= 0.01) {
     last.delete(key);
     return;
   }
   const prev = last.get(key);
   const nu = uT ? uT.value : G.time;
-  const r = soort === 'zacht' ? .052 : soort === 'nat' ? .020 : .008;
-  const g = soort === 'zacht' ? .034 : soort === 'nat' ? .024 : .008;
-  const b = soort === 'zacht' ? .018 : soort === 'nat' ? .030 : .010;
-  const a = soort === 'zacht' ? Math.min(.36, sterkte) : soort === 'nat' ? Math.min(.22, sterkte * .65) : Math.min(.64, sterkte);
-  const breed = soort === 'zacht' ? .14 : .11;
+  const r = soort === 'zacht' ? 0.052 : soort === 'nat' ? 0.02 : 0.008;
+  const g = soort === 'zacht' ? 0.034 : soort === 'nat' ? 0.024 : 0.008;
+  const b = soort === 'zacht' ? 0.018 : soort === 'nat' ? 0.03 : 0.01;
+  const a =
+    soort === 'zacht'
+      ? Math.min(0.36, sterkte)
+      : soort === 'nat'
+        ? Math.min(0.22, sterkte * 0.65)
+        : Math.min(0.64, sterkte);
+  const breed = soort === 'zacht' ? 0.14 : 0.11;
 
   if (!prev) {
     last.set(key, { x, y, z, a: 0, r, g, b, t: nu, l: 0 }); // het begin loopt zacht in
     return;
   }
   const d = Math.hypot(x - prev.x, z - prev.z);
-  if (d < .16) return;
-  if (d > MAX_STAP || Math.abs(y - prev.y) > .75) {
+  if (d < 0.16) return;
+  if (d > MAX_STAP || Math.abs(y - prev.y) > 0.75) {
     // Sprong of teleportatie: breek het spoor netjes af
     last.set(key, { x, y, z, a: 0, r, g, b, t: nu, l: 0 });
     return;
   }
 
-  const nx = -(z - prev.z) / d * breed;
-  const nz = (x - prev.x) / d * breed;
+  const nx = (-(z - prev.z) / d) * breed;
+  const nz = ((x - prev.x) / d) * breed;
   // het begin van dit stukje neemt de dwarsrichting van het vorige over, zodat er in de bocht geen kieren vallen
-  const sluit = prev.nx !== undefined && prev.nx * nx + prev.nz * nz > 0, px = sluit ? prev.nx : nx, pz = sluit ? prev.nz : nz, l = (prev.l + d) % 1000;
+  const sluit = prev.nx !== undefined && prev.nx * nx + prev.nz * nz > 0,
+    px = sluit ? prev.nx : nx,
+    pz = sluit ? prev.nz : nz,
+    l = (prev.l + d) % 1000;
 
   const o = head;
   head = (head + 1) % NS;
 
-  posAttr.array.set([
-    prev.x - px, prev.y, prev.z - pz,
-    prev.x + px, prev.y, prev.z + pz,
-    x - nx, y, z - nz,
-    x + nx, y, z + nz,
-  ], o * 12);
+  posAttr.array.set(
+    [prev.x - px, prev.y, prev.z - pz, prev.x + px, prev.y, prev.z + pz, x - nx, y, z - nz, x + nx, y, z + nz],
+    o * 12
+  );
 
   uvAttr.array.set([-1, prev.l, 1, prev.l, -1, prev.l + d, 1, prev.l + d], o * 8);
 
-  colAttr.array.set([
-    prev.r, prev.g, prev.b, prev.a,
-    prev.r, prev.g, prev.b, prev.a,
-    r, g, b, a,
-    r, g, b, a,
-  ], o * 16);
+  colAttr.array.set([prev.r, prev.g, prev.b, prev.a, prev.r, prev.g, prev.b, prev.a, r, g, b, a, r, g, b, a], o * 16);
 
   timeAttr.array.set([prev.t, prev.t, nu, nu], o * 4);
 
@@ -175,7 +191,11 @@ export function wisWiel(key) {
 /** zet tijd en licht van de sporen en stuurt alleen gewijzigde stukken door */
 export function updateSporen(t = G.time) {
   if (uT) uT.value = t;
-  if (uL) uL.value = Math.min(1.1, .12 + (U.uAmb.value.r + U.uAmb.value.g + U.uAmb.value.b) * .3 + (U.uSunCol.value.r + U.uSunCol.value.g) * .12);
+  if (uL)
+    uL.value = Math.min(
+      1.1,
+      0.12 + (U.uAmb.value.r + U.uAmb.value.g + U.uAmb.value.b) * 0.3 + (U.uSunCol.value.r + U.uSunCol.value.g) * 0.12
+    );
   if (!mesh || dirtyStart < 0) return;
   const attrs = [
     [posAttr, 12],

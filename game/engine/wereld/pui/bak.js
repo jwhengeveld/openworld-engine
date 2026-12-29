@@ -4,9 +4,10 @@ import { plek } from '../../bouw/logo.js';
 import { stof, bakM } from '../shops.js';
 
 /** zet een hexcode om naar een lijst van drie lineaire kleurwaarden */
-export const lin = h => new T.Color('#' + h).toArray(), LAK = { alu: [[.515, .578, .610], 1], eik: [[.52, .37, .22], 2], antr: [[.030, .032, .036], 0] };
+export const lin = h => new T.Color('#' + h).toArray(),
+  LAK = { alu: [[0.515, 0.578, 0.61], 1], eik: [[0.52, 0.37, 0.22], 2], antr: [[0.03, 0.032, 0.036], 0] };
 /** stoffen van de vlakken: 1 geborsteld aluminium, 2 eiken, 3 altijd licht, 4 spiegelglas, 5 mat, 6 verlicht bord, 7 flatgevel, 8 strekmetaal, 9 planken, 10 metrotegels, 11 lamellen, 12 plantenwand, 13 plooidoek, 14 gaatjesplaat, 15 baksteen, 16 poster, 17 kaartenrek */
-export const BAK = /* glsl */`{ vec3 c=vS.rgb; float kd=floor(vS.w+.5),px=fwidth(vB.x)+fwidth(vB.y); vec3 fN=normalize((vec4(vNormal,0.)*viewMatrix).xyz),fV=normalize(cameraPosition-vW); if(dot(fN,fV)<0.)fN=-fN; gL=0.; gH=0.; gK=vec3(1.); gRu=.30; gMe=0.; gKe=.7; gRf=0.; gEm=vec3(0.);
+export const BAK = /* glsl */ `{ vec3 c=vS.rgb; float kd=floor(vS.w+.5),px=fwidth(vB.x)+fwidth(vB.y); vec3 fN=normalize((vec4(vNormal,0.)*viewMatrix).xyz),fV=normalize(cameraPosition-vW); if(dot(fN,fV)<0.)fN=-fN; gL=0.; gH=0.; gK=vec3(1.); gRu=.30; gMe=0.; gKe=.7; gRf=0.; gEm=vec3(0.);
  if(kd==1.){ float b=vn(vec2(vB.x*2.3,vB.y*310.))*.6+vn(vec2(vB.x*7.,vB.y*620.))*.4; c*=1.+(b-.5)*.22*smoothstep(.012,.002,px); float nd=.61-abs(fract(vB.x/1.22)-.5)*1.22; c*=1.-.6*smoothstep(.004+px,.001,nd); gRu=.36+.10*(b-.5); gMe=.82; gKe=1.; gRf=.6; }
  else if(kd==2.||kd==18.){ vec2 q=kd==2.?vB:vB.yx; float vl=.61-abs(fract(q.x/1.22+floor(q.y/.61)*.37)-.5)*1.22,hv=.305-abs(fract(q.y/.61)-.5)*.61,id=h21(floor(vec2(q.x/1.22+floor(q.y/.61)*.37,q.y/.61))+3.); q.y+=.012*sin(q.x*2.1+id*9.)+id*3.; float n=vn(vec2(q.x*1.7,q.y*46.))*.5+vn(vec2(q.x*6.,q.y*150.))*.3+.2*vn(vec2(q.x*24.,q.y*420.)),fl=smoothstep(.05,.006,px); c*=(.93+.14*id)*(1.+(n-.5)*.42*mix(.35,1.,fl))*(1.-.10*smoothstep(.62,.9,vn(vec2(q.x*.9,q.y*21.)))); c*=1.-.35*smoothstep(.0035+px,.0008,min(vl,hv))*fl; gRu=.55; gKe=.45; }
  else if(kd==4.){ c=vec3(.010,.013,.016); gRu=RUIT; gKe=1.; gRf=1.; gEm=vec3(1.,.72,.42)*uNight*(.05+.16*smoothstep(5.4,2.9,vB.y))*(.55+.45*vn(vec2(vB.x*1.9,vB.y*.6))); }
@@ -37,17 +38,113 @@ export const BAK = /* glsl */`{ vec3 c=vS.rgb; float kd=floor(vS.w+.5),px=fwidth
  if(vM.z>0.){ vec2 q=(vB-vM.xy)/vM.zw,s=clamp(q*vec2(.5,-.5)+.5,0.,1.),t=mix(vL.xy,vL.zw,s); vec4 k=texture2D(tL,t); vec2 bu=max(abs(q)-1.,0.)*vM.zw; gL=k.a*step(bu.x+bu.y,1e-5); gK=k.rgb; if(kd==4.)gK=mix(gK,vec3(.90,.89,.86),smoothstep(.30,.10,lum(gK))); gH=textureLod(tL,t,4.5).a*exp(-9.*length(bu)); c=mix(c,gK*.95,gL); gRu=mix(gRu,.34,gL); gMe*=1.-gL; gRf*=1.-gL; }
  diffuseColor.rgb=c; }`;
 /** het gewone model: metaal boven 2 is een stof: 2 beton, 4 hout met staande nerf, 6 hout met liggende nerf */
-export const SPUL = /* glsl */`gMt=vRM.y; if(vRM.y>1.5){ float kd=floor(vRM.y*.5+.01),a=vW.x*.83+vW.z*.91; gMt=vRM.y-2.*kd; vec3 N=normalize((vec4(normal,0.)*viewMatrix).xyz);
+export const SPUL = /* glsl */ `gMt=vRM.y; if(vRM.y>1.5){ float kd=floor(vRM.y*.5+.01),a=vW.x*.83+vW.z*.91; gMt=vRM.y-2.*kd; vec3 N=normalize((vec4(normal,0.)*viewMatrix).xyz);
  if(kd<1.5){ float f=fbm(vec2(a*1.9+vW.y*.35,vW.y*1.25)),s=vn(vec2(a*11.,vW.y*.55)),q=vn(vec2(a*38.,vW.y*41.)); diffuseColor.rgb*=(.80+.32*f)*(1.-.20*smoothstep(.55,.95,s)*step(N.y,.5))*(1.-.16*smoothstep(.80,.92,q))*mix(1.,.78,smoothstep(.4,1.,N.y)); }
  else { vec2 q=kd<2.5?vec2(a,vW.y):vec2(vW.y,a); float n=vn(vec2(q.x*62.,q.y*1.7))*.6+vn(vec2(q.x*170.,q.y*5.))*.4; diffuseColor.rgb*=.74+.52*n; } }`;
 /** lichtbakken en borden: vlakken met een kleur, een stof en eventueel een logo erop */
-export class Bak { constructor() { this.p = []; this.n = []; this.u = []; this.s = []; this.l = []; this.m = []; this.i = []; }
+export class Bak {
+  constructor() {
+    this.p = [];
+    this.n = [];
+    this.u = [];
+    this.s = [];
+    this.l = [];
+    this.m = [];
+    this.i = [];
+  }
   /** uv in meters; k = [kleur, stof], lg = [logo, midden x, midden y, halve breedte, halve hoogte]; zonder logo mag lg ook vier getallen voor de stof zijn */
-  quad(P, N, UV, k, lg) { const o = this.p.length / 3, r = lg && typeof lg[0] === 'string' ? plek(lg[0]) : [0, 0, 0, 0], m = lg ? r[2] ? lg.slice(1) : lg : r; P.forEach(q => this.p.push(...q)); for (let q = 0; q < P.length; q++) { this.n.push(...N); this.s.push(...k[0], k[1]); this.l.push(...r); this.m.push(...m); } UV.forEach(q => this.u.push(...q)); for (let q = 1; q < P.length - 1; q++) this.i.push(o, o + q, o + q + 1); return this; }
+  quad(P, N, UV, k, lg) {
+    const o = this.p.length / 3,
+      r = lg && typeof lg[0] === 'string' ? plek(lg[0]) : [0, 0, 0, 0],
+      m = lg ? (r[2] ? lg.slice(1) : lg) : r;
+    P.forEach(q => this.p.push(...q));
+    for (let q = 0; q < P.length; q++) {
+      this.n.push(...N);
+      this.s.push(...k[0], k[1]);
+      this.l.push(...r);
+      this.m.push(...m);
+    }
+    UV.forEach(q => this.u.push(...q));
+    for (let q = 1; q < P.length - 1; q++) this.i.push(o, o + q, o + q + 1);
+    return this;
+  }
   /** kist langs een gevel: voorkant met logo, boven- en onderkant en zijkanten; at(langs, hoog, uit) geeft de plek */
-  bak(at, [tx, tz, nx, nz], d0, d1, v0, v1, o0, o1, k, lg) { const q = (...a) => this.quad(...a); q([at(d0, v0, o1), at(d1, v0, o1), at(d1, v1, o1), at(d0, v1, o1)], [nx, 0, nz], [[d0, v0], [d1, v0], [d1, v1], [d0, v1]], k, lg); q([at(d0, v1, o1), at(d1, v1, o1), at(d1, v1, o0), at(d0, v1, o0)], [0, 1, 0], [[d0, .1], [d1, .1], [d1, 0], [d0, 0]], k); q([at(d0, v0, o0), at(d1, v0, o0), at(d1, v0, o1), at(d0, v0, o1)], [0, -1, 0], [[d0, 0], [d1, 0], [d1, .1], [d0, .1]], k); q([at(d0, v0, o0), at(d0, v0, o1), at(d0, v1, o1), at(d0, v1, o0)], [-tx, 0, -tz], [[0, v0], [.1, v0], [.1, v1], [0, v1]], k); q([at(d1, v0, o1), at(d1, v0, o0), at(d1, v1, o0), at(d1, v1, o1)], [tx, 0, tz], [[.1, v0], [0, v0], [0, v1], [.1, v1]], k); return this; }
-  geo() { const g = new T.BufferGeometry(); for (const [n, a, k] of [['position', this.p, 3], ['normal', this.n, 3], ['uv', this.u, 2], ['aS', this.s, 4], ['aL', this.l, 4], ['aM', this.m, 4]]) g.setAttribute(n, new T.Float32BufferAttribute(a, k)); g.setIndex(this.i); return g; } }
+  bak(at, [tx, tz, nx, nz], d0, d1, v0, v1, o0, o1, k, lg) {
+    const q = (...a) => this.quad(...a);
+    q(
+      [at(d0, v0, o1), at(d1, v0, o1), at(d1, v1, o1), at(d0, v1, o1)],
+      [nx, 0, nz],
+      [
+        [d0, v0],
+        [d1, v0],
+        [d1, v1],
+        [d0, v1],
+      ],
+      k,
+      lg
+    );
+    q(
+      [at(d0, v1, o1), at(d1, v1, o1), at(d1, v1, o0), at(d0, v1, o0)],
+      [0, 1, 0],
+      [
+        [d0, 0.1],
+        [d1, 0.1],
+        [d1, 0],
+        [d0, 0],
+      ],
+      k
+    );
+    q(
+      [at(d0, v0, o0), at(d1, v0, o0), at(d1, v0, o1), at(d0, v0, o1)],
+      [0, -1, 0],
+      [
+        [d0, 0],
+        [d1, 0],
+        [d1, 0.1],
+        [d0, 0.1],
+      ],
+      k
+    );
+    q(
+      [at(d0, v0, o0), at(d0, v0, o1), at(d0, v1, o1), at(d0, v1, o0)],
+      [-tx, 0, -tz],
+      [
+        [0, v0],
+        [0.1, v0],
+        [0.1, v1],
+        [0, v1],
+      ],
+      k
+    );
+    q(
+      [at(d1, v0, o1), at(d1, v0, o0), at(d1, v1, o0), at(d1, v1, o1)],
+      [tx, 0, tz],
+      [
+        [0.1, v0],
+        [0, v0],
+        [0, v1],
+        [0.1, v1],
+      ],
+      k
+    );
+    return this;
+  }
+  geo() {
+    const g = new T.BufferGeometry();
+    for (const [n, a, k] of [
+      ['position', this.p, 3],
+      ['normal', this.n, 3],
+      ['uv', this.u, 2],
+      ['aS', this.s, 4],
+      ['aL', this.l, 4],
+      ['aM', this.m, 4],
+    ])
+      g.setAttribute(n, new T.Float32BufferAttribute(a, k));
+    g.setIndex(this.i);
+    return g;
+  }
+}
 /** geeft het materiaal van de lichtbakken en reclame */
-export const bakMat = () => bakM, 
+export const bakMat = () => bakM,
   /** geeft de materiaalwaarden van de stof met naam n */
   kleurStof = n => stof(n);

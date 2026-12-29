@@ -12,7 +12,9 @@ export const IN_APP = !!(globalThis.NG_DESKTOP || globalThis.Capacitor?.isNative
 const ingebouwd = key => IN_APP && !/^https?:/.test(key);
 
 /** stelt de versie in waaronder de enginebestanden in de cache staan */
-export const setEngineCacheVersion = v => { if (v) engineVer = String(v); };
+export const setEngineCacheVersion = v => {
+  if (v) engineVer = String(v);
+};
 
 function openDb() {
   if (dbP) return dbP;
@@ -22,14 +24,21 @@ function openDb() {
       const req = indexedDB.open(DB_NAME, DB_VER);
       req.onupgradeneeded = e => {
         const db = req.result;
-        if (e.oldVersion && e.oldVersion < 3 && db.objectStoreNames.contains('bin')) req.transaction.objectStore('bin').clear(); // oude tegels hadden nog geen stad en versie in hun naam
+        if (e.oldVersion && e.oldVersion < 3 && db.objectStoreNames.contains('bin'))
+          req.transaction.objectStore('bin').clear(); // oude tegels hadden nog geen stad en versie in hun naam
         if (!db.objectStoreNames.contains('bin')) db.createObjectStore('bin', { keyPath: 'k' });
         if (!db.objectStoreNames.contains('ghosts')) db.createObjectStore('ghosts', { keyPath: 'id' });
         if (!db.objectStoreNames.contains('citypacks')) db.createObjectStore('citypacks', { keyPath: 'k' });
         if (!db.objectStoreNames.contains('citymeta')) db.createObjectStore('citymeta', { keyPath: 'id' });
         if (!db.objectStoreNames.contains('modepacks')) db.createObjectStore('modepacks', { keyPath: 'id' });
       };
-      req.onsuccess = () => { req.result.onversionchange = () => { req.result.close(); dbP = null; }; res(req.result); };
+      req.onsuccess = () => {
+        req.result.onversionchange = () => {
+          req.result.close();
+          dbP = null;
+        };
+        res(req.result);
+      };
       req.onerror = () => res(null);
       req.onblocked = () => res(null);
     } catch {
@@ -55,25 +64,56 @@ function cacheKey(key) {
 const overslaan = key => globalThis.STAD?._viaUrl && !key.startsWith('data/');
 
 /** een adres van elders mag alleen via een link als het dat van de pagina zelf is, of je eigen computer (ontwikkelen) */
-export const eigenAdres = u => { try { const a = new URL(u, location.href); return a.origin === location.origin || ['localhost', '127.0.0.1'].includes(a.hostname); } catch { return false; } };
+export const eigenAdres = u => {
+  try {
+    const a = new URL(u, location.href);
+    return a.origin === location.origin || ['localhost', '127.0.0.1'].includes(a.hostname);
+  } catch {
+    return false;
+  }
+};
 
 /** een schoolfilter of inlogpagina van wifi geeft 'gelukt' met een webpagina in plaats van het bestand */
-export const geenPagina = b => { let i = b[0] === 239 ? 3 : 0; while (i < 64 && (b[i] === 32 || b[i] === 9 || b[i] === 10 || b[i] === 13)) i++; return !(b[i] === 60 && /[!?a-z]/i.test(String.fromCharCode(b[i + 1]))); };
+export const geenPagina = b => {
+  let i = b[0] === 239 ? 3 : 0;
+  while (i < 64 && (b[i] === 32 || b[i] === 9 || b[i] === 10 || b[i] === 13)) i++;
+  return !(b[i] === 60 && /[!?a-z]/i.test(String.fromCharCode(b[i + 1])));
+};
 
 /** ophalen van het net. Blijft het `stil` ms stil (geen antwoord of geen volgende brok), dan opgeven: een kaal fetch kan eeuwig blijven hangen */
 export async function haalNet(url, opties = {}, tel, stil = 20000) {
-  const af = new AbortController(); let klok;
-  const wek = () => { clearTimeout(klok); klok = setTimeout(() => af.abort(new Error(url + ' duurt te lang')), stil); };
+  const af = new AbortController();
+  let klok;
+  const wek = () => {
+    clearTimeout(klok);
+    klok = setTimeout(() => af.abort(new Error(url + ' duurt te lang')), stil);
+  };
   try {
     wek();
     const r = await fetch(url, { ...opties, signal: af.signal });
     if (!r.ok) throw new Error(url + ' ' + r.status);
     if (/text\/html/i.test(r.headers.get('content-type') || '')) throw new Error(url + ' is een webpagina');
-    const rd = r.body.getReader(), delen = []; let n = 0;
-    for (;;) { wek(); const { done, value } = await rd.read(); if (done) break; delen.push(value); n += value.length; tel?.(value.length); }
-    const uit = new Uint8Array(n); let q = 0; for (const d of delen) { uit.set(d, q); q += d.length; }
+    const rd = r.body.getReader(),
+      delen = [];
+    let n = 0;
+    for (;;) {
+      wek();
+      const { done, value } = await rd.read();
+      if (done) break;
+      delen.push(value);
+      n += value.length;
+      tel?.(value.length);
+    }
+    const uit = new Uint8Array(n);
+    let q = 0;
+    for (const d of delen) {
+      uit.set(d, q);
+      q += d.length;
+    }
     return uit;
-  } finally { clearTimeout(klok); }
+  } finally {
+    clearTimeout(klok);
+  }
 }
 
 /** haalt een bestand uit de offline cache, of null als het er niet is */
@@ -146,7 +186,10 @@ async function clearByPrefix(storeName, prefix, behalve = null) {
       cur.onsuccess = () => {
         const c = cur.result;
         if (!c) return;
-        if (String(c.key).startsWith(prefix) && !(behalve && String(c.key).startsWith(behalve))) { st.delete(c.key); n++; }
+        if (String(c.key).startsWith(prefix) && !(behalve && String(c.key).startsWith(behalve))) {
+          st.delete(c.key);
+          n++;
+        }
         c.continue();
       };
       tx.oncomplete = () => res(n);
@@ -161,7 +204,16 @@ async function clearByPrefix(storeName, prefix, behalve = null) {
 export const cacheClearCity = id => clearByPrefix('bin', `city:${id}@`);
 
 /** Bestanden van een vorige versie opruimen, anders groeit de opslag bij elke update. */
-export const cacheOpruimen = async () => { const ns = activeCityNs(); if (IN_APP && !globalThis.STAD?._viaUrl) { await clearByPrefix('bin', 'engine@'); if (ns !== 'engine') await clearByPrefix('bin', ns + ':'); } /* wat een oudere app bewaarde is nu overbodig */ if (ns !== 'engine' && !globalThis.STAD?._viaUrl) await clearByPrefix('bin', ns.split('@')[0] + '@', ns + ':'); await clearByPrefix('bin', 'engine@', `engine@${engineVer}:`); };
+export const cacheOpruimen = async () => {
+  const ns = activeCityNs();
+  if (IN_APP && !globalThis.STAD?._viaUrl) {
+    await clearByPrefix('bin', 'engine@');
+    if (ns !== 'engine') await clearByPrefix('bin', ns + ':');
+  }
+  /* wat een oudere app bewaarde is nu overbodig */ if (ns !== 'engine' && !globalThis.STAD?._viaUrl)
+    await clearByPrefix('bin', ns.split('@')[0] + '@', ns + ':');
+  await clearByPrefix('bin', 'engine@', `engine@${engineVer}:`);
+};
 
 /** Verwijder alleen gecachete engine-bestanden (stadstegels blijven intact). */
 export const cacheClearEngine = () => clearByPrefix('bin', 'engine');
@@ -178,7 +230,13 @@ export async function cityPackPut(id, path, data) {
   return new Promise(res => {
     try {
       const tx = db.transaction('citypacks', 'readwrite');
-      tx.objectStore('citypacks').put({ k: packKey(id, path), id, path: path.replace(/^\/+/, ''), v: buf, t: Date.now() });
+      tx.objectStore('citypacks').put({
+        k: packKey(id, path),
+        id,
+        path: path.replace(/^\/+/, ''),
+        v: buf,
+        t: Date.now(),
+      });
       tx.oncomplete = () => res(true);
       tx.onerror = tx.onabort = () => res(false); // volle opslag geeft alleen abort
     } catch {
@@ -193,7 +251,8 @@ export async function cityPackWissel(van, id) {
   if (!db) return false;
   return new Promise(res => {
     try {
-      const tx = db.transaction('citypacks', 'readwrite'), st = tx.objectStore('citypacks');
+      const tx = db.transaction('citypacks', 'readwrite'),
+        st = tx.objectStore('citypacks');
       tx.oncomplete = () => res(true);
       tx.onerror = tx.onabort = () => res(false);
       st.delete(IDBKeyRange.bound(`${id}:`, `${id}:\uffff`));
@@ -279,7 +338,10 @@ export async function cityPackDelete(id) {
 
 // ---- Race ghosts
 /** circuits heten in elke stad ongeveer hetzelfde ('centrum'): alleen Nieuwegein houdt de kale naam, daar staan al schimmen onder */
-const ghostSleutel = id => { const s = globalThis.STAD?.id; return !s || s === 'nieuwegein' ? id : `${s}:${id}`; };
+const ghostSleutel = id => {
+  const s = globalThis.STAD?.id;
+  return !s || s === 'nieuwegein' ? id : `${s}:${id}`;
+};
 /** haalt de opgeslagen spookrit met deze id op, of null */
 export async function ghostGet(id) {
   const db = await openDb();
@@ -303,7 +365,12 @@ export function ghostPut(id, data) {
     return new Promise(res => {
       try {
         const tx = db.transaction('ghosts', 'readwrite');
-        tx.objectStore('ghosts').put({ id: ghostSleutel(id), time: data.time, samples: data.samples, t: data.t || Date.now() });
+        tx.objectStore('ghosts').put({
+          id: ghostSleutel(id),
+          time: data.time,
+          samples: data.samples,
+          t: data.t || Date.now(),
+        });
         tx.oncomplete = () => res(true);
         tx.onerror = () => res(false);
       } catch {
@@ -312,8 +379,6 @@ export function ghostPut(id, data) {
     });
   });
 }
-
-
 
 // ---- Los geïnstalleerde spelmodus-pakketten (Browser & Android)
 /** bewaart de gegevens van een geïnstalleerd spelmoduspakket */
@@ -331,8 +396,6 @@ export async function modePackPut(meta) {
     }
   });
 }
-
-
 
 /** geeft de lijst met geïnstalleerde spelmoduspakketten */
 export async function modePackList() {

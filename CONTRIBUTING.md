@@ -14,7 +14,7 @@ Ideeën zijn ook welkom zonder code: een spel dat je mist, een plek die niet klo
 
 1. Maak een fork en een eigen tak.
 2. Houd je aan de lagen: een stad of spel mag de engine gebruiken, de engine nooit een stad of spel. Een spel staat in zijn eigen map onder `game/spellen/`.
-3. Schrijf zoals de rest: Nederlandse namen en commentaar, compacte code, geen bouwstap.
+3. Schrijf zoals de rest: Nederlandse namen en commentaar, kleine bestanden met één onderwerp, geen bouwstap. De opmaak doet een programma: `npx prettier --write "game/**/*.js" "tools/**/*.mjs"` (instellingen in `.prettierrc.json`).
 4. Draai de controles:
 
    ```

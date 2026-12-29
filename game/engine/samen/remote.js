@@ -6,13 +6,18 @@ import { CODE_MODES, MAX_PLAYERS_PER_ROOM, schoonNaam } from './network.js';
 import { WAGENS } from '../leven/wagens.js';
 import { figuren } from '../leven/mensen.js';
 
-const M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), P = new T.Vector3(), S1 = new T.Vector3(1, 1, 1);
+const M = new T.Matrix4(),
+  Q = new T.Quaternion(),
+  E = new T.Euler(),
+  P = new T.Vector3(),
+  S1 = new T.Vector3(1, 1, 1);
 
 // alles van een ander is onbetrouwbaar: soorten alleen uit de eigen lijsten, getallen eindig en binnen de stad
 const KITS = ['', 'balk', 'taxi', 'dakkoffer', 'surfplank', 'kerstboom'];
 const FIGUUR = /^[mf][a-z0-9]{2,7}$/;
 // het kaartvenster met een ruime rand om buiten de stad te rijden en te vliegen
-const V = STAD.venster, RAND = 4000;
+const V = STAD.venster,
+  RAND = 4000;
 const VAK = V ? [V.x - RAND, V.x + V.w + RAND, V.z - RAND, V.z + V.h + RAND] : [-20000, 20000, -20000, 20000];
 
 const tekst = (v, terugval) => (typeof v === 'string' ? v : terugval);
@@ -23,7 +28,11 @@ function kleur(c, terugval) {
 /** controleert de ontvangen gegevens van een andere speler en vult veilige standaardwaarden in */
 export function schoonMeta(meta) {
   const m = meta && typeof meta === 'object' ? meta : {};
-  const carType = tekst(m.carType, ''), fig = tekst(m.fig, ''), color = tekst(m.color, ''), mode = tekst(m.mode, ''), kit = tekst(m.kit, '');
+  const carType = tekst(m.carType, ''),
+    fig = tekst(m.fig, ''),
+    color = tekst(m.color, ''),
+    mode = tekst(m.mode, ''),
+    kit = tekst(m.kit, '');
   return {
     name: schoonNaam(m.name),
     color: /^#[0-9a-f]{6}$/i.test(color) ? color : '#ef4444',
@@ -32,9 +41,9 @@ export function schoonMeta(meta) {
     bel: Number.isInteger(m.bel) && m.bel >= -1 && m.bel < 32 ? m.bel : -1,
     kit: KITS.includes(kit) ? kit : '',
     fig: FIGUUR.test(fig) ? fig : 'ma06',
-    c1: kleur(m.c1, [.12, .22, .48]),
-    c2: kleur(m.c2, [.04, .05, .08]),
-    c3: kleur(m.c3, [.08, .05, .02]),
+    c1: kleur(m.c1, [0.12, 0.22, 0.48]),
+    c2: kleur(m.c2, [0.04, 0.05, 0.08]),
+    c3: kleur(m.c3, [0.08, 0.05, 0.02]),
   };
 }
 
@@ -44,7 +53,15 @@ export function schoonPose(pose) {
   const [x, y, z, h, speed = 0, steer = 0, code = 0] = pose;
   if (![x, y, z, h, speed, steer].every(Number.isFinite)) return null;
   if (x < VAK[0] || x > VAK[1] || z < VAK[2] || z > VAK[3] || y < -200 || y > 3000 || Math.abs(h) > 1e6) return null;
-  return [x, y, z, h, clamp(speed, -200, 200), clamp(steer, -0.7, 0.7), Number.isInteger(code) ? CODE_MODES[code] : undefined];
+  return [
+    x,
+    y,
+    z,
+    h,
+    clamp(speed, -200, 200),
+    clamp(steer, -0.7, 0.7),
+    Number.isInteger(code) ? CODE_MODES[code] : undefined,
+  ];
 }
 
 function hexToLinear(hex) {
@@ -137,10 +154,18 @@ export class RemotePlayersManager {
       meta: cleanMeta,
       colLin: hexToLinear(cleanMeta.color),
       nameSprite,
-      x: 0, y: 0, z: 0, h: 0,
-      tx: 0, ty: 0, tz: 0, th: 0,
-      speed: 0, tSpeed: 0,
-      steer: 0, tSteer: 0,
+      x: 0,
+      y: 0,
+      z: 0,
+      h: 0,
+      tx: 0,
+      ty: 0,
+      tz: 0,
+      th: 0,
+      speed: 0,
+      tSpeed: 0,
+      steer: 0,
+      tSteer: 0,
       mode: cleanMeta.mode || 'walk',
       dist: 0,
       ph: 0,
@@ -172,7 +197,10 @@ export class RemotePlayersManager {
     const [x, y, z, h, speed, steer, mode] = goed;
 
     p.brake = speed < p.tSpeed - 1.2 || Math.abs(speed) < 0.15;
-    p.tx = x; p.ty = y; p.tz = z; p.th = h;
+    p.tx = x;
+    p.ty = y;
+    p.tz = z;
+    p.th = h;
     p.tSpeed = speed;
     p.tSteer = steer;
     if (mode) p.mode = mode;
@@ -180,7 +208,10 @@ export class RemotePlayersManager {
 
     // Eerste update: direct plaatsen i.p.v. vanaf (0, 0, 0) aanvliegen
     if (!p.initialized) {
-      p.x = x; p.y = y; p.z = z; p.h = h;
+      p.x = x;
+      p.y = y;
+      p.z = z;
+      p.h = h;
       p.speed = p.tSpeed;
       p.steer = p.tSteer;
       p.initialized = true;
@@ -192,7 +223,9 @@ export class RemotePlayersManager {
    */
   update(dt, localPlayerPos) {
     const smooth = 1 - Math.exp(-12 * dt);
-    const lx = localPlayerPos?.x ?? 0, ly = localPlayerPos?.y ?? 0, lz = localPlayerPos?.z ?? 0;
+    const lx = localPlayerPos?.x ?? 0,
+      ly = localPlayerPos?.y ?? 0,
+      lz = localPlayerPos?.z ?? 0;
 
     for (const p of this.players.values()) {
       if (!p.initialized || p.stuk) {
@@ -201,7 +234,10 @@ export class RemotePlayersManager {
       }
       // Grote sprong (teleporteren): direct meespringen
       if (Math.hypot(p.tx - p.x, p.tz - p.z) > 45) {
-        p.x = p.tx; p.y = p.ty; p.z = p.tz; p.h = p.th;
+        p.x = p.tx;
+        p.y = p.ty;
+        p.z = p.tz;
+        p.h = p.th;
       } else {
         p.x += (p.tx - p.x) * smooth;
         p.y += (p.ty - p.y) * smooth;
@@ -214,7 +250,9 @@ export class RemotePlayersManager {
       p.ph += Math.abs(p.speed) * dt * (Math.abs(p.speed) > 2.6 ? 2.5 : 4.0);
 
       // Naamlabel boven het voertuig/hoofd; verbergen verder dan 150 m en zacht schalen dichtbij
-      const dx = p.x - lx, dy = p.y - ly, dz = p.z - lz;
+      const dx = p.x - lx,
+        dy = p.y - ly,
+        dz = p.z - lz;
       const distSq = dx * dx + dy * dy + dz * dz;
       const dist = Math.sqrt(distSq);
       const yOff = p.mode === 'car' ? 2.65 : p.mode === 'bike' ? 2.35 : 2.25;
@@ -233,8 +271,11 @@ export class RemotePlayersManager {
       if (!p.initialized || p.stuk) continue;
       if (Math.hypot(p.x - cx, p.z - cz) > 260) continue;
       // wat er ook in de gegevens van een ander zit: het tekenen gaat door, alleen die speler valt weg
-      try { this._teken(d, p); } catch (err) {
-        p.stuk = true; p.nameSprite.visible = false;
+      try {
+        this._teken(d, p);
+      } catch (err) {
+        p.stuk = true;
+        p.nameSprite.visible = false;
         console.warn('[MP] speler niet getekend:', err?.message || err);
       }
     }
@@ -242,10 +283,12 @@ export class RemotePlayersManager {
 
   _teken(d, p) {
     const { zetWagen, zetMens, contact, drawCarKit, human, biker, WAGENS, TYPES } = d;
-    const fig = figuren().includes(p.meta.fig) ? p.meta.fig : 'ma06', { c1, c2, c3 } = p.meta;
+    const fig = figuren().includes(p.meta.fig) ? p.meta.fig : 'ma06',
+      { c1, c2, c3 } = p.meta;
 
     if (p.mode === 'car') {
-      const type = Object.hasOwn(WAGENS, p.meta.carType) && Object.hasOwn(TYPES, p.meta.carType) ? p.meta.carType : 'leon';
+      const type =
+        Object.hasOwn(WAGENS, p.meta.carType) && Object.hasOwn(TYPES, p.meta.carType) ? p.meta.carType : 'leon';
       const t = TYPES[type];
       E.set(0, p.h, 0, 'YZX');
       Q.setFromEuler(E);
@@ -257,15 +300,36 @@ export class RemotePlayersManager {
       if (lod === 0 && t.oog) {
         P.set(t.oog[0], t.oog[1], t.oog[2]).applyQuaternion(Q);
         const drv = Object.assign(pop(p, 'drv', `${fig}|${isPol}`), { fig, c1, c2, c3 });
-        if (isPol) { drv.rol = 'boa'; drv.politie = true; drv.t1 = [.008, .022, .068, .96]; drv.t2 = [.007, .016, .045, .96]; }
+        if (isPol) {
+          drv.rol = 'boa';
+          drv.politie = true;
+          drv.t1 = [0.008, 0.022, 0.068, 0.96];
+          drv.t2 = [0.007, 0.016, 0.045, 0.96];
+        }
         zetMens(drv, p.x + P.x, p.y + P.y, p.z + P.z, p.h, 3, 0, 1, { auto: { oog: true }, stuur: p.steer });
       }
       contact(p.x, p.y, p.z, p.h, 0, t.L / 2 - 0.06, t.w + 0.02, 0.78);
-      if (p.meta.kit) drawCarKit({ x: p.x, y: p.y, z: p.z, h: p.h, type, kit: p.meta.kit, bel: p.meta.bel, nood: isPol ? 1 : 0, state: 'ai' }, t);
+      if (p.meta.kit)
+        drawCarKit(
+          { x: p.x, y: p.y, z: p.z, h: p.h, type, kit: p.meta.kit, bel: p.meta.bel, nood: isPol ? 1 : 0, state: 'ai' },
+          t
+        );
     } else if (p.mode === 'bike') {
       const bp = Object.assign(pop(p, 'bp', fig), {
-        x: p.x, y: p.y, z: p.z, h: p.h, dist: p.dist, v: Math.abs(p.speed), lean: clamp(-p.steer * 0.4, -0.25, 0.25),
-        bc: p.colLin, soort: 'oma', nr: p.nr, fig, c1, c2, c3,
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        h: p.h,
+        dist: p.dist,
+        v: Math.abs(p.speed),
+        lean: clamp(-p.steer * 0.4, -0.25, 0.25),
+        bc: p.colLin,
+        soort: 'oma',
+        nr: p.nr,
+        fig,
+        c1,
+        c2,
+        c3,
       });
       biker(bp, bp.dist, bp.h, bp.lean);
     } else if (p.mode === 'walk') {

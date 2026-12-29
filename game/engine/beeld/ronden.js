@@ -5,21 +5,41 @@ import { G } from '../kern/staat.js';
 /** hoekpunten per ronde */ const VOL = 9e5;
 /** knipt bij WebGPU te grote tekenrondes van renderer r in stukken tegen flikkeren */
 export function knipRonden(r) {
-  const b = r.backend; if (!b.isWebGPUBackend) return; const { beginRender, draw } = b;
-  b.beginRender = function (c) { this.get(c).vol = 0; return beginRender.call(this, c); };
+  const b = r.backend;
+  if (!b.isWebGPUBackend) return;
+  const { beginRender, draw } = b;
+  b.beginRender = function (c) {
+    this.get(c).vol = 0;
+    return beginRender.call(this, c);
+  };
   b.draw = function (o, info) {
-    const c = o.context, d = this.get(c), p = d.currentPass;
+    const c = o.context,
+      d = this.get(c),
+      p = d.currentPass;
     if (p?.end && !d.renderBundles?.length && !c.occlusionQueryCount && !o.camera.isArrayCamera) {
-      const q = o.getDrawParameters(), n = q ? q.vertexCount * Math.max(1, q.instanceCount) : 0;
-      if (d.vol && d.vol + n > VOL) { verder(this, c, d); G.ronden = (G.ronden || 0) + 1; } d.vol = (d.vol || 0) + n;
+      const q = o.getDrawParameters(),
+        n = q ? q.vertexCount * Math.max(1, q.instanceCount) : 0;
+      if (d.vol && d.vol + n > VOL) {
+        verder(this, c, d);
+        G.ronden = (G.ronden || 0) + 1;
+      }
+      d.vol = (d.vol || 0) + n;
     }
     return draw.call(this, o, info);
   };
 }
 /** de ronde afsluiten en op hetzelfde beeld doorgaan */
 function verder(b, c, d) {
-  d.vol = 0; d.currentPass.end(); const s = d.descriptor, z = s.depthStencilAttachment;
-  for (const k of s.colorAttachments) k.loadOp = 'load'; if (c.depth && z) z.depthLoadOp = 'load'; if (c.stencil && z) z.stencilLoadOp = 'load';
-  b._continueTimestampQuery(s); d.currentPass = d.encoder.beginRenderPass(s); b._resetRenderContextData(d);
-  if (c.viewport) b.updateViewport(c); if (c.scissor) b.updateScissor(c);
+  d.vol = 0;
+  d.currentPass.end();
+  const s = d.descriptor,
+    z = s.depthStencilAttachment;
+  for (const k of s.colorAttachments) k.loadOp = 'load';
+  if (c.depth && z) z.depthLoadOp = 'load';
+  if (c.stencil && z) z.stencilLoadOp = 'load';
+  b._continueTimestampQuery(s);
+  d.currentPass = d.encoder.beginRenderPass(s);
+  b._resetRenderContextData(d);
+  if (c.viewport) b.updateViewport(c);
+  if (c.scissor) b.updateScissor(c);
 }

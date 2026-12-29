@@ -1,7 +1,8 @@
 // Alle prestaties: [id, naam, wat je doet, teller, doel, rang (1 makkelijk, 2 lastig, 3 zeldzaam), extra]. De teller komt uit volg.js; is hij bij het
 // doel, dan is de prestatie van jou. extra: spel (alleen te halen in een stad met dat spel), geheim (pas zichtbaar als je hem hebt), stad.
 const P = (id, naam, tekst, teller, doel, rang = 1, extra = {}) => ({ id, naam, tekst, teller, doel, rang, ...extra });
-const NG = { stad: 'nieuwegein' }, G = { geheim: true };
+const NG = { stad: 'nieuwegein' },
+  G = { geheim: true };
 
 export const PRESTATIES = [
   // rondlopen
@@ -55,7 +56,9 @@ export const PRESTATIES = [
   P('samen', 'Samen op de bank', 'Speel samen op één scherm.', 'split_klaar', 1, 2, { spel: 'split' }),
   P('les-eerste', 'Eerste les', 'Rijd een rijles uit.', 'les_klaar', 1, 1, { spel: 'rijles' }),
   P('les-foutloos', 'Niets aan te merken', 'Rijd een les zonder fouten.', 'les_foutloos', 1, 2, { spel: 'rijles' }),
-  P('les-park', 'Er past nog een fiets naast', 'Parkeer een hele les zonder fouten.', 'park_foutloos', 1, 2, { spel: 'rijles' }),
+  P('les-park', 'Er past nog een fiets naast', 'Parkeer een hele les zonder fouten.', 'park_foutloos', 1, 2, {
+    spel: 'rijles',
+  }),
   P('les-alle', 'Alle lessen gehad', 'Rijd elke les een keer uit.', 'lessen_alle', 1, 2, { spel: 'rijles' }),
   P('rijbewijs', 'Met een pasfoto', 'Haal je rijbewijs.', 'rijbewijs', 1, 2, { spel: 'rijles' }),
   P('examen-top', 'De examinator zwijgt', 'Haal 100 punten op het examen.', 'examen_top', 1, 3, { spel: 'rijles' }),
@@ -72,9 +75,13 @@ export const PRESTATIES = [
   P('pol-eerste', 'Agent in opleiding', 'Los een zaak op bij de politie.', 'pol_zaak', 1, 1, { spel: 'politie' }),
   P('pol-dienst', 'Dienst erop', 'Draai een politiedienst uit.', 'pol_dienst', 1, 2, { spel: 'politie' }),
   P('brand-eerste', 'Spuiten maar', 'Blus een brand op tijd.', 'brand_melding', 1, 1, { spel: 'brandweer' }),
-  P('brand-perfect', 'Droog is anders', 'Haal alle meldingen van een brandweerdienst op tijd.', 'brand_perfect', 1, 3, { spel: 'brandweer' }),
+  P('brand-perfect', 'Droog is anders', 'Haal alle meldingen van een brandweerdienst op tijd.', 'brand_perfect', 1, 3, {
+    spel: 'brandweer',
+  }),
   P('brand-veel', 'Ervaren blusser', 'Blus 20 branden.', 'brand_melding', 20, 2, { spel: 'brandweer' }),
-  P('ambu-eerste', 'Ziekenvervoer', 'Breng een patiënt naar het ziekenhuis.', 'ambu_patient', 1, 1, { spel: 'ambulance' }),
+  P('ambu-eerste', 'Ziekenvervoer', 'Breng een patiënt naar het ziekenhuis.', 'ambu_patient', 1, 1, {
+    spel: 'ambulance',
+  }),
   P('ambu-top', 'Topdienst', 'Rijd een topdienst op de ambulance.', 'ambu_top', 1, 3, { spel: 'ambulance' }),
   P('ring', 'Door de hoepel', 'Vlieg door je eerste ring.', 'ring', 1, 1, { spel: 'vliegen' }),
   P('ringronde', 'Alle ringen', 'Vlieg de hele ringenronde.', 'ring_ronde', 1, 2, { spel: 'vliegen' }),
@@ -82,13 +89,21 @@ export const PRESTATIES = [
   P('foto', 'Kiekje', 'Maak een foto met de drone.', 'foto_gemaakt', 1, 1, { spel: 'drone' }),
   P('fotograaf', 'Stadsfotograaf', 'Maak 8 foto’s met de drone.', 'foto_gemaakt', 8, 2, { spel: 'drone' }),
   P('bez-eerste', 'Eerste ronde', 'Rond een bezorgdienst af.', 'bez_klaar', 1, 1, { spel: 'bezorgen' }),
-  P('bez-krant', 'Alles in de bus', 'Bezorg een krantenwijk zonder één misworp.', 'bez_krant_foutloos', 1, 2, { spel: 'bezorgen' }),
+  P('bez-krant', 'Alles in de bus', 'Bezorg een krantenwijk zonder één misworp.', 'bez_krant_foutloos', 1, 2, {
+    spel: 'bezorgen',
+  }),
   P('bez-reeks', 'Op dreef', 'Lever tien keer achter elkaar goed af.', 'bez_reeks', 10, 2, { spel: 'bezorgen' }),
   P('bez-route', 'Kortste weg', 'Rijd de kortste pakketronde die er is.', 'bez_route_best', 1, 2, { spel: 'bezorgen' }),
-  P('bez-warm', 'Nog dampend', 'Haal drie sterren met maaltijden zonder één koude.', 'bez_warm_avond', 1, 2, { spel: 'bezorgen' }),
-  P('bez-alle', 'Drie petten', 'Haal een ster in alle drie de bezorgdiensten.', 'bez_diensten', 3, 3, { spel: 'bezorgen' }),
+  P('bez-warm', 'Nog dampend', 'Haal drie sterren met maaltijden zonder één koude.', 'bez_warm_avond', 1, 2, {
+    spel: 'bezorgen',
+  }),
+  P('bez-alle', 'Drie petten', 'Haal een ster in alle drie de bezorgdiensten.', 'bez_diensten', 3, 3, {
+    spel: 'bezorgen',
+  }),
   P('sprong', 'Naar beneden', 'Maak een sprong in het vleugelpak.', 'sprong', 1, 1, { spel: 'vleugelpak' }),
-  P('sprong-midden', 'Midden in de roos', 'Land precies in het midden van het doel.', 'sprong_midden', 1, 3, { spel: 'vleugelpak' }),
+  P('sprong-midden', 'Midden in de roos', 'Land precies in het midden van het doel.', 'sprong_midden', 1, 3, {
+    spel: 'vleugelpak',
+  }),
   P('sloop', 'Oeps', 'Speel een rondje slopen.', 'sloop_ronde', 1, 1, { spel: 'sloop' }),
   P('sloop-hoog', 'De verzekering belt', 'Haal 5.000 punten met slopen.', 'sloop_punten', 5000, 3, { spel: 'sloop' }),
   P('omver', 'Paaltje geraakt', 'Rijd 50 dingen omver.', 'omver', 50, 2),

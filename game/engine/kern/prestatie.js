@@ -50,11 +50,11 @@ export class PrestatieMeter {
   }
 
   get p95Ms() {
-    return this._percentiel(.95);
+    return this._percentiel(0.95);
   }
 
   get p99Ms() {
-    return this._percentiel(.99);
+    return this._percentiel(0.99);
   }
 
   samenvatting() {
