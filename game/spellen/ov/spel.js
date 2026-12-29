@@ -10,6 +10,7 @@ const verlaatCabine = () => { const t = pl.tram; if (!t?.drv) return; if (t.v > 
 
 export default {
   eigenScherm: true, // heeft zelf een keuzescherm
+  reizen: 'In een dienst volg je de lijn.', // op de kaart niet meteen ergens heen
   id: 'ov', heeft: 'ov', eigenBord: true, css: true, naam: 'Tram en bus', desc: `Rijd ${STAD_ID === 'nieuwegein' ? 'tramlijn 20 of 21 of een van de vijf buslijnen' : 'een tram of bus'}, met echte haltes en rijtijden. Kom op tijd en rem zacht, want je reizigers staan.`,
   bouw: buildOvSim,
   start() { zetLive(false); const a = aankomst(); if (a) { aangekomen(); Object.assign(ovState, { aankomst: a, gekozen: a.soort + a.lijn, uur: a.uur, weer: a.weer, halte: null }); } G.hour = ovState.uur ?? 9.5; setWeather(ovState.weer || 'wolken', true); setSeason('zomer', true); /* binnen dezelfde sessie blijven lijn, richting en starthalte staan */ /* nooit zomaar een rit: eerst kiezen. Alleen wie uit een andere stad komt rijdt meteen door */ if (a) startOvSim(ovState.gekozen); else toonKies(); },
