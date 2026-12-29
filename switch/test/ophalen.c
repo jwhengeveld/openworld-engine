@@ -5,6 +5,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include "../source/aanbod.h"
 #include "../source/json.h"
 #include "../source/net.h"
 #include "../source/sha256.h"
@@ -19,6 +20,11 @@ static bool er(const char* id, const char* naam) { char p[500]; struct stat st; 
 static void zet(const char* id, const char* naam, const char* inhoud) { char p[500]; snprintf(p, sizeof(p), "%s/cities/%s/%s", s_sd, id, naam); FILE* f = fopen(p, "wb"); if (f) { fputs(inhoud, f); fclose(f); } }
 static const Stad* stad(const char* id) { const int i = steden_index(id); return i < 0 ? NULL : &g_steden[i]; }
 static NetStand haal(const char* id) { const Stad* s = stad(id); if (!s || !net_haal_stad(&s->daar)) return NET_VRIJ; return af(); }
+static bool basis(const char* pakket, const char* verwacht) {
+    char u[200];
+    const bool ok = aanbod_basis(pakket, u, sizeof(u));
+    return verwacht ? ok && !strcmp(u, verwacht) : !ok && !u[0];
+}
 static void bron(const char* pad, const char* tekst) { FILE* f = fopen(pad, "wb"); fputs(tekst, f); fclose(f); }
 
 int main(int argc, char** argv) {
@@ -117,6 +123,36 @@ int main(int argc, char** argv) {
     klopt(steden_verwijder("ijsselstein") && !er("ijsselstein", ""), "verwijderen, ook de map");
     klopt(!steden_verwijder("../rom"), "verwijderen buiten de map kan niet");
     klopt(!steden_klaar_voor(&(StadInfo){.id = "../x"}, half, sizeof(half)), "schrijven buiten de map kan niet");
+
+    // ---- het aanbod ----
+    klopt(basis("jan/stad", "https://raw.githubusercontent.com/jan/stad/HEAD/switch/") && basis("jan/stad@v1.2.0", "https://raw.githubusercontent.com/jan/stad/v1.2.0/switch/") &&
+          basis("https://jan.github.io/stad", "https://jan.github.io/stad/switch/") && basis("https://raw.githubusercontent.com/j/s/main/pack.json", "https://raw.githubusercontent.com/j/s/main/switch/"),
+          "aanbod: adres van een pakket");
+    klopt(basis("http://jan.github.io/s/", NULL) && basis("https://voorbeeld.nl/s/", NULL) && basis("https://github.io.voorbeeld.nl/", NULL) && basis("https://jan.github.io@voorbeeld.nl/", NULL) &&
+          basis("https://jan.github.io:8443/", NULL) && basis("https://jan.github.io/../x", NULL) && basis("https://jan.github.io/?a", NULL) && basis("jan/..", NULL) && basis("../x", NULL) &&
+          basis("jan/stad@a/b", NULL) && basis("jan", NULL) && basis("file:///etc/", NULL), "aanbod: andere hosts en rare paden niet");
+    static StadInfo l[MAX_STEDEN];
+    klopt(aanbod_lees("<html>", l, MAX_STEDEN) == -1 && aanbod_lees("{\"formaat\":2,\"pakketten\":[]}", l, MAX_STEDEN) == -1 && aanbod_lees("{\"formaat\":1}", l, MAX_STEDEN) == -1, "aanbod: kapot en te nieuw");
+    bron(p, argv[2]); net_begin(p);
+    steden_begin(s_sd, rom);
+    const StadInfo* lijst = NULL;
+    klopt(net_haal_lijst() && af() == NET_KLAAR, "aanbod ophalen met de lijstjes");
+    const int na = net_aanbod(&lijst);
+    klopt(na == 7, "aanbod: alleen steden, zonder de regels die niet deugen");
+    steden_aanbod(lijst, na); steden_zoek();
+    klopt(stad("dorp") && steden_stand(stad("dorp")) == STAND_OP_TE_HALEN && stad("dorp")->daar.grootte == stad("half")->daar.grootte && !strcmp(stad("dorp")->naam, "Dorp"), "aanbod: een stad met switch/ is op te halen");
+    static const char* const NIET[] = {"vreemd", "zonder", "elders"};
+    for (int i = 0; i < 3; i++) klopt(stad(NIET[i]) && steden_stand(stad(NIET[i])) == STAND_NIET_TE_HALEN && stad(NIET[i])->daar.sw == SW_NEE, NIET[i]);
+    klopt(stad("omweg") && !stad("omweg")->in_lijst && stad("omweg")->daar.sw == SW_ONBEKEND, "aanbod: een doorverwijzing wordt niet gevolgd");
+    klopt(haal("knoei") == NET_MIS && strstr(net_fout(), "controlegetal") && !er("knoei", "world.bin") && !er("knoei", "world.bin.deel"), "aanbod: verkeerd controlegetal, pad van buiten telt niet");
+    klopt(haal("half") == NET_MIS && !er("half", "world.bin") && !er("half", "world.bin.deel"), "aanbod: afgebroken download laat niets achter");
+    klopt(haal("dorp") == NET_KLAAR && er("dorp", "world.bin") && er("dorp", "stad.json"), "aanbod: kiezen haalt de stad op");
+    steden_begin(s_sd, rom);
+    klopt(stad("dorp") && stad("dorp")->plek == PLEK_SD && !strcmp(stad("dorp")->naam, "Dorp") && stad("dorp")->hier.uit_pakket, "zonder net blijft de stad staan, met haar naam");
+    StadInfo nieuw = lijst[0];
+    snprintf(nieuw.versie, sizeof(nieuw.versie), "1.0.1");
+    steden_aanbod(&nieuw, 1); steden_zoek();
+    klopt(steden_stand(stad("dorp")) == STAND_NIEUWERE, "aanbod: een nieuwere versie wordt gezien");
     snprintf(a, sizeof(a), "%s/cities", s_sd); chmod(a, 0555);
     steden_lijst(net_lijst()); steden_zoek();
     klopt(haal("ijsselstein") == NET_MIS && strstr(net_fout(), "beschrijven"), "kaart op slot: nette melding");

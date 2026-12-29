@@ -103,7 +103,11 @@ int main(int argc, char* argv[]) {
     invoer_begin();
     geluid_begin();
     const AppletType soort = appletGetAppletType();
+    // vanaf 2.1 zitten er geen steden meer in het programma; die van het geïnstalleerde bestand blijven zo speelbaar
+    const long long oud = ZELF && kind ? nro_romfs(s_starter) : -1;
+    const bool oude = oud > 0 && R_SUCCEEDED(romfsMountFromFsdev(s_starter, (u64)oud, "oud"));
     const AppToestel toestel = {
+        .oude_steden = oude ? "oud:" : NULL,
         .netwerk = net,
         .zelf_bijwerken = ZELF && kan_openen && s_starter[0],
         .weinig_geheugen = soort != AppletType_Application && soort != AppletType_SystemApplication,
@@ -142,6 +146,7 @@ int main(int argc, char* argv[]) {
     geluid_einde();
     beeld_einde();
     if (net) socketExit();
+    if (oude) romfsUnmount("oud");
     romfsExit();
     // zonder argumenten, zodat het geïnstalleerde bestand weer als starter begint
     if (opnieuw) {

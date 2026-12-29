@@ -25,6 +25,4 @@ typedef struct {
 
 // Leest een world.bin en kijkt hem helemaal na. Bij false blijft *w zoals hij was.
 bool wereld_lees(Wereld* w, const char* pad);
-// Het kleine noodstuk dat in het programma zelf zit.
-void wereld_nood(Wereld* w);
 void wereld_vrij(Wereld* w);

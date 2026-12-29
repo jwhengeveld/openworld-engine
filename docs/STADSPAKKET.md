@@ -224,7 +224,7 @@ Bronnen: [grenzen van GitHub Pages](https://docs.github.com/en/pages/getting-sta
 
 ## In de programma's
 
-De versie voor Mac en Windows bewaart pakketten als bestanden in haar eigen gegevensmap en kijkt ze op dezelfde manier na. De Android-app is het spel in een webvenster en gebruikt dezelfde weg als de browser; in de lichte Android-app (zonder steden erin) is elke stad zo'n pakket. De Switch-versie heeft een eigen stadsformaat en kan deze pakketten niet laden.
+De versie voor Mac en Windows bewaart pakketten als bestanden in haar eigen gegevensmap en kijkt ze op dezelfde manier na. De Android-app is het spel in een webvenster en gebruikt dezelfde weg als de browser; in de lichte Android-app (zonder steden erin) is elke stad zo'n pakket. De Switch-versie heeft een eigen stadsformaat: ze leest uit zo'n repository alleen `switch/lijst.json` en `switch/world.bin`, die `uitgeven <stad> <map>` erbij zet ([Switch](../switch/README.md)). Die twee horen niet in `pack.json`.
 
 Met `tools/bouwer/` maak je een eigen uitgave met een stad van een ander erin. Daar gaan alleen gegevens mee, geen code: zie [BOUWEN.md](BOUWEN.md).
 

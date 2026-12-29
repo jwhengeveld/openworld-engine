@@ -183,6 +183,7 @@ async function zetKlaar(keuze, kopie, { wortel, signaal, regel, droog }) {
       signaal,
     });
     await mkdir(join(kopie, 'switch/romfs/cities'), { recursive: true });
+    await copyFile(join(wortel, 'switch/romfs/spel.json'), join(kopie, 'switch/romfs/spel.json'));
     for (const s of keuze.steden) {
       const uit = join(kopie, 'switch/romfs/cities', s.id, 'world.bin');
       await voerUit(

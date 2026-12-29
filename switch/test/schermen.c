@@ -60,7 +60,7 @@ int main(int argc, char** argv) {
     klopt(n >= 2, "steden uit het programma en de lijst");
     // naar een stad die nog opgehaald moet worden, als de lijst die heeft
     int op = -1;
-    for (int i = 0; i < n; i++) if (g_steden[i].plek == PLEK_GEEN) op = i;
+    for (int i = 0; i < n; i++) if (g_steden[i].plek == PLEK_GEEN && g_steden[i].in_lijst) op = i;
     if (op >= 0) {
         char id[32]; snprintf(id, sizeof(id), "%s", g_steden[op].id);
         for (int i = 0, van = steden_index(g_keuze.stad); i < (op - van + n + 1) % (n + 1); i++) druk(K_NEER);
@@ -79,6 +79,13 @@ int main(int argc, char** argv) {
         druk(K_LINKS); druk(K_A); foto("06c-weg-met-kruisje"); druk(K_B);
         klopt(g_steden[steden_index(id)].plek == PLEK_SD, "B laat de stad staan");
     }
+    // een stad uit het aanbod zonder switch/: wel te zien, niet te kiezen
+    { const int zonder = steden_index("zonder"), nu = steden_index(g_keuze.stad), m = g_n_steden + 1;
+      klopt(zonder >= 0 && steden_stand(&g_steden[zonder]) == STAND_NIET_TE_HALEN, "stad uit het aanbod zonder kaart voor de Switch");
+      for (int i = 0; i < (zonder - nu + m) % m; i++) druk(K_NEER);
+      foto("06d-niet-voor-switch"); druk(K_A); foto("06e-uitleg");
+      klopt(net_stand() != NET_BEZIG && strcmp(g_keuze.stad, "zonder"), "kiezen haalt niets en kiest niets");
+      druk(K_A); for (int i = 0; i < (nu - zonder + m) % m; i++) druk(K_NEER); }
     druk(K_A); foto("07-spel");
     druk(K_A); foto("08-spelers");
     druk(K_NEER); druk(K_NEER); foto("09-spelers-3"); druk(K_OP); druk(K_OP);
@@ -160,5 +167,14 @@ int main(int argc, char** argv) {
     klopt(s_laatst == APP_STOP, "afsluiten door de knop onderin aan te raken");
     klopt(g_te_veel == 0, "alles past in de buffers");
     app_einde();
+    // een nieuw toestel zonder net: er zit geen stad in het programma
+    { char sd[600], rom[600];
+      snprintf(sd, sizeof(sd), "%s/leeg-sd", s_uit); snprintf(rom, sizeof(rom), "%s/leeg-rom", s_uit);
+      klopt(app_begin(sd, rom, (AppToestel){0}), "begint zonder steden");
+      beelden(2); foto("29-zonder-steden");
+      druk(K_PLUS); foto("30-nog-geen-stad");
+      klopt(g_n_steden == 0 && !menu_is_pauze(), "en start dan geen spel");
+      druk(K_A); beelden(5);
+      app_einde(); }
     return s_fout != 0;
 }

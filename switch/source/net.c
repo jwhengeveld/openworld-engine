@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include "aanbod.h"
 #include "bestand.h"
 #include "sha256.h"
 #include "spelgegevens.h"
@@ -33,10 +34,13 @@ static NetTaak s_taak;
 static StadInfo s_stad;
 static Deel s_deel;
 static char s_lijst[LIJST_MAX + 1];
-static size_t s_lijst_n;
+static char s_tekst[AANBOD_MAX_BYTES + 1];  // het aanbod en de lijstjes
+static StadInfo s_aanbod[MAX_STEDEN];
+static int s_n_aanbod = -1;
 static char s_fout[96];
 static long s_code;  // antwoord van de server op de laatste vraag
 
+typedef struct { char* p; size_t n, max; } Tekst;
 typedef struct { FILE* f; Sha256 sha; uint32_t n, max; bool schijf; } Vang;
 
 bool net_bron_goed(const char* b) {
@@ -80,10 +84,11 @@ bool net_eigen_bron(void) { return s_eigen; }
 void net_map(const char* sd) { snprintf(s_sd, sizeof(s_sd), "%s", sd); }
 
 static size_t vang_lijst(char* p, size_t een, size_t n, void* u) {
-    (void)een; (void)u;
-    if (s_lijst_n + n > LIJST_MAX) return 0;
-    memcpy(s_lijst + s_lijst_n, p, n);
-    s_lijst_n += n;
+    (void)een;
+    Tekst* t = u;
+    if (n > t->max - t->n) return 0;
+    memcpy(t->p + t->n, p, n);
+    t->n += n;
     return n;
 }
 static size_t vang_bestand(char* p, size_t een, size_t n, void* u) {
@@ -102,7 +107,8 @@ static int kijk(void* u, curl_off_t a, curl_off_t b, curl_off_t c, curl_off_t d)
 }
 static void fout(const char* t) { snprintf(s_fout, sizeof(s_fout), "%s", t); }
 
-static bool haal(const char* basis, const char* pad, curl_write_callback vang, void* u) {
+// volg = doorverwijzingen volgen; voor het aanbod en de pakketten niet, anders kom je bij een andere host uit
+static bool haal(const char* basis, const char* pad, curl_write_callback vang, void* u, bool volg) {
     CURL* c = curl_easy_init();
     if (!c) { fout("Het netwerk is niet beschikbaar."); return false; }
     char url[512];
@@ -111,7 +117,7 @@ static bool haal(const char* basis, const char* pad, curl_write_callback vang, v
     curl_easy_setopt(c, CURLOPT_USERAGENT, AGENT);
     curl_easy_setopt(c, CURLOPT_NOSIGNAL, 1L);
     curl_easy_setopt(c, CURLOPT_FAILONERROR, 1L);
-    curl_easy_setopt(c, CURLOPT_FOLLOWLOCATION, 1L);
+    curl_easy_setopt(c, CURLOPT_FOLLOWLOCATION, volg ? 1L : 0L);
     curl_easy_setopt(c, CURLOPT_MAXREDIRS, 5L);
     curl_easy_setopt(c, CURLOPT_CONNECTTIMEOUT, 10L);
     curl_easy_setopt(c, CURLOPT_LOW_SPEED_LIMIT, 100L);
@@ -131,6 +137,7 @@ static bool haal(const char* basis, const char* pad, curl_write_callback vang, v
     curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &s_code);
     const long code = s_code;
     curl_easy_cleanup(c);
+    if (r == CURLE_OK && code >= 300) { fout("De bron verwijst ergens anders heen."); return false; }
     if (r == CURLE_OK) return true;
     if (code == 404) { fout("Dit bestand staat niet bij de bron."); return false; }
     if (code >= 400) { snprintf(s_fout, sizeof(s_fout), "De bron gaf een fout (%ld).", code); return false; }
@@ -145,7 +152,7 @@ static bool haal(const char* basis, const char* pad, curl_write_callback vang, v
 }
 
 // Haalt één bestand naar half en kijkt grootte en controlegetal na. Bij alles wat misgaat verdwijnt half weer.
-static NetStand haal_bestand(const char* basis, const char* pad, const char* half, uint32_t grootte, const char* sha256) {
+static NetStand haal_bestand(const char* basis, const char* pad, const char* half, uint32_t grootte, const char* sha256, bool volg) {
     remove(half);
     // er moet meer over blijven dan alleen dit bestand: de oude versie staat er nog naast
     const long long vrij = ruimte_vrij(s_sd);
@@ -154,7 +161,7 @@ static NetStand haal_bestand(const char* basis, const char* pad, const char* hal
     if (!v.f) { fout("De SD-kaart laat zich niet beschrijven."); return NET_MIS; }
     setvbuf(v.f, NULL, _IOFBF, 128 * 1024);
     sha256_begin(&v.sha);
-    bool ok = haal(basis, pad, vang_bestand, &v);
+    bool ok = haal(basis, pad, vang_bestand, &v, volg);
     if (fflush(v.f)) v.schijf = true;
     fsync(fileno(v.f));
     if (fclose(v.f)) v.schijf = true;
@@ -173,33 +180,61 @@ static NetStand haal_bestand(const char* basis, const char* pad, const char* hal
 static NetStand werk_stad(void) {
     char half[320];
     if (!steden_klaar_voor(&s_stad, half, sizeof(half))) { fout("De stad heeft geen geldige naam."); return NET_MIS; }
-    const NetStand st = haal_bestand(s_bron, s_stad.pad, half, s_stad.grootte, s_stad.sha256);
+    const bool pakket = s_stad.basis[0] != '\0';
+    const NetStand st = haal_bestand(pakket ? s_stad.basis : s_bron, s_stad.pad, half, s_stad.grootte, s_stad.sha256, !pakket);
     if (st == NET_KLAAR && !steden_zet(&s_stad)) { fout("Dit is geen goede stad voor dit spel."); return NET_MIS; }
     return st;
 }
 static NetStand werk_spel(void) {
     char half[320];
     spelgegevens_klaar_voor(s_sd, half, sizeof(half));
-    const NetStand st = haal_bestand(s_bron, s_deel.pad, half, s_deel.grootte, s_deel.sha256);
+    const NetStand st = haal_bestand(s_bron, s_deel.pad, half, s_deel.grootte, s_deel.sha256, true);
     if (st == NET_KLAAR && !spelgegevens_zet(s_sd)) { fout("De spelgegevens passen niet bij dit programma."); return NET_MIS; }
     return st;
 }
 static NetStand werk_programma(void) {
     char half[320];
     starter_klaar_voor(s_sd, half, sizeof(half));
-    const NetStand st = haal_bestand(s_release, s_deel.pad, half, s_deel.grootte, s_deel.sha256);
+    const NetStand st = haal_bestand(s_release, s_deel.pad, half, s_deel.grootte, s_deel.sha256, true);
     if (st == NET_KLAAR && !starter_zet_klaar(s_sd, s_deel.versie, s_deel.sha256)) { fout("Dit is geen goed programma voor dit toestel."); return NET_MIS; }
     return st;
 }
-static NetStand werk_lijst(void) {
-    s_lijst_n = 0;
-    bool ok = haal(s_release, "overzicht.json", vang_lijst, NULL);
-    if (!ok && s_code >= 400) {
-        s_lijst_n = 0;
-        ok = haal(s_bron, "cities.json", vang_lijst, NULL);
+static bool haal_tekst(const char* basis, const char* pad, size_t max, bool volg) {
+    Tekst t = {s_tekst, 0, max};
+    const bool ok = haal(basis, pad, vang_lijst, &t, volg);
+    s_tekst[ok ? t.n : 0] = '\0';
+    return ok;
+}
+// aanbod.json en per stad switch/lijst.json. Een eigen bron mag een eigen aanbod.json hebben.
+static void werk_aanbod(void) {
+    bool ok = haal_tekst(s_eigen ? s_bron : AANBOD_BRON, "aanbod.json", AANBOD_MAX_BYTES, false);
+    int n = ok ? aanbod_lees(s_tekst, s_aanbod, MAX_STEDEN) : -1;
+    if (n < 0 && !s_eigen && !atomic_load(&s_stop) && haal_tekst(AANBOD_UITWIJK, "aanbod.json", AANBOD_MAX_BYTES, false))
+        n = aanbod_lees(s_tekst, s_aanbod, MAX_STEDEN);
+    bool stil = false;  // geen antwoord meer: dan niet bij elke stad opnieuw wachten
+    for (int i = 0; i < n && !stil && !atomic_load(&s_stop); i++) {
+        StadInfo* s = &s_aanbod[i];
+        if (!s->basis[0]) continue;
+        if (haal_tekst(s->basis, "lijst.json", LIJSTJE_MAX_BYTES, false)) aanbod_lijstje(s_tekst, s);
+        else if (s_code == 404) s->sw = SW_NEE;
+        else stil = !s_code;
     }
-    s_lijst[s_lijst_n] = '\0';
-    return atomic_load(&s_stop) ? NET_GESTOPT : ok ? NET_KLAAR : NET_MIS;
+    s_n_aanbod = n;
+}
+static NetStand werk_lijst(void) {
+    Tekst t = {s_lijst, 0, LIJST_MAX};
+    s_n_aanbod = -1;
+    bool ok = haal(s_release, "overzicht.json", vang_lijst, &t, true);
+    if (!ok && s_code >= 400) {
+        t.n = 0;
+        ok = haal(s_bron, "cities.json", vang_lijst, &t, true);
+    }
+    s_lijst[ok ? t.n : 0] = '\0';
+    char mis[sizeof(s_fout)];
+    memcpy(mis, s_fout, sizeof(mis));
+    if (!atomic_load(&s_stop)) werk_aanbod();
+    memcpy(s_fout, mis, sizeof(mis));
+    return atomic_load(&s_stop) ? NET_GESTOPT : ok || s_n_aanbod >= 0 ? NET_KLAAR : NET_MIS;
 }
 static void* werk(void* u) {
     (void)u;
@@ -245,6 +280,7 @@ NetTaak net_taak(void) { return s_taak; }
 void net_voortgang(uint32_t* nu, uint32_t* totaal) { *nu = atomic_load(&s_nu); *totaal = atomic_load(&s_totaal); }
 const char* net_fout(void) { return s_fout; }
 const char* net_lijst(void) { return s_lijst; }
+int net_aanbod(const StadInfo** uit) { *uit = s_aanbod; return s_n_aanbod; }
 void net_weg(void) {
     if (net_stand() == NET_VRIJ) return;
     pthread_join(s_draad, NULL);

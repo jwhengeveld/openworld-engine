@@ -8,6 +8,9 @@
 #define MAX_STEDEN 64
 #define LIJST_FORMAAT 1
 
+// is er voor de Switch iets op te halen? Alleen van belang voor een stad uit het aanbod
+typedef enum { SW_JA = 0, SW_NEE, SW_ONBEKEND } SwitchStand;
+
 typedef struct {
     char id[32], naam[48], regio[48], versie[16];
     char sha256[65];
@@ -15,17 +18,20 @@ typedef struct {
     char vraagt[16];    // alleen in de lijst: vanaf deze versie van het programma
     uint32_t grootte;
     bool proef;
+    char basis[200];    // uit het aanbod: de map switch/ van het pakket; leeg = de gewone bron
+    SwitchStand sw;
+    bool uit_pakket;    // alleen van stad.json: opgehaald uit een pakket
 } StadInfo;
 
 typedef enum { PLEK_GEEN = 0, PLEK_ROM, PLEK_SD } Plek;
-typedef enum { STAND_OP_TOESTEL = 0, STAND_OP_TE_HALEN, STAND_NIEUWERE } Stand;
+typedef enum { STAND_OP_TOESTEL = 0, STAND_OP_TE_HALEN, STAND_NIEUWERE, STAND_NIET_TE_HALEN } Stand;
 typedef struct {
     char id[32], naam[48], regio[48];
     Plek plek;
     bool ook_rom;       // op de SD-kaart, en ook ingebakken
     StadInfo hier;      // wat er op het toestel staat; lege versie als dat onbekend is
     bool in_lijst;
-    StadInfo daar;      // wat de lijst zegt
+    StadInfo daar;      // wat de lijst of het pakket zegt; zonder in_lijst alleen naam en regio
 } Stad;
 
 extern Stad g_steden[MAX_STEDEN];
@@ -37,6 +43,8 @@ void steden_begin(const char* sd, const char* rom);
 void steden_zoek(void);
 // Verwerkt cities.json. Geeft het aantal bruikbare steden, of -1 als de lijst niet te lezen is.
 int steden_lijst(const char* json);
+// De steden uit het aanbod (aanbod.h); ze komen bij de volgende steden_zoek in de lijst.
+void steden_aanbod(const StadInfo* lijst, int n);
 Stand steden_stand(const Stad* s);
 int steden_index(const char* id);
 // Het bestand van een stad op het toestel.

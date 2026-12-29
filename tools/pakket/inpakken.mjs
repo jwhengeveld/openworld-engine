@@ -6,9 +6,9 @@ import { groepVan } from '../../game/engine/kern/bron/nakijken.js';
 
 export const SCHEMA =
   'https://raw.githubusercontent.com/jwhengeveld/openworld-engine/main/docs/schema/pack-2.schema.json';
-/** wat bij de repository hoort en niet bij het pakket; alleen in de hoofdmap */
+/** wat bij de repository hoort en niet bij het pakket (switch/ is de kaart voor de Switch, die heeft een eigen lijstje) */
 const REPO =
-    /^(pack\.json|index\.html|knop\.svg|package(-lock)?\.json|specificatie\.json|pijplijn\.json|licenties\.txt|LICENSE.*|NOTICE.*|[A-Z][A-Z_-]*\.md)$/,
+    /^(switch\/(lijst\.json|world\.bin)|pack\.json|index\.html|knop\.svg|package(-lock)?\.json|specificatie\.json|pijplijn\.json|licenties\.txt|LICENSE.*|NOTICE.*|[A-Z][A-Z_-]*\.md)$/,
   NIET = new Set(['node_modules', '__pycache__', 'werk']);
 
 /** alle bestanden onder een map, met schuine strepen; zonder verborgen bestanden, koppelingen en werkmappen */

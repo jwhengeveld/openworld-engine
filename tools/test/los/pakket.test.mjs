@@ -20,7 +20,8 @@ import { nietHier } from '../../../game/spellen/nodig.js';
 import { kijkSchema, leesSchema } from '../../pakket/schema.mjs';
 import { keurPakket, kijkCode } from '../../pakket/keur.mjs';
 import { maakPakket } from '../../pakket/nieuw.mjs';
-import { werkBij } from '../../uitgeven.mjs';
+import { inPakket } from '../../pakket/inpakken.mjs';
+import { werkBij, zetSwitch } from '../../uitgeven.mjs';
 
 const WORTEL = resolve(dirname(fileURLToPath(import.meta.url)), '../../..'),
   bytes = t => new TextEncoder().encode(t),
@@ -344,4 +345,39 @@ test('zoeken: alleen echte pakketten, één keer vragen, en het oude antwoord al
   const c = await zoekPakketten('spel', opslag);
   assert.deepEqual([c.lijst.length, c.oud, c.druk], [1, true, true]);
   assert.deepEqual((await zoekPakketten('spel', { lees: () => null, zet() {} })).lijst, []);
+});
+
+test('de kaart voor de Switch staat met een eigen lijstje naast het pakket', t => {
+  const m = mkdtempSync(join(tmpdir(), 'switch-'));
+  t.after(() => rmSync(m, { recursive: true, force: true }));
+  const wortel = join(m, 'engine'),
+    uit = join(m, 'pakket'),
+    data = join(wortel, 'game/steden/dorp/data');
+  mkdirSync(data, { recursive: true });
+  mkdirSync(uit);
+  const zet = maak => zetSwitch({ wortel, bronId: 'dorp', uit, id: 'dorp2', versie: '1.2.0', maak });
+  // zonder wegen en kaart is er niets te maken
+  assert.match(zet(() => assert.fail())[0], /geen kaart voor de Switch/);
+  for (const n of ['net.bin', 'basis.bin']) writeFileSync(join(data, n), 'x');
+  assert.deepEqual(
+    zet(({ doel }) => writeFileSync(join(doel, 'world.bin'), 'abc')),
+    []
+  );
+  assert.deepEqual(JSON.parse(readFileSync(join(uit, 'switch/lijst.json'), 'utf8')), {
+    formaat: 1,
+    id: 'dorp2',
+    versie: '1.2.0',
+    grootte: 3,
+    sha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+  });
+  // een mislukte nieuwe poging laat staan wat er was
+  assert.match(
+    zet(() => {
+      throw new Error('geen numpy');
+    })[0],
+    /niet bijgewerkt: geen numpy/
+  );
+  assert.ok(existsSync(join(uit, 'switch/lijst.json')));
+  writeFileSync(join(uit, 'pack.json'), '{}');
+  assert.deepEqual(inPakket(uit), []);
 });

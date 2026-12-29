@@ -69,6 +69,8 @@ static void proef_starter(void) {
     klopt(is(start("2.0.0"), "zelf"), "starter: zonder iets op de kaart gaat het geïnstalleerde programma zelf verder");
     zet_klaar("2.1.0");
     klopt(is(start("2.0.0"), "2.1.0") && !versie_van("nieuw.nro")[0], "starter: een nieuwe versie gaat in bij de volgende start");
+    pad(p, "spel.nro");
+    klopt(nro_romfs(p) == 0x1000 + 0x4038 && nro_romfs("/bestaat/niet") == -1, "starter: waar de romfs van een oud programma begint");
     starter_goed(s_sd);
     klopt(is(start("2.0.0"), "2.1.0") && is(start("2.0.0"), "2.1.0") && is(start("2.0.0"), "2.1.0"), "starter: een goede versie blijft");
     zet_klaar("2.2.0");

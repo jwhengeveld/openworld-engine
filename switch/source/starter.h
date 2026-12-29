@@ -24,6 +24,8 @@ void starter_goed(const char* sd);
 bool starter_slecht(const char* sd, const char* versie);
 // De versie die in een .nro staat (uit de NACP erin). false als het geen heel .nro-bestand is.
 bool nro_versie(const char* pad, char uit[16]);
+// Waar de romfs in een .nro begint, of -1. Voor de steden van een geïnstalleerd programma van vóór 2.1.
+long long nro_romfs(const char* pad);
 // Plek voor het halve bestand; maakt de map.
 bool starter_klaar_voor(const char* sd, char* half, size_t maat);
 // Neemt het nagekeken halve bestand op als nieuw.nro. De versie in het bestand moet kloppen met wat er beloofd was.

@@ -15,6 +15,7 @@ typedef struct {
     bool netwerk;
     bool zelf_bijwerken;   // een nieuwere versie van het programma kan hier geopend worden
     bool weinig_geheugen;  // geopend vanuit het album
+    const char* oude_steden;  // steden uit het geïnstalleerde programma van vóór 2.1; anders NULL
 } AppToestel;
 
 // sd en rom zijn de mappen met cities/ erin; roep daarna app_beeld aan voor elk beeld.

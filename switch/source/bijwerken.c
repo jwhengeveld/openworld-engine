@@ -62,7 +62,12 @@ BijMelding bijwerken_stap(bool vanzelf) {
         const NetTaak taak = net_taak();
         if (taak == TAAK_LIJST) {
             s_gezocht = true;
-            s_gelukt = st == NET_KLAAR && overzicht_lees(net_lijst()) >= 0;
+            const bool lijst = st == NET_KLAAR && overzicht_lees(net_lijst()) >= 0;
+            const StadInfo* aanbod = NULL;
+            const int n = st == NET_KLAAR ? net_aanbod(&aanbod) : -1;
+            // lukte het niet, dan blijft het vorige aanbod staan
+            if (n >= 0) steden_aanbod(aanbod, n);
+            s_gelukt = lijst || n >= 0;
             net_weg();
             if (s_gelukt) { steden_zoek(); maak_lijst(); }
             return MELDING_LIJST;

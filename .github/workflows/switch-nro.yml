@@ -68,25 +68,21 @@ jobs:
           assert b'Nieuwegein 3D' in data[aset_pos:], 'Missing NACP title'
           assert b'\xff\xd8\xff' in data[aset_pos:], 'Missing JPEG icon'
           romfs_off, romfs_sz = struct.unpack_from('<QQ', data, aset_pos + 0x28)
-          assert romfs_sz > 100 * 1024, f'Embedded RomFS missing or too small: {romfs_sz}'
           romfs_blob = data[aset_pos + romfs_off : aset_pos + romfs_off + romfs_sz]
-          assert b'nieuwegein_world.bin' in romfs_blob, 'Missing nieuwegein_world.bin entry in RomFS'
-          assert b'NGW1' in romfs_blob, 'Missing NGW1 magic inside embedded RomFS'
-          assert b'stad.json' in romfs_blob, 'Missing stad.json in RomFS (naam en versie voor het startscherm)'
           assert b'spel.json' in romfs_blob, 'Missing spel.json in RomFS (spellen en banen)'
-          print(f'VERIFIED {p}: {len(data)/1024:.1f} KB (NRO0 + ASET + NACP + JPEG + RomFS={romfs_sz/1024:.1f}KB/NGW1 OK)')
+          assert b'NGW1' not in romfs_blob and b'stad.json' not in romfs_blob, 'Er zit een stad in de RomFS; die horen er niet in'
+          print(f'VERIFIED {p}: {len(data)/1024:.1f} KB (NRO0 + ASET + NACP + JPEG + RomFS={romfs_sz/1024:.1f}KB, geen steden)')
 
-          # 2. Verify ExeFS NSO0 + NPDM + RomFS NGW1
+          # 2. Verify ExeFS NSO0 + NPDM + RomFS zonder steden
           nso = open('switch/nsp_staging/exefs/main', 'rb').read()
           assert nso[:4] == b'NSO0', f'Bad NSO0 magic: {nso[:4]!r}'
           npdm = open('switch/nsp_staging/exefs/main.npdm', 'rb').read()
           assert npdm[:4] == b'META', f'Bad NPDM magic: {npdm[:4]!r}'
-          wbin = open('switch/nsp_staging/romfs/nieuwegein_world.bin', 'rb').read()
-          magic, ver, nr, nb, nw, nt = struct.unpack_from('<4sIIIII', wbin, 0)
-          assert magic == b'NGW1' and ver == 1
+          assert os.path.isfile('switch/nsp_staging/romfs/spel.json')
+          assert not os.path.exists('switch/nsp_staging/romfs/cities')
           assert os.path.getsize('switch/nsp_staging/control/control.nacp') > 0
           assert os.path.getsize('switch/nsp_staging/control/icon_AmericanEnglish.dat') > 0
-          print(f'VERIFIED NSP KIT: NSO0={len(nso)/1024:.1f}KB NPDM={len(npdm)}B NGW1=({nr} roads, {nb} bldgs, {nw} waters, {nt} trees, {len(wbin)/1024:.1f}KB)')
+          print(f'VERIFIED NSP KIT: NSO0={len(nso)/1024:.1f}KB NPDM={len(npdm)}B')
           EOF
 
       # hierin lezen de toestellen of er iets nieuws is; het hoort bij precies deze .nro en deze commit
@@ -118,7 +114,7 @@ jobs:
           make_latest: false
           name: Nieuwegein 3D — Switch (homebrew, .nro + .nsp Kit)
           body: |
-            De eigen, eenvoudiger Switch-versie (homebrew) van de Openworld Engine, met een startscherm: kies een stad, een spel, het aantal spelers en een baan. Nieuwegein en IJsselstein zitten erin; andere steden haalt het startscherm op naar de SD-kaart. Zonder internet speel je met wat er op het toestel staat.
+            De eigen, eenvoudiger Switch-versie (homebrew) van de Openworld Engine, met een startscherm: kies een stad, een spel, het aantal spelers en een baan. Er zitten geen steden in: je kiest er een uit de goedgekeurde lijst en het startscherm haalt hem op naar de SD-kaart. Daarna speel je ook zonder internet.
 
             Je installeert hem één keer. Daarna haalt het programma zelf updates op: van zichzelf, van de spellen en banen en van je steden. Dat kun je uitzetten op het tabblad Toestel. Had je versie 1, zet deze dan nog één keer met de hand op de kaart.
 

@@ -3,6 +3,7 @@
 Een eigen, eenvoudiger versie van het spel in C, met libnx en OpenGL ES 2.0. De webversie (Three.js en WebGPU) draait niet op het toestel; deze versie heeft daarom eigen beelden, eigen spelregels en een eigen, klein stadsformaat (`NGW1`).
 
 - **Startscherm**: kies een stad, een spel, het aantal spelers en een baan.
+- **Geen steden in het programma**: je kiest er een uit de goedgekeurde lijst en hij wordt opgehaald naar de SD-kaart. De modellen en geluiden maakt het programma zelf.
 - **Eén keer installeren**: het programma haalt daarna zelf updates op, van zichzelf, van de spellen en banen en van je steden.
 - **1 tot 4 spelers** op één scherm, ook elk met een losse Joy-Con zijwaarts.
 - **Spellen**: Kart GP, Tijdrit, Vrij rondrijden en Politiejacht. De banen lopen over de echte straten.
@@ -41,6 +42,22 @@ De knoppen `ZL` en `ZR` op een Joy-Con of Pro Controller zijn aan of uit; het ga
 
 Een losse Joy-Con houd je zijwaarts. De vier ronde knoppen heten dan naar hun plek (rechts is `A`, onder is `B`), en `SL` en `SR` wisselen van tabblad. In handheld kun je de knoppen en rijen ook aanraken.
 
+## Steden
+
+Het programma bevat spel, modellen en geluid, geen steden. Het tabblad Stad toont de steden uit [`aanbod.json`](../docs/AANBOD.md), met hun grootte. Kiezen haalt de stad op, met voortgang (`B` breekt af). Daarna staat ze op de SD-kaart, speelt ze ook zonder internet en wordt ze bijgewerkt als het pakket een nieuwere versie heeft. Verwijderen kan met `Y`.
+
+Per stad leest het programma `switch/lijst.json` en `switch/world.bin` uit de repository van het pakket. `node tools/compileer.mjs uitgeven <stad> <map>` zet die erin (vraagt Python met `numpy` en `Pillow`); commit en push de map daarna zelf.
+
+```json
+{ "formaat": 1, "id": "ijsselstein", "versie": "1.3.0", "grootte": 246840, "sha256": "ffc4c423…" }
+```
+
+Regels: alleen `eigenaar/naam` (met `@label`) of een https-adres op `raw.githubusercontent.com` of `github.io`; geen doorverwijzingen; `lijst.json` hooguit 4 kB en `aanbod.json` 64 kB; het bestand heet altijd `world.bin`. Staat er geen `switch/` bij, dan toont het menu "Niet voor de Switch". Andere soorten dan `stad` slaat de Switch over.
+
+Staat dezelfde stad ook in `overzicht.json` (de steden in deze map), dan telt de hoogste versie, en bij gelijke versie het pakket. Zonder `switch/` in het pakket blijft de stad uit `overzicht.json` op te halen. Wil je alleen nog pakketten, maak dan `steden` in `cities.json` leeg.
+
+Kom je van een versie vóór 2.1, dan blijven de steden uit je geïnstalleerde `.nro` speelbaar zolang je dat bestand niet vervangt.
+
 ## Bijwerken
 
 Het bestand dat je installeert blijft altijd staan. Het is ook de **starter**: staat er een nieuwere versie op de SD-kaart, dan opent het die meteen.
@@ -50,6 +67,7 @@ Bij het openen, en met "Nu zoeken" op het tabblad Toestel, leest het programma �
 | Wat | Gaat in |
 |---|---|
 | spellen en banen (`spel.json`) | meteen |
+| het aanbod met de lijstjes per stad | meteen |
 | steden die je al hebt | meteen |
 | het programma | bij de volgende start, of met "Nu opnieuw starten" |
 
@@ -85,7 +103,7 @@ Heeft een stad of `spel.json` een nieuwer programma nodig, zet er dan `"vraagt":
 
 ### Een eigen bron
 
-Zet in `sdmc:/switch/opencity/bron.txt` één regel met het https-adres van een map met een eigen `overzicht.json` (of alleen een `cities.json`). Die komt in plaats van de gewone bron. Typen kan ook, op het tabblad Toestel. Van een bron komen ook nieuwe versies van het programma, dus kies er alleen een die je vertrouwt.
+Zet in `sdmc:/switch/opencity/bron.txt` één regel met het https-adres van een map met een eigen `overzicht.json` (of alleen een `cities.json`), eventueel met een eigen `aanbod.json`. Die komt in plaats van de gewone bron. Typen kan ook, op het tabblad Toestel. Van een bron komen ook nieuwe versies van het programma, dus kies er alleen een die je vertrouwt.
 
 ```json
 {
@@ -116,7 +134,7 @@ python3 switch/tools/export_map.py --stad <id>   # maakt romfs/cities/<id>/world
 python3 switch/tools/lijst.py                    # maakt cities.json opnieuw
 ```
 
-Doe dit ook als een stad een nieuwe versie krijgt. Proefsteden komen niet in de lijst. `lijst.py --controle` kijkt of de lijst nog bij de bestanden past.
+Deze steden staan bij de release en niet in het programma (behalve met `EIGEN=1`). Doe dit ook als een stad een nieuwe versie krijgt. Proefsteden komen niet in de lijst. `lijst.py --controle` kijkt of de lijst nog bij de bestanden past.
 
 Het formaat: een kop van 24 bytes (`NGW1`, versie 1, en de aantallen wegen, gebouwen, watervlakken en bomen) en daarna de onderdelen, met 32, 32, 16 en 8 bytes per stuk. `export_map.py` maakt van de straten één aaneengesloten net en neemt hooguit 7800 wegen, 3900 gebouwen, 1500 watervlakken en 1900 bomen. `kaal` gebruikt de kaart van Nieuwegein en is daarom precies hetzelfde bestand.
 
@@ -133,6 +151,7 @@ docker run --rm -v "$PWD:/werk" -w /werk devkitpro/devkita64:latest make -C swit
 | `main.c`, `invoer.c`, `geluid.c` | alles wat het toestel zelf vraagt: scherm, knoppen, trillen, geluid |
 | `app.c`, `menu.c`, `keuze.c` | wisselen tussen startscherm, spel en pauze; de schermen; je laatste keuzes |
 | `starter.c`, `bijwerken.c`, `overzicht.c` | welke versie er start, en wat er nieuw is |
+| `aanbod.c` | het aanbod en de lijstjes per stad nakijken |
 | `net.c`, `bestand.c`, `json.c`, `sha256.c` | ophalen, veilig wegschrijven, lezen en het controlegetal |
 | `spel.c`, `spelgegevens.c`, `verkeersnet.c` | spelregels, spellen en banen, het net van straten met de routes |
 | `tekenen.c`, `hud.c`, `letters.c`, `kwaliteit.c` | de wereld, wat je tijdens het rijden ziet, de letters, meten en bijstellen |
@@ -141,7 +160,7 @@ docker run --rm -v "$PWD:/werk" -w /werk devkitpro/devkita64:latest make -C swit
 Alleen de bovenste rij gebruikt libnx. De rest draait ook op een gewone computer, en dat doen de proeven:
 
 ```bash
-python3 switch/test/proef.py                  # bijwerken, kapotte bestanden, alle schermen, alle banen
+python3 switch/test/proef.py                  # aanbod, bijwerken, kapotte bestanden, alle schermen, alle banen
 python3 switch/test/proef.py --beelden <map>  # bewaart ook beelden van de schermen
 python3 switch/test/proef.py --meten          # wat een beeld kost op deze computer
 ```
