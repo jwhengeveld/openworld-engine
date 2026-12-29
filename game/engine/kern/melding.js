@@ -1,4 +1,5 @@
 // Korte meldingen en het geldbedrag. Iedereen mag melden; wat er verder op het scherm staat vult ui.js hier aan.
+import { geld } from './taal/taal.js';
 const $ = i => document.getElementById(i);
 let tt,
   last = {},
@@ -20,7 +21,7 @@ export const ui = {
     cancelAnimationFrame(eurRaf);
     if (!d) {
       eurCur = v;
-      e.textContent = `€ ${v}`;
+      e.textContent = geld(v);
       return;
     }
     const start = eurCur,
@@ -31,7 +32,7 @@ export const ui = {
     const tick = now => {
       const p = Math.min(1, (now - t0) / dur),
         ez = 1 - Math.pow(1 - p, 3);
-      e.textContent = `€ ${Math.round(start + diff * ez)}`;
+      e.textContent = geld(Math.round(start + diff * ez));
       if (p < 1) eurRaf = requestAnimationFrame(tick);
     };
     eurRaf = requestAnimationFrame(tick);

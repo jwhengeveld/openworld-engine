@@ -1,20 +1,40 @@
 // Het beeld van de kartmodus: per speler een eigen paneel en de uitslag. Alle pictogrammen zijn hier getekend.
+import { alle } from '../../engine/kern/invoer/pad.js';
 import { STAD } from '../../engine/kern/stad.js';
 import { clamp } from '../../engine/kern/core.js';
 import { LADING, trap } from './kartrijden.js';
 import { baan, bij, lijn, BANEN } from './kartbaan.js';
 import { input } from '../../engine/kern/input.js';
-export const padAan = () => [...(navigator.getGamepads?.() || [])].some(Boolean);
+import { haak } from '../../engine/kern/haken.js';
+import { getal, rang, KMU } from '../../engine/kern/taal/taal.js';
+import { t as tekst } from './taal/index.js';
+export const padAan = () => alle().length > 0;
 const aanraak = () => document.body.classList.contains('touch');
 const NAAM = {
-  frikandel: ['Frikandel speciaal', 'Kort en hard vooruit'],
-  frikandel3: ['Drie frikandellen', 'Drie keer een zetje'],
-  banaan: ['Bananenschil', 'Vasthouden dekt je rug'],
-  bal: ['Voetbal', 'Loslaten schiet vooruit'],
-  gans: ['Boze gans', 'Jaagt op je voorganger'],
-  kroon: ['Burgemeesterskroon', 'Niet te raken en sneller'],
-  onweer: ['Onweersbui', 'Maakt de anderen klein'],
-  oliebol: ['Hete oliebol', 'Gooien, dan knalt hij'],
+  get frikandel() {
+    return [tekst('kart.frikandelSpeciaal'), tekst('kart.kortEnHard')];
+  },
+  get frikandel3() {
+    return [tekst('kart.drieFrikandellen'), tekst('kart.drieKeerEen')];
+  },
+  get banaan() {
+    return [tekst('kart.bananenschil'), tekst('hud.vasthoudenDektJe')];
+  },
+  get bal() {
+    return [tekst('kart.voetbal'), tekst('hud.loslatenSchietVooruit')];
+  },
+  get gans() {
+    return [tekst('kart.bozeGans'), tekst('hud.jaagtOpJe')];
+  },
+  get kroon() {
+    return [tekst('kart.burgemeesterskroon'), tekst('hud.nietTeRaken')];
+  },
+  get onweer() {
+    return [tekst('kart.onweersbui'), tekst('hud.maaktDeAnderen')];
+  },
+  get oliebol() {
+    return [tekst('kart.heteOliebol'), tekst('hud.gooienDanKnalt')];
+  },
 };
 const $ = id => document.getElementById(id),
   mk = (t, c, h) => {
@@ -27,7 +47,7 @@ const $ = id => document.getElementById(id),
     if (t == null) return '–:––';
     const m = Math.floor(t / 60),
       s = t - m * 60;
-    return `${m}:${s < 10 ? '0' : ''}${s.toFixed(2).replace('.', ',')}`;
+    return `${m}:${s < 10 ? '0' : ''}${getal(s, 2)}`;
   };
 const svg = (b, v = 64) => `<svg viewBox="0 0 ${v} ${v}" aria-hidden="true">${b}</svg>`;
 export const ICOON = {
@@ -57,6 +77,8 @@ export const ICOON = {
   ),
 };
 const ROL = ['frikandel', 'banaan', 'bal', 'gans', 'kroon', 'onweer', 'oliebol'];
+let gebouwd = [];
+haak('taal', () => H && !H.hidden && hudBouw(...gebouwd));
 let H = null,
   panelen = [],
   groot = null,
@@ -105,6 +127,7 @@ export function hudBouw(n, st) {
   H ||= document.body.appendChild(Object.assign(mk('div'), { id: 'kart-hud' }));
   H.replaceChildren();
   panelen = [];
+  gebouwd = [n, st];
   H.className = n < 2 ? 'een' : n === 2 ? 'twee' : 'vier';
   H.hidden = !st;
   document.body.classList.toggle('kartrit', !!st);
@@ -113,7 +136,7 @@ export function hudBouw(n, st) {
   for (let i = 0; i < n; i++) {
     const e = mk('section', 'kh');
     e.style.setProperty('--k', st.karts[i].kleur);
-    e.innerHTML = `${n > 1 ? `<b class="wie">Speler ${i + 1}</b>` : ''}<div class="vak"><i></i><em></em></div><div class="ding"><b></b><span></span></div><div class="gevaar"><i></i><span></span></div><div class="plek"><b></b><span>e</span></div><div class="munt">${ICOON.munt}<b></b></div><div class="ronde"><span>Ronde</span><b></b></div><div class="klok"></div><div class="vaart"><b></b><span>km/u</span></div><div class="drift"><i></i><i></i><i></i></div><p class="ber"></p><div class="terug">Verkeerde kant op</div><div class="veeg"></div>`;
+    e.innerHTML = `${n > 1 ? `<b class="wie">${tekst('kart.speler', { nr: i + 1 })}</b>` : ''}<div class="vak"><i></i><em></em></div><div class="ding"><b></b><span></span></div><div class="gevaar"><i></i><span></span></div><div class="plek"><b></b><span></span></div><div class="munt">${ICOON.munt}<b></b></div><div class="ronde"><span>${tekst('hud.ronde')}</span><b></b></div><div class="klok"></div><div class="vaart"><b></b><span>${KMU()}</span></div><div class="drift"><i></i><i></i><i></i></div><p class="ber"></p><div class="terug">${tekst('hud.verkeerdeKant')}</div><div class="veeg"></div>`;
     H.append(e);
     const q = s => e.querySelector(s);
     panelen.push({
@@ -200,7 +223,7 @@ export function hudStap(dt, st, klas) {
     }
   } else if (st.fase === 'race' && st.tijd < 1.1) {
     if (groot._t !== 'Start!') {
-      groot.textContent = groot._t = 'Start!';
+      groot.textContent = groot._t = tekst('hud.start');
       groot.className = 'groot';
       void groot.offsetWidth;
       groot.className = 'groot op go';
@@ -235,7 +258,7 @@ export function hudStap(dt, st, klas) {
         p.gid = gv.id;
         p.gi.innerHTML = ICOON[gv.id];
       }
-      set(p.gt, `Pas op, ${Math.max(1, Math.round(gv.d))} m`);
+      set(p.gt, tekst('hud.pasOpM', { m: Math.max(1, Math.round(gv.d)) }));
     }
     kl(p.vak, 'rol', rol);
     kl(p.vak, 'vol', !!k.ding);
@@ -244,6 +267,7 @@ export function hudStap(dt, st, klas) {
     if (p.pl !== k.plaats) {
       p.pl = k.plaats;
       set(p.pb, String(k.plaats));
+      set(p.pe, rang(k.plaats));
       p.plek.dataset.p = k.plaats;
       p.plek.classList.remove('wip');
       void p.plek.offsetWidth;
@@ -301,13 +325,15 @@ export function toonUitslag({ st, R, BANEN, punten, opnieuw, volgende, kiezen })
     ik = st.karts[0],
     stand = B ? [...R].sort((a, b) => B.punten[b.nr] - B.punten[a.nr]) : R;
   const kop = laatste
-    ? `${stand[0].naam === 'Jij' ? 'Jij wint' : stand[0].naam + ' wint'} de beker`
+    ? stand[0].mens && st.spelers < 2
+      ? tekst('hud.jijBeker')
+      : tekst('hud.wintBeker', { naam: stand[0].naam })
     : B
-      ? `Beker, race ${B.race} van ${BANEN.length}`
-      : ik.naam === 'Jij'
-        ? ['Gewonnen', 'Tweede', 'Derde', 'Vierde', 'Vijfde', 'Zesde', 'Zevende', 'Achtste'][ik.plaats - 1]
-        : `${R[0].naam} wint`;
-  e.innerHTML = `<h2>${kop}</h2>${ik.nieuwRec ? '<p class="over"><b>Nieuw record op deze baan</b></p>' : ''}${B ? '' : '<p class="kop"><span>Beste ronde</span><span>Eindtijd</span></p>'}<ol>${stand.map((k, i) => `<li class="${k.mens ? 'ik' : ''}"><b>${i + 1}</b><i style="background:${k.kleur}"></i><span>${k.naam}</span>${B ? `<em>+${punten[k.plaats - 1]}</em><strong>${B.punten[k.nr]}</strong>` : `<em>${k.rondes.length ? tijd(Math.min(...k.rondes)) : ''}</em><strong>${tijd(k.tijd)}</strong>`}</li>`).join('')}</ol><div class="knop">${laatste ? '' : `<button type="button" class="start">${B ? 'Volgende race' : 'Nog een keer'}</button>`}${B ? '' : '<button type="button" class="volg">Volgende baan</button>'}<button type="button" class="kiezen">Andere baan</button></div>`;
+      ? tekst('hud.bekerRaceVan', { r: B.race, n: BANEN.length })
+      : st.spelers < 2
+        ? tekst.lijst('hud.plaatsen')[ik.plaats - 1]
+        : tekst('hud.wint', { naam: R[0].naam });
+  e.innerHTML = `<h2>${kop}</h2>${ik.nieuwRec ? `<p class="over"><b>${tekst('hud.nieuwRecord')}</b></p>` : ''}${B ? '' : `<p class="kop"><span>${tekst('hud.besteRonde')}</span><span>${tekst('hud.eindtijd')}</span></p>`}<ol>${stand.map((k, i) => `<li class="${k.mens ? 'ik' : ''}"><b>${i + 1}</b><i style="background:${k.kleur}"></i><span>${k.naam}</span>${B ? `<em>+${punten[k.plaats - 1]}</em><strong>${B.punten[k.nr]}</strong>` : `<em>${k.rondes.length ? tijd(Math.min(...k.rondes)) : ''}</em><strong>${tijd(k.tijd)}</strong>`}</li>`).join('')}</ol><div class="knop">${laatste ? '' : `<button type="button" class="start">${B ? tekst('hud.volgendeRace') : tekst('hud.nogEenKeer')}</button>`}${B ? '' : `<button type="button" class="volg">${tekst('kart.volgendeBaan')}</button>`}<button type="button" class="kiezen">${tekst('hud.andereBaan')}</button></div>`;
   const q = s => e.querySelector(s);
   if (q('.start')) q('.start').onclick = B ? volgende : opnieuw;
   if (q('.volg')) q('.volg').onclick = volgende;

@@ -11,6 +11,8 @@ import { sfx } from '../../engine/geluid/audio.js';
 import { sparks } from '../../engine/effect/fx.js';
 import { setWay, goTo, game, PLACES } from '../game.js';
 import { toonUitslag, sluitUitslag } from '../uitslag.js';
+import { getal } from '../../engine/kern/taal/taal.js';
+import { t as tekst } from './taal/index.js';
 
 const VAST = STAD.sterren || [];
 const plekken = () => PLACES.filter(p => typeof p[2] === 'number'); // ook wat ontdek.js er later bij zet
@@ -42,7 +44,7 @@ function naamVan(x, z) {
   }
   if (best) return `bij ${best}`;
   const s = streetAt(x, z);
-  return s ? `op de ${s}` : 'gevonden';
+  return s ? tekst('ster.opDe', { straat: s }) : tekst('ster.gevonden');
 }
 /** tien nieuwe plekken, ruim uit elkaar, verspreid over de hele kaart */
 function nieuwePlekken() {
@@ -154,7 +156,7 @@ export function volgendeRonde() {
   save();
   wijsAf();
   zet();
-  ui.toast(`Ronde ${b.ronde}: de sterren liggen op nieuwe plekken`, `ronde${b.ronde}`);
+  ui.toast(tekst('ster.rondeDeSterren', { n: b.ronde }), `ronde${b.ronde}`);
 }
 /** dezelfde ronde nog eens vanaf nul */
 export function opnieuwZoeken() {
@@ -164,7 +166,7 @@ export function opnieuwZoeken() {
   save();
   wijsAf();
   zet();
-  ui.toast('De sterren staan er weer allemaal', 'opnieuw');
+  ui.toast(tekst('ster.deSterrenStaan'), 'opnieuw');
 }
 
 export function stopVrijStars() {
@@ -205,24 +207,24 @@ export function waarheen(x, z) {
     rechts = (dz * fx - dx * fz) / (d || 1);
   const kant =
     d < 12
-      ? 'vlakbij'
+      ? tekst('ster.vlakbij')
       : voor > 0.8
-        ? 'recht vooruit'
+        ? tekst('ster.rechtVooruit')
         : voor < -0.8
-          ? 'achter je'
+          ? tekst('ster.achterJe')
           : voor > 0.3
             ? rechts > 0
-              ? 'rechts vooruit'
-              : 'links vooruit'
+              ? tekst('ster.rechtsVooruit')
+              : tekst('ster.linksVooruit')
             : rechts > 0
-              ? 'rechts'
-              : 'links';
-  const m = d < 995 ? `${Math.round(d / 10) * 10 || 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`;
+              ? tekst('ster.rechts')
+              : tekst('ster.links');
+  const m = d < 995 ? `${Math.round(d / 10) * 10 || 10} m` : `${getal(d / 1000, 1)} km`;
   return `${m}, ${kant}`;
 }
 export function richting() {
   const q = dichtste();
-  return q ? `Volgende ster: ${waarheen(q.s.x, q.s.z)}` : '';
+  return q ? tekst('ster.volgendeSter', { waar: waarheen(q.s.x, q.s.z) }) : '';
 }
 
 export function wijsWeg() {
@@ -230,7 +232,7 @@ export function wijsWeg() {
   if (!q) return;
   goTo(q.s.x, q.s.z, 1);
   weg = q.s;
-  ui.toast(`De weg naar de ster ${naamVan(q.s.x, q.s.z)} staat aan`, 'sterweg');
+  ui.toast(tekst('ster.deWegNaar', { waar: naamVan(q.s.x, q.s.z) }), 'sterweg');
 }
 export const wijst = () => !!weg && !!game.way;
 export function wijsAf() {
@@ -250,23 +252,26 @@ function einde() {
   addMoney(bonus);
   sfx.win?.();
   uitslagOpen = true;
-  const rijen = [{ naam: 'Deze ronde', tijd: tijdTekst(b.tijd), ik: true }];
-  if (oud) rijen.push({ naam: 'Beste tot nu toe', tijd: tijdTekst(oud) });
+  const rijen = [{ naam: tekst('ster.dezeRonde'), tijd: tijdTekst(b.tijd), ik: true }];
+  if (oud) rijen.push({ naam: tekst('ster.besteTotNu'), tijd: tijdTekst(oud) });
   toonUitslag({
-    kop: `Alle ${vrijState.total} sterren`,
-    baan: `Ronde ${b.ronde}`,
+    kop: tekst('ster.alle', { n: vrijState.total }),
+    meta: { sterren: vrijState.total },
+    baan: tekst('ster.ronde', { n: b.ronde }),
     rijen,
-    tekst: `€ ${bonus} erbij.${oud && nieuw ? ' Je snelste ronde.' : ''} In de volgende ronde liggen de sterren ergens anders.`,
+    tekst: [tekst('ster.erbij', { e: bonus }), oud && nieuw ? tekst('ster.snelste') : '', tekst('ster.anders')]
+      .filter(Boolean)
+      .join(' '),
     knoppen: [
       [
-        'Volgende ronde',
+        tekst('spel.volgendeRonde'),
         () => {
           uitslagOpen = false;
           volgendeRonde();
         },
       ],
       [
-        'Eerst rondkijken',
+        tekst('ster.eerstRondkijken'),
         () => {
           uitslagOpen = false;
         },
@@ -305,8 +310,8 @@ export function updateVrijStars(dt) {
       else {
         const rest = vrijState.total - vrijState.found;
         G.big?.(
-          `Ster ${vrijState.found} van ${vrijState.total}`,
-          `${naamVan(s.x, s.z).replace(/^./, c => c.toUpperCase())}. € 20 erbij, nog ${rest} te gaan`,
+          tekst('ster.sterVan', { n: vrijState.found, tot: vrijState.total }),
+          tekst('ster.gepakt', { waar: naamVan(s.x, s.z).replace(/^./, c => c.toUpperCase()), e: 20, n: rest }),
           'win'
         );
       }

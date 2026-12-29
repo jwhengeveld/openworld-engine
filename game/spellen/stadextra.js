@@ -23,6 +23,7 @@ import { bouwGrap, stapGrap } from './grap/grap.js';
 import { bouwSpul } from './spul/index.js';
 import { bouwOmgeving } from './omgeving/index.js';
 import { bouwReizen } from './reizen/index.js';
+import { t } from './taal/index.js';
 export { postNieuws } from './extra/nieuws.js';
 export { LOOKS, volgendeLook, lakKleur, autoHerstel } from './extra/garage.js';
 export { activeTaxi, startTaxi, stopTaxi } from './extra/taxi.js';
@@ -99,7 +100,7 @@ function bouwBrandkranen(sc) {
     bk.jet.visible = true;
     sfx.geiser?.(1);
     G.egg?.('brandkraan');
-    postNieuws('Brandkraan lek gereden! Gratis autowasstraat van 9 meter hoog.');
+    postNieuws(t('stad.brandkraan'));
   };
 }
 
@@ -138,11 +139,11 @@ function bouwFontein(sc) {
       x: fp[0],
       z: fp[1],
       r: 3.4,
-      txt: () => 'Muntje in wensfontein gooien (€ 2)',
+      txt: () => t('stad.muntje'),
       go() {
         if (S.euro < 2) {
           sfx.bad();
-          ui.toast('Geen € 2? Dan mag je gratis knipogen naar de duiven.');
+          ui.toast(t('stad.geenMunt'));
           return;
         }
         addMoney(-2);
@@ -152,16 +153,16 @@ function bouwFontein(sc) {
           addMoney(50);
           pl.boost = 120;
           sfx.win();
-          ui.toast('De wensfontein geeft € 50 terug, en je hebt weer energie');
-          postNieuws('Geluksvogel wint € 50 uit de wensfontein op het Stadsplein.');
+          ui.toast(t('stad.fonteinWin'));
+          postNieuws(t('stad.geluksvogel'));
         } else {
           sfx.ok();
           ui.toast(
             pick([
-              `De fontein pruttelt. ${STAD.naam} waardeert uw bijdrage.`,
-              `Een duif pikt je wens op en vliegt naar ${wijkvak(STAD.wijken, 0, 1500) || 'de overkant'}.`,
-              'Wens ontvangen! Verwachte levertijd: 4 tot 6 werkweken.',
-              'Je muntje ligt nu gezellig bij de andere twee.',
+              t('stad.pruttel', { stad: STAD.naam }),
+              t('stad.duif', { waar: wijkvak(STAD.wijken, 0, 1500) || t('missie.overkant') }),
+              t('stad.wens'),
+              t('stad.gezellig'),
             ])
           );
         }
@@ -296,8 +297,8 @@ function stapDinos(dt) {
     if (Math.hypot(pl.x - d.x, pl.z - d.z) < 28 && !d.seen) {
       d.seen = 1;
       G.egg?.('dino');
-      ui.toast('Wacht even... staan daar twee dinosaurussen in Park Oudegein?!');
-      postNieuws('Wandelaar meldt twee bijzonder grote ganzen aan de bosrand van Park Oudegein.');
+      ui.toast(t('stad.dino'));
+      postNieuws(t('stad.ganzen'));
     }
   }
 }
@@ -313,8 +314,8 @@ function stapSpuiterij(dt) {
       pl.nitro = 1;
       resetPolitie();
       G.egg?.('spuit');
-      ui.toast('Nieuwe lak, volle nitro én geen politie meer!');
-      postNieuws('Verdachte verdwijnt door wasstraat en komt in een compleet andere kleur naar buiten.');
+      ui.toast(t('stad.lak'));
+      postNieuws(t('stad.wasstraat'));
     }
   }
 }

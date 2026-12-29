@@ -31,6 +31,7 @@ import {
   klank,
   rijCam,
 } from './trambestuur.js';
+import { t as tekst } from '../taal/index.js';
 
 // ================= speler
 /** zegt wat de speler bij de tram nu met E kan doen, of null */
@@ -40,43 +41,47 @@ export function tramThing() {
     const t = pl.tram;
     if (isBus(t)) return busBinnen();
     if (t.drv) {
-      if (inZone(t)) return { t: 'deur', txt: 'Deuren openen' };
-      if (t.at) return { t: 'deur', txt: 'Deuren sluiten' };
+      if (inZone(t)) return { t: 'deur', txt: tekst('ov.deurOpen') };
+      if (t.at) return { t: 'deur', txt: tekst('ov.deurDicht') };
       return t.v < 0.4 && regels.cabineKnop
-        ? { t: 'cabuit', txt: 'Cabine verlaten' }
+        ? { t: 'cabuit', txt: tekst('ov.cabineUit') }
         : t.nextStop
           ? null
-          : { t: 'wacht', txt: 'Geen haltes meer op deze kaart' };
+          : { t: 'wacht', txt: tekst('ov.geenHaltes') };
     }
     const k = nearDoor(pl.tu);
     if (t.open > 0.8 && Math.abs(DOORS[k] - pl.tu) < 1.1 && !pl.sit)
-      return { t: 'uit', txt: `Uitstappen bij ${t.at?.n || 'de halte'}` };
+      return { t: 'uit', txt: tekst('ov.uitBij', { stop: t.at?.n || tekst('ov.deHalte') }) };
     /* aan een halte kun je er altijd uit, waar je ook zit of staat */ if (
       t.open > 0.8 &&
       t.at &&
       (pl.sit || pl.tu > 3.3)
     )
-      return { t: 'uit', txt: `Uitstappen bij ${t.at.n}` };
+      return { t: 'uit', txt: tekst('ov.uitBij', { stop: t.at.n }) };
     /* soft: alleen in beeld als hij stilstaat, onderweg is het uitzicht belangrijker */ if (pl.sit)
-      return { t: 'staan', txt: 'Opstaan', soft: true };
-    if (pl.tu < 3.3) return { t: 'cab', txt: 'De cabine in: zelf rijden' };
+      return { t: 'staan', txt: tekst('ov.opstaan'), soft: true };
+    if (pl.tu < 3.3) return { t: 'cab', txt: tekst('ov.cabineIn') };
     const s = seatNear(t);
-    if (s >= 0) return { t: 'zit', o: s, txt: 'Gaan zitten' };
+    if (s >= 0) return { t: 'zit', o: s, txt: tekst('ov.zitten') };
     return {
       t: 'wacht',
-      txt: t.at ? `Halte ${t.at.n}` : t.nextStop ? `Volgende halte: ${t.nextStop.n}` : 'Deze tram keert zo om',
+      txt: t.at
+        ? tekst('ov.halte', { stop: t.at.n })
+        : t.nextStop
+          ? tekst('ov.volgende', { stop: t.nextStop.n })
+          : tekst('ov.keertOm'),
     };
   }
   for (const t of trams) {
     if (t.v > 0.4) continue;
     const c = inTram(t, 1.6, 0);
     if (Math.hypot(c.x - pl.x, c.z - pl.z) < 3.1 && Math.abs(c.y - pl.y) < 2)
-      return { t: 'cab', o: t, txt: `Tram naar ${t.dest} besturen` };
+      return { t: 'cab', o: t, txt: tekst('ov.besturen', { naar: t.dest }) };
     if (t.open > 0.7)
       for (let k = 0; k < 5; k++) {
         const d = doorPos(t, k, t.kant * 1.5);
         if (Math.hypot(d.x - pl.x, d.z - pl.z) < 2.3 && Math.abs(d.y - pl.y) < 1.5)
-          return { t: 'tram', o: t, k, txt: `Tram naar ${t.dest} instappen` };
+          return { t: 'tram', o: t, k, txt: tekst('ov.tramIn', { naar: t.dest }) };
       }
   }
   return busThing();
@@ -115,13 +120,7 @@ export function tramAct(n) {
       pl.yaw = t.m[0].h;
       pl.pitch = -0.05;
       S.trams = (S.trams || 0) + 1;
-      ui.toast(
-        pick([
-          `Welkom in de tram richting ${t.dest}. Loop gerust rond`,
-          'Ingecheckt! (Je saldo is een geheim tussen jou en het paaltje)',
-          'Piep. Fijne reis. Loop gerust naar voren',
-        ])
-      );
+      ui.toast(pick([tekst('ov.welkomTram', { naar: t.dest }), tekst('ov.ingecheckt'), tekst('ov.piep')]));
       sfx.piep?.();
       G.ev?.('tram');
       stapIn(t);
@@ -143,18 +142,9 @@ export function tramAct(n) {
       t.start = null;
       zichtTerug();
       beginDienst(t);
-      say(
-        t.man,
-        pick([
-          'Pauze! Eindelijk. Niks raken, hè?',
-          'Hier, jij doet het maar',
-          'Rechter pedaal is ook rem. Grapje. Denk ik',
-        ])
-      );
+      say(t.man, pick([tekst('ov.pauze'), tekst('ov.doeMaar'), tekst('ov.pedaal')]));
       ui.toast(
-        aanraak()
-          ? 'Jij rijdt! Gas is rijden, Rem is remmen. Je kunt de knoppen op de tafel ook aantikken'
-          : `Jij rijdt! ${knopOf('W')} is rijden, ${knopOf('S')} is remmen. Alles op de tafel werkt ook met de muis, ${knopOf('V')} wisselt van standpunt`
+        aanraak() ? tekst('ov.jijRijdtTik') : tekst('ov.jijRijdt', { w: knopOf('W'), s: knopOf('S'), v: knopOf('V') })
       );
       eindReis();
       G.ev?.('bestuurder');
@@ -163,7 +153,7 @@ export function tramAct(n) {
       release(t);
       Object.assign(pl, { tu: 3.4, tw: 0, tr0: 0 });
       stapIn(t);
-      ui.toast('De bestuurder neemt het weer over, zichtbaar opgelucht');
+      ui.toast(tekst('ov.overgenomen'));
       return true;
     case 'zit':
       pl.sit = SEATS[n.o];
@@ -180,10 +170,7 @@ export function tramAct(n) {
       if (t.at) {
         if (busy(t)) {
           sfx.bad();
-          ui.toast(
-            pick(['Er staat nog iemand tussen de deuren. Klassieker', 'Wacht even, die mevrouw rent voor haar leven']),
-            'tussen'
-          );
+          ui.toast(pick([tekst('ov.tussenDeur'), tekst('ov.rent')]), 'tussen');
           return true;
         }
         t.opening = false;
@@ -194,13 +181,7 @@ export function tramAct(n) {
         const e = t.stopErr;
         speak?.(t.at.n);
         ui.toast(
-          e < 0.6
-            ? 'Perfect gestopt! Tot op de tegel'
-            : e < 2
-              ? 'Netjes gestopt'
-              : e < 4.5
-                ? 'Bijna goed. De voorste reizigers springen'
-                : 'Eh, dit is meer in de buurt van de halte'
+          e < 0.6 ? tekst('ov.perfect') : e < 2 ? tekst('ov.netjes') : e < 4.5 ? tekst('ov.bijna') : tekst('ov.buurt')
         );
         e < 2 ? sfx.win() : sfx.ok();
       }
@@ -242,7 +223,7 @@ function stapMee(t, dt) {
   reis.m += t.v * dt;
   reis.laat = t.rit?.v || 0;
   if (t.ru > 0 && t.open > 0.9 && (t.ru -= dt) <= 0) {
-    ui.toast('Eindpunt. Iedereen stapt uit, ook wie net zo lekker zat');
+    ui.toast(tekst('ov.eindIedereen'));
     exitTram();
     return true;
   }
@@ -285,7 +266,7 @@ function stapMee(t, dt) {
     t.rg = nx;
     roep('reis', 'nader', reis);
   }
-  const s = `${nx.n}: de tram stopt`;
+  const s = tekst('ov.stopt', { stop: nx.n });
   if (reis.stop && t.info !== s) info(t, s);
   return false;
 }

@@ -27,6 +27,7 @@ import {
   auto,
 } from './tramdienst.js';
 import { drive, zicht, meerij } from './trambestuur.js';
+import { t as tekst } from '../taal/index.js';
 export { MODS, setSign } from './tramvorm.js';
 export { NR, spoorHaltes, spoorNaar, gladSpoor, spoorLijnen, spoorPlek } from './rijlijn.js';
 export { perrons, perronPlekken } from './perron.js';
@@ -86,7 +87,7 @@ export function buildTrams(scene, W) {
       comfort: 1,
     };
     t.man = { ...outfit(), rol: 'chauffeur' };
-    t.info = `Welkom in lijn ${NR[c.k]}`;
+    t.info = tekst('ov.welkomLijn', { n: NR[c.k] });
     trams.push(t);
     if (live.aan) naarStal(t);
   }
@@ -153,11 +154,13 @@ export function stapTram(t, dt, p) {
   t.nextStop = nx;
   if (nx && t.gong !== nx && nx.s - t.s < 230 && t.dwell <= 0) {
     t.gong = nx;
-    info(t, `Volgende halte: ${nx.n}`);
+    info(t, tekst('ov.volgende', { stop: nx.n }));
     if (mine) {
       sfx.gong?.();
       speak?.(
-        `Volgende halte: ${nx.n}.${nx.eind ? ' Dit is het eindpunt. Vergeet uw spullen niet, en uw kinderen ook niet.' : nx.i % 3 ? '' : ` Uitstapzijde ${nx.kant > 0 ? 'rechts' : 'links'}. Denk aan uw spullen, en aan uw medemens.`}`
+        tekst(nx.eind ? 'ov.omroepEind' : nx.i % 3 ? 'ov.omroep' : nx.kant > 0 ? 'ov.omroepRechts' : 'ov.omroepLinks', {
+          stop: nx.n,
+        })
       );
     }
   }
@@ -211,14 +214,7 @@ function ram(t, dt) {
       if (t.drv) {
         G.ev?.('ram');
         t.comfort = Math.max(0, t.comfort - 0.12);
-        ui.toast(
-          pick([
-            'Volgens de verzekering stond die daar al scheef',
-            'De tram heeft altijd voorrang. Punt',
-            'Boem is ho. Behalve voor veertig ton tram',
-            'Die auto had een vrije baan. Tot nu',
-          ])
-        );
+        ui.toast(pick([tekst('ov.schade1'), tekst('ov.schade2'), tekst('ov.schade3'), tekst('ov.schade4')]));
       }
     }
   });

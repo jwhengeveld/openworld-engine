@@ -4,6 +4,7 @@
 import * as T from 'three';
 import { G } from '../kern/core.js';
 import { V, TAFEL, donker, rubber, staal, zilver, maakBediening } from './cabinebouw.js';
+import { t as zeg } from '../taal/index.js';
 import { ZIJ, cabPlan } from './cabine.js';
 import { WIT, GROEN, GRIJS, AMBER, INKT, tekenvel, meter } from './meters.js';
 
@@ -425,7 +426,7 @@ function tramScherm() {
       vlak(697, 146, 94, 10, '#465964');
       vlak(697, 146, (94 * Math.abs(kr)) / 20, 10, kr < 0 ? AMBER : GROEN);
       vlak(800, 0, 400, 48, '#354959');
-      tekst('DEUREN', 815, 35, 30);
+      tekst(zeg('cabinescherm.deuren'), 815, 35, 30);
       tekst('TRAM  ' + s.nr, 1184, 35, 27, GRIJS, 236, 'right');
       const kl = gat ? AMBER : GROEN;
       for (let i = 0; i < 5; i++) {
@@ -439,7 +440,9 @@ function tramScherm() {
         }
       }
       tekst(
-        gat ? `${s.kant === 1 ? 'RECHTS' : 'LINKS'}  ·  ${s.deur === 1 ? 'OPEN' : 'BEWEEGT'}` : 'ALLES DICHT',
+        gat
+          ? `${zeg(s.kant === 1 ? 'cabinescherm.rechts' : 'cabinescherm.links')}  ·  ${zeg(s.deur === 1 ? 'cabinescherm.isOpen' : 'cabinescherm.beweegt')}`
+          : zeg('cabinescherm.allesDicht'),
         1000,
         201,
         40,

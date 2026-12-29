@@ -1,5 +1,6 @@
 // Brandweer: een dienst van zes meldingen. Vier branden die steeds lastiger worden en twee keer hulpverlening (hulpverlening.js); het water komt uit de tank en de brandkraan (water.js).
 // Alles wat beeld geeft (vuurlicht, container, richtring) wordt één keer in buildBrandweer gemaakt en daarna alleen verplaatst en aan of uit gezet.
+import { knopOf } from '../../engine/kern/invoer/acties.js';
 import { STAD } from '../../engine/kern/stad.js';
 import { puntLamp } from '../../engine/beeld/licht.js';
 import * as T from 'three';
@@ -23,6 +24,8 @@ import { water, buildWater, zetKraan, ruimWater, stapWater } from './water.js';
 import { stapWijken, vergeetWijken } from '../wijken.js';
 import { KLUSSEN, boomBij, buildKlus, zetKlus, stapKlus, ruimKlus, klusBlok } from './hulpverlening.js';
 import { laadGeluiden } from './geluid.js';
+import { getal, geld } from '../../engine/kern/taal/taal.js';
+import { t as tekst } from './taal/index.js';
 
 /** per melding van de dienst: wat er kan branden, hoeveel haarden en of het waait */
 const DIENST = [
@@ -34,20 +37,44 @@ const DIENST = [
   { kan: ['Grote brand'], n: 6, wind: 1.4 },
 ];
 const AANGEKOMEN = {
-  Woningbrand: 'Daar, het huis brandt!',
-  Dakbrand: 'Kijk, het dak staat in brand!',
-  'Grote brand': 'Snel, de hele gevel brandt!',
-  Autobrand: 'Mijn auto staat in de fik!',
-  Containerbrand: 'Die container brandt als een fakkel',
-  Bermbrand: 'De hele berm vliegt in brand!',
-  'Kat in de boom': 'Daarboven zit hij, hij durft niet meer!',
-  'Boom over de weg': 'Niemand kan er langs, kunt u zagen?',
-  Wateroverlast: 'De put is verstopt, alles loopt onder!',
+  get Woningbrand() {
+    return tekst('brand.daarHetHuis');
+  },
+  get Dakbrand() {
+    return tekst('brand.kijkHetDak');
+  },
+  get 'Grote brand'() {
+    return tekst('brand.snelDeHele');
+  },
+  get Autobrand() {
+    return tekst('brand.mijnAutoStaat');
+  },
+  get Containerbrand() {
+    return tekst('brand.dieContainerBrandt');
+  },
+  get Bermbrand() {
+    return tekst('brand.deHeleBerm');
+  },
+  get 'Kat in de boom'() {
+    return tekst('brand.daarbovenZitHij');
+  },
+  get 'Boom over de weg'() {
+    return tekst('brand.niemandKanEr');
+  },
+  get Wateroverlast() {
+    return tekst('brand.dePutIs');
+  },
 };
 const BEDANKT = {
-  'Kat in de boom': 'Poes! Dank u wel',
-  'Boom over de weg': 'Mooi, we kunnen er weer door',
-  Wateroverlast: 'Droge voeten, dank u wel!',
+  get 'Kat in de boom'() {
+    return tekst('brand.poesDankU');
+  },
+  get 'Boom over de weg'() {
+    return tekst('brand.mooiWeKunnen');
+  },
+  get Wateroverlast() {
+    return tekst('brand.drogeVoetenDank');
+  },
 };
 const BEREIK = 32;
 
@@ -509,7 +536,12 @@ function meld({ q, len }) {
   } catch {}
   speel('gong', 0.7) || sfx.alarm?.();
   ui.toast(
-    `Melding ${brandState.nr} van ${DIENST.length}: ${soort.toLowerCase()}, ${brandState.street}${regel.wind > 1 ? '. Harde wind' : regel.wind ? '. Het waait' : ''}`,
+    tekst(regel.wind > 1 ? 'brand.meldingHard' : regel.wind ? 'brand.meldingWind' : 'brand.melding', {
+      nr: brandState.nr,
+      tot: DIENST.length,
+      wat: tekst('soort.' + soort).toLowerCase(),
+      straat: brandState.street,
+    }),
     'brand'
   );
 }
@@ -523,7 +555,7 @@ const cijfer = gered =>
         10
       )
     : 4;
-const komma = c => c.toFixed(1).replace('.', ',');
+const komma = c => getal(c, 1);
 
 /** na een melding: in het lijstje zetten en verder, of na de laatste de uitslag */
 function sluitMelding(gered) {
@@ -532,8 +564,10 @@ function sluitMelding(gered) {
   brandState.som += c;
   brandState.cijfer = komma(c);
   lijst.push({
-    naam: `${brandState.title}, ${brandState.street}`,
-    tijd: gered ? `${fmt(brandState.tijd)}  cijfer ${komma(c)}  € ${pay}` : `niet op tijd  cijfer ${komma(c)}`,
+    naam: `${tekst('soort.' + brandState.title)}, ${brandState.street}`,
+    tijd: gered
+      ? `${fmt(brandState.tijd)}  ${tekst('brand.cijfer', { c: komma(c) })}  ${geld(pay)}`
+      : `${tekst('brand.nietOpTijd')}  ${tekst('brand.cijfer', { c: komma(c) })}`,
     ik: false,
   });
   if (gered) {
@@ -566,13 +600,19 @@ function uitslag() {
   } catch {}
   speel(g === n ? (gem > oud + 0.05 && oud ? 'record' : 'gewonnen') : 'klaar', 0.8);
   toonUitslag({
-    kop: g === n ? 'Alles goed afgelopen' : 'Dienst voorbij',
-    baan: `${g} van de ${n} meldingen op tijd, gemiddeld een ${komma(gem)}`,
+    kop: g === n ? tekst('brand.allesGoedAfgelopen') : tekst('brand.dienstVoorbij'),
+    baan: tekst('brand.vanDeMeldingen', { g, n, c: komma(gem) }),
     rijen: lijst,
-    tekst: `Verdiend: € ${brandState.verdiend}. Water gebruikt: ${Math.round(water.gebruikt / 10) * 10} liter. ${!oud ? '' : gem > oud + 0.05 ? `Nieuw beste cijfer, het was ${komma(oud)}.` : `Je beste dienst: een ${komma(oud)}.`}`,
+    meta: { alles: g === n },
+    tekst: [
+      tekst('brand.verdiend', { e: brandState.verdiend, l: Math.round(water.gebruikt / 10) * 10 }),
+      oud ? tekst(gem > oud + 0.05 ? 'brand.nieuwBeste' : 'brand.jeBeste', { c: komma(oud) }) : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
     knoppen: [
-      ['Nog een dienst', nieuweDienst],
-      ['Stoppen', () => G.switchMode?.('vrij')],
+      [tekst('brand.nogEenDienst'), nieuweDienst],
+      [tekst('brand.stoppen'), () => G.switchMode?.('vrij')],
     ],
   });
 }
@@ -609,7 +649,7 @@ export function wagenTerug() {
 export function wisselSirene() {
   if (!brandState.active) return;
   brandState.sirene = !brandState.sirene;
-  ui.toast(brandState.sirene ? 'Sirene aan' : 'Sirene uit', 'sirene');
+  ui.toast(brandState.sirene ? tekst('brand.sireneAan') : tekst('brand.sireneUit'), 'sirene');
 }
 /** de claxontoets in de brandweerwagen schakelt de sirene */ export const sireneToets = () =>
   brandState.active && pl.car === fireCar && pl.mode === 'car' ? (wisselSirene(), true) : false;
@@ -753,15 +793,15 @@ export function updateBrandweer(dt, wantSpray = false) {
   brandState.hint = !aan.length
     ? ''
     : !slang && d < 60
-      ? 'Haal de brandweerwagen erbij'
+      ? tekst('brand.haalDeBrandweerwagen')
       : doel && !druk
-        ? 'De tank is leeg: rijd naar de brandkraan'
+        ? tekst('brand.deTankIs')
         : doel
           ? 'raak'
           : achter && dichtbij
-            ? 'Er staat een gebouw voor: rijd naar de voorkant'
+            ? tekst('brand.erStaatEen')
             : d < 60
-              ? 'Nog iets dichterbij'
+              ? tekst('brand.nogIetsDichterbij')
               : '';
 
   const canSpray = wantSpray && !!doel && druk > 0;
@@ -769,10 +809,7 @@ export function updateBrandweer(dt, wantSpray = false) {
   if (wantSpray && !canSpray && aan.length && d < 90 && (hintT -= dt) <= 0) {
     hintT = 3;
     speel('fout', 0.5);
-    ui.toast(
-      brandState.hint && brandState.hint !== 'raak' ? brandState.hint : 'Te ver weg voor het waterkanon',
-      'brandmis'
-    );
+    ui.toast(brandState.hint && brandState.hint !== 'raak' ? brandState.hint : tekst('brand.teVerWeg'), 'brandmis');
   }
   richt.visible = !!doel;
   if (doel) {
@@ -835,7 +872,7 @@ export function updateBrandweer(dt, wantSpray = false) {
     water.gebruikt += l * 18;
     if (!water.tank && !kraan) {
       speel('fout', 0.6);
-      ui.toast('De tank is leeg. Zet de wagen bij de brandkraan', 'brandmis');
+      ui.toast(tekst('brand.deTankIsLeeg'), 'brandmis');
     }
     doel.hp = Math.max(0, doel.hp - dt * 38 * druk);
     doel.nat = 9;
@@ -873,20 +910,12 @@ export function updateBrandweer(dt, wantSpray = false) {
       h.act = i & 1 ? 'juich' : 'klap';
       if (h.mn) h.mn.anr = undefined;
     });
-    if (kijkers[0])
-      say(
-        kijkers[0],
-        ['Goed gedaan, zeg!', 'Mijn kat zat al buiten hoor', 'Wat een snelle hulp!'][brandState.nr % 3],
-        4
-      );
-    ui.toast(
-      `De brand is uit. Cijfer ${brandState.cijfer}, ${Math.round(brandState.schade)}% schade. € ${pay} erbij`,
-      'firewin'
-    );
+    if (kijkers[0]) say(kijkers[0], tekst.lijst('brand.dank')[brandState.nr % 3], 4);
+    ui.toast(tekst('brand.deBrandIs', { c: brandState.cijfer, s: Math.round(brandState.schade), e: pay }), 'firewin');
   } else if (brandState.schade >= 100) {
     sluitMelding(false);
     speel('verloren', 0.7);
-    ui.toast('Te laat, alles is uitgebrand', 'brandweg');
+    ui.toast(tekst('brand.teLaatAlles'), 'brandweg');
     for (const h of haarden) h.hp = 0;
     brandState.firePct = 0;
     brandState.aan = 0;
@@ -925,7 +954,7 @@ function verspreid(dt, doel) {
       speel('suis', 0.6);
       if (G.time > (verspreid.t || 0)) {
         verspreid.t = G.time + 9;
-        ui.toast(w ? 'De wind jaagt het vuur verder' : 'Het vuur slaat over', 'brandwind');
+        ui.toast(w ? tekst('brand.deWindJaagt') : tekst('brand.hetVuurSlaat'), 'brandwind');
       }
     }
   }
@@ -939,17 +968,16 @@ function aangekomen(d) {
   setWay(null);
   brandState.sirene = false;
   if (kijkers[0]) say(kijkers[0], AANGEKOMEN[brandState.title], 3.5);
-  const knop = aanraak() ? 'Houd de knop Water ingedrukt' : 'Houd F ingedrukt',
-    en = 'h' + knop.slice(1),
-    t = brandState.title;
-  const wat = !brandState.klus
-    ? `${knop} om te blussen`
-    : t === 'Kat in de boom'
-      ? `zet de wagen onder de boom en ${en} voor de ladder`
-      : t === 'Boom over de weg'
-        ? `${en} bij de stam om te zagen`
-        : `zet de wagen bij de plas en ${en} om te pompen`;
-  ui.toast(`Ter plaatse in ${fmt(brandState.tijd)}: ${wat}`, 'brandhier');
+  const klus = brandState.title,
+    taak = !brandState.klus
+      ? 'blus'
+      : klus === 'Kat in de boom'
+        ? 'kat'
+        : klus === 'Boom over de weg'
+          ? 'boom'
+          : 'pomp',
+    wat = tekst(`taak.${taak}${aanraak() ? 'Knop' : 'Toets'}`, { toets: knopOf('F') });
+  ui.toast(tekst('brand.terPlaatseIn', { tijd: fmt(brandState.tijd), wat }), 'brandhier');
 }
 
 function hulpStap(dt, knop) {
@@ -974,23 +1002,18 @@ function hulpStap(dt, knop) {
     });
     if (kijkers[0]) say(kijkers[0], BEDANKT[brandState.title], 4);
     const klaar = {
-      'Kat in de boom': 'De kat is veilig',
-      'Boom over de weg': 'De weg is weer vrij',
-      Wateroverlast: 'De straat is weer droog',
+      'Kat in de boom': tekst('brand.deKatIs'),
+      'Boom over de weg': tekst('brand.deWegIs'),
+      Wateroverlast: tekst('brand.deStraatIs'),
     }[brandState.title];
-    ui.toast(`${klaar}. Cijfer ${brandState.cijfer}, € ${pay} erbij`, 'firewin');
+    ui.toast(tekst('brand.cijferErbij', { klaar, c: brandState.cijfer, e: pay }), 'firewin');
   } else if (brandState.schade >= 100) {
     const t = brandState.title;
     sluitMelding(false);
     speel('verloren', 0.7);
     ruimKlus();
     brandState.firePct = 0;
-    ui.toast(
-      t === 'Kat in de boom'
-        ? 'De kat is zelf al naar beneden geklommen'
-        : 'Het duurde te lang, een andere ploeg neemt het over',
-      'brandweg'
-    );
+    ui.toast(t === 'Kat in de boom' ? tekst('brand.deKatIsZelf') : tekst('brand.hetDuurdeTe'), 'brandweg');
   }
 }
 

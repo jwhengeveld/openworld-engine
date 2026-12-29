@@ -3,17 +3,54 @@ import { STAD } from '../../engine/kern/stad.js';
 import { G, CLS, ground, collide, kaartKlas } from '../../engine/kern/core.js';
 import { net, nearSegs, streetAt } from '../../engine/wereld/net.js';
 import { pl } from '../../engine/speler/player.js';
+import { haak } from '../../engine/kern/haken.js';
+import { t } from './taal/index.js';
 
 /** prio 1 = spoed (snel en met sirene), 2 = vlot, 3 = rustig aan */
 export const SOORTEN = {
   vlucht: { prio: 1, tempo: 12, extra: 18 },
-  ongeval: { prio: 1, tempo: 12, extra: 18, titel: 'Aanrijding' },
-  diefstal: { prio: 2, tempo: 10, extra: 25, titel: 'Winkeldiefstal' },
-  zoek: { prio: 2, tempo: 10, extra: 25, titel: 'Vermist' },
-  huis: { prio: 2, tempo: 10, extra: 45, titel: 'Verdachte in een woning' },
-  controle: { prio: 3, tempo: 8, extra: 35, titel: 'Verkeerscontrole' },
+  ongeval: {
+    prio: 1,
+    tempo: 12,
+    extra: 18,
+    get titel() {
+      return t('melding.aanrijding');
+    },
+  },
+  diefstal: {
+    prio: 2,
+    tempo: 10,
+    extra: 25,
+    get titel() {
+      return t('zaak.winkeldiefstal');
+    },
+  },
+  zoek: {
+    prio: 2,
+    tempo: 10,
+    extra: 25,
+    get titel() {
+      return t('melding.vermist');
+    },
+  },
+  huis: {
+    prio: 2,
+    tempo: 10,
+    extra: 45,
+    get titel() {
+      return t('melding.verdachteInEen');
+    },
+  },
+  controle: {
+    prio: 3,
+    tempo: 8,
+    extra: 35,
+    get titel() {
+      return t('melding.verkeerscontrole');
+    },
+  },
 };
-export const PRIO = ['', 'Spoed', 'Vlot', 'Rustig'];
+export const PRIO = () => ['', t('melding.spoed'), t('melding.vlot'), t('melding.rustig')];
 /** seconden die je krijgt om op afstand d te zijn: omwegen tellen mee */
 export const aanrijtijd = (soort, d) => Math.round((d * 1.35) / SOORTEN[soort].tempo + SOORTEN[soort].extra);
 
@@ -30,20 +67,21 @@ const WENS = {
 const rijweg = e => e.k >= 2 && e.k <= 5 && e.L >= 18,
   midden = e => e.p[e.p.length >> 1];
 let vast = null;
+haak('taal', () => (vast = null)); // de namen staan in de taal van de speler
 /** kruispunten, water, groen en gewone straten: een keer uit het wegennet en de kaart gehaald */
 function zoekPlekken() {
   if (vast) return vast;
   const L = (vast = []);
   for (const p of STAD.plekken || [])
     if (typeof p[2] === 'number' && !['toren', 'windmolens', 'plofsluis', 'galecopperbrug'].includes(p[0]))
-      L.push({ s: 'bekend', x: p[2], z: p[3], naam: 'bij ' + p[1] });
+      L.push({ s: 'bekend', x: p[2], z: p[3], naam: t('melding.bij', { plek: p[1] }) });
   for (let n = 0; n < net.out.length; n++) {
     const C = net.out[n].filter(q => q[0].k >= 2 && q[0].k <= 5);
     if (C.length < 3) continue;
     const namen = [...new Set(C.map(q => net.names[q[0].n]).filter(Boolean))];
     if (namen.length < 2) continue;
     const q = net.pos[n];
-    L.push({ s: 'kruising', x: q[0], z: q[2], naam: `op de kruising van ${namen[0]} en ${namen[1]}` });
+    L.push({ s: 'kruising', x: q[0], z: q[2], naam: t('melding.opDeKruising', { a: namen[0], b: namen[1] }) });
   }
   let stap = 0;
   for (const e of net.E) {
@@ -62,21 +100,44 @@ function zoekPlekken() {
       s: water >= 2 ? 'water' : groen >= 5 ? 'park' : 'weg',
       x: m[0],
       z: m[2],
-      naam: water >= 2 ? `bij het water aan ${straat}` : groen >= 5 ? `in het groen bij ${straat}` : `aan ${straat}`,
+      naam:
+        water >= 2
+          ? t('melding.bijHetWater', { straat })
+          : groen >= 5
+            ? t('melding.inHetGroen', { straat })
+            : t('melding.aan', { straat }),
     });
   }
   return L;
 }
 const ZAAK = {
-  Supermarkt: 'de supermarkt',
-  Bakkerij: 'de bakkerij',
-  Café: 'het café',
-  Kapper: 'de kapper',
-  Drogisterij: 'de drogisterij',
-  Restaurant: 'het restaurant',
-  Warenhuis: 'het warenhuis',
-  Opticien: 'de opticien',
-  Bloemen: 'de bloemenwinkel',
+  get Supermarkt() {
+    return t('melding.deSupermarkt');
+  },
+  get Bakkerij() {
+    return t('melding.deBakkerij');
+  },
+  get Café() {
+    return t('melding.hetCafe');
+  },
+  get Kapper() {
+    return t('melding.deKapper');
+  },
+  get Drogisterij() {
+    return t('melding.deDrogisterij');
+  },
+  get Restaurant() {
+    return t('melding.hetRestaurant');
+  },
+  get Warenhuis() {
+    return t('melding.hetWarenhuis');
+  },
+  get Opticien() {
+    return t('melding.deOpticien');
+  },
+  get Bloemen() {
+    return t('melding.deBloemenwinkel');
+  },
 };
 /** winkels uit de stad, zonder de naam van de zaak */
 const winkels = () =>
@@ -88,7 +149,7 @@ const winkels = () =>
         s: 'winkel',
         x: S.x,
         z: S.z,
-        naam: `bij ${ZAAK[S.soort] || 'een winkel'}${straat ? ', ' + straat : ''}`,
+        naam: t(straat ? 'melding.bijZaak' : 'melding.bij', { plek: ZAAK[S.soort] || t('melding.winkel'), straat }),
       };
     });
 

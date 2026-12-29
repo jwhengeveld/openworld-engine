@@ -19,6 +19,7 @@ import { klok, LAAG, politieKeus } from '../deel.js';
 import { autoHerstel } from '../stadextra.js';
 import { setPolitieEnabled } from '../actie/politie.js';
 import { politie, beginBij } from '../start/start.js';
+import { t } from './taal/index.js';
 const hex = c =>
   '#' +
   c
@@ -30,18 +31,26 @@ const hex = c =>
     .join('');
 
 export default {
-  reizen: 'Tijdens het slopen rijd je er zelf heen.', // op de kaart niet meteen ergens heen
+  get reizen() {
+    return t('spel.tijdensHetSlopen');
+  }, // op de kaart niet meteen ergens heen
   regels: { autoVast: true, nitroTempo: 1, nitroVol: true, hud: 'race' },
   tekening: 'M3 21h18M5 21V9h8v12M8 12h2M8 16h2M13 4l6 5M19 9a2.5 2.5 0 1 0 .1 0',
   id: 'sloop',
-  naam: 'Slopen',
-  desc: 'Ram in twee minuten de tegenstanders in de prak en rijd alles omver. Hoe sneller achter elkaar, hoe meer punten.',
+  get naam() {
+    return t('spel.slopen');
+  },
+  get desc() {
+    return t('spel.ramInTwee');
+  },
   css: true,
   bouw: buildSloop,
   instellingen: [
     {
       sleutel: 'wagen',
-      naam: 'Wagen',
+      get naam() {
+        return t('spel.wagen');
+      },
       std: () => sloopDerby.type,
       opties: () =>
         Object.entries(WAGENS).map(([w, q]) => ({
@@ -50,10 +59,15 @@ export default {
           kleur: Array.isArray(q.col) ? hex(q.col) : undefined,
         })),
     },
-    beginBij('weg', { naam: 'Slopen in de buurt van' }),
+    {
+      ...beginBij('weg', { gewoon: () => t('spel.gewoon') }),
+      get naam() {
+        return t('spel.buurt');
+      },
+    },
     politie(() => (G.set.politie === false ? 'uit' : 'aan')),
   ],
-  record: () => (sloopDerby.best ? `Record: ${sloopDerby.best} punten` : ''),
+  record: () => (sloopDerby.best ? t('spel.recordPunten', { n: sloopDerby.best }) : ''),
   start(w = {}) {
     zetLive(false);
     G.hour = 16.5;
@@ -70,31 +84,31 @@ export default {
       vast = d.active && pl.muur > 1.5;
     return {
       groot: d.score,
-      eenheid: 'punten',
+      eenheid: t('spel.punten'),
       t: uit
-        ? 'Tijd is om'
+        ? t('spel.tijdIsOm')
         : d.aftel > 0
-          ? 'Klaar voor de start'
+          ? t('spel.klaarVoorDe')
           : d.combo > 1
-            ? `${d.combo} keer zoveel`
+            ? t('spel.keerZoveel', { n: d.combo })
             : sloopRank(d.score),
       s: sloopTip(),
-      balk: d.active && d.combo > 1 ? { naam: 'Reeks', p: d.comboT / 4.5 } : null,
-      toets: uit ? ['I', 'Nog een keer'] : vast ? ['K', 'Zet de auto recht'] : null,
-      rechts: { groot: klok(Math.ceil(d.timeLeft)), s: d.best ? `Record ${d.best}` : '' },
+      balk: d.active && d.combo > 1 ? { naam: t('spel.reeks'), p: d.comboT / 4.5 } : null,
+      toets: uit ? ['I', t('derby.nogEenKeer')] : vast ? ['K', t('spel.zetDeAuto')] : null,
+      rechts: { groot: klok(Math.ceil(d.timeLeft)), s: d.best ? t('spel.record', { n: d.best }) : '' },
     };
   },
   markers: sloopPunten,
   keuzes: () => [
     {
-      kop: 'Ronde',
+      kop: t('spel.ronde'),
       opties: [
-        { t: 'Opnieuw beginnen', f: () => G.switchMode('sloop') },
-        { t: 'Auto rechtzetten', f: () => autoHerstel() },
+        { t: t('spel.opnieuwBeginnen'), f: () => G.switchMode('sloop') },
+        { t: t('spel.autoRechtzetten'), f: () => autoHerstel() },
       ],
     },
     {
-      kop: 'Wagen',
+      kop: t('spel.wagen'),
       opties: Object.entries(WAGENS).map(([id, w]) => ({
         t: w.naam,
         aan: sloopDerby.type === id,
@@ -116,10 +130,10 @@ export default {
   hulp: m =>
     m === 'car'
       ? [
-          ['Nitro', 'Shift'],
-          ['Driften', 'Spatie'],
-          ['Auto rechtzetten', 'K'],
-          ['Andere wagen', 'I'],
+          [t('spel.nitro'), 'Shift'],
+          [t('spel.driften'), 'Spatie'],
+          [t('spel.autoRechtzetten'), 'K'],
+          [t('spel.andereWagen'), 'I'],
         ]
       : null,
 };

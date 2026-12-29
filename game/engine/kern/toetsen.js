@@ -1,14 +1,23 @@
 // Toetsen zelf instellen. Alles in het spel luistert naar de vaste toets; hier staat welke toets op jouw toetsenbord die rol speelt.
 // Twee toetsen ruilen altijd van plek, zodat er nooit een functie zonder toets overblijft.
 import { G } from './staat.js';
+import { t as tekst } from '../taal/index.js';
 const NAAM = {
   ShiftLeft: 'Shift',
-  ShiftRight: 'Shift rechts',
-  Space: 'Spatie',
+  get ShiftRight() {
+    return tekst('toets.shiftRechts');
+  },
+  get Space() {
+    return tekst('toets.spatie');
+  },
   ControlLeft: 'Ctrl',
-  ControlRight: 'Ctrl rechts',
+  get ControlRight() {
+    return tekst('toets.ctrlRechts');
+  },
   AltLeft: 'Alt',
-  AltRight: 'Alt rechts',
+  get AltRight() {
+    return tekst('toets.altRechts');
+  },
   Backquote: '`',
   Minus: '-',
   Equal: '=',
@@ -46,11 +55,13 @@ export const toetsVan = r => {
   if (E) for (const c in E) if (E[c] === r) return c;
   return r;
 };
+const WOORD = { Muis: 'muis', Muisknoppen: 'muisknoppen', Muiswiel: 'muiswiel', of: 'of' };
 const LABEL = { Shift: 'ShiftLeft', Spatie: 'Space' };
 /** een toets uit de uitleg ("E", "Shift", "Spatie") zoals hij bij deze speler heet; andere tekst blijft staan */
 export const uitlegToets = t => {
+  if (t in WOORD) return tekst('toets.' + WOORD[t]);
   const r = LABEL[t] || (/^[A-Z]$/.test(t) ? 'Key' + t : null);
-  return !r || !G.set?.eigen ? t : toetsVan(r) === r ? t : toetsNaam(toetsVan(r));
+  return !r ? t : G.set?.eigen && toetsVan(r) !== r ? toetsNaam(toetsVan(r)) : t === 'Spatie' ? NAAM.Space : t;
 };
 /** geef rol r aan toets c; false als die toets niet mag */
 export function wissel(r, c) {
@@ -64,18 +75,19 @@ export function wissel(r, c) {
   G.set.eigen = Object.keys(E).length ? E : undefined;
   return true;
 }
-export const ROLLEN = [
-  ['KeyW', 'Vooruit, gas'],
-  ['KeyS', 'Achteruit, remmen'],
-  ['KeyA', 'Naar links'],
-  ['KeyD', 'Naar rechts'],
-  ['ShiftLeft', 'Rennen, nitro'],
-  ['Space', 'Springen, driften, noodrem'],
-  ['KeyE', 'In- en uitstappen, winkel in, deuren'],
-  ['KeyF', 'Schoppen, voorwerp, water, foto of schieten'],
-  ['KeyH', 'Claxon, sirene, bel'],
-  ['KeyV', 'Van buiten of uit eigen ogen'],
-  ['KeyK', 'Terug op de weg'],
-  ['KeyI', 'Keuzes bij het spel'],
-  ['KeyM', 'Kaart'],
+/** [de vaste toets, wat hij doet] */
+export const ROLLEN = () => [
+  ['KeyW', tekst('toets.vooruit')],
+  ['KeyS', tekst('toets.achteruit')],
+  ['KeyA', tekst('toets.links')],
+  ['KeyD', tekst('toets.rechts')],
+  ['ShiftLeft', tekst('toets.rennen')],
+  ['Space', tekst('toets.springen')],
+  ['KeyE', tekst('toets.uitstappen')],
+  ['KeyF', tekst('toets.schoppen')],
+  ['KeyH', tekst('toets.claxon')],
+  ['KeyV', tekst('toets.zicht')],
+  ['KeyK', tekst('toets.terug')],
+  ['KeyI', tekst('toets.keuzes')],
+  ['KeyM', tekst('toets.kaart')],
 ];

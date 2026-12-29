@@ -1,5 +1,6 @@
 // Het kaartje van het spoor op het startscherm: het hele net van Nederland, waar je zonder overstap heen kunt en de route die je koos. Tik op een station om erheen te gaan.
 import { bestemmingen } from './reizen.js';
+import { t } from './taal/index.js';
 
 let punten = [];
 const X = [10000, 281000],
@@ -13,7 +14,7 @@ export function tekenNet(kaart, w, weg) {
     c = document.createElement('canvas');
     c.className = 'trein-net';
     c.setAttribute('role', 'img');
-    c.setAttribute('aria-label', 'Spoorkaart van Nederland. De bestemmingen staan ook als knoppen hiernaast.');
+    c.setAttribute('aria-label', t('kaart.spoorkaartVanNederland'));
     c.addEventListener('click', e => tik(e, c));
     vak.append(c);
   }

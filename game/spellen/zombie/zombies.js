@@ -18,6 +18,7 @@ import { Veel } from '../../engine/beeld/mat.js';
 import { zetMens, botM, figInfo, BOT } from '../../engine/leven/mensen.js';
 
 import { sleutel, leesOud } from '../../engine/kern/stad.js';
+import { t as tekst } from './taal/index.js';
 export const zombies = [];
 /** wat er te rapen ligt: soort 'verband', 'kist' (munitie en verband) of 'lading' (ruimt alles in de buurt op) */
 export const buit = [];
@@ -198,37 +199,37 @@ const golfTal = w => 7 + w * 4,
 // ---- na elke golf een voordeel kiezen uit drie; met de toetsen 1, 2 en 3, door erop te tikken of via Keuzes
 const VOORDEEL = [
   [
-    'Meer schade',
-    'Je raakt een kwart harder',
+    'schade',
+    'schadeUit',
     () => {
       S.kracht *= 1.25;
     },
   ],
   [
-    'Sneller herladen',
-    'Een kwart minder wachten',
+    'herladen',
+    'herladenUit',
     () => {
       combat.herFactor *= 0.75;
     },
   ],
   [
-    'Taaier',
-    '25 gezondheid erbij, weer vol',
+    'taai',
+    'taaiUit',
     () => {
       combat.maxHp += 25;
       combat.hp = combat.maxHp;
     },
   ],
   [
-    'Extra munitie',
-    'Alle wapens vol op zak',
+    'munitie',
+    'munitieUit',
     () => {
       vulMunitie(1);
     },
   ],
   [
-    'Herstellen',
-    'Zonder klappen groei je weer aan',
+    'herstel',
+    'herstelUit',
     () => {
       S.herstel += 2.5;
     },
@@ -241,7 +242,7 @@ export function kies(i) {
   S.keus = null;
   k[2]();
   sfx.magazijn?.(1);
-  ui.toast(`${k[0]}: ${k[1].toLowerCase()}`, 'voordeel');
+  ui.toast(`${tekst('voordeel.' + k[0])}: ${tekst('voordeel.' + k[1]).toLowerCase()}`, 'voordeel');
   toonKeus();
   return true;
 }
@@ -256,8 +257,8 @@ function toonKeus() {
         n = document.createElement('kbd');
       b.type = 'button';
       n.textContent = i + 1;
-      t.append(k[0]);
-      u.textContent = k[1];
+      t.append(tekst('voordeel.' + k[0]));
+      u.textContent = tekst('voordeel.' + k[1]);
       b.append(n, t, u);
       b.onclick = () => kies(i);
       return b;
@@ -265,7 +266,7 @@ function toonKeus() {
   );
 }
 function nieuweKeus() {
-  const mag = VOORDEEL.filter(k => !(k[0] === 'Sneller herladen' && combat.herFactor < 0.5));
+  const mag = VOORDEEL.filter(k => !(k[0] === 'herladen' && combat.herFactor < 0.5));
   S.keus = mag
     .map(k => [R(), k])
     .sort((a, b) => a[0] - b[0])
@@ -329,7 +330,9 @@ export function kistWaar() {
   if (!b) return '';
   const h = hoek(b.x, b.z),
     a = Math.abs(h);
-  return `${Math.round(Math.hypot(b.x - pl.x, b.z - pl.z))} m ${a < 0.8 ? 'voor je' : a > 2.35 ? 'achter je' : h > 0 ? 'links' : 'rechts'}`;
+  return tekst(a < 0.8 ? 'kist.voor' : a > 2.35 ? 'kist.achter' : h > 0 ? 'kist.links' : 'kist.rechts', {
+    m: Math.round(Math.hypot(b.x - pl.x, b.z - pl.z)),
+  });
 }
 const zetKist = () => {
   const p = bereikbaar(12, 24, (x, z, t) => t > 200 || Math.hypot(x - pl.x, z - pl.z) > 9);
@@ -373,7 +376,7 @@ export function startZombies() {
   nieuwVeld(pl.x, pl.y, pl.z);
   for (let i = 0; i < 3; i++) if (spawnOne(true)) toSpawn--;
   zetKist();
-  G.big?.('Golf 1', `${S.remaining} zombies komen op je af. Schiet ze neer en blijf in beweging`, 'zombie');
+  G.big?.(tekst('golf.golf', { n: 1 }), tekst('golf.zombiesKomenOp', { n: S.remaining }), 'zombie');
 }
 export function stopZombies() {
   S.active = S.gameOver = false;
@@ -416,19 +419,19 @@ const bewaar = () => {
 };
 function uitslag() {
   toonUitslag({
-    kop: 'Gegrepen',
-    baan: S.wave > S.record && S.wave > 1 ? 'Nieuw record' : 'Zombies',
+    kop: tekst('golf.gegrepen'),
+    baan: S.wave > S.record && S.wave > 1 ? tekst('golf.nieuwRecord') : tekst('golf.zombies'),
     rijen: [
-      ['Gehaald tot golf', S.wave],
-      ['Zombies verslagen', S.kills],
-      ['Hoofdschoten', S.koppen],
-      ['Volgehouden', klok(S.duur)],
-      ['Beste golf', S.bestWave],
+      [tekst('golf.gehaaldTotGolf'), S.wave],
+      [tekst('golf.zombiesVerslagen'), S.kills],
+      [tekst('spel.hoofdschoten'), S.koppen],
+      [tekst('golf.volgehouden'), klok(S.duur)],
+      [tekst('spel.besteGolf2'), S.bestWave],
     ].map(([naam, tijd]) => ({ naam, tijd: String(tijd) })),
-    tekst: 'Zoek in de pauze de voorraadkist op en laat de zombies niet om je heen komen.',
+    tekst: tekst('golf.zoekInDe'),
     knoppen: [
-      ['Opnieuw proberen', () => G.switchMode('zombie')],
-      ['Rondlopen', () => G.switchMode('vrij')],
+      [tekst('spel.opnieuwProberen'), () => G.switchMode('zombie')],
+      [tekst('golf.rondlopen'), () => G.switchMode('vrij')],
     ],
   });
 }
@@ -445,7 +448,7 @@ export function spawnZombieCar() {
     if (Math.abs(g.h - pl.y) < 0.8 && !(g.c === 17 && !g.deck) && !collide({ x, z }, 1.7, g.h, 1.6))
       q = { x, z, y: g.h };
   }
-  if (!q) return ui.toast('Hier is geen plek voor de pantserwagen', 'zcar');
+  if (!q) return ui.toast(tekst('golf.hierIsGeen'), 'zcar');
   ruimAuto();
   S.wagen = false;
   const c = makeCar({ type: 'patrol', col: [0.1, 0.14, 0.1], ...q, h: pl.h, state: 'park', gestolen: true });
@@ -453,7 +456,7 @@ export function spawnZombieCar() {
   cars.add(c);
   enterCar(c);
   pl.fp = false;
-  ui.toast('Pantserwagen. Rijd ze omver', 'zcar');
+  ui.toast(tekst('golf.pantserwagenRijdZe'), 'zcar');
 }
 /** hoek van de speler uit gezien naar (x, z), ten opzichte van waar je heen kijkt: 0 = voor je, ±PI = achter je */
 const hoek = (x, z) => angDiff(S.camA, Math.atan2(-(z - pl.z), x - pl.x));
@@ -561,7 +564,7 @@ export function spawnOne(near = false, soort = null) {
     S.baas = zombies.at(-1);
     sfx.golf();
     sfx.kreun?.(3, 0, 'reus');
-    G.big?.('Daar is de grote', 'Blijf op afstand en schiet op zijn hoofd', 'zombie');
+    G.big?.(tekst('golf.daarIsDe'), tekst('golf.blijfOpAfstand'), 'zombie');
   }
   return true;
 }
@@ -593,7 +596,7 @@ function dood(z, vx = 0, vz = 0, kop = false) {
   if (z.kind === 'baas') {
     S.baas = null;
     leg('kist', z.x, z.z);
-    ui.toast('De grote ligt. Er valt een voorraadkist vrij', 'zbaas');
+    ui.toast(tekst('golf.deGroteLigt'), 'zbaas');
   } else if (z.kind === 'reus') leg('lading', z.x, z.z);
   else if (R() < 0.13) leg('verband', z.x, z.z);
   sfx.kreun?.(Math.hypot(z.x - pl.x, z.z - pl.z), kant(z), z.kind, true);
@@ -772,11 +775,11 @@ function beweeg(z, dt, snel) {
             G.shake?.(0.28);
             sfx.hit?.(0.4);
             geraakt(z);
-            damagePlayer(K.klap * 0.35, 'Gegrepen');
+            damagePlayer(K.klap * 0.35, tekst('golf.gegrepen'));
           }
         } else {
           geraakt(z);
-          damagePlayer(K.klap, 'Gegrepen');
+          damagePlayer(K.klap, tekst('golf.gegrepen'));
           pl.vx = (pl.vx || 0) + (dx / dist) * 2.4;
           pl.vz = (pl.vz || 0) + (dz / dist) * 2.4;
         }
@@ -838,8 +841,18 @@ export function updateZombies(dt, cam) {
         toSpawn = S.remaining = Math.round(golfTal(S.wave) * (S.storm ? 0.75 : 1));
         spawnCd = 0.5;
         G.big?.(
-          S.storm ? `Golf ${S.wave}: stormloop` : `Golf ${S.wave}`,
-          `${toSpawn} zombies. ${S.storm ? 'Bijna allemaal renners. Zoek een plek met de muur in je rug' : S.wave === 2 ? 'Er rennen er nu ook een paar' : S.wave === 3 ? 'Er loopt nu ook een reus mee: traag, maar sterk' : S.wave % 5 === 0 ? 'Aan het eind komt de grote' : 'Ze worden sneller en taaier'}`,
+          tekst(S.storm ? 'golf.stormloop' : 'golf.golf', { n: S.wave }),
+          tekst('golf.aantal', { n: toSpawn }) +
+            ' ' +
+            (S.storm
+              ? tekst('golf.bijnaAllemaalRenners')
+              : S.wave === 2
+                ? tekst('golf.erRennenEr')
+                : S.wave === 3
+                  ? tekst('golf.erLooptNu')
+                  : S.wave % 5 === 0
+                    ? tekst('golf.aanHetEind')
+                    : tekst('golf.zeWordenSneller')),
           'zombie'
         );
         sfx.golf();
@@ -858,8 +871,8 @@ export function updateZombies(dt, cam) {
       sfx.rust();
       nieuweKeus();
       G.big?.(
-        `Golf ${S.wave} overleefd`,
-        `${S.kills - S.golfKills} verslagen, € ${25 * S.wave} erbij. Kies een voordeel en haal de voorraadkist`,
+        tekst('golf.golfOverleefd', { n: S.wave }),
+        tekst('golf.verslagenErbijKies', { n: S.kills - S.golfKills, e: 25 * S.wave }),
         'zombie'
       );
     }
@@ -951,7 +964,7 @@ export function updateZombies(dt, cam) {
         vulMunitie(0.6);
         combat.hp = Math.min(combat.maxHp, combat.hp + 40);
         sfx.magazijn?.(1);
-        ui.toast('Munitie en verband aangevuld', 'zkist');
+        ui.toast(tekst('golf.munitieEnVerband'), 'zkist');
         weg = true;
       } else {
         const n = hitZombiesBlast(b.x, b.y, b.z, 45, 9999);
@@ -962,7 +975,7 @@ export function updateZombies(dt, cam) {
           const a = (q / 26) * 6.283;
           puff(1, b.x, b.y + 0.4, b.z, Math.cos(a) * 16, 1, Math.sin(a) * 16, 1.1, 1.1, [0.6, 0.45, 0.2], 0.6);
         }
-        ui.toast(`${n} zombies opgeruimd`, 'zlading');
+        ui.toast(tekst('golf.zombiesOpgeruimd', { n }), 'zlading');
         weg = true;
       }
     }

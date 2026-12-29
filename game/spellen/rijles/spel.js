@@ -20,12 +20,29 @@ import {
 import { sleutel } from '../../engine/kern/stad.js';
 import { LAAG } from '../deel.js';
 import { beginBij } from '../start/start.js';
+import { t } from './taal/index.js';
 
 export default {
-  terug: 'Terug',
+  get terug() {
+    return t('spel.terug');
+  },
   instellingen: [
-    { sleutel: 'les', naam: 'Kies een les', rooster: true, onthoud: false, std: volgendeLes, opties: lessenKeuze },
-    beginBij('weg', { naam: 'Rijden in de buurt van' }),
+    {
+      sleutel: 'les',
+      get naam() {
+        return t('rit.kiesEenLes');
+      },
+      rooster: true,
+      onthoud: false,
+      std: volgendeLes,
+      opties: lessenKeuze,
+    },
+    {
+      ...beginBij('weg'),
+      get naam() {
+        return t('spel.buurt');
+      },
+    },
   ],
   record: pasRegel,
   /* het rijbewijs hangt onder aan het startscherm; sluiten brengt je terug */
@@ -34,13 +51,19 @@ export default {
     try {
       pas = localStorage.getItem(sleutel('rijbewijs'));
     } catch {}
-    return pas ? [['Rijbewijs', () => bekijkRijbewijs(() => G.kiesSpel('rijles'))]] : [];
+    return pas ? [[t('rit.rijbewijs'), () => bekijkRijbewijs(() => G.kiesSpel('rijles'))]] : [];
   },
-  reizen: 'Tijdens de rijles rijd je er zelf heen.', // op de kaart niet meteen ergens heen
+  get reizen() {
+    return t('spel.tijdensDeRijles');
+  }, // op de kaart niet meteen ergens heen
   tekening: 'M12 3a9 9 0 1 0 .1 0M12 10a2 2 0 1 0 .1 0M3.5 10l6.5 1.5M20.5 10L14 11.5M12 14v7',
   id: 'rijles',
-  naam: 'Rijles',
-  desc: 'Leer rijden volgens de regels: borden, voorrang, verkeerslichten en zebrapaden. Zes korte lessen en dan het examen voor je rijbewijs.',
+  get naam() {
+    return t('spel.naam');
+  },
+  get desc() {
+    return t('spel.desc');
+  },
   css: true,
   bouw: bouwRijles,
   start(w) {
@@ -62,10 +85,10 @@ export default {
   hulp: m =>
     m === 'car'
       ? [
-          ['Richting links', 'Q'],
-          ['Richting rechts', 'E'],
-          ['Terug op de route', 'K'],
-          ['Lessen', 'I'],
+          [t('spel.richtingLinks'), 'Q'],
+          [t('spel.richtingRechts'), 'E'],
+          [t('rit.terugOpDe'), 'K'],
+          [t('rit.lessen'), 'I'],
         ]
       : null,
 };

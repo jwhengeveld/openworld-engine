@@ -1,13 +1,15 @@
 // Plaatjes van knoppen in beeld: overal waar een toets staat (<kbd>), komt met een controller de knop van díe controller.
 // De tekst van de <kbd> zelf blijft staan; de vorm komt uit knopbeeld.css. Geen merktekens, alleen vormen en letters.
-import { rol } from '../toetsen.js';
+import { rol, uitlegToets } from '../toetsen.js';
+import { t as tekst } from '../../taal/index.js';
 import { actief, apparaat, bijPad } from './pad.js';
 import { indelingNu, plekBij } from './acties.js';
-import { OPSCHRIFT, plekVan } from './padtabel.js';
+import { OPSCHRIFT, opschrift, plekVan } from './padtabel.js';
 import { zetTekenaar } from './focus.js';
 
 const NAAM = { Shift: 'ShiftLeft', Spatie: 'Space', Esc: 'Escape', Tab: 'Tab', Ctrl: 'ControlLeft' },
   PIJL = { '←': 'x', '→': 'x', '↑': 'y', '↓': 'y', Muis: 'kijk', Muiswiel: 'zoom', Muisknoppen: 'vuur' };
+let eigenWoord = null; // hoe de toetsen in deze taal heten
 /** de vorm bij een plek */
 const vormVan = plek =>
   /^(onder|rechts|links|boven)$/.test(plek)
@@ -48,7 +50,7 @@ export function zetKnop(e, plek, p = actief()) {
           ? 'plek-' + plek
           : TEKEN[t] || '';
   d.merk = op;
-  e.setAttribute('aria-label', plek === 'dpad' ? 'kruisje' : t);
+  e.setAttribute('aria-label', plek === 'dpad' ? tekst('knopnaam.kruisje') : opschrift(op, plek));
   return e;
 }
 /** een los plaatje van een knop */
@@ -56,6 +58,8 @@ export const knopbeeld = (plek, p) => zetKnop(document.createElement('kbd'), ple
 
 /** welke plek hoort bij de tekst van een toets? '' = niet op de controller */
 export function plekVanTekst(t, I = indelingNu()) {
+  eigenWoord ||= Object.fromEntries(['Spatie', 'Muis', 'Muiswiel', 'Muisknoppen'].map(w => [uitlegToets(w), w]));
+  t = eigenWoord[t] || t;
   const q = PIJL[t];
   if (q === 'kijk') return 'stickR';
   if (q === 'zoom') return plekBij('zoomIn', I) || '';

@@ -7,6 +7,7 @@ import { GB, propMat } from '../../engine/bouw/geo.js';
 import { pl } from '../../engine/speler/player.js';
 import { ui } from '../../engine/kern/melding.js';
 import { speel } from '../../engine/geluid/klank.js';
+import { t } from './taal/index.js';
 
 export const water = { tank: 100, bron: '', gebruikt: 0, kraan: null };
 const N = 28,
@@ -153,12 +154,7 @@ export function stapWater(dt, car, spuit, opDak) {
     if (bron) {
       speel('klik', 0.7);
       if (aanT !== bron)
-        ui.toast(
-          bron === 'brandkraan'
-            ? 'Slang op de brandkraan, de tank loopt vol'
-            : 'Zuigslang in de sloot, de tank loopt vol',
-          'brandwater'
-        );
+        ui.toast(bron === 'brandkraan' ? t('water.slangOpDe') : t('water.zuigslangInDe'), 'brandwater');
       aanT = bron;
     }
     water.bron = bron;

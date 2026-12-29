@@ -6,6 +6,7 @@ import { STAD, eigenSleutel } from '../../engine/kern/stad.js';
 import { laadKaart, top } from '../vleugelpak/hoogte.js';
 import { treeHash, boomHoogte } from '../../engine/wereld/nature.js';
 import { stroomKlaar } from '../../engine/wereld/world.js';
+import { vakKlaar } from '../../engine/wereld/vakken.js';
 
 export const N = 10,
   STRAAL = 4.6;
@@ -35,6 +36,7 @@ let baan = null;
 export async function raceBaan() {
   if (baan) return baan;
   await laadKaart();
+  await vakKlaar(BX, BZ);
   await Promise.race([stroomKlaar(BX, BZ), new Promise(r => setTimeout(r, 8000))]); // ook de bomen staan er dan
   // van een paar lussen de laagste nemen: dat vliegt het leukst, tussen de huizen door
   let beste = null;

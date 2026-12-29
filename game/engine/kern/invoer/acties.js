@@ -5,7 +5,7 @@ import { G } from '../staat.js';
 import { uitlegToets } from '../toetsen.js';
 import { actief, apparaat, menuStand, stelNr, stelVan, waarde } from './pad.js';
 import { ANALOOG, ALS_TOETS, BASIS, ruil, vakVan, voeg, voorLos } from './indeling.js';
-import { OPSCHRIFT, plekVan } from './padtabel.js';
+import { opschrift, plekVan } from './padtabel.js';
 import { kijkTempo, loopOp, radialDeadzone, steerCurve, trekker } from './gevoelig.js';
 
 let mk = '',
@@ -28,7 +28,7 @@ export function indelingNu(p = actief()) {
 }
 /** hetzelfde voor een vaste keuze: het scherm Controller en de tests */
 export function maakIndeling(vak, eigen, soort, los = '', op = soort) {
-  let I = voeg(BASIS[vak], eigen);
+  let I = voeg(BASIS()[vak], eigen);
   if (los) I = voorLos(I);
   const k = {};
   /* staat iets zowel op 'ja' als op de plek zelf, dan wint wat het spel daar neerzet: 'ja' */
@@ -51,7 +51,7 @@ export function plekBij(rol, I = indelingNu()) {
 export function knopNaam(rol, p = actief()) {
   if (apparaat !== 'pad' || !p) return null;
   const q = plekBij(rol, indelingNu(p));
-  return q && OPSCHRIFT[p.op][q];
+  return q && opschrift(p.op, q);
 }
 
 /** voor in een zin: de knop van de controller waar je mee speelt, en anders de toets: knopOf('K') geeft "kruisje omlaag" of "K" */

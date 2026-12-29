@@ -18,6 +18,7 @@ import {
   stapHuis,
   spot,
 } from './voorvallen.js';
+import { t } from './taal/index.js';
 export { bouwOpdrachten, ruimOpdracht, persoon } from './opdrachtbasis.js';
 
 // ---------- wat de dienst van buiten aanroept
@@ -61,29 +62,30 @@ function actie() {
   if (!O || pl.mode !== 'walk') return null;
   if (O.soort === 'controle' && O.fase === 'staat') {
     const r = raam(O.c);
-    if (Math.hypot(r.x - pl.x, r.z - pl.z) < 3 || afstand(O.c) < 3.6) return { txt: 'Controle doen', f: doeControle };
+    if (Math.hypot(r.x - pl.x, r.z - pl.z) < 3 || afstand(O.c) < 3.6)
+      return { txt: t('opdracht.controleDoen'), f: doeControle };
   }
   if (O.soort === 'zoek' && afstand(O.mens) < 4)
     return {
-      txt: 'Breng naar huis',
+      txt: t('opdracht.brengNaarHuis'),
       f: () => {
         say(O.mens, O.wie.dank, 3);
-        ctx.klaar(true, 'gevonden en thuisgebracht', Math.round(clamp((150 - O.t) * 0.8, 0, 90)));
+        ctx.klaar(true, t('opdracht.gevondenEnThuisgebracht'), Math.round(clamp((150 - O.t) * 0.8, 0, 90)));
       },
     };
   if (O.soort === 'ongeval') {
     const i = spot();
     if (i >= 0)
       return {
-        txt: 'Zet een pion neer',
+        txt: t('opdracht.zetEenPion'),
         f: () => {
           O.spots[i].vol = true;
           ringen[i].visible = false;
           pionnen[i].visible = true;
           speel('klik', 0.9);
           if (O.spots.every(s => s.vol)) {
-            say(O.getuige, 'Mooi, nu rijdt niemand er meer bovenop', 3);
-            ctx.klaar(true, 'weg veilig afgezet', Math.round(clamp((60 - O.t) * 1.2, 0, 60)), null, 3);
+            say(O.getuige, t('opdracht.mooiNuRijdt'), 3);
+            ctx.klaar(true, t('opdracht.wegVeiligAfgezet'), Math.round(clamp((60 - O.t) * 1.2, 0, 60)), null, 3);
           }
         },
       };
@@ -108,10 +110,10 @@ export function standOpdracht() {
   if (O.soort === 'controle') {
     if (O.fase === 'rijdt')
       return {
-        balk: { naam: 'Stopteken geven', p: clamp(O.zien / 1.2, 0, 1), kl: '#4d8dff' },
-        toets: ['H', 'Zwaailicht, vlak erachter'],
+        balk: { naam: t('opdracht.stoptekenGeven'), p: clamp(O.zien / 1.2, 0, 1), kl: '#4d8dff' },
+        toets: ['H', t('opdracht.zwaailichtVlakErachter')],
       };
-    if (O.fase === 'staat') return { toets: uit ? ['E', 'Stap uit'] : ['E', 'Controle bij het raam'] };
+    if (O.fase === 'staat') return { toets: uit ? ['E', t('opdracht.stapUit')] : ['E', t('opdracht.controleBijHet')] };
     return {};
   }
   if (O.soort === 'zoek') {
@@ -120,25 +122,32 @@ export function standOpdracht() {
     return {
       s: `${O.wie.wie[0].toUpperCase()}${O.wie.wie.slice(1)}`,
       balk: {
-        naam: d < 8 ? 'Heet' : d < 25 ? 'Warm' : near ? 'Lauw' : 'Koud',
+        naam: d < 8 ? t('opdracht.heet') : d < 25 ? t('opdracht.warm') : near ? t('opdracht.lauw') : t('opdracht.koud'),
         p: clamp(1 - d / 110, 0.03, 1),
         kl: d < 25 ? '#f97316' : '#4d8dff',
       },
-      toets: !uit && d < 4 ? ['E', 'Breng naar huis'] : uit && d < 30 ? ['E', 'Stap uit en zoek te voet'] : null,
+      toets: !uit && d < 4 ? ['E', t('opdracht.brengNaarHuis')] : uit && d < 30 ? ['E', t('opdracht.stapUitEn')] : null,
     };
   }
   if (O.soort === 'ongeval') {
     const n = O.spots.filter(s => s.vol).length;
-    return { s: `Pionnen ${n} van 3`, toets: afstand(O) < 35 ? ['E', uit ? 'Stap uit' : 'Pion neerzetten'] : null };
+    return {
+      s: t('opdracht.pionnenVan', { n }),
+      toets: afstand(O) < 35 ? ['E', uit ? t('opdracht.stapUit') : t('opdracht.pionNeerzetten')] : null,
+    };
   }
   if (O.soort === 'huis') {
     const in_ = inHuis() === O.deur.gebouw;
     return {
-      s: in_ ? 'Zoek in alle kamers' : 'Hij zit binnen',
-      toets: in_ ? ['E', 'Aanhouden'] : afstand(O) < 35 ? ['E', uit ? 'Stap uit' : 'Aanbellen'] : null,
+      s: in_ ? t('opdracht.zoekInAlle') : t('opdracht.hijZitBinnen'),
+      toets: in_
+        ? ['E', t('opdracht.aanhouden')]
+        : afstand(O) < 35
+          ? ['E', uit ? t('opdracht.stapUit') : t('opdracht.aanbellen')]
+          : null,
     };
   }
-  return { toets: afstand(O.dief) < 90 ? ['H', 'Sirene uit is stiller'] : null };
+  return { toets: afstand(O.dief) < 90 ? ['H', t('opdracht.sireneUitIs')] : null };
 }
 export const personenOpdracht = () =>
   !O

@@ -24,34 +24,65 @@ import { actieOpdracht, promptOpdracht, standOpdracht } from './opdrachten.js';
 import { PRIO } from './meldkamer.js';
 const inDienstwagen = () => pl.mode === 'car' && pl.car?.kit === 'balk';
 import { WIE, beginBij } from '../start/start.js';
+import { t as tekst } from './taal/index.js';
 const hoofd = t => (t ? t[0].toUpperCase() + t.slice(1) : '');
 
 export default {
-  reizen: 'In dienst rijd je er zelf heen.', // op de kaart niet meteen ergens heen
+  get reizen() {
+    return tekst('spel.inDienstRijd');
+  }, // op de kaart niet meteen ergens heen
   tekening: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM12 8v8M8 12h8',
   id: 'politie',
   heeft: 'boeven',
   css: true,
-  naam: 'Politie',
-  desc: 'Een dienst van vijf meldingen: controle, vermiste, aanrijding, dief en achtervolging.',
+  get naam() {
+    return tekst('spel.naam');
+  },
+  get desc() {
+    return tekst('spel.desc');
+  },
   bouw: buildPolitieDienst,
   instellingen: [
     {
       sleutel: 'dienst',
-      naam: 'Soort dienst',
+      get naam() {
+        return tekst('spel.soortDienst');
+      },
       std: () => dienstState.type,
       opties: [
-        { w: 'gemengd', t: 'Alles door elkaar' },
-        { w: 'jacht', t: 'Alleen achtervolgingen' },
+        {
+          w: 'gemengd',
+          get t() {
+            return tekst('spel.allesDoorElkaar');
+          },
+        },
+        {
+          w: 'jacht',
+          get t() {
+            return tekst('spel.alleenAchtervolgingen');
+          },
+        },
       ],
     },
     {
       sleutel: 'wagen',
-      naam: 'Wagen',
+      get naam() {
+        return tekst('spel.wagen');
+      },
       std: 'gran',
       opties: [
-        { w: 'gran', t: 'Surveillancewagen' },
-        { w: 'sprinter', t: 'Bus' },
+        {
+          w: 'gran',
+          get t() {
+            return tekst('spel.surveillancewagen');
+          },
+        },
+        {
+          w: 'sprinter',
+          get t() {
+            return tekst('spel.bus');
+          },
+        },
       ],
     },
     beginBij('weg'),
@@ -62,7 +93,7 @@ export default {
     try {
       n = +localStorage.getItem(sleutel('politie-record')) || 0;
     } catch {}
-    return n ? `Beste dienst: € ${n}` : '';
+    return n ? tekst('spel.besteDienst', { e: n }) : '';
   },
   start(w = {}) {
     zetLive(false);
@@ -100,13 +131,15 @@ export default {
       return {
         soort: 'politie',
         streep: true,
-        t: d.log.length >= MELDINGEN ? 'Einde van je dienst' : 'Wachten op de volgende melding',
-        rij: [['Opgelost', d.arrests]],
+        t: d.log.length >= MELDINGEN ? tekst('spel.eindeVanJe') : tekst('spel.wachtenOpDe'),
+        rij: [[tekst('spel.opgelost'), d.arrests]],
       };
     const wacht = d.phase === 'auto' && s?.wacht,
       rij = [
-        ['Melding', `${d.nr} van ${MELDINGEN}`],
-        m?.opTijd === null ? [m.rest >= 0 ? 'Aanrijtijd' : 'Te laat', klok(Math.abs(m.rest))] : ['Opgelost', d.arrests],
+        [tekst('spel.melding'), tekst('spel.van', { nr: d.nr, tot: MELDINGEN })],
+        m?.opTijd === null
+          ? [m.rest >= 0 ? tekst('spel.aanrijtijd') : tekst('spel.teLaat'), klok(Math.abs(m.rest))]
+          : [tekst('spel.opgelost'), d.arrests],
       ];
     const waar = (wacht || d.phase === 'opdracht') && d.plekNaam ? hoofd(d.plekNaam) : d.streetName;
     if (d.phase === 'opdracht') {
@@ -114,13 +147,15 @@ export default {
       return {
         soort: 'politie',
         streep: true,
-        t: `${d.caseTitle}${m.opTijd === null ? `, ${PRIO[m.prio].toLowerCase()}` : ''}`,
+        t: `${d.caseTitle}${m.opTijd === null ? `, ${PRIO()[m.prio].toLowerCase()}` : ''}`,
         s: o.s || plek(waar, d.dist),
         balk: o.balk || null,
         rij,
         toets:
           o.toets ||
-          (m.prio === 1 && m.opTijd === null && inDienstwagen() && !pl.car.nood ? ['H', 'Zet de sirene aan'] : null),
+          (m.prio === 1 && m.opTijd === null && inDienstwagen() && !pl.car.nood
+            ? ['H', tekst('spel.zetDeSirene')]
+            : null),
       };
     }
     return {
@@ -132,46 +167,53 @@ export default {
         d.phase === 'voet' || wacht
           ? null
           : d.arrestP > 0
-            ? { naam: 'Klemrijden', p: d.arrestP, kl: '#4d8dff' }
-            : { naam: 'Auto van de verdachte', p: d.suspectHp / 100 },
+            ? { naam: tekst('spel.klemrijden'), p: d.arrestP, kl: '#4d8dff' }
+            : { naam: tekst('spel.autoVanDe'), p: d.suspectHp / 100 },
       rij,
       toets:
         d.phase === 'voet'
           ? pl.mode === 'car'
-            ? ['E', 'Stap uit']
-            : ['F', 'Roep: halt, politie']
+            ? ['E', tekst('opdracht.stapUit')]
+            : ['F', tekst('spel.roepHaltPolitie')]
           : pl.mode === 'walk'
-            ? ['E', 'Stap weer in je auto']
+            ? ['E', tekst('spel.stapWeerIn')]
             : wacht
               ? inDienstwagen() && !pl.car.nood
-                ? ['H', 'Zet de sirene aan']
+                ? ['H', tekst('spel.zetDeSirene')]
                 : null
               : [
                   'X',
-                  spikeState.cd > 0 ? `Spijkermat over ${Math.ceil(spikeState.cd)} s` : 'Spijkermat',
+                  spikeState.cd > 0
+                    ? tekst('spel.spijkermatOverS', { s: Math.ceil(spikeState.cd) })
+                    : tekst('spel.spijkermat'),
                   spikeState.cd <= 0,
                 ],
     };
   },
   keuzes: () => [
     ...(dienstState.phase === 'auto' && !dienstState.suspect?.wacht
-      ? [{ kop: 'Versterking', opties: [{ t: 'Spijkermat verderop', f: () => dropSpikeStrip() }] }]
+      ? [
+          {
+            kop: tekst('spel.versterking'),
+            opties: [{ t: tekst('spel.spijkermatVerderop'), f: () => dropSpikeStrip() }],
+          },
+        ]
       : []),
     ...(dienstState.phase === 'voet'
-      ? [{ kop: 'Aanhouding', opties: [{ t: 'Roep: halt, politie', f: () => roepHalt() }] }]
+      ? [{ kop: tekst('spel.aanhouding'), opties: [{ t: tekst('spel.roepHaltPolitie'), f: () => roepHalt() }] }]
       : []),
     {
-      kop: 'Wagen',
+      kop: tekst('spel.wagen'),
       opties: [
-        ['gran', 'Surveillancewagen'],
-        ['sprinter', 'Bus'],
+        ['gran', tekst('spel.surveillancewagen')],
+        ['sprinter', tekst('spel.bus')],
       ].map(([id, t]) => ({ t, f: () => switchPoliceVehicle(id) })),
     },
     {
-      kop: 'Soort dienst',
+      kop: tekst('spel.soortDienst'),
       opties: [
-        ['gemengd', 'Alles door elkaar'],
-        ['jacht', 'Alleen achtervolgingen'],
+        ['gemengd', tekst('spel.allesDoorElkaar')],
+        ['jacht', tekst('spel.alleenAchtervolgingen')],
       ].map(([id, t]) => ({
         t,
         aan: dienstState.type === id,
@@ -181,7 +223,7 @@ export default {
         },
       })),
     },
-    { kop: 'Dienst', opties: [{ t: 'Opnieuw beginnen', f: () => G.switchMode('politie') }] },
+    { kop: tekst('spel.dienst'), opties: [{ t: tekst('spel.opnieuwBeginnen'), f: () => G.switchMode('politie') }] },
   ],
   muziek() {
     const d = dienstState;
@@ -198,26 +240,26 @@ export default {
     m === 'walk'
       ? dienstState.phase === 'voet'
         ? [
-            ['Rennen', 'Shift'],
-            ['Halt roepen', 'F'],
+            [tekst('spel.rennen'), 'Shift'],
+            [tekst('spel.haltRoepen'), 'F'],
           ]
         : null
       : m === 'car' && !G.busDienst
         ? dienstState.phase === 'voet'
           ? [
-              ['Uitstappen, erachteraan', 'E'],
-              ['Sirene', 'H'],
+              [tekst('spel.uitstappenErachteraan'), 'E'],
+              [tekst('spel.sirene'), 'H'],
             ]
           : dienstState.phase === 'auto'
             ? [
-                ['Sirene', 'H'],
-                ['Spijkermat', 'X'],
-                ['Nitro', 'Shift'],
+                [tekst('spel.sirene'), 'H'],
+                [tekst('spel.spijkermat'), 'X'],
+                [tekst('spel.nitro'), 'Shift'],
               ]
             : [
-                ['Sirene', 'H'],
-                ['Uitstappen', 'E'],
-                ['Nitro', 'Shift'],
+                [tekst('spel.sirene'), 'H'],
+                [tekst('spel.uitstappen'), 'E'],
+                [tekst('spel.nitro'), 'Shift'],
               ]
         : null,
 };

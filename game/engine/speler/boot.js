@@ -8,6 +8,7 @@ import { ui } from '../kern/melding.js';
 import { splash } from '../effect/fx.js';
 import { boats, tekenSloep } from '../leven/life.js';
 import { drawHuman } from '../leven/actors.js';
+import { t as tekst } from '../taal/index.js';
 
 const LANG = 3.1,
   HALF = 1.05,
@@ -208,7 +209,7 @@ export function bootThing(pl) {
       best = q;
     }
   }
-  return best && { t: 'ding', o: { go: () => enterBoot(pl, best) }, txt: 'Stap in de sloep' };
+  return best && { t: 'ding', o: { go: () => enterBoot(pl, best) }, txt: tekst('varen.instappen') };
 }
 
 function enterBoot(pl, plek) {
@@ -253,7 +254,7 @@ export function toggleZeil() {
   if (!bootState.active) return false;
   bootState.zeil = !bootState.zeil;
   sfx.swoosh?.();
-  ui.toast(bootState.zeil ? 'Zeil omhoog. Tegen de wind in helpt het niet' : 'Zeil omlaag');
+  ui.toast(bootState.zeil ? tekst('varen.zeilOp') : tekst('varen.zeilNeer'));
   return true;
 }
 

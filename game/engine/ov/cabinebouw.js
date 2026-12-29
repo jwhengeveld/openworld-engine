@@ -4,6 +4,7 @@
 import * as T from 'three';
 import { patch } from '../kern/core.js';
 import { cabLicht } from './cabine.js';
+import { t as tekst } from '../taal/index.js';
 
 export const V = T.Vector3,
   Y = new V(0, 1, 0),
@@ -126,19 +127,45 @@ export const donker = 0x101923,
   zilver = 0xd4dfe2;
 /** wat een knop doet, en hoe het heet als je hem aanwijst */
 export const NAAM = {
-  haltrem: 'Halterem (Z)',
-  omroep: 'Volgende halte omroepen (R)',
-  alarm: 'Alarmlichten',
-  power: 'Rijden (W)',
-  brake: 'Remmen (S)',
-  emergency: 'Noodrem (spatie)',
-  deur: 'Deuren (E)',
-  bel: 'Bel (H)',
-  richting: 'Rijrichting (R)',
-  zand: 'Zand strooien (Z)',
-  ruit: 'Ruitenwisser (X)',
-  licht: 'Binnenlicht',
-  hendel: 'Rijhendel: omhoog is rijden, omlaag is remmen',
+  get haltrem() {
+    return tekst('tafel.haltrem');
+  },
+  get omroep() {
+    return tekst('tafel.omroep');
+  },
+  get alarm() {
+    return tekst('tafel.alarm');
+  },
+  get power() {
+    return tekst('tafel.power');
+  },
+  get brake() {
+    return tekst('tafel.brake');
+  },
+  get emergency() {
+    return tekst('tafel.emergency');
+  },
+  get deur() {
+    return tekst('tafel.deur');
+  },
+  get bel() {
+    return tekst('tafel.bel');
+  },
+  get richting() {
+    return tekst('tafel.richting');
+  },
+  get zand() {
+    return tekst('tafel.zand');
+  },
+  get ruit() {
+    return tekst('tafel.ruit');
+  },
+  get licht() {
+    return tekst('tafel.licht');
+  },
+  get hendel() {
+    return tekst('tafel.hendel');
+  },
 };
 /** groep met vaste delen, losse knoppen per handeling en een draaibaar stuk (hendel of stuur) */
 export function maakBediening() {

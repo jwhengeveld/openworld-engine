@@ -6,6 +6,7 @@ import { sfx } from '../../engine/geluid/audio.js';
 import { klok, LAAG } from '../deel.js';
 import { SNEL, stapKind, ga, zet, aangekomen, roep, doe, afst } from './kind.js';
 import { ROEP, kies } from './teksten.js';
+import { t as tekst } from './taal/index.js';
 
 const TIJD = 180,
   DOEL = 3;
@@ -34,7 +35,7 @@ export function vlaggenroof(ctx) {
   const mid = { x: (A.x + B.x) / 2, z: (A.z + B.z) / 2 },
     as = { x: (B.x - A.x) / afst(A, B), z: (B.z - A.z) / afst(A, B) };
   const helft = p => ((p.x - mid.x) * as.x + (p.z - mid.z) * as.z < 0 ? 0 : 1);
-  const ik = { ik: true, naam: 'Jij', h: pl, ploeg: 0 };
+  const ik = { ik: true, naam: tekst('tik.jij'), h: pl, ploeg: 0 };
   const ploegen = [
     [ik, kinderen[0], kinderen[1]],
     [kinderen[2], kinderen[3], kinderen[4]],
@@ -63,8 +64,8 @@ export function vlaggenroof(ctx) {
     { thuis: B, bij: null },
   ];
   const st = { t: TIJD, punten: [0, 0], wacht: 3, klaar: false, velden: {}, gehaald: 0, tikte: 0 };
-  ctx.meld('Jij bent blauw. Haal de rode vlag en breng hem naar de blauwe');
-  roep(kinderen[0], 'Ik val aan, jij ook?');
+  ctx.meld(tekst('vlag.jijBentBlauw'));
+  roep(kinderen[0], tekst('vlag.ikValAan'));
   const alle = [ik, ...kinderen];
   const plekVlag = i => (vlag[i].bij ? vlag[i].bij.h : vlag[i].thuis);
   function tik(van, wie) {
@@ -74,10 +75,11 @@ export function vlaggenroof(ctx) {
     wie.pad = [];
     sfx.checkpoint?.();
     if (van.ik) st.tikte++;
-    if (wie.ik) ctx.meld('Getikt. Loop terug naar je eigen vlag');
+    if (wie.ik) ctx.meld(tekst('vlag.getiktLoopTerug'));
     else {
       roep(wie, 'terug');
-      if (van.ik) ctx.meld(had ? `Vlag gered: ${wie.naam} is af` : `${wie.naam} is af`);
+      if (van.ik)
+        ctx.meld(had ? tekst('vlag.vlagGeredIs', { naam: wie.naam }) : tekst('vlag.isAf', { naam: wie.naam }));
     }
     if (!van.ik) say(van.h, kies(ROEP.tik));
   }
@@ -147,7 +149,7 @@ export function vlaggenroof(ctx) {
           s.immuun = 1.5;
           if (s.ik) {
             sfx.ok?.();
-            ctx.meld('Weer in het spel');
+            ctx.meld(tekst('vlag.weerInHet'));
           }
         }
       }
@@ -194,10 +196,12 @@ export function vlaggenroof(ctx) {
             s.adem = 1;
             s.hijg = 0;
           }
-          /* met de vlag in je hand ben je nooit moe */ if (s.ik) ctx.meld('Je hebt de vlag. Terug naar je eigen kant');
+          /* met de vlag in je hand ben je nooit moe */ if (s.ik) ctx.meld(tekst('vlag.jeHebtDe'));
           else {
             roep(s, 'vlag');
-            ctx.meld(s.ploeg ? `${s.naam} heeft jullie vlag!` : `${s.naam} heeft de rode vlag`);
+            ctx.meld(
+              s.ploeg ? tekst('vlag.heeftJullieVlag', { naam: s.naam }) : tekst('vlag.heeftDeRode', { naam: s.naam })
+            );
           }
         }
         if (v.bij === s && afst(s.h, vlag[s.ploeg].thuis) < 1.8) {
@@ -205,7 +209,7 @@ export function vlaggenroof(ctx) {
           st.punten[s.ploeg]++;
           if (s.ik) st.gehaald++;
           (s.ploeg ? sfx.bad : sfx.win)?.();
-          ctx.meld(s.ploeg ? 'Punt voor rood' : 'Punt voor blauw');
+          ctx.meld(s.ploeg ? tekst('vlag.puntVoorRood') : tekst('vlag.puntVoorBlauw'));
           if (!s.ik) doe(s, 'juich');
           else roep(kinderen[0], 'juich');
         }
@@ -222,28 +226,28 @@ export function vlaggenroof(ctx) {
         if (a >= b === !k.ploeg) doe(k, 'juich');
       }
       ctx.einde({
-        kop: a > b ? 'Blauw wint' : b > a ? 'Rood wint' : 'Gelijk',
+        kop: a > b ? tekst('vlag.blauwWint') : b > a ? tekst('vlag.roodWint') : tekst('vlag.gelijk'),
         rijen: [
-          { naam: 'Blauw (jouw ploeg)', tijd: String(a), ik: true },
-          { naam: 'Rood', tijd: String(b) },
+          { naam: tekst('vlag.blauwJouwPloeg'), tijd: String(a), ik: true },
+          { naam: tekst('vlag.rood'), tijd: String(b) },
         ],
-        tekst: `Jij haalde ${st.gehaald} keer de vlag en tikte ${st.tikte} keer`,
+        tekst: tekst('vlag.jijHaaldeKeer', { n: st.gehaald, m: st.tikte }),
         punten: Math.min(100, (a > b ? 50 : a === b ? 25 : 10) + st.gehaald * 15 + st.tikte * 5),
         gewonnen: a > b,
       });
     },
     stand: () => ({
       groot: `${st.punten[0]} : ${st.punten[1]}`,
-      eenheid: 'blauw, rood',
+      eenheid: tekst('vlag.blauwRood'),
       t: ik.af
-        ? 'Af: terug naar je vlag'
+        ? tekst('vlag.afTerugNaar')
         : vlag[1].bij === ik
-          ? 'Breng de vlag thuis'
+          ? tekst('vlag.brengDeVlag')
           : vlag[0].bij
-            ? 'Ze hebben jullie vlag'
-            : 'Haal de rode vlag',
-      s: helft(pl) ? 'Je bent op hun helft, pas op' : 'Op je eigen helft kun jij tikken',
-      rij: [['Tijd', klok(st.t)]],
+            ? tekst('vlag.zeHebbenJullie')
+            : tekst('vlag.haalDeRode'),
+      s: helft(pl) ? tekst('vlag.jeBentOp') : tekst('vlag.opJeEigen'),
+      rij: [[tekst('vlag.tijd'), klok(st.t)]],
     }),
     markers: () =>
       [0, 1]

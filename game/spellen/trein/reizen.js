@@ -3,6 +3,7 @@ import { STAD } from '../../engine/kern/stad.js';
 import { laadSpoorkaart } from '../../engine/spoor/kaart.js';
 import { stelVan } from '../../engine/spoor/rooster.js';
 import { TYPE, typesVan } from '../../engine/spoor/soorten.js';
+import { t as tekst } from './taal/index.js';
 
 export let kaart = null;
 export const laadKaart = () => laadSpoorkaart().then(k => (kaart = k));
@@ -51,7 +52,14 @@ export function ritVan(van, naar, soort, m) {
     weg = kaart.overHaltes(haltes);
   return weg && { kaart, weg, haltes, soort: r.d.soort, lijn: SOORTNAAM[r.d.soort], eind: kaart.stations[r.d.h.at(-1)].n, min: r.min, stel: stelVan(kaart, r.d), dienst: r.d, vanaf: r.vanaf }; // prettier-ignore
 }
-const SOORTNAAM = { sprinter: 'Sprinter', intercity: 'Intercity' };
+const SOORTNAAM = {
+  get sprinter() {
+    return tekst('trein.sprinter');
+  },
+  get intercity() {
+    return tekst('trein.intercity');
+  },
+};
 /** treintypes voor deze rit: wat er volgens de dienstregeling rijdt voorop, dan de andere die erbij passen */
 export const treintypes = r => (r ? [...new Set([r.stel.type, ...typesVan(TYPE[r.stel.type].soort)])] : []);
 /** vertrektijd: de eerste trein van deze dienst na minuut m */

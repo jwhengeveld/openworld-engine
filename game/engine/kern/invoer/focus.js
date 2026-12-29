@@ -9,6 +9,7 @@
 import { actief, alle, apparaat, begin as beginPad, bijPad, menuStand, slik, stelVan, zetApparaat } from './pad.js';
 import { plekVan } from './padtabel.js';
 import { radialDeadzone } from './gevoelig.js';
+import { t as tekst } from '../../taal/index.js';
 
 const KAN = 'button,select,input:not([type=hidden]),textarea,summary,a[href],[tabindex]',
   $ = id => document.getElementById(id);
@@ -461,7 +462,7 @@ const naamVan = e =>
     .join(' ')
     .trim() ||
   e.placeholder ||
-  'Invullen';
+  tekst('typ.invullen');
 export function keuzelijst(s) {
   const { e, vak } = openLaag(s, 'fk-kies', naamVan(s)),
     l = maak('div', undefined, 'fk-lijst');
@@ -483,7 +484,7 @@ export function keuzelijst(s) {
 const RIJEN = ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 export function toetsenbord(v) {
   const cijfers = v.inputMode === 'numeric' || v.type === 'number',
-    adres = v.type === 'url' || /adres|https|github/i.test(v.placeholder + naamVan(v)),
+    adres = v.type === 'url' || /adres|address|https|github/i.test(v.placeholder + naamVan(v)),
     { e, vak } = openLaag(v, 'fk-typ' + (cijfers ? ' cijfers' : ''), naamVan(v)),
     t = maak('div', '', 'fk-tekst'),
     k = maak('div', undefined, 'fk-toetsen'),
@@ -518,15 +519,20 @@ export function toetsenbord(v) {
       });
     const letters = s => [...s].map(c => [hoofd ? c.toUpperCase() : c, () => T.typ(hoofd ? c.toUpperCase() : c)]);
     const R = cijfers
-      ? [letters('123'), letters('456'), letters('789'), [['Wis', T.wis], ...letters('0'), ['Klaar', T.klaar]]]
+      ? [
+          letters('123'),
+          letters('456'),
+          letters('789'),
+          [[tekst('typ.wis'), T.wis], ...letters('0'), [tekst('typ.klaar'), T.klaar]],
+        ]
       : [
           ...RIJEN.map(letters),
           [
             [hoofd ? 'abc' : 'ABC', () => ((hoofd = !hoofd), teken(), wijsAan(k.lastChild.firstChild, e)), 'breed'],
             ...letters(adres ? '/-.:' : '-.'),
-            ['Spatie', () => T.typ(' '), 'breed'],
-            ['Wis', T.wis, 'breed'],
-            ['Klaar', T.klaar, 'breed'],
+            [tekst('typ.spatie'), () => T.typ(' '), 'breed'],
+            [tekst('typ.wis'), T.wis, 'breed'],
+            [tekst('typ.klaar'), T.klaar, 'breed'],
           ],
         ];
     k.replaceChildren(
@@ -543,10 +549,10 @@ export function toetsenbord(v) {
     p = actief();
   if (p && apparaat === 'pad')
     for (const [q, x] of [
-      [plekVan('nee', p.soort), 'Terug'],
-      ['links', 'Letter wissen'],
-      ['boven', 'Spatie'],
-      ['plus', 'Klaar'],
+      [plekVan('nee', p.soort), tekst('typ.terug')],
+      ['links', tekst('typ.letterWissen')],
+      ['boven', tekst('typ.spatie')],
+      ['plus', tekst('typ.klaar')],
     ]) {
       if (cijfers && q === 'boven') continue;
       const s = maak('span');

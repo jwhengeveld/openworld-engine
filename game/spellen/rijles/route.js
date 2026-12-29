@@ -3,6 +3,7 @@ import { json, ground, clamp, angDiff } from '../../engine/kern/core.js';
 import { STAD, ZIJ, heeftLaag } from '../../engine/kern/stad.js';
 import { net, nearest, lights, startWeg, beginPlek } from '../../engine/wereld/net.js';
 import { spoorBij } from '../../engine/leven/actors.js';
+import { t as tekst } from './taal/index.js';
 
 const STAP = 2,
   RIJWEG = k => k <= 5,
@@ -406,4 +407,4 @@ export function volg(R, s, x, z) {
   };
 }
 export const hoogte = (x, z, y) => ground(x, z, y + 2.5).h;
-export const stadNaam = () => STAD.naam || 'de stad';
+export const stadNaam = () => STAD.naam || tekst('route.deStad');

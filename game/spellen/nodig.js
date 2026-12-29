@@ -1,8 +1,10 @@
 // Wat een spel uit een pakket van een stad vraagt (`nodig` in pack.json), en of deze stad dat heeft.
+import { opsomming } from '../engine/kern/taal/taal.js';
+import { t } from './taal/index.js';
 const NAMEN = {
-  water: ['vaarwater', W => W.vaar?.length],
-  spoor: ['sporen', W => W.rails?.length],
-  trein: ['een spoorlijn met treinen', W => W.treinen?.length],
+  water: W => W.vaar?.length,
+  spoor: W => W.rails?.length,
+  trein: W => W.treinen?.length,
 };
 const vol = v => (Array.isArray(v) ? v.length > 0 : !!v);
 
@@ -16,13 +18,13 @@ export async function nietHier(nodig, stad, wereld) {
   const mis = [];
   if (Object.keys(NAMEN).some(k => nodig[k])) {
     const W = (await wereld()) || {};
-    for (const [k, [naam, f]] of Object.entries(NAMEN)) if (nodig[k] && !f(W)) mis.push(naam);
+    for (const [k, f] of Object.entries(NAMEN)) if (nodig[k] && !f(W)) mis.push(t('nodig.' + k));
   }
-  if (nodig.ov && !stad.ov) mis.push('bus- of tramlijnen');
+  if (nodig.ov && !stad.ov) mis.push(t('nodig.ov'));
   const v = stad.venster,
     km2 = v ? (v.w * v.h) / 1e6 : 0;
-  if (nodig.oppervlak > km2) mis.push(`een gebied van ${nodig.oppervlak} km²`);
-  for (const l of [nodig.lagen].flat()) if (l && !stad.lagen?.includes(l)) mis.push(`de laag "${l}"`);
-  for (const k of [nodig.stad].flat()) if (k && !vol(stad[k])) mis.push(`"${k}" in de gegevens van de stad`);
-  return mis.length ? `Kan niet in ${stad.naam}. Het spel vraagt ${mis.join(' en ')}.` : '';
+  if (nodig.oppervlak > km2) mis.push(t('nodig.oppervlak', { n: nodig.oppervlak }));
+  for (const l of [nodig.lagen].flat()) if (l && !stad.lagen?.includes(l)) mis.push(t('nodig.laag', { l }));
+  for (const k of [nodig.stad].flat()) if (k && !vol(stad[k])) mis.push(t('nodig.veld', { k }));
+  return mis.length ? t('nodig.kanNiet', { stad: stad.naam, wat: opsomming(mis) }) : '';
 }

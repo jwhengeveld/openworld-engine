@@ -11,6 +11,7 @@ import { gooi, mikpunt, stapWorpen, wisWorpen } from './gooien.js';
 import { zetHinder, stapHinder, wisHinder } from './hinder.js';
 import { zetKnop } from './scherm.js';
 import { zin } from './teksten.js';
+import { t } from './taal/index.js';
 
 const N = { kort: 10, gewoon: 15, lang: 20 };
 let R = null; // { L: bussen, mis: aantal misworpen, rust: seconden tot de volgende worp, mid }
@@ -27,7 +28,7 @@ export const krant = {
       if (q.length > L.length) L = q;
       if (L.length >= n) break;
     }
-    if (L.length < 4) return 'Hier staan te weinig huizen voor een krantenwijk.';
+    if (L.length < 4) return t('krant.hierStaanTe');
     const a = L[0],
       b = L[1],
       l = afst(a, b) || 1,
@@ -43,8 +44,8 @@ export const krant = {
     R.L.forEach((h, i) => zetBus(i, h, false));
     ui.toast(
       L.length < n
-        ? `Een kleine wijk vandaag: ${L.length} kranten voor de ${a.straat}`
-        : `${L.length} kranten, te beginnen in de ${a.straat}`,
+        ? t('krant.eenKleineWijk', { n: L.length, straat: a.straat })
+        : t('krant.krantenTeBeginnen', { n: L.length, straat: a.straat }),
       'bz-start'
     );
     return true;
@@ -95,7 +96,7 @@ export const krant = {
     R.m = m;
     zetRing(m?.h, m?.raak ? (m.mid ? 'groen' : 'wit') : 'geel', m?.mid ? 1.15 : 1);
     zetPijl(0, m?.h, 2);
-    zetKnop('Gooi', 'Spatie', !!m?.raak);
+    zetKnop(t('krant.gooi'), 'Spatie', !!m?.raak);
     R.L.forEach((h, i) => zetBus(i, h, h.vol));
     if (!open.length) this.klaar(true);
     else if (B.t >= B.T) this.klaar(false);
@@ -115,16 +116,12 @@ export const krant = {
       sterren: st,
       klaar: alles,
       rijen: [
-        ['Brievenbussen', `${k} van ${n}`],
-        ['Misworpen', `${R.mis}`],
-        ['Midden in de bus', `${R.mid}`],
-        ['Beste reeks', `${B.besteReeks}`],
+        [t('krant.brievenbussen'), t('krant.van', { k, n })],
+        [t('krant.misworpen'), `${R.mis}`],
+        [t('krant.middenInDe'), `${R.mid}`],
+        [t('krant.besteReeks'), `${B.besteReeks}`],
       ],
-      tekst: !alles
-        ? 'De wekker van de wijk was je voor.'
-        : R.mis
-          ? 'Alle kranten bezorgd.'
-          : 'Alle kranten raak, zonder één misworp.',
+      tekst: !alles ? t('krant.deWekkerVan') : R.mis ? t('krant.alleKrantenBezorgd') : t('krant.alleKrantenRaak'),
       tellers: { bez_krant_foutloos: alles && !R.mis ? 1 : 0 },
       opnieuw: B.opnieuw,
     });
@@ -137,7 +134,7 @@ export const krant = {
       w => {
         if (!R || B.fase !== 'rit') return;
         if (!w.h) {
-          if (!w.wie) ui.toast('Geen brievenbus in de buurt', 'bz-leeg');
+          if (!w.wie) ui.toast(t('krant.geenBrievenbusIn'), 'bz-leeg');
           return;
         }
         if (w.h.vol) return;
@@ -148,7 +145,10 @@ export const krant = {
           B.verdiend += 1 + (w.mid ? 0.5 : 0) + extra;
           goed();
           if (w.mid) speel('munt', 0.6);
-          ui.toast(extra ? `${B.reeks} op rij, extra fooi` : zin('krant'), extra ? 'bz-reeks' : 'bz-krant' + B.reeks);
+          ui.toast(
+            extra ? t('krant.opRijExtra', { n: B.reeks }) : zin('krant'),
+            extra ? 'bz-reeks' : 'bz-krant' + B.reeks
+          );
         } else {
           R.mis++;
           B.reeks = 0;
@@ -171,10 +171,12 @@ export const krant = {
       over = Math.max(0, B.T - B.t);
     return {
       groot: `${k}/${R.L.length}`,
-      eenheid: 'kranten',
-      t: 'Krantenwijk',
-      s: `Reeks ${B.reeks}, € ${Math.round(B.verdiend)}${R.m && !R.m.raak ? '. Dichterbij' : ''}`,
-      balk: { naam: `Nog ${klok(over)}`, p: over / B.T, kl: over < 20 ? '#e0662a' : '#3ddc84' },
+      eenheid: t('krant.kranten'),
+      t: t('krant.krantenwijk'),
+      s:
+        t('krant.stand', { n: B.reeks, e: Math.round(B.verdiend) }) +
+        (R.m && !R.m.raak ? '. ' + t('krant.dichterbij') : ''),
+      balk: { naam: t('krant.nog', { tijd: klok(over) }), p: over / B.T, kl: over < 20 ? '#e0662a' : '#3ddc84' },
     };
   },
   doel() {
@@ -184,9 +186,9 @@ export const krant = {
   },
   markers: () => (R ? R.L.filter(h => !h.vol).map(h => ({ x: h.x, z: h.z, r: 6, c: '#c8561a', s: '#fff' })) : []),
   hulp: () => [
-    ['Gooi de krant', 'Spatie'],
-    ['Harder trappen', 'Shift'],
-    ['Kaart', 'M'],
+    [t('krant.gooiDeKrant'), 'Spatie'],
+    [t('krant.harderTrappen'), 'Shift'],
+    [t('krant.kaart'), 'M'],
   ],
   eind() {
     R = null;

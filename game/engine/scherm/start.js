@@ -1,43 +1,22 @@
 // Van openen tot spelen: eerst het lijnbord met wat er nog geladen wordt, daarna pas de keuze van een spel.
 import { STAD, STAD_ID, heeftLaag } from '../kern/stad.js';
 import { stand } from '../kern/core.js';
+import { t } from '../taal/index.js';
 const $ = i => document.getElementById(i),
   mb = b => Math.round(b / 1e6);
 /** de haltes van het laden, met het deel van de balk dat erbij hoort */
 const HALTES = [
-  ['Stad ophalen', 0.52],
-  ['Huizen en bomen', 0.12],
-  ['Winkels', 0.12],
-  [STAD.ov ? 'Trams, auto’s en mensen' : 'Auto’s en mensen', 0.12],
-  ['Beeld klaarzetten', 0.12],
+  ['stad', 0.52],
+  ['huizen', 0.12],
+  ['winkels', 0.12],
+  [STAD.ov ? 'verkeerOv' : 'verkeer', 0.12],
+  ['beeld', 0.12],
 ];
-/** wat er onder de balk staat als het langer duurt: om de beurt met de uitleg. Kort, en in elke stad waar */
-const WEETJES = [
-  'Tip: een lantaarnpaal waar een briefje op hangt, kun je lezen. De paal zelf ook, maar daar staat minder op.',
-  'Tip: bij het water loopt het pad altijd net iets eerder af dan je denkt.',
-  'De duiven worden neergezet. Dat duurt even, ze lopen steeds weg.',
-  'Tip: met H groet je mensen. Met H in de auto ook, maar dat vatten ze anders op.',
-  'Alle stoeptegels liggen erin. Eentje wiebelt. Dat hoort zo.',
-  'Tip: wie stilstaat, hoort meer.',
-  'De bakker is al wakker. De rest van de stad nog niet.',
-  'Tip: in je logboek staat bij elk geheim een aanwijzing. Bij sommige zelfs een duidelijke.',
-  'De bankjes worden drooggeveegd. Voor zover het lukt.',
-  'Tip: aanbellen mag. Wat er daarna gebeurt is voor eigen rekening.',
-  'Er wordt nog één boom rechtgezet. Hij staat nu goed scheef.',
-  'Tip: ga eens zitten. De stad gaat gewoon door.',
-  'De eenden zijn geteld. Het waren er eerst meer, toen minder, toen hetzelfde.',
-  'Tip: ook een brug heeft een onderkant.',
-  'De wind wordt aangezet. Hou je pet vast.',
-  'Tip: een kliko valt makkelijker om dan hij overeind komt.',
-  'De brievenbussen krijgen een laatste poetsbeurt. Niemand gaat het zien.',
-  'Tip: haast helpt niet. Een snelle auto wel, maar dan zie je minder.',
-  'Mensen kiezen hun jas uit. Eén twijfelt nog.',
-  'Bijna. Dit zeiden we net ook, maar toen was het minder waar.',
-];
-/** de zoveelste acht tellen: uitleg, weetje, uitleg, ander weetje */
-const eerstWeetje = (Math.random() * WEETJES.length) | 0;
+/** wat er onder de balk staat als het langer duurt: om de beurt een uitleg en een weetje (kort, en in elke stad waar) */
+const eerstWeetje = (Math.random() * 20) | 0;
 const hoeRegel = (uitleg, s) => {
-  const k = Math.floor(s / 7);
+  const k = Math.floor(s / 7),
+    WEETJES = t.lijst('laden.weetjes');
   return k % 2 ? WEETJES[(eerstWeetje + (k >> 1)) % WEETJES.length] : uitleg;
 };
 let nu = 0,
@@ -57,7 +36,7 @@ export function beginLaden(soort) {
   totaal ||= stand.total;
   t0 = performance.now();
   $('l-haltes').replaceChildren(
-    ...HALTES.map(([n]) => Object.assign(document.createElement('li'), { textContent: n }))
+    ...HALTES.map(([n]) => Object.assign(document.createElement('li'), { textContent: t('laden.halte.' + n) }))
   );
   toon();
   klok = setInterval(toon, 120);
@@ -98,23 +77,18 @@ function toon() {
     hoe = $('l-hoe');
   let uitleg;
   if (nu === 0 && rest > 5e5) {
-    wat.textContent = `Nog ${mb(rest)} MB ophalen`;
+    wat.textContent = t('laden.nog', { mb: mb(rest) });
     uitleg =
       net < 2e6 && got > 6e6
-        ? 'De stad staat al op je apparaat en wordt uitgepakt.'
-        : `${mb(got)} van ${mb(totaal)} MB is binnen${s > 3 && sec > 4 ? `, nog ongeveer ${sec > 90 ? Math.round(sec / 60) + ' minuten' : Math.ceil(sec / 5) * 5 + ' seconden'}` : ''}. Dit hoeft alleen de eerste keer.`;
+        ? t('laden.uitpakken')
+        : t(!(s > 3 && sec > 4) ? 'laden.binnen' : sec > 90 ? 'laden.binnenMin' : 'laden.binnenSec', {
+            got: mb(got),
+            tot: mb(totaal),
+            n: sec > 90 ? Math.round(sec / 60) : Math.ceil(sec / 5) * 5,
+          });
   } else {
-    wat.textContent = [
-      'Bijna alles is binnen',
-      'Huizen en bomen neerzetten',
-      'Winkels inrichten',
-      (STAD.ov ? 'Trams, auto’s en mensen' : 'Auto’s en mensen') + ' op weg sturen',
-      'Beeld klaarzetten',
-    ][nu];
-    uitleg =
-      nu < 4
-        ? 'Alles is opgehaald. Je apparaat bouwt nu de stad op.'
-        : 'Je videokaart bereidt het beeld voor, zodat het straks soepel loopt.';
+    wat.textContent = t(`laden.wat.${['stad', 'huizen', 'winkels', STAD.ov ? 'verkeerOv' : 'verkeer', 'beeld'][nu]}`);
+    uitleg = nu < 4 ? t('laden.bouwt') : t('laden.beeldUitleg');
   }
   hoe.textContent = hoeRegel(uitleg, s);
 }
@@ -135,7 +109,7 @@ export function toonKeuze() {
 /** laden mislukt: zeg wat er aan de hand is en laat het opnieuw proberen */
 export function laadFout(tekst) {
   clearInterval(klok);
-  $('l-wat').textContent = 'Het laden is gestopt';
+  $('l-wat').textContent = t('laden.gestopt');
   $('l-hoe').textContent = tekst;
   $('l-weer').hidden = false;
   $('l-weer').onclick = () => location.reload();
@@ -144,10 +118,10 @@ export function laadFout(tekst) {
   k.onclick = () =>
     navigator.clipboard?.writeText(`${tekst}\n${window.ngErr}\n${navigator.userAgent}`).then(
       () => {
-        k.textContent = 'Gekopieerd';
+        k.textContent = t('laden.gekopieerd');
       },
       () => {
-        k.textContent = 'Kopiëren lukt niet';
+        k.textContent = t('laden.kopieFout');
       }
     );
 }
@@ -159,7 +133,7 @@ if (!STAD.ov) for (const e of document.querySelectorAll('[data-ov]')) e.remove()
 
 // ---- een spel kiezen
 // Op de tegel staat het spelbeeld: tex/spel/<id>-klein.webp. Een spel zonder beeld (uit een pakket, het voorbeeldspel) krijgt een effen vlak
-// met zijn lijntekening (`tekening` in spel.js). Het grote beeld achter de keuze zijn de foto's van de stad als die er zijn
+// met zijn lijntekening (`tekening` in spel.js); een spel uit een stadspakket geeft in `beeld` zelf een adres. Het grote beeld achter de keuze zijn de foto's van de stad als die er zijn
 // (stad.json, lagen: 'spelfotos'), en anders zie je daar de stad zelf.
 const FOTOS = heeftLaag('spelfotos'),
   LOPER = 'M12 4.5a1.6 1.6 0 1 0 .1 0M13 9l-2 5 3 2 1 5M11 14l-3 7M12 9l-4 2v3M13 9l2 3 3 1';
@@ -184,7 +158,7 @@ export function spelTegel(m, aan, f) {
     im.onerror = null;
     im.src = getekend(m);
   };
-  im.src = m.beeld === false ? getekend(m) : `tex/spel/${m.id}-klein.webp`;
+  im.src = m.beeld === false ? getekend(m) : typeof m.beeld === 'string' ? m.beeld : `tex/spel/${m.id}-klein.webp`;
   b.querySelector('b').textContent = m.naam;
   if (m.merk) {
     const e = document.createElement('em');
@@ -214,7 +188,7 @@ export function toonSpel(m) {
       L[laag].className = 'aan';
       L[laag ^ 1].className = '';
     },
-    u = `tex/spel/${m.id}.webp`,
+    u = m.beeldGroot || (typeof m.beeld === 'string' ? m.beeld : `tex/spel/${m.id}.webp`),
     im = new Image();
   im.src = u;
   im.decode().then(
@@ -224,43 +198,4 @@ export function toonSpel(m) {
   $('modes')
     .querySelector(`[data-id="${m.id}"]`)
     ?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
-}
-/** pijltjes, Enter en controller in het keuzescherm */
-export function bedienKeuze(ids, gekozen, kies) {
-  const open = () =>
-      document.body.classList.contains('start') &&
-      !$('intro').classList.contains('laadt') &&
-      !document.querySelector('dialog[open]'),
-    stap = d => {
-      const n = ids.length;
-      kies(ids[(ids.indexOf(gekozen()) + d + n) % n]);
-      $('modes').querySelector('[aria-checked=true]')?.focus({ preventScroll: true });
-    };
-  addEventListener('keydown', e => {
-    if (!open() || e.target.closest?.('fieldset')) return;
-    if (/^Arrow(Right|Left|Down|Up)$/.test(e.code) && e.target.tagName !== 'SELECT') {
-      e.preventDefault();
-      stap(/Right|Down/.test(e.code) ? 1 : -1);
-    } else if (e.code === 'Enter' && e.target.id !== 'intro-fs') {
-      e.preventDefault();
-      $('play').click();
-    }
-  });
-  let vast = 0;
-  const pad = setInterval(() => {
-    if (!document.body.classList.contains('start')) return clearInterval(pad);
-    if (!open()) return;
-    const g = [...(navigator.getGamepads?.() || [])].find(Boolean);
-    if (!g) return;
-    const p = i => g.buttons[i]?.pressed,
-      x =
-        p(15) || p(13) || g.axes[0] > 0.6 || g.axes[1] > 0.6
-          ? 1
-          : p(14) || p(12) || g.axes[0] < -0.6 || g.axes[1] < -0.6
-            ? -1
-            : 0,
-      a = g.buttons[0]?.pressed ? 2 : 0;
-    if ((x || a) && !vast) x ? stap(x) : $('play').click();
-    vast = x || a;
-  }, 60);
 }

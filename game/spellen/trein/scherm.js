@@ -1,6 +1,9 @@
 // Wat er tijdens een treinrit op het scherm staat: de volgende halte met de rit als streep, de knoppen en voor de machinist de hendel.
 import { G, clamp } from '../../engine/kern/core.js';
 import { klok } from '../../engine/spoor/rit.js';
+import { haak } from '../../engine/kern/haken.js';
+import { getal } from '../../engine/kern/taal/taal.js';
+import { t as tekst } from './taal/index.js';
 
 let e = null,
   K = {},
@@ -16,12 +19,19 @@ const el = (n, c, x) => {
   set = (q, x) => {
     if (q.textContent !== x) q.textContent = x;
   };
+/** de knoppen worden één keer gemaakt: bij een andere taal opnieuw */
+haak('taal', () => {
+  if (!e) return;
+  e.remove();
+  vorm = '';
+  bouwScherm(F);
+});
 export function bouwScherm(f) {
   F = f;
   e = el('section');
   e.id = 'trein';
   e.hidden = true;
-  e.setAttribute('aria-label', 'Treinrit');
+  e.setAttribute('aria-label', tekst('scherm.treinrit'));
   const bord = el('div', 'tr-bord');
   K = {
     kop: el('small'),
@@ -42,13 +52,13 @@ export function bouwScherm(f) {
     };
     return b;
   };
-  K.door = knop('Door naar volgend station', 'N', () => F.door());
-  K.zicht = knop('Ander uitzicht', 'V', () => F.zicht());
+  K.door = knop(tekst('scherm.doorNaarVolgend'), 'N', () => F.door());
+  K.zicht = knop(tekst('scherm.anderUitzicht'), 'V', () => F.zicht());
   K.voet.append(K.zicht, K.door);
   // ---- de hendel: verticaal schuiven, met de vinger of de muis
   const h = (K.hendel = el('div', 'tr-hendel'));
   h.setAttribute('role', 'slider');
-  h.setAttribute('aria-label', 'Hendel: omhoog is rijden, omlaag is remmen');
+  h.setAttribute('aria-label', tekst('scherm.hendelOmhoogIs'));
   h.setAttribute('aria-valuemin', '-100');
   h.setAttribute('aria-valuemax', '100');
   const kant = (x, toets) => {
@@ -56,7 +66,7 @@ export function bouwScherm(f) {
     q.append(el('kbd', '', toets));
     return q;
   };
-  h.append(kant('Rijden', 'W'), (K.greep = el('i')), kant('Remmen', 'S'));
+  h.append(kant(tekst('scherm.rijden'), 'W'), (K.greep = el('i')), kant(tekst('scherm.remmen'), 'S'));
   let pak = null;
   const naar = ev => {
     const r = h.getBoundingClientRect(),
@@ -72,9 +82,9 @@ export function bouwScherm(f) {
   });
   h.addEventListener('pointermove', ev => ev.pointerId === pak && naar(ev));
   for (const n of ['pointerup', 'pointercancel']) h.addEventListener(n, () => (pak = null));
-  K.nood = el('button', 'tr-nood', 'Noodrem');
+  K.nood = el('button', 'tr-nood', tekst('scherm.noodrem'));
   K.nood.type = 'button';
-  K.nood.append(el('kbd', '', 'Spatie'));
+  K.nood.append(el('kbd', '', tekst('scherm.spatie')));
   const nood = v => ev => {
     F.nood(v);
     ev.preventDefault();
@@ -82,7 +92,7 @@ export function bouwScherm(f) {
   K.nood.addEventListener('pointerdown', nood(true));
   for (const n of ['pointerup', 'pointercancel', 'pointerleave']) K.nood.addEventListener(n, nood(false));
   K.wacht = el('div', 'tr-wacht');
-  K.wacht.append(el('b'), el('span', '', 'Het land langs het spoor wordt neergezet'));
+  K.wacht.append(el('b'), el('span', '', tekst('scherm.hetLandLangs')));
   e.append(bord, h, K.nood, K.wacht);
   document.getElementById('hud').append(e);
 }
@@ -105,21 +115,36 @@ export function toonScherm(rit, nu, tip) {
     v = L.volgende,
     eind = L.bij === L.haltes.length - 1;
   K.wacht.hidden = rit.gereed;
-  if (!rit.gereed) set(K.wacht.firstChild, L.bij >= 0 ? `Instappen in ${bij.naam}` : `U nadert ${v?.naam || ''}`);
+  if (!rit.gereed)
+    set(
+      K.wacht.firstChild,
+      L.bij >= 0
+        ? tekst('scherm.instappenIn', { station: bij.naam })
+        : tekst('scherm.uNadert', { station: v?.naam || '' })
+    );
   const laat = Math.round(L.laat / 60);
   set(
     K.kop,
-    eind ? 'Eindpunt' : bij ? 'Nu in' : `Volgend station${nu.zelf && laat > 0 ? `, ${laat} min te laat` : ''}`
+    eind
+      ? tekst('scherm.eindpunt')
+      : bij
+        ? tekst('scherm.nuIn')
+        : nu.zelf && laat > 0
+          ? tekst('scherm.volgendLaat', { m: laat })
+          : tekst('scherm.volgend')
   );
   set(K.naam, (bij || v)?.naam || '');
   const rest = v ? Math.max(0, v.kop - L.s) : 0;
   set(
     K.sub,
     eind
-      ? `Aangekomen om ${klok(rit.nu)}`
+      ? tekst('scherm.aangekomenOm', { tijd: klok(rit.nu) })
       : bij
-        ? `Vertrek ${klok(rit.minuut + bij.af / 60)}`
-        : `Aankomst ${klok(rit.minuut + v.aan / 60)}, nog ${rest > 950 ? (rest / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(rest / 10) * 10 + ' m'}`
+        ? tekst('scherm.vertrek', { tijd: klok(rit.minuut + bij.af / 60) })
+        : tekst('scherm.aankomst', {
+            tijd: klok(rit.minuut + v.aan / 60),
+            rest: rest > 950 ? getal(rest / 1000, 1) + ' km' : Math.round(rest / 10) * 10 + ' m',
+          })
   );
   // ---- de rit als streep met een stip per halte
   const nr = L.haltes.map(q => q.st).join();

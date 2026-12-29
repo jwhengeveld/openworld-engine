@@ -25,6 +25,7 @@ import { LAAG } from './deel.js';
 import { GAME_MODES, herbouwModiLijst, SPELLEN, SPEL } from './lijst.js';
 import { renderModeHud, syncHudStatic, wapenStand, eersteStand } from './scherm/spelstand.js';
 import { jsonRunner } from './jsonspel.js';
+import { t as tekst } from './taal/index.js';
 export { GAME_MODES } from './lijst.js';
 
 export let modeScene = null;
@@ -432,7 +433,7 @@ export function updateModes(dt, cam, wantFire = false) {
     const f = hb.querySelector('s');
     if (f) f.style.transform = `scaleX(${(combat.hp / combat.maxHp).toFixed(2)})`;
     const lbl = hb.querySelector('em');
-    if (lbl) lbl.textContent = `Gezondheid ${Math.round(combat.hp)}`;
+    if (lbl) lbl.textContent = tekst('spel.gezond', { n: Math.round(combat.hp) });
   }
 
   lastHudT -= dt;
@@ -444,8 +445,8 @@ export function updateModes(dt, cam, wantFire = false) {
 /** de keuzes bij dit spel: voor de la (toets I) en het menu */
 /** in elke auto kun je jezelf terug op de weg zetten, ook zonder toetsenbord */
 const metAuto = L =>
-  G.pl?.mode === 'car' && G.rechtzetten && !L.some(g => g.opties?.some(o => o.t === 'Auto rechtzetten'))
-    ? [...L, { kop: 'Auto', opties: [{ t: 'Auto rechtzetten', f: () => G.rechtzetten() }] }]
+  G.pl?.mode === 'car' && G.rechtzetten && !L.some(g => g.opties?.some(o => o.t === tekst('spel.recht')))
+    ? [...L, { kop: tekst('spel.auto'), opties: [{ t: tekst('spel.recht'), f: () => G.rechtzetten() }] }]
     : L;
 G.keuzes = () => {
   const s = nu();
@@ -454,10 +455,12 @@ G.keuzes = () => {
       ...metAuto(s.keuzes?.() || []),
       ...(s.eigenScherm
         ? []
-        : [{ kop: 'Startscherm', opties: [{ t: 'Opnieuw instellen', f: () => kiesSpel(active) }] }]),
+        : [
+            { kop: tekst('spel.startscherm'), opties: [{ t: tekst('spel.opnieuwInstel'), f: () => kiesSpel(active) }] },
+          ]),
     ];
   if (G._actieveExtModus)
-    return [{ kop: G._actieveExtModus.naam, opties: [{ t: 'Opnieuw beginnen', f: () => applyMode(active) }] }];
+    return [{ kop: G._actieveExtModus.naam, opties: [{ t: tekst('spel.opnieuw'), f: () => applyMode(active) }] }];
   return [];
 };
 /** toets X: alleen als het spel er iets mee doet (bij de politie een spijkermat) */

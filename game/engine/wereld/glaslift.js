@@ -6,6 +6,7 @@ import { GB, propMat } from '../bouw/geo.js';
 import { sfx } from '../geluid/audio.js';
 import { ui } from '../kern/melding.js';
 import { signMesh, bordTex } from '../bouw/bordtekst.js';
+import { t as tekst } from '../taal/index.js';
 
 const glasliften = [];
 let kooiMat, glas;
@@ -200,7 +201,11 @@ export class Glaslift {
         const [x, z] = this.wereld(0, k * 2.15);
         if (Math.hypot(pl.x - x, pl.z - z) < 1.7) {
           const n = i ? i - 1 : i + 1;
-          return { t: 'ding', o: { go: () => this.start(pl, i, n, k) }, txt: `Lift naar ${this.lagen[n].naam}` };
+          return {
+            t: 'ding',
+            o: { go: () => this.start(pl, i, n, k) },
+            txt: tekst('lift.naar', { waar: this.lagen[n].naam }),
+          };
         }
       }
     }
@@ -216,8 +221,8 @@ export class Glaslift {
     return l.kanten.length < 2
       ? this.fase === 'uit'
         ? 'Uitstappen'
-        : 'De lift rijdt'
-      : `Uitstappen: ${l.namen[this.fase === 'uit' ? this.uit : this.kant(pl)]}. Draai je om voor de andere deur`;
+        : tekst('lift.rijdt')
+      : tekst('lift.uitKant', { kant: l.namen[this.fase === 'uit' ? this.uit : this.kant(pl)] });
   }
   start(pl, van, naar, kant) {
     Object.assign(this, { van, naar, uit: kant, floor: van, h: this.lagen[van].y, fase: 'in', t: 0 });
@@ -289,7 +294,7 @@ export class Glaslift {
 }
 /** geeft de actie of melding van een glazen lift voor de speler */
 export const glasliftThing = pl => {
-  if (pl.lift === 'g') return { t: 'wacht', txt: glasliften.find(l => l.fase)?.melding(pl) || 'Uitstappen' };
+  if (pl.lift === 'g') return { t: 'wacht', txt: glasliften.find(l => l.fase)?.melding(pl) || tekst('lift.uit') };
   if (pl.lift) return null;
   for (const l of glasliften) {
     const q = l.bij(pl);

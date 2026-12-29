@@ -8,9 +8,10 @@ import { TR, DEST, NR, tracks, nieuw, HEEN, TERUG, BLOK, op, tp, lim, kort, kop 
 import { pick, pose, trams, PER } from './tram.js';
 import { LEN, SEATS, KEER, label, info } from './tramvorm.js';
 import { movers, openDoors, instap, busy, guest } from './tramreizigers.js';
+import { t as tekst } from '../taal/index.js';
 
 /** kiest een eindtekst voor richting w, of een standaardzin over het einde */
-export const einde = w => pick(TR.einde?.[w] || ['Verder dan dit bestaat de wereld niet. We gaan terug!']);
+export const einde = w => pick(TR.einde?.[w] || [tekst('ov.eindeWereld')]);
 /** kop maken op het eindpunt: de achterkant wordt de voorkant, iedereen blijft staan waar die staat */
 export function keer(t) {
   const o = tracks[t.k],
@@ -162,8 +163,7 @@ export function auto(t, dt, nx, ahead, p) {
       if (t.rit && st && slotHalte(t.rit, st)) {
         t.rit.af = true;
         geenDienst(t);
-        if (pl.tram === t && pl.mode === 'tram')
-          ui.toast('Eindpunt. Deze tram gaat leeg naar de remise, met jou als verstekeling');
+        if (pl.tram === t && pl.mode === 'tram') ui.toast(tekst('ov.remise'));
       } else if (!t.leeg) info(t, `Lijn ${NR[t.k]} richting ${t.dest}`);
       G.tramBell?.(t);
     }
@@ -482,14 +482,17 @@ export function verschil(t) {
   const r = t.rit;
   if (!r || !echt() || r.op) return '';
   const e = doel(r) - t.s,
-    wie = r.live && r.wagen ? `Echte tram ${r.wagen}` : 'De dienstregeling',
+    live = r.live && r.wagen,
+    wie = live ? tekst('ov.verschil.tram', { n: r.wagen }) : tekst('ov.verschil.dienst'),
     T_ = n => (n < 90 ? `${Math.round(n)} s` : `${Math.round(n / 60)} min`);
   if (t.at) {
     const w = nogWacht(t);
-    return w > 3 ? `${wie} vertrekt over ${T_(w)}` : `${wie} is al weg`;
+    return w > 3 ? tekst('ov.verschil.over', { wie, tijd: T_(w) }) : tekst('ov.verschil.weg', { wie });
   }
   const s = Math.abs(e) / Math.max(r.tempo, 9);
   return s < 4
-    ? `Precies gelijk met de ${r.live && r.wagen ? 'echte tram ' + r.wagen : 'dienstregeling'}`
-    : `${wie} ligt ${T_(s)} ${e > 0 ? 'voor' : 'achter'}`;
+    ? live
+      ? tekst('ov.verschil.gelijkTram', { n: r.wagen })
+      : tekst('ov.verschil.gelijk')
+    : tekst(e > 0 ? 'ov.verschil.voor' : 'ov.verschil.achter', { wie, tijd: T_(s) });
 }

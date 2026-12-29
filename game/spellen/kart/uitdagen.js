@@ -19,6 +19,7 @@ import {
 import { BANEN, baan, lijn, hoogteOp } from './kartbaan.js';
 import { KLASSEN } from './kartrijden.js';
 import { maakSchim } from './kartmodel.js';
+import { t as tekst } from './taal/index.js';
 
 let schim = null, // de kart van de ander: { g, mat }
   naambord = null,
@@ -59,11 +60,10 @@ async function leesAdres() {
   await geladen();
   const b = u && u.stad === STAD_ID && KLASSEN.some(k => k.id === u.auto) && BANEN.find(q => q.id === u.baan);
   if (!b) melding = NIET();
-  else if (Math.abs(u.len - lengte(b)) > Math.max(60, lengte(b) * 0.05))
-    melding = 'De baan is sinds deze uitdaging veranderd, dus die gaat niet door';
+  else if (Math.abs(u.len - lengte(b)) > Math.max(60, lengte(b) * 0.05)) melding = tekst('uitdagen.deBaanIs');
   else {
     uitdaging = u;
-    melding = `${u.naam} daagt je uit: ${tijdTekst(u.tijd)} op ${b.naam}`;
+    melding = tekst('uitdagen.daagtJeUit', { naam: u.naam, tijd: tijdTekst(u.tijd), baan: b.naam });
   }
   if (!G.speelt?.()) G.kiesSpel('kart');
 }
@@ -207,7 +207,7 @@ export function daagUitKart() {
         ? G.kiesSpel('kart', G.speelt?.() ? () => G.switchMode('vrij') : undefined)
         : null;
   if (!rit) {
-    ui.toast('Rijd eerst een race op deze baan en snelheid, dan kun je iemand uitdagen', 'mode');
+    ui.toast(tekst('uitdagen.rijdEerstEen'), 'mode');
     return terug();
   }
   deelScherm(rit, terug);

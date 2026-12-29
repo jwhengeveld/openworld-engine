@@ -10,81 +10,124 @@ import { sfx } from '../../engine/geluid/audio.js';
 import { toonUitslag } from '../uitslag.js';
 import { wegBij } from './meldkamer.js';
 import { O, ctx, zetO, kies, door, afstand, vrijmaken } from './opdrachtbasis.js';
+import { t as tekst } from './taal/index.js';
 
 // ---------- verkeerscontrole
 const ZAKEN = [
   {
-    waarom: 'rijdt te hard',
-    feiten: [
-      ['Gemeten', '55 waar 50 mag'],
-      ['Rijbewijs', 'in orde'],
-      ['Eerder bekeurd', 'nee'],
-    ],
+    get waarom() {
+      return tekst('controle.rijdtTeHard');
+    },
+    get feiten() {
+      return [
+        [tekst('controle.gemeten'), tekst('controle.waarMag')],
+        [tekst('controle.rijbewijs'), tekst('controle.inOrde')],
+        [tekst('controle.eerderBekeurd'), tekst('controle.nee')],
+      ];
+    },
     goed: 0,
-    uitleg: 'Een paar kilometer te hard: een waarschuwing is genoeg.',
+    get uitleg() {
+      return tekst('controle.eenPaarKilometer');
+    },
   },
   {
-    waarom: 'rijdt veel te hard',
-    feiten: [
-      ['Gemeten', '74 waar 50 mag'],
-      ['Rijbewijs', 'in orde'],
-      ['Eerder bekeurd', 'een keer'],
-    ],
+    get waarom() {
+      return tekst('controle.rijdtVeelTe');
+    },
+    get feiten() {
+      return [
+        [tekst('controle.gemeten'), tekst('controle.waarMag2')],
+        [tekst('controle.rijbewijs'), tekst('controle.inOrde')],
+        [tekst('controle.eerderBekeurd'), tekst('controle.eenKeer')],
+      ];
+    },
     goed: 1,
-    uitleg: 'Zo hard is gevaarlijk: dat is een bekeuring.',
+    get uitleg() {
+      return tekst('controle.zoHardIs');
+    },
   },
   {
-    waarom: 'heeft een kapot achterlicht',
-    feiten: [
-      ['Achterlicht', 'links stuk'],
-      ['Lamp bij zich', 'ja'],
-      ['Verder', 'alles in orde'],
-    ],
+    get waarom() {
+      return tekst('controle.heeftEenKapot');
+    },
+    get feiten() {
+      return [
+        [tekst('controle.achterlicht'), tekst('controle.linksStuk')],
+        [tekst('controle.lampBijZich'), tekst('controle.ja')],
+        [tekst('controle.verder'), tekst('controle.allesInOrde')],
+      ];
+    },
     goed: 0,
-    uitleg: 'Snel te maken en niet expres: een waarschuwing.',
+    get uitleg() {
+      return tekst('controle.snelTeMaken');
+    },
   },
   {
-    waarom: 'zat met de telefoon in de hand',
-    feiten: [
-      ['Telefoon', 'in de hand tijdens het rijden'],
-      ['Rijbewijs', 'in orde'],
-      ['Gordel', 'om'],
-    ],
+    get waarom() {
+      return tekst('controle.zatMetDe');
+    },
+    get feiten() {
+      return [
+        [tekst('controle.telefoon'), tekst('controle.inDeHand')],
+        [tekst('controle.rijbewijs'), tekst('controle.inOrde')],
+        [tekst('controle.gordel'), tekst('controle.om')],
+      ];
+    },
     goed: 1,
-    uitleg: 'Een telefoon vasthouden achter het stuur mag nooit: een bekeuring.',
+    get uitleg() {
+      return tekst('controle.eenTelefoonVasthouden');
+    },
   },
   {
-    waarom: 'rijdt zonder gordel',
-    feiten: [
-      ['Gordel', 'niet om'],
-      ['Rijbewijs', 'in orde'],
-      ['Snelheid', '42 waar 50 mag'],
-    ],
+    get waarom() {
+      return tekst('controle.rijdtZonderGordel');
+    },
+    get feiten() {
+      return [
+        [tekst('controle.gordel'), tekst('controle.nietOm')],
+        [tekst('controle.rijbewijs'), tekst('controle.inOrde')],
+        [tekst('controle.snelheid'), tekst('controle.waarMag3')],
+      ];
+    },
     goed: 1,
-    uitleg: 'Zonder gordel rijden is een bekeuring.',
+    get uitleg() {
+      return tekst('controle.zonderGordelRijden');
+    },
   },
   {
-    waarom: 'reed volgens een beller door rood',
-    feiten: [
-      ['Camerabeeld', 'het licht stond op groen'],
-      ['Rijbewijs', 'in orde'],
-      ['Auto', 'alles in orde'],
-    ],
+    get waarom() {
+      return tekst('controle.reedVolgensEen');
+    },
+    get feiten() {
+      return [
+        [tekst('controle.camerabeeld'), tekst('controle.hetLichtStond')],
+        [tekst('controle.rijbewijs'), tekst('controle.inOrde')],
+        [tekst('controle.auto'), tekst('controle.allesInOrde')],
+      ];
+    },
     goed: 2,
-    uitleg: 'Er is niets mis: je wenst een goede reis.',
+    get uitleg() {
+      return tekst('controle.erIsNiets');
+    },
   },
   {
-    waarom: 'staat op de lijst voor een controle',
-    feiten: [
-      ['Rijbewijs', 'geldig'],
-      ['Verzekering', 'betaald'],
-      ['Banden en lichten', 'goed'],
-    ],
+    get waarom() {
+      return tekst('controle.staatOpDe');
+    },
+    get feiten() {
+      return [
+        [tekst('controle.rijbewijs'), tekst('controle.geldig')],
+        [tekst('controle.verzekering'), tekst('controle.betaald')],
+        [tekst('controle.bandenEnLichten'), tekst('controle.goed')],
+      ];
+    },
     goed: 2,
-    uitleg: 'Alles klopt: je laat de bestuurder verder rijden.',
+    get uitleg() {
+      return tekst('controle.allesKloptJe');
+    },
   },
 ];
-const BESLUIT = ['Waarschuwing', 'Bekeuring', 'Doorrijden'];
+const BESLUIT = () => [tekst('controle.waarschuwing'), tekst('controle.bekeuring'), tekst('controle.doorrijden')];
 let zaken = [];
 export function startControle(plek) {
   const e = wegBij(plek.x, plek.z);
@@ -177,11 +220,11 @@ export function stapControle(dt, sirene) {
   const c = O.c,
     d = afstand(c);
   O.ver = d > 260 && O.fase !== 'wacht' ? O.ver + dt : 0;
-  if (O.ver > 12) return ctx.klaar(false, 'kwijtgeraakt');
+  if (O.ver > 12) return ctx.klaar(false, tekst('controle.kwijt'));
   if (O.fase === 'wacht') {
     if (d < 70) {
       O.fase = 'rijdt';
-      ui.toast(`Daar rijdt hij. Kom er vlak achter en zet je zwaailicht aan`, 'controle');
+      ui.toast(tekst('controle.daarRijdtHij'), 'controle');
       speel('knop', 0.8);
     }
     return;
@@ -194,21 +237,21 @@ export function stapControle(dt, sirene) {
       if (O.vlucht) {
         const auto = c;
         O.autos = [];
-        ui.toast('Hij stopt niet en geeft gas. Erachteraan', '112');
+        ui.toast(tekst('controle.hijStoptNiet'), '112');
         speel('turbo', 0.9);
         ctx.naarVlucht(auto);
         return;
       }
       O.fase = 'stopt';
       speel('blij', 0.6);
-      ui.toast('Hij zet zijn knipperlicht aan en gaat aan de kant', 'controle');
+      ui.toast(tekst('controle.hijZetZijn'), 'controle');
     }
     return;
   }
   rij(dt, 0);
   if (O.fase === 'stopt' && c.v < 0.2) {
     O.fase = 'staat';
-    ui.toast('Hij staat stil. Stop erachter, stap uit en loop naar het raam', 'controle');
+    ui.toast(tekst('controle.hijStaatStil'), 'controle');
   }
 }
 export function doeControle() {
@@ -219,20 +262,26 @@ export function doeControle() {
     if (!O || O.fase !== 'gesprek') return;
     say(
       { x: O.c.x, y: O.c.y, z: O.c.z },
-      i === 2 ? 'Fijne dienst nog' : i === 1 ? 'Jammer, maar u heeft gelijk' : 'Ik zal erop letten',
+      i === 2
+        ? tekst('controle.fijneDienstNog')
+        : i === 1
+          ? tekst('controle.jammerMaarU')
+          : tekst('controle.ikZalErop'),
       3
     );
     const c = O.c;
     O.autos = [c];
     O.fase = 'weg';
-    if (i === z.goed) ctx.klaar(true, `${BESLUIT[i].toLowerCase()}, goed besluit`, 60, z.uitleg);
-    else ctx.klaar(false, `${BESLUIT[i].toLowerCase()}, niet goed`, 0, z.uitleg);
+    if (i === z.goed)
+      ctx.klaar(true, tekst('controle.goedBesluit', { besluit: BESLUIT()[i].toLowerCase() }), 60, z.uitleg);
+    else ctx.klaar(false, tekst('controle.nietGoed', { besluit: BESLUIT()[i].toLowerCase() }), 0, z.uitleg);
   };
   toonUitslag({
-    kop: 'Controle',
-    baan: `De bestuurder ${z.waarom}. Wat doe je?`,
+    kop: tekst('controle.controle'),
+    meta: { vraag: 1 },
+    baan: tekst('controle.deBestuurderWat', { waarom: z.waarom }),
     rijen: z.feiten.map(([naam, tijd]) => ({ naam, tijd })),
-    tekst: 'Gevaarlijk is een bekeuring, iets kleins een waarschuwing, niets mis is doorrijden.',
-    knoppen: BESLUIT.map((t, i) => [t, () => besluit(i)]),
+    tekst: tekst('controle.gevaarlijkIsEen'),
+    knoppen: BESLUIT().map((t, i) => [t, () => besluit(i)]),
   });
 }

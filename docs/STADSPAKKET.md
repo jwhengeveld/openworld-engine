@@ -68,6 +68,7 @@ Schema's voor je editor en voor `nakijken`: [`schema/pack-2.schema.json`](schema
 | `soort` | `stad` (als het ontbreekt), `spel` of `bundel` |
 | `id` | kleine letters, cijfers en streepjes, hooguit 31. Verplicht. Verander hem nooit meer: voortgang en updates hangen eraan. Niet de id van een stad die bij het spel hoort |
 | `naam`, `regio`, `beschrijving` | gewone tekst. `naam` is verplicht |
+| `beschrijvingen` | dezelfde beschrijving in andere talen: `{ "en": "…" }`. Ontbreekt de taal van de speler, dan zien ze `beschrijving` |
 | `versie` | bijvoorbeeld `1.2.0`. Verplicht; hoog hem op bij elke wijziging |
 | `engineMin` | de laagste versie van de engine waar het mee werkt. Een ouder spel weigert het pakket |
 | `engineMax` | de hoogste versie waarmee jij het geprobeerd hebt. Een nieuwer spel geeft alleen een melding |
@@ -95,7 +96,7 @@ Openbaar vervoer staat bij een stad in `data/ov.json` en `stad.json` (`"ov": tru
 Code in een pakket mag invoeren:
 
 - `three` en wat daarbij hoort (`three/tsl`, `three/addons/…`), zoals de engine dat zelf doet;
-- eigen bestanden in het pakket, met een relatief pad (`./koepel.js`);
+- eigen bestanden in het pakket, met een relatief pad (`./koepel.js`), ook met `import('./en.js')` zolang het pad een vaste tekst is. `import.meta.url` is hier geen bruikbaar adres: gebruik voor een map `taal/` laders, zie [TAAL.md](TAAL.md);
 - `openworld`: de vaste ingang. Wat daar staat blijft binnen een hoofdversie werken. De lijst staat in `game/spellen/ingang.js`;
 - `openworld/engine/…` en `openworld/spellen/…`: de rest van de engine. Dat mag, maar het kan bij elke versie veranderen. `nakijken` meldt het; zet dan `engineMax`.
 

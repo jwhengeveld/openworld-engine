@@ -1,49 +1,111 @@
 // De keuzes die meer spellen delen, en het rekenwerk eraan voor het startscherm (start.js): bewaren, lezen en altijd een geldige waarde.
 import { sleutel } from '../../engine/kern/stad.js';
+import { t } from '../taal/index.js';
 
 // ---- keuzes die meer spellen delen
 export const WIE = {
   sleutel: 'wie',
-  naam: 'Speel als',
+  get naam() {
+    return t('start.wie');
+  },
   sfeer: true,
   onthoud: false,
   std: () => document.querySelector('#s-wie [aria-pressed=true]')?.dataset.w || 'man',
   opties: [
-    { w: 'man', t: 'Man' },
-    { w: 'vrouw', t: 'Vrouw' },
+    {
+      w: 'man',
+      get t() {
+        return t('start.man');
+      },
+    },
+    {
+      w: 'vrouw',
+      get t() {
+        return t('start.vrouw');
+      },
+    },
   ],
 };
 export const politie = std => ({
   sleutel: 'politie',
-  naam: 'Politie op straat',
+  naam: t('start.politie'),
   sfeer: true,
   std,
   opties: [
-    { w: 'uit', t: 'Uit' },
-    { w: 'aan', t: 'Aan' },
+    { w: 'uit', t: t('start.uit') },
+    { w: 'aan', t: t('start.aan') },
   ],
 });
 export const UUR = {
   sleutel: 'uur',
-  naam: 'Tijd',
+  get naam() {
+    return t('start.tijd');
+  },
   sfeer: true,
   opties: [
-    { w: '', t: 'Zoals het spel' },
-    { w: 8, t: 'Ochtend' },
-    { w: 13, t: 'Middag' },
-    { w: 19.8, t: 'Avond' },
-    { w: 23, t: 'Nacht' },
+    {
+      w: '',
+      get t() {
+        return t('start.zoalsSpel');
+      },
+    },
+    {
+      w: 8,
+      get t() {
+        return t('start.ochtend');
+      },
+    },
+    {
+      w: 13,
+      get t() {
+        return t('start.middag');
+      },
+    },
+    {
+      w: 19.8,
+      get t() {
+        return t('start.avond');
+      },
+    },
+    {
+      w: 23,
+      get t() {
+        return t('start.nacht');
+      },
+    },
   ],
 };
 export const WEER = {
   sleutel: 'weer',
-  naam: 'Weer',
+  get naam() {
+    return t('start.weer');
+  },
   sfeer: true,
   opties: [
-    { w: '', t: 'Zoals het spel' },
-    { w: 'helder', t: 'Zon' },
-    { w: 'wolken', t: 'Wolken' },
-    { w: 'regen', t: 'Regen' },
+    {
+      w: '',
+      get t() {
+        return t('start.zoalsSpel');
+      },
+    },
+    {
+      w: 'helder',
+      get t() {
+        return t('start.zon');
+      },
+    },
+    {
+      w: 'wolken',
+      get t() {
+        return t('start.wolken');
+      },
+    },
+    {
+      w: 'regen',
+      get t() {
+        return t('start.regen');
+      },
+    },
   ],
 };
 
@@ -68,7 +130,7 @@ export const vorigePlek = v => {
 /** een spel laat de speler de straat of wijk kiezen waar het begint: zet beginBij('voet') in `instellingen`.
  *  hoe  'voet': de speler staat er al op de stoep als start() komt; 'weg': startWeg() geeft de weg daar; 'zelf': alleen beginPlek() (allebei uit engine/wereld/net.js)
  *  o    { naam, gewoon: tekst op de knop voor de gewone plek (of een functie), toon(waarden) } */
-export const beginBij = (hoe, { naam = 'Beginnen bij', gewoon = 'Gewone plek', toon } = {}) => ({
+export const beginBij = (hoe, { naam = t('start.beginnen'), gewoon = t('start.gewoon'), toon } = {}) => ({
   sleutel: 'vanaf',
   naam,
   hoe,

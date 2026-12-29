@@ -1,6 +1,9 @@
 // Het instrumentenbord in de cockpit: meters die echt meelopen, met een eigen gezicht per toestel.
 import * as T from 'three';
 import { G, clamp } from '../../engine/kern/core.js';
+import { haak } from '../../engine/kern/haken.js';
+import { KMU } from '../../engine/kern/taal/taal.js';
+import { t as taalT } from './taal/index.js';
 const B = 1024,
   H = 288,
   GR = Math.PI / 180,
@@ -155,7 +158,7 @@ function kompas(g, s, x, y, r, koers) {
     g.save();
     g.rotate(k * GR);
     g.fillRect(-1.5, -r * 0.95, 3, r * (k % 45 ? 0.08 : 0.13));
-    const t = { 0: 'N', 90: 'O', 180: 'Z', 270: 'W' }[k];
+    const t = k % 90 ? '' : taalT.lijst('cockpit.streken')[k / 90];
     if (t) {
       g.font = `800 ${r * 0.3}px ${LET}`;
       if (t === 'N') g.fillStyle = s.naald;
@@ -199,12 +202,18 @@ function glas(g, v) {
     };
   // links: snelheid en hoeveel gas de motor krijgt
   tekst(Math.round(v.v), 128, 96, 76, G1);
-  tekst('km/u', 128, 146, 22, '#6d8f80');
+  tekst(KMU(), 128, 146, 22, '#6d8f80');
   g.fillStyle = '#17241f';
   g.fillRect(48, 180, 160, 22);
   g.fillStyle = v.boost ? '#ff7a1a' : G1;
   g.fillRect(48, 180, 160 * (v.boost ? 1 : v.gas), 22);
-  tekst(v.boost ? 'naverbrander' : `gas ${Math.round(v.gas * 100)}%`, 128, 228, 22, v.boost ? '#ff7a1a' : W1);
+  tekst(
+    v.boost ? taalT('cockpit.naverbrander') : taalT('cockpit.gas', { p: Math.round(v.gas * 100) }),
+    128,
+    228,
+    22,
+    v.boost ? '#ff7a1a' : W1
+  );
   // midden: horizon met ladder
   g.save();
   g.beginPath();
@@ -257,7 +266,7 @@ function glas(g, v) {
     g.rotate(k * GR);
     g.fillStyle = W1;
     g.fillRect(-1.5, -84, 3, k % 90 ? 9 : 15);
-    const t = { 0: 'N', 90: 'O', 180: 'Z', 270: 'W' }[k];
+    const t = k % 90 ? '' : taalT.lijst('cockpit.streken')[k / 90];
     if (t) tekst(t, 0, -54, 24, k ? W1 : '#ffc917');
     g.restore();
   }
@@ -271,16 +280,26 @@ function glas(g, v) {
   g.lineTo(-13, 16);
   g.fill();
   g.restore();
-  tekst(v.doel ? `ring ${Math.round(v.doel.d / 10) * 10} m` : `${v.koers}°`, 660, 240, 24, '#ff9a4a');
+  tekst(
+    v.doel ? taalT('cockpit.ringM', { m: Math.round(v.doel.d / 10) * 10 }) : `${v.koers}°`,
+    660,
+    240,
+    24,
+    '#ff9a4a'
+  );
   // rechts: hoogte, klimmen of dalen, en het verschil met de ring
   tekst(Math.round(v.hoogte), 880, 96, 70, G1);
-  tekst('meter hoog', 880, 144, 22, '#6d8f80');
+  tekst(taalT('cockpit.meterHoog'), 880, 144, 22, '#6d8f80');
   const vy = Math.round(v.vy || 0);
   tekst(`${vy > 0 ? '▲' : vy < 0 ? '▼' : '■'} ${Math.abs(vy)} m/s`, 880, 186, 28, vy < -12 ? '#ff5a3c' : W1);
   if (v.doel) {
     const h = Math.round(v.doel.dh);
     tekst(
-      Math.abs(h) <= 8 ? 'ring op hoogte' : h > 0 ? `ring ${h} m hoger` : `ring ${-h} m lager`,
+      Math.abs(h) <= 8
+        ? taalT('cockpit.ringOpHoogte')
+        : h > 0
+          ? taalT('cockpit.ringMHoger', { h })
+          : taalT('cockpit.ringMLager', { h: -h }),
       880,
       228,
       22,
@@ -317,36 +336,40 @@ export function cockpit(soort, toestel) {
     M = [150, 390, 634, 874],
     R = [112, 104, 104, 112],
     Y = 146;
-  a.fillStyle = s.bord;
-  a.fillRect(0, 0, B, H);
-  if (soort === 'biplane') {
-    a.globalAlpha = 0.16;
-    a.strokeStyle = '#2a1206';
-    for (let i = 0; i < 46; i++) {
-      a.lineWidth = 1 + ((i * 7) % 5);
-      a.beginPath();
-      a.moveTo(0, i * 6.4);
-      for (let x = 0; x <= B; x += 64) a.lineTo(x, i * 6.4 + Math.sin(x * 0.006 + i * 0.5) * 7);
-      a.stroke();
+  const teken = () => {
+    a.fillStyle = s.bord;
+    a.fillRect(0, 0, B, H);
+    if (soort === 'biplane') {
+      a.globalAlpha = 0.16;
+      a.strokeStyle = '#2a1206';
+      for (let i = 0; i < 46; i++) {
+        a.lineWidth = 1 + ((i * 7) % 5);
+        a.beginPath();
+        a.moveTo(0, i * 6.4);
+        for (let x = 0; x <= B; x += 64) a.lineTo(x, i * 6.4 + Math.sin(x * 0.006 + i * 0.5) * 7);
+        a.stroke();
+      }
+      a.globalAlpha = 1;
     }
-    a.globalAlpha = 1;
-  }
-  a.fillStyle = s.rand;
-  for (const x of [22, 270, 512, 754, 1002])
-    for (const y of [22, H - 22]) {
-      a.beginPath();
-      a.arc(x, y, 6, 0, 7);
-      a.fill();
+    a.fillStyle = s.rand;
+    for (const x of [22, 270, 512, 754, 1002])
+      for (const y of [22, H - 22]) {
+        a.beginPath();
+        a.arc(x, y, 6, 0, 7);
+        a.fill();
+      }
+    if (soort === 'jet') {
+      scherm(a, 40, 24, 176, 232, taalT('cockpit.motor'));
+      scherm(a, 272, 24, 260, 232, taalT('cockpit.horizon'));
+      scherm(a, 556, 24, 208, 232, taalT('cockpit.koers'));
+      scherm(a, 788, 24, 184, 232, taalT('cockpit.hoogte'));
+    } else {
+      plaat(a, s, M[0], Y, R[0], KMU(), s.snel, s.stap);
+      plaat(a, s, M[3], Y, R[3], 'x 100 m', 400, 100, 100);
     }
-  if (soort === 'jet') {
-    scherm(a, 40, 24, 176, 232, 'MOTOR');
-    scherm(a, 272, 24, 260, 232, 'HORIZON');
-    scherm(a, 556, 24, 208, 232, 'KOERS');
-    scherm(a, 788, 24, 184, 232, 'HOOGTE');
-  } else {
-    plaat(a, s, M[0], Y, R[0], 'km/u', s.snel, s.stap);
-    plaat(a, s, M[3], Y, R[3], 'x 100 m', 400, 100, 100);
-  }
+  };
+  teken();
+  haak('taal', teken);
   const t = new T.CanvasTexture(c);
   t.colorSpace = T.SRGBColorSpace;
   t.anisotropy = 4;

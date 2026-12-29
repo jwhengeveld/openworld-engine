@@ -24,27 +24,32 @@ import {
 } from './ovsim.js';
 import { aankomst, aangekomen } from '../../engine/ov/grens.js';
 import { STAD, STAD_ID } from '../../engine/kern/stad.js';
+import { t as tekst } from './taal/index.js';
 
 /** uit de cabine kan alleen als de tram stilstaat met de deuren dicht */
 const verlaatCabine = () => {
   const t = pl.tram;
   if (!t?.drv) return;
-  if (t.v > 0.4 || t.at) return ui.toast('Eerst stilstaan met de deuren dicht', 'cabuit');
+  if (t.v > 0.4 || t.at) return ui.toast(tekst('spel.eerstStilstaanMet'), 'cabuit');
   pl.show = false;
   tramAct({ t: 'cabuit' });
 };
 
 const dienst = id => OV_SHIFTS.find(q => q.id === id);
 /** eerst kiezen, dan rijden: welke lijn, welke kant op en bij welke halte je begint */
-const vraag = () => G.kiesSpel('ov', () => ui.toast('Kies je lijn bij Keuzes als je wilt rijden', 'ov'));
+const vraag = () => G.kiesSpel('ov', () => ui.toast(tekst('spel.kiesJeLijn'), 'ov'));
 
 export default {
   laad: zetShifts,
-  terug: 'Later',
+  get terug() {
+    return tekst('spel.later');
+  },
   instellingen: [
     {
       sleutel: 'lijn',
-      naam: 'Lijn',
+      get naam() {
+        return tekst('spel.lijn');
+      },
       rooster: true,
       opties: () =>
         OV_SHIFTS.map(q => ({
@@ -55,19 +60,28 @@ export default {
     },
     {
       sleutel: 'richting',
-      naam: 'Richting',
+      get naam() {
+        return tekst('spel.richting');
+      },
       toon: w => !!dienst(w.lijn),
-      opties: w => richtingen(dienst(w.lijn)).map((n, i) => ({ w: i, t: `naar ${n}` })),
+      opties: w => richtingen(dienst(w.lijn)).map((n, i) => ({ w: i, t: tekst('spel.naar', { n }) })),
     },
     {
       sleutel: 'halte',
-      naam: 'Beginnen bij',
+      get naam() {
+        return tekst('spel.beginnenBij');
+      },
       toon: w => !!dienst(w.lijn),
       opties: w =>
-        beginHaltes(dienst(w.lijn), !!w.richting).map((n, i) => ({ w: i, t: i ? n : `${n} (eerste halte)` })),
+        beginHaltes(dienst(w.lijn), !!w.richting).map((n, i) => ({
+          w: i,
+          t: i ? n : tekst('spel.eersteHalte', { halte: n }),
+        })),
     },
   ],
-  reizen: 'In een dienst volg je de lijn.', // op de kaart niet meteen ergens heen
+  get reizen() {
+    return tekst('spel.inEenDienst');
+  }, // op de kaart niet meteen ergens heen
   regels: {
     cabineKnop: false /* uitstappen staat in de la: een knop midden in beeld zat over de tafel, en op een tablet stapte je met Actie per ongeluk uit */,
     ritOpnieuw: () => startOvSim(),
@@ -78,8 +92,13 @@ export default {
   heeft: 'ov',
   eigenBord: true,
   css: true,
-  naam: 'Tram en bus',
-  desc: `Rijd ${STAD_ID === 'nieuwegein' ? 'tramlijn 20 of 21 of een van de vijf buslijnen' : 'een tram of bus'}, met echte haltes${STAD.ovTijden === 'geschat' ? ' en geschatte rijtijden' : STAD.ovTijden === 'deels' ? '. Sommige rijtijden zijn geschat' : ' en rijtijden'}. Kom op tijd en rem zacht, want je reizigers staan.`,
+  get naam() {
+    return tekst('spel.naam');
+  },
+  get desc() {
+    const tijden = { geschat: 'spel.uitlegGeschat', deels: 'spel.uitlegDeels' }[STAD.ovTijden] || 'spel.uitleg';
+    return tekst(tijden, { wat: tekst(STAD_ID === 'nieuwegein' ? 'spel.watNieuwegein' : 'spel.wat') });
+  },
   bouw: buildOvSim,
   start(w) {
     zetLive(false);
@@ -137,8 +156,8 @@ export default {
   stand: () =>
     !pl.tram?.drv && !G.busDienst
       ? ovState.laadt
-        ? { t: 'De dienstregeling wordt geladen' }
-        : { t: 'Kies je lijn', toets: ['I', 'Lijnen'] }
+        ? { t: tekst('spel.deDienstregelingWordt') }
+        : { t: tekst('spel.kiesJeLijn2'), toets: ['I', tekst('spel.lijnen')] }
       : null,
   keuzes() {
     const sh = ovState.shift,
@@ -148,9 +167,9 @@ export default {
     const R = richtingen(),
       H = beginHaltes();
     const richting = {
-      kop: 'Richting',
+      kop: tekst('spel.richting'),
       opties: R.map((n, i) => ({
-        t: `Richting ${n}`,
+        t: tekst('spel.richting2', { n }),
         aan: i === (ovState.terug ? R.length - 1 : 0),
         f: () => {
           Object.assign(ovState, { terug: i > 0, halte: null });
@@ -159,33 +178,36 @@ export default {
       })),
     };
     const rit = {
-      kop: 'Deze rit',
+      kop: tekst('spel.dezeRit'),
       opties: [
-        { t: 'Opnieuw beginnen', f: () => startOvSim() },
-        { t: 'Ander standpunt', blijf: 1, f: () => G.toetsVoor('KeyV') },
+        { t: tekst('spel.opnieuwBeginnen'), f: () => startOvSim() },
+        { t: tekst('spel.anderStandpunt'), blijf: 1, f: () => G.toetsVoor('KeyV') },
         ...(tram
           ? [
-              { t: 'Bel', blijf: 1, f: () => G.toetsVoor('KeyH') },
-              { t: pl.tram.terug ? 'Weer vooruit' : 'Achteruit rijden', f: () => G.toetsVoor('KeyR') },
-              { t: 'Zand strooien', blijf: 1, f: () => G.toetsVoor('KeyZ') },
-              { t: 'Cabine verlaten', f: () => verlaatCabine() },
+              { t: tekst('spel.bel'), blijf: 1, f: () => G.toetsVoor('KeyH') },
+              {
+                t: pl.tram.terug ? tekst('spel.weerVooruit') : tekst('spel.achteruitRijden'),
+                f: () => G.toetsVoor('KeyR'),
+              },
+              { t: tekst('spel.zandStrooien'), blijf: 1, f: () => G.toetsVoor('KeyZ') },
+              { t: tekst('spel.cabineVerlaten'), f: () => verlaatCabine() },
             ]
           : []),
         ...(rijdt
           ? [
-              { t: 'Halte overslaan', f: () => skipOvStop() },
-              { t: 'Dienst afronden', f: () => stopDienst() },
+              { t: tekst('spel.halteOverslaan'), f: () => skipOvStop() },
+              { t: tekst('spel.dienstAfronden'), f: () => stopDienst() },
             ]
           : []),
       ],
     };
     const uren = {
-        kop: 'Tijd',
+        kop: tekst('spel.tijd'),
         opties: [
-          ['Ochtend', 9.5],
-          ['Middag', 14],
-          ['Avond', 21.3],
-          ['Nacht', 1],
+          [tekst('spel.ochtend'), 9.5],
+          [tekst('spel.middag'), 14],
+          [tekst('spel.avond'), 21.3],
+          [tekst('spel.nacht'), 1],
         ].map(([t, u]) => ({
           t,
           aan: Math.abs(G.hour - u) < 1.5,
@@ -196,11 +218,11 @@ export default {
         })),
       },
       weer = {
-        kop: 'Weer',
+        kop: tekst('spel.weer'),
         opties: [
-          ['Droog', 'wolken'],
-          ['Zon', 'helder'],
-          ['Regen', 'regen'],
+          [tekst('spel.droog'), 'wolken'],
+          [tekst('spel.zon'), 'helder'],
+          [tekst('spel.regen'), 'regen'],
         ].map(([t, w]) => ({
           t,
           aan: (ovState.weer || 'wolken') === w,
@@ -211,7 +233,7 @@ export default {
           },
         })),
       };
-    const kies = { kop: 'Nieuwe dienst', opties: [{ t: 'Lijn en richting kiezen', f: () => vraag() }] };
+    const kies = { kop: tekst('spel.nieuweDienst'), opties: [{ t: tekst('spel.lijnEnRichting'), f: () => vraag() }] };
     /* zolang je niet rijdt kies je eerst lijn en richting in het keuzescherm */ if (!pl.tram?.drv && !G.busDienst)
       return [kies, uren, weer];
     return [
@@ -223,7 +245,7 @@ export default {
       ...(H.length
         ? [
             {
-              kop: 'Beginnen bij',
+              kop: tekst('spel.beginnenBij'),
               opties: H.map((n, i) => ({
                 t: n,
                 aan: ovState.halte === i,

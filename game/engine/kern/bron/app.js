@@ -3,6 +3,7 @@
 // Hier zit alles wat mee mag veranderen: kiezen (appversie.js), het tempo en de instellingen. Zonder schil gebeurt hier niets.
 import { APPGRENS, adressenVan, kiesVersie, lijstFout, magVanzelf, overzichtFout, stadUitPakket } from './appversie.js';
 import { controlegetal, vergelijk } from './nakijken.js';
+import { t } from '../../taal/index.js';
 
 const INSTELLING = 'opencity-bijwerken',
   UUR = 3600e3;
@@ -78,8 +79,7 @@ export function maakBijwerker({ schil, apk, magNu = () => true, meld = () => {},
       adres: apk.bron.overzicht.replace(/[^/]*$/, '') + o.lijst,
       max: APPGRENS.lijst,
     });
-    if ((await controlegetal(new TextEncoder().encode(tekst))) !== o.hash)
-      throw new Error('de lijst hoort niet bij het overzicht');
+    if ((await controlegetal(new TextEncoder().encode(tekst))) !== o.hash) throw new Error(t('kijk.lijstAnders'));
     const l = JSON.parse(tekst),
       f = lijstFout(l);
     if (f) throw new Error(f);

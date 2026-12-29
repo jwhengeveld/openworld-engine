@@ -19,6 +19,7 @@ import { tekenKaartje } from '../ui.js';
 import { UUR, WEER, lees, bewaar, lijstVan, vul, schoon, plekVan, kiesPlek, vorigePlek } from './keuzes.js';
 import { zoekPlek } from './plek.js';
 import { laadPlek } from '../kaart/reizen.js';
+import { t as tekst2 } from '../taal/index.js';
 export { WIE, politie, beginBij } from './keuzes.js';
 
 let open = null; // het scherm dat nu openstaat
@@ -46,7 +47,6 @@ export function sluitStart() {
   if (!open) return;
   const o = open;
   open = null;
-  clearInterval(o.pad);
   G.laadPlek = null;
   o.toetsenLos();
   input.enabled = o.input;
@@ -64,15 +64,15 @@ export function toonStart(spel, { spelen, annuleer } = {}) {
   const w = vul(items, oud);
   // hooguit twee stappen: eerst het spel zelf, dan de sfeer. Is het samen weinig, dan alles op één scherm
   let paginas = [
-    ['Zo speel je', items.filter(q => !q.sfeer)],
-    ['Tijd en weer', items.filter(q => q.sfeer)],
+    [tekst2('start.zoSpeel'), items.filter(q => !q.sfeer)],
+    [tekst2('start.tijdWeer'), items.filter(q => q.sfeer)],
   ].filter(p => p[1].length);
   if (items.length <= 3 && !items.some(q => q.rooster))
-    paginas = items.length ? [[paginas.length > 1 ? 'Zo speel je' : paginas[0][0], items]] : [];
+    paginas = items.length ? [[paginas.length > 1 ? tekst2('start.zoSpeel') : paginas[0][0], items]] : [];
   let nr = 0;
   const e = el('dialog');
   e.id = 'startkeuze';
-  e.setAttribute('aria-label', `${spel.naam}: zo wil ik spelen`);
+  e.setAttribute('aria-label', tekst2('start.zoWil', { naam: spel.naam }));
   const beeld = el('div', undefined, 'sk-beeld'),
     doek = el('canvas'),
     foto = el('img'),
@@ -87,7 +87,7 @@ export function toonStart(spel, { spelen, annuleer } = {}) {
     keus = el('div', undefined, 'sk-keus');
   keus.append(stap, rijen);
   const terug = el('button', '', 'sk-terug op-rustig'),
-    vorige = el('button', 'Zelfde als vorige keer', 'sk-vorige'),
+    vorige = el('button', tekst2('start.zelfde'), 'sk-vorige'),
     ga = el('button', '', 'sk-ga op-hoofd'),
     voet = el('div', undefined, 'sk-voet');
   const meer = (spel.extra?.() || []).map(([t, f]) => {
@@ -117,7 +117,7 @@ export function toonStart(spel, { spelen, annuleer } = {}) {
       // eerst de stad daar laden: dan sta je er meteen goed
       laadt = true;
       ga.disabled = true;
-      ga.textContent = 'Even laden';
+      ga.textContent = tekst2('start.laden');
       for (const b of [vorige, ...meer]) b.disabled = true;
       keus.inert = true;
       await laadPlek(plek.x, plek.z);
@@ -167,12 +167,13 @@ export function toonStart(spel, { spelen, annuleer } = {}) {
   /** plaatje: de baan of plek op de kaart, anders het beeld van het spel, anders de stad */
   function toonBeeld() {
     const kaart = items.map(q => lijstVan(q, w).find(o => o.w === w[q.sleutel])?.kaart).find(Boolean),
-      plaat = !kaart && STAD_ID === 'nieuwegein' && !spel.geheim;
+      eigen = typeof spel.beeld === 'string' && spel.beeld, // een spel uit een stadspakket
+      plaat = !kaart && (eigen || (STAD_ID === 'nieuwegein' && !spel.geheim));
     foto.hidden = !plaat;
     doek.hidden = plaat;
     if (plaat) {
-      const u = `tex/spel/${spel.id}-klein.webp`,
-        v = `tex/spel/${spel.id}.webp`;
+      const u = eigen || `tex/spel/${spel.id}-klein.webp`,
+        v = spel.beeldGroot || eigen || `tex/spel/${spel.id}.webp`;
       if (!foto.getAttribute('src')) {
         foto.onerror = () => {
           foto.hidden = true;
@@ -195,7 +196,8 @@ export function toonStart(spel, { spelen, annuleer } = {}) {
   keus.addEventListener('scroll', schuifStreep, { passive: true });
   function teken(focus) {
     const [naam, L] = paginas[nr] || ['', []];
-    stap.textContent = paginas.length > 1 ? `Stap ${nr + 1} van ${paginas.length}: ${naam.toLowerCase()}` : naam;
+    stap.textContent =
+      paginas.length > 1 ? tekst2('start.stap', { nr: nr + 1, tot: paginas.length, naam: naam.toLowerCase() }) : naam;
     stap.hidden = !naam;
     rijen.replaceChildren(
       ...L.filter(q => !q.toon || q.toon(w)).map(q => {
@@ -204,6 +206,7 @@ export function toonStart(spel, { spelen, annuleer } = {}) {
           groep = el('div');
         rij.dataset.k = q.sleutel;
         groep.setAttribute('role', 'radiogroup');
+        groep.dataset.volg = '';
         groep.setAttribute('aria-label', q.naam);
         rij.append(el('h3', q.naam), groep);
         const knop = o => {
@@ -241,6 +244,7 @@ export function toonStart(spel, { spelen, annuleer } = {}) {
             blader = (d, t, label) => {
               const b = el('button', t, 'sk-blader');
               b.tabIndex = -1;
+              b.dataset.vrij = ''; // met pijltjes en kruisje blader je vanaf de keuze zelf
               b.setAttribute('aria-label', label);
               b.onclick = () => {
                 kies(q, buur(O, i, d).w);
@@ -249,7 +253,7 @@ export function toonStart(spel, { spelen, annuleer } = {}) {
               return b;
             };
           groep.className = 'sk-bladeren';
-          groep.append(blader(-1, '‹', 'Vorige'), knop(O[i]), blader(1, '›', 'Volgende'));
+          groep.append(blader(-1, '‹', tekst2('start.vorige')), knop(O[i]), blader(1, '›', tekst2('start.volgende')));
         } else groep.append(...O.map(knop));
         if (q.zoek)
           rij.append(
@@ -263,8 +267,8 @@ export function toonStart(spel, { spelen, annuleer } = {}) {
       })
     );
     const laatste = nr >= paginas.length - 1;
-    ga.textContent = laatste ? 'Spelen' : 'Verder';
-    terug.textContent = nr ? 'Terug' : spel.terug || 'Annuleren';
+    ga.textContent = laatste ? tekst2('start.spelen') : tekst2('start.verder');
+    terug.textContent = nr ? tekst2('start.terug') : spel.terug || tekst2('start.annuleren');
     vorige.hidden = !(
       oud &&
       nr === 0 &&
@@ -282,92 +286,20 @@ export function toonStart(spel, { spelen, annuleer } = {}) {
     }
     return O[i];
   };
-  /** pijltjes en controller: op en neer tussen de rijen, links en rechts binnen een rij */
-  function ga2(dx, dy) {
-    const rij = [...rijen.children],
-      knoppen = [...voet.querySelectorAll('button')].filter(b => !b.hidden),
-      nu = document.activeElement,
-      i = rij.findIndex(r => r.contains(nu)),
-      r = i >= 0 ? i : rij.length;
-    if (dy) {
-      const n = (r + dy + rij.length + 1) % (rij.length + 1);
-      (n === rij.length ? ga : rij[n].querySelector('[role=radio][aria-checked=true]'))?.focus();
-      return;
-    }
-    if (i < 0) {
-      const k = knoppen.indexOf(nu);
-      knoppen[(k + dx + knoppen.length) % knoppen.length]?.focus();
-      return;
-    }
-    const q = items.find(x => x.sleutel === rij[i].dataset.k),
-      O = lijstVan(q, w);
-    kies(
-      q,
-      buur(
-        O,
-        O.findIndex(o => o.w === w[q.sleutel]),
-        dx
-      ).w
-    );
-    sfx.menu?.();
-  }
-  /** Enter of A: op een keuze meteen door, op een knop die knop */
-  const bevestig = () => {
-    const b = document.activeElement;
-    if (b && e.contains(b) && b.tagName === 'BUTTON' && b.getAttribute('role') !== 'radio') b.click();
-    else verder();
-  };
-  e.addEventListener('keydown', ev => {
-    ev.stopPropagation();
-    const c = ev.code;
-    if (c === 'ArrowLeft' || c === 'ArrowRight') {
-      ev.preventDefault();
-      ga2(c === 'ArrowLeft' ? -1 : 1, 0);
-    } else if (c === 'ArrowUp' || c === 'ArrowDown') {
-      ev.preventDefault();
-      ga2(0, c === 'ArrowUp' ? -1 : 1);
-    } else if (c === 'Enter' || c === 'NumpadEnter') {
-      ev.preventDefault();
-      if (!ev.repeat) bevestig();
-    }
-  });
+  /* pijltjes, kruisje en stick doet engine/kern/invoer/focus.js: links en rechts kiezen in een rij, bevestigen gaat verder */
+  e.dataset.verder = '#startkeuze .sk-ga';
+  e.addEventListener('keydown', ev => ev.stopPropagation());
   e.addEventListener('keyup', ev => ev.stopPropagation());
   e.addEventListener('cancel', ev => {
     ev.preventDefault();
     achteruit();
   });
 
-  // zolang het scherm openstaat krijgt het spel geen toetsen (ook niet die een controller nadoet) en staat het stil
-  open = { e, toetsenLos: haak('toets', () => true, true), input: input.enabled, pad: 0 };
+  // zolang het scherm openstaat krijgt het spel geen toetsen en staat het stil
+  open = { e, toetsenLos: haak('toets', () => true, true), input: input.enabled };
   input.enabled = false;
   G.startOpen = !!G.speelt?.() && !spel.loopt;
   G.losMuis?.();
-  // controller: knoppen werken bij het loslaten, zodat dezelfde druk niet ook het scherm erachter bedient
-  let was = null;
-  open.pad = setInterval(() => {
-    const g = [...(navigator.getGamepads?.() || [])].find(Boolean);
-    if (!g) return;
-    const p = i => !!g.buttons[i]?.pressed;
-    const nu = {
-        l: p(14) || g.axes[0] < -0.6,
-        r: p(15) || g.axes[0] > 0.6,
-        o: p(12) || g.axes[1] < -0.6,
-        n: p(13) || g.axes[1] > 0.6,
-        a: p(0),
-        b: p(1),
-        s: p(9),
-      },
-      oudP = was || nu;
-    was = nu;
-    if (nu.l && !oudP.l) ga2(-1, 0);
-    if (nu.r && !oudP.r) ga2(1, 0);
-    if (nu.o && !oudP.o) ga2(0, -1);
-    if (nu.n && !oudP.n) ga2(0, 1);
-    if (oudP.a && !nu.a) bevestig();
-    else if (oudP.b && !nu.b) achteruit();
-    else if (oudP.s && !nu.s) speel({ ...w });
-  }, 60);
-
   open.speel = () => speel({ ...w });
   e.showModal();
   teken();
@@ -385,10 +317,14 @@ export function toonStart(spel, { spelen, annuleer } = {}) {
   // wat er vandaag voor dit spel te doen is, uit het logboek; gaat daar iets mis, dan staat het er gewoon niet
   dag.hidden = true;
   import('../groei/groei.js')
-    .then(m => {
+    .then(async m => {
       const d = m.dag().doelen.find(q => q.spel === spel.id && !q.klaar);
       if (d) {
-        dag.textContent = `Dagdoel: ${d.tekst}${d.doel > 1 && d.nu ? ` (${Math.floor(d.nu)} van ${d.doel})` : ''}`;
+        const wat = (await import('../groei/dagen.js')).dagTekst(d);
+        dag.textContent =
+          d.doel > 1 && d.nu
+            ? tekst2('dagdoel.tel', { tekst: wat, nu: Math.floor(d.nu), doel: d.doel })
+            : tekst2('dagdoel.los', { tekst: wat });
         dag.hidden = false;
       }
     })

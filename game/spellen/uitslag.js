@@ -2,7 +2,7 @@
 import { G } from '../engine/kern/core.js';
 import { input } from '../engine/kern/input.js';
 import { roep } from '../engine/kern/haken.js';
-const PLEK = ['Gewonnen', 'Tweede', 'Derde', 'Vierde'];
+import { t as tekst2 } from './taal/index.js';
 let e = null;
 const css = c =>
   '#' +
@@ -31,7 +31,7 @@ export function toonUitslag({ kop, baan, rijen, tekst, knoppen, meta }) {
   };
   e = el('section');
   e.id = 'race-uit';
-  e.setAttribute('aria-label', 'Uitslag');
+  e.setAttribute('aria-label', tekst2('uitslag.uitslag'));
   const L = el('ol'),
     K = el('div', undefined, 'knop');
   rijen.forEach((r, i) => {
@@ -53,7 +53,13 @@ export function toonUitslag({ kop, baan, rijen, tekst, knoppen, meta }) {
     };
     K.append(b);
   });
-  e.append(el('h2', kop || PLEK[rijen.findIndex(r => r.ik)]), el('p', baan, 'over'), L, el('p', tekst, 'uitleg'), K);
+  e.append(
+    el('h2', kop || tekst2.lijst('uitslag.plek')[rijen.findIndex(r => r.ik)]),
+    el('p', baan, 'over'),
+    L,
+    el('p', tekst, 'uitleg'),
+    K
+  );
   roep('uitslag', { kop, baan, rijen, tekst, meta }, e, K);
   /* het logboek zet eronder wat de beurt opleverde */ document.getElementById('hud').append(e);
   document.body.classList.add('uitslag-open');

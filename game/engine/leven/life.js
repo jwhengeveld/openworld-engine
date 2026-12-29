@@ -13,7 +13,7 @@ import { sfx } from '../geluid/audio.js';
 import { ui } from '../kern/melding.js';
 import { S, addMoney } from '../kern/voortgang.js';
 import { season } from '../beeld/sky.js';
-import { vulTekst } from '../kern/taal/taal.js';
+import { geld, vulTekst } from '../kern/taal/taal.js';
 import { t as tekst } from '../taal/index.js';
 import { works } from '../wereld/detail.js';
 import { bouwMarkt, KRAAM, plekken as kraamPlek, kraamBeeld } from '../wereld/markt.js';
@@ -154,7 +154,7 @@ function market() {
     things.push({
       ...op(voor + 0.1, 0),
       r: 2.1,
-      txt: () => `${D.n} (€ ${D.p})`,
+      txt: () => `${D.n} (${geld(D.p)})`,
       go() {
         if (S.euro < D.p) {
           sfx.bad();

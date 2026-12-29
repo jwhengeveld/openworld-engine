@@ -1,6 +1,7 @@
 // Een rit rekenen: waar de trein is, hoe hard hij rijdt, waar hij stopt en of hij op tijd is. Zonder beeld, dus los te proeven.
 import { Dienst } from '../ov/rijmodel.js';
 import { TYPE, typesVan, lengte } from './soorten.js';
+import { t as tekst } from '../taal/index.js';
 
 /** gewoon remmen voor een station, en hoe hard een machinist hoogstens kan */
 const REM = 0.55,
@@ -123,17 +124,16 @@ export class Loop {
   }
   /** deuren open of dicht; geeft een zin terug als het nu niet kan */
   deur() {
-    if (this.v > 0.1) return 'Eerst helemaal stilstaan';
+    if (this.v > 0.1) return tekst('rit.stil');
     if (this.open) {
-      if (!this.groen)
-        return this.bij === this.haltes.length - 1 ? 'Dit is het eindpunt' : 'Nog even wachten, het sein staat op rood';
+      if (!this.groen) return this.bij === this.haltes.length - 1 ? tekst('rit.eindpunt') : tekst('rit.seinRood');
       this.open = false;
       this.meld('dicht');
       return '';
     }
     const j = this.haltes.findIndex(h => Math.abs(this.s - h.s) < h.half + this.lang / 2 - 20 && h.keer == null),
       k = j < 0 ? this.haltes.findIndex(h => Math.abs(this.s - h.kop) < 30) : j;
-    if (k < 0 || k < this.volg - 1) return 'Hier is geen perron';
+    if (k < 0 || k < this.volg - 1) return tekst('rit.geenPerron');
     this.kom(k);
     return '';
   }

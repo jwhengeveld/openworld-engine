@@ -1,5 +1,6 @@
 // Zelf rijden als bestuurder: knoppen, dienst, rijden, de cabine en wat er op het scherm staat.
 import { knopOf } from '../kern/invoer/acties.js';
+import { getal } from '../kern/taal/taal.js';
 import { regels } from '../kern/spelregels.js';
 import * as T from 'three';
 import { G, clamp, lerp, ground } from '../kern/core.js';
@@ -20,11 +21,12 @@ import { LEN, MODS, info, SEATS, label } from './tramvorm.js';
 import { aanraak, pick, trams } from './tram.js';
 import { echt, verschil, keer, fade, los, volgendeRit, put, naarStal } from './tramdienst.js';
 import { busy, inTram, movers, guest } from './tramreizigers.js';
+import { t as tekst } from '../taal/index.js';
 
 // ================= zelf rijden
 export const rij = maakRij();
 let moan = 0;
-const fmtD = d => (d > 60 ? `${Math.round(d / 10) * 10} m` : `${d.toFixed(d < 10 ? 1 : 0).replace('.', ',')} m`);
+const fmtD = d => (d > 60 ? `${Math.round(d / 10) * 10} m` : `${getal(d, d < 10 ? 1 : 0)} m`);
 /** aanwijzingen voor wie rijdt: slippen, zand, wisser en rijrichting */
 export function tramKnop(n) {
   const t = pl.tram;
@@ -36,10 +38,7 @@ export function tramKnop(n) {
       if (d?.t === 'deur') tramAct(d);
       else {
         sfx.bad();
-        ui.toast(
-          t.v > 0.3 ? 'De deuren gaan pas open als je stilstaat' : 'Deuren open kan alleen bij een halte',
-          'deur'
-        );
+        ui.toast(t.v > 0.3 ? tekst('ov.eerstStil') : tekst('ov.alleenHalte'), 'deur');
       }
       return true;
     }
@@ -49,14 +48,10 @@ export function tramKnop(n) {
     case 'zand':
       if (strooi(rij, t.v)) {
         railZand();
-        ui.toast('Zand op de rails: acht seconden goede grip', 'zand');
+        ui.toast(tekst('ov.zandOp'), 'zand');
       } else
         ui.toast(
-          rij.zand > 0
-            ? 'Er ligt al zand'
-            : t.v < 0.3
-              ? 'Zand strooien werkt alleen als je rijdt'
-              : 'Het spoor is droog, zand is niet nodig',
+          rij.zand > 0 ? tekst('ov.zandAl') : t.v < 0.3 ? tekst('ov.zandRijden') : tekst('ov.zandDroog'),
           'zand'
         );
       return true;
@@ -69,24 +64,17 @@ export function tramKnop(n) {
     case 'richting':
       if (t.v > 0.1 || t.open > 0.02) {
         sfx.bad();
-        ui.toast('Eerst stilstaan met de deuren dicht', 'richt');
+        ui.toast(tekst('ov.stilDicht'), 'richt');
         return true;
       }
       t.terug = !t.terug;
-      ui.toast(t.terug ? 'Achteruit, stapvoets. Handig als je te ver doorschoot' : 'Weer vooruit', 'richt');
+      ui.toast(t.terug ? tekst('ov.achteruit') : tekst('ov.vooruit'), 'richt');
       return true;
   }
   return false;
 }
 /** standpunten voor wie rijdt */
-const ZICHT = [
-  ['cabine', 'In de cabine'],
-  ['voor', 'Vlak boven de rails'],
-  ['reiziger', 'Mee op een zitplaats'],
-  ['achter', 'Achter de tram'],
-  ['spoor', 'Langs het spoor'],
-  ['boven', 'Vanuit de lucht'],
-];
+const ZICHT = ['cabine', 'voor', 'reiziger', 'achter', 'spoor', 'boven'];
 export let zicht = 0,
   plekS = -1e9,
   plekZ = 1,
@@ -100,7 +88,7 @@ export function tramZicht() {
   pl.fp = zicht < 3;
   pl.yaw = m.h - Math.PI / 2 + (zicht === 3 ? 0.42 : zicht === 2 ? -0.55 : 0);
   pl.pitch = [-0.24, -0.05, -0.05, -0.2][zicht] ?? 0;
-  ui.toast(ZICHT[zicht][1], 'zicht' + zicht);
+  ui.toast(tekst('ov.zicht.' + ZICHT[zicht]), 'zicht' + zicht);
   return true;
 }
 /** weer gewoon vanuit de cabine kijken */
@@ -161,11 +149,11 @@ export function drive(t, dt, nx, ahead) {
     ri = t.terug ? -1 : 1;
   let rem = clamp(Math.max(-input.y, -cab.hendel, h === 'brake' ? 1 : 0), 0, 1);
   if (!dicht && t.opening && kracht > 0.3 && t.v < 0.1 && G.time - (t.meldT ?? -9) > 5 && (t.meldT = G.time))
-    ui.toast('Eerst de deuren sluiten, anders verlies je reizigers', 'deur');
+    ui.toast(tekst('ov.eerstDicht'), 'deur');
   if (ahead < 1 && !t.terug) {
     rem = 1;
     t.v = Math.min(t.v, 0.5);
-    ui.toast('Er staat al een tram. Aansluiten mag, duwen niet', 'aans');
+    ui.toast(tekst('ov.bezet'), 'aans');
   }
   const a = tp(t, t.s),
     b = tp(t, t.s - LEN),
@@ -188,11 +176,7 @@ export function drive(t, dt, nx, ahead) {
   t.acc = rij.a;
   t.lim = Math.min(L, lim(t, t.s + 10 + t.v * 3));
   t.bocht = bocht;
-  if (rij.slip > 0.3)
-    ui.toast(
-      `De wielen slippen op het gladde spoor. ${aanraak() ? 'Kies Zand strooien bij Keuzes' : 'Z strooit zand'}`,
-      'slip'
-    );
+  if (rij.slip > 0.3) ui.toast(tekst(aanraak() ? 'ov.slipKnop' : 'ov.slip'), 'slip');
   const over = t.v - L;
   let bad = 0;
   if (over > 1.6) bad += over * 0.02;
@@ -203,20 +187,7 @@ export function drive(t, dt, nx, ahead) {
   if (bad > 0.05 && moan < 0) {
     moan = 5;
     const q = t.pax.filter(h => h && !h.res);
-    if (q.length)
-      say(
-        pick(q),
-        pick(
-          rij.nood
-            ? ['Mijn bitterballen!', 'Zeg, wij zitten hier ook!', 'Au. Mijn koffie. Au.', 'Heb jij wel een rijbewijs?']
-            : [
-                'Rustig aan, dit is geen Efteling!',
-                'Ik wil graag heel aankomen',
-                'Is dit de sneltram of de achtbaan?',
-                'Mam, die tram gaat wel heel hard!',
-              ]
-        )
-      );
+    if (q.length) say(pick(q), pick(rij.nood ? tekst.lijst('ov.au') : tekst.lijst('ov.hard')));
   }
   if (t.terug && t.last && t.last === t.gemist && t.s < t.last.s + 6.5) t.last = t.gemist = null;
   if (nx && nx === t.start && t.s - nx.s > 7 && t.at !== nx) {
@@ -227,9 +198,7 @@ export function drive(t, dt, nx, ahead) {
     t.last = t.gemist = nx;
     t.comfort = Math.max(0, t.comfort - 0.2);
     sfx.bad();
-    ui.toast(
-      `${nx.n} voorbijgereden. Stop en ${aanraak() ? 'kies bij Keuzes Achteruit rijden' : `rij met ${knopOf('R')} een stukje terug`}`
-    );
+    ui.toast(tekst(aanraak() ? 'ov.gemistKnop' : 'ov.gemist', { stop: nx.n, r: knopOf('R') }));
   }
   if (t.at && t.opening && t.openT !== undefined) {
     t.openT += dt;
@@ -245,10 +214,10 @@ function opTijd(t) {
     laat: e > 60,
     tekst:
       e > 15
-        ? `${e < 90 ? e + ' s' : Math.round(e / 60) + ' min'} laat`
+        ? tekst('ov.laat', { hoe: e < 90 ? e + ' s' : Math.round(e / 60) + ' min' })
         : D.bij >= 0 && e < -10
-          ? `nog ${-Math.round(D.u - D.h[D.bij].af)} s wachten`
-          : 'op tijd',
+          ? tekst('ov.wachten', { n: -Math.round(D.u - D.h[D.bij].af) })
+          : tekst('ov.opTijd'),
   };
 }
 let B = null;
@@ -350,29 +319,32 @@ export const tramHud = () => {
   const nx = t.at || t.nextStop,
     d = nx ? nx.s - t.s : 0,
     i = nx ? t.st.indexOf(nx) : t.st.length - 1,
-    a = i > 0 ? t.st[i - 1].s : 0;
+    a = i > 0 ? t.st[i - 1].s : 0,
+    stil = nx && d < 1.5 && d > -7 && t.v < 0.3,
+    rem = d > 1.5 && d < 200 && t.v > 4 && (t.v * t.v) / 1.8 + 8 > d;
   return {
     lijn: NR[t.k],
     L: t.st.map(q => q.n),
     i,
     f: t.at ? 1 : nx ? clamp((t.s - a) / Math.max(1, nx.s - a), 0, 1) : 1,
     echt: verschil(t),
-    stop: nx ? nx.n : `Einde kaart, richting ${t.dest}`,
+    stop: nx ? nx.n : tekst('ov.eindeKaart', { naar: t.dest }),
+    nog: !t.at && nx && !stil && !rem && d >= 0 ? fmtD(d) : null,
     d: t.at
       ? busy(t)
-        ? 'Reizigers stappen in en uit'
-        : 'Iedereen zit. Deuren dicht en gaan!'
+        ? tekst('ov.inUit')
+        : tekst('ov.iedereenZit')
       : nx
-        ? d < 1.5 && d > -7 && t.v < 0.3
+        ? stil
           ? t.start === nx
-            ? 'Deuren open of vertrek'
-            : 'Open de deuren'
-          : d > 1.5 && d < 200 && t.v > 4 && (t.v * t.v) / 1.8 + 8 > d
-            ? 'Rem nu'
+            ? tekst('ov.openOfWeg')
+            : tekst('ov.openDeuren')
+          : rem
+            ? tekst('ov.remNu')
             : d < 0
-              ? `${fmtD(-d)} te ver`
-              : `Nog ${fmtD(d)}`
-        : 'Rij door tot de tram omkeert',
+              ? tekst('ov.teVer', { m: fmtD(-d) })
+              : ''
+        : tekst('ov.rijDoor'),
     tijd: echt() ? null : opTijd(t),
     lim: Math.floor(((t.lim || 15) * 3.6) / 10) * 10,
     over: t.v > (t.lim || 15) + 1.2,
@@ -409,11 +381,9 @@ export function settle(t) {
       if (echt()) volgendeRit(t);
       beginDienst(t);
       pl.yaw = t.m[0].h - Math.PI / 2;
-      ui.toast('Eindpunt. Je loopt naar de andere cabine en rijdt terug');
+      ui.toast(tekst('ov.andereCabine'));
     });
-  ui.toast(
-    `€ ${eur} verdiend: ${px} reizigers, ${e.toFixed(1).replace('.', ',')} m van de streep, comfort ${Math.round(t.comfort * 100)}%`
-  );
+  ui.toast(tekst('ov.verdiend', { eur, n: px, m: getal(e, 1), c: Math.round(t.comfort * 100) }));
   G.ev?.('halte');
 }
 /** geeft de besturing van tram t terug aan de automaat */
@@ -435,7 +405,7 @@ export function tramNaloop(dt) {
 export const meerij = () => SEATS.find(q => q.i === 2 && q.z > 0.9 && q.d > 0);
 /** zet de camera voor een buitenstandpunt tijdens het besturen van de tram */
 export function rijCam(t, dt, cam, setFov) {
-  const k = ZICHT[zicht][0],
+  const k = ZICHT[zicht],
     m = t.m[0];
   if (k === 'achter') {
     /* boven het eigen spoor, dus nooit in een boom */ inTram(t, 37, 0, O);

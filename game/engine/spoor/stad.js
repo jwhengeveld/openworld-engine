@@ -13,6 +13,7 @@ import { laadSpoorkaart } from './kaart.js';
 import { klok } from './rit.js';
 import { roosterVan } from './rooster.js';
 import { spoornummer, stationsoort } from './stationsoort.js';
+import { t as tekst } from '../taal/index.js';
 
 /** hoogte van het perron boven de spoorstaven: de bankjes en naamborden van ov/trein.js staan hierop */
 const HOOG = PERRONHOOG,
@@ -505,5 +506,9 @@ haak('ding', q => {
   const o = perronBij(q);
   if (!o) return null;
   const er = treinen.some(t => t.i === o.p.ti && Math.abs(t.v) < 0.2 && t.s > o.s - 4 && t.s - t.lang < o.s + 4);
-  return { t: 'ding', o: { go: () => G.treinReis(o.S.i) }, txt: er ? 'Instappen' : `Met de trein vanaf ${o.S.n}` };
+  return {
+    t: 'ding',
+    o: { go: () => G.treinReis(o.S.i) },
+    txt: er ? tekst('rit.instappen') : tekst('rit.vanaf', { stad: o.S.n }),
+  };
 });

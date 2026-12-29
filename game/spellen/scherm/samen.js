@@ -3,6 +3,7 @@ import { zetSamen, uitnodigLink } from '../../engine/samen/network.js';
 import { ui } from '../../engine/kern/melding.js';
 import { G } from '../../engine/kern/core.js';
 import { $ } from './basis.js';
+import { t } from '../taal/index.js';
 
 /** samen spelen: naam, code, kleur en wie er is */
 export function initSamen() {
@@ -24,17 +25,17 @@ export function initSamen() {
       new URLSearchParams(location.search).has(
         'room'
       ); /* uitnodigingslink terwijl samen spelen uit staat: laat zien waar het aan kan */
-    mpPill.lastElementChild.textContent = genodigd ? 'Uitnodiging' : `${info.count} spelers`;
+    mpPill.lastElementChild.textContent = genodigd ? t('samen.uitnodiging') : t('samen.spelers', { n: info.count });
     mpPill.hidden = !genodigd && (!info.connected || info.count < 2);
     if (mpStatus)
       mpStatus.textContent = info.connecting
-        ? 'Zoeken naar kamer met plek…'
+        ? t('samen.zoeken')
         : !info.connected
-          ? 'Je speelt alleen'
+          ? t('samen.alleen')
           : info.isPrivate
-            ? `Privékamer ${info.name}, ${info.count} van ${info.max} spelers`
-            : `Open kamer, ${info.count} van ${info.max} spelers`;
-    if (mpTog) mpTog.textContent = info.connected || info.connecting ? 'Verbinding uit' : 'Samen spelen aanzetten';
+            ? t('samen.prive', { naam: info.name, n: info.count, max: info.max })
+            : t('samen.open', { n: info.count, max: info.max });
+    if (mpTog) mpTog.textContent = info.connected || info.connecting ? t('samen.uit') : t('samen.aan');
   };
   G.updateMpUI = syncMp;
   G.toggleMp = force => {
@@ -54,7 +55,7 @@ export function initSamen() {
       if (!G.mpApi) return;
       G.mpApi.setName(mpName.value);
       mpName.value = G.mpApi.getName();
-      /* laat zien wat anderen te zien krijgen */ ui.toast(`Naam opgeslagen: ${mpName.value}`);
+      /* laat zien wat anderen te zien krijgen */ ui.toast(t('samen.naam', { naam: mpName.value }));
     };
     mpCode.onkeydown = e => {
       e.stopPropagation();
@@ -65,9 +66,9 @@ export function initSamen() {
       const code = await G.mpApi.invite();
       try {
         await navigator.clipboard.writeText(uitnodigLink(code));
-        ui.toast(`Link gekopieerd. De kamercode is ${code}`);
+        ui.toast(t('samen.link', { code }));
       } catch {
-        ui.toast(`Je privékamer heeft code ${code}`);
+        ui.toast(t('samen.code', { code }));
       }
     };
     $('mp-join').onclick = async () => {
@@ -75,12 +76,12 @@ export function initSamen() {
       if (!c || !G.mpApi) return;
       const joined = await G.mpApi.joinPrivate(c);
       mpCode.value = joined;
-      ui.toast(`Je bent in kamer ${joined}`);
+      ui.toast(t('samen.kamer', { code: joined }));
     };
     $('mp-pub').onclick = async () => {
       if (!G.mpApi) return;
       const r = await G.mpApi.joinPublic();
-      ui.toast('Je bent in de open kamer');
+      ui.toast(t('samen.inOpen'));
     };
     mpTog.onclick = () => {
       const i = G.mpApi?.getInfo();

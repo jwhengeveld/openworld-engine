@@ -7,37 +7,13 @@ import { maakGroep, binnenLicht, dagHal, dagBuiten } from './binnen.js';
 import { outfit } from '../leven/actors.js';
 import { inVloer } from '../beeld/spiegel.js';
 import { seated } from '../leven/life.js';
+import { t } from '../taal/index.js';
 const IN = 32,
   UIT = 42;
 let scene = null,
   keus = 0,
   vloeren = 0;
 export const zaken = [null, null, null, null]; // per plek (open4 van de pui) { S, K, g, f, stand: 'bouw' | 'open' | 'dicht' }
-const PRAAT = {
-  werk: [
-    'Kan ik u helpen? Nee? Ook goed',
-    'Zoekt u iets of schuilt u voor de regen?',
-    'Bonnetje erbij? Voor als u er thuis anders over denkt',
-    'We hebben hem ook in het rood. Alles kan in het rood',
-    'Ik doe dit pas elf jaar, dus ik ben nog een beetje nieuw',
-    'Tasje erbij? Vijfentwintig cent, de luxe van tegenwoordig',
-    'Achter in het magazijn kijken? Ik kom hier zelf ook nooit',
-  ],
-  klant: [
-    'Ik kijk alleen even',
-    'Dit was vorige week goedkoper',
-    'Staat het me? Eerlijk zeggen. Nou ja, half eerlijk',
-    'Ik ben mijn man kwijt. Geen haast hoor',
-    'Heb ik dit nodig? Nee. Dus ja',
-    'Dit hebben we thuis al. In het blauw',
-    'Nog vijf minuutjes, zei ik een uur geleden',
-  ],
-  zit: [
-    'Heerlijk. Zitten is de beste winkel',
-    'Ik wacht op iemand die nog even snel iets moest',
-    'Doe mij er nog zo een. En een stoel erbij voor de tassen',
-  ],
-};
 /** plek in de kamer (langs de pui, naar binnen) naar de wereld en terug */
 const naarW = (S, a, b) => [S.x + S.tx * (S.o + a) - S.nx * b, S.z + S.tz * (S.o + a) - S.nz * b],
   diep = S => S.dp || Math.min(S.d, 14);
@@ -168,7 +144,7 @@ function volk(S, K) {
       act: p.rol ? ['praat', 'werk'][i % 2] : ['luister', 'schouders', 'app', 'praat'][i % 4],
       st: 1,
       k,
-      L: PRAAT[p.rol ? 'werk' : zit ? 'zit' : 'klant'],
+      L: t.lijst('winkelpraat.' + (p.rol ? 'werk' : zit ? 'zit' : 'klant')),
     });
   }
 }

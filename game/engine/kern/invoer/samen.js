@@ -2,18 +2,19 @@
 import { menuStand, slik, stelVan, waarde } from './pad.js';
 import { plekVan } from './padtabel.js';
 import { radialDeadzone, steerCurve, trekker } from './gevoelig.js';
+import { t } from '../../taal/index.js';
 
 /** wat een speler met zijn controller kan, met dezelfde vorm als indeling.js */
-export const SAMEN = {
-  ZR: ['gas', 'Gas'],
-  ja: ['gas', 'Gas'],
-  ZL: ['rem', 'Remmen'],
-  nee: ['rem', 'Remmen'],
-  R: ['Space', 'Driften'],
-  L: ['KeyF', 'Voorwerp of turbo'],
-  links: ['KeyF', 'Voorwerp of turbo'],
-  boven: ['KeyC', 'Achteromkijken'],
-};
+export const SAMEN = () => ({
+  ZR: ['gas', t('knop.gas')],
+  ja: ['gas', t('knop.gas')],
+  ZL: ['rem', t('knop.remmen')],
+  nee: ['rem', t('knop.remmen')],
+  R: ['Space', t('knop.drift')],
+  L: ['KeyF', t('knop.turbo')],
+  links: ['KeyF', t('knop.turbo')],
+  boven: ['KeyC', t('knop.achterom')],
+});
 /** de stand van controller p; v = snelheid in m/s */
 export function opSplit(p, v = 0) {
   if (menuStand.vol) {

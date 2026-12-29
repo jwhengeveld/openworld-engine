@@ -10,12 +10,41 @@ import { ui } from '../../engine/kern/melding.js';
 import { setWay, game, PLACES } from '../game.js';
 import { heatUp } from '../actie/politie.js';
 import { waarheen } from '../vrij/sterren.js';
+import { t as tekst } from './taal/index.js';
 
 const SOORT = {
-  pakket: { naam: 'Koerier', doe: 'Haal het pakket op' },
-  rit: { naam: 'Rit tegen de klok', doe: 'Rijd de ronde' },
-  wagen: { naam: 'Auto wegbrengen', doe: 'Neem de auto mee' },
-  buit: { naam: 'Drie verstopplekken', doe: 'Leeg ze alle drie' },
+  pakket: {
+    get naam() {
+      return tekst('klus.koerier');
+    },
+    get doe() {
+      return tekst('klus.haalHetPakket');
+    },
+  },
+  rit: {
+    get naam() {
+      return tekst('klus.ritTegenDe');
+    },
+    get doe() {
+      return tekst('klus.rijdDeRonde');
+    },
+  },
+  wagen: {
+    get naam() {
+      return tekst('klus.autoWegbrengen');
+    },
+    get doe() {
+      return tekst('klus.neemDeAuto');
+    },
+  },
+  buit: {
+    get naam() {
+      return tekst('klus.drieVerstopplekken');
+    },
+    get doe() {
+      return tekst('klus.leegZeAlle');
+    },
+  },
 };
 /** punten: de klussen die je kunt aannemen; nu: de klus die loopt; klaar: wordt aangeroepen met de beloning */
 export const klussen = { punten: [], nu: null, klaar: null };
@@ -145,7 +174,7 @@ export function neemKlus(p) {
       sportauto(q, [0.02, 0.2, 0.55], Math.atan2(-(doelen[0].z - q.z), doelen[0].x - q.x));
     }
     k = { doelen, tijd: len / 13 + 22, loon: Math.round((150 + len * 0.4) / 10) * 10, r: 11, auto: true };
-    heatUp(0.6, 'Iemand belde over een straatrace');
+    heatUp(0.6, tekst('klus.iemandBeldeOver'));
   } else if (p.soort === 'buit') {
     // drie plekken in de buurt, in elke volgorde
     const doelen = [];
@@ -161,20 +190,20 @@ export function neemKlus(p) {
       van = d;
     }
     k = { doelen, tijd: len / 8 + 45, loon: Math.round((250 + len * 0.5) / 10) * 10, r: 9, los: true };
-    heatUp(1.2, 'Er wordt ingebroken');
+    heatUp(1.2, tekst('klus.erWordtIngebroken'));
   } else if (p.soort === 'pakket') {
     const eind = ergens(p, 350, 900);
     if (!eind) return;
     const d = afst(p, eind);
     k = { doelen: [eind], tijd: d / 6 + 30, loon: Math.round((200 + d * 0.6) / 10) * 10, r: 8 };
-    heatUp(1.5, 'Het pakket is als gestolen gemeld'); // twee sterren, met nog wat speling voor de derde
+    heatUp(1.5, tekst('klus.hetPakketIs')); // twee sterren, met nog wat speling voor de derde
   } else {
     const eind = ergens(p, 450, 1200);
     if (!eind) return;
     const d = afst(p, eind);
     const c = sportauto(p, [0.62, 0.4, 0.02]);
     k = { doelen: [eind], tijd: d / 10 + 40, loon: Math.round((300 + d * 0.6) / 10) * 10, r: 10, wagen: c };
-    heatUp(1.5, 'Die auto was niet van jou');
+    heatUp(1.5, tekst('klus.dieAutoWas'));
   }
   Object.assign(k, { soort: p.soort, naam: SOORT[p.soort].naam, i: 0, n: k.doelen.length, over: k.tijd });
   klussen.nu = k;
@@ -183,12 +212,12 @@ export function neemKlus(p) {
   sfx.checkpoint?.();
   ui.toast(
     k.los
-      ? 'Leeg de drie plekken, in welke volgorde je wilt'
+      ? tekst('klus.leegDeDrie')
       : k.wagen
-        ? `Breng de auto naar ${k.doelen[0].naam}`
+        ? tekst('klus.brengDeAuto', { plek: k.doelen[0].naam })
         : k.soort === 'pakket'
-          ? `Breng het pakket naar ${k.doelen[0].naam}`
-          : `Rijd langs de gele punten tot ${k.doelen.at(-1).naam}`,
+          ? tekst('klus.brengHetPakket', { plek: k.doelen[0].naam })
+          : tekst('klus.rijdLangsDe', { plek: k.doelen.at(-1).naam }),
     'klus'
   );
 }
@@ -198,11 +227,11 @@ export function klusRegel() {
   const k = klussen.nu,
     d = k.doelen[k.i];
   return k.wagen && pl.car !== k.wagen
-    ? 'Stap weer in de gele auto'
+    ? tekst('klus.stapWeerIn')
     : k.los
-      ? `Nog ${k.doelen.length} van ${k.n}: ${waarheen(d.x, d.z)}`
+      ? tekst('klus.nogVan', { n: k.doelen.length, tot: k.n, waar: waarheen(d.x, d.z) })
       : k.soort === 'rit'
-        ? `Punt ${k.i + 1} van ${k.doelen.length}: ${waarheen(d.x, d.z)}`
+        ? tekst('klus.puntVan', { nr: k.i + 1, tot: k.doelen.length, waar: waarheen(d.x, d.z) })
         : `${d.naam}: ${waarheen(d.x, d.z)}`;
 }
 /** waar de dichtstbijzijnde klus ligt */
@@ -215,7 +244,7 @@ export function dichtsteKlus() {
 function mislukt(waarom) {
   stopKlus();
   sfx.bad?.();
-  G.big?.('Klus mislukt', waarom, 'race');
+  G.big?.(tekst('klus.klusMislukt'), waarom, 'race');
 }
 
 export function stapKlussen(dt) {
@@ -232,8 +261,8 @@ export function stapKlussen(dt) {
     }
     const d = k.doelen[k.i];
     k.over -= dt;
-    if (k.wagen?.uitgebrand) return mislukt('De auto is uitgebrand');
-    if (k.over <= 0) return mislukt('Je was te laat');
+    if (k.wagen?.uitgebrand) return mislukt(tekst('klus.deAutoIs'));
+    if (k.over <= 0) return mislukt(tekst('klus.jeWasTe'));
     if (afst(d) < k.r && (!k.wagen || pl.car === k.wagen) && (!k.auto || pl.mode === 'car')) {
       if (k.los ? (k.doelen.splice(0, 1), k.doelen.length) : ++k.i < k.doelen.length) {
         sfx.checkpoint?.();
@@ -264,16 +293,14 @@ export function stapKlussen(dt) {
 export function klusPunten() {
   const k = klussen.nu;
   if (k)
-    return k.doelen
-      .slice(k.i)
-      .map((d, i) => ({
-        x: d.x,
-        z: d.z,
-        r: i && !k.los ? 5 : 9.5,
-        c: '#ffc62b',
-        s: '#111',
-        tx: k.los || k.doelen.length < 2 ? '✓' : String(k.i + i + 1),
-      }));
+    return k.doelen.slice(k.i).map((d, i) => ({
+      x: d.x,
+      z: d.z,
+      r: i && !k.los ? 5 : 9.5,
+      c: '#ffc62b',
+      s: '#111',
+      tx: k.los || k.doelen.length < 2 ? '✓' : String(k.i + i + 1),
+    }));
   return klussen.punten.map(p => ({
     x: p.x,
     z: p.z,

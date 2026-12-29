@@ -3,6 +3,7 @@ import { START } from '../../engine/speler/player.js';
 import { straten, gebieden } from '../kaart/zoeken.js';
 import { zoekIn } from '../kaart/treffers.js';
 import { plekWaarde } from './keuzes.js';
+import { t as tekst } from '../taal/index.js';
 
 const el = (n, t, c) => {
   const q = document.createElement(n);
@@ -18,16 +19,19 @@ export function zoekPlek(kies) {
     lijst = el('ul', undefined, 'sk-treffers'),
     G = gebieden(),
     soort = G[0]?.s.toLowerCase() || 'gebied';
-  wijk.append(new Option(`Kies een ${soort}`, ''), ...G.map(o => new Option(o.n, plekWaarde(o))));
-  wijk.setAttribute('aria-label', `Kies een ${soort}`);
+  wijk.append(
+    new Option(tekst(G[0]?.s === tekst('zoek.wijk') ? 'start.kiesWijk' : 'start.kiesGebied'), ''),
+    ...G.map(o => new Option(o.n, plekWaarde(o)))
+  );
+  wijk.setAttribute('aria-label', tekst(G[0]?.s === tekst('zoek.wijk') ? 'start.kiesWijk' : 'start.kiesGebied'));
   wijk.hidden = !G.length;
   wijk.onchange = () => wijk.value && kies(wijk.value);
   veld.type = 'search';
-  veld.placeholder = 'Zoek een straat';
+  veld.placeholder = tekst('start.zoekStraat');
   veld.autocomplete = 'off';
   veld.spellcheck = false;
   veld.enterKeyHint = 'search';
-  veld.setAttribute('aria-label', 'Zoek een straat om te beginnen');
+  veld.setAttribute('aria-label', tekst('start.zoekStraatBegin'));
   lijst.setAttribute('aria-live', 'polite');
   veld.oninput = () => {
     const T = zoekIn(
@@ -46,23 +50,15 @@ export function zoekPlek(kies) {
         return li;
       })
     );
-    if (!T.length && veld.value.trim()) lijst.append(el('li', 'Geen straat gevonden. Probeer een deel van de naam.'));
+    if (!T.length && veld.value.trim()) lijst.append(el('li', tekst('start.geenStraat')));
     lijst.scrollIntoView({ block: 'nearest' });
   };
-  // het startscherm stuurt met de pijltjes en Enter; in dit vak horen die bij de lijst en het zoekveld
   vak.addEventListener('keydown', ev => {
     if (ev.target === wijk) return void ev.stopPropagation();
-    const knoppen = [...lijst.querySelectorAll('button')],
-      i = knoppen.indexOf(ev.target);
-    if (ev.code === 'ArrowDown' || ev.code === 'ArrowUp') {
-      const n = i + (ev.code === 'ArrowDown' ? 1 : -1);
-      if (i < 0 && (n < 0 || !knoppen.length)) return; // terug naar de rij erboven, of door naar de volgende
-      ev.preventDefault();
-      (knoppen[n] || (n < 0 ? veld : ev.target)).focus();
-    } else if (ev.code === 'Enter' || ev.code === 'NumpadEnter') {
+    if (ev.code === 'Enter' || ev.code === 'NumpadEnter') {
       if (ev.target === veld) {
         ev.preventDefault();
-        if (!ev.repeat) knoppen[0]?.click();
+        if (!ev.repeat) lijst.querySelector('button')?.click();
       }
     } else if (ev.code === 'Escape' && veld.value) {
       ev.preventDefault();

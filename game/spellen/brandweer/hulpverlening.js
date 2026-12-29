@@ -9,6 +9,7 @@ import { poles } from '../../engine/wereld/props.js';
 import { pl } from '../../engine/speler/player.js';
 import { speel } from '../../engine/geluid/klank.js';
 import { puff } from '../../engine/effect/fx.js';
+import { t as tekst } from './taal/index.js';
 
 export const KLUSSEN = ['Kat in de boom', 'Boom over de weg', 'Wateroverlast'];
 /** een boom langs dit punt waar een kat in kan zitten: hoog genoeg en niet te ver van de weg */
@@ -292,7 +293,13 @@ export function stapKlus(dt, knop, car) {
       kat.position.y = cur.ky + Math.max(0, Math.sin(G.time * 2.3) - 0.9) * 0.5;
       kat.rotation.y = Math.atan2(-cur.nz, cur.nx) + Math.sin(G.time * 0.8) * 0.6;
       hint =
-        wd < 19 && stil ? 'raak' : ik < 60 ? (wd < 19 ? 'Zet de wagen stil' : 'Zet de wagen dichter bij de boom') : '';
+        wd < 19 && stil
+          ? 'raak'
+          : ik < 60
+            ? wd < 19
+              ? tekst('klus.zetDeWagen')
+              : tekst('klus.zetDeWagenDichter')
+            : '';
       bezig = knop && hint === 'raak';
       if (bezig) {
         cur.p = Math.min(1, cur.p + dt / 4.5);
@@ -345,8 +352,8 @@ export function stapKlus(dt, knop, car) {
         ? 'raak'
         : ik < 60
           ? pl.mode === 'walk'
-            ? 'Loop naar de stam'
-            : 'Zet de wagen vlak bij de boom'
+            ? tekst('klus.loopNaarDe')
+            : tekst('klus.zetDeWagenVlak')
           : '';
     bezig = knop && !!kan;
     if (bezig) {
@@ -400,8 +407,8 @@ export function stapKlus(dt, knop, car) {
         ? 'raak'
         : ik < 60
           ? wd < 16
-            ? 'Zet de wagen stil'
-            : 'Zet de wagen bij de plas'
+            ? tekst('klus.zetDeWagen')
+            : tekst('klus.zetDeWagenBij')
           : '';
     bezig = knop && hint === 'raak';
     if (bezig) {

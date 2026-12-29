@@ -1,3 +1,4 @@
+import { t } from '../taal/index.js';
 // Wat kan dit apparaat aan? Kiest voor de start een passende beeldstand uit de naam van de videokaart, het geheugen en het aantal rekenkernen, en onthoudt wat eerder te zwaar bleek.
 // Zonder three.js en zonder G, zodat het los te toetsen is (tools/test/los/apparaat.test.mjs).
 
@@ -5,12 +6,24 @@
 export const TREDEN = ['zuinig', 'licht', 'laag', 'middel', 'hoog', 'ultra'];
 /** zo heten de standen voor de speler */
 export const STANDNAAM = {
-  zuinig: 'Zuinig',
-  licht: 'Laag',
-  laag: 'Laag',
-  middel: 'Middel',
-  hoog: 'Hoog',
-  ultra: 'Ultra',
+  get zuinig() {
+    return t('stand.zuinig');
+  },
+  get licht() {
+    return t('stand.laag');
+  },
+  get laag() {
+    return t('stand.laag');
+  },
+  get middel() {
+    return t('stand.middel');
+  },
+  get hoog() {
+    return t('stand.hoog');
+  },
+  get ultra() {
+    return t('stand.ultra');
+  },
 };
 const SLEUTEL = 'opencity-stand',
   MAAND = 30 * 864e5;
@@ -40,21 +53,18 @@ export const kortNaam = n => {
 /** a: { naam, mobiel, mem (GB, mag ontbreken), kern, bureau (app voor de computer), webgpu }. Geeft de trede en in gewone woorden waarom */
 export function oordeel({ naam = '', mobiel, mem, kern = 4, bureau, webgpu = true }) {
   const wie = kortNaam(naam),
-    kaart = wie ? `je videokaart (${wie})` : 'je videokaart';
-  if (ZACHT.test(naam))
-    return [
-      'zuinig',
-      'je browser gebruikt nu geen videokaart en dan blijft het traag. Zet hardwareversnelling aan in de instellingen van je browser',
-    ];
-  if (OUD.test(naam)) return ['zuinig', `${kaart} is al wat ouder`];
-  if (mem && mem <= 2) return ['zuinig', 'je apparaat heeft weinig geheugen'];
-  if (mobiel) return ['licht', 'zo loopt het op een telefoon of tablet het soepelst'];
-  if (LICHT.test(naam)) return ['licht', `${kaart} zit in de processor en heeft geen eigen geheugen`];
-  if (mem && mem <= 4) return ['licht', 'je computer heeft weinig geheugen'];
-  if (kern <= 2) return ['licht', 'je computer heeft een lichte processor'];
-  if (!webgpu && kern <= 4) return ['laag', 'je browser en processor zijn wat minder snel'];
-  if (bureau) return webgpu && kern >= 8 ? ['ultra', `${kaart} kan het aan`] : ['hoog', `${kaart} kan het aan`];
-  return ['middel', 'dat past bij de meeste computers'];
+    kaart = wie ? t('stand.kaartNaam', { wie }) : t('stand.kaart');
+  if (ZACHT.test(naam)) return ['zuinig', t('stand.geenKaart')];
+  if (OUD.test(naam)) return ['zuinig', t('stand.ouder', { kaart })];
+  if (mem && mem <= 2) return ['zuinig', t('stand.weinigMem')];
+  if (mobiel) return ['licht', t('stand.telefoon')];
+  if (LICHT.test(naam)) return ['licht', t('stand.inProcessor', { kaart })];
+  if (mem && mem <= 4) return ['licht', t('stand.pcMem')];
+  if (kern <= 2) return ['licht', t('stand.pcTraag')];
+  if (!webgpu && kern <= 4) return ['laag', t('stand.browserTraag')];
+  if (bureau)
+    return webgpu && kern >= 8 ? ['ultra', t('stand.kanAan', { kaart })] : ['hoog', t('stand.kanAan', { kaart })];
+  return ['middel', t('stand.meeste')];
 }
 
 /** wat er de vorige keren misging, op dezelfde videokaart: hooguit deze trede, en waarom. Na een maand proberen we het gewoon weer */
@@ -93,10 +103,7 @@ export function kies(a, eigen, les = null) {
   let [trede, reden] = oordeel(a);
   if (les && laagste(trede, les.trede) !== trede) {
     trede = les.trede;
-    reden =
-      les.waarom === 'weg'
-        ? 'in een mooiere stand liet je videokaart het beeld vallen'
-        : 'in een mooiere stand haperde het de vorige keer';
+    reden = les.waarom === 'weg' ? t('stand.liet') : t('stand.haperde');
   }
   const zwak = TREDEN.indexOf(trede) < 2;
   if (eigen)

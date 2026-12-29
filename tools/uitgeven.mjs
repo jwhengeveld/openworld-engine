@@ -94,6 +94,7 @@ export function geefUit({ id: bronId, naar, wortel, code = true, als = '' }) {
       naam: stad.naam,
       regio: stad.regio || regel.regio || '',
       beschrijving: stad.beschrijving || vorig?.beschrijving || regel.beschrijving || '',
+      beschrijvingen: stad.beschrijvingen || vorig?.beschrijvingen || regel.beschrijvingen,
       versie: stad.versie || '1.0.0',
       engineMin: stad.engineMin || '2.0.0',
       bronvermelding: vorig?.bronvermelding?.length ? vorig.bronvermelding : bronnenVan(stad),

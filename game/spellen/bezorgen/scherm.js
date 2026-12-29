@@ -1,5 +1,8 @@
 // De eigen onderdelen op het scherm: de grote knop, de bestellingen die binnenkomen en de kaart waarop je je ronde kiest.
 import { net, navigate, CARS } from '../../engine/wereld/net.js';
+import { getal } from '../../engine/kern/taal/taal.js';
+import { uitlegToets } from '../../engine/kern/toetsen.js';
+import { t as taalT } from './taal/index.js';
 const el = (t, x, c) => {
   const e = document.createElement(t);
   if (x !== undefined) e.textContent = x;
@@ -37,7 +40,8 @@ export function zetKnop(tekst, toets, aan = true) {
   }
   const [a, b] = knop.children;
   if (a.textContent !== tekst) a.textContent = tekst;
-  if (b.textContent !== toets) b.textContent = toets;
+  const naam = uitlegToets(toets);
+  if (b.textContent !== naam) b.textContent = naam;
   knop.classList.toggle('klaar', aan);
 }
 export const bijKnop = f => {
@@ -137,7 +141,7 @@ export function kortste(M) {
   return { len: best, volg };
 }
 
-const km = m => `${(m / 1000).toFixed(2).replace('.', ',')} km`;
+const km = m => `${getal(m / 1000, 2)} km`;
 /** o: { P: punten (0 = depot), M, volg: [nummers], klaar(volg), breek: Set van nummers } */
 export function toonPlan(o) {
   sluitPlan();
@@ -145,24 +149,18 @@ export function toonPlan(o) {
     volg = [...(o.volg || [])];
   const e = el('section');
   e.id = 'bz-plan';
-  e.setAttribute('aria-label', 'Kies je ronde');
+  e.setAttribute('aria-label', taalT('plan.kiesJeRonde'));
   const vel = el('div', undefined, 'bz-vel'),
     doek = el('canvas'),
     zij = el('div', undefined, 'bz-zij'),
     lijst = el('ol'),
     som = el('p', undefined, 'bz-som');
-  const wis = el('button', 'Opnieuw'),
-    vul = el('button', 'Vul de rest aan'),
-    ga = el('button', 'Rijden', 'bz-ga'),
+  const wis = el('button', taalT('plan.opnieuw')),
+    vul = el('button', taalT('plan.vulDeRest')),
+    ga = el('button', taalT('plan.rijden'), 'bz-ga'),
     rij = el('div', undefined, 'bz-rij');
   rij.append(wis, vul, ga);
-  zij.append(
-    el('h2', 'Kies je ronde'),
-    el('p', 'Tik de adressen aan in de volgorde waarin je ze wilt rijden. Hoe korter de ronde, hoe beter.', 'bz-uit'),
-    lijst,
-    som,
-    rij
-  );
+  zij.append(el('h2', taalT('plan.kiesJeRonde')), el('p', taalT('plan.tikDeAdressen'), 'bz-uit'), lijst, som, rij);
   vel.append(doek, zij);
   e.append(vel);
   hud().append(e);
@@ -248,7 +246,7 @@ export function toonPlan(o) {
         b.setAttribute('aria-pressed', nr >= 0);
         b.append(
           el('b', LETTER[j]),
-          el('span', o.P[i].naam + (o.breek?.has(i) ? ', breekbaar' : '')),
+          el('span', o.breek?.has(i) ? taalT('plan.breekbaar', { naam: o.P[i].naam }) : o.P[i].naam),
           el('strong', nr >= 0 ? String(nr + 1) : '')
         );
         b.onclick = () => kies(i);
@@ -258,8 +256,8 @@ export function toonPlan(o) {
     );
     som.textContent =
       volg.length === n
-        ? `Jouw ronde: ${km(rondeLengte(o.M, volg))}`
-        : `Nog ${n - volg.length} te kiezen. Tot nu toe ${km(rondeLengte(o.M, volg))}`;
+        ? taalT('plan.jouwRonde', { km: km(rondeLengte(o.M, volg)) })
+        : taalT('plan.nogTeKiezen', { n: n - volg.length, km: km(rondeLengte(o.M, volg)) });
     ga.disabled = volg.length < n;
     vul.disabled = volg.length === n;
     wis.disabled = !volg.length;

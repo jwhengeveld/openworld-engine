@@ -87,7 +87,7 @@ try {
     } catch {}
   }, q);
   const t0 = Date.now();
-  await p.goto(`http://localhost:${poort}/?q=${q}&sz=zomer${vlag('gl') ? '&gl' : ''}${opt('extra', '')}`);
+  await p.goto(`http://localhost:${poort}/?taal=nl&q=${q}&sz=zomer${vlag('gl') ? '&gl' : ''}${opt('extra', '')}`);
   await p.waitForFunction('window.ready||window.ngErr', { timeout: 3e5 });
   console.log(
     JSON.stringify({

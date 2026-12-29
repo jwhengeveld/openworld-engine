@@ -14,6 +14,7 @@ import { say } from '../../engine/leven/actors.js';
 import { remVoor } from '../../engine/leven/bijsturen.js';
 import { kleed, gebaar } from '../../engine/leven/mensen.js';
 import { stroomKlaar } from '../../engine/wereld/world.js';
+import { vakKlaar } from '../../engine/wereld/vakken.js';
 import { toonUitslag, sluitUitslag } from '../uitslag.js';
 import { sluitStart, beginBij } from '../start/start.js';
 import { plekVan } from '../start/keuzes.js';
@@ -23,21 +24,47 @@ import { maakKinderen, stapKind, roep } from './kind.js';
 import { tikkertje, SOORTEN } from './tikkertje.js';
 import { verstoppertje } from './verstoppertje.js';
 import { vlaggenroof } from './vlaggenroof.js';
+import { t as taalT } from './taal/index.js';
 
-const SPELEN = { ...SOORTEN, verstop: 'Verstoppertje', vlag: 'Vlaggenroof', middag: 'Speelmiddag' };
+const SPELEN = () => ({
+  ...SOORTEN(),
+  verstop: taalT('spel.verstoppertje'),
+  vlag: taalT('spel.vlaggenroof'),
+  middag: taalT('spel.speelmiddag'),
+});
 const UITLEG = {
-  tik: 'Wie getikt is, is hem. Anderhalve minuut.',
-  bevries: 'Wie getikt is staat stil, tot een vriend hem aantikt.',
-  ketting: 'Wie getikt is, hoort bij de ketting. Wie blijft over?',
-  verstop: 'Tellen, zoeken en afbuten. Of zelf een plek zoeken.',
-  vlag: 'Twee ploegen. Haal de rode vlag naar de blauwe kant.',
-  middag: 'Tikkertje, verstoppertje en vlaggenroof achter elkaar.',
+  get tik() {
+    return taalT('spel.wieGetiktIs');
+  },
+  get bevries() {
+    return taalT('spel.wieGetiktIsStaat');
+  },
+  get ketting() {
+    return taalT('spel.wieGetiktIsHoort');
+  },
+  get verstop() {
+    return taalT('spel.tellenZoekenEn');
+  },
+  get vlag() {
+    return taalT('spel.tweePloegenHaal');
+  },
+  get middag() {
+    return taalT('spel.tikkertjeVerstoppertjeEn');
+  },
 };
 const ROLLEN = {
-  tik: ['Ik ren', 'Ik ben hem'],
-  bevries: ['Ik ren', 'Ik ben hem'],
-  ketting: ['Ik ren', 'Ik begin de ketting'],
-  verstop: ['Ik zoek', 'Ik verstop me'],
+  get tik() {
+    return [taalT('spel.ikRen'), taalT('spel.ikBenHem')];
+  },
+  get bevries() {
+    return [taalT('spel.ikRen'), taalT('spel.ikBenHem')];
+  },
+  get ketting() {
+    return [taalT('spel.ikRen'), taalT('spel.ikBeginDe')];
+  },
+  get verstop() {
+    return [taalT('spel.ikZoek'), taalT('spel.ikVerstopMe')];
+  },
 };
 const keus = { spel: 'tik', rol: 0, plek: 0 };
 let scene,
@@ -236,12 +263,13 @@ async function begin(spel = keus.spel, middag = null) {
     mijn = (ronde = { spel, middag, laden: true, kinderen: null });
   if (pl.mode !== 'walk') leave(true);
   place(plek.x, plek.z, pl.h);
+  await vakKlaar(plek.x, plek.z);
   await Promise.race([stroomKlaar(plek.x, plek.z), new Promise(r => setTimeout(r, 15000))]);
   await new Promise(r => setTimeout(r, 500));
   if (g !== gen || !aan) return;
   const veld = new Veld(plek.x, plek.z);
   if (veld.cellen.length < 250) {
-    ui.toast('Hier is te weinig ruimte. Kies een andere plek', 'buiten');
+    ui.toast(taalT('spel.hierIsTe'), 'buiten');
     return toonMenu();
   }
   // de buut: een open vak zo dicht mogelijk bij het midden
@@ -346,34 +374,34 @@ function uitslag(r) {
     } catch {}
   (u.gewonnen ? sfx.win : sfx.ok)?.();
   const knoppen = [],
-    extra = nieuw > oud && oud ? `, nieuw record (was ${oud})` : '';
-  let tekst = `${u.tekst}. ${nieuw} punten${extra}`;
+    punten = nieuw > oud && oud ? taalT('spel.puntenRecord', { n: nieuw, oud }) : taalT('spel.punten', { n: nieuw });
+  let tekst = `${u.tekst}. ${punten}`;
   if (m) {
     m.punten.push(nieuw);
     const volgt = m.rij[++m.i],
       som = m.punten.reduce((a, b) => a + b, 0);
-    if (volgt) knoppen.push([`Verder met ${SPELEN[volgt].toLowerCase()}`, () => begin(volgt, m)]);
+    if (volgt) knoppen.push([taalT('spel.verderMet', { spel: SPELEN()[volgt].toLowerCase() }), () => begin(volgt, m)]);
     else {
-      tekst = `${u.tekst}. Hele middag: ${som} van ${m.rij.length * 100} punten`;
+      tekst = `${u.tekst}. ${taalT('spel.heleMiddag', { n: som, tot: m.rij.length * 100 })}`;
       if (som > record('middag0'))
         try {
           localStorage.setItem(sleutel('buiten-middag0'), som);
         } catch {}
-      knoppen.push(['Nog een middag', () => begin('middag')]);
+      knoppen.push([taalT('spel.nogEenMiddag'), () => begin('middag')]);
     }
-  } else knoppen.push(['Nog een keer', () => begin(r.spel)]);
+  } else knoppen.push([taalT('spel.nogEenKeer'), () => begin(r.spel)]);
   if (ROLLEN[r.spel] && !m)
     knoppen.push([
-      `Nu als: ${ROLLEN[r.spel][1 - keus.rol].toLowerCase()}`,
+      taalT('spel.nuAls', { rol: ROLLEN[r.spel][1 - keus.rol].toLowerCase() }),
       () => {
         keus.rol = 1 - keus.rol;
         begin(r.spel);
       },
     ]);
-  knoppen.push(['Ander spel', () => toonMenu()]);
+  knoppen.push([taalT('spel.anderSpel'), () => toonMenu()]);
   toonUitslag({
     kop: u.kop,
-    baan: `${SPELEN[r.spel]}, ${plekken[keus.plek].naam}`,
+    baan: `${SPELEN()[r.spel]}, ${plekken[keus.plek].naam}`,
     rijen: u.rijen,
     tekst,
     knoppen,
@@ -397,7 +425,7 @@ function stap(dt) {
   } else {
     if (pl.mode !== 'walk' && pl.mode !== 'drone') {
       leave(true);
-      ui.toast('Buiten spelen doen we te voet', 'voet');
+      ui.toast(taalT('spel.buitenSpelenDoen'), 'voet');
     }
     // jouw adem: lang sprinten en je moet even gas terugnemen, net als de rest
     const dx = pl.x - r.vorig.x,
@@ -413,7 +441,7 @@ function stap(dt) {
     r.adem = clamp(r.adem + (v > 4.5 && v < 20 && r.moe <= 0 ? -dt / 9 : dt / (v < 1 ? 3 : 7)), 0, 1);
     if (r.adem <= 0 && r.moe <= 0) {
       r.moe = 2.8;
-      say(pl, 'Even... adem', 2);
+      say(pl, taalT('spel.evenAdem'), 2);
     }
     if (game.stil()) {
       pl.x = r.vorig.x;
@@ -422,7 +450,7 @@ function stap(dt) {
     }
     game.stap(dt);
     const d = Math.hypot(pl.x - veld.cx, pl.z - veld.cz);
-    if (d > veld.R + 8) ui.toast('Terug binnen de hoedjes', 'hoedjes');
+    if (d > veld.R + 8) ui.toast(taalT('spel.terugBinnenDe'), 'hoedjes');
     if (d > veld.R + 30) {
       const p = veld.punt(veld.bij(pl.x, pl.z));
       place(p.x, p.z, pl.h);
@@ -436,39 +464,56 @@ function stap(dt) {
 }
 
 export default {
-  reizen: () => (ronde ? 'Midden in een spelletje blijf je erbij.' : ''), // op de kaart niet meteen ergens heen
+  reizen: () => (ronde ? taalT('spel.middenInEen') : ''), // op de kaart niet meteen ergens heen
   tekening:
     'M12 3a9 9 0 1 0 .1 0M12 7.5l4 3-1.5 5h-5L8 10.5zM12 7.5V3M16 10.5l4.5-2M14.5 15.5l2.5 4M9.5 15.5l-2.5 4M8 10.5l-4.5-2',
   id: 'buiten',
-  naam: 'Buitenspelen',
-  desc: 'Tikkertje, verstoppertje en vlaggenroof met de kinderen uit de buurt, op een plein, veld of woonstraat in de stad.',
+  get naam() {
+    return taalT('spel.naam');
+  },
+  get desc() {
+    return taalT('spel.desc');
+  },
   css: true,
   bouw,
-  terug: 'Terug',
+  get terug() {
+    return taalT('spel.terug');
+  },
   instellingen: [
     {
       sleutel: 'spel',
-      naam: 'Wat gaan we spelen?',
+      get naam() {
+        return taalT('spel.watGaanWe');
+      },
       rooster: true,
       std: () => keus.spel,
-      opties: Object.entries(SPELEN).map(([w, t]) => ({ w, t, sub: UITLEG[w] })),
+      opties: () => Object.entries(SPELEN()).map(([w, t]) => ({ w, t, sub: UITLEG[w] })),
     },
     {
       sleutel: 'rol',
-      naam: 'Wie ben jij?',
+      get naam() {
+        return taalT('spel.wieBenJij');
+      },
       toon: w => !!ROLLEN[w.spel],
       opties: w => (ROLLEN[w.spel] || []).map((t, i) => ({ w: i, t })),
     },
-    beginBij('zelf', { naam: 'In welke buurt?', gewoon: 'Bij het begin' }),
+    {
+      ...beginBij('zelf', { gewoon: () => taalT('spel.gewoon') }),
+      get naam() {
+        return taalT('spel.buurt');
+      },
+    },
     {
       sleutel: 'plek',
-      naam: 'Waar?',
+      get naam() {
+        return taalT('spel.waar');
+      },
       opties: w => zorgPlekken(w.vanaf || '').map((p, i) => ({ w: i, t: p.naam, kaart: { punten: [[p.x, p.z]] } })),
     },
   ],
   record: w => {
     const r = record(w.spel + (w.rol || 0));
-    return r ? `Je record: ${r} punten` : '';
+    return r ? taalT('spel.jeRecordPunten', { n: r }) : '';
   },
   start(w) {
     aan = true;
@@ -493,11 +538,11 @@ export default {
   stand() {
     const r = ronde;
     if (!r) return null;
-    if (r.laden) return { t: 'Buiten spelen', s: 'Even de vriendjes ophalen' };
+    if (r.laden) return { t: taalT('spel.buitenSpelen'), s: taalT('spel.evenDeVriendjes') };
     const s = r.game.stand();
     if (!r.game.eigenBalk)
       s.balk = {
-        naam: r.moe > 0 ? 'Buiten adem' : 'Adem',
+        naam: r.moe > 0 ? taalT('spel.buitenAdem') : taalT('spel.adem'),
         p: r.adem,
         kl: r.moe > 0 || r.adem < 0.25 ? '#ffb020' : '#3ddc84',
       };
@@ -536,17 +581,17 @@ export default {
   toetsH() {
     const r = ronde;
     if (!r?.kinderen) return false;
-    say(pl, 'Hé!', 1.5);
+    say(pl, taalT('spel.he'), 1.5);
     const k = r.kinderen.find(k => Math.hypot(k.h.x - pl.x, k.h.z - pl.z) < 9 && k.toestand !== 'verstopt');
     if (k) gebaar(k.h, 'zwaai');
     return true;
   },
   keuzes: () => [
     {
-      kop: 'Buiten spelen',
+      kop: taalT('spel.buitenSpelen'),
       opties: [
-        ...(ronde ? [{ t: 'Opnieuw beginnen', f: () => begin(ronde.spel, ronde.middag) }] : []),
-        { t: 'Ander spel of andere plek', f: () => toonMenu() },
+        ...(ronde ? [{ t: taalT('spel.opnieuwBeginnen'), f: () => begin(ronde.spel, ronde.middag) }] : []),
+        { t: taalT('spel.anderSpelOf'), f: () => toonMenu() },
       ],
     },
   ],
@@ -554,10 +599,10 @@ export default {
   hulp: m =>
     m === 'walk'
       ? [
-          ['Lopen', '← ↑ ↓ →'],
-          ['Rennen', 'Shift'],
-          ['Tikken', 'E'],
-          ['Ander spel', 'I'],
+          [taalT('spel.lopen'), '← ↑ ↓ →'],
+          [taalT('spel.rennen'), 'Shift'],
+          [taalT('spel.tikken'), 'E'],
+          [taalT('spel.anderSpel'), 'I'],
         ]
       : null,
   fase: () => (!ronde ? 'kies' : ronde.laden ? 'laden' : ronde.uit ? 'uitslag' : ronde.spel),

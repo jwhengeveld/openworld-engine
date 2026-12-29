@@ -2,6 +2,7 @@
 // rijden over de rijbaan en met de rijrichting mee. De weg staat als lijn op de kaarten, als pijltjes op straat en als wijzer in beeld.
 // Dit staat los van het doel van een opdracht (game.way): dat blijft voorgaan, dit is een tweede lijn in een andere kleur.
 import * as T from 'three';
+import { getal } from '../../engine/kern/taal/taal.js';
 import { G, ground, angDiff, clamp } from '../../engine/kern/core.js';
 import { ZIJ } from '../../engine/kern/stad.js';
 import { net, nearest, CARS } from '../../engine/wereld/net.js';
@@ -10,6 +11,7 @@ import { pl } from '../../engine/speler/player.js';
 import { haak } from '../../engine/kern/haken.js';
 import { ui } from '../../engine/kern/melding.js';
 import { sfx } from '../../engine/geluid/audio.js';
+import { t as tekst } from '../taal/index.js';
 
 export const KLEUR = '#9b5de5';
 export const eigen = { doel: null, weg: null, rest: 0 }; // doel {x, z, naam}; weg: { P: [[x, y, z]], s: [meters vanaf het begin] }
@@ -23,7 +25,7 @@ export const soort = () =>
       : pl.mode === 'plane' || pl.mode === 'drone' || pl.mode === 'boat'
         ? 'recht'
         : 'voet';
-export const afstand = d => (d < 1000 ? `${Math.round(d / 5) * 5} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`);
+export const afstand = d => (d < 1000 ? `${Math.round(d / 5) * 5} m` : `${getal(d / 1000, 1)} km`);
 
 // ---- kortste weg (A*) over het wegennet, met een eigen weging per manier van reizen
 const NET = {
@@ -264,7 +266,7 @@ function stapRoute(dt) {
   if (recht < dicht || rest === 0) {
     wisBestemming();
     sfx.ok?.();
-    ui.toast(`Je bent er: ${d.naam}`, 'route');
+    ui.toast(tekst('reis.aangekomen', { naam: d.naam }), 'route');
     return;
   }
   wijs(rest, kijk, x, z);
@@ -280,8 +282,7 @@ function wijs(rest, kijk, x, z) {
   if (!wijzer) {
     wijzer = document.createElement('div');
     wijzer.id = 'route-wijzer';
-    wijzer.innerHTML =
-      '<svg viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0-8 6 7 0 3.4-6 7Z"/></svg><b></b><span></span><button type="button" aria-label="Route wissen">×</button>';
+    wijzer.innerHTML = `<svg viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0-8 6 7 0 3.4-6 7Z"/></svg><b></b><span></span><button type="button" aria-label="${tekst('kaart.routeWis')}">×</button>`;
     (document.getElementById('hud') || document.body).append(wijzer);
     pijl = wijzer.querySelector('svg');
     ver = wijzer.querySelector('b');

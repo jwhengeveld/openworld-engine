@@ -7,6 +7,7 @@ import { roep } from '../../engine/kern/haken.js';
 import { KLUS, EGGS } from '../klus.js';
 import { G } from '../../engine/kern/core.js';
 import { toggleDrone } from '../../engine/speler/player.js';
+import { getal } from '../../engine/kern/taal/taal.js';
 import { S, fmt, reset } from '../../engine/kern/voortgang.js';
 import { PLACES, game, goTo, stopJob } from '../game.js';
 import { input } from '../../engine/kern/input.js';
@@ -28,6 +29,8 @@ import { initRijgedrag } from './rijgedrag.js';
 import { initSamen } from './samen.js';
 import { initPakketten } from './pakketten.js';
 import { initBewaar } from '../bewaar/scherm.js';
+import { knoppenLijst, toonController } from './controller.js';
+import { t as tekst } from '../taal/index.js';
 
 export let open = false;
 // ---- menu
@@ -55,138 +58,123 @@ function lists() {
     D.append(s);
   };
   if (PLACES.length)
-    add(
-      'Plekken ontdekken',
-      `${S.found.length} van ${PLACES.length}`,
-      'Loop of rijd langs bekende plekken. Vraagtekens op de kaart wijzen de weg.'
-    );
+    add(tekst('doen.plekken'), tekst('doen.van', { a: S.found.length, b: PLACES.length }), tekst('doen.plekkenWat'));
   for (const r of streetRaces) {
     const rec = S.sr?.[r.id],
       gh = S.ghosts?.includes(r.id),
       tgt = r.len / 25; /* gemiddeld 90 km/u */
     const ar = activeRace();
     add(
-      `Straatrace: ${r.naam}`,
-      rec ? fmt(rec) : 'Nog geen tijd',
-      `${r.rondes > 1 ? r.rondes + ' rondes, ' : ''}${(r.len / 1000).toFixed(1).replace('.', ',')} km tegen drie tegenstanders. Streeftijd ${fmt(tgt)}${gh ? ', je schim rijdt mee' : ''}`,
-      ar?.r.id === r.id ? 'Race stoppen' : 'Start race',
+      tekst('doen.race', { naam: r.naam }),
+      rec ? fmt(rec) : tekst('doen.geenTijd'),
+      (r.rondes > 1 ? tekst('doen.rondes', { n: r.rondes }) + ' ' : '') +
+        tekst(gh ? 'doen.raceSchim' : 'doen.raceWat', { km: getal(r.len / 1000, 1), tijd: fmt(tgt) }),
+      ar?.r.id === r.id ? tekst('doen.raceStop') : tekst('doen.raceStart'),
       () => {
         menu(false);
-        ar?.r.id === r.id ? stopStreetRace('Race gestopt') : startStreetRace(r.id);
+        ar?.r.id === r.id ? stopStreetRace(tekst('doen.raceGestopt')) : startStreetRace(r.id);
       }
     );
   }
   {
     const raceLines = streetRaces.map(r => (S.sr?.[r.id] ? `${r.naam}: ${fmt(S.sr[r.id])}. ` : '')).join('');
     add(
-      'Records',
-      `${S.bestDrift || 0} punten`,
-      `Beste drift${S.bestDriftStreet ? ` (${S.bestDriftStreet})` : ''}. Langste sprong: ${(S.bestJump || 0).toFixed(1).replace('.', ',')} m. ${raceLines}`
+      tekst('doen.records'),
+      tekst('doen.punten', { n: S.bestDrift || 0 }),
+      tekst('doen.recordsWat', {
+        waar: S.bestDriftStreet ? ` (${S.bestDriftStreet})` : '',
+        m: getal(S.bestJump || 0, 1),
+        races: raceLines,
+      })
     );
   }
   add(
-    'Schade en politie',
-    `${sloopStats.totaal} omver`,
-    `Rijd lantaarnpalen, borden en brandkranen omver. Je zwaarste achtervolging had ${S.maxHeat || 0} van de 5 sterren.`
+    tekst('doen.schade'),
+    tekst('doen.omver', { n: sloopStats.totaal }),
+    tekst('doen.schadeWat', { n: S.maxHeat || 0 })
   );
   add(
-    'Taxi',
-    `${S.taxi || 0} ritten`,
-    'Haal zwaaiende klanten op (G in de auto) en breng ze op tijd naar hun bestemming voor flinke fooi.',
-    activeTaxi() ? 'Taxi stoppen' : 'Taxi starten',
+    tekst('doen.taxi'),
+    tekst('doen.ritten', { n: S.taxi || 0 }),
+    tekst('doen.taxiWat'),
+    activeTaxi() ? tekst('doen.taxiStop') : tekst('doen.taxiStart'),
     () => {
       menu(false);
       startTaxi();
     }
   );
   add(
-    'Telefoonmissies',
-    `${S.missies || 0} gehaald`,
-    'Neem de telefoon op (N): een hond zoeken, eenden overzetten, een taart wegbrengen, kabouters terugvinden en nog veel meer. Soms is het een vlucht voor de politie.',
-    activeMissie() ? 'Missie stoppen' : 'Laat telefoon rinkelen',
+    tekst('doen.telefoon'),
+    tekst('doen.gehaald', { n: S.missies || 0 }),
+    tekst('doen.telefoonWat'),
+    activeMissie() ? tekst('doen.missieStop') : tekst('doen.missieBel'),
     () => {
       menu(false);
-      activeMissie() ? stopMissie('Missie gestopt') : triggerMissie();
+      activeMissie() ? stopMissie(tekst('doen.missieGestopt')) : triggerMissie();
     }
   );
   add(
-    'Vuurwerkshow',
-    STAD.vuurwerk ? wijkAt(...STAD.vuurwerk) : 'Hier',
-    STAD.vuurwerk
-      ? 'Lanceer tien kleurrijke 3D-vuurwerkpijlen vanaf de lanceerzuil in de stad.'
-      : 'Lanceer tien kleurrijke 3D-vuurwerkpijlen boven je hoofd.',
-    'Vuurwerk starten',
+    tekst('doen.vuurwerk'),
+    STAD.vuurwerk ? wijkAt(...STAD.vuurwerk) : tekst('doen.hier'),
+    STAD.vuurwerk ? tekst('doen.vuurwerkZuil') : tekst('doen.vuurwerkHoofd'),
+    tekst('doen.vuurwerkStart'),
     () => {
       menu(false);
       startVuurwerk();
     }
   );
+  add(tekst('doen.sfeer'), 'L', tekst('doen.sfeerWat'), tekst('doen.sfeerVolgende'), () => {
+    menu(false);
+    volgendeLook();
+  });
   add(
-    'Sfeer',
-    'L',
-    'Wissel direct tussen Gouden Avondzon, Neon Nacht-Race, Noordse Winter, Mist en de stad zoals hij nu is.',
-    'Volgende look',
+    tekst('doen.pakket'),
+    tekst('doen.ronde', { n: S.jobs }),
+    tekst('doen.pakketWat', { waar: game.depots.map(d => d.n).join(` ${tekst('doen.of')} `) }),
+    j?.k === 'pak' ? tekst('doen.rondeStop') : tekst('doen.routeOphaal'),
     () => {
-      menu(false);
-      volgendeLook();
-    }
-  );
-  add(
-    'Pakketbezorger',
-    `${S.jobs} ${S.jobs === 1 ? 'ronde' : 'rondes'}`,
-    `Haal bij ${game.depots.map(d => d.n).join(' of ')} drie pakketten op en breng ze op tijd naar echte adressen. Botsen kost geld.`,
-    j?.k === 'pak' ? 'Ronde stoppen' : 'Route naar het ophaalpunt',
-    () => {
-      j?.k === 'pak' ? stopJob('Ronde gestopt') : goTo(game.depot.x, game.depot.z, 1);
+      j?.k === 'pak' ? stopJob(tekst('doen.rondeGestopt')) : goTo(game.depot.x, game.depot.z, 1);
       menu(false);
     }
   );
   for (const r of game.races)
     add(
       r.naam,
-      S[r.id] ? fmt(S[r.id]) : 'Nog geen tijd',
-      `Een fietsrit van ${(r.len / 1000).toFixed(1).replace('.', ',')} km op tijd, ${r.langs}.`,
-      j?.k === 'fiets' ? 'Rit stoppen' : 'Route naar de start',
+      S[r.id] ? fmt(S[r.id]) : tekst('doen.geenTijd'),
+      tekst('doen.fietsrit', { km: getal(r.len / 1000, 1), langs: r.langs }),
+      j?.k === 'fiets' ? tekst('doen.ritStop') : tekst('doen.routeStart'),
       () => {
-        j?.k === 'fiets' ? stopJob('Rit gestopt') : goTo(r.x, r.z, 1);
+        j?.k === 'fiets' ? stopJob(tekst('doen.ritGestopt')) : goTo(r.x, r.z, 1);
         menu(false);
       }
     );
   for (const k of KLUS)
-    add(k.n, k.stand(), k.wat, j?.id === k.id ? 'Opdracht stoppen' : 'Route naar de start', () => {
-      j?.id === k.id ? stopJob('Opdracht gestopt') : j ? ui.toast('Rond eerst je opdracht af') : goTo(k.x, k.z, 1);
+    add(k.n, k.stand(), k.wat, j?.id === k.id ? tekst('doen.opdrachtStop') : tekst('doen.routeStart'), () => {
+      j?.id === k.id ? stopJob(tekst('doen.opdrachtGestopt')) : j ? ui.toast(tekst('doen.eerstAf')) : goTo(k.x, k.z, 1);
       menu(false);
     });
   if (game.art.length)
-    add(
-      'Kunstroute',
-      `${S.art.length} van ${game.art.length}`,
-      'Alle kunstwerken uit de gemeentelijke kaart staan paars op de kaart. Zoek ze op.'
-    );
+    add(tekst('doen.kunst'), tekst('doen.van', { a: S.art.length, b: game.art.length }), tekst('doen.kunstWat'));
   if (EGGS.length)
     add(
-      'Geheimen',
-      `${S.eggs.length} van ${EGGS.length}`,
-      'De stad zit vol grappen en geheimen. Wat je nog mist, staat hieronder als hint.',
-      'Geincode invoeren',
+      tekst('doen.geheimen'),
+      tekst('doen.van', { a: S.eggs.length, b: EGGS.length }),
+      tekst('doen.geheimenWat'),
+      tekst('doen.geincode'),
       () => {
         menu(false);
         setTimeout(() => G.openCode(), 60);
       }
     );
-  add(
-    'Afgelegd',
-    `${(S.km + S.fiets).toFixed(1).replace('.', ',')} km`,
-    `Waarvan ${S.fiets.toFixed(1).replace('.', ',')} km op de fiets.`
-  );
-  add('Fotodrone', 'P', 'Vlieg vrij rond en bekijk de stad van boven, zonder iets in beeld.', 'Drone starten', () => {
+  add(tekst('doen.afgelegd'), `${getal(S.km + S.fiets, 1)} km`, tekst('doen.fiets', { km: getal(S.fiets, 1) }));
+  add(tekst('doen.drone'), 'P', tekst('doen.droneWat'), tekst('doen.droneStart'), () => {
     menu(false);
     toggleDrone();
   });
   $('t-doen').replaceChildren(
-    el('h2', { textContent: 'Te doen' }),
+    el('h2', { textContent: tekst('doen.kop') }),
     D,
-    el('h2', { textContent: 'Geheimen' }),
+    el('h2', { textContent: tekst('doen.geheimen') }),
     el(
       'ul',
       { className: 'eggs' },
@@ -227,7 +215,9 @@ export function menu(v = !open, tab) {
     nuUit();
   }
 }
+let padLijst = null;
 const pick = t => {
+  if (t === 'toets') padLijst?.();
   for (const b of document.querySelectorAll('nav [data-t]')) {
     b.classList.toggle('on', b.dataset.t === t);
     $('t-' + b.dataset.t)?.classList.toggle(
@@ -253,15 +243,6 @@ const nuUit = () => {
 export const loadSet = () => {
   const desk = typeof window !== 'undefined' && window.NG_DESKTOP;
   G.desktop = !!desk;
-  const defQ = G.mobile
-    ? 'laag'
-    : desk
-      ? navigator.gpu && (navigator.hardwareConcurrency || 4) >= 8
-        ? 'ultra'
-        : 'hoog'
-      : !navigator.gpu && (navigator.hardwareConcurrency || 4) <= 4
-        ? 'laag'
-        : 'middel';
   G.set = {
     vol: 0.7,
     muz: 0.6,
@@ -275,7 +256,7 @@ export const loadSet = () => {
     crowd: 1,
     politie: true,
     rust: !!matchMedia?.('(prefers-reduced-motion:reduce)').matches,
-    q: defQ,
+    q: 'auto',
   };
   try {
     Object.assign(
@@ -296,7 +277,21 @@ export const loadSet = () => {
     G.set.v = 3;
     G.set.view = 'top';
   } // bovenaf is de gewone kijk
-  if (!['laag', 'middel', 'hoog', 'ultra'].includes(G.set.q)) G.set.q = defQ;
+  if (G.set.v < 4) {
+    G.set.v = 4; /* vroeger werd ook een stand bewaard die niemand gekozen had: is het die, dan voortaan vanzelf */
+    const snel = navigator.gpu && (navigator.hardwareConcurrency || 4),
+      oud = G.mobile
+        ? 'laag'
+        : desk
+          ? snel >= 8
+            ? 'ultra'
+            : 'hoog'
+          : !snel && (navigator.hardwareConcurrency || 4) <= 4
+            ? 'laag'
+            : 'middel';
+    if (G.set.q === oud) G.set.q = 'auto';
+  }
+  if (!['auto', 'zuinig', 'laag', 'middel', 'hoog', 'ultra'].includes(G.set.q)) G.set.q = 'auto';
 };
 export const saveSet = () => {
   try {
@@ -326,14 +321,14 @@ function initDesktop() {
       bTxt = ban.querySelector('span'),
       bBtn = $('desk-upd-btn');
     box.hidden = false;
-    ver.textContent = `Desktop-app v${D.version || '1.0.0'} · ${D.platform || ''}`;
+    ver.textContent = tekst('doen.app.versie', { v: D.version || '1.0.0', platform: D.platform || '' });
     chk.onclick = () => {
       chk.disabled = true;
-      chk.textContent = 'Controleren...';
+      chk.textContent = tekst('doen.app.bezig');
       D.checkUpdates?.().finally(() => {
         setTimeout(() => {
           chk.disabled = false;
-          chk.textContent = 'Op updates controleren';
+          chk.textContent = tekst('doen.app.zoek');
         }, 1200);
       });
     };
@@ -341,22 +336,22 @@ function initDesktop() {
     D.onUpdate?.(ev => {
       if (ev.status === 'available') {
         ban.hidden = false;
-        bTxt.textContent = `Nieuwe versie ${ev.version} beschikbaar, wordt gedownload...`;
+        bTxt.textContent = tekst('doen.app.nieuw', { v: ev.version });
         bBtn.hidden = true;
       } else if (ev.status === 'progress') {
         ban.hidden = false;
-        bTxt.textContent = `Update downloaden: ${Math.round(ev.percent || 0)}%`;
+        bTxt.textContent = tekst('doen.app.ophalen', { p: Math.round(ev.percent || 0) });
         bBtn.hidden = true;
       } else if (ev.status === 'downloaded') {
         ban.hidden = false;
-        bTxt.textContent = `Versie ${ev.version} klaar om te installeren`;
+        bTxt.textContent = tekst('doen.app.klaar', { v: ev.version });
         bBtn.hidden = false;
-        bBtn.textContent = 'Herstart & installeer';
+        bBtn.textContent = tekst('doen.app.herstart');
         bBtn.onclick = () => D.installUpdate?.();
       } else if (ev.status === 'up-to-date' && ev.manual) {
-        ui.toast(`Je speelt de nieuwste versie (v${D.version})`);
+        ui.toast(tekst('doen.app.nieuwste', { v: D.version }));
       } else if (ev.status === 'error' && ev.manual) {
-        ui.toast('Kan nu niet op updates controleren');
+        ui.toast(tekst('doen.app.fout'));
       }
     });
   }
@@ -368,8 +363,8 @@ function initVolledigScherm() {
     const on = !!fsEl(),
       fi = $('intro-fs'),
       sf = $('s-full');
-    if (fi) fi.textContent = on ? 'Volledig scherm sluiten' : 'Volledig scherm';
-    if (sf) sf.textContent = on ? 'Volledig scherm sluiten' : 'Volledig scherm';
+    if (fi) fi.textContent = on ? tekst('doen.schermUit') : tekst('doen.schermAan');
+    if (sf) sf.textContent = on ? tekst('doen.schermUit') : tekst('doen.schermAan');
   };
   const toggleFullscreen = () => {
     try {
@@ -380,13 +375,13 @@ function initVolledigScherm() {
         const req = el_.requestFullscreen || el_.webkitRequestFullscreen;
         if (req) {
           const p = req.call(el_);
-          p?.catch?.(() => ui.toast('Tik in Safari op Deel → Zet op beginscherm voor volledig scherm', 'fs'));
+          p?.catch?.(() => ui.toast(tekst('doen.safari'), 'fs'));
         } else {
-          ui.toast('Tik in Safari op Deel → Zet op beginscherm voor volledig scherm', 'fs');
+          ui.toast(tekst('doen.safari'), 'fs');
         }
       }
     } catch {
-      ui.toast('Volledig scherm niet ondersteund in deze browser', 'fs');
+      ui.toast(tekst('doen.schermNiet'), 'fs');
     }
   };
   G.volledigScherm = toggleFullscreen;
@@ -491,8 +486,8 @@ export function initUI(onQ, W0) {
   toetsenMenu($('eigen-toetsen'), saveSet, () => help(0));
   const pe = $('perf');
   if (pe) pe.hidden = !s.perf;
-  G.onPad = (on, name) =>
-    ui.toast(on ? `Controller verbonden: ${name.slice(0, 34)}` : 'Controller losgekoppeld', 'pad');
+  padLijst = knoppenLijst($('pad-lijst'));
+  $('s-pad').onclick = toonController;
   initRijgedrag();
   initSamen();
   initDesktop();
@@ -509,10 +504,10 @@ export function initUI(onQ, W0) {
   $('s-reset').onclick = e => {
     if (!rs) {
       rs = 1;
-      e.target.textContent = 'Zeker weten? Klik nog eens';
+      e.target.textContent = tekst('doen.zeker');
       setTimeout(() => {
         rs = 0;
-        e.target.textContent = 'Voortgang wissen';
+        e.target.textContent = tekst('doen.wissen');
       }, 4000);
       return;
     }
@@ -520,45 +515,41 @@ export function initUI(onQ, W0) {
     roep('voortgangWissen');
     ui.money(0);
     lists();
-    e.target.textContent = 'Gewist';
+    e.target.textContent = tekst('doen.gewist');
   };
   $('keys').replaceChildren(
     ...[
-      ['W A S D', 'Lopen, rijden en fietsen. Pijltjes werken ook'],
-      ['Muis', 'Rondkijken. Klik in beeld om de muis vast te zetten'],
-      ['Alt', 'De muisaanwijzer terug zonder het spel te stoppen. Nog een keer, of klik in beeld: weer rondkijken'],
-      ['F11', 'Volledig scherm aan of uit (ook Alt + Enter). Esc opent daarna gewoon het menu'],
-      ['Shift', 'Rennen, harder trappen, of Nitro in de auto'],
-      ['Spatie', 'Springen; in de auto handrem en driften'],
-      ['E', 'In- en uitstappen, iets kopen of lezen, een opdracht, fontein, vuurwerk of straatrace starten'],
-      ['G', 'Taxi rijden of ermee stoppen (in de auto)'],
-      ['N', 'Telefoonmissie ontvangen (kies 1 of 2)'],
-      ['B', 'Te voet: verrekijker (4x–12x). In de auto: lakkleur wisselen'],
-      ['K', 'Auto rechtzetten op de dichtstbijzijnde weg'],
-      ['Y', 'Wisselen tussen man en vrouw. Meer kleding kies je bij Instellingen'],
-      ['L', 'Volgende sfeer (avondzon, neon-nacht, winter, mist)'],
-      ['V', 'Wisselen tussen van buiten en uit eigen ogen'],
-      ['1 2 3', 'Beeldstijl: op straat, bovenaf of miniatuur. Tab gaat naar de volgende'],
-      ['Z X', 'Bovenaf en miniatuur: het beeld draaien. Met het muiswiel zoom je'],
-      ['I', 'Keuzes bij het spel: andere lijn, auto, baan of vliegtuig'],
-      ['M', 'Kaart (met meer op één scherm: B)'],
-      ['U', 'Samen spelen: kamers, vrienden uitnodigen en je naam'],
-      ['H', 'Claxon, sirene (politieauto), fietsbel of trambel. Te voet: iemand groeten'],
-      ['Q', 'Volgende radiozender in de auto'],
-      ['C', 'Geincode invoeren'],
-      ['T', 'Twee uur later'],
-      ['R', 'Ander weer'],
-      ['J', 'Volgend seizoen'],
-      ['P', 'Fotodrone: vrij vliegen, C is omlaag'],
-      ['O', 'Schermbeeld zonder tekst'],
-      ['F2', 'Logboek: niveau, prestaties en wat je vandaag kunt doen'],
-      ['F3', 'Prestatie-info (FPS, GPU, tegelworkers) tonen/verbergen'],
-      ['F4', 'Live Voertuig-Tuner (AWD/RWD/FWD, drift, grip, vering)'],
-      ['Esc', 'Menu en pauze'],
-      [
-        'Controller',
-        'Xbox / PlayStation: Sticks bewegen/kijken, RT/LT gas/rem, A handrem, B/L3 nitro, Y instappen, X camera, RB claxon, LB radio, D-Pad missie/look/lak/herstel',
-      ],
+      ['W A S D', tekst('doen.toets.lopen')],
+      ['Muis', tekst('doen.toets.muis')],
+      ['Alt', tekst('doen.toets.alt')],
+      ['F11', tekst('doen.toets.f11')],
+      ['Shift', tekst('doen.toets.shift')],
+      ['Spatie', tekst('doen.toets.spatie')],
+      ['E', tekst('doen.toets.e')],
+      ['G', tekst('doen.toets.g')],
+      ['N', tekst('doen.toets.n')],
+      ['B', tekst('doen.toets.b')],
+      ['K', tekst('doen.toets.k')],
+      ['Y', tekst('doen.toets.y')],
+      ['L', tekst('doen.toets.l')],
+      ['V', tekst('doen.toets.v')],
+      ['1 2 3', tekst('doen.toets.beeld')],
+      ['Z X', tekst('doen.toets.draai')],
+      ['I', tekst('doen.toets.i')],
+      ['M', tekst('doen.toets.m')],
+      ['U', tekst('doen.toets.u')],
+      ['H', tekst('doen.toets.h')],
+      ['Q', tekst('doen.toets.q')],
+      ['C', tekst('doen.geincode')],
+      ['T', tekst('doen.toets.t')],
+      ['R', tekst('doen.toets.r')],
+      ['J', tekst('doen.toets.j')],
+      ['P', tekst('doen.toets.p')],
+      ['O', tekst('doen.toets.o')],
+      ['F2', tekst('doen.toets.f2')],
+      ['F3', tekst('doen.toets.f3')],
+      ['F4', tekst('doen.toets.f4')],
+      ['Esc', tekst('doen.toets.esc')],
     ].flatMap(([k, d]) => [
       el(
         'dt',

@@ -313,7 +313,7 @@ for (const naam of opt('profiel', 'chromebook,software,telefoon').split(',')) {
     c = await start(p);
     const t0 = Date.now();
     await c.stuur('Page.navigate', {
-      url: `http://localhost:${srvPoort}/?offline&sz=zomer&stad=${opt('stad', 'nieuwegein')}${opt('q') ? '&q=' + opt('q') : ''}${gl ? '&gl' : ''}${opt('vraag', '')}`,
+      url: `http://localhost:${srvPoort}/?offline&taal=nl&sz=zomer&stad=${opt('stad', 'nieuwegein')}${opt('q') ? '&q=' + opt('q') : ''}${gl ? '&gl' : ''}${opt('vraag', '')}`,
     });
     for (;;) {
       await slaap(250);

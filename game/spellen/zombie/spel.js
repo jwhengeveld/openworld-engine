@@ -21,24 +21,39 @@ import {
 import { LAAG, dicht } from '../deel.js';
 import { WEAPONS } from '../actie/wapens.js';
 import { WIE, beginBij } from '../start/start.js';
+import { rang } from '../../engine/kern/taal/taal.js';
+import { t } from './taal/index.js';
 
 export default {
-  reizen: 'Tussen de zombies ga je er zelf heen.', // op de kaart niet meteen ergens heen
+  get reizen() {
+    return t('spel.tussenDeZombies');
+  }, // op de kaart niet meteen ergens heen
   tekening: 'M15 4a8 8 0 1 0 5 12A7 7 0 0 1 15 4z',
   id: 'zombie',
   hp: true,
   merk: '18+',
   css: true,
-  naam: 'Zombies',
-  desc: 'Overleef golf na golf in een donkere, verlaten stad. Alleen voor volwassenen.',
+  get naam() {
+    return t('golf.zombies');
+  },
+  get desc() {
+    return t('spel.overleefGolfNa');
+  },
   bouw: buildZombies,
   vasteSfeer: true /* het is hier altijd nacht */,
   instellingen: [
-    { sleutel: 'wapen', naam: 'Waarmee begin je?', std: 1, opties: () => WEAPONS.map((q, i) => ({ w: i, t: q.naam })) },
+    {
+      sleutel: 'wapen',
+      get naam() {
+        return t('spel.waarmeeBeginJe');
+      },
+      std: 1,
+      opties: () => WEAPONS.map((q, i) => ({ w: i, t: q.naam })),
+    },
     beginBij('voet'),
     WIE,
   ],
-  record: () => (zombieState.bestWave ? `Beste golf: ${zombieState.bestWave}` : ''),
+  record: () => (zombieState.bestWave ? t('spel.besteGolf', { n: zombieState.bestWave }) : ''),
   start(w = {}) {
     if (pl.mode === 'tram' || pl.mode === 'plane') leave(true);
     zetLive(false);
@@ -59,42 +74,49 @@ export default {
       B = z.baas;
     return {
       groot: z.wave,
-      eenheid: 'e golf',
+      eenheid: t('spel.hoeveelste', { e: rang(z.wave) }),
       t: z.gameOver
-        ? 'Je bent gegrepen'
+        ? t('spel.jeBentGegrepen')
         : z.pauze > 0
-          ? `Volgende golf over ${Math.ceil(z.pauze)} s`
-          : `Nog ${z.remaining} zombies`,
-      s: z.pauze > 0 && !z.gameOver && kistWaar() ? `Voorraadkist ${kistWaar()}` : undefined,
-      balk: B && !B.dead && !z.gameOver ? { naam: 'De grote', p: B.hp / B.maxHp, kl: '#ffb020' } : undefined,
+          ? t('spel.volgendeGolfOver', { s: Math.ceil(z.pauze) })
+          : t('spel.nogZombies', { n: z.remaining }),
+      s: z.pauze > 0 && !z.gameOver && kistWaar() ? t('spel.voorraadkist', { waar: kistWaar() }) : undefined,
+      balk: B && !B.dead && !z.gameOver ? { naam: t('spel.deGrote'), p: B.hp / B.maxHp, kl: '#ffb020' } : undefined,
       rij: [
-        ['Verslagen', z.kills],
-        ['Hoofdschoten', z.koppen],
-        ['Beste golf', z.bestWave],
-        ...(z.reeks >= 4 ? [['Reeks', `geld × ${Math.min(4, 1 + ((z.reeks / 4) | 0))}`]] : []),
+        [t('spel.verslagen'), z.kills],
+        [t('spel.hoofdschoten'), z.koppen],
+        [t('spel.besteGolf2'), z.bestWave],
+        ...(z.reeks >= 4 ? [[t('spel.reeks'), t('spel.geld', { n: Math.min(4, 1 + ((z.reeks / 4) | 0)) })]] : []),
       ],
-      toets: z.gameOver ? ['R', 'Opnieuw proberen'] : null,
+      toets: z.gameOver ? ['R', t('spel.opnieuwProberen')] : null,
     };
   },
   neer: gegrepen,
   keuzes: () => {
     const z = zombieState,
       o = [];
-    if (z.gameOver) o.push({ t: 'Opnieuw proberen', f: () => G.switchMode('zombie') });
+    if (z.gameOver) o.push({ t: t('spel.opnieuwProberen'), f: () => G.switchMode('zombie') });
     else {
-      if (z.wagen) o.push({ t: 'Pantserwagen laten komen', f: () => spawnZombieCar() });
+      if (z.wagen) o.push({ t: t('spel.pantserwagenLatenKomen'), f: () => spawnZombieCar() });
       if (z.pauze > 0)
         o.push({
-          t: 'Volgende golf nu',
+          t: t('spel.volgendeGolfNu'),
           f: () => {
             z.pauze = 0.01;
           },
         });
-      if (!o.length) o.push({ t: 'Pantserwagen komt weer na deze golf', f() {} });
+      if (!o.length) o.push({ t: t('spel.pantserwagenKomtWeer'), f() {} });
     }
     return [
-      ...(z.keus ? [{ kop: 'Kies een voordeel', opties: z.keus.map((k, i) => ({ t: k[0], f: () => kies(i) })) }] : []),
-      { kop: 'Hulp', opties: o },
+      ...(z.keus
+        ? [
+            {
+              kop: t('spel.kiesEenVoordeel'),
+              opties: z.keus.map((k, i) => ({ t: t('voordeel.' + k[0]), f: () => kies(i) })),
+            },
+          ]
+        : []),
+      { kop: t('spel.hulp'), opties: o },
     ];
   },
   muziek() {

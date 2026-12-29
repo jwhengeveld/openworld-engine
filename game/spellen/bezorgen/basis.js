@@ -11,6 +11,8 @@ import { sfx } from '../../engine/geluid/audio.js';
 import { toonUitslag } from '../uitslag.js';
 import { klok } from '../deel.js';
 import { DIENSTNAAM } from './teksten.js';
+import { geld } from '../../engine/kern/taal/taal.js';
+import { t } from './taal/index.js';
 
 /** fase: 'uit', 'laden', 'plan' (volgorde kiezen), 'rit', 'klaar'; beurt telt op zodat een afgebroken lading niets meer doet */
 export const B = {
@@ -179,20 +181,31 @@ export async function reken(o) {
         detail: { soort: 'bezorg_' + d, id: d, punten: 20 + o.sterren * 20, stad: STAD.id },
       })
     );
-  const rijen = [['Sterren', sterren(o.sterren)], ...o.rijen, ['Verdiend', `€ ${euro}`], ['Tijd', klok(B.t)]];
-  if (oud) rijen.push(['Beste tijd', klok(record ? B.t : oud.t)]);
+  const rijen = [
+    [t('uitslag.sterren'), sterren(o.sterren)],
+    ...o.rijen,
+    [t('uitslag.verdiend'), geld(euro)],
+    [t('uitslag.tijd'), klok(B.t)],
+  ];
+  if (oud) rijen.push([t('uitslag.besteTijd'), klok(record ? B.t : oud.t)]);
   toonUitslag({
-    kop: o.sterren === 3 ? 'Vakwerk' : o.sterren ? 'Ronde klaar' : 'Niet gehaald',
-    baan: `Bezorgen: ${DIENSTNAAM[d].toLowerCase()}`,
+    kop: o.sterren === 3 ? t('uitslag.vakwerk') : o.sterren ? t('uitslag.rondeKlaar') : t('uitslag.nietGehaald'),
+    baan: t('uitslag.bezorgen', { dienst: DIENSTNAAM[d].toLowerCase() }),
     meta: { gewonnen: o.sterren > 0 },
-    rijen: rijen.map(([naam, tijd]) => ({ naam, tijd, ik: naam === 'Sterren' })),
-    tekst: [o.tekst, vrij && `Vrijgespeeld: ${vrij.toLowerCase()}.`, record && oud && 'Sneller dan ooit.']
+    rijen: rijen.map(([naam, tijd], i) => ({ naam, tijd, ik: !i })),
+    tekst: [
+      o.tekst,
+      vrij && t('uitslag.vrijgespeeld', { dienst: vrij.toLowerCase() }),
+      record && oud && t('uitslag.snellerDanOoit'),
+    ]
       .filter(Boolean)
       .join(' '),
     knoppen: [
-      vrij ? [`Naar de ${vrij.toLowerCase()}`, () => o.opnieuw(nieuw)] : ['Nog een keer', () => o.opnieuw(d)],
-      ['Andere dienst', () => G.kiesSpel('bezorgen')],
-      ['Rondlopen', () => G.switchMode('vrij')],
+      vrij
+        ? [t('uitslag.naarDe', { dienst: vrij.toLowerCase() }), () => o.opnieuw(nieuw)]
+        : [t('uitslag.nogEenKeer'), () => o.opnieuw(d)],
+      [t('uitslag.andereDienst'), () => G.kiesSpel('bezorgen')],
+      [t('uitslag.rondlopen'), () => G.switchMode('vrij')],
     ],
   });
 }

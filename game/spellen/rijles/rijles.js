@@ -1,5 +1,6 @@
 // De rijles zelf: de route volgen, opletten op de regels, de instructeur laten praten en aan het eind de uitslag.
 // Fouten zijn nooit het einde: een opmerking en punten eraf. Alleen bij het examen is een gevaarlijke fout een onvoldoende.
+import { knopOf } from '../../engine/kern/invoer/acties.js';
 import { G, clamp, angDiff, cls } from '../../engine/kern/core.js';
 import { ZIJ, sleutel } from '../../engine/kern/stad.js';
 import { haak } from '../../engine/kern/haken.js';
@@ -30,6 +31,8 @@ import {
   wisAlles,
 } from './beeld.js';
 import { maakBalk, zetBalk, wisBalk, toonRijbewijs, sluitMenu, menuOpen, wisScherm } from './scherm.js';
+import { datum } from '../../engine/kern/taal/taal.js';
+import { t as taalT } from './taal/index.js';
 
 export const rijState = { aan: false, fase: 'uit' };
 const S = rijState;
@@ -83,7 +86,7 @@ let gemeld = false;
 haak('stap', () => {
   if (!gemeld && !S.aan && G.gameMode === 'vrij' && pl.mode === 'car') {
     gemeld = true;
-    if (rijbewijs()) ui.toast('Rijbewijs op zak. Instappen mag u nu helemaal zelf', 'rijbewijs');
+    if (rijbewijs()) ui.toast(taalT('rit.rijbewijsOpZak'), 'rijbewijs');
   }
 });
 
@@ -154,8 +157,8 @@ export function lessenKeuze() {
     sub:
       l.id === 'examen'
         ? pas
-          ? `Geslaagd met ${pas.punten} punten`
-          : 'Alles door elkaar, met parkeren'
+          ? taalT('rit.geslaagdMetPunten', { punten: pas.punten })
+          : taalT('rit.allesDoorElkaar')
         : st[l.id]
           ? '\u2605'.repeat(st[l.id]) + '\u2606'.repeat(3 - st[l.id])
           : l.kort,
@@ -165,15 +168,17 @@ export function lessenKeuze() {
   const st = sterren();
   return lessenKeuze().find(q => q.w !== 'examen' && !st[q.w])?.w || 'examen';
 };
+/** de datum op het rijbewijs in de taal van de speler; een oud rijbewijs heeft alleen de Nederlandse tekst */
+const pasDatum = p => (p.dag ? datum(new Date(p.dag), { day: 'numeric', month: 'long', year: 'numeric' }) : p.datum);
 export const pasRegel = () => {
   const p = rijbewijs();
-  return p ? `Rijbewijs behaald op ${p.datum}` : 'Nog geen rijbewijs';
+  return p ? taalT('rit.behaaldOp', { datum: pasDatum(p) }) : taalT('rit.nogGeen');
 };
 /** het rijbewijs laten zien, ook buiten de rijles (logboek) */
 export function bekijkRijbewijs(terug) {
   const p = rijbewijs();
   if (p)
-    toonRijbewijs(p, () => {
+    toonRijbewijs({ ...p, datum: pasDatum(p) }, () => {
       sluitMenu();
       terug?.();
     });
@@ -195,7 +200,7 @@ export async function startLes(id, her) {
   const R = her ? herRoute(her.route, les.m) : zoekRoute(les.m, les.wens);
   if (her && !(R && her.s < R.lengte)) return false;
   if (!R) {
-    ui.toast('Hier vind ik geen geschikte weg voor deze les');
+    ui.toast(taalT('rit.hierVindIk'));
     return kies();
   }
   if (pl.mode !== 'walk') leave(true);
@@ -273,7 +278,7 @@ function haalTerug(o) {
     fouten,
     erg: fouten.filter(k => FOUT[k].erg).length,
     goed: Object.fromEntries(Object.keys(KOPPEN).flatMap(k => (o.goed?.[k] > 0 ? [[k, heel(o.goed[k], 999)]] : []))),
-    zeg: 'Waar waren we gebleven? Hier. Rijd maar weer rustig weg.',
+    zeg: taalT('rit.waarWarenWe'),
     zegT: 7,
   });
   const af = S.s + 2.5;
@@ -383,7 +388,7 @@ function terug() {
   c.y = pl.y;
   cars.move(c);
   S.v0 = S.a = 0;
-  zeg('Zo, weer op de route. Dat telt niet mee.', 2);
+  zeg(taalT('rit.zoWeerOp'), 2);
 }
 
 // ---- elk beeld
@@ -414,7 +419,7 @@ export function stapRijles(dt) {
   if (w.d < 14) S.s = w.s;
   // van de route af: eerst zeggen, dan terugzetten
   if (lang('afT', w.d > 17, dt, 0.5)) {
-    zeg('Dit is niet de route. Keer om, of druk op K.', 2, 2);
+    zeg(taalT('rit.ditIsNiet', { toets: knopOf('K') }), 2, 2);
     if (w.d > 45 || S.afT > 9) {
       S.afT = 0;
       terug();
@@ -434,7 +439,7 @@ export function stapRijles(dt) {
   zetPijlen(R, S.s, pijlenAan && w.d < 17, op);
   if (S.zegT <= -S.praatT) {
     S.praatT = 30 + Math.random() * 30;
-    zeg(PRAAT[(Math.random() * PRAAT.length) | 0], 0, 4);
+    zeg(PRAAT()[(Math.random() * PRAAT().length) | 0], 0, 4);
   }
   // einde van de les
   if (
@@ -443,7 +448,7 @@ export function stapRijles(dt) {
     (S.s > R.lengte - 8 || (S.les.id === 'start' && S.strepen.length && S.strepen.every(q => q.af)))
   ) {
     S.klaar = 1;
-    zeg('Dat was hem. Zet hem maar stil.', 3);
+    zeg(taalT('rit.datWasHem'), 3);
   }
   if (S.klaar && (S.klaar += dt) > 2 && (v < 1 || S.klaar > 9)) einde();
   zetBalk({
@@ -457,24 +462,25 @@ export function stapRijles(dt) {
 }
 const meters = d => (d > 100 ? Math.round(d / 50) * 50 : Math.max(10, Math.round(d / 10) * 10));
 function richting() {
-  if (S.vak && S.s > S.vak.s - 60)
-    return S.vak.tussen ? 'Parkeer tussen de twee auto\u2019s, in het gele vak' : 'Parkeer in het gele vak';
+  if (S.vak && S.s > S.vak.s - 60) return S.vak.tussen ? taalT('rit.parkeerTussenDe') : taalT('rit.parkeerInHet');
   if (S.strepen.length) {
     const q = S.strepen.find(q => !q.af);
-    return q ? `Stop bij de streep, nog ${meters(q.s - S.s)} m` : 'Laatste streep gehad';
+    return q ? taalT('rit.stopBijDe', { m: meters(q.s - S.s) }) : taalT('rit.laatsteStreepGehad');
   }
   const k = S.R.kruis.find(k => k.bocht && k.s > S.s - 3);
   if (k && k.s - S.s < 220)
-    return `${k.s - S.s < 25 ? 'Hier' : `Over ${meters(k.s - S.s)} m`} ${k.bocht > 0 ? 'rechtsaf' : 'linksaf'}`;
-  return 'Rechtdoor, volg de blauwe pijlen';
+    return k.s - S.s < 25
+      ? taalT(k.bocht > 0 ? 'rit.hierRechts' : 'rit.hierLinks')
+      : taalT(k.bocht > 0 ? 'rit.overRechts' : 'rit.overLinks', { m: meters(k.s - S.s) });
+  return taalT('rit.rechtdoorVolgDe');
 }
 
 function regelSnelheid(dt, kmu, w) {
   const max = S.p.max;
   if (max < S.lim) {
     S.gratie = 4;
-    if (S.les.id !== 'examen') zeg(`Hier mag je ${max}.`, 1);
-  } else if (max > S.lim && S.les.id === 'snel') zeg(`Nu mag je ${max}.`, 1);
+    if (S.les.id !== 'examen') zeg(taalT('rit.hierMagJe', { max }), 1);
+  } else if (max > S.lim && S.les.id === 'snel') zeg(taalT('rit.nuMagJe', { max }), 1);
   S.lim = max;
   S.gratie -= dt;
   if (S.gratie > 0 || w.d > 17) return;
@@ -554,7 +560,13 @@ function regelBochten(dt, voor) {
     const d = k.s - S.s;
     if (!k.gezegd && d < 75 && d > 25) {
       k.gezegd = 1;
-      zeg(`${ex ? 'U gaat straks' : 'Straks'} ${k.bocht > 0 ? 'rechtsaf' : 'linksaf'}.`, 1, 4);
+      zeg(
+        ex
+          ? taalT(k.bocht > 0 ? 'rit.examenRechts' : 'rit.examenLinks')
+          : taalT(k.bocht > 0 ? 'rit.straksRechts' : 'rit.straksLinks'),
+        1,
+        4
+      );
     }
     const wil = k.bocht > 0 ? 2 : 1;
     if (!k.gekeken && voor > k.s - 9 && voor < k.s + 6) {
@@ -572,7 +584,7 @@ function regelBochten(dt, voor) {
     R.kruis.some(k => k.bocht && k.s - S.s > -20 && k.s - S.s < 90) || (S.vak && Math.abs(S.vak.s - S.s) < 50);
   if (lang('vergetenT', S.knip && !nodig, dt, 11)) {
     S.vergetenT = 0;
-    zeg('Uw knipperlicht staat nog aan. Gezellig, maar niet nodig.', 1);
+    zeg(taalT('rit.uwKnipperlichtStaat'), 1);
   }
 }
 /** komt er iemand aan die voor mag? */
@@ -614,10 +626,10 @@ function regelVoorrang(v, voor, fx, fz) {
       k.gezegd = 1;
       zeg(
         k.soort === 'stop'
-          ? 'Stopbord. Helemaal stilstaan.'
+          ? taalT('rit.stopbordHelemaalStilstaan')
           : k.soort === 'verleen'
-            ? 'Haaientanden: de anderen gaan voor.'
-            : 'Gelijk kruispunt. Van rechts gaat voor.',
+            ? taalT('rit.haaientandenDeAnderen')
+            : taalT('rit.gelijkKruispuntVan'),
         1
       );
     }
@@ -716,7 +728,7 @@ function regelLichten(dt, v, voor, fx, fz) {
           c.t = 0;
         }
       }
-      if (!ex) zeg('Verkeerslicht. Kijk vast welke kleur hij heeft.', 1);
+      if (!ex) zeg(taalT('rit.verkeerslichtKijkVast'), 1);
     }
     if (ph === 0 && v < 0.5 && d < 14) l.stond = 1;
     if (d <= -1) {
@@ -739,7 +751,7 @@ function regelZebra(dt, v, voor) {
         continue;
       }
       z.m = zetOversteker(z, op(S.R, z.s));
-      if (!ex) zeg('Zebrapad, en daar staat iemand.', 1);
+      if (!ex) zeg(taalT('rit.zebrapadEnDaar'), 1);
     }
     const m = z.m;
     if (!m.gaat && d < 26 && d > 0.5 && v < 2.2 && (m.t = (m.t || 0) + dt) > 0.5) {
@@ -767,7 +779,7 @@ function regelStrepen(dt, v, voor) {
   } else if (d < -2.5) {
     q.af = 1;
     fout('streep', 2);
-  } else if (v < 0.25 && d >= 3 && d < 15 && S.zegP < 2) zeg('Nog een stukje naar voren.', 1, 1.5);
+  } else if (v < 0.25 && d >= 3 && d < 15 && S.zegP < 2) zeg(taalT('rit.nogEenStukje'), 1, 1.5);
 }
 function regelVak(dt, v, fx, fz) {
   const k = S.vak;
@@ -793,12 +805,7 @@ function regelVak(dt, v, fx, fz) {
         });
       }
     zetVak(k);
-    zeg(
-      S.les.id === 'examen'
-        ? 'Parkeert u hem maar, rechts in het gele vak.'
-        : 'Daar is het vak. Knipperlicht aan, rustig erin.',
-      2
-    );
+    zeg(S.les.id === 'examen' ? taalT('rit.parkeertUHem') : taalT('rit.daarIsHet'), 2);
   }
   const dx = pl.x - k.x,
     dz = pl.z - k.z,
@@ -821,17 +828,17 @@ function regelVak(dt, v, fx, fz) {
     S.scheefT = 0;
     zeg(
       a >= 0.24
-        ? 'Bijna. Hij staat nog wat scheef.'
+        ? taalT('rit.bijnaHijStaat')
         : w >= 0.9
-          ? 'Iets dichter naar de kant.'
+          ? taalT('rit.ietsDichterNaar')
           : u < 0
-            ? 'Nog een stukje naar voren.'
-            : 'Een stukje terug: rem loslaten en opnieuw indrukken.',
+            ? taalT('rit.nogEenStukje')
+            : taalT('rit.eenStukjeTerug'),
       2,
       3
     );
   }
-  if (S.s > k.s + 14) zeg('Het vak ligt nu achter ons. Rijd achteruit, of druk op K.', 2, 2);
+  if (S.s > k.s + 14) zeg(taalT('rit.hetVakLigt', { toets: knopOf('K') }), 2, 2);
 }
 
 // ---- de uitslag
@@ -847,45 +854,47 @@ function einde() {
   for (const k of S.fouten) per[FOUT[k].kop] = (per[FOUT[k].kop] || 0) + 1;
   const rijen = Object.entries(KOPPEN)
     .filter(([k]) => per[k] || S.goed[k])
-    .map(([k, t]) => ({ naam: t, tijd: per[k] ? `${per[k]} ${per[k] === 1 ? 'fout' : 'fouten'}` : 'goed' }));
+    .map(([k, t]) => ({ naam: t, tijd: per[k] ? taalT('rit.fouten', { n: per[k] }) : taalT('rit.goed') }));
   const oefen = [...new Set([...S.fouten].sort((a, b) => FOUT[b].min - FOUT[a].min).map(k => FOUT[k].tip))].slice(0, 3),
     netjes = Object.keys(S.goed)
       .filter(k => !per[k])
       .map(k => KOPPEN[k].toLowerCase());
   const tekst = [
-    netjes.length ? `Goed ging: ${netjes.join(', ')}.` : '',
-    oefen.length
-      ? `Om te oefenen: ${oefen.join(' ')}`
-      : 'Geen enkele fout. Ik heb niets te zeggen, en dat gebeurt zelden.',
+    netjes.length ? taalT('rit.goedGing', { wat: netjes.join(', ') }) : '',
+    oefen.length ? taalT('rit.omTeOefenen', { wat: oefen.join(' ') }) : taalT('rit.geenEnkeleFout'),
   ]
     .filter(Boolean)
     .join(' ');
   const volgende = LESSEN.filter(l => !l.lichten || lights.cl.length),
     na = volgende[volgende.findIndex(l => l.id === les.id) + 1],
     knoppen = [];
-  let kop, onder;
+  let kop, onder, meta;
   if (ex) {
     const geslaagd = !S.erg && S.punten >= 70;
-    kop = geslaagd ? 'Geslaagd' : 'Nog niet geslaagd';
-    onder = `${S.punten} van 100 punten${S.erg ? `, ${S.erg} gevaarlijke ${S.erg === 1 ? 'fout' : 'fouten'}` : ''}`;
+    meta = { examen: 1, geslaagd, punten: S.punten };
+    kop = geslaagd ? taalT('rit.geslaagd') : taalT('rit.nietGeslaagd');
+    onder = [taalT('rit.van100', { punten: S.punten }), S.erg ? taalT('rit.gevaarlijk', { n: S.erg }) : '']
+      .filter(Boolean)
+      .join(', ');
     if (geslaagd) {
       const oud = rijbewijs(),
         pas = {
           stad: stadNaam(),
+          dag: new Date().toISOString(),
           datum: new Date().toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }),
           punten: Math.max(S.punten, oud?.punten || 0),
         };
       bewaar('rijbewijs', pas);
       if (!oud) addMoney(250);
       knoppen.push([
-        'Rijbewijs bekijken',
+        taalT('rit.rijbewijsBekijken'),
         () => {
           input.enabled = false;
-          toonRijbewijs(pas, kies);
+          toonRijbewijs({ ...pas, datum: pasDatum(pas) }, kies);
         },
       ]);
       sfx.win?.();
-    } else knoppen.push(['Opnieuw examen doen', () => startLes('examen')]);
+    } else knoppen.push([taalT('rit.opnieuwExamenDoen'), () => startLes('examen')]);
   } else {
     const n = S.fouten.length,
       ster = !n ? 3 : n <= 2 ? 2 : 1,
@@ -893,49 +902,58 @@ function einde() {
     if (!st[les.id]) addMoney(25);
     st[les.id] = Math.max(ster, st[les.id] || 0);
     bewaar('rijles', st);
-    kop = ['', 'Les gehad', 'Goed gedaan', 'Foutloos'][ster];
+    meta = { les: les.id, ster };
+    kop = ['', taalT('rit.lesGehad'), taalT('rit.goedGedaan'), taalT('rit.foutloos')][ster];
     onder = `${les.titel}: ${'\u2605'.repeat(ster)}${'\u2606'.repeat(3 - ster)}`;
     sfx.win?.();
-    if (na) knoppen.push([na.id === 'examen' ? 'Naar het examen' : `Volgende les: ${na.titel}`, () => startLes(na.id)]);
-    knoppen.push(['Nog een keer', () => startLes(les.id)]);
+    if (na)
+      knoppen.push([
+        na.id === 'examen' ? taalT('rit.naarHetExamen') : taalT('rit.volgendeLes', { titel: na.titel }),
+        () => startLes(na.id),
+      ]);
+    knoppen.push([taalT('rit.nogEenKeer'), () => startLes(les.id)]);
   }
-  knoppen.push(['Alle lessen', kies]);
-  toonUitslag({ kop, baan: onder, rijen, tekst, knoppen });
+  knoppen.push([taalT('rit.alleLessen'), kies]);
+  toonUitslag({ kop, baan: onder, rijen, tekst, knoppen, meta });
 }
 
 export function standRijles() {
   if (!S.aan) return null;
   if (S.fase !== 'rit')
-    return { t: 'Rijles', s: S.fase === 'laden' ? 'De route wordt uitgezet' : 'Kies een les', toets: ['I', 'Lessen'] };
+    return {
+      t: taalT('rit.rijles'),
+      s: S.fase === 'laden' ? taalT('rit.deRouteWordt') : taalT('rit.kiesEenLes'),
+      toets: ['I', taalT('rit.lessen')],
+    };
   const ex = S.les.id === 'examen',
     f = S.fouten.length;
   return {
     groot: ex ? S.punten : f,
-    eenheid: ex ? 'punten' : f === 1 ? 'fout' : 'fouten',
+    eenheid: ex ? taalT('rit.eenheidPunten') : taalT('rit.eenheidFouten', { n: f }),
     t: S.les.titel,
     s: net.names[S.p.e.n] || '',
-    balk: { naam: 'Route', p: clamp(S.s / S.R.lengte, 0, 1), kl: '#2b7de0' },
-    ...(rijbewijs() ? { rij: [['Rijbewijs', 'op zak']] } : {}),
+    balk: { naam: taalT('rit.route'), p: clamp(S.s / S.R.lengte, 0, 1), kl: '#2b7de0' },
+    ...(rijbewijs() ? { rij: [[taalT('rit.rijbewijs'), taalT('rit.opZak')]] } : {}),
   };
 }
 export function keuzesRijles() {
   const pas = rijbewijs();
   return [
     {
-      kop: 'Rijles',
+      kop: taalT('rit.rijles'),
       opties: [
-        { t: 'Alle lessen', f: kies },
-        ...(S.les ? [{ t: 'Deze les opnieuw', f: () => startLes(S.les.id) }] : []),
-        { t: 'Terug op de route', f: terug },
+        { t: taalT('rit.alleLessen'), f: kies },
+        ...(S.les ? [{ t: taalT('rit.dezeLesOpnieuw'), f: () => startLes(S.les.id) }] : []),
+        { t: taalT('rit.terugOpDe'), f: terug },
         ...(pas
           ? [
               {
-                t: 'Rijbewijs bekijken',
+                t: taalT('rit.rijbewijsBekijken'),
                 f: () => {
                   wisBalk();
                   S.fase = 'kies';
                   input.enabled = false;
-                  toonRijbewijs(pas, kies);
+                  toonRijbewijs({ ...pas, datum: pasDatum(pas) }, kies);
                 },
               },
             ]
@@ -943,10 +961,10 @@ export function keuzesRijles() {
       ],
     },
     {
-      kop: 'Pijlen op de weg',
+      kop: taalT('rit.pijlenOpDe'),
       opties: [
         {
-          t: 'Aan',
+          t: taalT('rit.aan'),
           aan: pijlenAan,
           blijf: 1,
           f: () => {
@@ -954,7 +972,7 @@ export function keuzesRijles() {
           },
         },
         {
-          t: 'Uit',
+          t: taalT('rit.uit'),
           aan: !pijlenAan,
           blijf: 1,
           f: () => {

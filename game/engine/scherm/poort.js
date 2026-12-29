@@ -3,6 +3,7 @@
 // De geboortedatum wordt alleen hier uitgerekend en nergens bewaard; de poort blijft open tot het spel opnieuw laadt.
 import { input } from '../kern/input.js';
 import { sleutel } from '../kern/stad.js';
+import { t as tekst } from '../taal/index.js';
 
 const SLOT = 'opencity-poort',
   OUD = sleutel('poort') /* het slot hoort bij de speler: van stad wisselen omzeilt het niet */,
@@ -87,7 +88,7 @@ function bouw() {
     e.preventDefault();
     if (tot() > Date.now()) return blokkeer();
     const l = leeftijd(+$('poort-d').value, +$('poort-m').value, +$('poort-j').value);
-    if (l === null) return meld('Deze datum klopt niet. Vul dag, maand en jaar in, bijvoorbeeld 7 3 1985.');
+    if (l === null) return meld(tekst('poort.datum'));
     if (l < JAAR) {
       opSlot();
       return blokkeer();
@@ -99,7 +100,7 @@ function bouw() {
         return blokkeer();
       }
       nieuweSom();
-      meld('Dat is niet goed. Hier is een nieuwe som.');
+      meld(tekst('poort.som'));
       $('poort-uit').focus();
       return;
     }
@@ -113,7 +114,7 @@ function bouw() {
 function blokkeer() {
   const min = Math.max(1, Math.ceil((tot() - Date.now()) / 60e3));
   $('poort-vak').disabled = true;
-  meld(`Dit kan nu niet open. Probeer het over ${min} ${min === 1 ? 'minuut' : 'minuten'} opnieuw.`);
+  meld(tekst('poort.later', { n: min }));
 }
 /** toont de poort en roept f aan als die open mag. Met { kop, tekst } is het één losse vraag aan een volwassene: het kinderslot blijft dan dicht */
 export function vraagPoort(f, vraag = null) {

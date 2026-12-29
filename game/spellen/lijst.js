@@ -20,6 +20,7 @@ import vleugelpak from './vleugelpak/spel.js';
 import rijles from './rijles/spel.js';
 import bezorgen from './bezorgen/spel.js';
 import voorbeeld from './voorbeeld/spel.js';
+import { t } from './taal/index.js';
 
 /** het voorbeeldspel voor wie zelf een spel maakt: alleen in de kale proefstad, of met ?voorbeeld in het adres */
 const VOORBEELD = STAD_ID === 'kaal' || new URLSearchParams(location.search).has('voorbeeld');
@@ -58,9 +59,9 @@ function basisModi() {
 export const pakketSpel = (pakket, id) => `${pakket}/${id}`;
 /** een spel uit een pakket erbij; geeft de reden als het niet kan. Aanroepen voor speel(), dan bouwt het gewoon mee */
 export function voegSpelToe(s) {
-  if (!s || typeof s !== 'object' || typeof s.start !== 'function') return 'het spel heeft geen start()';
-  if (!/^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/.test(s.id || '')) return 'het spel heeft geen geldige id';
-  if (SPEL[s.id]) return `er is al een spel "${s.id}"`;
+  if (!s || typeof s !== 'object' || typeof s.start !== 'function') return t('pakket.geenStart');
+  if (!/^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/.test(s.id || '')) return t('pakket.geenId');
+  if (SPEL[s.id]) return t('pakket.dubbel', { id: s.id });
   SPELLEN.push(s);
   SPEL[s.id] = s;
   if (!s.geheim) ALLE.push(s);

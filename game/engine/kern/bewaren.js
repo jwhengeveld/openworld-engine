@@ -1,6 +1,7 @@
 // Schrijven in de opslag van de browser zonder dat het spel eronder lijdt: vol of geweigerd geeft één melding, geen fout.
 import { G } from './staat.js';
 import { ui } from './melding.js';
+import { t as tekst } from '../taal/index.js';
 
 let gemeld = false;
 /** bewaart tekst t onder naam k; false als het niet lukt (dan speelt het spel gewoon door en hoort de speler het één keer) */
@@ -11,7 +12,7 @@ export function schrijf(k, t) {
   } catch {
     if (!gemeld && G.speelt?.()) {
       gemeld = true;
-      ui.toast('Bewaren lukt hier niet. Je kunt gewoon spelen, maar je voortgang blijft niet staan', 'bewaren');
+      ui.toast(tekst('stand.geenOpslag'), 'bewaren');
     }
     return false;
   }

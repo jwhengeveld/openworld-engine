@@ -2,6 +2,7 @@
 import * as T from 'three';
 import * as S from 'three/tsl';
 import { G, ground, clamp, angDiff } from '../../engine/kern/core.js';
+import { haak } from '../../engine/kern/haken.js';
 import { cars, makeCar, bump } from '../../engine/leven/actors.js';
 import { massa, stoot, draai, deuk } from '../../engine/speler/botsen.js';
 import { TYPES } from '../../engine/bouw/geo.js';
@@ -11,11 +12,16 @@ import { nearest, nearSegs, CARS } from '../../engine/wereld/net.js';
 import { stroomKlaar } from '../../engine/wereld/world.js';
 import { CLS } from '../../engine/kern/core.js';
 import { input, readSplitInput } from '../../engine/kern/input.js';
+import { vanSpeler } from '../../engine/kern/invoer/pad.js';
+import { plekVan } from '../../engine/kern/invoer/padtabel.js';
+import { knopbeeld } from '../../engine/kern/invoer/knopbeeld.js';
 import { sparks, puff } from '../../engine/effect/fx.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { speel } from '../../engine/geluid/klank.js';
 import { toonUitslag, sluitUitslag } from '../uitslag.js';
 import { PLACES } from '../game.js';
+import { KMU } from '../../engine/kern/taal/taal.js';
+import { t as tekst } from './taal/index.js';
 
 const P_META = [
   {
@@ -23,44 +29,52 @@ const P_META = [
     color: '#ef4444',
     col: [0.82, 0.05, 0.05],
     type: 'mustang',
-    keys: [
-      ['Rijden', 'W A S D'],
-      ['Driften', 'Spatie'],
-      ['Turbo', 'F'],
-    ],
+    get keys() {
+      return [
+        [tekst('tik.rijden'), 'W A S D'],
+        [tekst('tik.driften'), tekst('tik.spatie')],
+        [tekst('tik.turbo'), 'F'],
+      ];
+    },
   },
   {
     label: 'P2',
     color: '#3b82f6',
     col: [0.05, 0.28, 0.88],
     type: 'tt',
-    keys: [
-      ['Rijden', '← ↑ ↓ →'],
-      ['Driften', '/'],
-      ['Turbo', 'Enter'],
-    ],
+    get keys() {
+      return [
+        [tekst('tik.rijden'), '← ↑ ↓ →'],
+        [tekst('tik.driften'), '/'],
+        [tekst('tik.turbo'), 'Enter'],
+      ];
+    },
   },
   {
     label: 'P3',
     color: '#22c55e',
     col: [0.06, 0.68, 0.22],
     type: 'merc',
-    keys: [
-      ['Rijden', 'I J K L'],
-      ['Driften', 'N'],
-      ['Turbo', 'U'],
-    ],
+    get keys() {
+      return [
+        [tekst('tik.rijden'), 'I J K L'],
+        [tekst('tik.driften'), 'N'],
+        [tekst('tik.turbo'), 'U'],
+      ];
+    },
   },
   {
     label: 'P4',
     color: '#eab308',
     col: [0.92, 0.72, 0.04],
     type: 'mini21',
-    keys: [
-      ['Rijden', '8 4 5 6'],
-      ['Driften', '0'],
-      ['Turbo', '+'],
-    ],
+    get keys() {
+      return [
+        [tekst('tik.rijden'), '8 4 5 6'],
+        [tekst('tik.driften'), '0'],
+        [tekst('tik.turbo'), '+'],
+      ];
+    },
   },
 ];
 
@@ -265,7 +279,7 @@ export function setSplitPlayers(count = 1, opts = {}) {
     });
   }
 
-  hemBadge = makeBadgeSprite('HEM', '#e0a100');
+  hemBadge = makeBadgeSprite(tekst('tik.hem'), '#e0a100');
   hemBadge.scale.set(1.3, 0.65, 1);
   hemBadge.visible = false;
   scene?.add(hemBadge);
@@ -712,15 +726,20 @@ function einde() {
   const gelijk = orde.length > 1 && orde[1][0] - orde[0][0] < 1,
     n = splitState.count;
   toonUitslag({
-    kop: gelijk ? 'Gelijkspel' : `${P_META[orde[0][1]].label} wint`,
-    baan: `Tikkertje, ${tik.duur / 60} ${tik.duur > 60 ? 'minuten' : 'minuut'}`,
-    tekst: 'Wie het kortst hem was, wint.',
-    rijen: orde.map(([t, i], k) => ({ naam: `Speler ${i + 1}`, kleur: P_META[i].col, tijd: `${klok(t)} hem`, ik: !k })),
+    kop: gelijk ? tekst('tik.gelijkspel') : tekst('tik.wint', { wie: P_META[orde[0][1]].label }),
+    baan: tekst('tik.minuten', { n: tik.duur / 60 }),
+    tekst: tekst('tik.wieHetKortst'),
+    rijen: orde.map(([t, i], k) => ({
+      naam: tekst('tik.speler', { nr: i + 1 }),
+      kleur: P_META[i].col,
+      tijd: tekst('tik.hem2', { tijd: klok(t) }),
+      ik: !k,
+    })),
     knoppen: [
-      ['Nog een ronde', () => setSplitPlayers(n, { ...tik.veld, h: pl.h })],
-      ['Ergens anders', ergensAnders],
-      ['Naar de kartbaan', () => G.naarSpel('kart', { spelers: n })],
-      ['Rondlopen', () => G.switchMode('vrij')],
+      [tekst('tik.nogEenRonde'), () => setSplitPlayers(n, { ...tik.veld, h: pl.h })],
+      [tekst('spel.ergensAnders'), ergensAnders],
+      [tekst('spel.naarDeKartbaan'), () => G.naarSpel('kart', { spelers: n })],
+      [tekst('tik.rondlopen'), () => G.switchMode('vrij')],
     ],
   });
 }
@@ -756,7 +775,7 @@ function tikHud(p) {
     hem = `P${tik.hem + 1}`;
   if (tik.tijd.length !== L.length || tik.uit) return '';
   if (tik.t < 0)
-    return `<div class="sp-meld${ik ? ' hem' : ''}"><b>${Math.ceil(-tik.t)}</b><span>${ik ? 'Jij bent hem' : `${hem} is hem, rijd weg`}</span></div>`;
+    return `<div class="sp-meld${ik ? ' hem' : ''}"><b>${Math.ceil(-tik.t)}</b><span>${ik ? tekst('tik.jijBentHem') : tekst('tik.isHemRijd', { wie: hem })}</span></div>`;
   let o = L[tik.hem];
   if (ik) {
     let bd = 1e9;
@@ -772,11 +791,11 @@ function tikHud(p) {
     rest = tik.duur - tik.t;
   const meld =
     tik.t - tik.meld < 2.2 && tik.getikt
-      ? `<div class="sp-meld${ik ? ' hem' : ''}"><b>${ik ? 'Getikt!' : `${hem} is hem`}</b><span>${ik ? 'Jij bent hem' : 'Rijd weg'}</span></div>`
+      ? `<div class="sp-meld${ik ? ' hem' : ''}"><b>${ik ? tekst('tik.getikt') : tekst('tik.isHem', { wie: hem })}</b><span>${ik ? tekst('tik.jijBentHem') : tekst('tik.rijdWeg')}</span></div>`
       : '';
   const rand = Math.hypot(p.x - tik.veld.x, p.z - tik.veld.z) > VELD - 30,
-    let_ = tik.t - (p.terug ?? -9) < 2.5 ? 'Terug in het veld' : rand ? 'Rand van het speelveld' : '';
-  return `<div class="sp-tik${ik ? ' hem' : ''}"><i style="transform:rotate(${(-a * 57.3).toFixed(0)}deg)"></i><b>${ik ? (tik.vrij ? `Wacht ${Math.ceil(tik.vrij)}` : `Tik P${o.idx + 1}`) : 'Rijd weg'}</b><span style="color:${o.color}">P${o.idx + 1}</span><span>${Math.round(Math.hypot(o.x - p.x, o.z - p.z))} m</span></div><div class="sp-tijd${rest < 10 ? ' laat' : ''}">${klok(Math.ceil(rest))}</div>${meld}${let_ ? `<div class="sp-let">${let_}</div>` : ''}`;
+    let_ = tik.t - (p.terug ?? -9) < 2.5 ? tekst('tik.terugInHet') : rand ? tekst('tik.randVanHet') : '';
+  return `<div class="sp-tik${ik ? ' hem' : ''}"><i style="transform:rotate(${(-a * 57.3).toFixed(0)}deg)"></i><b>${ik ? (tik.vrij ? tekst('tik.wacht', { s: Math.ceil(tik.vrij) }) : tekst('tik.tikWie', { wie: `P${o.idx + 1}` })) : tekst('tik.rijdWeg')}</b><span style="color:${o.color}">P${o.idx + 1}</span><span>${Math.round(Math.hypot(o.x - p.x, o.z - p.z))} m</span></div><div class="sp-tijd${rest < 10 ? ' laat' : ''}">${klok(Math.ceil(rest))}</div>${meld}${let_ ? `<div class="sp-let">${let_}</div>` : ''}`;
 }
 
 function updateFollowCam(p, cam, dt) {
@@ -942,7 +961,7 @@ export function splitHudUpdate() {
   }
   hudEl.hidden = false;
   if (!vakken.length) bouwHud(n);
-  const geenInvoer = i => document.body.classList.contains('touch') && !navigator.getGamepads?.()[i];
+  const geenInvoer = i => document.body.classList.contains('touch') && !vanSpeler(i);
   for (const v of vakken) {
     const p = splitState.players[v.i];
     if (!p) continue;
@@ -950,7 +969,10 @@ export function splitHudUpdate() {
     zetTekst(
       v,
       'mij',
-      tik.tijd.length === n ? `${klok(tik.tijd[p.idx])} hem${tik.t >= 0 && !p.wacht ? '<em>Turbo klaar</em>' : ''}` : ''
+      tik.tijd.length === n
+        ? tekst('tik.hem2', { tijd: klok(tik.tijd[p.idx]) }) +
+            (tik.t >= 0 && !p.wacht ? `<em>${tekst('tik.turboKlaar')}</em>` : '')
+        : ''
     );
     zetTekst(v, 'mid', tikHud(p));
     zetTekst(v, 'vaart', `${Math.round(Math.abs(p.v || 0) * 3.6)}`);
@@ -958,27 +980,42 @@ export function splitHudUpdate() {
       v,
       'toets',
       p.idx && geenInvoer(p.idx)
-        ? 'Sluit een controller of toetsenbord aan'
-        : p.keys
-            .map(
-              ([t, k]) =>
-                `${t} ${k
-                  .split(' ')
-                  .map(x => `<kbd>${x}</kbd>`)
-                  .join('')}`
-            )
-            .join(' ')
+        ? tekst('tik.sluitEenController')
+        : vanSpeler(p.idx)
+          ? padUitleg(vanSpeler(p.idx))
+          : p.keys
+              .map(
+                ([t, k]) =>
+                  `${t} ${k
+                    .split(' ')
+                    .map(x => `<kbd data-vast>${x}</kbd>`)
+                    .join('')}`
+              )
+              .join(' ')
     );
   }
   if (kaart) stipKaart();
 }
+/** de knoppen van de controller van deze speler */
+const padUitleg = p =>
+  [
+    [tekst('tik.gas'), 'ja'],
+    [tekst('tik.driften'), 'R'],
+    [tekst('tik.turbo'), 'L'],
+  ]
+    .map(([t, q]) => {
+      const k = knopbeeld(plekVan(q, p.soort), p);
+      k.dataset.vast = '';
+      return `${t} ${k.outerHTML}`;
+    })
+    .join(' ');
 function bouwHud(n) {
   hudEl.className = n === 2 ? 'split-2' : 'split-4';
   hudEl.innerHTML =
     splitState.players
       .map(
         p =>
-          `<div class="sp-pane"><div class="sp-top"><span class="sp-badge" style="background:${p.color}">${p.label}</span><span class="sp-mij"></span></div><div></div><div class="sp-bot"><span class="sp-keys"></span><div class="sp-spd"><b></b><small>km/u</small></div></div></div>`
+          `<div class="sp-pane"><div class="sp-top"><span class="sp-badge" style="background:${p.color}">${p.label}</span><span class="sp-mij"></span></div><div></div><div class="sp-bot"><span class="sp-keys"></span><div class="sp-spd"><b></b><small>${KMU()}</small></div></div></div>`
       )
       .join('') + (n === 3 ? '<div class="sp-pane sp-kaart"><canvas></canvas></div>' : '');
   vakken = splitState.players.map((p, i) => {
@@ -1060,3 +1097,8 @@ function stipKaart() {
     g.restore();
   }
 }
+G.splitVaart = i => Math.abs((i ? splitState.players[i]?.v : pl.v) || 0);
+/** iemand met een controller stapt in: dezelfde plek, een speler erbij */
+haak('spelerErbij', n => {
+  if (G.gameMode === 'split') setSplitPlayers(n, { x: pl.x, z: pl.z, h: pl.h });
+});

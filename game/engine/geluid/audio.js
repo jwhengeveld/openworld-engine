@@ -1,5 +1,6 @@
 // Het geluid per beeld: motor, wind, regen, stad en wat er om je heen gebeurt.
 import { G, clamp, lerp, overdekt } from '../kern/core.js';
+import { taal } from '../kern/taal/taal.js';
 import { stapVoorbij } from './voorbij.js';
 import { heeftMotor, stapMotor } from './motor.js';
 import { lus, stapMuziek, muziekAan } from './klank.js';
@@ -62,7 +63,7 @@ export function speak(t) {
   try {
     const s = window.speechSynthesis;
     if (!s || !ac || G.set.vol < 0.05 || G.set.stem === false) return;
-    const v = s.getVoices().find(v => /^nl/i.test(v.lang));
+    const v = s.getVoices().find(v => v.lang.toLowerCase().startsWith(taal()));
     if (!v) return;
     const u = new SpeechSynthesisUtterance(t);
     u.voice = v;

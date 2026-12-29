@@ -1,5 +1,6 @@
 // De echte lijnbussen: elke bus op straat rijdt een rit die op dit moment ook echt rijdt, over zijn eigen route en langs zijn eigen haltes.
 import { clamp, lerp } from '../kern/core.js';
+import { t as zeg } from '../taal/index.js';
 import { live, stand, punt, totVertrek, bijLive } from '../kern/live.js';
 import { Route, nearest, CARS, voorrang } from '../wereld/net.js';
 import { cars, moving, makeCar, carOff } from '../leven/actors.js';
@@ -160,7 +161,7 @@ export function updateBussen(dt, cx, cz) {
           c.gemeld = true;
           c.van = r;
           /* deze rit rijdt nu de speler */ ui.toast(
-            `Dit is de echte lijn ${r.p.L[1]} naar ${r.p.naar}${r.wagen ? ` (bus ${r.wagen})` : ''}. De reizigers appen al met de klantenservice`
+            zeg('ov.echteBus', { lijn: r.p.L[1], naar: r.p.naar, bus: r.wagen ? ` (bus ${r.wagen})` : '' })
           );
         }
       } else if (!c.mee && Math.abs(r.d - (c.D ?? r.d)) > 500 && Math.hypot(c.x - cx, c.z - cz) > 200) weg(c);

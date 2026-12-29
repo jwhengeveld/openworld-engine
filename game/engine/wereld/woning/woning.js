@@ -14,6 +14,7 @@ import { bouwWoning } from './bouwen.js';
 import { thuis } from './stijl.js';
 import { regel } from './teksten.js';
 import { zetBewoners, stapBewoners, bijWie, praat } from './bewoners.js';
+import { t as tekst2 } from '../../taal/index.js';
 
 const OPEN = 14; // zoveel seconden blijft de deur open staan
 let bel = null, // { d, t, klaar, stand: 'wacht' | 'open' }
@@ -28,7 +29,7 @@ const gasten = new Map();
 /** Er zit iemand in dit huis. d = deur of gebouwnummer uit deuren(), persoon = gegevens zoals uit outfit(),
     en { tekst, binnen(), aangesproken(persoon), weg() }: seintjes als de speler binnenkomt, hem aanspreekt en weer vertrekt. `tekst` staat bij de knop.
     Geeft { gebouw, klaar() }; roep klaar() als hij er niet meer hoort te zijn. Zolang hij er is gaat de deur altijd open */
-export function zetInHuis(d, persoon, { tekst = 'Aanspreken', binnen, aangesproken, weg } = {}) {
+export function zetInHuis(d, persoon, { tekst = tekst2('deur.aanspreken'), binnen, aangesproken, weg } = {}) {
   const gebouw = typeof d === 'string' ? d : d.gebouw,
     g = { gebouw, persoon, tekst, binnen, aangesproken, weg };
   gasten.set(gebouw, g);
@@ -156,18 +157,21 @@ function binnen() {
   const [a, b] = toL(pl.x, pl.z);
   for (const q of hier.P.deuren)
     if (Math.hypot(a - q.a - q.na * 0.5, b - q.b - q.nb * 0.5) < 0.95)
-      return doe(q.d.kant === 'voor' ? 'Naar buiten' : 'Naar de tuin', () => naarBuiten(q));
+      return doe(q.d.kant === 'voor' ? tekst2('deur.buiten') : tekst2('deur.tuin'), () => naarBuiten(q));
   // in de hal van een flat: de andere voordeuren
-  if (!p) for (const q of hier.K.buren || []) if (Math.hypot(a - q.a, b - q.b) < 0.9) return doe('Aanbellen', belBuren);
-  return p ? doe('Praten', () => praat(hier, p)) : { t: null };
+  if (!p)
+    for (const q of hier.K.buren || [])
+      if (Math.hypot(a - q.a, b - q.b) < 0.9) return doe(tekst2('deur.aanbellen'), belBuren);
+  return p ? doe(tekst2('deur.praten'), () => praat(hier, p)) : { t: null };
 }
 function buiten() {
   if (!regels.deuren || !deur) return null;
   const d = deur;
   if (Math.hypot(pl.x - d.x, pl.z - d.z) > 3) return null; // net ergens anders neergezet: de deur wordt zo opnieuw gezocht
-  if (bel?.d === d && bel.stand === 'wacht') return { t: 'ding', o: { go() {} }, txt: 'Even wachten' };
-  if ((bel?.d === d && bel.stand === 'open') || mag === d.gebouw) return doe('Naar binnen', () => naarBinnen(d));
-  return doe(d.kant === 'voor' ? 'Aanbellen' : 'Aankloppen', () => belAan(d));
+  if (bel?.d === d && bel.stand === 'wacht') return { t: 'ding', o: { go() {} }, txt: tekst2('deur.wachten') };
+  if ((bel?.d === d && bel.stand === 'open') || mag === d.gebouw)
+    return doe(tekst2('deur.binnen'), () => naarBinnen(d));
+  return doe(d.kant === 'voor' ? tekst2('deur.aanbellen') : tekst2('deur.aankloppen'), () => belAan(d));
 }
 function stap(dt) {
   if (inside.on) {
@@ -203,8 +207,7 @@ function stap(dt) {
         bel.t = 0;
         sfx.door();
         if (bel.wie === 'leeg') ui.toast(regel('leeg'), 'deur' + bel.d.gebouw);
-        else if (gasten.has(bel.d.gebouw))
-          ui.toast('De deur zwaait open. Binnen hoor je voetstappen.', 'deur' + bel.d.gebouw);
+        else if (gasten.has(bel.d.gebouw)) ui.toast(tekst2('deur.zwaaitOpen'), 'deur' + bel.d.gebouw);
         else say({ x: bel.d.x + bel.d.nx * 0.2, y: bel.d.y, z: bel.d.z + bel.d.nz * 0.2 }, regel('open'), 4);
       }
     }

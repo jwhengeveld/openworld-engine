@@ -3,6 +3,7 @@ import { STAD, heeftLaag } from './stad.js';
 import { G, json, clamp, lerp, hash2 } from './core.js';
 import { setWeather, setSeason, SEASONS } from '../beeld/sky.js';
 import { eigenAdres } from './cache.js';
+import { t as tekst } from '../taal/index.js';
 const P = new URLSearchParams(location.search),
   vraagApi = P.get('api'),
   eigenApi = vraagApi && eigenAdres(vraagApi) ? vraagApi : '';
@@ -78,7 +79,7 @@ function seizoen() {
     W = live.weer,
     wit = !!W && /sneeuw|winterse/i.test(W.w.join(' ')) && (W.temp ?? 9) < 3;
   Object.assign((SEASONS.nu ||= {}), {
-    t: 'Nu',
+    t: tekst('live.nu'),
     n: [
       'winter',
       'winter',
@@ -639,14 +640,14 @@ export function liveTekst() {
   if (STAD.ov || n)
     L.push(
       vers('ov', 240)
-        ? `${live.v} trams en bussen met hun echte plek`
+        ? tekst('live.echt', { n: live.v })
         : n
           ? STAD.ovTijden === 'geschat'
-            ? 'Trams en bussen met geschatte tijden'
-            : 'Trams en bussen volgens de dienstregeling'
-          : 'Nu rijdt er geen tram of bus'
+            ? tekst('live.geschat')
+            : tekst('live.dienst')
+          : tekst('live.geenOv')
     );
-  if (vers('weer', 1800)) L.push('gemeten weer');
-  if (vers('weg', 600)) L.push('drukte en matrixborden van de snelweg');
-  return L.length ? (vers('ov', 240) ? 'Live: ' : '') + L.join(', ') + '.' : 'De echte klok en de zon van vandaag.';
+  if (vers('weer', 1800)) L.push(tekst('live.weer'));
+  if (vers('weg', 600)) L.push(tekst('live.weg'));
+  return L.length ? (vers('ov', 240) ? 'Live: ' : '') + L.join(', ') + '.' : tekst('live.klok');
 }

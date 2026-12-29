@@ -4,12 +4,13 @@ import { G } from '../../engine/kern/core.js';
 import { actief, bijPad, stelVan, wisStel, zetStel, STEL0 } from '../../engine/kern/invoer/pad.js';
 import { maakIndeling } from '../../engine/kern/invoer/acties.js';
 import { BASIS, vakVan, wisselKnop } from '../../engine/kern/invoer/indeling.js';
-import { OPSCHRIFT, SOORTNAAM, plekVan } from '../../engine/kern/invoer/padtabel.js';
+import { SOORTNAAM, plekVan } from '../../engine/kern/invoer/padtabel.js';
 import { radialDeadzone } from '../../engine/kern/invoer/gevoelig.js';
 import { wijsAan } from '../../engine/kern/invoer/focus.js';
 import { zetKnop } from '../../engine/kern/invoer/knopbeeld.js';
 import { tril } from '../../engine/kern/invoer/tril.js';
-import { KNOPPEN, voorSpel } from '../knoppen.js';
+import { knoppen as eigenKnoppen, voorSpel } from '../knoppen.js';
+import { t as tekst } from '../taal/index.js';
 
 const el = (n, p = {}, ...c) => {
   const e = Object.assign(document.createElement(n), p);
@@ -25,8 +26,9 @@ const beeld = (plek, p) => {
 const VOLGORDE = 'ZR ZL onder rechts links boven L R LS RS op naarrechts neer naarlinks min plus'.split(' ');
 /** alle indelingen die er zijn: eerst de gewone, dan die van de spellen */
 function lijst() {
-  const L = Object.keys(BASIS).map(v => ({ vak: v, eigen: null, id: v, naam: BASIS[v].naam }));
-  for (const s of Object.values(KNOPPEN))
+  const B = BASIS(),
+    L = Object.keys(B).map(v => ({ vak: v, eigen: null, id: v, naam: B[v].naam }));
+  for (const s of Object.values(eigenKnoppen().KNOPPEN))
     for (const [vak, eigen] of Object.entries(s))
       if (!L.some(q => q.id === eigen.id))
         L.push({ vak: vak === 'alles' ? 'auto' : vak, eigen, id: eigen.id, naam: eigen.naam });
@@ -70,12 +72,12 @@ function teken(naar) {
   const p = pad(),
     was = d.scrollTop;
   proef = null;
-  const dicht = el('button', { textContent: 'Klaar', className: 'op-hoofd', onclick: () => d.close() }),
+  const dicht = el('button', { textContent: tekst('pad.klaar'), className: 'op-hoofd', onclick: () => d.close() }),
     voet = el('div', { className: 'op-voet' });
   if (!p) {
     d.replaceChildren(
-      el('h2', { id: 'pad-kop', textContent: 'Controller' }),
-      el('p', { textContent: 'Geen controller gevonden. Sluit er een aan en druk op een knop.' }),
+      el('h2', { id: 'pad-kop', textContent: tekst('pad.kop') }),
+      el('p', { textContent: tekst('pad.geen') }),
       voet
     );
     voet.append(dicht);
@@ -95,7 +97,7 @@ function teken(naar) {
     i.onchange = () => zet({ [k]: i.checked });
     return el('label', { className: 'chk' }, naam, i);
   };
-  const ril = el('select', {}, ...[['0', 'Uit'], ['0.5', 'Zacht'], ['1', 'Gewoon']].map(([v, t]) => el('option', { value: v, textContent: t }))); // prettier-ignore
+  const ril = el('select', {}, ...[['0', tekst('pad.uit')], ['0.5', tekst('pad.zacht')], ['1', tekst('pad.gewoon')]].map(([v, t]) => el('option', { value: v, textContent: t }))); // prettier-ignore
   ril.value = String(st.tril);
   ril.onchange = () => {
     zet({ tril: +ril.value });
@@ -110,12 +112,12 @@ function teken(naar) {
     e.rand = e.firstChild;
     return e;
   };
-  proef = { l: stick('Linker stick'), r: p.los ? null : stick('Rechter stick'), k: {}, p };
+  proef = { l: stick(tekst('pad.stickL')), r: p.los ? null : stick(tekst('pad.stickR')), k: {}, p };
   const knoppen = el('div', { className: 'pd-knoppen' });
   for (const plek of VOLGORDE)
     if (!p.los || !/^(op|neer|naar|RS)/.test(plek)) knoppen.append((proef.k[plek] = beeld(plek, p)));
   const probeer = el('button', {
-    textContent: d.padVast && !opKnop ? 'Houd een knop 1 tel vast om te stoppen' : 'Alle knoppen proberen',
+    textContent: d.padVast && !opKnop ? tekst('pad.houdVast') : tekst('pad.probeer'),
   });
   probeer.onclick = () => {
     d.padVast = true;
@@ -129,7 +131,7 @@ function teken(naar) {
     I = maakIndeling(q.vak, q.eigen, p.soort, p.los, p.op),
     wat = el('select', {}, ...L.map(o => el('option', { value: o.id, textContent: o.naam })));
   wat.value = q.id;
-  wat.setAttribute('aria-label', 'Indeling voor');
+  wat.setAttribute('aria-label', tekst('pad.indeling'));
   wat.dataset.k2 = 'wat';
   wat.onchange = () => {
     keus = wat.value;
@@ -143,7 +145,7 @@ function teken(naar) {
         'button',
         {},
         beeld(s, p),
-        el('span', { textContent: opKnop?.plek === s ? 'Druk op de knop die je wilt' : I.k[s][1] })
+        el('span', { textContent: opKnop?.plek === s ? tekst('pad.drukKnop') : I.k[s][1] })
       );
       b.dataset.k2 = 'rij-' + s;
       b.className = opKnop?.plek === s ? 'wacht' : '';
@@ -156,7 +158,7 @@ function teken(naar) {
       return b;
     })
   );
-  const gewoon = el('button', { textContent: 'Alles terug naar gewoon', className: 'op-rustig' });
+  const gewoon = el('button', { textContent: tekst('pad.terug'), className: 'op-rustig' });
   gewoon.hidden = JSON.stringify(st) === JSON.stringify(STEL0);
   gewoon.onclick = () => {
     wisStel(p.op);
@@ -167,19 +169,19 @@ function teken(naar) {
     el('h2', { id: 'pad-kop', textContent: `Controller: ${SOORTNAAM[p.op]}` }),
     el('div', { className: 'pd-proef' }, proef.l, ...(proef.r ? [proef.r] : []), knoppen),
     probeer,
-    el('h3', { textContent: 'Gevoel' }),
-    schuif('Sturen', 'gev', 0.5, 2, 0.1),
-    schuif('Rondkijken', 'kijk', 0.3, 2.5, 0.1),
-    schuif('Dode zone van de sticks', 'dz', 0.04, 0.4, 0.02),
-    el('label', {}, 'Trillen', ril),
-    vink('Omhoog en omlaag kijken omdraaien', 'inv'),
-    vink('Vliegen: neus omhoog en omlaag omdraaien', 'invVlieg'),
-    el('h3', { textContent: 'Knoppen' }),
+    el('h3', { textContent: tekst('pad.gevoel') }),
+    schuif(tekst('pad.sturen'), 'gev', 0.5, 2, 0.1),
+    schuif(tekst('pad.rondkijken'), 'kijk', 0.3, 2.5, 0.1),
+    schuif(tekst('pad.dodeZone'), 'dz', 0.04, 0.4, 0.02),
+    el('label', {}, tekst('pad.trillen'), ril),
+    vink(tekst('pad.kijkOm'), 'inv'),
+    vink(tekst('pad.vliegOm'), 'invVlieg'),
+    el('h3', { textContent: tekst('pad.knoppen') }),
     el('p', {
       className: 'klein',
-      textContent: 'Kies een regel en druk op de knop die je liever gebruikt. De twee ruilen van plek.',
+      textContent: tekst('pad.knoppenWat'),
     }),
-    el('label', {}, 'Indeling voor', wat),
+    el('label', {}, tekst('pad.indeling'), wat),
     rijen,
     voet
   );
@@ -252,17 +254,17 @@ export function knoppenLijst(vak) {
     const v = vakVan(G.pl, false),
       I = maakIndeling(v, voorSpel(v), p.soort, p.los, p.op);
     vak.replaceChildren(
-      el('h3', { textContent: `Met de controller: ${I.naam.toLowerCase()}` }),
+      el('h3', { textContent: tekst('pad.met', { waar: I.naam.toLowerCase() }) }),
       el(
         'dl',
         { className: 'pd-lijst' },
         ...[
-          ['stickL', I.stick === 'loop' ? 'Lopen, sturen' : 'Sturen'],
-          ...(p.los || I.kijk === false ? [] : [['stickR', 'Rondkijken']]),
+          ['stickL', I.stick === 'loop' ? tekst('pad.lopenSturen') : tekst('pad.sturen2')],
+          ...(p.los || I.kijk === false ? [] : [['stickR', tekst('pad.rondkijken')]]),
           ...VOLGORDE.filter(s => I.k[s]).map(s => [s, I.k[s][1]]),
         ].flatMap(([s, t]) => [el('dt', {}, beeld(s, p)), el('dd', { textContent: t })])
       ),
-      el('button', { textContent: 'Controller instellen', onclick: toonController })
+      el('button', { textContent: tekst('pad.instellen'), onclick: toonController })
     );
   };
   teken2();

@@ -136,7 +136,7 @@ export default {
         'Cut it yourself? We won’t say a word. We may sigh.',
       ],
       bloemen: [
-        'Sorry bouquets: small, large and really stupid.',
+        'Sorry bouquets: small, large and really silly.',
         'This plant needs water. So do you.',
         'A bunch of tulips. No reason is the best reason.',
       ],

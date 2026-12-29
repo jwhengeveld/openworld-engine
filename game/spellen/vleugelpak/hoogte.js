@@ -1,5 +1,6 @@
 // Hoe hoog alles is: de hoogtekaart van de stad (per 2 m het hoogste punt van daken, bruggen en groen) en de echte boomkronen erbovenop.
 import { bytes, terrain, GEB } from '../../engine/kern/core.js';
+import { dakKaart } from '../../engine/beeld/hemel.js';
 import { stadsbestand } from '../../engine/kern/stad.js';
 import { treeHash, boomHoogte } from '../../engine/wereld/nature.js';
 
@@ -10,6 +11,12 @@ let kaart = null,
 /** haalt de kaart één keer op en bewaart alleen de hoogte (rood), in stroken zodat er nooit een grote kopie in het geheugen staat */
 export function laadKaart() {
   return (bezig ||= (async () => {
+    if (dakKaart.d) {
+      kaart = dakKaart.d;
+      B = dakKaart.n;
+      H = dakKaart.k;
+      return;
+    }
     const im = await createImageBitmap(new Blob([await bytes(stadsbestand('hoog.webp'))]), {
         colorSpaceConversion: 'none',
         premultiplyAlpha: 'none',

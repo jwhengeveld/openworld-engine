@@ -50,6 +50,12 @@
       "maxLength": 300,
       "pattern": "^[^<>]*$"
     },
+    "beschrijvingen": {
+      "type": "object",
+      "description": "Dezelfde beschrijving in andere talen, per taalcode: { \"en\": \"…\" }",
+      "propertyNames": { "pattern": "^[a-z]{2}$" },
+      "additionalProperties": { "type": "string", "maxLength": 300, "pattern": "^[^<>]*$" }
+    },
     "versie": {
       "type": "string",
       "description": "Hoog op bij elke wijziging",

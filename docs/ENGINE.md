@@ -50,11 +50,17 @@ Een fout in de lus stopt het spel niet: hij komt één keer in de console en het
 
 ### Kwaliteitsstanden
 
-Er zijn vier standen: `laag`, `middel` (gewoon), `hoog` en `ultra`. De waarden staan in `QUALITY` in `beeld/render.js`: beeldscherpte, grootte en aantal schaduwkaarten, hoe ver je schaduw en details ziet, gras en nabewerking. Tijdens het spelen staan ze in `G.q`, de naam in `G.qn`. Met `?q.<naam>=<waarde>` zet je er één tijdelijk anders.
+Er zijn vijf standen: `zuinig`, `laag`, `middel` (gewoon), `hoog` en `ultra`. De waarden staan in `QUALITY` in `beeld/render.js`: beeldscherpte, grootte en aantal schaduwkaarten, hoe ver je schaduw en details ziet, gras en nabewerking. Tijdens het spelen staan ze in `G.q`, de naam in `G.qn`. Met `?q.<naam>=<waarde>` zet je er één tijdelijk anders.
 
-De **telefoonstand** is `laag` op een toestel met een aanraakscherm (`G.q.simpel`): geen schaduwkaarten maar schaduw uit de hoogtekaart, geen draaiende spiegelwereld, één losse lamp, korte shaders en kleinere plaatjes. `beeld/afstand.js` laat daar weg wat naast, achter of heel klein in beeld is. Op een computer probeer je hem met `?q=laag&q.simpel=1`. Voeg je iets zwaars toe, geef het dan een lichte vorm als `G.q.simpel` aan staat.
+**Vanzelf de goede stand.** Zolang de speler niets kiest (`G.set.q` is `auto`) kiest `kern/apparaat.js` voor de start: uit de naam van de videokaart, het geheugen, het aantal rekenkernen en of het een telefoon is. Zonder videokaart, met 2 GB of een heel oude kaart wordt het `zuinig`; op een telefoon, een videokaart in de processor (Intel HD en UHD) of met 4 GB de lichte stand; anders `middel`. De keuze en de reden staan in `G.stand` en onder de knoppen bij Beeldkwaliteit. Nieuwe kaarten zet je in de reguliere uitdrukkingen bovenin dat bestand, met een regel in `tools/test/los/apparaat.test.mjs`.
 
-Haalt een computer het niet, dan stapt `zetTrap` in `spel.js` vanzelf omlaag: eerst minder verre schaduw en spiegeling (`G.zuinig`, 0 tot 3), daarna een lagere beeldscherpte.
+De **lichte stand** is `laag` met `G.q.simpel`: geen schaduwkaarten maar schaduw uit de hoogtekaart, geen draaiende spiegelwereld, één losse lamp, korte shaders en kleinere plaatjes. `beeld/afstand.js` laat daar weg wat naast, achter of heel klein in beeld is. Op een gewone computer probeer je hem met `?q=laag&q.simpel=1`. Voeg je iets zwaars toe, geef het dan een lichte vorm als `G.q.simpel` aan staat. **Zuinig** is de lichte stand met `G.q.kaal` erbij: licht per hoekpunt, geen losse lamp, minder beeldpunten. Voor de rest van het spel heet hij gewoon `laag`.
+
+**Geheugen.** In de lichte stand verkleint `beeld/krimp.js` elke plaat vlak voor hij naar de videokaart gaat: hooguit 2048 punten breed en twee miljoen punten in totaal, in zuinig 1024 en een half miljoen. Een nieuw bord of vel hoeft daar niets voor te doen. Werk je een plaat in stukjes bij (`beeld/lap.js`), zet dan `userData.heel` zodat hij zijn maat houdt. Gegevensplaten (`DataTexture`) krimpen niet vanzelf: kies daar zelf een kleinere maat als `G.licht` aan staat.
+
+Haalt een apparaat het tijdens het spelen niet, dan stapt `zetTrap` in `spel.js` vanzelf omlaag: eerst minder verre schaduw en spiegeling (`G.zuinig`, 0 tot 3), daarna een lagere beeldscherpte. Blijft het ook op de laagste trap haperen, dan begint het spel de volgende keer een stand lichter, en dat krijgt de speler te lezen. Valt het beeld helemaal weg omdat de videokaart ermee stopt, dan laadt het spel opnieuw op dezelfde plek, bij een herhaling binnen tien minuten in een lichtere stand. Zo'n les geldt een maand, voor die ene videokaart.
+
+**Meten.** `node tools/test/zwak.mjs --profiel chromebook --plek stil,rijden` doet een zwak apparaat na (tragere processor, naam van een zwakke videokaart, minder geheugen) en meet beelden per seconde, het traagste beeld, tekenopdrachten, driehoeken en geheugen. Met `--map <andere kopie>` vergelijk je voor en na, `--functies` wijst de duurste functies aan en `--grootst` de grootste dingen op de videokaart. De videokaart zelf blijft die van jouw computer: zeg er dus bij dat het nagebootst is.
 
 ### Afspraken tussen engine, spel en stad
 
@@ -70,13 +76,14 @@ Haalt een computer het niet, dan stapt `zetTrap` in `spel.js` vanzelf omlaag: ee
 
 | Bestand | Wat |
 |---|---|
+| `apparaat.js` | Schat in wat dit apparaat aankan en kiest de beeldkwaliteit; onthoudt wat te zwaar bleek. |
 | `bewaren.js` | Veilig schrijven en lezen in de opslag van de browser (vol of geweigerd geeft één melding). |
 | `botsing.js` | Botsen met muren, hagen en losse dingen, en kijken of er een muur tussen twee punten staat. |
 | `cache.js` | Bestanden bewaren in de browser, per engine en per stad. |
 | `core.js` | Voordeur van de kern: geeft door wat bijna elk bestand nodig heeft. |
 | `geheugen.js` | Geeft werkgeheugen terug nadat modellen op de videokaart staan. |
 | `haken.js` | Haken: zo doen steden en spellen mee zonder dat de engine ze kent. |
-| `input.js` | Toetsenbord, muis, gamepad en aanraking. |
+| `input.js` | Toetsenbord, muis, controller en aanraking. |
 | `laden.js` | Bestanden binnenhalen: van internet, uit de opslag van de browser of uit een stadspakket, met de voortgang voor het laadscherm. |
 | `live.js` | De stand Nu: echte klok, zon, weer, dienstregeling en drukte. |
 | `melding.js` | Korte meldingen en het geldbedrag. |
@@ -92,7 +99,7 @@ Haalt een computer het niet, dan stapt `zetTrap` in `spel.js` vanzelf omlaag: ee
 | `stad.js` | De gegevens van de gekozen stad (`STAD`). |
 | `taken.js` | Werk dat niet meteen af hoeft: elk beeld een klein stukje, zodat het spel niet hapert. |
 | `toetsen.js` | Toetsen zelf instellen. |
-| `updates.js` | Engine en stadspakketten los van elkaar bijwerken. |
+| `updates.js` | Engine en pakketten (steden en spellen van anderen) bekijken, installeren en bijwerken. |
 | `voortgang.js` | Voortgang en geld van de speler. |
 | `vooruit.js` | Haalt alvast op wat na de eerste bestanden nodig is. |
 
@@ -100,21 +107,40 @@ Haalt een computer het niet, dan stapt `zetTrap` in `spel.js` vanzelf omlaag: ee
 
 | Bestand | Wat |
 |---|---|
-| `adres.js` | Maakt van `eigenaar/naam@label` of een adres de plekken waar een stadspakket kan staan. |
+| `adres.js` | Maakt van `eigenaar/naam@label` of een adres de plekken waar een pakket kan staan. |
 | `begin.js` | Zet de bronnen klaar als de pagina een instelbestand noemt, en laat de starter zonder verbinding beginnen. |
 | `bronnen.js` | Haalt een bestand bij de eerste bron die het goede geeft, en bewaart het. |
-| `nakijken.js` | Kijkt een vreemd stadspakket na: paden, soorten, grootte en controlegetal. Werkt ook buiten de browser. |
+| `code.js` | Leest wat code en css invoeren, en maakt van bewaarde code modules met verwijzingen naar elkaar. Werkt ook buiten de browser. |
+| `nakijken.js` | Kijkt een vreemd pakket na: velden, paden, soorten, grootte en controlegetal. Werkt ook buiten de browser. |
+| `ophalen.js` | Haalt de bestanden van een pakket op, een paar tegelijk, met voortgang. |
+| `pakket.js` | De toegevoegde pakketten: lijst, bestanden, en of hun code aan staat. |
+| `zoeken.js` | Zoekt steden en spellen van anderen via een onderwerp op GitHub, en bewaart het antwoord. |
+
+#### `kern/invoer/`: controllers en menubediening, zie [BESTURING.md](BESTURING.md)
+
+| Bestand | Wat |
+|---|---|
+| `acties.js` | Van knop naar actie, met de indeling van het spel en van de speler. |
+| `focus.js` | Menu's bedienen met kruisje, stick en pijltjestoetsen. |
+| `gevoelig.js` | Dode zone, stuurcurve, trekkers en draaisnelheid van het beeld. |
+| `indeling.js` | De gewone indeling per manier van bewegen. |
+| `knopbeeld.js` | Tekent knoppen in beeld in de vorm van de controller die in gebruik is. |
+| `pad.js` | Welke controllers er zijn, wat er is ingedrukt en wie met welke speelt. |
+| `padtabel.js` | Herkent controllers en zet knopnummers om in plekken. |
+| `samen.js` | Samen op één scherm: elke controller zijn eigen auto. |
+| `tril.js` | Trillen. |
 
 #### `beeld/`: tekenmotor, licht, lucht, camera's
 
 | Bestand | Wat |
 |---|---|
-| `afstand.js` | Telefoonstand: grote modellen in vakken knippen en heel kleine onderdelen weglaten. |
+| `afstand.js` | Lichte stand: grote modellen in vakken knippen en heel kleine onderdelen weglaten. |
 | `contact.js` | Contactschaduw: het donkere vlekje vlak onder auto's, fietsen en voeten. |
 | `drie.js` | three.js zoals het spel het gebruikt: de WebGPU-versie, met eigen materialen (mat.js) op de plek van de standaardmaterialen. |
 | `glsl.js` | Kleine vertaler: zet de shaderstukken van dit spel (een deel van GLSL) om in TSL-knopen van three.js. |
 | `hemel.js` | Hemellicht en verre schaduw, vooraf berekend uit de hoogtekaart. |
 | `kijker.js` | Verrekijker: te voet inzoomen (toets B). |
+| `krimp.js` | Lichte stand: geen plaat gaat groter dan nodig naar de videokaart. |
 | `licht.js` | Losse lampen (zwaailicht, vuur, mondingsvuur, zaklamp): een vaste set echte lampen voor het hele spel. |
 | `mat.js` | Materialen: three.js-knoopmaterialen met haakjes voor eigen shaderstukken (GLSL, vertaald door glsl.js), eigen omgevingslicht en spiegeling. |
 | `oog.js` | Oogaanpassing: het beeld went langzaam aan licht en donker. |
@@ -125,6 +151,7 @@ Haalt een computer het niet, dan stapt `zetTrap` in `spel.js` vanzelf omlaag: ee
 | `sky.js` | De lucht: zon, maan, sterren, wolken en het licht dat daarbij hoort. |
 | `spiegel.js` | De omgeving waar ruiten, autolak, nat wegdek en water in spiegelen. |
 | `view.js` | Drie beeldstijlen die op elk moment in elkaar overlopen: 3D achter de speler, recht van boven en isometrische miniatuur. |
+| `vakknip.js` | Het rekenwerk van `afstand.js`, zonder three.js, zodat de hulpdraden het kunnen doen. |
 | `weer.js` | Het weer en het seizoen: welke stand er geldt en hoe hij langzaam verandert. |
 
 #### `bouw/`: gereedschap om vormen en modellen te maken
@@ -166,6 +193,8 @@ Haalt een computer het niet, dan stapt `zetTrap` in `spel.js` vanzelf omlaag: ee
 | `signs.js` | Verkeersborden, straatnaamborden en paaltjes langs de weg zetten. |
 | `stoep.js` | Wat zaken buiten zetten: kisten, rekken en terrassen. |
 | `straatvlak.js` | Hoe een stuk straat eruitziet: de kleur en een plat vlak dat op de echte straat aansluit. |
+| `vakken.js` | Vakken van een live stad laden als ze klaar zijn, en weer opruimen. |
+| `pui/naam.js` | Namen op de luifel van zaken zonder logo. |
 | `stroom.js` | De stad rond de speler: tegels laden, plaatsen, verfijnen en weer opruimen. |
 | `tegel.js` | Een tegel van de stad uitpakken tot netten. |
 | `tegelwerk.js` | Hulpdraad die tegels ophaalt en uitpakt. |
@@ -336,7 +365,8 @@ Haalt een computer het niet, dan stapt `zetTrap` in `spel.js` vanzelf omlaag: ee
 |---|---|
 | `kaart.js` | De vaste spoorkaart (`data/spoor.json`): stations, lijnen, diensten; zoeken, route en vertrektijden. |
 | `baan.js` | Van een route één vloeiende lijn: bochten, hoogte, bruggen, overwegen en hoe hard je er mag. |
-| `loop.js`, `soorten.js` | De rit als som, zonder beeld: optrekken, remmen, deuren, sein, halteren en de score. |
+| `loop.js` | De rit als som, zonder beeld: optrekken, remmen, deuren, sein, halteren en de score. |
+| `soorten.js` | De treintypes in getallen (lengte, aantal bakken, draaistellen, topsnelheid) en welk type op welke lijn rijdt. |
 | `rit.js` | De rit in beeld: trein, tegenligger, uitzicht, schermen, omroep en geluid. |
 | `rooster.js` | Welke trein van het vertrekbord in de stad op welk spoor rijdt. |
 | `wereld.js` | Het land dat vooruit wordt neergezet en achter je opgeruimd; schuift het middelpunt mee. |
@@ -346,8 +376,10 @@ Haalt een computer het niet, dan stapt `zetTrap` in `spel.js` vanzelf omlaag: ee
 | `stationsbouw.js`, `stationshal.js` | Het station langs de lijn: gebouw, plein, grote kap, loopbrug, trap en lift. De tien grootste hebben een eigen vorm. |
 | `emplacement.js` | De andere sporen en perrons van een station, zoals ze op de kaart staan. |
 | `vel.js`, `stof.js`, `borden.js`, `dingen.js` | Vormen, het ene materiaal voor alles, de borden, en koeien, schapen en molens. |
-| `stel.js` | Zet de treinen neer: een stoptrein, een intercity en een goederentrein, en de coupé of de cabine waar je in zit. |
-| `bak.js` | Hoe een reizigerstrein eruitziet: neus, ramen, deuren, draaistellen, stroomafnemer en lampen. |
+| `stel.js` | De treinen van een rit: reizigerstreinen, een goederentrein, en de coupé of de cabine waar je in zit. |
+| `bakken.js` | Tekent reizigerstreinen, in de stad en tijdens een rit: per soort bak één tekenopdracht, verder weg een lichte uitvoering. |
+| `treintypes.js` | Hoe elk type eruitziet, in maten: doorsnede, neus, ramen, deuren en kleuren. |
+| `bak.js` | Bouwt van die maten een kop of een tussenbak, met draaistellen, stroomafnemer, lampen en borden met de bestemming. |
 | `cabine.js`, `coupe.js` | De cabine van de machinist met schermen en rijhendel, en de coupé van de reiziger. |
 | `perronding.js` | Wat er op een perron staat: lantaarns, banken, abri, kap, prullenbak, borden en plantenbakken. |
 | `stad.js` | Het station in een stad: perrons, kap, vertrekbord, zuil met klok en instappen. |
@@ -416,9 +448,11 @@ Haalt een computer het niet, dan stapt `zetTrap` in `spel.js` vanzelf omlaag: ee
 
 | Bestand | Wat |
 |---|---|
+| `aankleding.js` | Straten die nog niet op de grondkaart staan, winkels aan de gevels, lijnen op velden en parkeervakken. |
 | `bestanden.js` | Schrijft de gebouwde stad weg als gewone stadsbestanden. |
 | `bouw.js` | Een hele stad bouwen, van begin tot eind: gebied kiezen, vakken verdelen, en alles wat over de naden heen gaat. |
 | `bronnen.js` | Open kaartgegevens ophalen. |
+| `doorbouwen.js` | De rest van de plaats maken terwijl er gespeeld wordt. |
 | `grond.js` | De grond: straat, stoep, gras en water per tegel. |
 | `heel.js` | Alle vakken samen aflezen als één stad. |
 | `inrichting.js` | Wegennet, bomen, straatmeubilair, hekken en geparkeerde auto's. |
@@ -537,7 +571,8 @@ Wie meerijdt heeft `pl.mode === 'tram'`, ook in de bus: `pl.tram` is dan het voe
 - Een stad met treinen in `world.json` (`treinen`) en een station uit de spoorkaart krijgt perrons en vertrekborden. Een spel dat reizen aanbiedt zet `G.treinReis = station => …`; `G.stationPlek(nummer, true)` zet de speler op het perron. De perrons liggen 76 cm boven de staven (`PERRONHOOG` in `ov/trein.js`), met een helling aan de einden en trapjes aan de straatkant.
 - `rooster.js` zoekt bij elke trein van het vertrekbord een spoor dat de goede kant op gaat en geeft dat aan `zetRooster()` in `ov/trein.js`. Een trein vertrekt op de minuut van het bord. In een gewoon spel gaat de klok zestig keer zo snel als de trein; daarom rijden er dan minder treinen dan er op het bord staan (`kiesTreinen()`). Met de echte tijd rijden ze allemaal.
 - Een tunnel van 250 meter of langer gaat onder de grond (`diep` in `baan.js`): eerst een open bak, dan de tunnel. Een station daarin krijgt een ondergronds perron en een gebouwtje met trap en lift. Een kortere tunnel is een overdekking met gras.
-- Utrecht Maliebaan ligt aan een spoor zonder reizigerstreinen. Een bedachte stoptrein rijdt er via Utrecht Blauwkapel heen en draait daar om. Zo’n `keerpunt` heeft geen perron en staat niet in de lijst met stations (`KEREN` in `tools/spoorkaart.py`).
+- Er zijn zes types reizigerstreinen, naar de maten van de treinen op het Nederlandse spoor maar zonder merk: `dubbeldekker`, `nieuw`, `doorloop` (hoge cabine), `laagvloer`, `sprinter` en `regio` (bedachte kleuren, ook voor de metro). `stelVoor()` in `soorten.js` kiest per dienst het type en de lengte. Een nieuw type is een regel in `TYPE` (`soorten.js`), een vorm in `VORM` (`treintypes.js`) en een rij in `DAKEN` (`bak.js`); `tools/test/los/treintypes.test.mjs` kijkt of het klopt en niet te zwaar is.
+- Utrecht Maliebaan ligt aan een spoor zonder reizigerstreinen. Een bedachte sprinter rijdt er via Utrecht Blauwkapel heen en draait daar om. Zo’n `keerpunt` heeft geen perron en staat niet in de lijst met stations (`KEREN` in `tools/spoorkaart.py`).
 - Een station een eigen gebouw geven: zet zijn code met een `hal` en eventueel een `kap` in `KENMERK` (`stationsoort.js`) en schrijf de vorm in `HAL` (`stationshal.js`). `stationsmodel.test.mjs` bouwt ze daarna allemaal na.
 - De spoorkaart opnieuw maken: `python3 -B -I tools/spoorkaart.py <map met kaartgegevens> <gtfs.zip>`.
 
@@ -613,7 +648,7 @@ Dat haalt de brongegevens op, maakt de tegels, kiest speelplekken, zet de stad i
 Goed om te weten over de tegels:
 
 - De browser bewaart de tegels per stadsversie. `direct` hoogt de versie zelf op. Wijzig je met de hand iets aan tegels of `stad.json`, hoog dan `"versie"` op en draai `node tools/compileer.mjs pack <id>`; anders blijft de oude stad in beeld.
-- `tools/dichtmuren.py` werkt de gebouwtegels na en is herhaalbaar: het zet een muur onder dakranden die anders open zijn, geeft blinde wanden aan de straat ramen, en geeft hoge gevels boven een winkelplint ramen.
+- `tools/dichtmuren.py` werkt de gebouwtegels na en is herhaalbaar: het zet een muur onder dakranden die anders open zijn, geeft blinde wanden aan de straat ramen, en geeft hoge gevels boven een winkelplint ramen. `node --stack-size=8000 tools/test/gevels.mjs [stad]` kijkt daarna met stralen of er nog ergens een gevel ontbreekt.
 - Elke muur in een tegel draagt vlaggen (vierde byte van `s`): de laagste twee bits zeggen aan welke kant hij staat (0 blind of gedeeld met de buren, 1 straatkant, 2 privékant), 8 = bovenbouw (de muur begint niet op de grond), 16 = kopgevel, 32 = de muur loopt boven de goot door, 64 = hoge bovenbouw die ramen krijgt vanaf de tweede verdieping. De shader in `engine/wereld/gevelstijl.js` tekent de ramen; `engine/wereld/gevel.js` zet de driedimensionale details erop.
 - Hekken, muurtjes en hagen komen uit `t.hek` en worden botslijnen (`addSeg` in `engine/kern/botsing.js`). Een haag is `zacht`: `collide(..., door = true)` laat een voertuig erdoorheen en zet `haag.t`, lopend houdt hij je tegen.
 - Komt een tegel niet binnen, dan ligt daar een effen vloer op de hoogte van de buren tot hij er alsnog is; je valt er niet doorheen.
@@ -660,8 +695,8 @@ Een klein spel kan ook een json-bestand zijn, zoals `game/data/modi/nachtrun.jso
 Engine en stad hebben elk een eigen versie (`engine/versie.json` en `stad.json`).
 
 - Een stad die bij het spel hoort komt altijd van de server. Bijwerken betekent: haar cache leegmaken en opnieuw laden.
-- Een stad van elders wordt via haar `pack.json` opgehaald en in de browser (of de computerversie) bewaard. Elk bestand wordt met zijn controlegetal vergeleken; ontbreekt er iets of klopt het niet, dan wordt er niets geïnstalleerd. Code uit zo'n stad draait nooit mee: alleen gegevens.
-- Een stad als eigen repository uitgeven: [STADSPAKKET.md](STADSPAKKET.md).
+- Een stad van elders wordt via haar `pack.json` opgehaald en in de browser (of de computerversie) bewaard. Elk bestand wordt met zijn controlegetal vergeleken; ontbreekt er iets of klopt het niet, dan wordt er niets geïnstalleerd. Eigen code en spellen van een pakket draaien mee uit die bewaarde bestanden, nooit rechtstreeks van internet; de speler kan ze per pakket uitzetten. Er is geen sandbox.
+- Het formaat, de ingang voor code en de grenzen: [STADSPAKKET.md](STADSPAKKET.md).
 - Bestanden van een oude versie ruimt de cache een halve minuut na het starten op.
 
 ### De lichte starter
@@ -676,8 +711,10 @@ Engine en stad hebben elk een eigen versie (`engine/versie.json` en `stad.json`)
 | `wacht` | na zoveel milliseconden stilte is de volgende bron aan de beurt |
 | `reserve` | `true` zet alles ook op de eigen host, als laatste uitwijk |
 | `vertrouwd` | steden uit een andere repository waarvan de code meegebouwd mag worden |
+| `pakketcode` | code uit een pakket dat de speler zelf toevoegt: `vrij` (standaard), `vragen` (aanzetten achter de vraag van het kinderslot) of `uit` |
+| `pakketlijst` | `uit` verbergt de lijsten met steden en spellen van anderen |
 
-- **Code blijft op de eigen host.** Alles wat JavaScript is hoort bij elkaar en bij één versie; een andere host kan er dus niets in veranderen, en de regels van de pagina (CSP) hoeven niet ruimer.
+- **Code van het spel blijft op de eigen host.** Alles wat JavaScript is hoort bij elkaar en bij één versie; een andere host kan er dus niets in veranderen, en de regels van de pagina (CSP) hoeven niet ruimer.
 - **Elk bestand is vastgezet** op grootte en SHA-256 in een lijst die bij de code staat. Geeft een bron een andere versie, dan telt dat als mislukt en komt de volgende.
 - **Alles wordt bewaard.** Een tweede bezoek vraagt bijna niets, een nieuwe versie haalt alleen op wat veranderde, en na één volledig bezoek start het spel zonder verbinding. Bij Instellingen staat hoeveel er bewaard is, met een knop om het te wissen.
 - `node tools/licht.mjs toets <map>` vraagt van elke bron een paar bestanden op en zegt of ze kloppen. Doe dat voor je een starter online zet.
@@ -699,7 +736,7 @@ Handige parameters in de URL:
 
 | Parameter | Doet |
 |---|---|
-| `?stad=<id>`, `?gl`, `?q=laag` (of `middel`, `hoog`) | stad, WebGL afdwingen, beeldkwaliteit |
+| `?stad=<id>`, `?gl`, `?q=laag` (of `zuinig`, `middel`, `hoog`) | stad, WebGL afdwingen, beeldkwaliteit |
 | `?sz=nu` | seizoen Nu: echte klok, weer en dienstregeling |
 | `?nu=2027-01-05T08:15` | doen alsof het dat moment is |
 | `?offline` | geen live gegevens ophalen |

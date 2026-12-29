@@ -30,22 +30,30 @@ import { goTo, setWay, game } from '../game.js';
 import { ui } from '../../engine/kern/melding.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { sparks, puff } from '../../engine/effect/fx.js';
+import { t as taalT } from './taal/index.js';
 
-export const POLICE_RANKS = ['Aspirant', 'Agent', 'Hoofdagent', 'Inspecteur', 'Commissaris'];
+export const POLICE_RANKS = ['aspirant', 'agent', 'hoofdagent', 'inspecteur', 'commissaris'];
 const CASES = STAD.boeven || [];
 /** meldingen die overal kunnen spelen, naast die van de stad zelf */
 const MEER = [
-  ['Tasjesroof', 'Kevin M.', 'mini21', [0.02, 0.3, 0.16]],
-  ['Winkeldiefstal', 'Patrick V.', 'tesla', [0.55, 0.56, 0.58]],
-  ['Gestolen bestelbus', 'Ronnie S.', 'sprinter', [0.04, 0.1, 0.34]],
-  ['Koperdiefstal', 'Henk de S.', 'merc', [0.1, 0.08, 0.05]],
-  ['Rijden zonder rijbewijs', 'Nordin A.', 'tt', [0.02, 0.34, 0.5]],
-  ['Ontsnapte gevangene', 'Dikke Frank', 'etron', [0.015, 0.015, 0.018]],
-  ['Inbraak bij een garage', 'Mo B.', 'mustang', [0.85, 0.3, 0.01]],
-  ['Gestolen fietsen', 'Ria K.', 'sprinter', [0.62, 0.6, 0.52]],
-  ['Geldautomaat opengebroken', 'Lange Joop', 'mustang', [0.03, 0.03, 0.035]],
-  ['Zakkenroller op de vlucht', 'Gerrit L.', 'mini21', [0.7, 0.04, 0.03]],
-].map(([title, suspect, car, col]) => ({ title, suspect, car, col }));
+  ['tasjesroof', 'Kevin M.', 'mini21', [0.02, 0.3, 0.16]],
+  ['winkeldiefstal', 'Patrick V.', 'tesla', [0.55, 0.56, 0.58]],
+  ['bestelbus', 'Ronnie S.', 'sprinter', [0.04, 0.1, 0.34]],
+  ['koper', 'Henk de S.', 'merc', [0.1, 0.08, 0.05]],
+  ['rijbewijs', 'Nordin A.', 'tt', [0.02, 0.34, 0.5]],
+  ['gevangene', 'Dikke Frank', 'etron', [0.015, 0.015, 0.018]],
+  ['garage', 'Mo B.', 'mustang', [0.85, 0.3, 0.01]],
+  ['fietsen', 'Ria K.', 'sprinter', [0.62, 0.6, 0.52]],
+  ['geldautomaat', 'Lange Joop', 'mustang', [0.03, 0.03, 0.035]],
+  ['zakkenroller', 'Gerrit L.', 'mini21', [0.7, 0.04, 0.03]],
+].map(([zaak, suspect, car, col]) => ({ zaak, suspect, car, col }));
+/** hoe de zaak heet. Een stad geeft een Nederlandse titel met de plek erachter; de plek kiezen we zelf, dus die vervalt */
+const zaakNaam = sc => {
+  if (sc.zaak) return taalT('zaak.' + sc.zaak);
+  const kaal = sc.title.replace(/\s+[A-Z].*$/, ''),
+    k = kaal.toLowerCase().replaceAll(' ', '-');
+  return taalT.heeft(`stad.${k}`) ? taalT(`stad.${k}`) : kaal;
+};
 export const MELDINGEN = 5;
 /** aanhoudingen over alle diensten samen bepalen je rang */
 let loopbaan = 0;
@@ -132,11 +140,11 @@ export function dropSpikeStrip() {
   const s = dienstState.suspect;
   if (!dienstState.active || dienstState.phase !== 'auto' || !s || spikeState.cd > 0) return false;
   if (s.wacht) {
-    ui.toast('Ga eerst naar de verdachte toe', 'spike');
+    ui.toast(taalT('dienst.gaEerstNaar'), 'spike');
     return false;
   }
   if (Math.hypot(s.x - pl.x, s.z - pl.z) > 220) {
-    ui.toast('Te ver weg voor een spijkermat. Kom dichterbij', 'spike');
+    ui.toast(taalT('dienst.teVerWeg'), 'spike');
     speel('fout', 0.5);
     return false;
   }
@@ -149,7 +157,7 @@ export function dropSpikeStrip() {
     spikeMesh.rotation.y = Math.atan2(-q.dz, q.dx);
   }
   speel('riem', 0.9);
-  ui.toast('Collega’s leggen verderop een spijkermat', 'spike');
+  ui.toast(taalT('dienst.collegasLeggenVerderop'), 'spike');
   return true;
 }
 
@@ -180,7 +188,7 @@ export function switchPoliceVehicle(type = 'gran') {
   copCar = politieWagen(type, x, z, ground(x, z, y + 1.5).h, h);
   enterCar(copCar);
   pl.fp = false;
-  ui.toast(type === 'sprinter' ? 'De politiebus staat klaar' : 'De surveillancewagen staat klaar', 'pveh');
+  ui.toast(type === 'sprinter' ? taalT('dienst.dePolitiebusStaat') : taalT('dienst.deSurveillancewagenStaat'), 'pveh');
 }
 /** ook een wagen die nog nagleed blijft weg */
 function ruimWagen() {
@@ -210,23 +218,23 @@ export function roepHalt() {
   const cr = dienstState.crook;
   if (!dienstState.active || dienstState.phase !== 'voet' || !cr) return false;
   if (pl.mode !== 'walk') {
-    ui.toast('Stap eerst uit', 'halt');
+    ui.toast(taalT('dienst.stapEerstUit'), 'halt');
     return true;
   }
   if (cr.herlaad > 0) return true;
-  say(pl, 'Halt, politie', 1.6);
+  say(pl, taalT('dienst.haltPolitie'), 1.6);
   speel('fout', 0.35);
   sfx.piep?.();
   if (Math.hypot(cr.x - pl.x, cr.z - pl.z) > 13) {
     cr.herlaad = 1.5;
-    ui.toast('Hij hoort je niet. Kom dichterbij', 'halt');
+    ui.toast(taalT('dienst.hijHoortJe'), 'halt');
     return true;
   }
   cr.herlaad = 6;
   cr.halt = (cr.halt || 0) + 1;
   cr.stun = Math.max(0.6, 2.6 - cr.halt * 0.7);
-  say(cr, cr.halt > 2 ? 'Echt niet meer' : 'Oké, oké, wacht even', 2);
-  ui.toast('Hij twijfelt. Ren erheen', 'halt');
+  say(cr, cr.halt > 2 ? taalT('dienst.echtNietMeer') : taalT('dienst.okeOkeWacht'), 2);
+  ui.toast(taalT('dienst.hijTwijfeltRen'), 'halt');
   return true;
 }
 
@@ -337,7 +345,7 @@ function weerGezien(s, dist, dt) {
   s.v = 8;
   zet(s);
   const w = streetAt(s.x, s.z);
-  ui.toast(w ? `Meldkamer: gezien op ${w}. Laat hem niet weer lopen` : 'Meldkamer: hij is weer gezien', '112');
+  ui.toast(w ? taalT('dienst.meldkamerGezienOp', { w }) : taalT('dienst.meldkamerHijIs'), '112');
   speel('knop', 0.8);
   goTo(s.x, s.z, 1);
 }
@@ -352,7 +360,7 @@ function maakPlan() {
 const DIENST = {
   klaar: (ok, uitkomst, extra, uitleg) => klaar(ok, uitkomst, extra, uitleg),
   maakDief: p => persoon(p, { fig: kiesFig(), t1: [0.03, 0.03, 0.035, 0.92], sc: 1 }),
-  naarVoet: c => naarVoet(c, 'De dief ziet je en rent weg. Ga erachteraan'),
+  naarVoet: c => naarVoet(c, taalT('dienst.deDiefZiet')),
   naarVlucht(auto) {
     ruimOpdracht();
     const m = dienstState.melding;
@@ -364,7 +372,7 @@ const DIENST = {
       suspect: auto,
       phase: 'auto',
       suspectHp: 100,
-      caseTitle: 'Gevlucht bij de controle',
+      caseTitle: taalT('dienst.gevluchtBijDe'),
       suspectName: kiesVerdachte(),
     });
   },
@@ -408,7 +416,12 @@ function volgende() {
   if (m.prio === 1) sfx.alarm?.();
   speel('knop', 1);
   ui.toast(
-    `Melding ${dienstState.nr} van ${MELDINGEN}, ${PRIO[m.prio].toLowerCase()}: ${dienstState.caseTitle.toLowerCase()}${naam ? ' ' + naam : ''}`,
+    taalT('dienst.nieuw', {
+      nr: dienstState.nr,
+      tot: MELDINGEN,
+      prio: PRIO()[m.prio].toLowerCase(),
+      wat: dienstState.caseTitle.toLowerCase() + (naam ? ' ' + naam : ''),
+    }),
     '112'
   );
 }
@@ -416,7 +429,7 @@ function volgende() {
 /** de vluchtauto klaarzetten bij de plek van de melding */
 function spawnSuspect(p) {
   const sc = rij[vluchtNr++ % rij.length];
-  dienstState.caseTitle = sc.title.replace(/\s+[A-Z].*$/, ''); // de plek in de naam van de stad vervalt: die kiezen we zelf
+  dienstState.caseTitle = zaakNaam(sc);
   dienstState.suspectName = sc.suspect;
   dienstState.phase = 'auto';
   dienstState.suspectHp = 100;
@@ -461,7 +474,7 @@ function bailOutCrook() {
   speel('autodeur', 0.9);
   naarVoet(
     persoon({ x: p.x, y: cy, z: p.z }, { fig: kiesFig(), t1: [0.02, 0.02, 0.024, 0.92], sc: 1, s: 1 }),
-    `${dienstState.suspectName} stapt uit en rent weg. Ga erachteraan`
+    taalT('dienst.staptUitEn', { naam: dienstState.suspectName })
   );
 }
 /** vanaf hier te voet: c is de verdachte */
@@ -480,7 +493,7 @@ function naarVoet(c, tekst) {
   dienstState.phase = 'voet';
   dienstState.arrestP = 0;
   setWay(null);
-  say(c, 'Mij krijg je niet', 3.2);
+  say(c, taalT('dienst.mijKrijgJe'), 3.2);
   ui.toast(tekst, 'bail');
   sfx.alarm?.();
 }
@@ -496,7 +509,7 @@ export function tryArrestCrook() {
 export function politiePrompt() {
   const cr = dienstState.crook;
   if (!dienstState.active || dienstState.phase !== 'voet' || !cr || pl.mode !== 'walk') return null;
-  return Math.hypot(cr.x - pl.x, cr.z - pl.z) <= 4.5 ? { t: 'boei', txt: 'Boeien om' } : null;
+  return Math.hypot(cr.x - pl.x, cr.z - pl.z) <= 4.5 ? { t: 'boei', txt: taalT('dienst.boeienOm') } : null;
 }
 
 /** de melding is klaar: opschrijven, betalen, en na de vijfde de uitslag */
@@ -519,7 +532,8 @@ function klaar(ok, uitkomst, extra = 0, uitleg = null) {
     addMoney(bedrag);
     sfx.arrest?.();
     speel('goed', 0.8);
-    tekst += `. € ${bedrag}${m?.opTijd ? ', op tijd' : ''}${oud !== dienstState.rank ? `. Je bent nu ${dienstState.rank.toLowerCase()}` : ''}`;
+    tekst += '. ' + taalT(m?.opTijd ? 'dienst.bedragOpTijd' : 'dienst.bedrag', { e: bedrag });
+    if (oud !== dienstState.rank) tekst += '. ' + taalT('dienst.nu', { rang: taalT('rang.' + dienstState.rank) });
   } else speel('verloren', 0.7);
   ui.toast(uitleg ? `${tekst}. ${uitleg}` : tekst, 'arrest');
   dienstState.log.push({
@@ -534,7 +548,7 @@ function klaar(ok, uitkomst, extra = 0, uitleg = null) {
   dienstState.dispatchT = 5;
 }
 function ontkomen() {
-  klaar(false, `${dienstState.suspectName} is ontkomen`);
+  klaar(false, taalT('dienst.isOntkomen', { naam: dienstState.suspectName }));
 }
 
 function completeArrest() {
@@ -542,7 +556,7 @@ function completeArrest() {
   if (target) sparks(target.x, target.y + 1.0, target.z, 22);
   klaar(
     true,
-    `${dienstState.suspectName} aangehouden`,
+    taalT('dienst.aangehouden', { naam: dienstState.suspectName }),
     clamp((120 - (dienstState.suspect?.jaagT ?? dienstState.melding?.t ?? 120)) * 1.5, 0, 150)
   );
 }
@@ -560,13 +574,21 @@ function einde() {
   } catch {}
   speel(n >= 3 ? 'gewonnen' : 'klaar', 0.9);
   toonUitslag({
-    kop: ['Zware dienst', 'Redelijke dienst', 'Goede dienst', 'Topdienst'][sterren],
-    baan: `${n} van ${MELDINGEN} opgelost, ${dienstState.opTijd} op tijd ter plaatse`,
+    kop: [
+      taalT('dienst.zwareDienst'),
+      taalT('dienst.redelijkeDienst'),
+      taalT('dienst.goedeDienst'),
+      taalT('dienst.topdienst'),
+    ][sterren],
+    baan: taalT('dienst.vanOpgelostOp', { n, tot: MELDINGEN, opTijd: dienstState.opTijd }),
     rijen: dienstState.log,
-    tekst: `€ ${dienstState.verdiend} verdiend${dienstState.verdiend > record && record ? ', je beste dienst tot nu toe' : ''}. Je rang is ${dienstState.rank.toLowerCase()}.`,
+    tekst: taalT(dienstState.verdiend > record && record ? 'dienst.uitslagBeste' : 'dienst.uitslag', {
+      e: dienstState.verdiend,
+      rang: taalT('rang.' + dienstState.rank),
+    }),
     knoppen: [
-      ['Nog een dienst', () => G.switchMode('politie')],
-      ['Rondlopen', () => G.switchMode('vrij')],
+      [taalT('dienst.nogEenDienst'), () => G.switchMode('politie')],
+      [taalT('dienst.rondlopen'), () => G.switchMode('vrij')],
     ],
   });
 }
@@ -692,7 +714,7 @@ function roepRichting(s) {
   const w = streetAt(s.x, s.z);
   if (!w || w === straat) return;
   if (straat) {
-    ui.toast(`Meldkamer: hij rijdt nu op ${w}`, 'straat');
+    ui.toast(taalT('dienst.meldkamerHijRijdt', { w }), 'straat');
     speel('klik', 0.6);
     straatT = G.time + 7;
   }
@@ -743,7 +765,7 @@ function jaag(s, dist, plSpd, dt) {
     s.v *= 0.75;
     if (!s.geraakt) {
       s.geraakt = 1;
-      ui.toast('Raak. Nog een paar tikken en zijn auto houdt ermee op', 'spikehit');
+      ui.toast(taalT('dienst.raakNogEen'), 'spikehit');
     }
   }
   s.jaagT += dt;
@@ -799,7 +821,7 @@ export function updatePolitieDienst(dt) {
   dienstState.wijkt = stapWijken(dt, wagen);
   if (dienstState.wijkt > 1 && !gezegdWijk) {
     gezegdWijk = true;
-    ui.toast('Het verkeer gaat voor je aan de kant', 'wijk');
+    ui.toast(taalT('dienst.hetVerkeerGaat'), 'wijk');
   }
   document.body.classList.toggle('politie-voet', dienstState.phase === 'voet' && pl.mode === 'walk');
 
@@ -812,7 +834,7 @@ export function updatePolitieDienst(dt) {
       if (m.soort === 'vlucht' ? dienstState.suspect && !dienstState.suspect.wacht : terPlaatse()) {
         m.opTijd = m.rest >= 0;
         if (m.opTijd) {
-          ui.toast('Ter plaatse, op tijd', 'plaats');
+          ui.toast(taalT('dienst.terPlaatseOp'), 'plaats');
           speel('tel', 0.8);
         }
       }
@@ -839,7 +861,7 @@ export function updatePolitieDienst(dt) {
       sparks(s.x, s.y + 0.4, s.z, 30);
       sfx.hit?.(0.9);
       speel('knal', 0.5);
-      ui.toast('Lek: hij rijdt op zijn velgen verder', 'spikehit');
+      ui.toast(taalT('dienst.lekHijRijdt'), 'spikehit');
     }
   }
 
@@ -897,7 +919,7 @@ export function updatePolitieDienst(dt) {
       sfx.alarm?.();
       speel('turbo', 0.8);
       puff(0, s.x, s.y + 0.4, s.z, 0, 1, 0, 1.2, 1.2, [0.3, 0.3, 0.32], 0.6);
-      ui.toast('Hij ziet je en gaat ervandoor. Zet zijn auto klem', '112');
+      ui.toast(taalT('dienst.hijZietJe'), '112');
     }
   } else {
     jaag(s, dist, plSpd, dt);

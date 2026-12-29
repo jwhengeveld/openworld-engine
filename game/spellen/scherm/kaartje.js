@@ -1,9 +1,11 @@
 // Het kaartje in de hoek: de ondergrond eenmaal tekenen, daarna elk beeld de stukken eromheen, met wegen, spoor en punten.
 import { STAD } from '../../engine/kern/stad.js';
+import { getal } from '../../engine/kern/taal/taal.js';
 import { KLUS } from '../klus.js';
 import { GEB, KN, KM, kaart, tegelOp, taak, cls, G } from '../../engine/kern/core.js';
 import { pl } from '../../engine/speler/player.js';
 import { net, nearSegs } from '../../engine/wereld/net.js';
+import { MAAT, inVakken, nogMaken, opGemaakt, opVak } from '../../engine/wereld/vakken.js';
 import { S } from '../../engine/kern/voortgang.js';
 import { PLACES, game } from '../game.js';
 import { trams, NR } from '../../engine/ov/tram.js';
@@ -16,7 +18,7 @@ import { spuitPlek, activeTaxi } from '../stadextra.js';
 import { tekenRoute } from '../kaart/route.js';
 
 let map;
-export const dist = d => (d < 1000 ? `${Math.round(d / 5) * 5} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`);
+export const dist = d => (d < 1000 ? `${Math.round(d / 5) * 5} m` : `${getal(d / 1000, 1)} km`);
 const COL = {
   1: 'f7f6f2',
   2: 'f1ece2',
@@ -74,6 +76,7 @@ export function tekenKaartje(c, { lijn, punten = [] } = {}) {
   g.fillRect(0, 0, c.width, c.height);
   g.setTransform(k, 0, 0, k, c.width / 2 - x * k, c.height / 2 - z * k);
   g.drawImage(map, GEB.x, GEB.z, GEB.w, GEB.h);
+  nogNiet(g);
   if (lijn?.length > 1) {
     g.lineJoin = g.lineCap = 'round';
     for (const [w, kl] of [
@@ -106,24 +109,59 @@ const pad = (g, P) => {
 export let rails = [],
   KL = [],
   GR = null;
-/** overzichtskaart: 2 m per beeldpunt; vlakbij de speler ligt er een scherp stuk van een halve meter overheen */
-export function buildMap(W, B) {
-  const c = document.createElement('canvas');
-  c.width = KN;
-  c.height = KM;
-  const g = c.getContext('2d'),
-    im = g.createImageData(KN, KM),
-    d = new Uint32Array(im.data.buffer),
-    A = kaart();
-  for (let i = 0; i < d.length; i++) d[i] = KP[A[i]];
-  g.putImageData(im, 0, 0);
-  g.lineCap = g.lineJoin = 'round';
-  g.setTransform(0.5, 0, 0, 0.5, -GEB.x / 2, -GEB.z / 2);
+/** een rechthoek van de overzichtskaart kleuren naar de grondsoort, in stroken zodat er nooit een heel groot plaatje nodig is */
+function grondOp(g, x, z, w, h) {
+  const A = kaart(),
+    m = GEB.w / KN,
+    c0 = Math.max(0, Math.round((x - GEB.x) / m)),
+    r0 = Math.max(0, Math.round((z - GEB.z) / m)),
+    c1 = Math.min(KN, Math.round((x + w - GEB.x) / m)),
+    r1 = Math.min(KM, Math.round((z + h - GEB.z) / m)),
+    n = c1 - c0;
+  if (n < 1) return;
+  const s = document.createElement('canvas');
+  s.width = n;
+  for (let r = r0; r < r1; r += 512) {
+    const k = (s.height = Math.min(512, r1 - r)),
+      q = s.getContext('2d'),
+      im = q.createImageData(n, k),
+      d = new Uint32Array(im.data.buffer);
+    for (let j = 0, i = 0; j < k; j++) for (let c = c0, o = (r + j) * KN; c < c1; c++) d[i++] = KP[A[o + c]];
+    q.putImageData(im, 0, 0);
+    g.drawImage(s, GEB.x + c0 * m, GEB.z + r * m, n * m, k * m);
+  }
+}
+function wegenOp(g, E) {
   for (const [k, w, col] of WEGK) {
     g.strokeStyle = col;
     g.lineWidth = w;
-    for (const e of net.E) if (e.k === k) pad(g, e.p);
+    for (const e of E) if (e.k === k) pad(g, e.p);
   }
+}
+/** wat nog gemaakt wordt ligt er lichter bij, met een dun lijntje eromheen */
+function nogNiet(g) {
+  const L = inVakken ? nogMaken() : [];
+  if (!L.length) return;
+  g.fillStyle = 'rgba(247,246,242,.5)';
+  g.strokeStyle = 'rgba(51,64,76,.28)';
+  g.lineWidth = 6;
+  g.beginPath();
+  for (const [a, b] of L) g.rect(a * MAAT, -(b + 1) * MAAT, MAAT, MAAT);
+  g.fill();
+  g.stroke();
+}
+/** overzichtskaart: 2 m per beeldpunt; vlakbij de speler ligt er een scherp stuk van een halve meter overheen */
+export function buildMap(W, B) {
+  const c = document.createElement('canvas'),
+    f = Math.min(1, 4096 / Math.max(KN, KM)); // de kaart van een heel grote stad past anders niet in het geheugen van een telefoon
+  c.width = Math.round(KN * f);
+  c.height = Math.round(KM * f);
+  const g = c.getContext('2d'),
+    s = c.width / GEB.w;
+  g.lineCap = g.lineJoin = 'round';
+  g.setTransform(s, 0, 0, s, -GEB.x * s, -GEB.z * s);
+  grondOp(g, GEB.x, GEB.z, GEB.w, GEB.h);
+  wegenOp(g, net.E);
   rails = W.rails.map(r => {
     const q = [];
     for (let i = 0; i < r.length; i += 3) q.push([r[i], 0, -r[i + 1]]);
@@ -143,6 +181,34 @@ export function buildMap(W, B) {
   } else g.arc(0, 0, 2400, 0, 7);
   g.stroke();
   map = c;
+  if (inVakken)
+    opVak.push(function* (v) {
+      // een nieuw vak: de grond was tot nu toe in grote lijnen getekend
+      const x = v.a * MAAT,
+        z = -(v.b + 1) * MAAT,
+        E = [];
+      let n = 0;
+      for (const e of net.E) {
+        if (++n % 4000 === 0) yield;
+        const p = e.p[0],
+          q = e.p[e.p.length - 1],
+          r = e.L + 20;
+        if ((p[0] > x - r && p[0] < x + MAAT + r && p[2] > z - r && p[2] < z + MAAT + r) || (q[0] > x && q[0] < x + MAAT && q[2] > z && q[2] < z + MAAT)) E.push(e); // prettier-ignore
+      }
+      yield;
+      g.save();
+      g.beginPath();
+      g.rect(x, z, MAAT, MAAT);
+      g.clip();
+      g.setLineDash([]);
+      grondOp(g, x, z, MAAT, MAAT);
+      wegenOp(g, E);
+      g.strokeStyle = '#5b5f69';
+      g.lineWidth = 3;
+      for (const r of rails) pad(g, r);
+      g.restore();
+      vlx = 1e9; // ook het scherpe stuk opnieuw
+    });
   KL = [...net.E].filter(e => net.names[e.n] && e.k <= 6 && e.L > 12).sort((p, q) => q.L - p.L);
 }
 const DN = 960,
@@ -199,6 +265,7 @@ export function scherp(x, z) {
 export const onder = g => {
   g.drawImage(map, GEB.x, GEB.z, GEB.w, GEB.h);
   if (vlak) g.drawImage(vlak.c, vlak.x - DM / 2, vlak.z - DM / 2, DM, DM);
+  nogNiet(g);
   g.fillStyle = '#fbf3e2';
   for (const n of ['passage', 'noord', 'link', 'kop', 'ah']) {
     const P = WK?.gangen?.[n]?.[0];

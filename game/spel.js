@@ -4,6 +4,7 @@ import { regels } from './engine/kern/spelregels.js';
 import { EGGS } from './spellen/klus.js';
 import { keuzes } from './engine/scherm/hud.js';
 import { beginLaden, halte, toonKeuze, laadFout } from './engine/scherm/start.js';
+import { STANDNAAM, geleerd, kies as kiesStand, leesApparaat, onthoud, vergeet } from './engine/kern/apparaat.js';
 import * as T from 'three';
 import { buildContact } from './engine/beeld/contact.js';
 import { titel, naarStart, shotOp } from './engine/scherm/titel.js';
@@ -152,6 +153,7 @@ import { initBoot, toggleZeil } from './engine/speler/boot.js';
 import { isKijker, toggleKijker, zoomKijker, updateKijker } from './engine/beeld/kijker.js';
 import { zoomDrone } from './spellen/drone/drone.js';
 import { terug } from './spellen/scherm/terug.js';
+import './spellen/scherm/padspel.js';
 import {
   GAME_MODES,
   buildModes,
@@ -179,6 +181,7 @@ import {
 } from './spellen/modes.js';
 import { selectWeapon, cycleWeapon, herlaad } from './spellen/actie/combat.js';
 import { toonVerder, hervatNu, bewaarNu } from './spellen/bewaar/bewaar.js';
+import { t as tekst2 } from './spellen/taal/index.js';
 const $ = i => document.getElementById(i),
   P = new URLSearchParams(location.search);
 loadSet();
@@ -186,8 +189,7 @@ G.pl = pl;
 G.GAME_MODES = GAME_MODES;
 G.bewaarNu = bewaarNu;
 /* alleen bestaande kwaliteiten: een verzonnen ?q= liet het starten crashen */ const kwaliteit = n =>
-    Object.hasOwn(QUALITY, n),
-  qn = [P.get('q'), G.set.q].find(kwaliteit) || 'middel';
+  Object.hasOwn(QUALITY, n);
 const cv = $('c');
 let R,
   scale = 1,
@@ -207,10 +209,10 @@ const fail = e => {
   window.ngErr = String(e?.stack || e);
   laadFout(
     /WebGL|WebGPU|context|adapter/i.test(e?.message)
-      ? 'Je browser kan het 3D-beeld niet tekenen: WebGL 2 staat uit of wordt niet ondersteund. Zet hardwareversnelling aan in de instellingen van je browser en start de browser opnieuw, of probeer een andere browser (een recente Chrome, Edge, Firefox of Safari).'
+      ? tekst2('kern.geenWebgl')
       : navigator.onLine === false
-        ? 'Er is geen internetverbinding. Controleer je verbinding en probeer het opnieuw.'
-        : 'Er ging iets mis bij het ophalen van de stad.'
+        ? tekst2('kern.geenNet')
+        : tekst2('kern.stadMis')
   );
 };
 /** het spel kan niet verder: terug naar het lijnbord, met de reden en een knop om opnieuw te laden */
@@ -232,18 +234,45 @@ function stuk(tekst, fout) {
   $('kies').inert = true;
   kapot = () => {
     laadFout(tekst);
-    $('l-wat').textContent = 'Het spel is gestopt';
-    $('l-weer').textContent = 'Opnieuw laden';
+    $('l-wat').textContent = tekst2('kern.gestopt');
+    $('l-weer').textContent = tekst2('kern.herlaad');
     $('l-pct').textContent = '';
   };
   kapot();
   $('l-weer').focus();
 }
-G.beeldWeg = info =>
-  stuk(
-    'Het beeld is weggevallen: de videokaart is er even tussenuit geweest, bijvoorbeeld na de slaapstand of door te weinig geheugen. Laad de pagina opnieuw om verder te spelen.',
-    info
-  );
+const beeldStuk = info => stuk(tekst2('kern.beeldWeg'), info);
+/** het beeld viel weg. De eerste keer gewoon opnieuw beginnen op dezelfde plek; gebeurt het binnen tien minuten nog eens, dan in een lichtere stand. Helpt dat ook niet, dan het uitlegscherm */
+G.beeldWeg = info => {
+  const nu = Date.now();
+  let vorige = 0;
+  try {
+    vorige = +sessionStorage.getItem('beeld-weg') || 0;
+    sessionStorage.setItem('beeld-weg', nu);
+    if (!+sessionStorage.getItem('beeld-weg')) return beeldStuk(info);
+  } catch {
+    return beeldStuk(info);
+  }
+  if (nu - vorige < 6e5) {
+    const s = G.stand;
+    if (!s?.vanzelf || s.trede === 'zuinig') return beeldStuk(info);
+    onthoud(s.naam, s.trede, 'weg');
+  }
+  kapot = () => {};
+  const u = new URL(location.href);
+  if (playing) u.searchParams.set('verder', '');
+  bewaarNu();
+  location.replace(u);
+};
+/** na het herstel hoort ?verder niet in het adres te blijven staan */
+const naHerstel = () => {
+  try {
+    if (!P.has('verder') || !sessionStorage.getItem('beeld-weg')) return;
+    const u = new URL(location.href);
+    u.searchParams.delete('verder');
+    history.replaceState(history.state, '', u);
+  } catch {}
+};
 /** een fout in de lus mag het beeld niet stilletjes bevriezen: per plek één keer in de console, en het tekenen gaat door */
 const gemeld = new Set();
 let reeks = 0,
@@ -269,11 +298,7 @@ const roepVeilig = (naam, ...a) => veilig(() => roep(naam, ...a));
 /** lukt een heel beeld keer op keer niet, dan is doorgaan zinloos */
 function ronde(goed) {
   reeks = goed ? 0 : reeks + 1;
-  if (reeks >= 90)
-    stuk(
-      'Er ging iets mis in het spel en het komt niet vanzelf goed. Laad de pagina opnieuw om verder te spelen.',
-      laatsteFout
-    );
+  if (reeks >= 90) stuk(tekst2('kern.kapot'), laatsteFout);
 }
 /** het lijnbord schrijft bij elke halte zijn eigen tekst: een melding blijft daar overheen staan */
 const halt = (n, d) => {
@@ -282,18 +307,27 @@ const halt = (n, d) => {
   return p;
 };
 async function boot() {
-  $('q-' + qn).checked = true;
+  const wens = [P.get('q'), G.set.q].find(kwaliteit),
+    app = { ...(await leesApparaat(P.has('gl'))), mobiel: G.mobile, bureau: G.desktop },
+    stand = (G.stand = { ...kiesStand(app, wens, geleerd(app.naam)), naam: app.naam }),
+    qn = stand.q;
+  $('q-' + (wens || 'auto')).checked = true;
+  /* wat het spel zelf koos en waarom, in gewone woorden */ for (const id of ['q-uitleg', 's-q-uitleg'])
+    $(id).textContent = stand.vanzelf
+      ? tekst2('kern.standNu', { stand: STANDNAAM[stand.trede].toLowerCase(), reden: stand.reden })
+      : tekst2('kern.standRaad', { stand: STANDNAAM[stand.raad].toLowerCase(), reden: stand.reden });
   for (const i of document.querySelectorAll('[name=q]'))
     i.onchange = () => {
       G.set.q = i.value;
       saveSet();
+      vergeet();
       if (kwaliteit(P.get('q'))) return;
       location.reload();
     };
   const t0 = performance.now();
   beginLaden(qn);
   G.debug = P.has('debug');
-  R = G.R = await buildRenderer(cv, qn, P.has('gl'));
+  R = G.R = await buildRenderer(cv, qn, P.has('gl'), stand.licht);
   for (const [k, v] of P.entries())
     if (k.startsWith('q.')) {
       const key = k.slice(2);
@@ -361,7 +395,8 @@ async function boot() {
   addEventListener('resize', () => resize(R, scale));
   initInput(cv);
   initUI(() => {
-    ui.toast('Nieuwe beeldkwaliteit: de pagina laadt opnieuw');
+    vergeet();
+    ui.toast(tekst2('kern.nieuweStand'));
     setTimeout(() => location.reload(), 600);
   }, W);
   G.crowd = G.set.crowd;
@@ -447,7 +482,7 @@ async function boot() {
       const p = remotePlayers.getPlayer(id);
       if (p && Math.hypot(p.x - pl.x, p.z - pl.z) < 90) {
         sfx.horn?.();
-        say(p, 'TOET!', 1.8);
+        say(p, tekst2('kern.toet'), 1.8);
       }
     },
     onRoomChanged: (name, isPriv, count, info) => G.updateMpUI?.(info),
@@ -614,6 +649,7 @@ async function boot() {
     else {
       toonKeuze();
       toonVerder(start);
+      naHerstel();
     }
     verreStad(W.ver, pl.x, pl.z, () => new Promise(r => setTimeout(r, 120)));
   }
@@ -695,7 +731,7 @@ function begin() {
 }
 G.radioTxt = (n, t) => {
   const e = $('radio');
-  e.children[0].textContent = n || 'Radio uit';
+  e.children[0].textContent = n || tekst2('kern.radioUit');
   e.children[1].textContent = t;
   e.classList.add('on');
   clearTimeout(G.rt_);
@@ -753,7 +789,7 @@ G.openCode = openCode;
 G.racePrompt = () => {
   if (activeRace() || ietsAnders() || G.gameMode !== 'vrij' || !(pl.mode === 'walk' || Math.abs(pl.v) < 8)) return null;
   const r = nearStreetRace(10);
-  return r ? { t: 'race', txt: `Straatrace: ${r.naam}` } : null;
+  return r ? { t: 'race', txt: tekst2('kern.race', { naam: r.naam }) } : null;
 };
 function keys() {
   on('F1', helpWissel);
@@ -839,7 +875,7 @@ function keys() {
   ['Digit1', 'Digit2', 'Digit3'].forEach((k, i) =>
     on(k, () => {
       if (activeMissie()?.state === 'RINGING') {
-        i < 2 ? chooseMissie(i) : stopMissie('Oproep geweigerd');
+        i < 2 ? chooseMissie(i) : stopMissie(tekst2('kern.geweigerd'));
         return;
       }
       style(VIEWS[i]);
@@ -862,6 +898,14 @@ function keys() {
     },
     { passive: false }
   );
+  /* controller: knoppen zonder vaste toets */
+  on('wapen+', () => playing && !ui.open && combat.enabled && cycleWeapon(1));
+  on('wapen-', () => playing && !ui.open && combat.enabled && cycleWeapon(-1));
+  G.padZoom = v => {
+    if (pl.mode === 'drone') zoomDrone(Math.exp(v * 1.4));
+    else if (isKijker()) zoomKijker(Math.exp(v * 1.3));
+  };
+  G.kijkerAan = isKijker;
   on('KeyV', () => {
     if (pl.mode === 'drone') return;
     if (view.name !== '3d') {
@@ -891,7 +935,7 @@ function keys() {
       if (G.spelToetsH?.()) return;
       if (pl.mode === 'car' && (pl.car?.bel === 9 || pl.car?.kit === 'balk')) {
         pl.car.nood = pl.car.nood ? 0 : 1;
-        ui.toast(pl.car.nood ? 'Zwaailicht & sirene aan!' : 'Zwaailicht & sirene uit');
+        ui.toast(pl.car.nood ? tekst2('kern.sireneAan') : tekst2('kern.sireneUit'));
         network?.broadcastHonk();
       } else
         pl.mode === 'bike'
@@ -930,11 +974,11 @@ function keys() {
       setWeather(n);
       ui.toast(
         {
-          helder: 'Het klaart op',
-          wolken: 'Er drijven wolken over',
-          bewolkt: 'Het trekt dicht',
-          regen: season.wit ? 'Er komt sneeuw aan' : 'Er komt regen aan',
-          mist: 'Er komt mist opzetten',
+          helder: tekst2('kern.weer.helder'),
+          wolken: tekst2('kern.weer.wolken'),
+          bewolkt: tekst2('kern.weer.bewolkt'),
+          regen: season.wit ? tekst2('kern.weer.sneeuw') : tekst2('kern.weer.regen'),
+          mist: tekst2('kern.weer.mist'),
         }[n]
       );
       wT = 240;
@@ -949,9 +993,12 @@ function keys() {
       G.set.sz = n;
       saveSet();
       ui.toast(
-        { lente: 'Het wordt lente', zomer: 'Het wordt zomer', herfst: 'Het wordt herfst', winter: 'Het wordt winter' }[
-          n
-        ]
+        {
+          lente: tekst2('kern.seizoen.lente'),
+          zomer: tekst2('kern.seizoen.zomer'),
+          herfst: tekst2('kern.seizoen.herfst'),
+          winter: tekst2('kern.seizoen.winter'),
+        }[n]
       );
     }
   });
@@ -1103,7 +1150,7 @@ function eigenTijd() {
   zetLive(false);
   G.set.sz = season.name;
   saveSet();
-  ui.toast('Je hebt de tijd nu zelf in de hand. Terug naar het echte moment? Kies Nu bij de instellingen', 'tijd');
+  ui.toast(tekst2('kern.eigenTijd'), 'tijd');
 }
 let last = 0,
   pAcc = 0,
@@ -1131,7 +1178,6 @@ function loop(t) {
     dt *= 1 + (slowS - 1) * e;
   }
   if (ui.open) {
-    input.menuPad();
     acc += real;
     if (acc < 0.25) return;
     acc = 0;
@@ -1167,7 +1213,8 @@ function loop(t) {
   }
   if (G.set.dyn && real < 0.5) {
     gem += (real - gem) * 0.04;
-    if (real > (G.q.simpel ? 1 / 27 : G.mobile ? 1 / 42 : 1 / 49) && real < 0.12) slow += real;
+    if (real > (G.q.simpel ? 1 / 27 : G.mobile ? 1 / 42 : 1 / 49) && (real < 0.12 || gem > 0.09))
+      slow += real; /* een losse hapering telt niet, een spel dat steeds zo traag is wel */
     else if (real < (G.q.simpel ? 1 / 31 : 1 / 56)) fast += real;
     else {
       slow *= 0.98;
@@ -1185,6 +1232,9 @@ function loop(t) {
         gems.length = trap + 1;
         zetTrap(trap + 1);
       }
+    } else if (slow > 12 && trap === maxTrap) {
+      slow = 0;
+      teZwaar();
     } else if (fast > rust && trap) {
       opT = t;
       zetTrap(trap - 1);
@@ -1201,8 +1251,17 @@ const TRAP = [
     [0.78, 3],
     [0.7, 3],
   ],
-  maxTrap = G.qn === 'hoog' || G.qn === 'ultra' ? 4 : TRAP.length - 1,
+  maxTrap = TRAP.length - 1,
   gems = [];
+/** ook met alles teruggeschroefd blijft het haperen: de volgende keer begint het spel lichter. Koos de speler de stand zelf, dan zeggen we alleen wat helpt */
+let gezegd = false;
+function teZwaar() {
+  const s = G.stand;
+  if (gezegd || !playing || s.trede === 'zuinig' || gem < 1 / 24) return;
+  gezegd = true;
+  if (s.vanzelf) onthoud(s.naam, s.trede, 'traag');
+  ui.toast(s.vanzelf ? tekst2('kern.hapertVanzelf') : tekst2('kern.hapert'), 'stand');
+}
 let trap = 0,
   rust = 5,
   opT = -1e9,

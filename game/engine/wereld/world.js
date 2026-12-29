@@ -1,10 +1,11 @@
 // De wereld opbouwen: grond, gebouwen, water en de verre stad, en welke tegel klaarstaat.
 import { stadsbestand, heeftLaag } from '../kern/stad.js';
 import * as T from 'three';
-import { texture, G, U, GEB, TNX, TNY, pak, textureArray, zetBasis, tk } from '../kern/core.js';
+import { texture, G, U, GEB, TNX, TNY, pak, textureArray, zetBasis, lapBasis, tk } from '../kern/core.js';
 import { LAY, materialen } from './grond.js';
-import { verreGrond } from './verte.js';
+import { verreGrond, lapGrond, zetVer } from './verte.js';
 import { water } from './water.js';
+import { opVak, inVakken } from './vakken.js';
 export { opTegel, afTegel, celDetail, opGat, bij, stroom, stroomKlaar } from './stroom.js';
 export { straatkleur, straatvlak } from './straatvlak.js';
 export { verreStad } from './verte.js';
@@ -26,7 +27,7 @@ const kleurTex = (n, opts, fb) => (heeftLaag('kleurkaarten') ? optTex(stadsbesta
 /** laadt texturen en bouwt grond, verre stad en water op */
 export async function buildWorld(sc) {
   scene = sc;
-  const sz = G.mobile ? 512 : 1024;
+  const sz = G.licht ? 512 : 1024;
   const [tA, tN, ortho, gevel, gevelMat, straat, straatMat, B] = await Promise.all([
     textureArray(LAY, sz),
     textureArray(
@@ -35,11 +36,11 @@ export async function buildWorld(sc) {
       true
     ),
     // een telefoon toont de luchtfoto toch op 2048 punten: heeft de stad een kleine variant (lagen: 'kleinfoto'), haal dan die op
-    (G.mobile && heeftLaag('kleinfoto')
+    (G.licht && heeftLaag('kleinfoto')
       ? texture(stadsbestand('ortho-klein.jpg'), { clamp: true, max: 2048 })
       : Promise.reject()
     )
-      .catch(() => texture(stadsbestand('ortho.jpg'), { clamp: true, max: G.mobile ? 2048 : 4096 }))
+      .catch(() => texture(stadsbestand('ortho.jpg'), { clamp: true, max: G.licht ? 2048 : 4096 }))
       .catch(() => nevelTex(98, 114, 82, 255, false)),
     kleurTex('gevelkleur.png', { clamp: true }, () => nevelTex(0, 0, 0, 0, false)),
     kleurTex('gevelmat.png', { clamp: true, linear: true }, () => nevelTex(0, 0, 0, 0, true)),
@@ -49,7 +50,7 @@ export async function buildWorld(sc) {
   ]);
   basis = B;
   zetBasis(
-    B.ruw('kaart'),
+    inVakken ? B.ruw('kaart').slice() /* daar komen de vakken in */ : B.ruw('kaart'),
     B.getallen('hoogte', (GEB.w * GEB.h) / 100),
     B.h.venster ? B.getallen('rand', (GEB.w * GEB.h) / 625) : null
   );
@@ -76,6 +77,25 @@ export async function buildWorld(sc) {
   };
   materialen(uni);
   verreGrond(uni);
+  if (inVakken)
+    opVak.push(function* (v, P) {
+      const [x, z, w, h] = P.h.lap,
+        C = { x, z, w, h };
+      lapBasis(C, P.h.tegels, P.ruw('kaart'), P.getallen('hoogte', (w * h) / 100));
+      yield;
+      for (const [ix, iy] of P.h.tegels) {
+        lapGrond(ix * 250, -(iy + 1) * 250);
+        yield;
+      }
+      if (!P.h.ver) return;
+      let af = null,
+        weg = false;
+      zetVer(v.a, v.b).then(f => (weg ? f() : (af = f)));
+      return () => {
+        weg = true;
+        af?.();
+      };
+    });
   await water();
   return { uni, basis: B };
 }

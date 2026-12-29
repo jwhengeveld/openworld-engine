@@ -14,6 +14,7 @@ import { opKaart, halteNaam } from './losbus.js';
 import { STOEL, meeBak, bouwBak, opBus } from './busbak.js';
 import { reis, beginReis, haltReis, wegReis, eindReis, uitPlek } from './reis.js';
 import { zetReizigers, stapReizigers, halteReizigers, wachtOp } from './busreizigers.js';
+import { t as tekst } from '../taal/index.js';
 
 const /** deuren: meters achter de neus */
   DEUREN = [0.9, 5.9],
@@ -45,7 +46,7 @@ export function busThing() {
     if (b || c.type !== 'bus' || !c.rit || !(c.halt >= 0) || Math.abs(c.v) > 0.3 || Math.abs(c.y - pl.y) > 1.8) return;
     if (c.halt >= laatsteHalte(c.rit.p)) return;
     const k = deurBij(c, BEREIK);
-    if (k >= 0) b = { t: 'tram', o: c, k, txt: `Bus ${c.rit.p.L[1]} naar ${naarNaam(c.rit.p)} instappen` };
+    if (k >= 0) b = { t: 'tram', o: c, k, txt: tekst('ov.busIn', { lijn: c.rit.p.L[1], naar: naarNaam(c.rit.p) }) };
   });
   return b;
 }
@@ -158,11 +159,11 @@ function voorbij(B, m, s) {
 export function busBinnen() {
   const B = pl.tram,
     c = B.bus;
-  if (c.halt >= 0 && B.open > 0.6) return { t: 'uit', txt: `Uitstappen bij ${reis.st[reis.i]}` };
-  if (pl.sit) return { t: 'staan', txt: 'Opstaan', soft: true };
+  if (c.halt >= 0 && B.open > 0.6) return { t: 'uit', txt: tekst('ov.uitBij', { stop: reis.st[reis.i] }) };
+  if (pl.sit) return { t: 'staan', txt: tekst('ov.opstaan'), soft: true };
   const i = stoelBij(B);
-  if (i >= 0) return { t: 'zit', o: i, txt: 'Gaan zitten', soft: !pl.fp };
-  return { t: 'wacht', txt: `Volgende halte: ${reis.st[reis.i]}`, soft: true };
+  if (i >= 0) return { t: 'zit', o: i, txt: tekst('ov.zitten'), soft: !pl.fp };
+  return { t: 'wacht', txt: tekst('ov.volgende', { stop: reis.st[reis.i] }), soft: true };
 }
 export function busDoe(n) {
   const B = pl.tram;
@@ -209,7 +210,7 @@ export function busStap(dt) {
       halteReizigers(B, c.halt);
       if (c.halt === B.H.at(-1)) {
         B.einde = 3.5;
-        speak?.('Eindpunt. Wilt u allemaal uitstappen?');
+        speak?.(tekst('ov.eindAllen'));
       }
     }
   } else if (!staat && B.at >= 0) {
@@ -248,7 +249,7 @@ function onderweg(B, dt) {
     B.gong = 1;
     const eind = i === B.H.length - 1;
     sfx.gong?.();
-    speak?.(`Volgende halte: ${reis.st[i]}.${eind ? ' Dit is het eindpunt.' : ''}`);
+    speak?.(tekst(eind ? 'ov.omroepEindBus' : 'ov.omroep', { stop: reis.st[i] }));
     roep('reis', 'nader', reis);
   }
   B.staat.stop = reis.stop;
@@ -394,7 +395,7 @@ export function busUit(terug = false, eind = false) {
   /* met je gezicht naar het voertuig: je ziet het wegrijden, en de camera staat er niet middenin */ pl.h += Math.PI;
   pl.yaw = pl.h - Math.PI / 2;
   sfx.door();
-  if (terug && B.bus.rit === null) ui.toast('Deze bus rijdt niet verder. Je staat bij de laatste halte');
+  if (terug && B.bus.rit === null) ui.toast(tekst('ov.busKlaar'));
   eindReis(eind || reis.i === reis.st.length - 1);
 }
 haak('stap', dt => {

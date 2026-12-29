@@ -6,16 +6,25 @@ import { treeHash } from '../../engine/wereld/nature.js';
 import { cars } from '../../engine/leven/actors.js';
 import { TYPES } from '../../engine/bouw/geo.js';
 import { START, raakVast } from '../../engine/speler/player.js';
+import { t as tekst } from './taal/index.js';
 
 export const STRAAL = 27;
 const WATER = 17,
   HUIS = 18;
 const LOOP = new Set([2, 3, 4, 5, 6, 8, 9, 10, 11, 14, 15, 16, 19, 20, 21, 22, 23]);
 const SOORTEN = {
-  gras: [[10, 11, 12], 'Grasveld'],
-  plein: [[14, 15, 5], 'Plein'],
-  speel: [[16, 22], 'Speelplek'],
-  woon: [[2, 9, 6], 'Woonstraat'],
+  get gras() {
+    return [[10, 11, 12], tekst('veld.grasveld')];
+  },
+  get plein() {
+    return [[14, 15, 5], tekst('veld.plein')];
+  },
+  get speel() {
+    return [[16, 22], tekst('veld.speelplek')];
+  },
+  get woon() {
+    return [[2, 9, 6], tekst('veld.woonstraat')];
+  },
 };
 const RING = [[0, 0]];
 for (const [r, n] of [
@@ -89,7 +98,7 @@ export function zoekPlekken(bij, max = 5) {
   const namen = {};
   for (const q of uit) {
     const s = straatBij(q.x, q.z);
-    let t = `${SOORTEN[q.soort][1]}${s ? ` bij ${s}` : ''}`;
+    let t = s ? tekst('veld.bij', { wat: SOORTEN[q.soort][1], straat: s }) : SOORTEN[q.soort][1];
     if (namen[t]) t += ` (${++namen[t]})`;
     else namen[t] = 1;
     q.naam = t;

@@ -1,5 +1,6 @@
 // Autorijden en fietsen: motor, versnellingen, grip, botsen en schade.
 import { roep } from '../kern/haken.js';
+import { getal } from '../kern/taal/taal.js';
 import { regels } from '../kern/spelregels.js';
 import { rand, terug, G, ground, tegelOp, gatOp, clamp, lerp, smooth, haag } from '../kern/core.js';
 import { TYPES } from '../bouw/geo.js';
@@ -20,6 +21,7 @@ import { schud, camOpnieuw } from './camera.js';
 import { isWater } from './lopen.js';
 import { solids, carCircles } from './vast.js';
 import { leave } from './doen.js';
+import { t as tekst } from '../taal/index.js';
 
 /** houdt de speler aan de rand van de stad tegen en meldt dat */
 export function edge() {
@@ -31,10 +33,7 @@ export function edge() {
       pl.vz -= vn * n.z;
       pl.v *= 0.9;
     }
-    ui.toast(
-      wijkvak(STAD.rand, pl.x, pl.z) || `Hier houdt ${STAD.naam} op. Daarachter is het vast ook gezellig`,
-      'rand'
-    );
+    ui.toast(wijkvak(STAD.rand, pl.x, pl.z) || tekst('rijden.rand', { stad: STAD.naam }), 'rand');
   }
 }
 
@@ -277,8 +276,7 @@ export function carStep(dt) {
     if (pl.y <= y) {
       const jumpD = Math.hypot(pl.x - pl.fly[0], pl.z - pl.fly[1]);
       G.ev?.('sprong', jumpD);
-      if (jumpD > 8 && saveJumpRecord(jumpD))
-        ui.toast(`Nieuw sprong-record: ${jumpD.toFixed(1).replace('.', ',')} m!`, 'jrec');
+      if (jumpD > 8 && saveJumpRecord(jumpD)) ui.toast(tekst('rijden.sprong', { m: getal(jumpD, 1) }), 'jrec');
       if (jumpD > 14) G.slowMo?.(0.48, 0.55);
       pl.fly = null;
       landKlop(pl, pl.vy);
@@ -305,7 +303,7 @@ export function carStep(dt) {
     sfx.splash();
     splash(pl.x, pl.y, pl.z, 60);
     G.ev?.('nat');
-    ui.toast('De auto staat weer op de weg. Hij druipt nog wat');
+    ui.toast(tekst('rijden.uitWater'));
     const q = nearest(pl.lx ?? pl.x, pl.lz ?? pl.z, CARS, 200) || { x: 60, z: 20, h: 0 };
     pl.x = q.x;
     pl.z = q.z;
@@ -408,7 +406,7 @@ export function bikeStep(dt) {
   if (isWater(g2)) {
     leave(true);
     sfx.splash();
-    ui.toast('Plons! Dat was geen stoep');
+    ui.toast(tekst('rijden.plons'));
     return;
   }
   pl.y = pl.y - g2.h > 0.4 ? Math.max(g2.h, pl.y - 6 * dt) : lerp(pl.y, g2.h, 1 - Math.exp(-dt * 16));

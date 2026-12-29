@@ -180,8 +180,9 @@ export function ovBalk(h) {
   const [bord, d] = r.children;
   set(bord, String(h.lim));
   bord.classList.toggle('over', h.over);
-  const m = /^Nog (.+)$/.exec(h.d);
-  set(d.children[0], m ? m[1] : h.d);
+  /* nog: de afstand tot de halte; anders staat er in d een zin */
+  const m = h.nog != null;
+  set(d.children[0], m ? h.nog : h.d);
   d.children[0].classList.toggle('zin', !m);
   set(d.children[1], tekst(m ? 'ov.tot' : 'ov.bij', { stop: h.stop, reizigers: tekst('ov.reizigers', { n: h.n }) }));
   show(d.children[2], h.c < 0.85);
@@ -189,7 +190,7 @@ export function ovBalk(h) {
   const t = $('ov-tijd'),
     tx = h.echt || h.tijd?.tekst || '';
   set(t, tx);
-  t.className = h.tijd?.laat || /laat/.test(tx) ? 'laat' : '';
+  t.className = h.tijd?.laat || h.laat ? 'laat' : '';
 }
 
 // ---- de stand van de modus, linksboven

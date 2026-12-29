@@ -20,6 +20,8 @@ import { padAan } from './karthud.js';
 import { opKartStart, daagUitKart, heeftRit } from './uitdagen.js';
 import { STAD } from '../../engine/kern/stad.js';
 import { telwoord } from '../deel.js';
+import { getal } from '../../engine/kern/taal/taal.js';
+import { t } from './taal/index.js';
 
 const kaartje = b => {
   const P = lijn(b).P.map(p => [p.x, p.z]);
@@ -31,56 +33,71 @@ export default {
   instellingen: [
     {
       sleutel: 'baan',
-      naam: 'Baan',
+      get naam() {
+        return t('spel.baan');
+      },
       rooster: true,
       std: () => kartState.baan,
       opties: () =>
         BANEN.map(b => ({
           w: b.id,
           t: b.naam,
-          sub: `${(lijn(b).L / 1000).toFixed(1).replace('.', ',')} km, ${b.ronden} ronden`,
+          sub: t('spel.lengte', { km: getal(lijn(b).L / 1000, 1), n: b.ronden }),
           kaart: kaartje(b),
         })),
     },
     {
       sleutel: 'vorm',
-      naam: 'Wat rijd je?',
+      get naam() {
+        return t('spel.watRijdJe');
+      },
       std: 'race',
       opties: () => [
-        { w: 'race', t: 'Losse race' },
-        { w: 'beker', t: `Beker: alle ${BANEN.length} banen` },
+        { w: 'race', t: t('spel.losseRace') },
+        { w: 'beker', t: t('spel.bekerAlleBanen', { n: BANEN.length }) },
       ],
     },
     {
       sleutel: 'klas',
-      naam: 'Snelheid',
+      get naam() {
+        return t('kart.snelheid');
+      },
       std: () => kartState.klas,
-      opties: KLASSEN.map(k => ({ w: k.id, t: k.naam })),
+      opties: () => KLASSEN.map(k => ({ w: k.id, t: k.naam })),
     },
     /* met z'n allen op een toetsenbord of met controllers, dus niet op een aanraakscherm zonder */
     {
       sleutel: 'spelers',
-      naam: 'Spelers',
+      get naam() {
+        return t('kart.spelers');
+      },
       onthoud: false,
       toon: () => !document.body.classList.contains('touch') || padAan(),
       std: () => kartState.spelers || 1,
       opties: [1, 2, 3, 4].map(n => ({ w: n, t: String(n) })),
     },
   ],
-  extra: () => (heeftRit() ? [['Daag iemand uit', daagUitKart]] : []),
+  extra: () => (heeftRit() ? [[t('spel.daagIemandUit'), daagUitKart]] : []),
   record: w => {
     opKartStart(w);
     const r = record(w.baan, w.klas);
-    return r?.race ? `Jouw beste tijd: ${klok(r.race, true)}` : 'Hier heb je nog geen tijd staan';
+    return r?.race ? t('spel.jouwBesteTijd', { tijd: klok(r.race, true) }) : t('spel.hierHebJe');
   },
-  reizen: 'Op de kartbaan rijd je er zelf heen.', // op de kaart niet meteen ergens heen
+  get reizen() {
+    return t('spel.opDeKartbaan');
+  }, // op de kaart niet meteen ergens heen
   regels: { autoVast: true, hud: 'race', deuren: false, spul: false },
   tekening: 'M3 15h2l2-4h7l2 4h5v3h-2M8 18h7M7 16a2 2 0 1 0 .1 0M17 16a2 2 0 1 0 .1 0M11 11V7h3',
   id: 'kart',
   heeft: 'kartbanen',
   geenBranden: true,
-  naam: 'Karten',
-  desc: `${telwoord(STAD.kartbanen?.length).replace(/^./, c => c.toUpperCase())} ${STAD.kartbanen?.length === 1 ? 'baan' : 'banen'} vol bochten om doorheen te driften, met voorwerpen om naar elkaar te gooien. Voor een tot vier spelers.`,
+  get naam() {
+    return t('kart.karten');
+  },
+  get desc() {
+    const n = STAD.kartbanen?.length;
+    return t('spel.uitleg', { n, aantal: telwoord(n).replace(/^./, c => c.toUpperCase()) });
+  },
   bouw: buildKart,
   css: true,
   keuzes: kartKeuzes,
@@ -115,10 +132,10 @@ export default {
   hulp: () =>
     G.kartActive
       ? [
-          ['Driften', 'Spatie'],
-          ['Voorwerp gebruiken', 'F'],
-          ['Achteromkijken', 'C'],
-          ...(kartState.spelers < 3 ? [['Keuzes', 'I']] : []),
+          [t('spel.driften'), 'Spatie'],
+          [t('spel.voorwerpGebruiken'), 'F'],
+          [t('spel.achteromkijken'), 'C'],
+          ...(kartState.spelers < 3 ? [[t('spel.keuzes'), 'I']] : []),
         ]
       : null,
 };

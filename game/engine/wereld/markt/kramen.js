@@ -1,5 +1,6 @@
 // De kramen zelf: per soort hoe het zeil, de tafel en de waren eruitzien.
 import * as T from 'three';
+import { t as tekst } from '../../taal/index.js';
 import { GB } from '../../bouw/geo.js';
 import { maat, HOUT, STAAL, GLAD, VERF } from '../../bouw/waren.js';
 import { PI, OM, KN } from '../markt.js';
@@ -34,7 +35,9 @@ export const KRAAM = [
   {
     n: 'Kaas van Kees',
     p: 2,
-    t: 'Een stuk oude kaas. Je ruikt nu naar vakantie in Gouda',
+    get t() {
+      return tekst('kraam.kaas');
+    },
     k: GEEL,
     r: [0.05, 0.1, 0.035],
     v: [0.055, 0.17, 0.035],
@@ -91,7 +94,9 @@ export const KRAAM = [
   {
     n: 'Haring Hans',
     p: 3,
-    t: 'Hap, slik, weg. Met uitjes. Praat even met niemand',
+    get t() {
+      return tekst('kraam.haring');
+    },
     k: BLAUW,
     r: MARINE,
     b: ['#f7f4ea', '#123f8c', 0, '#c4161c'],
@@ -179,7 +184,9 @@ export const KRAAM = [
   {
     n: 'Stroopwafels',
     p: 2,
-    t: 'Warm! Anderhalve minuut extra snel op pure stroop',
+    get t() {
+      return tekst('kraam.stroopwafel');
+    },
     k: ORANJE,
     r: [0.2, 0.07, 0.015],
     v: [0.62, 0.55, 0.44],
@@ -239,7 +246,9 @@ export const KRAAM = [
   {
     n: 'Bloemen van Bep',
     p: 4,
-    t: 'Een bos tulpen. Voor wie? Dat zeg je lekker niet',
+    get t() {
+      return tekst('kraam.bloemen');
+    },
     k: ROZE,
     r: [0.03, 0.09, 0.03],
     b: ['#1e5b33', '#ffffff', 1, '#ff9ec4'],
@@ -318,7 +327,9 @@ export const KRAAM = [
   {
     n: 'Sokken & Theedoeken',
     p: 5,
-    t: 'Tien paar sokken, waarvan negen linker',
+    get t() {
+      return tekst('kraam.sokken');
+    },
     k: GROEN,
     r: [0.1, 0.09, 0.08],
     v: [0.6, 0.57, 0.5],
@@ -395,7 +406,9 @@ export const KRAAM = [
   {
     n: 'Patat Puur',
     p: 4,
-    t: 'Patatje met. Pas op voor de meeuwen!',
+    get t() {
+      return tekst('kraam.patat');
+    },
     k: ROOD,
     r: WIJN,
     b: ['#c4161c', '#ffffff', 1, '#ffd23c'],
@@ -545,7 +558,9 @@ export const KRAAM = [
   {
     n: 'Telefoonhoesjes',
     p: 5,
-    t: 'Een hoesje voor een telefoon die niet meer bestaat',
+    get t() {
+      return tekst('kraam.hoesje');
+    },
     k: PAARS,
     r: ZWART,
     v: [0.03, 0.03, 0.035],
@@ -592,7 +607,9 @@ export const KRAAM = [
   {
     n: 'Oliebollen',
     p: 2,
-    t: 'Vers gebakken. Je trui is nu wit van de suiker',
+    get t() {
+      return tekst('kraam.oliebol');
+    },
     k: ORANJE,
     r: ROOD,
     b: ['#fff6df', '#b3261e', 1, '#e07b1a'],
@@ -637,7 +654,9 @@ export const KRAAM = [
   {
     n: 'Groente & Fruit',
     p: 2,
-    t: 'Een appel per dag. Je loopt weer als een kievit',
+    get t() {
+      return tekst('kraam.fruit');
+    },
     k: GROEN,
     r: [0.035, 0.1, 0.03],
     v: [0.05, 0.16, 0.03],
@@ -726,7 +745,9 @@ export const KRAAM = [
   {
     n: 'Schoenen Sjoerd',
     p: 6,
-    t: 'Een paar schoenen. Een linker en nog een linker',
+    get t() {
+      return tekst('kraam.schoenen');
+    },
     k: BLAUW,
     r: [0.12, 0.1, 0.08],
     v: [0.3, 0.28, 0.25],
@@ -785,7 +806,9 @@ export const KRAAM = [
   {
     n: 'Knuffels & Speelgoed',
     p: 4,
-    t: 'Een knuffelbeer. Hij luistert, maar geeft geen advies',
+    get t() {
+      return tekst('kraam.knuffel');
+    },
     k: TURK,
     r: [0.4, 0.06, 0.16],
     v: [0.62, 0.5, 0.1],
@@ -847,7 +870,9 @@ export const KRAAM = [
   {
     n: 'Potten & Pannen',
     p: 5,
-    t: 'Een koekenpan. Ook handig tegen meeuwen',
+    get t() {
+      return tekst('kraam.pannen');
+    },
     k: ROOD,
     r: [0.07, 0.08, 0.1],
     v: [0.55, 0.55, 0.52],
@@ -948,7 +973,9 @@ export const KRAAM = [
   {
     n: 'Bakker Brood',
     p: 2,
-    t: 'Warm brood. De helft is op voor je thuis bent',
+    get t() {
+      return tekst('kraam.brood');
+    },
     k: [0.42, 0.2, 0.05],
     r: [0.3, 0.2, 0.1],
     v: [0.66, 0.6, 0.5],
@@ -1006,7 +1033,9 @@ export const KRAAM = [
   {
     n: 'Eieren & Honing',
     p: 3,
-    t: 'Een half dozijn eieren. Dat zijn er zes. Meestal',
+    get t() {
+      return tekst('kraam.eieren');
+    },
     k: [0.74, 0.46, 0.08],
     r: [0.16, 0.1, 0.04],
     v: [0.6, 0.47, 0.22],

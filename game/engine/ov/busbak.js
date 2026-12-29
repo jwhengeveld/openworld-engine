@@ -1,6 +1,7 @@
 // Binnenkant van de lijnbus: stuur, tafel met werkende knoppen, schermen, stoelen en deuren. Alleen zichtbaar als je van binnenuit kijkt.
 // Maten zoals de tramtafel in cabine.js: de neus op z = 0, vooruit is -z, rechts is +x.
 import * as T from 'three';
+import { t as zeg } from '../taal/index.js';
 import { G, clamp, ground } from '../kern/core.js';
 import {
   maakBediening,
@@ -52,14 +53,7 @@ let B = null,
   zicht = 0,
   open = 0,
   langs = null;
-const ZICHT = [
-  ['cabine', 'Achter het stuur'],
-  ['voor', 'Vlak voor de bus'],
-  ['reiziger', 'Mee op een zitplaats'],
-  ['achter', 'Achter de bus'],
-  ['langs', 'Langs de weg'],
-  ['boven', 'Vanuit de lucht'],
-];
+const ZICHT = ['cabine', 'voor', 'reiziger', 'achter', 'langs', 'boven'];
 function bouw() {
   const Q = maakBediening(),
     b = Q.vast,
@@ -446,11 +440,11 @@ export function busZicht(n) {
   pl.camWeg = 1;
   pl.yaw = pl.h - Math.PI / 2 + (zicht === 2 ? -0.3 : 0);
   pl.pitch = [-0.25, -0.04, -0.06, -0.13][zicht] ?? 0;
-  if (n === undefined) ui.toast(ZICHT[zicht][1], 'zicht' + zicht);
+  if (n === undefined) ui.toast(zeg('ov.buszicht.' + ZICHT[zicht]), 'zicht' + zicht);
   return true;
 }
 /** waar je nu vandaan kijkt: cabine, voor, reiziger, achter, langs of boven */ export const busStandpunt = () =>
-  ZICHT[zicht][0];
+  ZICHT[zicht];
 /** gegevens voor de schermen; de dienst (ovsim) vult dit elk beeld */
 export const busStaat = {
   open: 0,
@@ -538,7 +532,7 @@ G.busCam = (dt, cam, setFov) => {
   }
   if (pl.fp && zicht > 2) zicht = 0;
   else if (!pl.fp && zicht < 3) zicht = 3;
-  const k = ZICHT[zicht][0],
+  const k = ZICHT[zicht],
     in_ = k === 'cabine' || k === 'reiziger';
   G.busBinnen = in_;
   B.kap.visible = in_;

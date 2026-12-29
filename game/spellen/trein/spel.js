@@ -13,6 +13,9 @@ import { tekenNet } from './netkaart.js';
 import '../../engine/spoor/stad.js';
 import { aangekomen, gaNaar, kanNaar, vooruit } from './overstap.js';
 import { bouwScherm, toonScherm } from './scherm.js';
+import { getal } from '../../engine/kern/taal/taal.js';
+import { t as motor } from '../../engine/taal/index.js';
+import { t as tekst } from './taal/index.js';
 
 let rit = null,
   nu = null,
@@ -20,9 +23,9 @@ let rit = null,
   klaarT = 0;
 /** wat er nu gereden wordt, voor tests en andere spellen */
 export const treinState = { get rit() { return rit; }, get nu() { return nu; } }; // prettier-ignore
-const vraag = () => G.kiesSpel('trein', () => ui.toast('Kies je rit bij Keuzes als je wilt vertrekken', 'trein')),
-  km = m => (m / 1000).toFixed(m < 9500 ? 1 : 0).replace('.', ','),
-  ver = d => (d > 1500 ? `${Math.round(d / 1000)} km hiervandaan` : 'hier');
+const vraag = () => G.kiesSpel('trein', () => ui.toast(tekst('spel.kiesJeRit'), 'trein')),
+  km = m => getal(m / 1000, m < 9500 ? 1 : 0),
+  ver = d => (d > 1500 ? tekst('spel.kmHiervandaan', { km: Math.round(d / 1000) }) : tekst('spel.hier'));
 /** soorten treinen die van `van` naar `naar` rijden */
 const soorten = w => ['sprinter', 'intercity'].filter(s => bestemmingen(w.van, s).some(b => b.i === w.naar));
 /** vanaf welke minuut van de dag je wilt vertrekken */
@@ -43,7 +46,7 @@ if (net) {
       setView('3d', true);
       /* pas nu: bij het begin zet het spel de klok zelf */ G.hour = net.uur ?? G.hour;
       if (s) G.stationPlek(s.i, true);
-      ui.toast(`Welkom in ${net.n}`, 'aan');
+      ui.toast(tekst('spel.welkomIn', { stad: net.n }), 'aan');
     }, 400);
   }, 200);
   laadKaart().catch(() => {});
@@ -82,7 +85,7 @@ function hendel(dt) {
 function door() {
   const L = rit.loop;
   if (nu.zelf || L.bij === L.haltes.length - 1) return;
-  if (L.volgende.kop - L.s < 900 && L.bij < 0) return ui.toast('We zijn er bijna', 'door');
+  if (L.volgende.kop - L.s < 900 && L.bij < 0) return ui.toast(tekst('spel.weZijnEr'), 'door');
   L.door();
   rit.gereed = false;
   rit.wachtT = 0;
@@ -95,27 +98,32 @@ function aankomst() {
     const u = L.dienst.uitslag();
     G.losMuis?.();
     toonUitslag({
-      kop: u.score > 84 ? 'Keurig gereden' : u.score > 60 ? 'Aangekomen' : 'Hobbelig, maar we zijn er',
-      baan: `${nu.vanNaam} – ${h.naam}, ${km(nu.weg.m)} km`,
+      kop:
+        u.score > 84
+          ? tekst('spel.keurigGereden')
+          : u.score > 60
+            ? tekst('spel.aangekomen')
+            : tekst('spel.hobbeligMaarWe'),
+      baan: tekst('spel.km', { van: nu.vanNaam, naar: h.naam, km: km(nu.weg.m) }),
       rijen: [
-        { naam: 'Op tijd', tijd: `${u.optijd[0]} van ${u.optijd[1]}` },
-        { naam: 'Netjes bij het perron', tijd: u.meer.find(q => /plek/.test(q[0]))?.[1] || 'niet gemeten' },
-        { naam: 'Zacht geremd', tijd: `${u.zacht}%` },
-        { naam: 'Aan de snelheid gehouden', tijd: `${u.snel}%` },
-        { naam: 'Stations bediend', tijd: `${u.haltes[0]} van ${u.haltes[1]}` },
-        ...(u.meer.find(q => /sein/.test(q[0]))
-          ? [{ naam: 'Door het rode sein', tijd: u.meer.find(q => /sein/.test(q[0]))[1] }]
+        { naam: tekst('spel.opTijd'), tijd: tekst('spel.van', { n: u.optijd[0], tot: u.optijd[1] }) },
+        {
+          naam: tekst('spel.netjesBijHet'),
+          tijd: u.meer.find(q => q[0] === motor('ov.naast'))?.[1] || tekst('spel.nietGemeten'),
+        },
+        { naam: tekst('spel.zachtGeremd'), tijd: `${u.zacht}%` },
+        { naam: tekst('spel.aanDeSnelheid'), tijd: `${u.snel}%` },
+        { naam: tekst('spel.stationsBediend'), tijd: tekst('spel.van', { n: u.haltes[0], tot: u.haltes[1] }) },
+        ...(u.meer.find(q => q[0] === motor('ov.sein'))
+          ? [{ naam: tekst('spel.roodSein'), tijd: u.meer.find(q => q[0] === motor('ov.sein'))[1] }]
           : []),
-        { naam: 'Score', tijd: String(u.score), ik: true },
+        { naam: tekst('spel.score'), tijd: String(u.score), ik: true },
       ],
-      tekst:
-        u.zacht < 60
-          ? 'Begin eerder met remmen: een trein heeft een kilometer nodig.'
-          : 'De reizigers hebben hun koffie nog.',
+      tekst: u.zacht < 60 ? tekst('spel.beginEerderMet') : tekst('spel.deReizigersHebben'),
       knoppen: [
-        ['Volgende rit', () => vraag()],
-        ['Nog een keer', () => begin(nu.keus)],
-        ...(kanNaar(s) ? [[`Uitstappen in ${h.naam}`, () => uit(s)]] : []),
+        [tekst('spel.volgendeRit'), () => vraag()],
+        [tekst('spel.nogEenKeer'), () => begin(nu.keus)],
+        ...(kanNaar(s) ? [[tekst('spel.uitstappenIn', { station: h.naam }), () => uit(s)]] : []),
       ],
       meta: { spel: 'trein', score: u.score },
     });
@@ -123,7 +131,7 @@ function aankomst() {
       const k = 'trein-' + nu.sleutel;
       if (u.score > +(localStorage.getItem(k) || 0)) localStorage.setItem(k, u.score);
     } catch {}
-  } else ui.toast(`Je bent in ${h.naam}. Stap maar uit`, 'aan');
+  } else ui.toast(tekst('spel.jeBentIn', { station: h.naam }), 'aan');
 }
 /** uitstappen: de stad rond dit station laden en op het perron neerzetten */
 function uit(s) {
@@ -140,7 +148,7 @@ function uit(s) {
 function begin(w) {
   const r = weg(w);
   if (!r) {
-    ui.toast('Naar dit station rijdt nu geen trein', 'trein');
+    ui.toast(tekst('spel.naarDitStation'), 'trein');
     return vraag();
   }
   const m = vertrek(r, minuut(w));
@@ -159,9 +167,7 @@ function begin(w) {
   klaarT = 0;
   const L = rit.loop;
   ui.toast(
-    nu.zelf
-      ? 'Wacht op groen, sluit de deuren en geef rustig gas'
-      : `Ga lekker zitten. We rijden naar ${nu.naarNaam}, ${km(r.weg.m)} km`,
+    nu.zelf ? tekst('spel.wachtOpGroen') : tekst('spel.gaLekkerZitten', { naar: nu.naarNaam, km: km(r.weg.m) }),
     'trein'
   );
   nu.tot = L.haltes.at(-1).aan;
@@ -187,7 +193,7 @@ function actie() {
   }
   if (L.bij >= 0 && L.open) {
     const s = kaart.stations[L.haltes[L.bij].st];
-    if (L.bij === 0) ui.toast('We gaan zo rijden', 'deur');
+    if (L.bij === 0) ui.toast(tekst('spel.weGaanZo'), 'deur');
     else if (kanNaar(s)) uit(s);
   }
   return true; /* anders zou E je midden op het spoor uit de trein zetten */
@@ -204,29 +210,41 @@ function tip() {
         ? null
         : {
             t: L.groen ? 'ding' : 'wacht',
-            txt: L.groen ? 'Deuren dicht' : `Vertrek ${klok(rit.minuut + L.haltes[L.bij].af / 60)}`,
+            txt: L.groen
+              ? tekst('spel.deurenDicht')
+              : tekst('scherm.vertrek', { tijd: klok(rit.minuut + L.haltes[L.bij].af / 60) }),
           }
       : L.bij < 0 || (L.deuren < 0.01 && L.volgende && Math.abs(L.volgende.kop - L.s) < 60)
-        ? { t: 'ding', txt: 'Deuren open' }
+        ? { t: 'ding', txt: tekst('spel.deurenOpen') }
         : null;
   }
-  return L.bij > 0 && L.open ? { t: 'ding', txt: `Uitstappen in ${L.haltes[L.bij].naam}` } : null;
+  return L.bij > 0 && L.open ? { t: 'ding', txt: tekst('spel.uitstappenIn', { station: L.haltes[L.bij].naam }) } : null;
 }
 export default {
   id: 'trein',
-  naam: 'Trein',
-  desc: 'Kies twee stations en rijd zelf, of ga als reiziger bij het raam zitten. Het spoor, de stations en het land ernaast zijn echt.',
+  get naam() {
+    return tekst('spel.trein');
+  },
+  get desc() {
+    return tekst('spel.kiesTweeStations');
+  },
   tekening:
     'M7 3h10a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM4 10h16M12 3v7M8 14.5h.1M16 14.5h.1M8 18l-3 4M16 18l3 4M6.5 20h11',
   css: true,
   eigenBord: true,
-  terug: 'Later',
-  reizen: 'In de trein volg je het spoor.',
+  get terug() {
+    return tekst('spel.later');
+  },
+  get reizen() {
+    return tekst('spel.inDeTrein');
+  },
   laad: laadKaart,
   instellingen: [
     {
       sleutel: 'van',
-      naam: 'Vertrek van',
+      get naam() {
+        return tekst('spel.vertrekVan');
+      },
       onthoud: false,
       std: () => kies?.van ?? beginpunten()[0]?.i,
       opties: () => {
@@ -237,61 +255,100 @@ export default {
     },
     {
       sleutel: 'rol',
-      naam: 'Jij bent',
+      get naam() {
+        return tekst('spel.jijBent');
+      },
       onthoud: false,
       std: () => kies?.rol || 'machinist',
       opties: [
-        { w: 'machinist', t: 'Machinist', sub: 'zelf rijden' },
-        { w: 'reiziger', t: 'Reiziger', sub: 'bij het raam' },
+        {
+          w: 'machinist',
+          get t() {
+            return tekst('spel.machinist');
+          },
+          get sub() {
+            return tekst('spel.zelfRijden');
+          },
+        },
+        {
+          w: 'reiziger',
+          get t() {
+            return tekst('spel.reiziger');
+          },
+          get sub() {
+            return tekst('spel.bijHetRaam');
+          },
+        },
       ],
     },
     {
       sleutel: 'naar',
-      naam: 'Naar',
+      get naam() {
+        return tekst('spel.naar');
+      },
       rooster: true,
       opties: w => bestemmingen(w.van).map(b => ({ w: b.i, t: b.n, sub: `${b.min} min` })),
     },
     {
       sleutel: 'soort',
-      naam: 'Trein',
+      get naam() {
+        return tekst('spel.trein');
+      },
       toon: w => soorten(w).length > 1,
       opties: w =>
         soorten(w).map(s => ({
           w: s,
           t: SOORT[s].naam,
-          sub: s === 'sprinter' ? 'stopt overal' : 'slaat kleine stations over',
+          sub: s === 'sprinter' ? tekst('spel.stoptOveral') : tekst('spel.slaatKleineStations'),
         })),
     },
     {
       sleutel: 'type',
-      naam: 'Welke trein',
+      get naam() {
+        return tekst('spel.welkeTrein');
+      },
       onthoud: false,
       toon: w => !!weg(w),
       opties: w =>
-        treintypes(weg(w)).map((t, i) => ({ w: t, t: TYPE[t].naam, sub: i ? TYPE[t].sub : 'rijdt op deze lijn' })),
+        treintypes(weg(w)).map((t, i) => ({ w: t, t: TYPE[t].naam, sub: i ? TYPE[t].sub : tekst('spel.rijdtOpDeze') })),
     },
     {
       sleutel: 'zit',
-      naam: 'Zitten',
+      get naam() {
+        return tekst('spel.zitten');
+      },
       onthoud: false,
       toon: w => w.rol === 'reiziger' && !!TYPE[w.type]?.zit,
       opties: [
-        { w: 'boven', t: 'Boven' },
-        { w: 'beneden', t: 'Beneden' },
+        {
+          w: 'boven',
+          get t() {
+            return tekst('spel.boven');
+          },
+        },
+        {
+          w: 'beneden',
+          get t() {
+            return tekst('spel.beneden');
+          },
+        },
       ],
     },
   ],
   record(w) {
     const r = kaart && weg(w);
     setTimeout(() => tekenNet(kaart, w, r?.weg), 0);
-    if (!kaart) return 'De spoorkaart wordt geladen';
+    if (!kaart) return tekst('spel.deSpoorkaartWordt');
     if (!r) return '';
     let s = 0;
     try {
       s = +localStorage.getItem(`trein-${kaart.stations[w.van].c}-${kaart.stations[w.naar].c}`) || 0;
     } catch {}
     const n = r.haltes.length - 2;
-    return `${km(r.weg.m)} km, ${n ? `${n} ${n === 1 ? 'station' : 'stations'} onderweg` : 'zonder tussenstop'}${s ? `. Je beste score: ${s}` : ''}`;
+    return (
+      tekst(n ? 'spel.onderweg' : 'spel.zonderStop', { n, km: km(r.weg.m) }) +
+      (s ? '. ' + tekst('spel.besteScore', { s }) : '')
+    );
   },
   bouw(scene) {
     rit = new Rit(scene);
@@ -308,7 +365,7 @@ export default {
     if (w?.verder) return;
     if (!w || w.van == null || w.naar == null) return void vraag();
     if (kaart) begin(w);
-    else laadKaart().then(() => G.gameMode === 'trein' && begin(w), () => ui.toast('De spoorkaart is niet te laden. Kijk of je internet hebt', 'trein')); // prettier-ignore
+    else laadKaart().then(() => G.gameMode === 'trein' && begin(w), () => ui.toast(tekst('spel.deSpoorkaartIs'), 'trein')); // prettier-ignore
   },
   stop: einde,
   stap(dt) {
@@ -321,11 +378,11 @@ export default {
         sfx.doorT?.(0.8);
         if (g.eind) klaarT = 1.6;
       } else if (g.wat === 'dicht') sfx.doorT?.(0.8);
-      else if (g.wat === 'weg' && g.keer && !nu.zelf) ui.toast('We rijden met de andere kant voorop verder', 'keer');
-      else if (g.wat === 'voorbij') ui.toast(`Oei, ${L.haltes[g.j].naam} zijn we voorbij`, 'voorbij');
+      else if (g.wat === 'weg' && g.keer && !nu.zelf) ui.toast(tekst('spel.weRijdenMet'), 'keer');
+      else if (g.wat === 'voorbij') ui.toast(tekst('spel.oeiZijnWe', { station: L.haltes[g.j].naam }), 'voorbij');
       else if (g.wat === 'stoot') {
         sfx.bad?.();
-        ui.toast('Het stootblok hield je tegen. Iets eerder remmen', 'stoot');
+        ui.toast(tekst('spel.hetStootblokHield'), 'stoot');
       }
     }
     if (klaarT > 0 && (klaarT -= dt) <= 0) aankomst();
@@ -333,21 +390,21 @@ export default {
   },
   actieE: actie,
   prompt: tip,
-  stand: () => (rit?.open ? null : { t: 'Kies waar je heen wilt', toets: ['I', 'Ritten'] }),
+  stand: () => (rit?.open ? null : { t: tekst('spel.kiesWaarJe'), toets: ['I', tekst('spel.ritten')] }),
   keuzes() {
-    const k = { kop: 'Nieuwe rit', opties: [{ t: 'Station kiezen', f: vraag }] };
+    const k = { kop: tekst('spel.nieuweRit'), opties: [{ t: tekst('spel.stationKiezen'), f: vraag }] };
     if (!rit?.open) return [k];
     return [
       {
-        kop: 'Deze rit',
+        kop: tekst('spel.dezeRit'),
         opties: [
-          ...(nu.zelf ? [] : [{ t: 'Door naar het volgende station', f: door }]),
-          { t: 'Opnieuw beginnen', f: () => begin(nu.keus) },
-          { t: 'Stoppen en terug naar de stad', f: () => G.switchMode('vrij') },
+          ...(nu.zelf ? [] : [{ t: tekst('spel.doorNaarHet'), f: door }]),
+          { t: tekst('spel.opnieuwBeginnen'), f: () => begin(nu.keus) },
+          { t: tekst('spel.stoppenEnTerug'), f: () => G.switchMode('vrij') },
         ],
       },
       {
-        kop: 'Kijken',
+        kop: tekst('spel.kijken'),
         opties: ZICHT.map(z => ({ t: zichtNaam(z), aan: rit.zicht === z, blijf: 1, f: () => rit.anderZicht(z) })),
       },
       k,

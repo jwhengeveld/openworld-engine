@@ -1,21 +1,40 @@
+import { t as tekst } from '../taal/index.js';
 // De treinen in getallen, zonder beeld: wat voor dienst het is, welk type er rijdt, en hoe lang en zwaar dat type is.
 // Lengtes, hoogtes en de plaats van de draaistellen volgen de treinen op het Nederlandse spoor (bron: de artikelen over dat materieel op Wikipedia).
 export const SOORT = {
-  sprinter: { naam: 'Sprinter', trek: 0.95, top: 140 },
-  intercity: { naam: 'Intercity', trek: 0.72, top: 160 },
-  goederen: { naam: 'Goederentrein', trek: 0.22, top: 95 },
+  sprinter: {
+    get naam() {
+      return tekst('trein.sprinter');
+    },
+    trek: 0.95,
+    top: 140,
+  },
+  intercity: {
+    get naam() {
+      return tekst('trein.intercity');
+    },
+    trek: 0.72,
+    top: 160,
+  },
+  goederen: {
+    get naam() {
+      return tekst('trein.goederen');
+    },
+    trek: 0.22,
+    top: 95,
+  },
 };
 /** kop, mid: lengte van een bak met en zonder cabine. n: hoeveel bakken een stel kan hebben.
  *  draai: plaats van de draaistellen onder de kop (voor, achter) en onder een tussenbak, vanaf het midden van de bak; `deelt`: twee bakken rusten samen op één draaistel onder de overgang.
  *  hoog en diep: zoveel hoger en verder van de punt dan gewoon zit de machinist. zit: zoveel hoger of lager dan gewoon zit de reiziger */
 export const TYPE = {
-  dubbeldekker: { soort: 'intercity', naam: 'Dubbeldekker', sub: 'boven of beneden zitten', kop: 27.2, mid: 26.8, n: [4, 6], draai: [8.65, -9.7, 9.7], top: 160, trek: 0.7, hoog: 0.35, diep: 0.4, zit: { boven: 1.24, beneden: -0.72 }, nr: 9400 }, // prettier-ignore
-  nieuw: { soort: 'intercity', naam: 'Nieuwe intercity', sub: 'lange spitse neus', kop: 27.5, mid: 18.3, n: [5, 8], draai: [7.6, 0, 0], deelt: true, top: 200, trek: 0.8, hoog: -0.12, diep: 1.9, nr: 3100 }, // prettier-ignore
-  doorloop: { soort: 'intercity', naam: 'Intercity met hoge cabine', sub: 'de machinist zit boven de neus', kop: 27.05, mid: 26.5, n: [3, 4], draai: [8.9, -9.5, 9.5], top: 160, trek: 0.68, hoog: 0.98, diep: 1.9, nr: 4200 }, // prettier-ignore
-  laagvloer: { soort: 'sprinter', naam: 'Sprinter met lage vloer', sub: 'ronde neus, brede deuren', kop: 21.7, mid: 16.2, n: [3, 4], draai: [6.3, 0, 0], deelt: true, top: 160, trek: 0.95, hoog: 0, diep: 0.9, nr: 2700 }, // prettier-ignore
-  sprinter: { soort: 'sprinter', naam: 'Sprinter', sub: 'korte bakken, veel deuren', kop: 19.1, mid: 15.6, n: [4, 6], draai: [5.4, 0, 0], deelt: true, top: 160, trek: 1, hoog: 0, diep: 0.8, nr: 2400 }, // prettier-ignore
-  regio: { soort: 'sprinter', naam: 'Regiotrein', sub: 'voor de rustige lijnen', kop: 20.6, mid: 16.4, n: [3, 4], draai: [6.2, 0, 0], deelt: true, top: 140, trek: 0.95, hoog: 0, diep: 0.8, nr: 500 }, // prettier-ignore
-  goederen: { soort: 'goederen', naam: 'Goederentrein', kop: 19, mid: 19, n: [16], draai: [6.6, -6.6, 6.6], top: 95, trek: 0.22, hoog: 0 }, // prettier-ignore
+  dubbeldekker: { soort: 'intercity', get naam() { return tekst('trein.dubbel'); }, get sub() { return tekst('trein.dubbelSub'); }, kop: 27.2, mid: 26.8, n: [4, 6], draai: [8.65, -9.7, 9.7], top: 160, trek: 0.7, hoog: 0.35, diep: 0.4, zit: { boven: 1.24, beneden: -0.72 }, nr: 9400 }, // prettier-ignore
+  nieuw: { soort: 'intercity', get naam() { return tekst('trein.nieuw'); }, get sub() { return tekst('trein.nieuwSub'); }, kop: 27.5, mid: 18.3, n: [5, 8], draai: [7.6, 0, 0], deelt: true, top: 200, trek: 0.8, hoog: -0.12, diep: 1.9, nr: 3100 }, // prettier-ignore
+  doorloop: { soort: 'intercity', get naam() { return tekst('trein.doorloop'); }, get sub() { return tekst('trein.doorloopSub'); }, kop: 27.05, mid: 26.5, n: [3, 4], draai: [8.9, -9.5, 9.5], top: 160, trek: 0.68, hoog: 0.98, diep: 1.9, nr: 4200 }, // prettier-ignore
+  laagvloer: { soort: 'sprinter', get naam() { return tekst('trein.laagvloer'); }, get sub() { return tekst('trein.laagvloerSub'); }, kop: 21.7, mid: 16.2, n: [3, 4], draai: [6.3, 0, 0], deelt: true, top: 160, trek: 0.95, hoog: 0, diep: 0.9, nr: 2700 }, // prettier-ignore
+  sprinter: { soort: 'sprinter', get naam() { return tekst('trein.sprinter'); }, get sub() { return tekst('trein.sprinterSub'); }, kop: 19.1, mid: 15.6, n: [4, 6], draai: [5.4, 0, 0], deelt: true, top: 160, trek: 1, hoog: 0, diep: 0.8, nr: 2400 }, // prettier-ignore
+  regio: { soort: 'sprinter', get naam() { return tekst('trein.regio'); }, get sub() { return tekst('trein.regioSub'); }, kop: 20.6, mid: 16.4, n: [3, 4], draai: [6.2, 0, 0], deelt: true, top: 140, trek: 0.95, hoog: 0, diep: 0.8, nr: 500 }, // prettier-ignore
+  goederen: { soort: 'goederen', get naam() { return tekst('trein.goederen'); }, kop: 19, mid: 19, n: [16], draai: [6.6, -6.6, 6.6], top: 95, trek: 0.22, hoog: 0 }, // prettier-ignore
 };
 /** lengte van een trein van n bakken: voor en achter een kop, bij de goederentrein alleen voor */
 export const lengte = (type, n = TYPE[type].n[0]) => TYPE[type].kop * 2 + TYPE[type].mid * (n - 2);

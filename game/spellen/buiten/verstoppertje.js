@@ -7,6 +7,7 @@ import { sfx } from '../../engine/geluid/audio.js';
 import { klok, LAAG } from '../deel.js';
 import { SNEL, stapKind, ga, zet, aangekomen, roep, zegt, doe, afst } from './kind.js';
 import { ROEP, kies } from './teksten.js';
+import { t } from './taal/index.js';
 
 const TEL = 15,
   ZOEKTIJD = 150,
@@ -14,7 +15,6 @@ const TEL = 15,
   BEREIK = 13,
   HALF = 0.85;
 const richting = (a, b) => Math.atan2(-(b.z - a.z), b.x - a.x);
-const getal = ['nul', 'een', 'twee', 'drie', 'vier', 'vijf', 'zes', 'zeven', 'acht', 'negen', 'tien'];
 
 export function verstoppertje(ctx, rol) {
   return rol === 'zoek' ? zoek(ctx) : verstop(ctx);
@@ -50,7 +50,7 @@ function zoek(ctx) {
     thuis: { x: pl.x, z: pl.z },
   };
   kinderen.forEach((k, i) => Object.assign(k, { plek: P[i], toestand: 'weg', zien: 0, tijd: 0 }));
-  ctx.donker(true, 'Niet kijken. Jij telt');
+  ctx.donker(true, t('verstop.nietKijkenJij'));
   const start = () => {
     st.fase = 'zoek';
     ctx.donker(false);
@@ -61,7 +61,7 @@ function zoek(ctx) {
       k.kijk = richting(k.plek, buut) + (Math.random() - 0.5);
       k.h.h = k.kijk;
     }
-    say(pl, 'Wie niet weg is, is gezien. Ik kom!');
+    say(pl, t('verstop.wieNietWeg'));
     sfx.ok?.();
   };
   const vind = k => {
@@ -74,7 +74,7 @@ function zoek(ctx) {
     ga(k, veld.route(k.h, buut));
     k.wacht = 0.7;
     zegt(k, kies(ROEP.gevonden));
-    ctx.meld(`Je ziet ${k.naam}. Eerder bij de buut zijn!`);
+    ctx.meld(t('verstop.jeZietEerder', { naam: k.naam }));
     sfx.checkpoint?.();
   };
   const af = (k, hoe) => {
@@ -82,7 +82,7 @@ function zoek(ctx) {
     k.pad = [];
     sfx.ok?.();
     if (hoe === 'buut') {
-      say(pl, `Buut ${k.naam}!`);
+      say(pl, t('verstop.buut', { naam: k.naam }));
       roep(k, 'afgebuut', 0.7);
     } else zegt(k, kies(ROEP.getikt));
     doe(k, 'schouders');
@@ -93,7 +93,7 @@ function zoek(ctx) {
     k.h.act = undefined;
     zegt(k, kies(ROEP.buutvrij), 3);
     doe(k, 'juich');
-    ctx.meld(`${k.naam}: buut vrij!`);
+    ctx.meld(t('verstop.buutVrij', { naam: k.naam }));
     sfx.bad?.();
   };
   const api = {
@@ -103,7 +103,7 @@ function zoek(ctx) {
         const voor = Math.ceil(st.t);
         st.t -= dt;
         const n = TEL - Math.ceil(st.t) + 1;
-        if (Math.ceil(st.t) !== voor) ctx.donker(true, 'Niet kijken. Jij telt', Math.min(n, TEL));
+        if (Math.ceil(st.t) !== voor) ctx.donker(true, t('verstop.nietKijkenJij'), Math.min(n, TEL));
         if (st.t <= 0) start();
         return;
       }
@@ -173,12 +173,16 @@ function zoek(ctx) {
         const k = verstopt.sort((a, b) => afst(a.h, pl) - afst(b.h, pl))[0];
         if (st.hint === 1) {
           say(k.h, kies(ROEP.verstopt), 4);
-          ctx.meld('Je hoort gegiechel');
+          ctx.meld(t('verstop.jeHoortGegiechel'));
         } else {
           st.hintBij = k;
           st.hintT = 6;
-          say(k.h, st.hint === 2 ? '*kraak*' : 'Mijn voet!', 4);
-          ctx.meld(st.hint === 2 ? `Er kraakt iets, ${kant(k.h)}` : `Er steekt een voet uit, ${kant(k.h)}`);
+          say(k.h, st.hint === 2 ? t('verstop.kraak') : t('verstop.mijnVoet'), 4);
+          ctx.meld(
+            st.hint === 2
+              ? t('verstop.erKraaktIets', { kant: kant(k.h) })
+              : t('verstop.erSteektEen', { kant: kant(k.h) })
+          );
         }
       }
       if (st.hintBij?.toestand === 'verstopt' && (st.hint > 2 || st.hintT > 0))
@@ -194,20 +198,23 @@ function zoek(ctx) {
       for (const k of kinderen) {
         if (k.toestand === 'verstopt' || k.toestand === 'sluipt') {
           k.h.act = undefined;
-          say(k.h, 'Hier zat ik', 5);
+          say(k.h, t('verstop.hierZatIk'), 5);
           doe(k, 'zwaai');
         }
         k.pad = [];
       }
       ctx.einde({
-        kop:
-          gev === n ? 'Iedereen gevonden en afgebuut' : gev ? 'Een paar waren je te slim' : 'Buut vrij voor iedereen',
+        kop: gev === n ? t('verstop.iedereenGevondenEn') : gev ? t('verstop.eenPaarWaren') : t('verstop.buutVrijVoor'),
         rijen: kinderen.map(k => ({
           naam: k.naam,
           tijd:
-            k.toestand === 'af' ? `afgebuut na ${klok(k.tijd)}` : k.toestand === 'vrij' ? 'buut vrij' : 'niet gevonden',
+            k.toestand === 'af'
+              ? t('verstop.afgebuutNa', { tijd: klok(k.tijd) })
+              : k.toestand === 'vrij'
+                ? t('verstop.buutVrij2')
+                : t('verstop.nietGevonden'),
         })),
-        tekst: `${gev} van ${n} in ${klok(tijd)}`,
+        tekst: t('verstop.vanIn', { n: gev, tot: n, tijd: klok(tijd) }),
         punten: Math.round((gev / n) * 85 + (gev === n ? Math.max(0, 15 - tijd / 10) : 0)),
         gewonnen: gev * 2 > n,
       });
@@ -216,13 +223,18 @@ function zoek(ctx) {
       const n = kinderen.filter(k => k.toestand === 'af').length,
         loopt = kinderen.some(k => k.toestand === 'gevonden');
       if (st.fase === 'tel')
-        return { groot: Math.ceil(st.t), eenheid: 'tellen', t: 'Ogen dicht', s: 'Je vriendjes zoeken een plek' };
+        return {
+          groot: Math.ceil(st.t),
+          eenheid: t('verstop.tellen'),
+          t: t('verstop.ogenDicht'),
+          s: t('verstop.jeVriendjesZoeken'),
+        };
       return {
         groot: klok(st.over),
-        eenheid: 'om te zoeken',
-        t: loopt ? 'Naar de buut!' : 'Zoek je vriendjes',
-        s: loopt ? 'Wees eerder bij de gele kring, of tik ze' : "Kijk achter auto's, bomen en struiken",
-        rij: [['Afgebuut', `${n} van ${kinderen.length}`]],
+        eenheid: t('verstop.omTeZoeken'),
+        t: loopt ? t('verstop.naarDeBuut') : t('verstop.zoekJeVriendjes'),
+        s: loopt ? t('verstop.weesEerderBij') : t('verstop.kijkAchterAutos'),
+        rij: [[t('verstop.afgebuut'), t('tik.van', { n, tot: kinderen.length })]],
       };
     },
     markers: () =>
@@ -232,13 +244,19 @@ function zoek(ctx) {
     actie() {
       if (st.fase === 'tel') st.t = Math.min(st.t, 0.1);
     },
-    prompt: () => (st.fase === 'tel' ? 'Ik heb tot tien geteld (overslaan)' : null),
+    prompt: () => (st.fase === 'tel' ? t('verstop.ikHebTot') : null),
     muziek: () => ({ naam: 'vlucht', lagen: LAAG(0.55, kinderen.some(k => k.toestand === 'gevonden') ? 1 : 0, 0) }),
     stil: () => st.fase === 'tel',
   };
   function kant(p) {
     const a = angDiff(Math.atan2(G.R.cam.matrixWorld.elements[10], -G.R.cam.matrixWorld.elements[8]), richting(pl, p));
-    return Math.abs(a) < 0.8 ? 'voor je' : Math.abs(a) > 2.3 ? 'achter je' : a > 0 ? 'links van je' : 'rechts van je';
+    return Math.abs(a) < 0.8
+      ? t('verstop.voorJe')
+      : Math.abs(a) > 2.3
+        ? t('verstop.achterJe')
+        : a > 0
+          ? t('verstop.linksVanJe')
+          : t('verstop.rechtsVanJe');
   }
   return api;
 }
@@ -279,10 +297,10 @@ function verstop(ctx) {
       .sort((a, b) => a.w - b.w)
       .map(q => q.p);
   let lijst = wachtrij();
-  ctx.meld('Verstop je. De zoeker telt tot vijftien');
+  ctx.meld(t('verstop.verstopJeDe'));
   const begin = () => {
     st.fase = 'zoek';
-    say(zoeker.h, 'Ik kom!', 3);
+    say(zoeker.h, t('verstop.ikKom'), 3);
     sfx.ok?.();
     for (const k of rest)
       if (k.toestand === 'rent') {
@@ -312,7 +330,7 @@ function verstop(ctx) {
         st.t -= dt;
         if (Math.ceil(st.t) !== voor) {
           const n = TEL - Math.ceil(st.t);
-          say(zoeker.h, n <= 10 ? getal[n] : String(n), 1.1);
+          say(zoeker.h, n <= 10 ? t.lijst('verstop.getal')[n] : String(n), 1.1);
         }
         for (const k of rest) {
           stapKind(k, dt, k.toestand === 'rent' ? SNEL.sprint * 0.9 : 0, veld, ander);
@@ -373,7 +391,7 @@ function verstop(ctx) {
         if (v > 3.8 && d < 9 && !st.hand && st.kijk <= 0) {
           st.hand = true;
           ga(zoeker, veld.route(zoeker.h, pl));
-          say(zoeker.h, 'Wat was dat?');
+          say(zoeker.h, t('verstop.watWasDat'));
         }
         if (st.meter >= 1) {
           st.gezien = st.ooit = true;
@@ -382,7 +400,7 @@ function verstop(ctx) {
           zoeker.adem = 1;
           say(zoeker.h, kies(ROEP.gezien), 3);
           ga(zoeker, veld.route(zoeker.h, buut));
-          ctx.meld('Gezien! Eerder bij de buut zijn!');
+          ctx.meld(t('verstop.gezienEerderBij'));
           sfx.bad?.();
         }
       }
@@ -397,7 +415,7 @@ function verstop(ctx) {
           if (k.zien >= 1) {
             k.toestand = 'gevangen';
             k.h.act = undefined;
-            say(zoeker.h, `Buut ${k.naam}!`);
+            say(zoeker.h, t('verstop.buut', { naam: k.naam }));
             roep(k, 'gevonden');
             ga(k, veld.route(k.h, { x: buut.x - 2, z: buut.z + (k.h.x % 1) * 3 }));
           } else if (st.over < 75 && afst(zoeker.h, buut) > 14 && Math.random() < dt * 0.03) {
@@ -429,12 +447,12 @@ function verstop(ctx) {
       ctx.kegel(null);
       const win = hoe === 'vrij' || hoe === 'op';
       if (hoe === 'vrij') {
-        say(pl, 'Buut vrij!');
+        say(pl, t('verstop.buutVrij3'));
         doe(zoeker, 'schouders');
       } else if (hoe === 'op') {
         say(zoeker.h, kies(ROEP.opgeven), 5);
       } else {
-        say(zoeker.h, hoe === 'getikt' ? 'Tik! Gevonden' : 'Buut jij!', 4);
+        say(zoeker.h, hoe === 'getikt' ? t('verstop.tikGevonden') : t('verstop.buutJij'), 4);
         doe(zoeker, 'juich');
       }
       for (const k of rest) {
@@ -449,27 +467,32 @@ function verstop(ctx) {
         kop:
           hoe === 'vrij'
             ? st.ooit
-              ? 'Buut vrij, op het nippertje'
-              : 'Buut vrij, nooit gezien'
+              ? t('verstop.buutVrijOp')
+              : t('verstop.buutVrijNooit')
             : hoe === 'op'
-              ? 'Niet gevonden'
+              ? t('verstop.nietGevonden2')
               : hoe === 'getikt'
-                ? 'Onderweg getikt'
-                : 'Afgebuut',
+                ? t('verstop.onderwegGetikt')
+                : t('verstop.afgebuut'),
         rijen: [
-          { naam: 'Jij', tijd: win ? 'vrij' : 'gevonden', ik: true },
+          { naam: t('tik.jij'), tijd: t(win ? 'tik.vrij' : 'verstop.gevonden'), ik: true },
           ...rest.map(k => ({
             naam: k.naam,
-            tijd: k.toestand === 'gevangen' ? 'gevonden' : k.toestand === 'vrij' ? 'buut vrij' : 'niet gevonden',
+            tijd:
+              k.toestand === 'gevangen'
+                ? t('verstop.gevonden')
+                : k.toestand === 'vrij'
+                  ? t('verstop.buutVrij2')
+                  : t('verstop.nietGevonden'),
           })),
-          { naam: zoeker.naam, tijd: 'zocht' },
+          { naam: zoeker.naam, tijd: t('verstop.zocht') },
         ],
         tekst:
           hoe === 'vrij'
-            ? `Na ${klok(tijd)} bij de buut`
+            ? t('verstop.naBijDe', { tijd: klok(tijd) })
             : hoe === 'op'
-              ? 'De zoeker gaf het op'
-              : `${klok(tijd)} volgehouden`,
+              ? t('verstop.deZoekerGaf')
+              : t('verstop.volgehouden', { tijd: klok(tijd) }),
         punten: hoe === 'vrij' ? (st.ooit ? 75 : 100) : hoe === 'op' ? 80 : Math.round((tijd / VERSTOPTIJD) * 45),
         gewonnen: win,
       });
@@ -478,21 +501,21 @@ function verstop(ctx) {
       if (st.fase === 'tel')
         return {
           groot: Math.ceil(st.t),
-          eenheid: 'tellen',
-          t: 'Verstop je',
-          s: 'Achter iets, en dan stilstaan om te hurken',
+          eenheid: t('verstop.tellen'),
+          t: t('verstop.verstopJe'),
+          s: t('verstop.achterIetsEn'),
         };
       return {
         groot: klok(st.over),
-        eenheid: 'nog',
-        t: st.gezien ? 'Gezien! Naar de buut' : st.gehurkt ? 'Gehurkt' : 'Uit het zicht blijven',
-        s: st.gezien ? 'Eerder bij de gele kring dan de zoeker' : 'Sluip naar de gele kring voor buut vrij',
+        eenheid: t('verstop.nog'),
+        t: st.gezien ? t('verstop.gezienNaarDe') : st.gehurkt ? t('verstop.gehurkt') : t('verstop.uitHetZicht'),
+        s: st.gezien ? t('verstop.eerderBijDe') : t('verstop.sluipNaarDe'),
         balk: {
-          naam: st.gezien ? 'Betrapt' : 'Gezien',
+          naam: st.gezien ? t('verstop.betrapt') : t('verstop.gezien'),
           p: st.gezien ? 1 : st.meter,
           kl: st.meter > 0.6 ? '#e0342a' : '#ffb020',
         },
-        rij: [['Nog verstopt', `${rest.filter(k => k.toestand === 'verstopt').length + 1}`]],
+        rij: [[t('verstop.nogVerstopt'), `${rest.filter(k => k.toestand === 'verstopt').length + 1}`]],
       };
     },
     markers: () => [{ x: zoeker.h.x, z: zoeker.h.z, r: 6, c: '#e0342a', s: '#122', tx: 'Z' }],

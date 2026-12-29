@@ -9,7 +9,7 @@ const { plattegrond } = await import(M + 'woning/pand.js'),
   { totLijn } = await import(M + 'woning/lopen.js'),
   { midden, celBij } = await import(M + 'woning/omtrek.js'),
   { stijlVan, thuis } = await import(M + 'woning/stijl.js'),
-  { T_ } = await import(M + 'woning/teksten.js'),
+  talen = await Promise.all(['nl', 'en'].map(c => import(M + `../taal/${c}.js`))),
   { rijDeuren } = await import(M + 'tegel/deuren.js');
 
 /** een tegel met één pand: rechthoeken [a0, b0, a1, b1] in meters, eventueel scheefgetrokken; de voordeur zit op (0, 0) */
@@ -163,9 +163,12 @@ test('stijl en bewoners horen vast bij het adres', () => {
   assert.ok(open > 260 && open < 380, `${open} van 399 thuis`);
 });
 test('teksten zijn kort en komen niet dubbel voor', () => {
-  const alle = Object.values(T_).flat();
-  assert.equal(new Set(alle).size, alle.length);
-  for (const t of alle) assert.ok(t.length > 3 && t.length < 100, t);
+  for (const { default: q } of talen) {
+    const alle = Object.values(q.thuis).flat();
+    assert.ok(alle.length > 40);
+    assert.equal(new Set(alle).size, alle.length);
+    for (const t of alle) assert.ok(t.length > 3 && t.length < 100, t);
+  }
 });
 
 test('huizen in het echt: een voordeur die je kunt bereiken, en binnen geen kamer dichtgezet', async () => {

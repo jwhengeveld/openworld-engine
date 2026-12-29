@@ -6,6 +6,7 @@ import { ZIJ } from '../../engine/kern/stad.js';
 import { cars, makeCar, outfit, drawHuman, say } from '../../engine/leven/actors.js';
 import { TYPES } from '../../engine/bouw/geo.js';
 import { pl } from '../../engine/speler/player.js';
+import { t as tekst } from './taal/index.js';
 
 let groep,
   pijlen = [],
@@ -179,7 +180,7 @@ export function stapMensen(dt) {
         l = Math.hypot(ax, az) || 1;
       m.sx = ax / l;
       m.sz = az / l;
-      say(h, ['Ho!', 'Zebrapad!', 'Pas op!'][(Math.random() * 3) | 0], 2);
+      say(h, tekst.lijst('beeld.schrik')[(Math.random() * 3) | 0], 2);
     }
     if (m.spring > 0) {
       m.spring -= dt;

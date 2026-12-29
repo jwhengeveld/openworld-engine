@@ -6,12 +6,37 @@ import { slaOm } from '../../engine/effect/sloop.js';
 import { baan, bij, plekOpBaan, schansHoogte, wegHoogte } from './kartbaan.js';
 import { puff, sparks, splash } from '../../engine/effect/fx.js';
 import { sfx } from '../../engine/geluid/audio.js';
+import { t as tekst } from './taal/index.js';
 const PI = Math.PI,
   ZACHT = new Set([10, 11, 12, 13, 16, 22, 23]);
 export const KLASSEN = [
-  { id: 'rustig', naam: 'Rustig', top: 18.5, acc: 11, ai: 0.9 },
-  { id: 'vlot', naam: 'Vlot', top: 23.5, acc: 13, ai: 0.96 },
-  { id: 'fel', naam: 'Fel', top: 28, acc: 15, ai: 1 },
+  {
+    id: 'rustig',
+    get naam() {
+      return tekst('klas.rustig');
+    },
+    top: 18.5,
+    acc: 11,
+    ai: 0.9,
+  },
+  {
+    id: 'vlot',
+    get naam() {
+      return tekst('klas.vlot');
+    },
+    top: 23.5,
+    acc: 13,
+    ai: 0.96,
+  },
+  {
+    id: 'fel',
+    get naam() {
+      return tekst('klas.fel');
+    },
+    top: 28,
+    acc: 15,
+    ai: 1,
+  },
 ];
 export const LADING = [0.75, 1.65, 2.75],
   STOOT = [0.65, 1.15, 1.8],

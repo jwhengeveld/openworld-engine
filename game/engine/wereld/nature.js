@@ -4,6 +4,7 @@ import * as T from 'three';
 import { Hash, kaartKlas, G, bin, texture, Veel, lagen, hash2, U } from '../kern/core.js';
 import { vlak16, vlak8 } from './tegel.js';
 import { opTegel, afTegel, opGat } from './world.js';
+import { opVak, inVakken } from './vakken.js';
 import { vorm, bastM, bladM, platGeo, plat, vlekMat, vlek, haagGeo, SRT } from './groen/bladeren.js';
 import { grass, grasOpnieuw, updateGrass } from './groen/gras.js';
 
@@ -57,30 +58,42 @@ function ruimte(x, z, r) {
 /** bladranden: met TAA een ruisdrempel (wordt vanzelf zacht), anders een vaste grens */
 export const zacht = () =>
   G.q.taa ? ' diffuseColor.a=diffuseColor.a>.22+.42*rooster(gl_FragCoord.xy+31.)?1.:0.;' : '';
-/** laadt de boomvormen en texturen en plaatst bomen, struiken en hagen */
-export async function buildNature(scene, basis) {
-  const [gb, imp, impn, impk, vel, bast] = await Promise.all([
-    bin('treegeo'),
-    texture('tex/imp.webp', { clamp: true, max: G.mobile ? 1024 : 2048, aniso: 1 }),
-    texture('tex/imp_n.webp', { clamp: true, linear: true, max: 1024, aniso: 1 }),
-    texture('tex/imp_kaal.webp', { clamp: true, max: G.mobile ? 1024 : 2048, aniso: 1 }),
-    texture('tex/blad.webp', { clamp: true, max: G.mobile ? 1024 : 2048, aniso: 2 }),
-    lagen('tex/bast.webp', 7),
-  ]);
-  const hn = new DataView(gb).getUint32(0, true),
-    H = JSON.parse(new TextDecoder().decode(new Uint8Array(gb, 4, hn))),
-    base = 4 + hn,
-    mats = [0, 1].map(q => ['uNear', 'uNear*.6'].map(r => (q ? bladM(vel, r) : bastM(bast, r))));
-  // -- standplaatsen
+// de bomen staan op een rij van tien getallen per boom; een vak van een live stad krijgt daarin een stuk en geeft het later weer terug
+const gaten = [];
+let vol = 0;
+function plaats(n) {
+  const g = gaten.findIndex(q => q[1] >= n);
+  if (g >= 0) {
+    const q = gaten[g],
+      st = q[0];
+    q[0] += n;
+    q[1] -= n;
+    if (!q[1]) gaten.splice(g, 1);
+    return st;
+  }
+  const st = vol;
+  vol += n;
+  if (!trees || trees.length < vol * 10) {
+    const t = new Float32Array((inVakken ? vol + (vol >> 1) : vol) * 10);
+    if (trees) t.set(trees);
+    trees = t; // x,y,z,h,r,soort,draai,kleur
+  }
+  return st;
+}
+/** de bomen uit een pakket hun plek, soort en maat geven */
+function* plant(basis, zaad) {
   const [o0, , N] = basis.deel('boom'),
     a = new Int16Array(N * 3),
     b = new Uint8Array(N * 6);
   vlak8(basis.b, vlak16(basis.b, o0, N, 3, a), N, 6, b);
-  trees = new Float32Array(N * 10); // x,y,z,h,r,soort,draai,kleur
-  for (let i = 0; i < N; i++) {
-    const q = i * 6;
-    let x = a[i * 3] / 8,
-      z = -a[i * 3 + 1] / 8,
+  const st = plaats(N),
+    uit = { st, n: N, T: [] };
+  for (let e = 0; e < N; e++) {
+    if (e % 300 === 299) yield;
+    const i = st + e,
+      q = e * 6;
+    let x = a[e * 3] / 8,
+      z = -a[e * 3 + 1] / 8,
       r = b[q + 1] / 30,
       h = b[q] / 8;
     const [ux, uz, vrij] = ruimte(x, z, Math.max(r, h * 0.2));
@@ -90,9 +103,9 @@ export async function buildNature(scene, basis) {
       r = Math.min(r, vrij);
       if (vrij < 0.5) h = r = 0.02;
     }
-    const y = a[i * 3 + 2] / 100,
+    const y = a[e * 3 + 2] / 100,
       k = b[q + 2],
-      R = hash2(i, 77),
+      R = hash2(zaad + e, 77),
       as = r / Math.max(h, 1),
       sp =
         k == 3
@@ -115,7 +128,7 @@ export async function buildNature(scene, basis) {
                   ? 1
                   : 3,
       L = (b[q + 3] + b[q + 4] + b[q + 5]) / 3 + 1,
-      v = 0.82 + 0.36 * hash2(i, 5);
+      v = 0.82 + 0.36 * hash2(zaad + e, 5);
     trees.set(
       [
         x,
@@ -124,7 +137,7 @@ export async function buildNature(scene, basis) {
         h,
         vrij < 9 ? Math.min(r, VORM[sp] * h * 1.45) : Math.min(Math.max(r, VORM[sp] * h * 0.8), VORM[sp] * h * 1.45),
         sp,
-        hash2(i, 3) * 6.283,
+        hash2(zaad + e, 3) * 6.283,
         v * (0.72 + (0.28 * b[q + 3]) / L),
         v * (0.72 + (0.28 * b[q + 4]) / L),
         v * (0.72 + (0.28 * b[q + 5]) / L),
@@ -135,15 +148,35 @@ export async function buildNature(scene, basis) {
       l = cells.get(ck);
     if (l) l.push(i);
     else cells.set(ck, [i]);
-    treeHash.add({
+    const t = {
       x,
       z,
       r: Math.min(0.45, 0.1 + h * 0.014),
       h,
       i,
       kr: trees[i * 10 + 4] /* straal van de kruin, voor wat erdoorheen wil vliegen */,
-    });
+    };
+    treeHash.add(t);
+    if (inVakken) uit.T.push(t);
   }
+  lx = 1e9;
+  return uit;
+}
+/** laadt de boomvormen en texturen en plaatst bomen, struiken en hagen */
+export async function buildNature(scene, basis) {
+  const [gb, imp, impn, impk, vel, bast] = await Promise.all([
+    bin('treegeo'),
+    texture('tex/imp.webp', { clamp: true, max: G.licht ? 1024 : 2048, aniso: 1 }),
+    texture('tex/imp_n.webp', { clamp: true, linear: true, max: 1024, aniso: 1 }),
+    texture('tex/imp_kaal.webp', { clamp: true, max: G.licht ? 1024 : 2048, aniso: 1 }),
+    texture('tex/blad.webp', { clamp: true, max: G.licht ? 1024 : 2048, aniso: 2 }),
+    lagen('tex/bast.webp', 7),
+  ]);
+  const hn = new DataView(gb).getUint32(0, true),
+    H = JSON.parse(new TextDecoder().decode(new Uint8Array(gb, 4, hn))),
+    base = 4 + hn,
+    mats = [0, 1].map(q => ['uNear', 'uNear*.6'].map(r => (q ? bladM(vel, r) : bastM(bast, r))));
+  for (const _ of plant(basis, 0));
   // -- dichtbij: volledige geometrie
   for (let s = 0; s < NSP; s++) {
     const t = H[s],
@@ -161,37 +194,70 @@ export async function buildNature(scene, basis) {
   const uni = { tI: { value: imp }, tIN: { value: impn }, tK: { value: impk } };
   bosM = plat(uni, false);
   struikM = plat(uni, true);
-  const blok = new Map();
-  for (const [ix, iy, st, n] of basis.h.bomen) {
-    const k = Math.floor(ix / 2) + ',' + Math.floor(iy / 2);
-    if (!blok.has(k)) blok.set(k, []);
-    blok.get(k).push([st, n]);
-  }
   const vlekM = vlekMat();
   G.bos = [];
-  for (const L of blok.values()) {
-    const n = L.reduce((q, l) => q + l[1], 0),
-      A = new Float32Array(n * 4),
-      B = new Float32Array(n * 4);
-    let q = 0;
-    for (const [st, c] of L)
-      for (let i = st; i < st + c; i++, q++) {
-        const o = i * 10;
-        A.set([trees[o], trees[o + 1] - 0.05, trees[o + 2], trees[o + 3]], q * 4);
-        B.set([trees[o + 4], trees[o + 6], trees[o + 5], trees[o + 8]], q * 4);
+  const bossen = (lijst, st0) => {
+    const blok = new Map(),
+      uit = [];
+    for (const [ix, iy, st, n] of lijst) {
+      const k = Math.floor(ix / 2) + ',' + Math.floor(iy / 2);
+      if (!blok.has(k)) blok.set(k, []);
+      blok.get(k).push([st0 + st, n]);
+    }
+    for (const L of blok.values()) {
+      const n = L.reduce((q, l) => q + l[1], 0),
+        A = new Float32Array(n * 4),
+        B = new Float32Array(n * 4);
+      let q = 0;
+      for (const [st, c] of L)
+        for (let i = st; i < st + c; i++, q++) {
+          const o = i * 10;
+          A.set([trees[o], trees[o + 1] - 0.05, trees[o + 2], trees[o + 3]], q * 4);
+          B.set([trees[o + 4], trees[o + 6], trees[o + 5], trees[o + 8]], q * 4);
+        }
+      const w = new T.Mesh(platGeo(A, B), bosM);
+      w.castShadow = w.receiveShadow = true;
+      w.matrixAutoUpdate = false;
+      w.layers.enable(1);
+      w.layers.enable(4);
+      scene.add(w);
+      w.L = L;
+      G.bos.push(w);
+      const v = vlek(w.geometry, vlekM);
+      (G.vlekken ||= []).push(v);
+      scene.add(v);
+      uit.push([w, v]);
+    }
+    return uit;
+  };
+  bossen(basis.h.bomen, 0);
+  opVak.push(function* (v, P) {
+    if (!P.heeft('boom')) return;
+    const { st, n, T: B } = yield* plant(P, (v.a * 131 + v.b) * 5000);
+    yield;
+    const M = bossen(P.h.bomen, st);
+    return () => {
+      for (const [w, v] of M) {
+        scene.remove(w, v);
+        w.geometry.dispose();
+        v.geometry.dispose();
+        G.bos.splice(G.bos.indexOf(w), 1);
+        G.vlekken.splice(G.vlekken.indexOf(v), 1);
       }
-    const w = new T.Mesh(platGeo(A, B), bosM);
-    w.castShadow = w.receiveShadow = true;
-    w.matrixAutoUpdate = false;
-    w.layers.enable(1);
-    w.layers.enable(4);
-    scene.add(w);
-    w.L = L;
-    G.bos.push(w);
-    const v = vlek(w.geometry, vlekM);
-    (G.vlekken ||= []).push(v);
-    scene.add(v);
-  }
+      const K = new Set();
+      for (const t of B) {
+        if (!t.kapot) treeHash.del(t);
+        t.kapot = 1;
+        K.add(sleutel(t.x, t.z));
+      }
+      for (const k of K) {
+        const l = (cells.get(k) || []).filter(i => i < st || i >= st + n);
+        l.length ? cells.set(k, l) : cells.delete(k);
+      }
+      if (n) gaten.push([st, n]);
+      lx = 1e9;
+    };
+  });
   // -- heggen: dichtbij een vacht van echte takjes om de kern heen (de kern zit in props.js)
   haagW = new Veel(haagGeo(), mats[1][1], 300, { kleur: true });
   scene.add(haagW);

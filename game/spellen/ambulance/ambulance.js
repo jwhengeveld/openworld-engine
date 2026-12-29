@@ -17,147 +17,229 @@ import { sparks } from '../../engine/effect/fx.js';
 import { toonUitslag, sluitUitslag } from '../uitslag.js';
 import { klok } from '../deel.js';
 import { ACHTER, maakBrancard, nieuwBed, schuif, toonBed } from './brancard.js';
+import { geld as euro } from '../../engine/kern/taal/taal.js';
+import { t as tekst } from './taal/index.js';
 
 /** wat er aan de hand kan zijn. u = urgentie, waar = het soort plek in de stad, teer: schokken tellen zwaarder, au = wat de patiënt zegt */
 const MELDINGEN = [
   {
     u: 'A1',
     waar: 'thuis',
-    title: 'Iemand is flauwgevallen',
-    tekst: 'een meneer is flauwgevallen',
+    get title() {
+      return tekst('rit.iemandIsFlauwgevallen');
+    },
+    get tekst() {
+      return tekst('rit.eenMeneerIs');
+    },
     fig: 'ma12',
-    au: 'Alles draait...',
+    get au() {
+      return tekst('rit.allesDraait');
+    },
   },
   {
     u: 'A1',
     waar: 'thuis',
-    title: 'De baby komt eraan',
-    tekst: 'een mevrouw gaat bevallen, rijd straks extra zacht',
+    get title() {
+      return tekst('rit.deBabyKomt');
+    },
+    get tekst() {
+      return tekst('rit.eenMevrouwGaat');
+    },
     fig: 'fa06',
     teer: 1,
-    au: 'Het gaat echt beginnen!',
+    get au() {
+      return tekst('rit.hetGaatEcht');
+    },
   },
   {
     u: 'A1',
     waar: 'bankje',
-    title: 'Wespensteek',
-    tekst: 'een mevrouw is gestoken en krijgt het benauwd',
+    get title() {
+      return tekst('rit.wespensteek');
+    },
+    get tekst() {
+      return tekst('rit.eenMevrouwIs');
+    },
     fig: 'fa04',
-    au: 'Die wesp...',
+    get au() {
+      return tekst('rit.dieWesp');
+    },
   },
   {
     u: 'A1',
     waar: 'water',
-    title: 'In het water gevallen',
-    tekst: 'een wandelaar is weer op de kant, maar door en door koud',
+    get title() {
+      return tekst('rit.inHetWater');
+    },
+    get tekst() {
+      return tekst('rit.eenWandelaarIs');
+    },
     fig: 'ma17',
-    au: 'Brr, koud!',
+    get au() {
+      return tekst('rit.brrKoud');
+    },
   },
   {
     u: 'A1',
     waar: 'sport',
-    title: 'Hoofd gestoten',
-    tekst: 'een keeper is tegen de paal gelopen',
+    get title() {
+      return tekst('rit.hoofdGestoten');
+    },
+    get tekst() {
+      return tekst('rit.eenKeeperIs');
+    },
     fig: 'ma13',
-    au: 'Welke dag is het?',
+    get au() {
+      return tekst('rit.welkeDagIs');
+    },
   },
   {
     u: 'A1',
     waar: 'straat',
-    title: 'Verkeersongeval',
-    tekst: 'een automobilist heeft last van zijn nek',
+    get title() {
+      return tekst('rit.verkeersongeval');
+    },
+    get tekst() {
+      return tekst('rit.eenAutomobilistHeeft');
+    },
     fig: 'ma13',
     teer: 1,
-    au: 'Au, mijn nek',
+    get au() {
+      return tekst('rit.auMijnNek');
+    },
   },
   {
     u: 'A2',
     waar: 'sport',
-    title: 'Sportblessure',
-    tekst: 'een voetballer heeft zijn enkel bezeerd',
+    get title() {
+      return tekst('rit.sportblessure');
+    },
+    get tekst() {
+      return tekst('rit.eenVoetballerHeeft');
+    },
     fig: 'ma13',
-    au: 'Au, mijn enkel',
+    get au() {
+      return tekst('rit.auMijnEnkel');
+    },
   },
   {
     u: 'A2',
     waar: 'speeltuin',
-    title: 'Val van het klimrek',
-    tekst: 'iemand is van het klimrek gevallen',
+    get title() {
+      return tekst('rit.valVanHet');
+    },
+    get tekst() {
+      return tekst('rit.iemandIsVan');
+    },
     fig: 'fa15',
-    au: 'Au, mijn arm',
+    get au() {
+      return tekst('rit.auMijnArm');
+    },
   },
   {
     u: 'A2',
     waar: 'straat',
-    title: 'Fietsongeval',
-    tekst: 'een fietser is gevallen',
+    get title() {
+      return tekst('rit.fietsongeval');
+    },
+    get tekst() {
+      return tekst('rit.eenFietserIs');
+    },
     fig: 'ma02',
-    au: 'Die stoeprand...',
+    get au() {
+      return tekst('rit.dieStoeprand');
+    },
   },
   {
     u: 'A2',
     waar: 'plein',
-    title: 'Uitgegleden',
-    tekst: 'iemand is uitgegleden over een bananenschil',
+    get title() {
+      return tekst('rit.uitgegleden');
+    },
+    get tekst() {
+      return tekst('rit.iemandIsUitgegleden');
+    },
     fig: 'ma02',
-    au: 'Een bananenschil, echt waar',
+    get au() {
+      return tekst('rit.eenBananenschilEcht');
+    },
   },
   {
     u: 'A2',
     waar: 'halte',
-    title: 'Duizelig',
-    tekst: 'een oudere mevrouw is duizelig geworden',
+    get title() {
+      return tekst('rit.duizelig');
+    },
+    get tekst() {
+      return tekst('rit.eenOudereMevrouw');
+    },
     fig: 'fa09',
-    au: 'Ik moet even zitten',
+    get au() {
+      return tekst('rit.ikMoetEven');
+    },
   },
   {
     u: 'A2',
     waar: 'park',
-    title: 'Zere pols',
-    tekst: 'een skater is op zijn pols gevallen',
+    get title() {
+      return tekst('rit.zerePols');
+    },
+    get tekst() {
+      return tekst('rit.eenSkaterIs');
+    },
     fig: 'ma17',
-    au: 'Niet aankomen',
+    get au() {
+      return tekst('rit.nietAankomen');
+    },
   },
   {
     u: 'A2',
     waar: 'water',
-    title: 'Vishaakje',
-    tekst: 'een visser heeft een haakje in zijn hand',
+    get title() {
+      return tekst('rit.vishaakje');
+    },
+    get tekst() {
+      return tekst('rit.eenVisserHeeft');
+    },
     fig: 'ma12',
-    au: 'En de vis is ook nog weg',
+    get au() {
+      return tekst('rit.enDeVis');
+    },
   },
   {
     u: 'B',
     waar: 'thuis',
-    title: 'Controle van het gips',
-    tekst: 'een meneer met een been in het gips moet op controle',
+    get title() {
+      return tekst('rit.controleVanHet');
+    },
+    get tekst() {
+      return tekst('rit.eenMeneerMet');
+    },
     fig: 'ma12',
     teer: 1,
-    au: 'Fijn dat u er bent',
+    get au() {
+      return tekst('rit.fijnDatU');
+    },
   },
   {
     u: 'B',
     waar: 'thuis',
-    title: 'Afspraak in het ziekenhuis',
-    tekst: 'een mevrouw moet liggend naar haar afspraak',
+    get title() {
+      return tekst('rit.afspraakInHet');
+    },
+    get tekst() {
+      return tekst('rit.eenMevrouwMoet');
+    },
     fig: 'fa09',
     teer: 1,
-    au: 'Rustig aan, hoor',
+    get au() {
+      return tekst('rit.rustigAanHoor');
+    },
   },
 ];
 export const DIENST = 5;
 /** de opbouw van een dienst: rustig beginnen, eindigen met spoed */ const VOLGORDE = ['A2', 'A1', 'B', 'A2', 'A1'];
-const WAAR = {
-  thuis: 'thuis aan de',
-  straat: 'op straat,',
-  sport: 'bij het sportveld,',
-  water: 'bij het water,',
-  plein: 'op het plein,',
-  park: 'in het groen,',
-  speeltuin: 'bij de speeltuin,',
-  bankje: 'op een bankje,',
-  halte: 'bij de halte,',
-};
+
 /** losse voorwerpen uit de kaart van de stad, en soorten ondergrond */ const PUNTEN = {
   speeltuin: 'speel',
   bankje: 'bank',
@@ -273,14 +355,22 @@ const mens = (fig, x, z, h, act, o) => ({
     z: ZH.z,
     dx: ZH.dx ?? ZH.x + 8,
     dz: ZH.dz ?? ZH.z + 8,
-    naam: ZH.naam || 'het ziekenhuis',
-    adres: ZH.adres || 'Ziekenhuis',
+    get naam() {
+      return ZH.naam || tekst('rit.hetZiekenhuis');
+    },
+    get adres() {
+      return ZH.adres || tekst('rit.ziekenhuis');
+    },
   };
 export const ambuState = {
   active: false,
   phase: 'ophalen', // 'ophalen' | 'ziekenhuis' | 'wacht' | 'uitslag'
   title: '',
   street: '',
+  /** waar de patiënt heen moet, in de taal van dit moment */
+  get adres() {
+    return SEH.adres;
+  },
   saved: 0,
   timeLeft: 90,
   stability: 100,
@@ -592,7 +682,11 @@ function dispatchAmbu(u = VOLGORDE[ambuState.ritten.length % DIENST]) {
   if (m.u === 'A1') sfx.alarm?.();
   else speel('klik', 0.9);
   ui.toast(
-    `${m.u === 'B' ? 'Besteld vervoer' : m.u + '-melding'} ${WAAR[m.waar]} ${ambuState.street}: ${m.tekst}. ${m.u === 'A1' ? 'Met sirene' : 'Zonder sirene'}`,
+    tekst(m.u === 'A1' ? 'rit.metSirene' : 'rit.zonderSirene', {
+      soort: m.u === 'B' ? tekst('rit.besteld') : tekst('rit.soortMelding', { u: m.u }),
+      waar: tekst('waar.' + m.waar, { straat: ambuState.street }),
+      tekst: m.tekst,
+    }),
     'ambu'
   );
 }
@@ -614,9 +708,9 @@ export function wisselSirene() {
   ui.toast(
     ambuState.sirene
       ? ambuState.melding.u === 'A1' || ambuState.phase === 'wacht'
-        ? 'Sirene en zwaailicht aan'
-        : 'Sirene aan. Bij deze rit is dat niet nodig'
-      : 'Sirene uit',
+        ? tekst('rit.sireneEnZwaailicht')
+        : tekst('rit.sireneAanBij')
+      : tekst('rit.sireneUit'),
     'sirene' + +ambuState.sirene
   );
 }
@@ -629,7 +723,7 @@ let baanGemeld = 0,
 function vrijeBaan(dt, w) {
   if (stapWijken(dt, w) > 1 && !baanGemeld && Math.abs(w.v || 0) > 6) {
     baanGemeld = 1;
-    ui.toast('Het verkeer maakt een vrije baan', 'baan');
+    ui.toast(tekst('rit.hetVerkeerMaakt'), 'baan');
   }
 }
 
@@ -690,12 +784,10 @@ export function ambulancePrompt() {
   if (!onderweg()) return null;
   const op = ambuState.phase === 'ophalen',
     w = wagen();
-  if (ambuState.bezig) return { t: 'wacht', txt: 'Even blijven staan' };
+  if (ambuState.bezig) return { t: 'wacht', txt: tekst('rit.evenBlijvenStaan') };
   if (ambuState.dist < 13 && Math.abs(w.v || 0) < 4)
-    return { t: 'ambu', txt: op ? 'Patiënt ophalen' : 'Patiënt afgeven' };
-  return ambuState.dist < 30
-    ? { t: 'wacht', txt: op ? 'Stop naast de patiënt' : 'Stop in het vak bij de spoedingang' }
-    : null;
+    return { t: 'ambu', txt: op ? tekst('rit.patientOphalen') : tekst('rit.patientAfgeven') };
+  return ambuState.dist < 30 ? { t: 'wacht', txt: op ? tekst('rit.stopNaastDe') : tekst('rit.stopInHet') } : null;
 }
 
 /** E vlak bij het doel: meteen stilstaan en helpen (stilstaan alleen is ook genoeg) */
@@ -716,14 +808,14 @@ function helpen(w) {
   ambuState.bezig = 0.01;
   ambuState.uit = 0;
   ambuState.stap = op ? 0 : 2;
-  ambuState.kniel = ZORG.length * 1.6;
-  ambuState.zorg = op ? 'Brancard halen' : 'Naar de spoedpost';
+  ambuState.kniel = ZORG().length * 1.6;
+  ambuState.zorg = op ? tekst('rit.brancardHalen') : tekst('rit.naarDeSpoedpost');
   ambuState.zorgP = 0.05;
   tik = -1;
   if (op) {
     ambuState.opTijd = ambuState.timeLeft > 0;
     ambuState.aanrij = ambuState.norm - ambuState.timeLeft;
-  } else if (portier) say(portier, 'Wij nemen het over', 4);
+  } else if (portier) say(portier, tekst('rit.wijNemenHet'), 4);
   bed = nieuwBed(w);
   zusters = [0, 1].map(i =>
     mens(i ? 'farts' : 'fa15', bed.x, bed.z, w.h, null, { t1: [0.75, 0.62, 0.02, 0.95], t2: [0.02, 0.05, 0.16, 0.95] })
@@ -741,14 +833,14 @@ function helpen(w) {
   });
   if (omstander) {
     omstander.act = 'praat';
-    say(omstander, 'Hier, kom maar', 3);
+    say(omstander, tekst('rit.hierKomMaar'), 3);
   }
   speel('deuropen', 0.8);
 }
-/** de zorg ter plekke: drie korte stappen, zonder medische details */ const ZORG = [
-  'Even kijken hoe het gaat',
-  'Geruststellen',
-  'Op de brancard tillen',
+/** de zorg ter plekke: drie korte stappen, zonder medische details */ const ZORG = () => [
+  tekst('rit.evenKijkenHoe'),
+  tekst('rit.geruststellen'),
+  tekst('rit.opDeBrancard'),
 ];
 let tik = -1;
 
@@ -793,20 +885,20 @@ function verzorg(dt, w) {
     }
   } else if (ambuState.stap === 1) {
     ambuState.kniel -= dt;
-    const t = ZORG.length * 1.6 - ambuState.kniel,
-      k = Math.min(ZORG.length - 1, (t / 1.6) | 0);
-    ambuState.zorg = ZORG[k];
-    ambuState.zorgP = Math.min(1, t / (ZORG.length * 1.6));
+    const t = ZORG().length * 1.6 - ambuState.kniel,
+      k = Math.min(ZORG().length - 1, (t / 1.6) | 0);
+    ambuState.zorg = ZORG()[k];
+    ambuState.zorgP = Math.min(1, t / (ZORG().length * 1.6));
     if (k !== tik) {
       tik = k;
       speel(k ? 'kies' : 'tel', 0.6);
       if (k === 0) say(patient, ambuState.melding.au, 2.4);
-      else if (k === 1) say(zusters[0], 'Rustig maar, we zijn er', 2.2);
+      else if (k === 1) say(zusters[0], tekst('rit.rustigMaarWe'), 2.2);
     }
     if (ambuState.kniel <= 0) {
       ambuState.stap = 2;
       patient.op = 1;
-      ambuState.zorg = 'Naar de ambulance';
+      ambuState.zorg = tekst('rit.naarDeAmbulance');
       speel('goed', 0.7);
     }
   } else {
@@ -855,16 +947,17 @@ function toonDienst() {
   if (pl.car === ambuCar) pl.v = pl.vx = pl.vz = 0;
   speel(n ? 'gewonnen' : 'klaar', 0.9);
   toonUitslag({
-    kop: som >= 13 ? 'Topdienst' : som >= 9 ? 'Goed gereden' : 'Dienst klaar',
-    baan: 'Je dienst op de ambulance',
+    kop: som >= 13 ? tekst('rit.topdienst') : som >= 9 ? tekst('rit.goedGereden') : tekst('rit.dienstKlaar'),
+    baan: tekst('rit.jeDienstOp'),
+    meta: { top: som >= 13 },
     rijen: R.map(r => ({
       naam: r.naam,
-      tijd: r.sterren ? `${ster(r.sterren)}  ${klok(r.aanrij)}  € ${r.geld}` : 'overgedragen',
+      tijd: r.sterren ? `${ster(r.sterren)}  ${klok(r.aanrij)}  ${euro(r.geld)}` : tekst('rit.overgedragen'),
     })),
-    tekst: `${n} van de ${R.length} patiënten binnengebracht, ${som} van de ${R.length * 3} sterren, € ${ambuState.verdiend} verdiend. Een ster voor binnenbrengen, een voor op tijd zijn en een voor rustig rijden.`,
+    tekst: tekst('rit.vanDePatienten', { n, r: R.length, som, s: R.length * 3, e: ambuState.verdiend }),
     knoppen: [
-      ['Volgende dienst', nieuweDienst],
-      ['Stoppen', () => G.switchMode('vrij')],
+      [tekst('rit.volgendeDienst'), nieuweDienst],
+      [tekst('rit.stoppen'), () => G.switchMode('vrij')],
     ],
   });
 }
@@ -873,13 +966,12 @@ function volgende() {
   if (ambuState.phase === 'ophalen') {
     const m = ambuState.melding;
     ambuState.phase = 'ziekenhuis';
-    ambuState.street = SEH.adres;
     ambuState.zorg = '';
     zetDoel(SEH.x, SEH.z);
     ambuState.norm = ambuState.timeLeft = tijdVoor(rijAfstand(SEH.x, SEH.z), m.u);
     ambuState.sirene = m.u === 'A1';
     sfx.ok?.();
-    ui.toast(`Aan boord. Rijd ${m.teer ? 'heel rustig' : 'rustig'} naar ${SEH.naam}`, 'ambuhosp');
+    ui.toast(tekst(m.teer ? 'rit.heelRustig' : 'rit.rustig', { naar: SEH.naam }), 'ambuhosp');
   } else if (ambuState.phase === 'ziekenhuis') {
     ambuState.saved++;
     const rustig = ambuState.stability >= 75,
@@ -890,7 +982,7 @@ function volgende() {
     sparks(ambuState.tx, ambuState.ty + 1.2, ambuState.tz, 22);
     noteer(sterren, geld);
     ui.toast(
-      `${ster(sterren)}  ${ambuState.opTijd ? 'Op tijd' : 'Te laat aangekomen'}, ${rustig ? 'rustig gereden' : 'wel wat wild gereden'}. € ${geld} erbij`,
+      `${ster(sterren)}  ${tekst(`binnen.${ambuState.opTijd ? 'opTijd' : 'teLaat'}${rustig ? 'Rustig' : 'Wild'}`, { e: geld })}`,
       'ambusave'
     );
   }
@@ -903,7 +995,7 @@ function overdragen(waarom) {
   brancard.visible = ambuCar.leeg = false;
   noteer(0, 0);
   speel('rust', 0.9);
-  ui.toast(`${waarom} Een andere ambulance neemt het over, het komt goed met de patiënt`, 'ambufail');
+  ui.toast(tekst('rit.eenAndereAmbulance', { waarom }), 'ambufail');
 }
 
 /** een schok met de patiënt aan boord: direct zien en horen wat het kost */
@@ -934,15 +1026,15 @@ function voelRit(dt, w) {
     return;
   }
   remT = rem > 6 && Math.abs(v) > 11 ? remT + dt : Math.max(0, remT - dt * 2);
-  if (remT > 0.45) schok(dt * 12, 'Niet zo hard remmen');
-  else if (Math.abs(v) > 13 && draai * Math.abs(v) > 13) schok(dt * 6, 'Rustig door de bocht');
-  else if (Math.abs(v) > 6 && HOBBEL.has(ground(w.x, w.z, (w.y || 0) + 0.6).c)) schok(dt * 8, 'Blijf op de weg');
-  else if (ambuState.sirene && ambuState.melding.u === 'B') schok(dt * 2.5, 'De patiënt schrikt van de sirene');
+  if (remT > 0.45) schok(dt * 12, tekst('rit.nietZoHard'));
+  else if (Math.abs(v) > 13 && draai * Math.abs(v) > 13) schok(dt * 6, tekst('rit.rustigDoorDe'));
+  else if (Math.abs(v) > 6 && HOBBEL.has(ground(w.x, w.z, (w.y || 0) + 0.6).c)) schok(dt * 8, tekst('rit.blijfOpDe'));
+  else if (ambuState.sirene && ambuState.melding.u === 'B') schok(dt * 2.5, tekst('rit.dePatientSchrikt'));
 }
 const HOBBEL = new Set([CLS.grass, CLS.shrub, CLS.forest, CLS.yard, CLS.sand, CLS.bank]);
 haak('botsing', v => {
   if (ambuState.active && ambuState.phase === 'ziekenhuis' && !ambuState.bezig && pl.car === ambuCar && v > 2)
-    schok(Math.min(22, 3 + v * 0.9), 'Botsing');
+    schok(Math.min(22, 3 + v * 0.9), tekst('rit.botsing'));
 });
 
 export function updateAmbulance(dt) {
@@ -987,7 +1079,7 @@ export function updateAmbulance(dt) {
   ambuState.timeLeft -= dt; // onder nul loopt de klok door: te laat, maar je mag er nog heen
   if (voor > 0 && ambuState.timeLeft <= 0 && ambuState.phase === 'ophalen') {
     speel('fout', 0.8);
-    ui.toast('De aanrijtijd is voorbij. Rijd wel door, ze wachten op je', 'ambulaat');
+    ui.toast(tekst('rit.deAanrijtijdIs'), 'ambulaat');
   }
   const zak =
     ambuState.phase === 'ziekenhuis' && ambuState.melding.u === 'A1'
@@ -997,8 +1089,9 @@ export function updateAmbulance(dt) {
         : 0;
   ambuState.stability = Math.max(0, ambuState.stability - dt * zak);
   voelRit(dt, w);
-  if (ambuState.phase === 'ophalen' && ambuState.timeLeft <= -ambuState.norm) return overdragen('Het duurt te lang.');
-  if (ambuState.stability <= 0) return overdragen('De rit was te wild.');
+  if (ambuState.phase === 'ophalen' && ambuState.timeLeft <= -ambuState.norm)
+    return overdragen(tekst('rit.hetDuurtTe'));
+  if (ambuState.stability <= 0) return overdragen(tekst('rit.deRitWas'));
   if (d < 9.5 && Math.abs(w.v || 0) < 0.8 && (patient || ambuState.phase === 'ziekenhuis')) helpen(w);
 }
 /** het bord staat er zolang je ambulance speelt; pas neerzetten als de grond daar geladen is */

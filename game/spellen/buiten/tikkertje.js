@@ -6,13 +6,18 @@ import { sfx } from '../../engine/geluid/audio.js';
 import { klok, LAAG } from '../deel.js';
 import { SNEL, stapKind, ga, aangekomen, roep, zegt, doe, afst } from './kind.js';
 import { ROEP, kies } from './teksten.js';
+import { t as tekst } from './taal/index.js';
 
-export const SOORTEN = { tik: 'Tikkertje', bevries: 'Bevriestikkertje', ketting: 'Kettingtikkertje' };
+export const SOORTEN = () => ({
+  tik: tekst('tik.tikkertje'),
+  bevries: tekst('tik.bevriestikkertje'),
+  ketting: tekst('tik.kettingtikkertje'),
+});
 const DUUR = { tik: 90, bevries: 100, ketting: 100 };
 
 export function tikkertje(ctx, soort, ikTik) {
   const { veld, kinderen, buut } = ctx,
-    ik = { ik: true, naam: 'Jij', h: pl };
+    ik = { ik: true, naam: tekst('tik.jij'), h: pl };
   const alle = [ik, ...kinderen];
   for (const s of alle) Object.assign(s, { tikker: false, vast: false, hem: 0, immuun: 0, buutT: 0, buutOp: 0 });
   const eerste = ikTik ? ik : kinderen[0];
@@ -28,8 +33,8 @@ export function tikkertje(ctx, soort, ikTik) {
     tikken: 0,
     gered: 0,
   };
-  ctx.meld(ikTik ? 'Jij bent hem. Tel tot drie' : `${eerste.naam} is hem. Rennen!`);
-  if (!ikTik) zegt(eerste, 'Een... twee... drie!');
+  ctx.meld(ikTik ? tekst('tik.jijBentHem') : tekst('tik.isHemRennen', { naam: eerste.naam }));
+  if (!ikTik) zegt(eerste, tekst('tik.eenTweeDrie'));
   else roep(kinderen[1], 'plagen');
   const inBuut = s => Math.hypot(s.h.x - buut.x, s.h.z - buut.z) < 1.5;
   const veilig = s => inBuut(s) && s.buutOp <= 0;
@@ -45,35 +50,35 @@ export function tikkertje(ctx, soort, ikTik) {
       wie.pad = [];
       st.keten = [wie];
       if (wie.ik) {
-        ctx.meld(`${van.naam} heeft je getikt. Jij bent hem`);
+        ctx.meld(tekst('tik.heeftJeGetikt', { naam: van.naam }));
         zegt(van, kies(ROEP.tik));
       } else {
         if (van.ik) {
-          ctx.meld(`${wie.naam} is hem. Wegwezen`);
+          ctx.meld(tekst('tik.isHemWegwezen', { naam: wie.naam }));
           roep(wie, 'getikt');
         } else {
           zegt(van, kies(ROEP.tik));
-          ctx.meld(`${wie.naam} is hem`);
+          ctx.meld(tekst('tik.isHem', { naam: wie.naam }));
         }
       }
     } else if (soort === 'bevries') {
       wie.vast = true;
       wie.pad = [];
       if (wie.h !== pl) wie.h.v = 0;
-      if (wie.ik) ctx.meld('Bevroren. Wacht tot iemand je aantikt');
+      if (wie.ik) ctx.meld(tekst('tik.bevrorenWachtTot'));
       else {
         roep(wie, 'vast');
-        if (van.ik) ctx.meld(`${wie.naam} is bevroren`);
+        if (van.ik) ctx.meld(tekst('tik.isBevroren', { naam: wie.naam }));
       }
     } else {
       wie.tikker = true;
       st.keten.push(wie);
       wie.pad = [];
       st.wacht = 1.2;
-      if (wie.ik) ctx.meld('Je zit aan de ketting. Help mee vangen');
+      if (wie.ik) ctx.meld(tekst('tik.jeZitAan'));
       else {
         roep(wie, 'ketting');
-        ctx.meld(`${wie.naam} hoort nu bij de ketting`);
+        ctx.meld(tekst('tik.hoortNuBij', { naam: wie.naam }));
       }
     }
   }
@@ -188,13 +193,13 @@ export function tikkertje(ctx, soort, ikTik) {
         if (inBuut(s) && !s.tikker) {
           if (s.buutOp <= 0) {
             if (!s.buutT) {
-              if (s.ik) ctx.meld('Buut. Vijf tellen rust');
+              if (s.ik) ctx.meld(tekst('tik.buutVijfTellen'));
               else roep(s, 'buut', 0.5);
             }
             s.buutT += dt;
             if (s.buutT > 5) {
               s.buutOp = 9;
-              if (s.ik) ctx.meld('Je buut-tijd is op. Eraf!');
+              if (s.ik) ctx.meld(tekst('tik.jeBuutTijd'));
             }
           }
         } else {
@@ -276,15 +281,15 @@ export function tikkertje(ctx, soort, ikTik) {
                 s.immuun = 2.5;
                 st.gered++;
                 sfx.ok?.();
-                if (s.ik) ctx.meld(`${r.naam} maakt je los`);
+                if (s.ik) ctx.meld(tekst('tik.maaktJeLos', { naam: r.naam }));
                 else {
                   roep(s, 'los');
-                  if (r.ik) ctx.meld(`Je hebt ${s.naam} ontdooid`);
+                  if (r.ik) ctx.meld(tekst('tik.jeHebtOntdooid', { naam: s.naam }));
                 }
                 break;
               }
       if (!ik.tikker && doelen().length === 1 && Math.random() < dt * 0.1 && kinderen.some(k => k.tikker))
-        say(kinderen.find(k => k.tikker).h, 'Waar ga je heen?');
+        say(kinderen.find(k => k.tikker).h, tekst('tik.waarGaJe'));
       const over = vrijen().filter(s => !s.vast);
       if ((soort === 'bevries' && !over.length) || (soort === 'ketting' && vrijen().length <= 1) || st.t <= 0)
         this.einde();
@@ -307,17 +312,17 @@ export function tikkertje(ctx, soort, ikTik) {
         return ctx.einde({
           kop:
             wie === ik
-              ? 'Jij bent hem gebleven'
+              ? tekst('tik.jijBentHemGebleven')
               : plek === 0
-                ? 'Jij was het minst hem'
-                : `${wie.naam} bleef zitten met de tik`,
+                ? tekst('tik.jijWasHet')
+                : tekst('tik.bleefZittenMet', { naam: wie.naam }),
           rijen: L.map(s => ({
             naam: s.naam,
-            tijd: `${klok(s.hem)} hem`,
+            tijd: tekst('tik.tijdHem', { tijd: klok(s.hem) }),
             ik: s.ik,
             kleur: s.ik ? [1, 1, 1] : s.kleur,
           })),
-          tekst: `${st.tikken} keer getikt. Wie het kortst hem was, staat bovenaan`,
+          tekst: tekst('tik.keerGetiktWie', { n: st.tikken }),
           punten: Math.max(10, 100 - plek * 15 - (wie === ik ? 30 : 0)),
           gewonnen: wie !== ik && plek < 2,
         });
@@ -331,15 +336,15 @@ export function tikkertje(ctx, soort, ikTik) {
         return ctx.einde({
           kop: tw
             ? ik.tikker
-              ? 'Iedereen staat stil'
-              : 'Alles bevroren'
+              ? tekst('tik.iedereenStaatStil')
+              : tekst('tik.allesBevroren')
             : ik.tikker
-              ? 'Ze waren te warm'
-              : 'Niet ingevroren',
-          rijen: vrijen().map(s => ({ naam: s.naam, tijd: s.vast ? 'bevroren' : 'vrij', ik: s.ik })),
+              ? tekst('tik.zeWarenTe')
+              : tekst('tik.nietIngevroren'),
+          rijen: vrijen().map(s => ({ naam: s.naam, tijd: tekst(s.vast ? 'tik.bevroren' : 'tik.vrij'), ik: s.ik })),
           tekst: ik.tikker
-            ? `${vast.length} van ${vrijen().length} bevroren in ${klok(rest)}`
-            : `Je hebt ${st.gered} keer iemand losgemaakt`,
+            ? tekst('tik.vanBevrorenIn', { n: vast.length, tot: vrijen().length, tijd: klok(rest) })
+            : tekst('tik.jeHebtKeer', { n: st.gered }),
           punten: ik.tikker ? (tw ? 100 : vast.length * 18) : win ? (ik.vast ? 60 : 100) : 25 + st.gered * 10,
           gewonnen: win,
         });
@@ -349,18 +354,22 @@ export function tikkertje(ctx, soort, ikTik) {
       return ctx.einde({
         kop: ikTik
           ? n <= 1
-            ? 'De ketting is compleet'
-            : 'Ze zijn ontsnapt'
+            ? tekst('tik.deKettingIs')
+            : tekst('tik.zeZijnOntsnapt')
           : !ik.tikker
             ? n === 1
-              ? 'Jij bleef als laatste over'
-              : 'Jij bent niet gevangen'
-            : 'Gevangen in de ketting',
+              ? tekst('tik.jijBleefAls')
+              : tekst('tik.jijBentNiet')
+            : tekst('tik.gevangenInDe'),
         rijen: [
-          ...st.keten.map((s, i) => ({ naam: s.naam, tijd: i ? 'schakel ' + (i + 1) : 'begon', ik: s.ik })),
-          ...vrijen().map(s => ({ naam: s.naam, tijd: 'vrij', ik: s.ik })),
+          ...st.keten.map((s, i) => ({
+            naam: s.naam,
+            tijd: i ? tekst('tik.schakel', { nr: i + 1 }) : tekst('tik.begon'),
+            ik: s.ik,
+          })),
+          ...vrijen().map(s => ({ naam: s.naam, tijd: tekst('tik.vrij'), ik: s.ik })),
         ],
-        tekst: `Ketting van ${st.keten.length}`,
+        tekst: tekst('tik.kettingVan', { n: st.keten.length }),
         punten: ikTik ? Math.min(100, (st.keten.length - 1) * 25) : win ? 100 : Math.round(DUUR.ketting - st.t),
         gewonnen: win,
       });
@@ -370,27 +379,27 @@ export function tikkertje(ctx, soort, ikTik) {
         n = vrijen();
       return {
         groot: klok(st.t, false),
-        eenheid: SOORTEN[soort].toLowerCase(),
+        eenheid: SOORTEN()[soort].toLowerCase(),
         t: ik.vast
-          ? 'Bevroren'
+          ? tekst('tik.bevroren2')
           : ik.tikker
-            ? 'Jij bent hem'
+            ? tekst('tik.jijBentHem2')
             : soort === 'ketting'
-              ? 'Blijf vrij'
-              : `${T[0].naam} is hem`,
+              ? tekst('tik.blijfVrij')
+              : tekst('tik.isHem', { naam: T[0].naam }),
         s: ik.vast
-          ? 'Wacht op een vriend'
+          ? tekst('tik.wachtOpEen')
           : ik.tikker
-            ? 'Ren tegen iemand aan om te tikken'
+            ? tekst('tik.renTegenIemand')
             : ik.buutOp > 0
-              ? 'Buut is even op'
-              : 'Rode kring is de tikker, geel is buut',
+              ? tekst('tik.buutIsEven')
+              : tekst('tik.rodeKringIs'),
         rij:
           soort === 'tik'
-            ? [['Jij was hem', klok(ik.hem)]]
+            ? [[tekst('tik.jijWasHem'), klok(ik.hem)]]
             : soort === 'bevries'
-              ? [['Vrij', `${n.filter(s => !s.vast).length} van ${n.length}`]]
-              : [['Vrij', n.length]],
+              ? [[tekst('tik.vrij2'), tekst('tik.van', { n: n.filter(s => !s.vast).length, tot: n.length })]]
+              : [[tekst('tik.vrij2'), n.length]],
       };
     },
     markers: () =>
@@ -403,7 +412,8 @@ export function tikkertje(ctx, soort, ikTik) {
       const s = doelen().find(s => s !== ik && afst(s.h, pl) < 2);
       if (s) tik(ik, s);
     },
-    prompt: () => (ik.tikker && st.wacht <= 0 && doelen().some(s => s !== ik && afst(s.h, pl) < 2.4) ? 'Tik!' : null),
+    prompt: () =>
+      ik.tikker && st.wacht <= 0 && doelen().some(s => s !== ik && afst(s.h, pl) < 2.4) ? tekst('tik.tik') : null,
     muziek: () => ({ naam: 'race', lagen: LAAG(0.7, st.t < 30 ? 1 : 0.4, st.t < 10 ? 1 : 0) }),
     stil: () => !!ik.vast,
   };

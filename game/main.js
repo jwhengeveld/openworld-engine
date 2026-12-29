@@ -2,8 +2,14 @@
 // en start dan pas het spel. De engine en stadspakketten kunnen los van elkaar worden bijgewerkt.
 import { cityPackGet, cacheOpruimen, eigenAdres } from './engine/kern/cache.js';
 import { laadEngineInfo } from './engine/kern/updates.js';
+import { taalKlaar } from './engine/kern/taal/taal.js';
+import { t } from './engine/taal/index.js';
+import './taal/index.js';
+import { toonTaalkeuze } from './engine/scherm/taalkeuze.js';
 import { beginFocus } from './engine/kern/invoer/focus.js';
 
+await taalKlaar(); // eerst de taal: ook het laadscherm en een foutmelding zijn al vertaald
+toonTaalkeuze();
 beginFocus(); // kruisje, stick en pijltjes werken al op het laadscherm
 
 const P = new URLSearchParams(location.search);
@@ -70,23 +76,12 @@ async function haalStadJson(stadId) {
   throw new Error('deze stad is er niet: ' + stadId);
 }
 
-/** index.html is voor Nieuwegein geschreven: haal weg wat alleen daarover gaat, de bronnen en licenties blijven staan */
+/** een andere stad dan Nieuwegein: de omschrijving en het trammetje van het laadscherm (de rest doet scherm/start.js) */
 function anderePagina(stad) {
   document
     .querySelector('meta[name=description]')
-    ?.setAttribute('content', `${stad.naam} als openwereldspel in de browser.`);
+    ?.setAttribute('content', t('begin.omschrijving', { stad: stad.naam }));
   if (!stad.ov) document.querySelector('.trammetje')?.style.setProperty('display', 'none');
-  const WEG = [
-    [' van Cityplaza', ''],
-    [/Plekinformatie:[\s\S]*$/, ''],
-    ['De winkels en Cityplaza zijn', 'De winkels zijn'],
-    [' Fort Jutphaas: beschrijving uit het Monumentenregister.', ''],
-    ['gemeente Nieuwegein', 'gemeente'],
-  ];
-  for (const p of document.querySelectorAll('#t-over p'))
-    for (const [a, b] of WEG)
-      if (typeof a === 'string' ? p.innerHTML.includes(a) : a.test(p.innerHTML))
-        p.innerHTML = p.innerHTML.replace(a, b);
 }
 
 try {
@@ -106,6 +101,7 @@ try {
   stad.hal = (await eigen.hal()) || null;
   const { speel } = await import('./spel.js');
   await eigen.code();
+  await taalKlaar(); // de teksten in de taal van de speler
   speel();
   setTimeout(cacheOpruimen, 30e3);
 } catch (e) {
@@ -113,16 +109,12 @@ try {
   window.ngErr = String(e?.stack || e);
   const weg = String(e?.message).startsWith('deze stad is er niet');
   (await import('./engine/scherm/start.js')).laadFout(
-    plek && !globalThis.STAD
-      ? maak.maakFout(e)
-      : weg
-        ? `Er is geen stad "${id}". Kijk of het adres klopt.`
-        : 'Er ging iets mis bij het ophalen van de stad.'
+    plek && !globalThis.STAD ? maak.maakFout(e) : weg ? t('begin.geenStad', { id }) : t('begin.stadMis')
   );
   // opnieuw proberen helpt niet bij een stad die niet bestaat: de knop gaat naar de gewone stad
   if (weg || (plek && /geen straten/.test(e?.message))) {
     const k = document.getElementById('l-weer');
-    k.textContent = 'Naar de gewone stad';
+    k.textContent = t('begin.gewoneStad');
     k.onclick = () => {
       location.search = '';
     };

@@ -2,6 +2,7 @@
 import './omgeving.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 globalThis.document = { documentElement: {}, querySelectorAll: () => [] };
 
@@ -147,6 +148,32 @@ test('een vraag telt niet als einde, ook niet in het Engels', () => {
     assert.deepEqual(telling('drone', { kop, rijen: [] }), ['vraag']);
   assert.deepEqual(telling('politie', { kop: 'Good shift', rijen: LOG }), ['pol_dienst']);
   assert.deepEqual(telling('politie', { meta: { vraag: 1 }, rijen: LOG }), ['vraag']);
+  assert.deepEqual(telling('drone', { kop: 'Delete everything?', meta: { vraag: 1 }, rijen: ik }), ['vraag']);
+});
+
+test('elk spel geeft zijn meta echt mee: anders telt een prestatie alleen in het Nederlands', () => {
+  const lees = p => readFileSync(new URL('../../../game/spellen/' + p, import.meta.url), 'utf8');
+  for (const [p, kop, velden] of [
+    ['politie/controle.js', 'controle.controle', ['vraag']],
+    ['drone/drone.js', 'drone.allesWissen', ['vraag']],
+    ['drone/drone.js', 'drone.allePoortjesGehaald', ['race']],
+    ['vleugelpak/spel.js', 'vlucht.nieuwRecord', ['landing', 'totaal']],
+    ['vrij/sterren.js', 'ster.alle', ['sterren']],
+    ['sloop/derby.js', null, ['punten']],
+    ['brandweer/brandweer.js', null, ['alles']],
+    ['ambulance/ambulance.js', null, ['top']],
+    ['vliegen/vliegtuig.js', null, ['landing']],
+  ]) {
+    // elke aanroep van toonUitslag, tot aan de knoppen
+    const blok = lees(p)
+      .split('toonUitslag({')
+      .slice(1)
+      .map(s => s.split('knoppen:')[0])
+      .find(s => !kop || s.includes(`'${kop}'`));
+    assert.ok(blok, `${p}: geen uitslag met ${kop}`);
+    const meta = blok.match(/meta: \{([^}]*)\}/)?.[1] || '';
+    for (const v of velden) assert.match(meta, new RegExp(`\\b${v}:`), `${p}: ${v} ontbreekt in meta`);
+  }
 });
 
 test('namen, doelen en getallen volgen de taal; wat er bewaard wordt niet', async () => {

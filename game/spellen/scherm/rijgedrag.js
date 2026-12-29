@@ -6,6 +6,7 @@ import { heatUp, resetPolitie } from '../actie/politie.js';
 import { triggerMissie } from '../missies.js';
 import { $, el } from './basis.js';
 import { menu, saveSet } from './menu.js';
+import { t } from '../taal/index.js';
 
 /** het paneel om het rijgedrag bij te stellen */
 export function initRijgedrag() {
@@ -28,14 +29,14 @@ export function initRijgedrag() {
   };
   if (tun) {
     $('tun-presets').replaceChildren(
-      ...Object.entries(HANDLING_PRESETS).map(([id, p]) =>
+      ...Object.keys(HANDLING_PRESETS).map(id =>
         el('button', {
           type: 'button',
-          textContent: p.naam,
+          textContent: t('tuner.soort.' + id),
           onclick() {
             applyHandlingPreset(id);
             syncTuner();
-            ui.toast(`Handling: ${p.naam}`);
+            ui.toast(t('tuner.gekozen', { naam: t('tuner.soort.' + id) }));
           },
         })
       )
@@ -102,13 +103,13 @@ export function initRijgedrag() {
     $('tun-reset').onclick = () => {
       applyHandlingPreset('standaard');
       syncTuner();
-      ui.toast('Handling gereset');
+      ui.toast(t('tuner.reset'));
     };
     $('tun-json').onclick = () => {
       navigator.clipboard
         ?.writeText(JSON.stringify(handling, null, 2))
-        .then(() => ui.toast('Handling JSON gekopieerd!'))
-        .catch(() => ui.toast('Kopiëren mislukt'));
+        .then(() => ui.toast(t('tuner.kopie')))
+        .catch(() => ui.toast(t('tuner.fout')));
     };
     syncTuner();
   }

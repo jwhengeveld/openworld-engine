@@ -4,6 +4,7 @@ import { joinRoom } from 'trystero/mqtt';
 import { STAD_ID, STAD, sleutel, leesOud } from '../kern/stad.js';
 import { IN_APP } from '../kern/cache.js';
 import { ENGINE_INFO } from '../kern/updates.js';
+import { t as tekst } from '../taal/index.js';
 
 const APP_ID = `opencity-${STAD_ID}-v1`;
 export const MAX_PLAYERS_PER_ROOM = 20;
@@ -84,7 +85,7 @@ const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't' };
 
 /** maakt een spelersnaam veilig en kort, of neutraal bij adressen of grof taalgebruik */
 export function schoonNaam(naam) {
-  const neutraal = STAD.inwoner || 'Speler';
+  const neutraal = STAD.inwoner || tekst('samen.speler');
   if (typeof naam !== 'string') return neutraal;
   const ruw = naam.slice(0, 64).normalize('NFKC');
   const kort = ruw
@@ -135,7 +136,7 @@ export function loadPlayerName() {
     const saved = leesOud('mp-name', 'nieuwegein-mp-name')?.trim();
     if (saved) return schoonNaam(saved);
   } catch {}
-  const gen = `${STAD.inwoner || 'Speler'}-${Math.floor(100 + Math.random() * 900)}`;
+  const gen = `${STAD.inwoner || tekst('samen.speler')}-${Math.floor(100 + Math.random() * 900)}`;
   savePlayerName(gen);
   return gen;
 }
@@ -264,7 +265,7 @@ export class NetworkManager {
    */
   async joinPrivateRoom(code) {
     const cleanCode = cleanRoomCode(code);
-    if (!cleanCode) throw new Error('Ongeldige kamercode');
+    if (!cleanCode) throw new Error(tekst('samen.codeFout'));
     zetSamen(true);
 
     try {

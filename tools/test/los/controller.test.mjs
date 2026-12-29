@@ -9,8 +9,10 @@ const M = new URL('../../../game/engine/kern/invoer/', import.meta.url),
   { OPSCHRIFT, PLEKKEN, herken, leesPad, nummers, opschriftSoort, plekVan, vanHat } = await import(
     new URL('padtabel.js', M)
   ),
-  { ANALOOG, BASIS, ruil, voeg, voorLos, wisselKnop } = await import(new URL('indeling.js', M)),
+  { ANALOOG, BASIS: maakBasis, ruil, voeg, voorLos, wisselKnop } = await import(new URL('indeling.js', M)),
   { afstandNaar } = await import(new URL('focus.js', M));
+
+const BASIS = maakBasis();
 
 test('dode zone: rondom, en daarna van 0 tot 1', () => {
   assert.deepEqual(radialDeadzone(0.08, 0.08), { x: 0, y: 0 });
@@ -94,7 +96,8 @@ test('elke plek heeft op elk merk een opschrift', () => {
 // ---- de indeling van elk spel; knoppen.js zelf hangt aan het hele spel, dus de tabel lezen we uit de broncode
 const bron = fs.readFileSync(new URL('../../../game/spellen/knoppen.js', import.meta.url), 'utf8'),
   { SAMEN } = await import(new URL('samen.js', M)),
-  knop = new Function('SAMEN', bron.slice(bron.indexOf('const WEG'), bron.indexOf('/** de knoppen van het spel dat loopt')).replace('export const KNOPPEN', 'const KNOPPEN') + '\nreturn { KNOPPEN, gewapend, krant };')(SAMEN); // prettier-ignore
+  { t: woord } = await import(new URL('../../../game/spellen/taal/index.js', import.meta.url)),
+  knop = new Function('SAMEN', 't', bron.slice(bron.indexOf('const WEG'), bron.indexOf('let gemaakt')) + '\nreturn maak();')(SAMEN, woord); // prettier-ignore
 const alle = Object.entries(BASIS).map(([vak, I]) => [vak, I]);
 for (const [id, s] of Object.entries(knop.KNOPPEN))
   for (const [vak, eigen] of Object.entries(s))

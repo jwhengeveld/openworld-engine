@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// Kijkt de teksten na: elke sleutel in alle talen, dezelfde invulvelden, niets leeg of onvertaald, niets ongebruikt, en niet veel langer dan het Nederlands.
+// Kijkt de teksten na: elke sleutel in de talen die compleet horen te zijn (KLAAR in taal.js), dezelfde invulvelden, niets leeg of onvertaald, niets ongebruikt, en niet
+// veel langer dan het Nederlands. Van een taal die nog niet compleet is staat er alleen hoeveel er mist: die leent zolang van het Engels.
 // node tools/taal/controleer.mjs [--vast]     --vast: laat ook zien hoeveel zichtbare tekst nog niet via t() loopt, per bestand
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { TALEN, plat } from '../../game/engine/kern/taal/taal.js';
+import { KLAAR, TALEN, plat } from '../../game/engine/kern/taal/taal.js';
 import { GAME, zoek } from './zoek.mjs';
 import { leesTeksten } from './lees.mjs';
 
@@ -24,12 +25,28 @@ const alle = (map = GAME, voor = '') =>
 const stukken = v => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v) : [v]),
   velden = s => [...new Set([...String(s).matchAll(/\{(\w+)(?::\w+)?\}/g)].map(m => m[1]))].sort().join();
 
-/** { fouten, let: waarschuwingen, tel: sleutels per map } */
+/** index.html houdt de Nederlandse tekst: die moet gelijk zijn aan taal/nl.js, anders vertaalt iemand een oude zin */
+function htmlAnders(html, nl) {
+  const uit = [],
+    kaal = s => s.replace(/\s+/g, ' ').trim();
+  for (const m of html.matchAll(/data-tekst(-html)?="pagina:([^"]+)"[^>]*>([\s\S]*?)(?=<\/|$)/g)) {
+    if (!(m[2] in nl)) continue;
+    const wil = kaal(nl[m[2]]);
+    const heeft = kaal(html.slice(m.index + m[0].indexOf('>') + 1, m.index + m[0].indexOf('>') + 20 + 2 * wil.length));
+    if (!heeft.includes(wil)) uit.push(`index.html: ${m[2]} is anders dan in taal/nl.js: "${heeft.slice(0, 60)}"`);
+  }
+  return uit;
+}
+
+/** { fouten, let: waarschuwingen, tel: sleutels per map, stand: per taal { heeft, mist } } */
 export async function kijkNa() {
   const P = alle(),
     fouten = [],
     let_ = [],
-    tel = {};
+    tel = {},
+    /* per taal: hoeveel sleutels er zijn en hoeveel daarvan ontbreken */ stand = Object.fromEntries(
+      Object.keys(TALEN).map(c => [c, { heeft: 0, mist: 0 }])
+    );
   const mappen = P.filter(p => /(^|\/)taal\/index\.js$/.test(p)).map(p => posix.dirname(p));
   // welke sleutels vraagt de code? t kan in een bestand ook anders heten
   const vraag = Object.fromEntries(mappen.map(m => [m, { vast: new Set(), begin: new Set(), mogelijk: new Set() }]));
@@ -43,7 +60,9 @@ export async function kijkNa() {
         fouten.push(`${p}: ${map}/index.js bestaat niet`);
         continue;
       }
-      const roep = new RegExp(`(?:^|[^\\w$.])${naam}(\\.lijst|\\.groep|\\.heeft)?\\(((?:[^()]|\\([^()]*\\))*)$`);
+      const roep = new RegExp(
+        `(?:^|[^\\w$.])${naam}(\\s*\\.lijst|\\s*\\.groep|\\s*\\.heeft)?\\(((?:[^()]|\\([^()]*\\))*)$`
+      );
       // staat er ergens t(sleutel) met een naam, dan telt elke tekst in dit bestand die een sleutel is als gebruikt
       const metNaam = new RegExp(`(?:^|[^\\w$.])${naam}\\(\\s*[a-z_$][\\w$.]*\\s*[,)]`, 'i').test(b);
       for (const s of leesTeksten(b)) {
@@ -64,31 +83,37 @@ export async function kijkNa() {
     for (const s of m[1] ? [m[1]] : m[2].split(';').map(q => q.slice(q.indexOf(':') + 1).trim())) {
       const [naam, k] = s.includes(':') ? s.split(':') : ['engine', s],
         map = mappen.find(
-          q => q === (naam === 'engine' ? 'engine/taal' : naam === 'spellen' ? 'spellen/taal' : `spellen/${naam}/taal`)
+          q =>
+            q === ({ engine: 'engine/taal', spellen: 'spellen/taal', pagina: 'taal' }[naam] || `spellen/${naam}/taal`)
         );
       if (map) vraag[map].vast.add(k + '\0index.html');
       else fouten.push(`index.html: onbekend onderdeel in data-tekst="${s}"`);
     }
 
+  let pagina = null;
   for (const map of mappen) {
     const cat = {};
     for (const c of Object.keys(TALEN))
       try {
         cat[c] = plat((await import(pathToFileURL(join(GAME, map, c + '.js')).href)).default);
       } catch (e) {
-        fouten.push(`${map}/${c}.js: ${e.message}`);
+        if (KLAAR.includes(c)) fouten.push(`${map}/${c}.js: ${e.message}`);
+        else cat[c] = {};
       }
     const nl = cat.nl;
     if (!nl) continue;
+    if (map === 'taal') pagina = nl;
     tel[map] = Object.values(nl).reduce((n, v) => n + (Array.isArray(v) ? v.length : 1), 0);
     for (const [c, w] of Object.entries(cat)) {
       const zeg = (k, z) => fouten.push(`${map}/${c}.js: ${k} ${z}`);
       for (const k in w) if (!(k in nl)) zeg(k, 'bestaat niet in nl.js');
       for (const k in nl) {
         if (!(k in w)) {
-          zeg(k, 'ontbreekt');
+          stand[c].mist++;
+          if (KLAAR.includes(c)) zeg(k, 'ontbreekt');
           continue;
         }
+        stand[c].heeft++;
         const v = w[k];
         if (Array.isArray(v) !== Array.isArray(nl[k])) zeg(k, 'is hier wel en daar geen lijst');
         if (!stukken(v).length || stukken(v).some(s => typeof s !== 'string' || !s.trim())) zeg(k, 'is leeg');
@@ -114,7 +139,7 @@ export async function kijkNa() {
           const a = Math.max(...stukken(nl[k]).map(s => s.length)),
             b = Math.max(...stukken(v).map(s => s.length)),
             max = KNOP.find(([r]) => r.test(k))?.[1];
-          if (max ? b > max : a < 40 ? b > a * 1.7 + 8 : b > a * 1.4)
+          if (max && a <= max ? b > max : a < 40 ? b > a * 1.7 + 8 : b > a * 1.4)
             let_.push(`${map}/${c}.js: ${k} is lang (${b} tegen ${a} tekens): "${stukken(v).at(-1)}"`);
         }
       }
@@ -129,11 +154,12 @@ export async function kijkNa() {
       if (!gebruikt.has(k) && !mogelijk.has(k) && ![...begin].some(b => k.startsWith(b)))
         fouten.push(`${map}/nl.js: ${k} wordt nergens gebruikt`);
   }
-  return { fouten, let: let_, tel };
+  if (pagina) for (const z of htmlAnders(html, pagina)) fouten.push(z);
+  return { fouten, let: let_, tel, stand };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
-  const { fouten, let: L, tel } = await kijkNa();
+  const { fouten, let: L, tel, stand } = await kijkNa();
   for (const f of fouten) console.log('FOUT  ' + f);
   for (const f of L) console.log('let op  ' + f);
   const om = Object.values(tel).reduce((a, b) => a + b, 0),
@@ -141,8 +167,12 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     nog = R.reduce((a, q) => a + q[1], 0);
   if (process.argv.includes('--vast'))
     for (const [p, n] of R.sort((a, b) => b[1] - a[1])) if (n) console.log(`${String(n).padStart(5)}  ${p}`);
+  for (const [c, { heeft, mist }] of Object.entries(stand))
+    console.log(
+      `${c}  ${heeft} van ${heeft + mist}${mist ? `, ${mist} ontbreken${KLAAR.includes(c) ? '' : ' (leent van het Engels)'}` : ', compleet'}`
+    );
   console.log(
-    `${om} teksten in ${Object.keys(TALEN).length} talen (${Object.entries(tel)
+    `${om} teksten (${Object.entries(tel)
       .map(([m, n]) => `${m} ${n}`)
       .join(', ')}); nog ongeveer ${nog} vast in de code`
   );

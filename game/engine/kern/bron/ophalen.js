@@ -1,6 +1,7 @@
 // Bestanden van een vreemde bron halen: zonder gegevens van de speler, met een grens aan de grootte en nagekeken voordat ze iets worden.
 import { haalNet } from '../cache.js';
 import { GRENZEN } from './nakijken.js';
+import { t } from '../../taal/index.js';
 
 /** naar een vreemde bron gaat niets mee behalve de vraag om het bestand; en niet uit de tussenopslag van de browser, daar kan nog tien minuten het bestand van de vorige versie in staan */
 const BUITEN = { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' };
@@ -8,7 +9,7 @@ const BUITEN = { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-
 const grens = max => {
   let n = 0;
   return k => {
-    if ((n += k) > max) throw new Error('groter dan de lijst zegt');
+    if ((n += k) > max) throw new Error(t('kijk.groter'));
   };
 };
 
@@ -24,10 +25,10 @@ export async function haalLijst(bases) {
     }
   throw new Error(
     globalThis.navigator?.onLine === false
-      ? 'er is geen internetverbinding'
+      ? t('kijk.geenNet')
       : fout instanceof SyntaxError
-        ? 'pack.json is daar wel, maar niet te lezen'
-        : `daar staat geen pakket. Klopt het adres, is de repository openbaar en staat pack.json in de hoofdmap? (${fout?.message || 'geen pack.json'})`
+        ? t('kijk.packKapot')
+        : t('kijk.geenPakket', { fout: fout?.message || t('kijk.geenPack') })
   );
 }
 

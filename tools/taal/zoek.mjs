@@ -3,14 +3,14 @@
 // node tools/taal/zoek.mjs [deel van een pad] [--lijst] [--json] [--alles]     --lijst: elke tekst met zijn regel; --alles: ook de opschriften in de wereld
 // Soorten: vast, invulling, meervoud, canvas (op een textuur of canvas getekend), gegevens (stad.json en andere json), html, css,
 // en opschrift (borden, winkels en drukwerk in de wereld: die blijven in de taal van de stad en tellen niet mee als werk).
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { leesTeksten } from './lees.mjs';
 
 export const GAME = join(dirname(fileURLToPath(import.meta.url)), '../../game');
 
-const OVERSLAAN = /^(vendor|data|tex|snd)\/|\/data\/|\/taal\/|licenties\.txt|\.schema\.json$/,
+const OVERSLAAN = /^(vendor|data|tex|snd)\/|\/data\/|(^|\/)taal\/|licenties\.txt|\.schema\.json$/,
   // borden, etalages, meubels, verpakkingen: opschriften in de wereld
   OPSCHRIFT =
     /^engine\/(wereld|bouw)\/|^engine\/spoor\/(borden|perronding|stationsbouw|stationshal|dingen|bak|vel|perronbouw)\.js|^engine\/leven\/(wagenlak|ambulak|bouwpakket|schepen|boten|wagenbeeld|kleding)\.js|^steden\/[^/]+\/(inrichting|plaza|plein|hal|molen|garage|lantaarnstede|bakens|gasten|buurt|oud|dak|lift|fort)\.js/,
@@ -31,6 +31,15 @@ const letters = /[a-zà-ÿ]{2}/i;
 export function uitHtml(h) {
   const uit = [],
     schoon = h
+      // wat uit de catalogus komt telt niet meer mee: de hele inhoud van data-tekst-html, de eerste tekst van data-tekst en de attributen van data-tekst-attr
+      .replace(
+        /(<(\w+)[^>]*\bdata-tekst-html=[^>]*>)([\s\S]*?)(<\/\2>)/g,
+        (_, a, b, c, d) => a + c.replace(/[^\n]/g, ' ') + d
+      )
+      .replace(/(<[^>]*\bdata-tekst=[^>]*>(?:\s*<[^>]+>)*)([^<]+)/g, (_, a, b) => a + b.replace(/[^\n]/g, ' '))
+      .replace(/<[^>]*\bdata-tekst-attr="([^"]*)"[^>]*>/g, (m, q) =>
+        q.split(';').reduce((z, p) => z.replace(new RegExp(`(\\s${p.split(':')[0].trim()}=")[^"]*`), '$1'), m)
+      )
       .replace(/<!--[\s\S]*?-->/g, m => m.replace(/[^\n]/g, ' '))
       .replace(/<(script|style|svg)\b[\s\S]*?<\/\1>/gi, m => m.replace(/[^\n]/g, ' ')),
     regel = i => schoon.slice(0, i).split('\n').length,
@@ -66,6 +75,8 @@ export function uitJs(bron) {
             uit.push({ regel: s.regel + h.regel - 1, soort: soortVan(s, h.tekst), tekst: h.tekst });
       continue;
     }
+    if (/^(?:Key[A-Z]|Digit\d|Space|Tab|Enter|Escape|Arrow\w+|Shift(?:Left|Right)?)$/.test(s.tekst)) continue; // de naam van een toets
+    if (/^[a-z]+$/.test(s.tekst) && /\bt:\s*$|\b(?:toast|say)\([^;]*,\s*$/.test(v)) continue; // de soort van een handeling of een melding
     if (CODE.test(s.tekst.trim()) && !(ZICHTBAAR.test(v) && /^[a-zà-ÿ]{2,}$/.test(s.tekst))) continue;
     if (NIET.test(v) && !/(?:toast|say)\([^()]*$/.test(v)) continue;
     const zin = /[a-zà-ÿ]{2,}[^a-zà-ÿ]*\s+\S*[a-zà-ÿ]/i.test(kaal),
@@ -105,7 +116,7 @@ export function bestanden(map = GAME, voor = '') {
 export function zoek(deel = '') {
   const uit = {};
   for (const p of bestanden()) {
-    if (!p.includes(deel) || TECHNIEK.test(p)) continue;
+    if (!p.includes(deel) || TECHNIEK.test(p) || !existsSync(join(GAME, p))) continue;
     const b = readFileSync(join(GAME, p), 'utf8');
     let L = p.endsWith('.js')
       ? uitJs(b)

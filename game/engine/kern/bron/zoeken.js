@@ -36,8 +36,8 @@ async function lijstVan(adres) {
     try {
       const k = kijkLijst(await haal(b + 'pack.json', { referrerPolicy: 'no-referrer' }));
       if (k.fouten.length) return null;
-      const { naam, versie, beschrijving, maker } = k.stad;
-      return { naam, versie, desc: beschrijving, maker, soort: k.soort };
+      const { naam, versie, beschrijving, beschrijvingen, maker } = k.stad;
+      return { naam, versie, desc: beschrijving, descs: beschrijvingen, maker, soort: k.soort };
     } catch {}
   return null;
 }

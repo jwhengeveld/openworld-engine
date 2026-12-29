@@ -5,6 +5,7 @@ import { context, highpModelViewMatrix, highpModelNormalViewMatrix } from 'three
 import { G, patch, clamp } from '../kern/core.js';
 import { Bak, DOOS } from '../ov/cabinebouw.js';
 import { tekenvel, meter, WIT, GROEN, GRIJS, AMBER } from '../ov/meters.js';
+import { t as zeg } from '../taal/index.js';
 
 /** plaats van de ogen van de machinist */
 export const CABINE = { oog: [8.15, 2.86, -0.1] };
@@ -338,13 +339,13 @@ export function maakCabine() {
       // ---- midden: snelheid
       meter(v, 545, 128, o.v, o.mag, 160, 100);
       if (o.straks) {
-        tekst('straks', 711, 148, 22, GRIJS, 110, 'center');
+        tekst(zeg('cabinescherm.straks'), 711, 148, 22, GRIJS, 110, 'center');
         tekst(o.straks[0], 711, 186, 36, AMBER, 110, 'center', true);
         tekst(`${o.straks[1]} m`, 711, 214, 22, GRIJS, 110, 'center', true);
       }
       // ---- rechts: trekken of remmen, deuren
       vlak(800, 0, 400, 46, '#1d3a4d');
-      tekst(o.nood ? 'NOODREM' : o.trek > 0.02 ? 'Rijden' : o.trek < -0.02 ? 'Remmen' : 'Uitrollen', 814, 32, 25, o.nood ? '#fe6252' : WIT, 200); // prettier-ignore
+      tekst(zeg(o.nood ? 'cabinescherm.noodrem' : o.trek > 0.02 ? 'cabinescherm.rijden' : o.trek < -0.02 ? 'cabinescherm.remmen' : 'cabinescherm.uitrollen'), 814, 32, 25, o.nood ? '#fe6252' : WIT, 200); // prettier-ignore
       tekst(`${Math.round(Math.abs(o.trek) * 100)}%`, 1186, 33, 25, o.trek < 0 ? AMBER : GROEN, 110, 'right', true);
       vlak(822, 70, 356, 20, '#2b3a45');
       const l = 178 * Math.abs(o.trek);
@@ -357,7 +358,7 @@ export function maakCabine() {
         vlak(x + 3, 121, 74, 46, '#101a22');
         for (const z of ZIJ) vlak(x + 40 + z * (o.deuren ? 23 : 12) - 10, 126, 20, 36, kl);
       }
-      tekst(o.deuren ? 'Deuren open' : 'Deuren dicht', 1000, 212, 28, kl, 360, 'center');
+      tekst(zeg(o.deuren ? 'cabinescherm.open' : 'cabinescherm.dicht'), 1000, 212, 28, kl, 360, 'center');
       v.map.needsUpdate = true;
     },
   };

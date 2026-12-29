@@ -1,5 +1,6 @@
 // Welke wagens er zijn: maten, soorten, kleuren en hoe vaak ze voorkomen.
 import { STAD } from '../kern/stad.js';
+import { t } from '../taal/index.js';
 
 // deel = kans in het verkeer; k = soort voor de spelregels; oog = plek van de chauffeursogen
 export const WAGENS = {
@@ -12,7 +13,14 @@ export const WAGENS = {
   gran: { n: 'BMW 2 Gran Tourer', k: 'estate', deel: 10 },
   prius: { n: 'Toyota Prius', k: 'estate', deel: 8 },
   tesla: { n: 'Tesla Model 3', k: 'estate', deel: 9, oog: [0.1, 1.18, -0.38] },
-  merc: { n: 'Mercedes C-klasse coupé', k: 'estate', deel: 4, oog: [0.05, 1.15, -0.36] },
+  merc: {
+    get n() {
+      return t('wagen.mercedesC');
+    },
+    k: 'estate',
+    deel: 4,
+    oog: [0.05, 1.15, -0.36],
+  },
   etron: { n: 'Audi e-tron', k: 'suv', deel: 7 },
   patrol: { n: 'Nissan Patrol', k: 'suv', deel: 1.6, oog: [0.02, 1.48, -0.38] },
   tt: { n: 'Audi TT', k: 'hatch', deel: 1.6 },
@@ -21,7 +29,14 @@ export const WAGENS = {
   t221: { n: 'Volkswagen T1', k: 'van', deel: 0.3, oog: [0.98, 1.59, -0.4] },
   t2: { n: 'Volkswagen T2', k: 'van', deel: 0.3, oog: [0.95, 1.64, -0.42] },
   isetta: { n: 'BMW Isetta', k: 'hatch', deel: 0.3, oog: [-0.28, 1.1, -0.22] },
-  mustang: { n: 'Ford Mustang uit 1966', k: 'estate', deel: 0.3, oog: [-0.15, 1.02, -0.36] },
+  mustang: {
+    get n() {
+      return t('wagen.mustang');
+    },
+    k: 'estate',
+    deel: 0.3,
+    oog: [-0.15, 1.02, -0.36],
+  },
   bus: { n: 'stadsbus', k: 'big', big: 1, deel: 0, oog: [4.05, 1.92, -0.62] },
   hgv: { n: 'vrachtwagen', k: 'big', big: 1, deel: 0, oog: [2.75, 2.62, -0.62] },
   brand: { n: 'brandweerwagen', k: 'big', big: 1, deel: 0, oog: [2.75, 2.62, -0.62] },

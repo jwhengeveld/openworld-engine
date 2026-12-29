@@ -1,6 +1,7 @@
 // Kiest wat de Android-app moet bijwerken: vergelijkt wat er draait met wat de uitgever aanbiedt en maakt er één complete nieuwe versie van.
 // Alleen rekenwerk; ophalen en bewaren doet app.js, de schil van de app (android/app/) bewaakt het wisselen en het terugvallen.
 import { GRENZEN2, kijkLijst, padFout, vergelijk } from './nakijken.js';
+import { t } from '../../taal/index.js';
 
 const MB = 1e6;
 /** grenzen aan wat de app ophaalt; VANZELF is hoe groot een update hooguit is om zonder vragen op te halen */
@@ -17,40 +18,38 @@ const VERSIE = /^\d+\.\d+\.\d+$/,
 
 /** geeft de reden als app/overzicht.json niet deugt */
 export function overzichtFout(o) {
-  if (o?.formaat !== 1) return 'het overzicht is voor een nieuwere app';
+  if (o?.formaat !== 1) return t('kijk.nieuwereApp');
   if (!VERSIE.test(o.versie) || !Number.isInteger(o.schil) || !o.delen || typeof o.delen !== 'object')
-    return 'het overzicht klopt niet';
-  if (!/^lijst\.[0-9a-f]{12}\.json$/.test(o.lijst) || !HASH.test(o.hash)) return 'het overzicht noemt geen goede lijst';
+    return t('kijk.overzicht');
+  if (!/^lijst\.[0-9a-f]{12}\.json$/.test(o.lijst) || !HASH.test(o.hash)) return t('kijk.geenLijst');
 }
 /** geeft de reden als een lijst (android/lijst.mjs) niet deugt */
 export function lijstFout(l) {
-  if (l?.formaat !== 1 || !Array.isArray(l.delen) || l.delen[0]?.id !== 'spel') return 'de lijst klopt niet';
+  if (l?.formaat !== 1 || !Array.isArray(l.delen) || l.delen[0]?.id !== 'spel') return t('kijk.lijst');
   let n = 0,
     totaal = 0;
   for (const d of l.delen) {
-    if (!/^[a-z0-9-]+$/.test(d?.id) || d.pad !== (d.id === 'spel' ? '' : `steden/${d.id}/`))
-      return 'de lijst heeft een vreemd onderdeel';
-    if (!VERSIE.test(d.versie) || typeof d.naam !== 'string') return `${d.id} heeft geen goede versie`;
+    if (!/^[a-z0-9-]+$/.test(d?.id) || d.pad !== (d.id === 'spel' ? '' : `steden/${d.id}/`)) return t('kijk.onderdeel');
+    if (!VERSIE.test(d.versie) || typeof d.naam !== 'string') return t('kijk.geenVersie', { wat: d.id });
     for (const [p, r] of Object.entries(d.regels || {})) {
       const f = padFout(d.pad + p, GRENZEN2);
       if (f) return f;
       if (!Number.isSafeInteger(r?.[0]) || r[0] < 0 || r[0] > APPGRENS.bestand || !HASH.test(r[1]))
-        return `de regel van ${p} klopt niet`;
+        return t('kijk.regel', { wat: p });
       n++;
       totaal += r[0];
     }
   }
-  if (n > APPGRENS.aantal || totaal > APPGRENS.totaal) return 'de lijst is te groot';
+  if (n > APPGRENS.aantal || totaal > APPGRENS.totaal) return t('kijk.lijstGroot');
 }
 
 /** pack.json uit de eigen repository van een stad als onderdeel, of { fout } */
 export function stadUitPakket(lijst, id, engine) {
   const k = kijkLijst(lijst, { engine });
   if (k.fouten.length) return { fout: k.fouten[0] };
-  if (k.soort !== 'stad' || k.stad.id !== id) return { fout: 'daar staat een ander pakket' };
+  if (k.soort !== 'stad' || k.stad.id !== id) return { fout: t('kijk.anderPakket') };
   const L = [...k.bestanden, ...k.codeBestanden];
-  if (L.some(b => !HASH.test(b.hash)) || k.formaat !== 2)
-    return { fout: 'dat pakket heeft nog geen volledige controlegetallen (formaat 2)' };
+  if (L.some(b => !HASH.test(b.hash)) || k.formaat !== 2) return { fout: t('kijk.geenHash') };
   return {
     deel: {
       ...{

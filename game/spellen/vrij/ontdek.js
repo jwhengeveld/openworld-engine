@@ -6,6 +6,8 @@ import { json, uitpakUrl, rand } from '../../engine/kern/core.js';
 import { verUit } from '../../engine/wereld/tegel.js';
 import { nearest, streetAt, CARS } from '../../engine/wereld/net.js';
 import { PLACES, game } from '../game.js';
+import { taal as nuTaal } from '../../engine/kern/taal/taal.js';
+import { t as taalT } from './taal/index.js';
 
 const EIGEN = !!STAD.plekken?.length; // de stad heeft zelf plekken: dan niets erbij
 let klaar = null;
@@ -25,7 +27,7 @@ function voeg(id, naam, x, z, straal, tekst, tussen = 90) {
 }
 const straatTekst = (x, z) => {
   const s = streetAt(x, z);
-  return s ? ` Te vinden aan de ${s}.` : '';
+  return s ? ' ' + taalT('ontdek.teVinden', { straat: s }) : '';
 };
 
 async function kunst() {
@@ -40,7 +42,12 @@ async function kunst() {
         x,
         z,
         22,
-        `${hoofdletter(soort || 'kunstwerk')}${maker ? ` van ${maker}` : ''}${jaar ? ` uit ${jaar}` : ''}.${straatTekst(x, z)}`,
+        taalT(maker && jaar ? 'kunst.makerJaar' : maker ? 'kunst.maker' : jaar ? 'kunst.jaar' : 'kunst.zonder', {
+          // de soort staat in het Nederlands in de kaart
+          wat: hoofdletter((nuTaal() === 'nl' && soort) || taalT('kunst.werk')),
+          maker,
+          jaar,
+        }) + straatTekst(x, z),
         35
       )
     )
@@ -65,18 +72,7 @@ async function water() {
         best = i;
       }
     }
-    if (
-      best !== null &&
-      voeg(
-        `o-water-${naam}`,
-        naam,
-        p[best],
-        p[best + 1],
-        40,
-        `Water aan de rand van je route. Kijk of je ergens een brug vindt.`
-      )
-    )
-      n++;
+    if (best !== null && voeg(`o-water-${naam}`, naam, p[best], p[best + 1], 40, taalT('ontdek.waterAanDe'))) n++;
   }
 }
 async function winkels() {
@@ -94,7 +90,17 @@ async function winkels() {
   for (const [s, L] of [...per].sort((a, b) => b[1].length - a[1].length)) {
     if (n >= 4 || L.length < 5) break;
     const m = L[(L.length / 2) | 0];
-    if (voeg(`o-winkels-${s}`, `Winkels aan ${s}`, m[0], m[1], 35, `Hier zitten ${L.length} winkels bij elkaar.`, 150))
+    if (
+      voeg(
+        `o-winkels-${s}`,
+        taalT('ontdek.winkelsAan', { straat: s }),
+        m[0],
+        m[1],
+        35,
+        taalT('ontdek.hierZittenWinkels', { n: L.length }),
+        150
+      )
+    )
       n++;
   }
 }
@@ -129,11 +135,11 @@ async function hoogbouw() {
     if (
       voeg(
         `o-hoog-${s}`,
-        `Hoogbouw aan ${s}`,
+        taalT('ontdek.hoogbouwAan', { straat: s }),
         p.x,
         p.z,
         45,
-        `Een van de hoogste punten van de stad: ongeveer ${Math.round(p.h / 5) * 5} meter.`,
+        taalT('ontdek.eenVanDe', { m: Math.round(p.h / 5) * 5 }),
         220
       )
     )
@@ -160,11 +166,11 @@ function straten() {
       !best ||
       !voeg(
         `o-straat-${best.s}`,
-        `De ${best.s}`,
+        taalT('ontdek.de', { straat: best.s }),
         best.x,
         best.z,
         30,
-        `Een hoek van ${STAD.naam} waar je nog niet was.`,
+        taalT('ontdek.eenHoekVan', { stad: STAD.naam }),
         100
       )
     )

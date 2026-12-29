@@ -15,6 +15,8 @@ import { sloopStats } from '../engine/effect/sloop.js';
 import EIGEN_NG from './opdrachten/nieuwegein.js';
 import { belAanbod, neemTelefoon } from './opdrachten/opdrachten.js';
 import { gedaan } from './opdrachten/basis.js';
+import { geld } from '../engine/kern/taal/taal.js';
+import { t } from './taal/index.js';
 
 const $ = i => document.getElementById(i);
 
@@ -24,7 +26,7 @@ function genereerDynamischeMissies() {
   const pts = [];
   for (const p of STAD.plekken || []) {
     if (Array.isArray(p) && typeof p[2] === 'number' && typeof p[3] === 'number') {
-      pts.push([p[2], p[3], p[1] || 'Centrum']);
+      pts.push([p[2], p[3], p[1] || t('missie.centrum')]);
     }
   }
   for (const s of shops || []) {
@@ -40,50 +42,50 @@ function genereerDynamischeMissies() {
   if (pts.length < 2) {
     const s = STAD.start || [0, 0];
     pts.push(
-      [s[0], s[1], STAD.naam || 'Startpunt'],
+      [s[0], s[1], STAD.naam || t('missie.startpunt')],
       ...[
         [180, -140],
         [-160, 120],
         [40, 220],
-      ].map(([dx, dz]) => [s[0] + dx, s[1] + dz, streetAt(s[0] + dx, s[1] + dz) || 'de overkant'])
+      ].map(([dx, dz]) => [s[0] + dx, s[1] + dz, streetAt(s[0] + dx, s[1] + dz) || t('missie.overkant')])
     );
   }
   const pak = i => veilig(...pts[i % pts.length]);
   return [
     {
       id: 'dyn-pakket',
-      beller: 'Koerier',
-      naam: `Spoedpakket in ${STAD.naam}`,
-      lijn: 'Ik heb een doos die met spoed aan de andere kant moet zijn. Rustig of vol gas?',
+      beller: t('missie.koerier'),
+      naam: t('missie.spoed', { stad: STAD.naam }),
+      lijn: t('missie.spoedLijn'),
       pickup: pak(0),
       deliver: pak(1),
       opties: [
-        { label: 'Netjes afleveren', sub: '€ 120 · ruim de tijd', time: 110, pay: 120, heat: 0 },
-        { label: 'Vol gas met risico', sub: '€ 260 · krappe tijd', time: 65, pay: 260, heat: 1 },
+        { label: t('missie.netjes'), time: 110, pay: 120, heat: 0 },
+        { label: t('missie.volGas'), time: 65, pay: 260, heat: 1 },
       ],
     },
     {
       id: 'dyn-route',
-      beller: 'Stadsbeheer',
-      naam: 'Ronde door de wijk',
-      lijn: 'Controleer snel een paar straten voor ons. Kijk zelf maar hoe wild je rijdt.',
+      beller: t('missie.stadsbeheer'),
+      naam: t('missie.wijkronde'),
+      lijn: t('missie.wijkLijn'),
       pickup: pak(2),
       deliver: pak(3),
       opties: [
-        { label: 'Veilige inspectie', sub: '€ 140 · geen haast', time: 120, pay: 140, heat: 0 },
-        { label: 'Stunt & spoedrit', sub: '€ 300 · politie mogelijk', time: 70, pay: 300, heat: 1.5, sloop: 2 },
+        { label: t('missie.inspectie'), time: 120, pay: 140, heat: 0 },
+        { label: t('missie.stunt'), time: 70, pay: 300, heat: 1.5, sloop: 2 },
       ],
     },
     {
       id: 'dyn-taxirit',
-      beller: 'Onbekend',
-      naam: 'Late rit',
-      lijn: 'Kun je me even ophalen? Als je opschiet betaal ik flink extra.',
+      beller: t('missie.onbekend'),
+      naam: t('missie.lateRit'),
+      lijn: t('missie.lateLijn'),
       pickup: pak(1),
       deliver: pak(2),
       opties: [
-        { label: 'Comfortabel rijden', sub: '€ 150 · geen gedoe', time: 105, pay: 150, heat: 0 },
-        { label: 'Geen omwegen', sub: '€ 290 · flinke haast', time: 60, pay: 290, heat: 1 },
+        { label: t('missie.comfort'), time: 105, pay: 150, heat: 0 },
+        { label: t('missie.geenOmweg'), time: 60, pay: 290, heat: 1 },
       ],
     },
   ];
@@ -126,10 +128,10 @@ function reken(m) {
     const pay = Math.max(o.pay || 0, Math.round((len * (snel ? 0.14 : 0.08)) / 5 + 8) * 5);
     const heat = G.set?.politie === false ? 0 : o.heat || 0;
     const sub = [
-      `€ ${pay}`,
+      geld(pay),
       `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`,
-      o.sloop ? `${o.sloop} palen omver` : '',
-      heat ? 'politie achter je aan' : '',
+      o.sloop ? t('missie.palen', { n: o.sloop }) : '',
+      heat ? t('missie.achterna') : '',
     ]
       .filter(Boolean)
       .join(' · ');
@@ -191,7 +193,7 @@ export function buildMissies() {
   const bd = el.querySelector('#ph-decline');
   if (b0) b0.onclick = () => chooseMissie(0);
   if (b1) b1.onclick = () => chooseMissie(1);
-  if (bd) bd.onclick = () => stopMissie('Oproep geweigerd.');
+  if (bd) bd.onclick = () => stopMissie(t('missie.geweigerd'));
 }
 
 export function activeMissie() {
@@ -210,7 +212,7 @@ export function activeMissie() {
 export function triggerMissie(id) {
   if (state !== 'IDLE' && state !== 'DONE') return false;
   if (game.job) {
-    ui.toast('Rond eerst je andere opdracht af', 'missie');
+    ui.toast(t('missie.eerstAndere'), 'missie');
     return false;
   }
   const vast = id ? zorgMissies().find(x => x.id === id) : null,
@@ -221,7 +223,7 @@ export function triggerMissie(id) {
   ringT = 30;
   belT = 0;
   showPhone(m);
-  ui.toast(`${m.beller} belt`, 'missie');
+  ui.toast(t('missie.belt', { wie: m.beller }), 'missie');
   return true;
 }
 
@@ -245,7 +247,7 @@ export function chooseMissie(idx) {
   hidePhone();
   sfx.ok?.();
   goTo(cur.pickup[0], cur.pickup[1], 1);
-  ui.toast(`Ga eerst naar ${cur.pickup[2]}. De klok start als je daar bent`, 'opdracht');
+  ui.toast(t('missie.gaNaar', { plek: cur.pickup[2] }), 'opdracht');
   return true;
 }
 
@@ -269,12 +271,12 @@ function finishMissie(ok, why) {
     S.missies = (S.missies || 0) + 1;
     save();
     gedaan('telefoonrit', cur.id, opt.pay);
-    G.big?.('Gelukt', `${cur.naam}. € ${opt.pay} erbij`, 'win');
+    G.big?.(t('missie.gelukt'), t('missie.erbij', { naam: cur.naam, pay: opt.pay }), 'win');
     G.slowMo?.(0.46, 0.75);
     sfx.win?.();
   } else {
     sfx.verloren?.();
-    G.big?.('Te laat', why || `${cur?.naam}. Deze keer geen geld`, 'race');
+    G.big?.(t('missie.teLaat'), why || t('missie.geenGeld', { naam: cur?.naam }), 'race');
   }
   politieUit();
   setWay(null);
@@ -317,7 +319,7 @@ export function updateMissies(dt) {
       belT = 2.4;
       if (ringT > 22) sfx.ring?.();
     }
-    if (ringT <= 0) stopMissie('Oproep gemist');
+    if (ringT <= 0) stopMissie(t('missie.gemist'));
     return;
   }
   if (state === 'DONE' || !cur || !opt) return;
@@ -332,7 +334,7 @@ export function updateMissies(dt) {
   let desc = '';
   if (state === 'PICKUP') {
     target = cur.pickup;
-    desc = `Haal op bij ${target[2]}`;
+    desc = t('missie.ophalen', { plek: target[2] });
     if (Math.hypot(pl.x - target[0], pl.z - target[1]) < 22) {
       sfx.checkpoint?.();
       if (opt.heat > 0) {
@@ -340,50 +342,50 @@ export function updateMissies(dt) {
           politieZelf = true;
           setPolitieEnabled(true, false);
         }
-        heatUp(opt.heat, 'de politie is gebeld');
+        heatUp(opt.heat, t('missie.gebeld'));
       }
       timer = opt.time;
       if (opt.sloop > 0) {
         state = 'ACTION';
         startSloop = sloopStats.totaal;
-        ui.toast(`Rijd ${opt.sloop} palen of borden omver`, 'sloopje');
+        ui.toast(t('missie.rijdOm', { n: opt.sloop }), 'sloopje');
       } else if (cur.mid) {
         state = 'ACTION';
         goTo(cur.mid[0], cur.mid[1], 1);
-        ui.toast(`Opgehaald. Nu eerst langs ${cur.mid[2]}`, 'tussen');
+        ui.toast(t('missie.langs', { plek: cur.mid[2] }), 'tussen');
       } else {
         state = 'DELIVER';
         const d = opt.altDeliver || cur.deliver;
         goTo(d[0], d[1], 1);
-        ui.toast(`Opgehaald. Breng het naar ${d[2]}`, 'breng');
+        ui.toast(t('missie.breng', { plek: d[2] }), 'breng');
       }
     }
   } else if (state === 'ACTION') {
     if (opt.sloop > 0) {
       const left = Math.max(0, opt.sloop - (sloopStats.totaal - startSloop));
       target = cur.pickup;
-      desc = `Sloop nog ${left} ${left === 1 ? 'paal/bord' : 'palen/borden'}`;
+      desc = t('missie.sloopNog', { n: left });
       if (left <= 0) {
         state = 'DELIVER';
         const d = opt.altDeliver || cur.deliver;
         goTo(d[0], d[1], 1);
         sfx.checkpoint?.();
-        ui.toast(`Genoeg. Snel naar ${d[2]}`, 'breng');
+        ui.toast(t('missie.genoeg', { plek: d[2] }), 'breng');
       }
     } else if (cur.mid) {
       target = cur.mid;
-      desc = `Tussenstop: ${target[2]}`;
+      desc = t('missie.tussenstop', { plek: target[2] });
       if (Math.hypot(pl.x - target[0], pl.z - target[1]) < 22) {
         state = 'DELIVER';
         goTo(cur.deliver[0], cur.deliver[1], 1);
         sfx.checkpoint?.();
-        ui.toast(`Door naar ${cur.deliver[2]}`, 'breng');
+        ui.toast(t('missie.door', { plek: cur.deliver[2] }), 'breng');
       }
     }
   } else if (state === 'DELIVER') {
     const d = opt.altDeliver || cur.deliver;
     target = d;
-    desc = `Afleveren bij ${d[2]}${wanted() >= 1 ? ' (politie)' : ''}`;
+    desc = t(wanted() >= 1 ? 'missie.afleverPolitie' : 'missie.aflever', { plek: d[2] });
     if (Math.hypot(pl.x - d[0], pl.z - d[1]) < 24) {
       finishMissie(true);
       return;

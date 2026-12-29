@@ -25,6 +25,7 @@ import {
 import { klok, LAAG } from '../deel.js';
 import { beginBij } from '../start/start.js';
 import { eigenSleutel } from '../../engine/kern/stad.js';
+import { t as tekst } from './taal/index.js';
 const beste = t => {
   try {
     return +localStorage.getItem(eigenSleutel('ng-vlucht-', 'vlucht-') + t) || 0;
@@ -34,44 +35,59 @@ const beste = t => {
 };
 
 export default {
-  reizen: 'Bij het vliegen vlieg je er zelf heen.', // op de kaart niet meteen ergens heen
+  get reizen() {
+    return tekst('spel.bijHetVliegen');
+  }, // op de kaart niet meteen ergens heen
   tekening: 'M12 3c1 0 1.5 2 1.5 4v3l8 4v2l-8-2v4l2.5 2v1.5L12 20.5l-4 1V20l2.5-2v-4l-8 2v-2l8-4V7c0-2 .5-4 1.5-4z',
   id: 'vliegen',
   css: true,
   heeft: 'ringen',
-  naam: 'Vliegen',
-  desc: 'Vlieg met een sportvliegtuig, straaljager, dubbeldekker of helikopter een ronde langs twaalf ringen. Of oefen landen op een grasbaan, ook met zijwind.',
+  get naam() {
+    return tekst('spel.naam');
+  },
+  get desc() {
+    return tekst('spel.desc');
+  },
   regels: { toestel: { stap: planeStep, camera: planeCam, actie: togglePlaneSmoke }, deuren: false, spul: false },
   bouw: buildPlane,
   instellingen: [
     {
       sleutel: 'toestel',
-      naam: 'Toestel',
+      get naam() {
+        return tekst('spel.toestel');
+      },
       std: () => planeState.type,
       opties: () => Object.values(PLANE_TYPES).map(p => ({ w: p.id, t: p.naam })),
     },
     {
       sleutel: 'opdracht',
-      naam: 'Wat ga je doen?',
+      get naam() {
+        return tekst('spel.watGaJe');
+      },
       std: 'ringen',
       opties: () => [
-        { w: 'ringen', t: 'Ronde langs de ringen' },
+        { w: 'ringen', t: tekst('spel.rondeLangsDe') },
         ...NIVEAUS.map((n, i) => ({
           w: 'land' + i,
-          t: `Landen, ${n.naam.toLowerCase()}`,
-          uit: landOpen(i) ? undefined : 'eerst 60 punten',
+          t: tekst('spel.landen', { n: n.naam.toLowerCase() }),
+          uit: landOpen(i) ? undefined : tekst('spel.eerstPunten'),
         })),
       ],
     },
-    beginBij('zelf', { naam: 'Beginnen boven', toon: w => w.opdracht === 'ringen' }) /* de landingsbaan ligt vast */,
+    {
+      ...beginBij('zelf', { gewoon: () => tekst('spel.gewoon'), toon: w => w.opdracht === 'ringen' }),
+      get naam() {
+        return tekst('spel.beginnenBoven');
+      },
+    } /* de landingsbaan ligt vast */,
   ],
   record: w => {
     if (w.opdracht !== 'ringen') {
       const n = landRecord(+w.opdracht.slice(4));
-      return n ? `Beste landing: ${n} punten` : '';
+      return n ? tekst('spel.besteLandingPunten', { n }) : '';
     }
     const t = beste(w.toestel);
-    return t ? `Record met dit toestel: ${klok(t, 1)}` : '';
+    return t ? tekst('spel.recordMetDit', { tijd: klok(t, 1) }) : '';
   },
   start(w = {}) {
     zetLive(false);
@@ -88,23 +104,23 @@ export default {
       ? (l => ({
           icoon: 'vliegen',
           groot: planeState.alt,
-          eenheid: 'meter hoog',
+          eenheid: tekst('cockpit.meterHoog'),
           t: planeHint(),
-          s: `Landen, ${l.wind}`,
+          s: tekst('spel.landen2', { wind: l.wind }),
           rechts: l.rechts,
         }))(lesStand())
       : {
           icoon: 'vliegen',
           groot: planeState.ringsHit,
-          eenheid: `van ${planeState.ringsTotal} ringen`,
+          eenheid: tekst('spel.vanRingen', { n: planeState.ringsTotal }),
           s: planeHint(),
           rechts: {
             groot: klok(planeState.tijd),
             s: planeState.best
-              ? `Record ${klok(planeState.best, 1)}`
+              ? tekst('spel.record', { tijd: klok(planeState.best, 1) })
               : planeState.ringsHit
                 ? ''
-                : 'De tijd loopt vanaf de eerste ring',
+                : tekst('spel.deTijdLoopt'),
           },
         },
   hulp: m =>
@@ -112,38 +128,40 @@ export default {
       ? null
       : planeState.type === 'heli'
         ? [
-            ['Omhoog of omlaag', 'W S'],
-            ['Vooruit of terug', '↑ ↓'],
-            ['Draaien', '← →'],
-            ['Extra snel', 'Shift'],
-            ['Ander toestel', 'I'],
+            [tekst('spel.omhoogOfOmlaag'), 'W S'],
+            [tekst('spel.vooruitOfTerug'), '↑ ↓'],
+            [tekst('spel.draaien'), '← →'],
+            [tekst('spel.extraSnel'), 'Shift'],
+            [tekst('spel.anderToestel'), 'I'],
           ]
         : [
-            ['Sturen', '← ↑ ↓ →'],
-            ['Meer of minder gas', 'W S'],
-            ['Extra snel', 'Shift'],
-            ['Cockpit', 'V'],
-            ['Ander toestel', 'I'],
+            [tekst('spel.sturen'), '← ↑ ↓ →'],
+            [tekst('spel.meerOfMinder'), 'W S'],
+            [tekst('spel.extraSnel'), 'Shift'],
+            [tekst('spel.cockpit'), 'V'],
+            [tekst('spel.anderToestel'), 'I'],
           ],
   keuzes: () => [
     {
-      kop: 'Landen',
+      kop: tekst('spel.landen3'),
       opties: [
         ...NIVEAUS.map((n, i) => ({
           t: landOpen(i)
-            ? `${n.naam}${landRecord(i) ? `, beste ${landRecord(i)}` : ''}`
-            : `${n.naam} (eerst 60 punten)`,
+            ? landRecord(i)
+              ? tekst('spel.metBeste', { naam: n.naam, n: landRecord(i) })
+              : n.naam
+            : tekst('spel.eerstPunten2', { naam: n.naam }),
           aan: planeState.les?.niveau === i,
           blijf: !landOpen(i),
           f: () => {
             if (landOpen(i)) startLanding(i);
           },
         })),
-        ...(planeState.les ? [{ t: 'Terug naar de ringen', f: () => stopLanding() }] : []),
+        ...(planeState.les ? [{ t: tekst('spel.terugNaarDe'), f: () => stopLanding() }] : []),
       ],
     },
     {
-      kop: 'Vliegtuig',
+      kop: tekst('spel.vliegtuig'),
       opties: Object.values(PLANE_TYPES).map(p => ({
         t: p.naam,
         aan: planeState.type === p.id,
@@ -151,10 +169,10 @@ export default {
       })),
     },
     {
-      kop: 'Rook',
+      kop: tekst('spel.rook'),
       opties: [
         {
-          t: 'Aan',
+          t: tekst('spel.aan'),
           aan: !!planeState.smoke,
           blijf: 1,
           f: () => {
@@ -162,7 +180,7 @@ export default {
           },
         },
         {
-          t: 'Uit',
+          t: tekst('spel.uit'),
           aan: !planeState.smoke,
           blijf: 1,
           f: () => {

@@ -11,6 +11,7 @@ import { wegBij, staPlek } from './meldkamer.js';
 import { deuren } from '../../engine/wereld/deuren.js';
 import { zetInHuis, kanIn } from '../../engine/wereld/woning/woning.js';
 import { O, ctx, zetO, kies, afstand, persoon, vrijmaken, ringen, pionnen } from './opdrachtbasis.js';
+import { t } from './taal/index.js';
 
 // ---------- winkeldiefstal: de dief staat nog bij de winkel. Met sirene hoort hij je van ver
 export function startDiefstal(plek) {
@@ -24,22 +25,61 @@ export function stapDiefstal(dt, sirene) {
   c.h += Math.sin(G.time * 0.7) * dt * 0.8;
   if (!O.zei && d < 70) {
     O.zei = 1;
-    ui.toast(
-      sirene
-        ? 'Tip: zet de sirene uit, dan merkt hij je pas laat'
-        : 'Zonder sirene merkt hij je pas laat. Sluip dichterbij',
-      'dief'
-    );
+    ui.toast(sirene ? t('voorval.tipZetDe') : t('voorval.zonderSireneMerkt'), 'dief');
   }
   if (d < (sirene ? 45 : pl.mode === 'car' ? 16 : 8) && Math.abs(pl.y - c.y) < 4) ctx.naarVoet(c);
 }
 
 // ---------- vermist
 const VERMIST = [
-  { wie: 'een jongen van zeven', s: 0.64, roep: 'Ik kan mijn moeder niet vinden', dank: 'Mag ik in de politieauto?' },
-  { wie: 'een meisje van zes', s: 10.62, roep: 'Ik weet de weg niet meer', dank: 'Dank je wel' },
-  { wie: 'een opa die verdwaald is', s: 0.95, roep: 'Waar was mijn huis ook alweer?', dank: 'Wat fijn dat u er bent' },
-  { wie: 'een oma die niet thuiskwam', s: 10.9, roep: 'Ik ben een beetje moe', dank: 'U bent een schat' },
+  {
+    get wie() {
+      return t('voorval.eenJongenVan');
+    },
+    s: 0.64,
+    get roep() {
+      return t('voorval.ikKanMijn');
+    },
+    get dank() {
+      return t('voorval.magIkIn');
+    },
+  },
+  {
+    get wie() {
+      return t('voorval.eenMeisjeVan');
+    },
+    s: 10.62,
+    get roep() {
+      return t('voorval.ikWeetDe');
+    },
+    get dank() {
+      return t('voorval.dankJeWel');
+    },
+  },
+  {
+    get wie() {
+      return t('voorval.eenOpaDie');
+    },
+    s: 0.95,
+    get roep() {
+      return t('voorval.waarWasMijn');
+    },
+    get dank() {
+      return t('voorval.watFijnDat');
+    },
+  },
+  {
+    get wie() {
+      return t('voorval.eenOmaDie');
+    },
+    s: 10.9,
+    get roep() {
+      return t('voorval.ikBenEen');
+    },
+    get dank() {
+      return t('voorval.uBentEen');
+    },
+  },
 ];
 export function startZoek(plek) {
   const v = kies(VERMIST),
@@ -58,7 +98,7 @@ export function stapZoek(dt) {
     say(m, O.wie.roep, 3);
     speel('knop', 0.5);
   }
-  if (O.t > 240) ctx.klaar(false, 'door collega’s gevonden');
+  if (O.t > 240) ctx.klaar(false, t('voorval.doorCollegasGevonden'));
 }
 
 // ---------- aanrijding: twee auto's op de weg, jij zet de plek af
@@ -116,21 +156,15 @@ export function stapOngeval(dt) {
   const d = afstand(O);
   if (!O.zei && d < 35) {
     O.zei = 1;
-    say(O.getuige, 'Niemand is gewond, maar ze staan midden op de weg', 4);
-    ui.toast('Stap uit en zet drie pionnen neer voor de botsing', 'ongeval');
+    say(O.getuige, t('voorval.niemandIsGewond'), 4);
+    ui.toast(t('voorval.stapUitEn'), 'ongeval');
     O.spots.forEach((s, i) => (ringen[i].visible = !s.vol));
   }
 }
 export const spot = () => O.spots.findIndex(s => !s.vol && Math.hypot(s.x - pl.x, s.z - pl.z) < 2.6);
 
 // ---------- verdachte in een woning: aanbellen, naar binnen en hem vinden. Hij gaat rustig mee
-const SMOES = [
-  'Goed dan. Ik zat hier toch niet lekker.',
-  'Hoe wist je dat ik achter de plant stond?',
-  'Ik ga mee. Mag ik eerst mijn thee op?',
-  'Ik woon hier. Nou ja, sinds vanmiddag.',
-  'Oké, oké. Dit was geen goede schuilplek.',
-];
+
 export function startHuis(plek) {
   const mag = d => d.kant === 'voor' && d.open && kanIn(d),
     ver = d => Math.hypot(d.x - pl.x, d.z - pl.z) > 60;
@@ -150,19 +184,19 @@ export function startHuis(plek) {
     t: 0,
     zei: 0,
     binnen: false,
-    naam: straat && `aan ${straat}`,
+    naam: straat && t('melding.aan', { straat }),
   });
   O.gast = zetInHuis(d, dief, {
-    tekst: 'Aanhouden',
+    tekst: t('opdracht.aanhouden'),
     binnen() {
       if (!O || O.dief !== dief) return;
-      if (!O.binnen) ui.toast('Hij is hier ergens. Kijk in alle kamers', 'huis');
+      if (!O.binnen) ui.toast(t('voorval.hijIsHier'), 'huis');
       O.binnen = true;
     },
     aangesproken() {
       if (!O || O.dief !== dief || O.mee) return;
       O.mee = 1.8;
-      say(dief, kies(SMOES), 4);
+      say(dief, kies(t.lijst('voorval.smoes')), 4);
       sfx.piep?.();
     },
   });
@@ -173,12 +207,12 @@ export function stapHuis(dt) {
   if (O.mee) {
     // even laten uitpraten, dan is de zaak rond
     if ((O.mee -= dt) <= 0)
-      ctx.klaar(true, 'rustig aangehouden in de woning', Math.round(clamp((200 - O.t) * 0.6, 0, 90)));
+      ctx.klaar(true, t('voorval.rustigAangehoudenIn'), Math.round(clamp((200 - O.t) * 0.6, 0, 90)));
     return;
   }
   if (!O.zei && afstand(O) < 30) {
     O.zei = 1;
-    ui.toast('Hij zit in dit huis. Bel aan bij de voordeur', 'huis');
+    ui.toast(t('voorval.hijZitIn'), 'huis');
   }
-  if (O.t > 360) ctx.klaar(false, 'door collega’s aangehouden');
+  if (O.t > 360) ctx.klaar(false, t('voorval.doorCollegasAangehouden'));
 }

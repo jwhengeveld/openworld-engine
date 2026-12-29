@@ -41,7 +41,7 @@ const afstand = p => Math.hypot(p[2] - pl.x, p[3] - pl.z);
 let lijst = false; // de la: de ontdekte plekken uitgeklapt
 /** erheen springen: op de weg of het pad bij de plek, met de auto of fiets achtergelaten */
 function spring(p) {
-  if (game.job || activeMissie()) return ui.toast('Rond eerst je opdracht af', 'spring');
+  if (game.job || activeMissie()) return ui.toast(t('spel.rondEerstJe'), 'spring');
   setWay(null);
   const q = nearest(p[2], p[3], k => k >= 3, 90);
   place(q?.x ?? p[2], q?.z ?? p[3], q?.h);
@@ -54,15 +54,15 @@ function plekKeuzes() {
     al = gevonden().sort((a, b) => a[1].localeCompare(b[1], 'nl'));
   if (rest.length)
     o.push({
-      t: 'Wijs de weg naar iets nieuws',
+      t: t('spel.wijsDeWeg'),
       f: () => {
         goTo(rest[0][2], rest[0][3], 1);
-        ui.toast('De weg naar een onbekende plek staat aan', 'plekweg');
+        ui.toast(t('spel.deWegNaar'), 'plekweg');
       },
     });
   if (al.length)
     o.push({
-      t: lijst ? 'Lijst sluiten' : `Spring naar een plek (${al.length})`,
+      t: lijst ? t('spel.lijstSluiten') : t('spel.springNaarEen', { n: al.length }),
       blijf: true,
       f: () => {
         lijst = !lijst;
@@ -77,12 +77,12 @@ function plekKeuzes() {
           spring(p);
         },
       });
-  return [{ kop: `Plekken: ${al.length} van ${PLACES.length}`, opties: o }];
+  return [{ kop: t('spel.plekkenVan', { n: al.length, tot: PLACES.length }), opties: o }];
 }
 /** staat er niets bij de sterren, dan de dichtstbijzijnde plek die je nog niet kent */
 function plekRegel() {
   const p = onbekend().sort((a, b) => afstand(a) - afstand(b))[0];
-  return p ? `Nieuwe plek: ${waarheen(p[2], p[3])}` : '';
+  return p ? t('spel.nieuwePlek', { waar: waarheen(p[2], p[3]) }) : '';
 }
 import { WIE, beginBij } from '../start/start.js';
 import { wegNaast } from '../kaart/reizen.js';
@@ -92,6 +92,7 @@ import { enterCar as instappen } from '../../engine/speler/player.js';
 import { BELONINGEN } from '../groei/beloningen.js';
 import { gekozen, kies as trekAan } from '../groei/beloon.js';
 import { heeft as vrijgespeeld } from '../groei/groei.js';
+import { t } from './taal/index.js';
 const hex = c =>
     c
       ? '#' +
@@ -128,8 +129,20 @@ function eigenAuto() {
 export default {
   tekening: 'M12 4.5a1.6 1.6 0 1 0 .1 0M13 9l-2 5 3 2 1 5M11 14l-3 7M12 9l-4 2v3M13 9l2 3 3 1',
   id: 'vrij',
-  naam: 'Rondlopen',
-  desc: `Loop, fiets of rijd door heel ${STAD.naam}. ${STAD.sterren?.length ? `Zoek de ${telwoord(STAD.sterren.length)} gouden sterren, ontdek` : 'Ontdek'}${STAD.plekken?.length ? ' bekende plekken' : ' de stad'} of help wie een uitroepteken boven zijn hoofd heeft.`,
+  get naam() {
+    return t('spel.naam');
+  },
+  get desc() {
+    const n = STAD.sterren?.length,
+      plekken = STAD.plekken?.length;
+    return t(
+      n && plekken ? 'uitleg.sterrenPlekken' : n ? 'uitleg.sterren' : plekken ? 'uitleg.plekken' : 'uitleg.stad',
+      {
+        stad: STAD.naam,
+        aantal: n ? telwoord(n) : '',
+      }
+    );
+  },
   css: true,
   bouw(scene) {
     buildSterren(scene);
@@ -138,34 +151,65 @@ export default {
   instellingen: [
     {
       sleutel: 'begin',
-      naam: 'Hoe begin je?',
+      get naam() {
+        return t('spel.hoeBeginJe');
+      },
       std: 'voet',
       onthoud: false,
       opties: [
-        { w: 'voet', t: 'Te voet' },
-        { w: 'auto', t: 'Met een auto' },
+        {
+          w: 'voet',
+          get t() {
+            return t('spel.teVoet');
+          },
+        },
+        {
+          w: 'auto',
+          get t() {
+            return t('spel.metEenAuto');
+          },
+        },
       ],
     },
     {
       sleutel: 'beeld',
-      naam: 'Kijken',
+      get naam() {
+        return t('spel.kijken');
+      },
       std: () => G.set.view || 'top',
       onthoud: false,
       opties: [
-        { w: 'top', t: 'Bovenaf' },
-        { w: '3d', t: 'Op straat' },
-        { w: 'iso', t: 'Miniatuur' },
+        {
+          w: 'top',
+          get t() {
+            return t('spel.bovenaf');
+          },
+        },
+        {
+          w: '3d',
+          get t() {
+            return t('spel.opStraat');
+          },
+        },
+        {
+          w: 'iso',
+          get t() {
+            return t('spel.miniatuur');
+          },
+        },
       ],
     },
     {
       sleutel: 'lak',
-      naam: 'Lak voor je auto',
+      get naam() {
+        return t('spel.lakVoorJe');
+      },
       std: () => gekozen('lak').id,
       onthoud: false,
       toon: () => lakken().length > 1,
       opties: () => lakken().map(b => ({ w: b.id, t: b.naam, kleur: hex(b.kleur) })),
     },
-    beginBij('voet', { gewoon: () => (G.speelt?.() ? 'Waar je nu bent' : 'Gewone plek') }),
+    beginBij('voet', { gewoon: () => (G.speelt?.() ? t('spel.waarJeNu') : t('spel.gewonePlek')) }),
     WIE,
   ],
   start(w = {}) {
@@ -180,8 +224,8 @@ export default {
     if (vrijState.total && !w.verder)
       ui.toast(
         vrijState.found && !vrijState.klaar
-          ? `Je hebt ${vrijState.found} van ${vrijState.total} sterren. Zoek verder`
-          : 'Zoek de gouden sterren en ontdek nieuwe plekken. Linksboven zie je waar ze liggen',
+          ? t('spel.jeHebtVan', { n: vrijState.found, tot: vrijState.total })
+          : t('spel.zoekDeGouden'),
         'mode'
       );
   },
@@ -211,43 +255,44 @@ export default {
   markers: () => [...vrijMarkers(), ...opdrachtMarkers()],
   stand() {
     const n = PLACES.length,
-      rij = n ? [['Plekken', `${gevonden().length} van ${n}`]] : undefined;
-    if (!vrijState.total) return n ? { groot: gevonden().length, eenheid: `van ${n} plekken`, s: plekRegel() } : null;
+      rij = n ? [[t('spel.plekken'), t('spel.van', { n: gevonden().length, tot: n })]] : undefined;
+    if (!vrijState.total)
+      return n ? { groot: gevonden().length, eenheid: t('spel.vanPlekken', { n }), s: plekRegel() } : null;
     return {
       icoon: 'ster',
       groot: vrijState.found,
-      eenheid: `van ${vrijState.total} sterren`,
-      s: vrijState.klaar ? plekRegel() || 'Ronde klaar. Nieuwe ronde bij Keuzes' : richting(),
+      eenheid: t('spel.vanSterren', { n: vrijState.total }),
+      s: vrijState.klaar ? plekRegel() || t('spel.rondeKlaarNieuwe') : richting(),
       rij,
     };
   },
   keuzes: () => [
     {
-      kop: 'Sterren',
+      kop: t('spel.sterren'),
       opties: [
         ...(vrijState.klaar
-          ? [{ t: 'Volgende ronde', f: () => volgendeRonde() }]
+          ? [{ t: t('spel.volgendeRonde'), f: () => volgendeRonde() }]
           : [
               wijst()
-                ? { t: 'Wegwijzer uit', f: () => wijsAf() }
-                : { t: 'Wijs de weg naar de volgende ster', f: () => wijsWeg() },
+                ? { t: t('spel.wegwijzerUit'), f: () => wijsAf() }
+                : { t: t('spel.wijsDeWegNaar'), f: () => wijsWeg() },
             ]),
-        { t: 'Ronde opnieuw beginnen', f: () => opnieuwZoeken() },
+        { t: t('spel.rondeOpnieuwBeginnen'), f: () => opnieuwZoeken() },
       ],
     },
     ...plekKeuzes(),
     {
-      kop: 'Opdrachten',
+      kop: t('spel.opdrachten'),
       opties: [
         ...(activeMissie()
-          ? [{ t: 'Opdracht stoppen', f: () => stopMissie('Opdracht gestopt') }]
+          ? [{ t: t('spel.opdrachtStoppen'), f: () => stopMissie(t('spel.opdrachtGestopt')) }]
           : game.job
-            ? [{ t: 'Opdracht stoppen', f: () => stopJob('Opdracht gestopt') }]
+            ? [{ t: t('spel.opdrachtStoppen'), f: () => stopJob(t('spel.opdrachtGestopt')) }]
             : [
-                { t: 'Wijs de weg naar een opdracht', f: () => wijsOpdracht() },
-                { t: 'Laat de telefoon rinkelen', f: () => triggerMissie() },
+                { t: t('spel.wijsDeWegNaarEen'), f: () => wijsOpdracht() },
+                { t: t('spel.laatDeTelefoon'), f: () => triggerMissie() },
               ]),
-        { t: 'Logboek', f: () => toonLogboek() },
+        { t: t('spel.logboek'), f: () => toonLogboek() },
       ],
     },
   ],

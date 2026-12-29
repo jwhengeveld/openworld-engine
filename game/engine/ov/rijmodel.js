@@ -1,4 +1,6 @@
 // Rijden op rails en de score van een dienst. Overgenomen en aangepast uit Ratikka van Emilia (github.com/emiliarepo/ratikka: drive.ts en driver-shift.ts).
+import { getal } from '../kern/taal/taal.js';
+import { t as tekst } from '../taal/index.js';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
   naar = (v, d, s) => (v < d ? Math.min(d, v + s) : Math.max(d, v - s));
 /** hoe lang het zand droog spoor geeft, in seconden */
@@ -142,8 +144,8 @@ export class Dienst {
       net = n ? clamp(1 - (gem - 0.8) / 5, 0, 1) : 0;
     return {
       meer: [
-        ...(n ? [['Naast de halteplek', `${gem.toFixed(1).replace('.', ',')} m gemiddeld`]] : []),
-        ...(this.sein ? [['Door het stopsein', `${this.sein} keer`]] : []),
+        ...(n ? [[tekst('ov.naast'), tekst('ov.gemiddeld', { m: getal(gem, 1) })]] : []),
+        ...(this.sein ? [[tekst('ov.sein'), tekst('ov.keer', { n: this.sein })]] : []),
       ],
       score: Math.round(clamp(35 * op + 20 * zacht + 15 * de + 10 * snel + 20 * net - 5 * this.sein, 0, 100)),
       optijd: [this.optijd, this.gemeten],

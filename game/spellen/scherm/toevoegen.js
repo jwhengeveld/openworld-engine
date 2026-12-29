@@ -4,6 +4,8 @@ import { bekijkPakket, installCityPack } from '../../engine/kern/updates.js';
 import { codeBeleid } from '../../engine/kern/bron/pakket.js';
 import { zoekPakketten } from '../../engine/kern/bron/zoeken.js';
 import { $, el } from './basis.js';
+import { taal } from '../../engine/kern/taal/taal.js';
+import { t as tekst } from '../taal/index.js';
 
 export const mb = n =>
   n < 1e5
@@ -21,7 +23,17 @@ export function bronNaam(url) {
   if (u.hostname === 'cdn.jsdelivr.net') return d.slice(1).join('/');
   return u.host + u.pathname.replace(/[^/]*$/, '').replace(/\/$/, '');
 }
-export const SOORT = { stad: 'Stad', spel: 'Spel', bundel: 'Bundel' };
+export const SOORT = {
+  get stad() {
+    return tekst('pak.soort.stad');
+  },
+  get spel() {
+    return tekst('pak.soort.spel');
+  },
+  get bundel() {
+    return tekst('pak.soort.bundel');
+  },
+};
 /** naar een stad; alles in het adres dat bij de vorige hoort gaat eruit */
 export function naarStad(id) {
   const u = new URL(location.href);
@@ -41,11 +53,7 @@ const meld = (t, fout) => {
 function bouw() {
   d = el('dialog', { id: 'pakket', className: 'op-venster' });
   d.setAttribute('aria-labelledby', 'pk-kop');
-  d.innerHTML = `<h2 id="pk-kop">Stad of spel toevoegen</h2>
-<p>Vul het adres in dat je van de maker kreeg, bijvoorbeeld <b>jouw-naam/mijn-stad</b>.</p>
-<form id="pk-form"><input id="pk-adres" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="400" aria-label="Adres van een stad of spel" placeholder="eigenaar/naam op GitHub, of een adres"><button>Bekijken</button></form>
-<p id="pk-meld" role="status"></p><div id="pk-uit"></div><div id="pk-lijsten"></div>
-<div class="op-voet"><button type="button" id="pk-terug" class="op-rustig">Terug</button></div>`;
+  d.innerHTML = `<h2 id="pk-kop">${tekst('pak.kop')}</h2>\n<p>${tekst('pak.uitleg')}</p>\n<form id="pk-form"><input id="pk-adres" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="400" aria-label="${tekst('pak.adres')}" placeholder="${tekst('pak.adresHint')}"><button>${tekst('pak.bekijken')}</button></form>\n<p id="pk-meld" role="status"></p><div id="pk-uit"></div><div id="pk-lijsten"></div>\n<div class="op-voet"><button type="button" id="pk-terug" class="op-rustig">${tekst('pak.terug')}</button></div>`;
   document.body.append(d);
   for (const n of ['keydown', 'keyup']) d.addEventListener(n, e => e.stopPropagation());
   $('pk-terug').onclick = () => d.close();
@@ -65,17 +73,17 @@ async function bekijk(adres) {
   const ik = ++beurt,
     uit = $('pk-uit');
   uit.replaceChildren();
-  if (!adres) return meld('Vul eerst een adres in.', true);
+  if (!adres) return meld(tekst('pak.eerst'), true);
   $('pk-adres').value = adres;
   $('pk-lijsten').hidden = true;
-  meld('Even kijken wat daar staat…');
+  meld(tekst('pak.kijken'));
   let r;
   try {
     r = await bekijkPakket(adres);
   } catch (e) {
     if (ik !== beurt) return;
     $('pk-lijsten').hidden = false;
-    return meld(`Dat lukt niet: ${e?.message || e}.`.replace(/([.!?)])\.$/, '$1'), true);
+    return meld(tekst('pak.gaatNietPunt', { fout: e?.message || e }).replace(/([.!?)])\.$/, '$1'), true);
   }
   if (ik !== beurt) return;
   meld('');
@@ -96,24 +104,30 @@ async function bekijk(adres) {
     el('h3', { textContent: s.naam }),
     el('p', {
       className: 'pk-klein',
-      textContent: `${SOORT[k.soort]} van ${s.maker || 'een onbekende maker'} (${waar}), versie ${s.versie}${maat}`,
+      textContent:
+        tekst('pak.wie', { soort: SOORT[k.soort], wie: s.maker || tekst('pak.onbekend'), waar, v: s.versie }) + maat,
     })
   );
-  if (s.beschrijving) kaart.append(el('p', { textContent: s.beschrijving }));
+  const over = s.beschrijvingen?.[taal()] || s.beschrijving;
+  if (over) kaart.append(el('p', { textContent: over }));
   if (k.spellen?.length)
     kaart.append(
-      el('p', { textContent: `Spellen: ${k.spellen.map(q => q.naam + (q.volwassen ? ' (18+)' : '')).join(', ')}.` })
+      el('p', {
+        textContent: tekst('pak.spellenPunt', {
+          lijst: k.spellen.map(q => q.naam + (q.volwassen ? ' (18+)' : '')).join(', '),
+        }),
+      })
     );
   if (code)
     kaart.append(
       el('p', {
         id: 'pk-code',
         textContent:
-          `Bevat eigen code van ${s.maker || 'de maker'} (${waar}). Zulke code kan alles wat het spel kan.` +
+          tekst('pak.bevat', { wie: s.maker || tekst('pak.maker'), waar }) +
           {
             vrij: '',
-            vragen: ' Op deze site zet een volwassene haar aan bij Instellingen.',
-            uit: ' Op deze site blijft ze uit.',
+            vragen: ' ' + tekst('pak.volwassene'),
+            uit: ' ' + tekst('pak.blijftUit'),
           }[codeBeleid()],
       })
     );
@@ -122,7 +136,7 @@ async function bekijk(adres) {
     kaart.append(
       el('p', {
         className: 'pk-klein',
-        textContent: `${q.nodig ? 'Heeft ook nodig' : 'Hoort bij'}: ${q.bron || q.id}${q.waarvoor ? `, ${q.waarvoor}` : ''}.`,
+        textContent: `${tekst(q.nodig ? 'pak.nodig' : 'pak.hoort')}: ${q.bron || q.id}${q.waarvoor ? `, ${q.waarvoor}` : ''}.`,
       })
     );
   uit.append(kaart);
@@ -138,10 +152,14 @@ async function bekijk(adres) {
       type: 'button',
       className: 'op-hoofd',
       id: 'pk-doe',
-      textContent: zelfde ? 'Opnieuw ophalen' : al ? `Bijwerken naar ${s.versie}` : 'Toevoegen',
+      textContent: zelfde
+        ? tekst('pak.weerOphalen')
+        : al
+          ? tekst('pak.bijNaar', { v: s.versie })
+          : tekst('pak.toevoegen'),
     }),
     balk = el('u', { className: 'op-balk', hidden: true }, el('s'));
-  if (zelfde) meld(`${s.naam} staat al op dit apparaat.`);
+  if (zelfde) meld(tekst('pak.alHier', { naam: s.naam }));
   balk.firstChild.style.transform = 'scaleX(0)';
   kaart.append(balk, el('div', { className: 'op-voet' }, ...(zelfde ? [speelKnop(k)] : []), knop));
   knop.onclick = async () => {
@@ -150,14 +168,10 @@ async function bekijk(adres) {
     try {
       const u = await installCityPack(adres, (a, b) => {
         balk.firstChild.style.transform = `scaleX(${a / b})`;
-        meld(`Ophalen: ${a} van ${b} bestanden`);
+        meld(tekst('pak.ophalen', { a, b }));
       });
       if (ik !== beurt) return;
-      meld(
-        k.soort === 'stad'
-          ? `${u.meta?.naam || s.naam} staat in de lijst met steden.`
-          : 'Toegevoegd. Het spel staat in elke stad tussen de tegels, na opnieuw laden.'
-      );
+      meld(k.soort === 'stad' ? tekst('pak.inLijst', { naam: u.meta?.naam || s.naam }) : tekst('pak.toegevoegd'));
       kaart.lastElementChild.replaceChildren(speelKnop(k));
       balk.hidden = true;
       dispatchEvent(new CustomEvent('ng-pakketten'));
@@ -165,7 +179,7 @@ async function bekijk(adres) {
       if (ik !== beurt) return;
       balk.hidden = true;
       knop.disabled = false;
-      meld(`Toevoegen is niet gelukt: ${e?.message || e}.`.replace(/([.!?)])\.$/, '$1'), true);
+      meld(tekst('pak.toeFout', { fout: e?.message || e }).replace(/([.!?)])\.$/, '$1'), true);
     } finally {
       $('pk-form').lastElementChild.disabled = false;
     }
@@ -174,7 +188,7 @@ async function bekijk(adres) {
 }
 function speelKnop(k) {
   const b = el('button', { type: 'button', className: 'op-hoofd', id: 'pk-speel' });
-  b.textContent = k.soort === 'stad' ? `Naar ${k.stad.naam}` : 'Opnieuw laden';
+  b.textContent = k.soort === 'stad' ? tekst('pak.naar', { stad: k.stad.naam }) : tekst('pak.herladen');
   b.onclick = () => {
     if (k.soort === 'stad') return naarStad(k.stad.id);
     const u = new URL(location.href);
@@ -196,31 +210,31 @@ async function vulLijsten() {
   vak.hidden = false;
   if (zoekenUit() || vak.childElementCount) return;
   for (const [soort, kop] of [
-    ['stad', 'Steden van anderen'],
-    ['spel', 'Spellen van anderen'],
+    ['stad', tekst('pak.steden')],
+    ['spel', tekst('pak.spellenAnder')],
   ]) {
-    const uit = el('p', { className: 'pk-klein', textContent: 'Zoeken op GitHub…' }),
+    const uit = el('p', { className: 'pk-klein', textContent: tekst('pak.zoeken') }),
       rij = el('ul', { className: 'pk-rij' });
     vak.append(el('h3', { textContent: kop }), uit, rij);
     zoekPakketten(soort).then(r => {
       uit.textContent = r.lijst.length
         ? r.oud
-          ? 'GitHub antwoordt nu niet; dit is de lijst van de vorige keer.'
-          : 'Door anderen gemaakt en niet door ons bekeken.'
+          ? tekst('pak.oudeLijst')
+          : tekst('pak.nietBekeken')
         : r.druk
-          ? 'GitHub laat nu even geen zoekvragen meer toe. Probeer het later, of vul hierboven het adres in.'
+          ? tekst('pak.druk')
           : r.fout
-            ? 'De lijst is nu niet op te halen. Een adres invullen kan wel.'
-            : 'Nog niets gevonden.';
+            ? tekst('pak.geenLijst')
+            : tekst('pak.niets');
       rij.append(
         ...r.lijst.map(p =>
           regel(
             {
               naam: p.naam,
-              onder: [p.maker, p.versie && `versie ${p.versie}`, `${p.sterren} ${p.sterren === 1 ? 'ster' : 'sterren'}`]
+              onder: [p.maker, p.versie && tekst('pak.versie', { v: p.versie }), tekst('pak.sterren', { n: p.sterren })]
                 .filter(Boolean)
                 .join(' · '),
-              desc: p.desc,
+              desc: p.descs?.[taal()] || p.desc,
             },
             () => bekijk(p.adres)
           )

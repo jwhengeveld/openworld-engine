@@ -1,4 +1,5 @@
 // Nieuwegein Kart: raceleiding, voorwerpen, camera's en de beker. Het rijden zelf staat in kartrijden.js, de baan in kartbaan.js, het beeld in karthud.js.
+import { knopNaam } from '../../engine/kern/invoer/acties.js';
 import * as T from 'three';
 import { G, ground, collide, clamp, lerp, angDiff, rayWalls } from '../../engine/kern/core.js';
 import { cars, makeCar, ruimVerkeer } from '../../engine/leven/actors.js';
@@ -61,6 +62,8 @@ import { eigenSleutel } from '../../engine/kern/stad.js';
 import { sluitStart } from '../start/start.js';
 import { haak } from '../../engine/kern/haken.js';
 import { regels } from '../../engine/kern/spelregels.js';
+import { rang } from '../../engine/kern/taal/taal.js';
+import { t as tekst } from './taal/index.js';
 /** tijdens het karten rijdt en kijkt het spel zelf, en doen de toetsen van de stad niets */
 const BESTURING = {
   stap,
@@ -77,14 +80,70 @@ export const KART_TRACKS = BANEN,
   AANTAL = 8,
   FINISH = 9;
 export const KART_ITEMS = {
-  frikandel: { naam: 'Frikandel speciaal', uit: 'Kort en hard vooruit' },
-  frikandel3: { naam: 'Drie frikandellen', uit: 'Drie keer een zetje' },
-  banaan: { naam: 'Bananenschil', uit: 'Vasthouden beschermt je rug, loslaten legt hem neer' },
-  bal: { naam: 'Voetbal', uit: 'Loslaten schiet vooruit, met remmen achteruit' },
-  gans: { naam: 'Boze gans', uit: 'Jaagt op wie voor je rijdt' },
-  kroon: { naam: 'Burgemeesterskroon', uit: 'Even niet te raken en sneller' },
-  onweer: { naam: 'Onweersbui', uit: 'Maakt alle anderen klein' },
-  oliebol: { naam: 'Hete oliebol', uit: 'Gooi hem, hij knalt uit elkaar' },
+  frikandel: {
+    get naam() {
+      return tekst('kart.frikandelSpeciaal');
+    },
+    get uit() {
+      return tekst('kart.kortEnHard');
+    },
+  },
+  frikandel3: {
+    get naam() {
+      return tekst('kart.drieFrikandellen');
+    },
+    get uit() {
+      return tekst('kart.drieKeerEen');
+    },
+  },
+  banaan: {
+    get naam() {
+      return tekst('kart.bananenschil');
+    },
+    get uit() {
+      return tekst('kart.vasthoudenBeschermtJe');
+    },
+  },
+  bal: {
+    get naam() {
+      return tekst('kart.voetbal');
+    },
+    get uit() {
+      return tekst('kart.loslatenSchietVooruit');
+    },
+  },
+  gans: {
+    get naam() {
+      return tekst('kart.bozeGans');
+    },
+    get uit() {
+      return tekst('kart.jaagtOpWie');
+    },
+  },
+  kroon: {
+    get naam() {
+      return tekst('kart.burgemeesterskroon');
+    },
+    get uit() {
+      return tekst('kart.evenNietTe');
+    },
+  },
+  onweer: {
+    get naam() {
+      return tekst('kart.onweersbui');
+    },
+    get uit() {
+      return tekst('kart.maaktAlleAnderen');
+    },
+  },
+  oliebol: {
+    get naam() {
+      return tekst('kart.heteOliebol');
+    },
+    get uit() {
+      return tekst('kart.gooiHemHij');
+    },
+  },
 };
 const SLEEP = new Set(['banaan', 'bal', 'gans', 'oliebol']),
   NAMEN = ['Daan', 'Yasmin', 'Sjaak', 'Fenna', 'Emre', 'Lotte', 'Joris', 'Noor'],
@@ -340,7 +399,7 @@ function naarStart() {
       nieuweKart({
         nr: i,
         mens,
-        naam: mens ? (n > 1 ? `Speler ${i + 1}` : 'Jij') : NAMEN[i],
+        naam: mens ? (n > 1 ? tekst('kart.speler', { nr: i + 1 }) : tekst('kart.jij')) : NAMEN[i],
         kleur: HEX[i],
         kunde: 0.25 + (0.75 * ((i * 5 + 3) % 8)) / 7,
         x,
@@ -461,7 +520,7 @@ function gebruik(k, achteruit) {
         o.dingN = 0;
         if (o.v > 8) raak(o, 'tol');
         if (o.mens) sfx.klein();
-        hudBericht(o.nr, 'Onweer! Je bent even klein', 1.8);
+        hudBericht(o.nr, tekst('kart.onweerJeBent'), 1.8);
       }
   } else if (id === 'banaan') {
     const [a, b] = vooruit(k, -1.7);
@@ -618,7 +677,7 @@ function stapDingen(dt) {
           if (--k.dingN <= 0) k.ding = null;
           dood = true;
           sparks(o.x, o.y + 0.4, o.z, 8);
-          hudBericht(k.nr, 'Afgeweerd', 1.1);
+          hudBericht(k.nr, tekst('kart.afgeweerd'), 1.1);
           break;
         }
         if (d > 1.05) continue;
@@ -634,12 +693,16 @@ function stapDingen(dt) {
         }
         if (raak(k, o.s === 'banaan' ? 'tol' : 'klap')) {
           if (o.van !== k && o.van.mens) {
-            hudBericht(o.van.nr, `${k.naam} geraakt`, 1.3);
+            hudBericht(o.van.nr, tekst('kart.geraakt', { naam: k.naam }), 1.3);
           }
           if (k.mens)
             hudBericht(
               k.nr,
-              { banaan: 'Uitgegleden!', bal: 'Geraakt door een voetbal', gans: 'Gepakt door de gans' }[o.s],
+              {
+                banaan: tekst('kart.uitgegleden'),
+                bal: tekst('kart.geraaktDoorEen'),
+                gans: tekst('kart.gepaktDoorDe'),
+              }[o.s],
               1.4
             );
         }
@@ -750,10 +813,10 @@ function stap(dt) {
     }
     if (k.mens) {
       if (lad && !k.drift && k.boost > 0 && k.spin <= 0) {
-        hudBericht(k.nr, ['Goed gedrift', 'Sterke drift', 'Topdrift'][lad - 1], 0.9);
+        hudBericht(k.nr, [tekst('kart.goedGedrift'), tekst('kart.sterkeDrift'), tekst('kart.topdrift')][lad - 1], 0.9);
         leerDrift();
       }
-      if (!was && k.terug > 0) hudBericht(k.nr, 'Terug op de baan', 1.4);
+      if (!was && k.terug > 0) hudBericht(k.nr, tekst('kart.terugOpDe'), 1.4);
     }
     {
       const c = Math.cos(k.h) * 0.9,
@@ -852,7 +915,9 @@ function stap(dt) {
   if (st.fase === 'race' && st.tijd > 5 && st.tijd - dt <= 5 && !lees('drift', 0))
     hudBericht(
       -1,
-      document.body.classList.contains('touch') ? 'Houd Drift vast in een bocht' : 'Houd spatie vast in een bocht',
+      document.body.classList.contains('touch')
+        ? tekst('kart.houdDriftVast')
+        : tekst('kart.houdVastIn', { toets: knopNaam('Space') || tekst('kart.spatie') }),
       3.5
     );
   if (race) {
@@ -945,7 +1010,7 @@ function aftellen(dt) {
       }
       if (k.gasT > 0.35 && k.gasT < 1.15) {
         geefBoost(k, 1.5 - Math.abs(k.gasT - 0.75), 1.05);
-        hudBericht(k.nr, 'Raketstart!', 1.2);
+        hudBericht(k.nr, tekst('kart.raketstart'), 1.2);
       } else if (k.gasT >= 2) {
         k.spin = 1.0;
         for (let i = 0; i < 9; i++)
@@ -960,7 +1025,7 @@ function aftellen(dt) {
             [0.2, 0.2, 0.21],
             0.5
           );
-        hudBericht(k.nr, 'Te vroeg gas gegeven', 1.4);
+        hudBericht(k.nr, tekst('kart.teVroegGas'), 1.4);
       }
     }
   }
@@ -991,7 +1056,7 @@ function rondeKlaar(k) {
     const r = record();
     if (!r || !r.ronde || t < r.ronde) {
       bewaar(`rec-${st.baan}-${st.klas}`, { ...(r || {}), ronde: t });
-      if (r?.ronde) hudBericht(k.nr, 'Snelste ronde ooit', 2);
+      if (r?.ronde) hudBericht(k.nr, tekst('kart.snelsteRondeOoit'), 2);
     }
   }
   if (k.ronde > ronden()) {
@@ -1000,7 +1065,7 @@ function rondeKlaar(k) {
   }
   if (k.mens) {
     if (k.ronde === ronden()) {
-      hudBericht(k.nr, 'Laatste ronde', 2.2);
+      hudBericht(k.nr, tekst('kart.laatsteRonde'), 2.2);
       sfx.klaroen ? sfx.klaroen() : sfx.checkpoint?.();
     } else sfx.checkpoint?.();
   }
@@ -1009,7 +1074,7 @@ function finish(k) {
   k.klaar = true;
   k.tijd = st.tijd;
   k.gevaar = null;
-  if (k.mens) hudBericht(k.nr, `Finish, ${st.karts.filter(q => q.klaar).length}e`, 3);
+  if (k.mens) hudBericht(k.nr, (n => tekst('kart.finish', { n, e: rang(n) }))(st.karts.filter(q => q.klaar).length), 3);
   k.sleept = null;
   k.ding = null;
   k.dingN = 0;
@@ -1100,7 +1165,7 @@ function trams_(k) {
       if (Math.abs(f) < 3.8 && Math.abs(l) < 2) {
         k.px += Math.sin(h) * Math.sign(l || 1) * 9;
         k.pz += Math.cos(h) * Math.sign(l || 1) * 9;
-        if (raak(k, 'klap')) hudBericht(k.nr, 'De tram had voorrang', 1.8);
+        if (raak(k, 'klap')) hudBericht(k.nr, tekst('kart.deTramHad'), 1.8);
         return;
       }
     }
@@ -1136,7 +1201,7 @@ export function kartKeuzes() {
       startKart(BANEN[(BANEN.findIndex(b => b.id === st.baan) + 1) % BANEN.length].id, st.spelers, true);
     },
     snel = {
-      kop: 'Snelheid',
+      kop: tekst('kart.snelheid'),
       opties: KLASSEN.map(q => ({
         t: q.naam,
         aan: q.id === st.klas,
@@ -1149,17 +1214,17 @@ export function kartKeuzes() {
     },
     L = [];
   L.push({
-    kop: 'Karten',
+    kop: tekst('kart.karten'),
     opties: [
-      ...(st.beker && st.fase === 'klaar' ? [] : [{ t: 'Opnieuw starten', f: opnieuw }]),
-      { t: 'Volgende baan', f: volgende },
-      { t: 'Andere baan kiezen', f: naarKeuze },
+      ...(st.beker && st.fase === 'klaar' ? [] : [{ t: tekst('kart.opnieuwStarten'), f: opnieuw }]),
+      { t: tekst('kart.volgendeBaan'), f: volgende },
+      { t: tekst('kart.andereBaanKiezen'), f: naarKeuze },
     ],
   });
   L.push(snel);
   if (!document.body.classList.contains('touch') || padAan())
     L.push({
-      kop: 'Spelers',
+      kop: tekst('kart.spelers'),
       opties: [1, 2, 3, 4].map(n => ({
         t: String(n),
         aan: n === st.spelers,

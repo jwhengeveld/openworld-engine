@@ -151,6 +151,45 @@ test('modules: elk bestand één keer, adressen ingevuld, een kring is een fout'
   assert.throws(() => maak({ 'a.js': "import './b.js'", 'b.js': "import './a.js'" }), /voeren elkaar in/);
 });
 
+test('de teksten van een pakket werken in een andere taal, ook als de code uit het geheugen komt', async t0 => {
+  const { document: oud } = globalThis;
+  globalThis.document = { documentElement: {}, querySelectorAll: () => [] };
+  const kern = new URL('../../../game/', import.meta.url).href,
+    M = maakModules({
+      teksten: new Map([
+        ['taal/index.js', "import { maakTaal } from '../../../engine/kern/taal/taal.js';\nimport nl from './nl.js';\nexport const t = maakTaal('dorp', nl, { en: () => import('./en.js') });"], // prettier-ignore
+        ['taal/nl.js', "export default { hoi: 'Dag {wie}', alleen: 'Nog niet vertaald' };"],
+        ['taal/en.js', "export default { hoi: 'Hello {wie}' };"],
+      ]),
+      begin: ['taal/index.js'],
+      id: 'dorp',
+      spel: kern,
+      adres: t => 'data:text/javascript,' + encodeURIComponent(t),
+    }),
+    taal = await import(kern + 'engine/kern/taal/taal.js'),
+    { t } = await import(M.get('taal/index.js'));
+  t0.after(async () => {
+    await taal.zetTaal('nl');
+    if (oud) globalThis.document = oud;
+    else delete globalThis.document;
+  });
+  assert.equal(t('hoi', { wie: 'Sam' }), 'Dag Sam');
+  await taal.zetTaal('en');
+  assert.equal(t('hoi', { wie: 'Sam' }), 'Hello Sam');
+  assert.equal(t('alleen'), 'Nog niet vertaald');
+  await taal.zetTaal('de');
+  assert.equal(t('hoi', { wie: 'Sam' }), 'Hello Sam');
+});
+
+test('een beschrijving per taal: alleen talen en gewone tekst', async () => {
+  const k = kijkLijst(spelpak({ beschrijvingen: { en: 'A game', EN: 'x', de: 3, fr: '' } }));
+  assert.deepEqual(k.fouten, []);
+  assert.deepEqual(k.stad.beschrijvingen, { en: 'A game' });
+  assert.deepEqual((await metaVan(k, ['https://x.example/'])).beschrijvingen, { en: 'A game' });
+  assert.ok(fouten(spelpak({ beschrijvingen: { en: '<b>x</b>' } })));
+  assert.deepEqual(kijkLijst(spelpak()).stad.beschrijvingen, {});
+});
+
 test('stijlbladen: alleen bestanden uit het pakket', () => {
   const t = '.a{background:url("bord.webp")}.b{background:url(data:image/png;base64,AA)}',
     s = stijlInvoer(t, 'spellen/a/spel.css');

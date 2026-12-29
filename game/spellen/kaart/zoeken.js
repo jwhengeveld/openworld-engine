@@ -4,6 +4,7 @@ import { rand } from '../../engine/kern/core.js';
 import { START } from '../../engine/speler/player.js';
 import { net } from '../../engine/wereld/net.js';
 import { KL } from '../scherm/kaartje.js';
+import { t } from '../taal/index.js';
 
 const midden = s => s.p[s.p.length >> 1],
   binnen = m => rand(m[0], m[2]) > 60; // dichter bij de rand van het speelgebied word je teruggeduwd
@@ -21,7 +22,7 @@ export function straten() {
     if (o && !o.buiten) continue;
     const m = midden(s),
       buiten = !binnen(m);
-    if (!o || !buiten) per.set(n, { n, s: 'Straat', x: m[0], z: m[2], buiten });
+    if (!o || !buiten) per.set(n, { n, s: t('zoek.straat'), x: m[0], z: m[2], buiten });
   }
   const L = [...per.values()];
   return KL.length ? (straatLijst = L) : L; // de kaart is er nog niet: later nog eens
@@ -30,8 +31,14 @@ export function straten() {
 function kant(x, z, R) {
   const dx = x - START[0],
     dz = z - START[1];
-  if (Math.hypot(dx, dz) < R * 0.4) return 'Midden';
-  return Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'Oostkant' : 'Westkant') : dz > 0 ? 'Zuidkant' : 'Noordkant';
+  if (Math.hypot(dx, dz) < R * 0.4) return t('zoek.midden');
+  return Math.abs(dx) > Math.abs(dz)
+    ? dx > 0
+      ? t('zoek.oost')
+      : t('zoek.west')
+    : dz > 0
+      ? t('zoek.zuid')
+      : t('zoek.noord');
 }
 /** de wijken op naam, elk met een punt op een straat in het midden ervan. De vakken in stad.json lopen soms tot ver buiten de stad: hun eigen midden zegt dus niets */
 export function gebieden() {
@@ -51,7 +58,7 @@ export function gebieden() {
       z = M.reduce((a, m) => a + m[2], 0) / M.length,
       d = m => Math.hypot(m[0] - x, m[2] - z),
       b = M.reduce((a, m) => (d(m) < d(a) ? m : a));
-    return { n, s: STAD.wijken?.length ? 'Wijk' : 'Gebied', x: b[0], z: b[2] };
+    return { n, s: STAD.wijken?.length ? t('zoek.wijk') : t('zoek.gebied'), x: b[0], z: b[2] };
   });
   L.sort((a, b) => a.n.localeCompare(b.n, 'nl'));
   return KL.length ? (gebiedLijst = L) : L;

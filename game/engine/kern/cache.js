@@ -2,6 +2,7 @@
 // Gescheiden namespaces voor 'engine:*' en 'city:<id>@<versie>:*', zodat de engine en stadspakketten
 // volledig los van elkaar geüpdatet en geleegd kunnen worden (geïnspireerd op Dexie.js).
 import { uitBron, haalUitBron, zorgVoorBronnen, lijsten } from './bron/bronnen.js';
+import { t } from '../taal/index.js';
 
 const DB_NAME = 'nieuwegein-cache'; // de naam blijft zoals hij was: hier staan de race-ghosts van spelers in
 const DB_VER = 3;
@@ -93,13 +94,13 @@ export async function haalNet(url, opties = {}, tel, stil = 20000) {
   let klok;
   const wek = () => {
     clearTimeout(klok);
-    klok = setTimeout(() => af.abort(new Error(url + ' duurt te lang')), stil);
+    klok = setTimeout(() => af.abort(new Error(`${url} ${t('kijk.traag')}`)), stil);
   };
   try {
     wek();
     const r = await fetch(url, { ...opties, signal: af.signal });
     if (!r.ok) throw new Error(url + ' ' + r.status);
-    if (/text\/html/i.test(r.headers.get('content-type') || '')) throw new Error(url + ' is een webpagina');
+    if (/text\/html/i.test(r.headers.get('content-type') || '')) throw new Error(`${url} ${t('kijk.webpagina')}`);
     const rd = r.body.getReader(),
       delen = [];
     let n = 0;

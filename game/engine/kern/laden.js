@@ -3,6 +3,7 @@ import { STAD, STAD_ID, stadsbestand } from './stad.js';
 import { G } from './staat.js';
 import { uitpak, Pak } from '../wereld/tegel.js';
 import { cacheGet, cachePut, cityPackGet, haalNet, cacheDel, geenPagina } from './cache.js';
+import { t } from '../taal/index.js';
 
 // ---- laden met echte voortgang
 /** wat er binnen is: got = alles, net = opgehaald van internet, total = schatting vooraf */
@@ -82,7 +83,7 @@ async function uit(url) {
   for (let weer = 0; ; weer++) {
     const raw = await bytes(url);
     try {
-      if (!geenPagina(raw)) throw new Error(url + ' is een webpagina');
+      if (!geenPagina(raw)) throw new Error(`${url} ${t('kijk.webpagina')}`);
       const b = await uitpak(raw);
       if (NIEUW.delete(url)) cachePut(url, raw);
       return b;

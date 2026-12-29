@@ -14,6 +14,7 @@ import { menu, open } from './menu.js';
 import { help } from './uitleg.js';
 import '../knoppen.js';
 import './focuslagen.js';
+import { t } from '../taal/index.js';
 
 beginKnopbeeld();
 /** de controller van speler 1 als er meer op één scherm spelen */
@@ -26,18 +27,14 @@ bijPad((wat, p) => {
     if (samen) verdeel(G.splitCount);
     const i = samen ? speler.indexOf(p) : -1;
     ui.toast(
-      i >= 0
-        ? `Speler ${i + 1} doet mee met de controller`
-        : samen
-          ? 'Controller erbij. Houd L en R vast om mee te doen'
-          : `Controller verbonden (${SOORTNAAM[p.op]})`,
+      i >= 0 ? t('pad.doetMee', { n: i + 1 }) : samen ? t('pad.erbij') : t('pad.verbonden', { soort: SOORTNAAM[p.op] }),
       'pad'
     );
   }
   if (wat === 'weg' && G.speelt?.()) {
     laatLos();
     const bezig = p.wasActief || samen;
-    ui.toast('Controller weg. Zet hem weer aan of speel verder met toetsen', 'pad');
+    ui.toast(t('pad.weg'), 'pad');
     /* wie ermee speelde, staat niet ineens zonder besturing op de weg */
     if (bezig && !open && !document.querySelector('dialog[open]') && !G.kaart?.isOpen?.()) menu(true);
   } else if (wat === 'soort' && G.speelt?.()) help(9);
@@ -61,13 +58,10 @@ haak('stap', () => {
   if (r.vol) {
     if (n < 4) {
       roep('spelerErbij', n + 1); // het spel dat loopt maakt plaats
-      ui.toast(`Speler ${n + 1} erbij`, 'pad');
-    } else ui.toast('Er spelen al vier spelers', 'pad');
+      ui.toast(t('pad.spelerErbij', { n: n + 1 }), 'pad');
+    } else ui.toast(t('pad.vol'), 'pad');
   } else {
-    ui.toast(
-      r.uit ? `Speler ${r.speler + 1} legt de controller weg` : `Speler ${r.speler + 1} doet mee met de controller`,
-      'pad'
-    );
+    ui.toast(r.uit ? t('pad.legtWeg', { n: r.speler + 1 }) : t('pad.doetMee', { n: r.speler + 1 }), 'pad');
     tril(0.4, 0.4, 160, 0, r.p);
     sfx.ok?.();
   }

@@ -1,3 +1,4 @@
+import { t as tekst2 } from '../../taal/index.js';
 // Code en opmaak uit een stadspakket: leest wat een bestand invoert, zegt wat niet mag, en maakt er modules van die de browser uit het geheugen
 // laadt. Voert zelf niets uit en werkt ook buiten de browser (tools/compileer.mjs nakijken). Afscherming is dit niet: zie docs/STADSPAKKET.md.
 const WOORD = /[\w$]/,
@@ -123,13 +124,13 @@ export function wijst(naam, pad, id) {
   if (!/^\.\.?\//.test(naam))
     return {
       fout: /^([a-z]+:|\/)/i.test(naam)
-        ? `${pad} haalt code van een adres (${naam.slice(0, 60)})`
-        : `${pad} vraagt een pakket dat er niet is ("${naam.slice(0, 60)}")`,
+        ? tekst2('kijk.codeAdres', { wat: pad, naam: naam.slice(0, 60) })
+        : tekst2('kijk.codeWeg', { wat: pad, naam: naam.slice(0, 60) }),
     };
   const D = ['steden', id, ...pad.split('/').slice(0, -1)];
   for (const s of naam.split('/')) {
     if (s === '..') {
-      if (!D.length) return { fout: `${pad} voert iets in van buiten het spel (${naam})` };
+      if (!D.length) return { fout: tekst2('kijk.codeBuitenSpel', { wat: pad, naam }) };
       D.pop();
     } else if (s !== '.') D.push(s);
   }
@@ -137,13 +138,13 @@ export function wijst(naam, pad, id) {
     thuis = `steden/${id}/`;
   if (heel.startsWith(thuis)) return { pakket: heel.slice(thuis.length) };
   if (/^(engine|spellen)\/[\w./-]+\.js$/.test(heel)) return { spel: heel };
-  return { fout: `${pad} voert iets in van buiten het pakket (${naam})` };
+  return { fout: tekst2('kijk.codeBuitenPakket', { wat: pad, naam }) };
 }
 
 /** geeft de redenen waarom een codebestand niet geladen wordt. `bestaat(pad)` zegt of een codebestand in het pakket zit */
 export function codeFouten(tekst, pad, id, bestaat) {
   const { uit, vreemd } = invoer(tekst),
-    fouten = vreemd.length ? [`${pad} gebruikt import() met een naam die pas tijdens het spelen bekend is`] : [];
+    fouten = vreemd.length ? [tekst2('kijk.codeNaam', { wat: pad })] : [];
   for (const q of uit) {
     const w = wijst(q.naam, pad, id);
     if (w.fout) fouten.push(w.fout);
@@ -158,16 +159,16 @@ export function stijlInvoer(tekst, pad) {
   const t = tekst.replace(/\/\*[\s\S]*?\*\//g, ''),
     paden = [],
     fouten = [];
-  if (/@import/i.test(t)) fouten.push(`${pad} haalt een ander stijlblad op (@import)`);
+  if (/@import/i.test(t)) fouten.push(tekst2('kijk.codeStijl', { wat: pad }));
   // een schrijfwijze met \ kan een adres verbergen; in content: "\2192" is ze gewoon een teken
   if (/\\|image-set|\bsrc\(/i.test(t.replace(/content\s*:\s*("[^"]*"|'[^']*')/gi, '')))
-    fouten.push(`${pad} gebruikt een schrijfwijze die niet na te kijken is`);
+    fouten.push(tekst2('kijk.codeSchrijfwijze', { wat: pad }));
   for (const m of t.matchAll(URLS)) {
     const u = m[1] ?? m[2] ?? m[3];
     if (/^(data:image\/|#)/.test(u)) continue;
     const w = /^[a-z]+:|^\//i.test(u) ? null : wijst(/^\.\.?\//.test(u) ? u : './' + u, pad, 'x');
     if (w?.pakket) paden.push([u, w.pakket]);
-    else fouten.push(`${pad} verwijst naar iets buiten het pakket (${u.slice(0, 60)})`);
+    else fouten.push(tekst2('kijk.codeVerwijst', { wat: pad, naam: u.slice(0, 60) }));
   }
   return { paden, fouten };
 }
@@ -201,11 +202,9 @@ export function maakModules({
   const maak = pad => {
     if (klaar.has(pad)) return klaar.get(pad);
     if (bezig.includes(pad))
-      throw new Error(
-        `${[...bezig.slice(bezig.indexOf(pad)), pad].join(' -> ')}: deze bestanden voeren elkaar in; haal het gedeelde deel eruit`
-      );
+      throw new Error(tekst2('kijk.codeKring', { lijst: [...bezig.slice(bezig.indexOf(pad)), pad].join(' -> ') }));
     const t = teksten.get(pad);
-    if (t == null) throw new Error(`${pad} zit niet in het pakket`);
+    if (t == null) throw new Error(tekst2('kijk.codeNiet', { wat: pad }));
     const f = codeFouten(t, pad, id, p => teksten.has(p));
     if (f.length) throw new Error(f[0]);
     bezig.push(pad);

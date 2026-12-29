@@ -16,6 +16,7 @@ import { leesAdres } from './bron/adres.js';
 import { kijkLijst, inhoudFout, codeFout, schoneStad, metaVan } from './bron/nakijken.js';
 import { haalLijst, haalBestand } from './bron/ophalen.js';
 import { pakketMeta, codeBeleid } from './bron/pakket.js';
+import { t } from '../taal/index.js';
 
 // de lichte starter haalt de zware bestanden uit openbare bronnen; dat moet geregeld zijn voordat het spel iets ophaalt
 const instelling = globalThis.document?.querySelector?.('meta[name=bronnen]')?.content;
@@ -100,14 +101,14 @@ export async function checkEngineUpdate(manifestUrl = 'engine/versie.json') {
         ok: true,
         huidig: info.versie,
         bron: 'desktop',
-        bericht: `Desktop-updatecontrole gestart (v${info.versie})`,
+        bericht: t('bij.desktop', { v: info.versie }),
       };
     } catch {}
   }
   try {
     const sep = manifestUrl.includes('?') ? '&' : '?';
     const r = await fetch(`${manifestUrl}${sep}t=${Date.now()}`, { cache: 'no-store' });
-    if (!r.ok) return { ok: false, huidig: info.versie, bericht: `Geen engine-manifest (${r.status})` };
+    if (!r.ok) return { ok: false, huidig: info.versie, bericht: t('bij.geenManifest', { s: r.status }) };
     const remote = await r.json();
     const nieuwer = vergelijkVersie(remote.versie, info.versie) > 0;
     return {
@@ -115,12 +116,10 @@ export async function checkEngineUpdate(manifestUrl = 'engine/versie.json') {
       updateBeschikbaar: nieuwer,
       huidig: info.versie,
       nieuw: remote.versie,
-      bericht: nieuwer
-        ? `Engine-update beschikbaar: v${info.versie} → v${remote.versie}`
-        : `Engine is up-to-date (v${info.versie})`,
+      bericht: nieuwer ? t('bij.engine', { a: info.versie, b: remote.versie }) : t('bij.engineOk', { v: info.versie }),
     };
   } catch {
-    return { ok: false, huidig: info.versie, bericht: `Offline of geen verbinding (huidig: v${info.versie})` };
+    return { ok: false, huidig: info.versie, bericht: t('bij.offline', { v: info.versie }) };
   }
 }
 
@@ -141,7 +140,7 @@ export async function checkCityUpdate(stad = globalThis.STAD) {
         updateBeschikbaar: false,
         huidig,
         id,
-        bericht: `${stad?.naam || id} v${huidig} (lokaal pakket)`,
+        bericht: t('bij.lokaal', { stad: stad?.naam || id, v: huidig }),
       };
     const remote = await r.json();
     const nieuwer = vergelijkVersie(remote.versie, huidig) > 0;
@@ -153,11 +152,11 @@ export async function checkCityUpdate(stad = globalThis.STAD) {
       nieuw: remote.versie,
       url,
       bericht: nieuwer
-        ? `Stadsupdate voor ${stad?.naam || id}: v${huidig} → v${remote.versie}`
-        : `${stad?.naam || id} is up-to-date (v${huidig})`,
+        ? t('bij.stad', { stad: stad?.naam || id, a: huidig, b: remote.versie })
+        : t('bij.stadOk', { stad: stad?.naam || id, v: huidig }),
     };
   } catch {
-    return { ok: false, huidig, id, bericht: `Kan stadsupdate voor ${stad?.naam || id} nu niet controleren` };
+    return { ok: false, huidig, id, bericht: t('bij.stadFout', { stad: stad?.naam || id }) };
   }
 }
 
@@ -198,9 +197,8 @@ export async function installCityPack(invoer, onProgress) {
   }
   const { k, bases, meta, al: oud } = await bekijkPakket(invoer),
     { id } = k.stad;
-  if (k.soort === 'bundel') throw new Error('dit is een bundel: kies welke steden of spellen je wilt');
-  if (oud && !bases.some(b => b + 'pack.json' === oud.updateUrl))
-    throw new Error(`er staat al een pakket "${id}" van een ander adres; haal dat eerst weg`);
+  if (k.soort === 'bundel') throw new Error(t('bij.bundel'));
+  if (oud && !bases.some(b => b + 'pack.json' === oud.updateUrl)) throw new Error(t('bij.bezet', { id }));
   const beleid = codeBeleid(),
     zelfde = !!meta.stempel && oud?.stempel === meta.stempel,
     metCode = !!meta.stempel && (beleid === 'vrij' || (beleid === 'vragen' && zelfde && !!oud.vertrouwd));
@@ -211,7 +209,7 @@ export async function installCityPack(invoer, onProgress) {
     rij = [...k.bestanden, ...(metCode ? k.codeBestanden : [])],
     paden = new Set([...k.code, ...k.bestanden.map(b => b.pad)]),
     aantal = rij.length,
-    vol = () => new Error('er is te weinig opslagruimte in de browser');
+    vol = () => new Error(t('bij.vol'));
   let gedaan = 0,
     opgehaald = 0,
     stop = false;

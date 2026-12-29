@@ -4,6 +4,7 @@ import { STAD_ID } from '../../engine/kern/stad.js';
 import { ui } from '../../engine/kern/melding.js';
 import { vanRd } from '../../engine/maak/bronnen.js';
 import { bouwStil, leesPlek } from '../../engine/maak/live.js';
+import { t } from './taal/index.js';
 
 const SLEUTEL = 'trein-aankomst';
 /** een stad kan overal waar een station ligt */
@@ -39,7 +40,7 @@ export async function vooruit(s) {
   bouwStil(leesPlek(new URLSearchParams(adres(s)))).catch(() => {});
 }
 export async function gaNaar(s, van) {
-  ui.toast(`Je stapt uit in ${s.n}`, 'uit');
+  ui.toast(t('trein.jeStaptUit', { station: s.n }), 'uit');
   const v = await vaste(s),
     u = new URL(location.href);
   try {

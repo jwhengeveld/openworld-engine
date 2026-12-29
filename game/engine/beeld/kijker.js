@@ -1,6 +1,7 @@
 // Verrekijker (bewerkt naar rolandsmeenk/ede-in-3d, MIT): te voet in 3D-beeld inzoomen (4x–12x),
 // kompasrichting, gemeten afstand en automatische herkenning van bekende plekken uit STAD.plekken.
 import { STAD } from '../kern/stad.js';
+import { getal } from '../kern/taal/taal.js';
 import { G, clamp, rayWalls, ground } from '../kern/core.js';
 
 const kijker = { aan: false, zoom: 6 };
@@ -118,7 +119,7 @@ export function updateKijker(dt, pl) {
   const km = kompasVan(fx, fz);
   const plek = zoekPlek(ox, oz, fx, fz);
 
-  if (elZ) elZ.textContent = `${kijker.zoom.toFixed(1).replace('.', ',')}×`;
+  if (elZ) elZ.textContent = `${getal(kijker.zoom, 1)}×`;
   if (elK) elK.textContent = `${km.naam} ${km.gr}°`;
   if (elA) elA.textContent = afst != null ? `${afst} m` : '> 600 m';
   if (elP) {

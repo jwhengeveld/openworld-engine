@@ -12,6 +12,7 @@ import { sfx } from '../engine/geluid/audio.js';
 import { ui } from '../engine/kern/melding.js';
 import { klok } from './deel.js';
 import { modeScene } from './modes.js';
+import { t } from './taal/index.js';
 
 // ---- Declaratieve JSON-modusrunner (checkpoint / verzamel / tijdrit / verken)
 export const jsonRunner = {
@@ -28,7 +29,7 @@ export const jsonRunner = {
     const bron = [];
     for (const p of STAD.plekken || []) {
       if (Array.isArray(p) && typeof p[2] === 'number' && typeof p[3] === 'number') {
-        bron.push([p[2], p[3], p[1] || 'Punt']);
+        bron.push([p[2], p[3], p[1] || t('eigen.punt')]);
       }
     }
     const pts = [];
@@ -106,7 +107,7 @@ export const jsonRunner = {
     }
     this.punten = this.bouwPunten(def);
     this.teken();
-    ui.toast(`${def.naam}: haal ${this.punten.length} punten`, 'mode');
+    ui.toast(t('eigen.haal', { naam: def.naam, n: this.punten.length }), 'mode');
   },
   stop() {
     this.active = false;
@@ -123,7 +124,7 @@ export const jsonRunner = {
     if (this.limiet != null && this.tijd >= this.limiet) {
       this.klaar = true;
       sfx.bad?.();
-      G.big?.('Tijd is om', `${this.gehaald} van ${this.punten.length} gehaald`, 'race');
+      G.big?.(t('eigen.tijdOm'), t('eigen.vanGehaald', { n: this.gehaald, tot: this.punten.length }), 'race');
       return;
     }
     const seq = this.def?.type === 'checkpoint' || this.def?.type === 'tijdrit';
@@ -145,7 +146,11 @@ export const jsonRunner = {
           const bel = this.def?.beloning ?? 200;
           if (bel) addMoney(bel);
           sfx.win?.();
-          G.big?.(`${this.def.naam} gehaald`, `${klok(this.tijd, true)} · € ${bel} erbij`, 'win');
+          G.big?.(
+            t('eigen.gehaald', { naam: this.def.naam }),
+            t('eigen.erbij', { tijd: klok(this.tijd, true), bel }),
+            'win'
+          );
         }
       }
     }
@@ -171,11 +176,11 @@ export const jsonRunner = {
     return {
       icoon: d?.icoon || 'race',
       groot: this.gehaald,
-      eenheid: `van ${this.punten.length}`,
-      t: this.klaar ? 'Klaar' : d?.naam || 'Spelmodus',
-      s: d?.type === 'verzamel' ? 'Verzamel alle punten' : 'Volg de volgende ring',
-      rechts: { groot: klok(over, true), s: this.limiet != null ? 'Resterende tijd' : 'Verstreken' },
-      toets: this.klaar ? ['I', 'Opnieuw spelen'] : null,
+      eenheid: t('eigen.van', { n: this.punten.length }),
+      t: this.klaar ? t('eigen.klaar') : d?.naam || t('eigen.modus'),
+      s: d?.type === 'verzamel' ? t('eigen.verzamel') : t('eigen.ring'),
+      rechts: { groot: klok(over, true), s: this.limiet != null ? t('eigen.rest') : t('eigen.verstreken') },
+      toets: this.klaar ? ['I', t('eigen.weer')] : null,
     };
   },
 };

@@ -12,6 +12,8 @@ import { ui } from '../engine/kern/melding.js';
 import { sfx } from '../engine/geluid/audio.js';
 import { outfit } from '../engine/leven/actors.js';
 import { inside } from '../engine/wereld/shops.js';
+import { getal } from '../engine/kern/taal/taal.js';
+import { t as tekst } from './taal/index.js';
 
 // [id, naam, x (oost), z (zuid), straal, tekst]. Bouwjaar en hoogte komen uit de BAG en de 3D Basisvoorziening.
 export const PLACES = STAD.plekken || [];
@@ -61,13 +63,13 @@ export function buildGame(sc, W) {
   }
   if (!game.depots.length) {
     const d = startWeg();
-    game.depots.push({ n: 'Centrum', x: d.x, z: d.z });
+    game.depots.push({ n: tekst('spel.centrum'), x: d.x, z: d.z });
   }
   elk('kunst', (x, y, z) => {
     if (rand(x, z) > 15) game.art.push({ x, z });
   });
   game.addr = W.addr.map(a => ({ s: a[0], n: a[1], x: a[2], z: -a[3] })).filter(a => rand(a.x, a.z) > 40);
-  for (const [id, naam, wp, langs = 'door de stad'] of STAD.fietsrondes || []) {
+  for (const [id, naam, wp, langs = tekst('spel.doorStad')] of STAD.fietsrondes || []) {
     const P = [];
     for (let i = 0; i < wp.length - 1; i++) {
       const r = navigate(...wp[i], ...wp[i + 1], k => k >= 2);
@@ -161,22 +163,22 @@ export const zetWie = () => {
   G.wieUit?.(isVrouw());
 };
 G.speelAls = speelAls;
-const EET = { eten: ['iets te eten', 7], cafe: ['een koffie', 3], bakker: ['een broodje', 4], super: ['een snack', 2] };
+const EET = { eten: 7, cafe: 3, bakker: 4, super: 2 };
 const buy = (G.koop = {
   label: S =>
     EET[S.kind]
-      ? `Koop ${EET[S.kind][0]} (€ ${EET[S.kind][1]}): sneller rennen`
+      ? tekst('spel.koop.' + S.kind, { e: EET[S.kind] })
       : S.kind === 'kleding' || S.kind === 'sport'
-        ? 'Nieuwe outfit (€ 10)'
+        ? tekst('spel.outfit')
         : S.kind === 'kapper'
-          ? 'Nieuw kapsel (€ 8)'
-          : 'Vraag naar een tip',
+          ? tekst('spel.kapsel')
+          : tekst('spel.vraagTip'),
   go(S) {
     const e = EET[S.kind],
-      c = e ? e[1] : S.kind === 'kleding' || S.kind === 'sport' ? 10 : S.kind === 'kapper' ? 8 : 0;
+      c = e ? e : S.kind === 'kleding' || S.kind === 'sport' ? 10 : S.kind === 'kapper' ? 8 : 0;
     if (sv.euro < c) {
       sfx.bad();
-      ui.toast('Niet genoeg geld. Bezorg eerst wat pakketten of ontdek plekken');
+      ui.toast(tekst('spel.geenGeld'));
       return;
     }
     if (c) {
@@ -185,26 +187,26 @@ const buy = (G.koop = {
     sfx.ok();
     if (e) {
       pl.boost = 90;
-      ui.toast('Lekker! Anderhalve minuut extra snel rennen');
+      ui.toast(tekst('spel.lekker'));
     } else if (S.kind === 'kapper') {
       {
         const F = figuren().filter(n => /^(ma|fa|fb|mb0[24])/.test(n) && n !== pl.fig);
         kleed(pl, F[(Math.random() * F.length) | 0]);
         wieBen();
       }
-      ui.toast('Zo. Je eigen moeder herkent je niet meer');
+      ui.toast(tekst('spel.moeder'));
     } else if (c) {
       const o = outfit();
       kleed(pl, pl.fig, [...o.c1, 0.93], [...o.c2, 0.92]);
-      ui.toast('Staat goed!');
+      ui.toast(tekst('spel.staat'));
     } else {
       const p = PLACES.filter(p => !sv.found.includes(p[0])).sort(
         (a, b) => Math.hypot(a[2] - pl.x, a[3] - pl.z) - Math.hypot(b[2] - pl.x, b[3] - pl.z)
       )[0];
       if (p && !game.job) {
         goTo(p[2], p[3], 1);
-        ui.toast(`Tip van ${S.name}: ga eens kijken bij ${p[1]}. De route staat op je kaart`);
-      } else ui.toast('Fijne dag nog!');
+        ui.toast(tekst('spel.tipVan', { wie: S.name, plek: p[1] }));
+      } else ui.toast(tekst('spel.dag'));
     }
   },
 });
@@ -245,7 +247,7 @@ export function startJob() {
   sfx.ok();
   goTo(L[0].x, L[0].z);
   hud();
-  ui.toast('Drie pakketten in de bus. Neem een auto of fiets!');
+  ui.toast(tekst('spel.drie'));
 }
 export function startRace() {
   const r = dichtst(game.races);
@@ -253,7 +255,7 @@ export function startRace() {
   game.job = { k: 'fiets', r, i: 0, t: 0, L: r.C, go: false };
   setWay(null);
   hud();
-  ui.toast('De klok loopt vanaf het eerste punt. Pak een fiets!');
+  ui.toast(tekst('spel.klok'));
   sfx.ok();
 }
 export function stopJob(msg) {
@@ -282,7 +284,7 @@ function hud() {
   const cur = j.L[j.i];
   if (j.k === 'pak')
     ui.job({
-      t: `Pakket ${j.i + 1} van ${j.L.length}`,
+      t: tekst('spel.pakketVan', { nr: j.i + 1, tot: j.L.length }),
       d: `${cur.s} ${cur.n}`,
       time: j.t,
       low: j.t < 20,
@@ -290,8 +292,8 @@ function hud() {
     });
   else
     ui.job({
-      t: `${j.r.naam}, punt ${j.i + 1} van ${j.L.length}`,
-      d: sv[j.r.id] ? `Jouw beste tijd: ${fmt(sv[j.r.id])}` : 'Zet een eerste tijd neer',
+      t: tekst('spel.fietsPunt', { naam: j.r.naam, nr: j.i + 1, tot: j.L.length }),
+      d: sv[j.r.id] ? tekst('spel.besteTijd', { tijd: fmt(sv[j.r.id]) }) : tekst('spel.eersteTijd'),
       time: j.t,
       up: true,
       dist: Math.hypot(cur.x - pl.x, cur.z - pl.z),
@@ -321,7 +323,7 @@ function nav(dt) {
   if (!w) return;
   rt -= dt;
   if (Math.hypot(w.x - pl.x, w.z - pl.z) < (game.job ? 0 : 14)) {
-    if (w.n && w.n !== 1) ui.toast('Bestemming bereikt');
+    if (w.n && w.n !== 1) ui.toast(tekst('spel.bestemming'));
     setWay(null);
     return;
   }
@@ -351,14 +353,14 @@ export function updateGame(dt) {
       sfx.win();
       ui.card(p, sv.found.length);
       if (sv.found.length === PLACES.length)
-        setTimeout(() => ui.toast(`Alle plekken gevonden. Je kent ${STAD.naam} nu beter dan menig inwoner!`), 6500);
+        setTimeout(() => ui.toast(tekst('spel.allePlekken', { stad: STAD.naam })), 6500);
     }
   game.art.forEach((a, i) => {
     if (!sv.art.includes(i) && (!G.gameMode || G.gameMode === 'vrij') && dist(a) < 7) {
       sv.art.push(i);
       addMoney(5);
       sfx.ok();
-      ui.toast(`Kunstwerk ${sv.art.length} van ${game.art.length} gevonden`);
+      ui.toast(tekst('spel.kunst', { n: sv.art.length, tot: game.art.length }));
     }
   });
   if (j?.k === 'klus') {
@@ -381,16 +383,14 @@ export function updateGame(dt) {
           addMoney(e);
           sv.jobs++;
           sfx.win();
-          stopJob(
-            `Ronde klaar: € ${e} verdiend${j.dmg > 0.15 ? ', minus deukjes' : ''}. Bij ${j.van.n} ligt de volgende lading.`
-          );
+          stopJob(tekst(j.dmg > 0.15 ? 'spel.rondeDeuk' : 'spel.rondeKlaar', { e, bij: j.van.n }));
         } else {
           goTo(j.L[j.i].x, j.L[j.i].z);
-          ui.toast(`Afgeleverd bij ${c.s} ${c.n}`);
+          ui.toast(tekst('spel.afgeleverd', { straat: c.s, nr: c.n }));
         }
       } else if (j.t <= 0) {
         sfx.bad();
-        stopJob(`Te laat: de pakketten gaan terug naar ${j.van.n}.`);
+        stopJob(tekst('spel.teLaat', { bij: j.van.n }));
       }
     } else {
       if (j.go) j.t += dt;
@@ -399,7 +399,7 @@ export function updateGame(dt) {
       if (j.L[j.i + 1]) T_.push([j.L[j.i + 1].x, j.L[j.i + 1].z, 1.6, 0.35]);
       game.way = { x: c.x, z: c.z };
       if (dist(c) < 6) {
-        if (pl.mode === 'car') ui.toast('Dit is een fietsrit: stap uit en pak een fiets');
+        if (pl.mode === 'car') ui.toast(tekst('spel.fietsRit'));
         else {
           j.go = true;
           j.i++;
@@ -410,7 +410,7 @@ export function updateGame(dt) {
             if (b) sv[id] = Math.round(j.t * 10) / 10;
             addMoney(b ? 30 : 12);
             sfx.win();
-            stopJob(`${j.r.naam} in ${fmt(j.t)}${b ? ', een nieuw record!' : ''}`);
+            stopJob(tekst(b ? 'spel.fietsRecord' : 'spel.fietsKlaar', { naam: j.r.naam, tijd: fmt(j.t) }));
           }
         }
       }
@@ -433,11 +433,11 @@ export function updateGame(dt) {
   }
   game.near = null;
   if (!j && vrij) {
-    if (dist(D) < 6) game.near = { t: 'pak', txt: 'Pakketten ophalen: bezorgronde starten' };
+    if (dist(D) < 6) game.near = { t: 'pak', txt: tekst('spel.ophalen') };
     else if (F && dist(F) < 4.5)
       game.near = {
         t: 'fiets',
-        txt: `Fietsrit starten: ${F.naam} (${(F.len / 1000).toFixed(1).replace('.', ',')} km)`,
+        txt: tekst('spel.fietsStart', { naam: F.naam, km: getal(F.len / 1000, 1) }),
       };
     else {
       const k = KLUS.find(k => dist(k) < 3.4);

@@ -15,6 +15,7 @@ import { pl } from './player.js';
 import { camOpnieuw, cp } from './camera.js';
 import { solids, carCircles } from './vast.js';
 import { handDing, pakDing } from '../leven/spul/spul.js';
+import { t } from '../taal/index.js';
 
 /** zegt wat de speler hier met E kan doen, of null */
 export function nearThing() {
@@ -24,17 +25,19 @@ export function nearThing() {
     if (q) return q.t ? q : null;
     const [a, b] = toL(pl.x, pl.z),
       S = inside.S;
-    if (b < 1.5 && Math.abs(a) < 1.6) return { t: 'buiten', txt: 'Naar buiten' };
+    if (b < 1.5 && Math.abs(a) < 1.6) return { t: 'buiten', txt: t('doe.naarBuiten') };
     if (inside.till && Math.hypot(a - inside.till[0], b - inside.till[1]) < 1.7)
       return { t: 'koop', txt: G.koop.label(S) };
     return null;
   }
   if (pl.mode === 'tram') return tramThing();
   if (pl.mode === 'drone' || pl.mode === 'plane' || pl.mode === 'trein') return null;
-  if (pl.mode === 'boat') return Math.abs(pl.v) < 8 ? { t: 'uit', txt: 'Van boord', soft: true } : null;
+  if (pl.mode === 'boat') return Math.abs(pl.v) < 8 ? { t: 'uit', txt: t('doe.vanBoord'), soft: true } : null;
   if (pl.mode === 'car' && regels.autoVast) return null;
   if (pl.mode !== 'walk')
-    return Math.abs(pl.v) < 6 ? { t: 'uit', txt: pl.mode === 'car' ? 'Uitstappen' : 'Afstappen', soft: true } : null;
+    return Math.abs(pl.v) < 6
+      ? { t: 'uit', txt: pl.mode === 'car' ? t('doe.uitstappen') : t('doe.afstappen'), soft: true }
+      : null;
   {
     const q = handDing(pl) || tramThing() || eerste('ding', pl) || glasliftThing(pl) || bootThing(pl);
     if (q) return q;
@@ -52,7 +55,7 @@ export function nearThing() {
   }
   {
     const S = nearShop(pl.x, pl.z, pl.y);
-    if (S) return { t: 'winkel', o: S, txt: `${S.name} binnengaan` };
+    if (S) return { t: 'winkel', o: S, txt: t('doe.binnen', { naam: S.name }) };
   }
   let b = null,
     bd = 3.8;
@@ -64,14 +67,14 @@ export function nearThing() {
       lim = c.state === 'ai' || c.state === 'cop' || TYPES[c.type].big ? 3.8 : 3.3;
     if (d < Math.min(bd, lim) && Math.abs(c.y - pl.y) < 2.2) {
       bd = d;
-      b = { t: 'car', o: c, txt: A ? A.tekst(c) : 'Instappen' };
+      b = { t: 'car', o: c, txt: A ? A.tekst(c) : t('doe.instappen') };
     }
   });
   if (!b)
     G.bikeScatter?.near(pl.x, pl.z, 1.8, (q, d) => {
       if (q.uit || d > bd || Math.abs(q[1] - pl.y) > 2) return;
       bd = d;
-      b = { t: 'bike', o: q, txt: 'Fiets pakken' };
+      b = { t: 'bike', o: q, txt: t('doe.fiets') };
     });
   return b;
 }
@@ -205,5 +208,5 @@ export function toggleDrone() {
   if (pl.mode === 'tram' || pl.mode === 'plane' || pl.mode === 'boat') return;
   if (pl.mode !== 'walk') leave(true);
   G.drone(cp.x, cp.y + 1, cp.z);
-  ui.toast('Fotodrone. F maakt een foto, P haalt hem terug');
+  ui.toast(t('doe.drone'));
 }

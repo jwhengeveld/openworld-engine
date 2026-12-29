@@ -472,7 +472,7 @@ async function draai() {
   for (const d of ['Page', 'Runtime', 'Inspector']) await stuur(d + '.enable');
   await maat(1280, 720);
   await stuur('Page.navigate', {
-    url: `${basis}/index.html?stad=${stad}&offline&sz=zomer&q=${encodeURIComponent(O.q || 'middel')}${O.gl ? '&gl' : ''}`,
+    url: `${basis}/index.html?stad=${stad}&offline&taal=nl&sz=zomer&q=${encodeURIComponent(O.q || 'middel')}${O.gl ? '&gl' : ''}`,
   });
   if (!(await totdat(`!!(window.ready || window.ngErr)`, wacht)) || (await js(`window.ngErr || ''`)))
     throw new Error('het spel start niet: ' + (await js(`window.ngErr || 'niet op tijd geladen'`)));

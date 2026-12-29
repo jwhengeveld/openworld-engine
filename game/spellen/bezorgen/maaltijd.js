@@ -11,6 +11,7 @@ import { buurten, adressen, zaken, laad, afst } from './adressen.js';
 import { klant, zetRing, zetPijl, zetDoos } from './beeld.js';
 import { zetAanbod, zetKnop } from './scherm.js';
 import { zin, GERECHT } from './teksten.js';
+import { t as tekst } from './taal/index.js';
 
 /** hoeveel bestellingen de avond telt */
 const N = { kort: 4, gewoon: 6, lang: 9 },
@@ -19,7 +20,7 @@ const N = { kort: 4, gewoon: 6, lang: 9 },
   BEDENKTIJD = 30;
 /** R: { keukens, pool: adressen, bestel: aangenomen, aanbod, klaar: bezorgd, koud, warm: som, volgt: seconden tot de volgende } */
 let R = null;
-const gerecht = () => GERECHT[(Math.random() * GERECHT.length) | 0];
+const gerecht = () => GERECHT()[(Math.random() * GERECHT().length) | 0];
 
 function nieuw() {
   const bezet = [...R.bestel, ...R.aanbod].map(o => o.doel);
@@ -63,7 +64,7 @@ export const maaltijd = {
       }
       if (pool.length >= 10) break;
     }
-    if (pool.length < 3) return 'Hier zijn te weinig adressen om maaltijden te brengen.';
+    if (pool.length < 3) return tekst('maaltijd.hierZijnTe');
     opFiets(s.x, s.z, s.h);
     await laad(s.x, s.z);
     if (mijn !== B.beurt) return false;
@@ -72,7 +73,7 @@ export const maaltijd = {
     B.T = n * 65 + 70;
     nieuw();
     nieuw();
-    ui.toast('De eerste bestellingen staan klaar. Kies er een', 'bz-start');
+    ui.toast(tekst('maaltijd.deEersteBestellingen'), 'bz-start');
     return true;
   },
   /** de keukens en adressen van deze avond, wat er besteld en aangeboden is, en waar je rijdt */
@@ -146,7 +147,7 @@ export const maaltijd = {
     const o = R?.aanbod[i];
     if (!o || B.fase !== 'rit') return;
     if (R.bestel.length >= MAX) {
-      ui.toast('Twee tegelijk is genoeg, de tas is vol', 'bz-vol');
+      ui.toast(tekst('maaltijd.tweeTegelijkIs'), 'bz-vol');
       speel('fout', 0.3);
       return;
     }
@@ -191,7 +192,7 @@ export const maaltijd = {
         if (afst(o.keuken, pl) < 8) {
           o.mee = true;
           speel('klik', 0.9);
-          ui.toast(`In de tas: ${o.wat} voor ${o.doel.naam}`, 'bz-tas' + o.doel.naam);
+          ui.toast(tekst('maaltijd.inDeTas', { wat: o.wat, naam: o.doel.naam }), 'bz-tas' + o.doel.naam);
           this.wijs();
         }
         continue;
@@ -202,7 +203,7 @@ export const maaltijd = {
         R.koud++;
         B.reeks = 0;
         fout();
-        ui.toast(`Te koud geworden: ${o.doel.naam} bakt nu zelf een eitje`, 'bz-koud' + R.koud);
+        ui.toast(tekst('maaltijd.teKoudGeworden', { naam: o.doel.naam }), 'bz-koud' + R.koud);
         this.wijs();
         continue;
       }
@@ -228,20 +229,22 @@ export const maaltijd = {
         ? { x: pl.x - Math.cos(pl.h) * 0.62, z: pl.z + Math.sin(pl.h) * 0.62, y: pl.y + 1.02, h: pl.h }
         : null
     );
-    zetKnop(R.bij ? 'Afgeven' : null, 'E');
+    zetKnop(R.bij ? tekst('maaltijd.afgeven') : null, 'E');
     zetAanbod(
       [
         ...R.aanbod.map(o => ({
           kop: `${o.wat[0].toUpperCase()}${o.wat.slice(1)}`,
-          sub: `${o.doel.naam}, van ${o.keuken.naam}`,
-          info: `${ver(afst(pl, o.keuken) + o.d)}, € ${o.prijs} en fooi. Nog ${Math.ceil(o.t)} s`,
+          sub: tekst('maaltijd.van', { naam: o.doel.naam, keuken: o.keuken.naam }),
+          info: tekst('maaltijd.enFooiNog', { d: ver(afst(pl, o.keuken) + o.d), e: o.prijs, s: Math.ceil(o.t) }),
           p: o.t / BEDENKTIJD,
         })),
         ...R.bestel.map(o => ({
           aan: true,
-          kop: o.mee ? `${Math.round(o.warm * 100)}% warm` : 'Ophalen',
+          kop: o.mee ? tekst('maaltijd.warm', { p: Math.round(o.warm * 100) }) : tekst('maaltijd.ophalen'),
           sub: o.mee ? o.doel.naam : o.keuken.naam,
-          info: o.mee ? `${ver(afst(pl, o.doel))}, ${o.wat}` : `${ver(afst(pl, o.keuken))}, voor ${o.doel.naam}`,
+          info: o.mee
+            ? `${ver(afst(pl, o.doel))}, ${o.wat}`
+            : tekst('maaltijd.voor', { d: ver(afst(pl, o.keuken)), naam: o.doel.naam }),
           p: o.mee ? o.warm : 1,
         })),
       ],
@@ -265,7 +268,10 @@ export const maaltijd = {
     speel('munt', 0.7);
     sfx.bell();
     if (o.man) o.man.act = 'zwaai';
-    ui.toast(`${zin(o.warm > 0.6 ? 'heet' : o.warm > 0.3 ? 'lauw' : 'koud')} Fooi € ${fooi}`, 'bz-gaf' + R.klaar);
+    ui.toast(
+      `${zin(o.warm > 0.6 ? 'heet' : o.warm > 0.3 ? 'lauw' : 'koud')} ${tekst('maaltijd.fooi', { e: fooi })}`,
+      'bz-gaf' + R.klaar
+    );
     this.wijs();
   },
   klaar(alles) {
@@ -282,16 +288,16 @@ export const maaltijd = {
       sterren: st,
       klaar: alles,
       rijen: [
-        ['Bezorgd', `${R.klaar} van ${R.n}`],
-        ['Gemiddeld warm', `${Math.round(gem * 100)}%`],
-        ['Twee op een rit', `${R.dubbel}`],
-        ['Koud geworden', `${R.koud}`],
+        [tekst('maaltijd.bezorgd'), tekst('krant.van', { k: R.klaar, n: R.n })],
+        [tekst('maaltijd.gemiddeldWarm'), `${Math.round(gem * 100)}%`],
+        [tekst('maaltijd.tweeOpEen'), `${R.dubbel}`],
+        [tekst('maaltijd.koudGeworden'), `${R.koud}`],
       ],
       tekst: !alles
-        ? 'De keuken gaat dicht, morgen weer.'
+        ? tekst('maaltijd.deKeukenGaat')
         : st === 3
-          ? 'Heel de buurt heeft warm gegeten.'
-          : 'Iedereen heeft gegeten, niet iedereen even warm.',
+          ? tekst('maaltijd.heelDeBuurt')
+          : tekst('maaltijd.iedereenHeeftGegeten'),
       tellers: { bez_warm_avond: alles && st === 3 && !R.koud ? 1 : 0 },
       opnieuw: B.opnieuw,
     });
@@ -317,10 +323,10 @@ export const maaltijd = {
     const over = Math.max(0, B.T - B.t);
     return {
       groot: `${R.klaar}/${R.n}`,
-      eenheid: 'bezorgd',
-      t: 'Maaltijden',
-      s: `€ ${Math.round(B.verdiend)}, reeks ${B.reeks}`,
-      balk: { naam: `Nog ${klok(over)}`, p: over / B.T, kl: over < 30 ? '#e0662a' : '#3ddc84' },
+      eenheid: tekst('maaltijd.bezorgd2'),
+      t: tekst('maaltijd.maaltijden'),
+      s: tekst('maaltijd.stand', { e: Math.round(B.verdiend), n: B.reeks }),
+      balk: { naam: tekst('krant.nog', { tijd: klok(over) }), p: over / B.T, kl: over < 30 ? '#e0662a' : '#3ddc84' },
     };
   },
   markers: () =>
@@ -335,10 +341,10 @@ export const maaltijd = {
         ]
       : [],
   hulp: () => [
-    ['Bestelling aannemen', '1 2 3'],
-    ['Harder', 'Shift'],
-    ['Afgeven', 'E'],
-    ['Kaart', 'M'],
+    [tekst('maaltijd.bestellingAannemen'), '1 2 3'],
+    [tekst('maaltijd.harder'), 'Shift'],
+    [tekst('maaltijd.afgeven'), 'E'],
+    [tekst('krant.kaart'), 'M'],
   ],
   eind() {
     if (R) setWay(null);

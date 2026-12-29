@@ -6,6 +6,7 @@ import { G, ground, cls, deck, collide, rayWalls, inGarage, werk, angDiff } from
 import { ZIJ } from '../../engine/kern/stad.js';
 import { nearSegs, CARS } from '../../engine/wereld/net.js';
 import { stroomKlaar } from '../../engine/wereld/world.js';
+import { vakKlaar } from '../../engine/wereld/vakken.js';
 import { cars, carOff } from '../../engine/leven/actors.js';
 import { inside } from '../../engine/wereld/shops.js';
 import { pl, place } from '../../engine/speler/player.js';
@@ -16,19 +17,20 @@ import { activeTaxi } from '../stadextra.js';
 import { activeMissie } from '../missies.js';
 import { zoektNog } from '../actie/politie.js';
 import { wisBestemming } from './route.js';
+import { t as tekst } from '../taal/index.js';
 
 /** waarom verplaatsen nu niet kan; leeg als het mag */
 export function reisReden() {
   const s = G.GAME_MODES?.find(m => m.id === G.gameMode),
     r = typeof s?.reizen === 'function' ? s.reizen() : s?.reizen;
-  if (r) return typeof r === 'string' ? r : 'In dit spel ga je er zelf heen.';
-  if (s?.type || s?.entry) return 'In dit spel ga je er zelf heen.'; // een los spelpakket
-  if (game.job || activeMissie()) return 'Eerst je opdracht afmaken. De route wijst je wel de weg.';
-  if (activeRace()) return 'Tijdens een race ga je er zelf heen.';
-  if (activeTaxi()) return 'Met een klant op de rit rijd je er zelf heen.';
-  if (G.wantedLevel > 0 || zoektNog()) return 'Niet zolang de politie je zoekt.';
-  if (pl.mode === 'boat') return 'Ga eerst van boord.';
-  if (pl.mode === 'plane' || pl.mode === 'drone') return 'Vanuit de lucht vlieg je er zelf heen.';
+  if (r) return typeof r === 'string' ? r : tekst('reis.zelf');
+  if (s?.type || s?.entry) return tekst('reis.zelf'); // een los spelpakket
+  if (game.job || activeMissie()) return tekst('reis.opdracht');
+  if (activeRace()) return tekst('reis.race');
+  if (activeTaxi()) return tekst('reis.klant');
+  if (G.wantedLevel > 0 || zoektNog()) return tekst('reis.politie');
+  if (pl.mode === 'boat') return tekst('reis.boord');
+  if (pl.mode === 'plane' || pl.mode === 'drone') return tekst('reis.lucht');
   return '';
 }
 
@@ -179,6 +181,7 @@ export async function laadPlek(x, z) {
       .then(() => {
         klaar = true;
       });
+  await vakKlaar(x, z); // in een live stad kan dat stuk nog in de maak zijn
   for (const tot = performance.now() + 15000; performance.now() < tot && G.laadPlek === hier;) {
     const rest = werk(14);
     if (klaar && !rest) break;
@@ -210,7 +213,7 @@ export async function reis(x, z, naam) {
       q = rijdt ? opDeWeg(x, z, pl.mode === 'bike', pl.h) : opDeStoep(x, z, pl.h);
     if (!q) {
       G.eye.set(pl.x, pl.y + 2, pl.z);
-      ui.toast('Daar is geen goede plek om neer te komen', 'reis');
+      ui.toast(tekst('reis.geenPlek'), 'reis');
       return false;
     }
     if (rijdt) {
@@ -233,7 +236,7 @@ export async function reis(x, z, naam) {
     }
     G.eye.set(q.x, q.y + 2, q.z);
     wisBestemming();
-    if (naam) ui.toast(`Je bent bij ${naam}`, 'reis');
+    if (naam) ui.toast(tekst('reis.ben', { naam }), 'reis');
     return true;
   } finally {
     G.laadPlek = null;

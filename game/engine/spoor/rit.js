@@ -1,6 +1,7 @@
 // Een treinrit in beeld: jouw trein, de trein die je tegemoet komt, het uitzicht uit het raam of de cabine, het geluid en de schermen.
 // Wat de speler kan kiezen en wat er op het scherm staat regelt het spel dat hem gebruikt.
 import * as T from 'three';
+import { getal } from '../kern/taal/taal.js';
 import { G, clamp } from '../kern/core.js';
 import { GB, propMat } from '../bouw/geo.js';
 import { live } from '../kern/live.js';
@@ -14,10 +15,10 @@ import { Loop } from './loop.js';
 import { SOORT, TYPE, CABINE, COUPE } from './stel.js';
 import { typesVan, lengte, stelnummer } from './soorten.js';
 import { regelVan } from './bak.js';
+import { t as tekst } from '../taal/index.js';
 
 export const ZICHT = ['raam', 'voorin', 'buiten'];
-const SMOEL = { raam: 'Uit het raam', voorin: 'Voorin', buiten: 'Van buiten' };
-export const zichtNaam = z => SMOEL[z];
+export const zichtNaam = z => tekst('rit.zicht.' + z);
 export const klok = min => {
   const m = ((Math.floor(min) % 1440) + 1440) % 1440;
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -278,12 +279,10 @@ export class Rit {
         this.gezegd = { t, tot: G.time + 6 };
       },
       eind = L.volg === L.haltes.length - 1;
-    if (rest < 900 && L.v > 4 && this.o.kaart.keerpunt(h.st))
-      zeg('b' + L.volg, 'Deze trein keert hier om en rijdt daarna verder.');
+    if (rest < 900 && L.v > 4 && this.o.kaart.keerpunt(h.st)) zeg('b' + L.volg, tekst('rit.keert'));
     else if (rest < 900 && L.v > 4)
-      zeg('b' + L.volg, eind ? `We naderen ${h.naam}. Dit is het eindpunt van deze trein.` : `We naderen ${h.naam}.`);
-    else if (rest > 1600 && L.v > 14)
-      zeg('a' + L.volg, `Volgend station: ${h.naam}. Deze trein rijdt naar ${this.o.eind}.`);
+      zeg('b' + L.volg, eind ? tekst('rit.naderEind', { stad: h.naam }) : tekst('rit.nader', { stad: h.naam }));
+    else if (rest > 1600 && L.v > 14) zeg('a' + L.volg, tekst('rit.volgende', { stad: h.naam, eind: this.o.eind }));
   }
   schermen(dt) {
     if (Math.floor(this.nu) % 1440 !== this.wereld.borden.min) this.wereld.borden.klok(Math.floor(this.nu) % 1440);
@@ -294,7 +293,14 @@ export class Rit {
       const v = this.info;
       v.vlak(0, 0, 640, 224, '#0a2a63');
       v.vlak(0, 0, 640, 52, '#f4f6f8');
-      v.tekst(`${this.o.lijn || SOORT[this.o.soort].naam} naar ${this.o.eind}`, 18, 37, 28, '#0a2a63', 480);
+      v.tekst(
+        tekst('rit.naar', { lijn: this.o.lijn || SOORT[this.o.soort].naam, stad: this.o.eind }),
+        18,
+        37,
+        28,
+        '#0a2a63',
+        480
+      );
       v.tekst(klok(this.nu), 622, 37, 30, '#0a2a63', 120, 'right', true);
       const eerst = Math.max(0, L.bij >= 0 ? L.bij : L.volg);
       L.haltes.slice(eerst, eerst + 4).forEach((q, i) => {
@@ -315,14 +321,10 @@ export class Rit {
       rest = Math.max(0, h.kop - L.s),
       eerst = L.haltes.indexOf(h) + 1;
     this.wereld.stellen.bediening.teken({
-      kop: bij ? 'Nu in' : 'Volgend station',
+      kop: bij ? tekst('rit.nuIn') : tekst('rit.station'),
       klok: klok(this.nu),
       naam: (bij || h).naam,
-      afstand: bij
-        ? ''
-        : rest > 950
-          ? `${(rest / 1000).toFixed(1).replace('.', ',')} km`
-          : `${Math.round(rest / 5) * 5} m`,
+      afstand: bij ? '' : rest > 950 ? `${getal(rest / 1000, 1)} km` : `${Math.round(rest / 5) * 5} m`,
       aankomst: bij ? `vertrek ${klok(this.minuut + bij.af / 60)}` : `aankomst ${klok(this.minuut + h.aan / 60)}`,
       haltes: L.haltes
         .slice(bij ? eerst - 1 : eerst, (bij ? eerst - 1 : eerst) + 2)

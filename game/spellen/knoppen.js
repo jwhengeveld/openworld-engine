@@ -10,132 +10,155 @@ import { haak } from '../engine/kern/haken.js';
 import { on } from '../engine/kern/input.js';
 import { keuzes } from '../engine/scherm/hud.js';
 import { SAMEN } from '../engine/kern/invoer/samen.js';
+import { t } from './taal/index.js';
 
 const WEG = null;
-const bus = {
-  id: 'bus',
-  naam: 'Buschauffeur',
-  k: {
-    ja: ['KeyE', 'Deuren'],
-    nee: ['KeyZ', 'Halterem'],
-    L: ['KeyH', 'Claxon'],
-    R: ['KeyR', 'Halte omroepen'],
-    links: ['KeyX', 'Ruitenwisser'],
-    boven: ['KeyV', 'Ander uitzicht'],
-    naarlinks: WEG,
-  },
-};
-const gewapend = {
-  id: 'wapens',
-  naam: 'Te voet, met wapens',
-  k: {
-    ZR: ['vuur', 'Schieten'],
-    ZL: ['richt', 'Richten'],
-    links: ['KeyR', 'Herladen'],
-    L: ['wapen-', 'Vorig wapen'],
-    R: ['wapen+', 'Volgend wapen'],
-    boven: ['Space', 'Springen'],
-  },
-};
-const krant = {
-  id: 'krant',
-  naam: 'Krantenwijk',
-  k: { ja: ['KeyE', 'Krant gooien'], R: ['KeyE', 'Krant gooien'], boven: WEG, L: ['KeyH', 'Bel'] },
-};
-const samen = {
-  id: 'samen',
-  naam: 'Samen op één scherm',
-  k: { ...SAMEN, boven: WEG, L: ['KeyF', 'Turbo'], links: ['KeyF', 'Turbo'], neer: WEG, naarlinks: WEG },
-};
+/** alle eigen knoppen; pas gemaakt als de taal binnen is */
+function maak() {
+  const bus = {
+    id: 'bus',
+    naam: t('knop.bus'),
+    k: {
+      ja: ['KeyE', t('knop.deuren')],
+      nee: ['KeyZ', t('knop.halterem')],
+      L: ['KeyH', t('knop.claxon')],
+      R: ['KeyR', t('knop.omroepen')],
+      links: ['KeyX', t('knop.wisser')],
+      boven: ['KeyV', t('knop.uitzicht')],
+      naarlinks: WEG,
+    },
+  };
+  const gewapend = {
+    id: 'wapens',
+    naam: t('knop.wapens'),
+    k: {
+      ZR: ['vuur', t('knop.schieten')],
+      ZL: ['richt', t('knop.richten')],
+      links: ['KeyR', t('knop.herladen')],
+      L: ['wapen-', t('knop.vorigWapen')],
+      R: ['wapen+', t('knop.volgendWapen')],
+      boven: ['Space', t('knop.springen')],
+    },
+  };
+  const krant = {
+    id: 'krant',
+    naam: t('knop.krant'),
+    k: { ja: ['KeyE', t('knop.gooien')], R: ['KeyE', t('knop.gooien')], boven: WEG, L: ['KeyH', t('knop.bel')] },
+  };
+  const samen = {
+    id: 'samen',
+    naam: t('knop.samen'),
+    k: {
+      ...SAMEN(),
+      boven: WEG,
+      L: ['KeyF', t('knop.turbo')],
+      links: ['KeyF', t('knop.turbo')],
+      neer: WEG,
+      naarlinks: WEG,
+    },
+  };
 
-export const KNOPPEN = {
-  race: {
-    auto: { id: 'race', naam: 'Straatrace', k: { boven: ['KeyK', 'Terug op de baan'], neer: ['KeyE', 'Uitstappen'] } },
-  },
-  kart: {
-    alles: {
-      id: 'kart',
-      naam: 'Karten',
-      stick: 'stuur',
-      alleen: true,
-      k: {
-        plus: ['Escape', 'Menu'],
-        min: ['KeyM', 'Kaart'],
-        ...SAMEN,
-        L: ['KeyF', 'Voorwerp gebruiken'],
-        links: ['KeyF', 'Voorwerp gebruiken'],
-        naarrechts: ['keuzes', 'Keuzes bij het spel'],
+  const KNOPPEN = {
+    race: {
+      auto: {
+        id: 'race',
+        naam: t('knop.race'),
+        k: { boven: ['KeyK', t('knop.naarBaan')], neer: ['KeyE', t('knop.uitstappen')] },
       },
     },
-  },
-  split: { auto: samen },
-  ov: { auto: bus },
-  trein: {
-    alles: {
-      id: 'trein',
-      naam: 'Trein',
-      stick: 'loop',
-      alleen: true,
-      k: {
-        plus: ['Escape', 'Menu'],
-        naarrechts: ['KeyI', 'Keuzes bij de rit'],
-        ZR: ['gas', 'Hendel naar rijden'],
-        ZL: ['rem', 'Hendel naar remmen'],
-        ja: ['KeyE', 'Deuren, uitstappen'],
-        nee: ['Space', 'Noodrem'],
-        boven: ['KeyV', 'Ander uitzicht'],
-        links: ['KeyN', 'Door naar het volgende station'],
-        L: ['KeyH', 'Hoorn'],
-        R: ['KeyR', 'Hendel in de vrije stand'],
+    kart: {
+      alles: {
+        id: 'kart',
+        naam: t('knop.kart'),
+        stick: 'stuur',
+        alleen: true,
+        k: {
+          plus: ['Escape', t('knop.menu')],
+          min: ['KeyM', t('knop.kaart')],
+          ...SAMEN(),
+          L: ['KeyF', t('knop.voorwerp')],
+          links: ['KeyF', t('knop.voorwerp')],
+          naarrechts: ['keuzes', t('knop.keuzes')],
+        },
       },
     },
-  },
-  rijles: {
-    auto: {
-      id: 'rijles',
-      naam: 'Rijles',
-      k: {
-        L: ['KeyQ', 'Richting links'],
-        R: ['KeyE', 'Richting rechts'],
-        ja: ['Space', 'Handrem'],
-        nee: WEG,
-        boven: WEG,
-        naarlinks: WEG,
-        neer: ['KeyK', 'Terug op de route'],
+    split: { auto: samen },
+    ov: { auto: bus },
+    trein: {
+      alles: {
+        id: 'trein',
+        naam: t('knop.trein'),
+        stick: 'loop',
+        alleen: true,
+        k: {
+          plus: ['Escape', t('knop.menu')],
+          naarrechts: ['KeyI', t('knop.keuzesRit')],
+          ZR: ['gas', t('knop.hendelRijden')],
+          ZL: ['rem', t('knop.hendelRemmen')],
+          ja: ['KeyE', t('knop.deurenUit')],
+          nee: ['Space', t('knop.noodremPad')],
+          boven: ['KeyV', t('knop.uitzicht')],
+          links: ['KeyN', t('knop.station')],
+          L: ['KeyH', t('knop.hoorn')],
+          R: ['KeyR', t('knop.hendelVrij')],
+        },
       },
     },
-  },
-  politie: {
-    auto: { id: 'politie', naam: 'Politieauto', k: { L: ['KeyH', 'Sirene'], links: ['KeyX', 'Spijkermat'] } },
-    lopen: { id: 'agent', naam: 'Agent te voet', k: { boven: ['KeyF', 'Halt roepen'] } },
-  },
-  brandweer: {
-    auto: {
-      id: 'brandweer',
-      naam: 'Brandweerwagen',
-      k: { L: ['KeyH', 'Sirene'], R: ['KeyF', 'Blussen en werken, vasthouden'] },
-    },
-  },
-  ambulance: { auto: { id: 'ambulance', naam: 'Ambulance', k: { L: ['KeyH', 'Sirene'] } } },
-  vleugelpak: {
-    vliegen: {
-      id: 'vleugelpak',
-      naam: 'Vleugelpak',
-      k: {
-        ja: ['KeyE', 'Springen, parachute'],
-        nee: ['ShiftLeft', 'Stuw'],
-        ZR: ['ShiftLeft', 'Stuw'],
-        ZL: WEG,
-        links: ['KeyV', 'Beeld'],
+    rijles: {
+      auto: {
+        id: 'rijles',
+        naam: t('knop.rijles'),
+        k: {
+          L: ['KeyQ', t('knop.links')],
+          R: ['KeyE', t('knop.rechts')],
+          ja: ['Space', t('knop.handrem')],
+          nee: WEG,
+          boven: WEG,
+          naarlinks: WEG,
+          neer: ['KeyK', t('knop.naarRoute')],
+        },
       },
     },
-  },
-  sloop: { auto: { id: 'sloop', naam: 'Sloopderby', k: { neer: ['KeyK', 'Auto rechtzetten'] } } },
-  buiten: { lopen: { id: 'buiten', naam: 'Buitenspelen', k: { ja: ['KeyE', 'Tikken, doen'] } } },
-};
+    politie: {
+      auto: {
+        id: 'politie',
+        naam: t('knop.politieauto'),
+        k: { L: ['KeyH', t('knop.sirene')], links: ['KeyX', t('knop.spijkermat')] },
+      },
+      lopen: { id: 'agent', naam: t('knop.agent'), k: { boven: ['KeyF', t('knop.haltRoepen')] } },
+    },
+    brandweer: {
+      auto: {
+        id: 'brandweer',
+        naam: t('knop.brandweer'),
+        k: { L: ['KeyH', t('knop.sirene')], R: ['KeyF', t('knop.blussen')] },
+      },
+    },
+    ambulance: { auto: { id: 'ambulance', naam: t('knop.ambulance'), k: { L: ['KeyH', t('knop.sirene')] } } },
+    vleugelpak: {
+      vliegen: {
+        id: 'vleugelpak',
+        naam: t('knop.vleugelpak'),
+        k: {
+          ja: ['KeyE', t('knop.parachute')],
+          nee: ['ShiftLeft', t('knop.stuw')],
+          ZR: ['ShiftLeft', t('knop.stuw')],
+          ZL: WEG,
+          links: ['KeyV', t('knop.beeld')],
+        },
+      },
+    },
+    sloop: { auto: { id: 'sloop', naam: t('knop.sloop'), k: { neer: ['KeyK', t('knop.recht')] } } },
+    buiten: { lopen: { id: 'buiten', naam: t('knop.buiten'), k: { ja: ['KeyE', t('knop.tikken')] } } },
+  };
+  return { KNOPPEN, bus, gewapend, krant };
+}
+let gemaakt = null;
+export const knoppen = () => (gemaakt ||= maak());
 
 /** de knoppen van het spel dat loopt; steeds hetzelfde object, zodat de indeling maar één keer wordt uitgerekend */
 export function voorSpel(vak) {
+  const { KNOPPEN, bus, gewapend, krant } = knoppen();
   if (vak === 'lopen' && G.combatAan?.()) return gewapend;
   const id = G.gameMode;
   if (id === 'bezorgen') return bezorg?.() === 'krant' && vak === 'fiets' ? krant : null;

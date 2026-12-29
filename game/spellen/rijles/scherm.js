@@ -1,5 +1,6 @@
 // De rijles op het scherm: onderin het bord, de instructeur en de twee richtingaanwijzers, en het rijbewijs. De lessen kies je op het startscherm.
 import { NAAM } from './teksten.js';
+import { t as taalT } from './taal/index.js';
 const el = (t, x, c) => {
   const e = document.createElement(t);
   if (x !== undefined) e.textContent = x;
@@ -33,13 +34,13 @@ export function maakBalk(knipper) {
       });
       return b;
     };
-  links = pijl('\u25C0', 'Richting aangeven naar links', 1);
-  rechts = pijl('\u25B6', 'Richting aangeven naar rechts', 2);
+  links = pijl('\u25C0', taalT('scherm.richtingAangevenNaar'), 1);
+  rechts = pijl('\u25B6', taalT('scherm.richtingAangevenNaarRechts'), 2);
   bord = el('b', '50', 'rl-bord');
   tekst = el('p', '', 'rl-zegt');
   weg = el('span', '', 'rl-weg');
   const praat = el('div', undefined, 'rl-praat');
-  praat.append(el('small', NAAM), tekst, weg);
+  praat.append(el('small', NAAM()), tekst, weg);
   midden.append(bord, praat);
   balk.append(links, midden, rechts);
   document.getElementById('hud').append(balk);
@@ -82,23 +83,19 @@ function venster(klas, label) {
   return menu;
 }
 export function toonRijbewijs({ stad, datum, punten }, terug) {
-  const m = venster('rl-pasvenster', 'Rijbewijs'),
+  const m = venster('rl-pasvenster', taalT('rit.rijbewijs')),
     k = el('div', undefined, 'rl-pas'),
     R = el('dl');
   for (const [a, b] of [
-    ['Houder', 'Uzelf'],
-    ['Behaald in', stad],
-    ['Op', datum],
-    ['Categorie', 'B, personenauto'],
-    ['Examen', `${punten} van 100 punten`],
+    [taalT('scherm.houder'), taalT('scherm.uzelf')],
+    [taalT('scherm.behaaldIn'), stad],
+    [taalT('scherm.op'), datum],
+    [taalT('scherm.categorie'), taalT('scherm.bPersonenauto')],
+    [taalT('scherm.examen'), taalT('rit.van100', { punten })],
   ])
     R.append(el('dt', a), el('dd', b));
-  k.append(
-    el('header', 'Rijbewijs'),
-    R,
-    el('p', 'Alleen geldig in dit spel. De politie elders is niet onder de indruk.')
-  );
-  const b = el('button', 'Sluiten');
+  k.append(el('header', taalT('rit.rijbewijs')), R, el('p', taalT('scherm.alleenGeldigIn')));
+  const b = el('button', taalT('scherm.sluiten'));
   b.type = 'button';
   b.onclick = terug;
   m.addEventListener('keydown', e => {

@@ -2,6 +2,7 @@
 // Een knop heet naar zijn PLEK (onder, rechts, links, boven, L, R, ZL …). De letter die erop staat verschilt per merk en staat in OPSCHRIFT.
 // De nummers van controllers zonder standaardindeling zijn nagekeken in SDL_GameControllerDB (zlib) en Chromium (BSD); zie licenties.txt.
 
+import { t as tekst } from '../../taal/index.js';
 /** de knoppen in de volgorde van de 'standard mapping' van de Gamepad API */
 export const PLEKKEN = [
   'onder',
@@ -146,6 +147,13 @@ export const OPSCHRIFT = {
   conL: { ...RICHTING, onder: '◀', rechts: '▼', links: '▲', boven: '▶', L: 'SL', R: 'SR', ZL: 'ZL', ZR: 'ZR', min: 'L', plus: '−', stickL: 'stick', LS: 'stick indrukken' }, // prettier-ignore
   conR: { ...RICHTING, onder: 'A', rechts: 'X', links: 'B', boven: 'Y', L: 'SL', R: 'SR', ZL: 'ZL', ZR: 'ZR', min: 'R', plus: '+', stickL: 'stick', LS: 'stick indrukken' }, // prettier-ignore
 };
+/** wat er in een zin of voor een schermlezer staat: "A", "driehoek", "kruisje omhoog" */
+export const opschrift = (op, plek) => {
+  const s = OPSCHRIFT[op][plek] || '';
+  return /^[a-z]{4}|^Weergave$/.test(s)
+    ? tekst('knopnaam.' + s.toLowerCase().replace(/ (.)/g, (_, c) => c.toUpperCase()))
+    : s;
+};
 /** de sleutel in OPSCHRIFT; `los` is '' of 'L' of 'R' */
 export const opschriftSoort = (soort, los = '') => (los && soort === 'switch' ? 'con' + los : soort);
 /** bevestigen (ja) en terug (nee) zitten op een Nintendo-controller andersom */
@@ -155,6 +163,10 @@ export const SOORTNAAM = {
   switch: 'Switch',
   xbox: 'Xbox',
   ps: 'PlayStation',
-  conL: 'Losse Joy-Con (links)',
-  conR: 'Losse Joy-Con (rechts)',
+  get conL() {
+    return tekst('knopnaam.conL');
+  },
+  get conR() {
+    return tekst('knopnaam.conR');
+  },
 };

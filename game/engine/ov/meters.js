@@ -1,5 +1,6 @@
 // Een scherm of ronde meter tekenen.
 // Tafel, hendel en schermen zijn overgenomen en aangepast uit Ratikka van Emilia (github.com/emiliarepo/ratikka: vehicles/artic/cab.ts, dashboard.ts en vehicles/desk).
+import { KMU } from '../kern/taal/taal.js';
 import * as T from 'three';
 
 export const WIT = '#f3f8fa',
@@ -54,7 +55,7 @@ export function meter(v, x, y, kmu, lim, max = 80, r = 126) {
   for (let n = 0; n <= max; n += 20)
     tekst(n, x + (r - 30) * Math.cos(h(n)), y + 7 + (r - 30) * Math.sin(h(n)), 20, GRIJS, 32, 'center');
   tekst(kmu, x, y + 8, (101 * r) / 126, te ? AMBER : WIT, 172, 'center', true);
-  tekst('km/u', x, y + 50, (32 * r) / 126, GRIJS, 110, 'center');
+  tekst(KMU(), x, y + 50, (32 * r) / 126, GRIJS, 110, 'center');
   if (lim > 0) {
     const X = x + r + 66,
       Y_ = y - r + 30;

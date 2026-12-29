@@ -1,6 +1,7 @@
 // Een toegevoegd pakket, een stad of een spel: zijn beschrijving, zijn bestanden en zijn eigen code. Code draait alleen uit wat hier bewaard en opnieuw nagekeken is,
 // nooit rechtstreeks van het net. Een starter kan strenger zijn (codeBeleid). Een afscherming is dit niet: zie docs/STADSPAKKET.md.
 import { cityPackGet, cityPackPut, cityPackList, cityPackMetaPut } from '../cache.js';
+import { t as tekst } from '../../taal/index.js';
 import { codeFout, codeAan, BELEID } from './nakijken.js';
 import { maakModules, stijlInvoer, stijlMet } from './code.js';
 import { haalBestand } from './ophalen.js';
@@ -83,8 +84,7 @@ export async function zetCode(id, aan, voortgang) {
   }
   const erbij = { codeUit: !aan, vertrouwd: aan ? { stempel: meta.stempel } : null };
   if (APP()) return APP().cityCode(id, { ...erbij, bestanden: uit });
-  for (const [pad, d] of uit)
-    if (!(await cityPackPut(id, pad, d))) throw new Error('er is te weinig opslagruimte in de browser');
+  for (const [pad, d] of uit) if (!(await cityPackPut(id, pad, d))) throw new Error(tekst('bij.vol'));
   return cityPackMetaPut(id, { ...meta, ...erbij, codeBinnen: meta.codeBinnen || !!uit.length });
 }
 

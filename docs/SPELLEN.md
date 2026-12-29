@@ -94,6 +94,7 @@ export default {
   keuzes() {},           // de la (toets I): [{ kop, opties: [{ t, aan, blijf, f }] }]
   markers() {},          // punten op de kaart
   muziek(ster) {},       // { naam, lagen: [basis, spanning, climax], tempo }
+  knoppen: {},           // eigen knoppen voor een controller, zie BESTURING.md
   hulp(m) {},            // toetsenhulp rechts: [['Nitro', 'Shift'], ...] of null voor de gewone
   actieE() {}, actieF() {}, toetsX() {}, // true als het spel de toets gebruikt
   toetsH() {},           // de claxontoets (ook de aanraakknop); true als het spel hem zelf afhandelt, zoals de sirene van de brandweer
@@ -162,6 +163,10 @@ reizen: () => bezig ? 'Eerst je rit afmaken.' : '', // of alleen soms niet
 ```
 
 Zonder `reizen` kan de speler vanaf de grote kaart meteen naar een plek.
+
+## Controller
+
+Een spel werkt vanzelf met een controller: die geeft dezelfde toetsen door. Wil je andere knoppen of een eigen uitleg, geef dan `knoppen` op; het voorbeeld en de namen van de knoppen staan in [BESTURING.md](BESTURING.md#eigen-knoppen-voor-een-spel). Noem een toets in een tekst met `knopOf('E')`, dan staat er de goede knop bij.
 
 ## Verdergaan waar je was: `bewaar` en `hervat`
 
@@ -272,11 +277,11 @@ Voor een bijrijder of ander gepraat in een spel gebruik je dezelfde wachtrij: `e
 
 `game/spellen/grap/` werkt in elke stad: briefjes op lantaarnpalen, bordjes bij voordeuren, krijtborden, plaatjes op bankjes, verbodsborden, mededelingen bij haltes en kleine plaquettes. De plek volgt uit de kaart en blijft altijd hetzelfde. Alleen in vrij rondlopen.
 
-- **Tekst erbij**: zet een regel in het goede bestand in `grap/teksten/` (een bestand per soort). `{stad}` en `{straat}` worden ingevuld. Houd het onder de 115 tekens; de toets `tools/test/los/grap.test.mjs` let op lengte, dubbele en lege regels.
-- **Voorbijgangers**: `teksten/straat.js`. `GEDAAN` is wat jij net deed (`kliko`, `stoeprijden`, `uitwater`), `ERBIJ` vult de lijsten van `praat/teksten.js` aan. Een nieuwe reden: een lijst in `GEDAAN` en `reageer('naam')` op de plek waar het gebeurt.
-- **Geheim erbij**: een regel in `teksten/geheimen.js` (`id`, `naam`, `tip`, `zin`, `euro`) en een functie met dezelfde id in `toetsen.js`, of `teken['id'] = true` bij een gebeurtenis. Het staat dan vanzelf in het logboek, met de tip erbij.
-- **Alleen voor één stad**: vul in `steden/<stad>/fun.js` de lijsten `EIGEN_GEHEIM` en `EIGEN_TEKST` uit `grap/eigen.js`.
-- **Nieuws**: `teksten/nieuws.js`. `NIEUWS` komt af en toe langs, `ANDERS` geeft vaste berichten andere woorden.
+- **Tekst erbij**: zet een regel onder `hangt` in elke taal in `grap/taal/`, op dezelfde plek in de lijst: alle talen hebben daar evenveel regels, want de plek in de stad kiest het nummer. Bij een verbod staat de kop voor de `|`. `{stad}` en `{straat}` worden ingevuld. Houd het onder de 115 tekens; de toets `tools/test/los/grap.test.mjs` let op lengte, dubbele en lege regels.
+- **Voorbijgangers**: in `grap/taal/`. `gedaan` is wat jij net deed (`kliko`, `stoeprijden`, `uitwater`), `erbij` vult de lijsten van `praat/` aan. Een nieuwe reden: een lijst in `gedaan` en `reageer('naam')` op de plek waar het gebeurt.
+- **Geheim erbij**: een regel in `teksten/geheimen.js` (`id`, `euro`), `naam`, `tip` en `zin` onder `geheim.<id>` in `grap/taal/`, en een functie met dezelfde id in `toetsen.js`, of `teken['id'] = true` bij een gebeurtenis. Het staat dan vanzelf in het logboek, met de tip erbij.
+- **Alleen voor één stad**: vul in `steden/<stad>/fun.js` de lijsten `EIGEN_GEHEIM` en `EIGEN_TEKST` uit `grap/eigen.js`. Een tekst mag een functie zijn (`() => t('…')`) en een geheim mag getters hebben: dan volgt hij de taal van de speler.
+- **Nieuws**: `nieuws` in `grap/taal/` komt af en toe langs; `nieuws.<naam>` in `extra/taal/` geeft een vast bericht steeds andere woorden (`postNieuws('brandkraan')`).
 
 Er wordt geluisterd naar `roep('spul', soort, wat, voorwerp)`, `roep('daad', wat, ding)`, `gesloopt` en `botsing`. Ontbreken die, dan blijven alleen de reacties daarop uit.
 

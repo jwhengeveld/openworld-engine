@@ -5,6 +5,7 @@ import { bewaak, bewaakt } from '../engine/kern/haken.js';
 import { laadCode, codeGoed, pakketAdres, pakketLijst } from '../engine/kern/bron/pakket.js';
 import { ui } from '../engine/kern/melding.js';
 import { nietHier } from './nodig.js';
+import { t } from './taal/index.js';
 
 /** hoe het met de code van de pakketten ging, per pakket: { aan, fout, uitgezet, nietHier: { spel: reden } }; Instellingen laat het zien */
 export const codeStand = new Map();
@@ -19,10 +20,7 @@ const melder = meta => {
   return e => {
     if (n++ < 20) console.error(`code van ${meta.naam}:`, e);
     standVan(meta.id).fout ||= String(e?.message || e);
-    ui.toast(
-      `Er ging iets mis in de eigen code van ${meta.naam}. Het spel gaat verder zonder dat stuk.`,
-      'pak-' + meta.id
-    );
+    ui.toast(t('pakket.codeFout', { naam: meta.naam }), 'pak-' + meta.id);
   };
 };
 async function probeer(meld, f) {
@@ -48,10 +46,7 @@ async function open(meta) {
     const K = await laadCode(meta.id, ingangVan(meta.id));
     if (K?.uitgezet) {
       standVan(meta.id).uitgezet = true;
-      ui.toast(
-        `Het laden met de code van ${meta.naam} lukte drie keer niet. Daarom start het spel nu zonder.`,
-        'pak-' + meta.id
-      );
+      ui.toast(t('pakket.codeUit', { naam: meta.naam }), 'pak-' + meta.id);
     } else if (K) PAK.set(meta.id, { ...K, meld, mijn: null });
   } catch (e) {
     meld(e);
@@ -94,8 +89,8 @@ export async function code() {
   const wereld = () => (W ||= import('../engine/kern/laden.js').then(m => m.json('world'))),
     /** één spel uit een pakket of uit stad.json aanmelden, als het hier kan */
     zetSpel = async (pakket, naam, q, s, naar, stijl) => {
-      if (typeof s?.start !== 'function') throw new Error(`${q.ingang} geeft geen spel (export default { … })`);
-      if (s.id !== q.id) throw new Error(`${q.ingang} geeft een spel met id "${s.id}", in de lijst staat "${q.id}"`);
+      if (typeof s?.start !== 'function') throw new Error(t('pakket.geenSpel', { bestand: q.ingang }));
+      if (s.id !== q.id) throw new Error(t('pakket.andereId', { bestand: q.ingang, id: s.id, lijst: q.id }));
       const reden = await nietHier(q.nodig, STAD, wereld);
       if (reden) return void (standVan(pakket).nietHier[q.id] = reden);
       const { geheim, ...los } = s,

@@ -2,11 +2,14 @@
 import { ground, cls, rand, rayWalls, collide } from '../../engine/kern/core.js';
 import { net, beginPlek } from '../../engine/wereld/net.js';
 import { stroomKlaar } from '../../engine/wereld/world.js';
+import { vakKlaar } from '../../engine/wereld/vakken.js';
 import { game } from '../game.js';
 import { stoep, openLucht, winkels, hussel, kies } from '../opdrachten/plaatsen.js';
+import { t } from './taal/index.js';
 
 export const afst = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-export const laad = (x, z) => Promise.race([stroomKlaar(x, z), new Promise(r => setTimeout(r, 12000))]);
+export const laad = (x, z) =>
+  vakKlaar(x, z).then(() => Promise.race([stroomKlaar(x, z), new Promise(r => setTimeout(r, 12000))]));
 const naamBij = e => net.names[e.n] || '';
 
 /** plekken in de stad waar genoeg adressen om heen liggen, in willekeurige volgorde; zonder adressen: punten op woonstraten.
@@ -150,8 +153,8 @@ export function zaken(x, z, straal, soorten, n) {
     .filter(
       q => Math.hypot(q.m[0] - x, q.m[2] - z) < straal + 200 && rand(q.m[0], q.m[2]) > 40 && openLucht(q.m[0], q.m[2])
     );
-  if (!W.length) return [{ x, z, naam: 'de keuken' }];
+  if (!W.length) return [{ x, z, naam: t('adres.deKeuken') }];
   const q = kies(W),
     p = stoep(q.m[0] + 4, q.m[2] + 4);
-  return [{ x: p.x, z: p.z, naam: `de keuken aan de ${naamBij(q.e)}` }];
+  return [{ x: p.x, z: p.z, naam: t('adres.deKeukenAan', { straat: naamBij(q.e) }) }];
 }

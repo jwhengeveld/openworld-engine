@@ -5,6 +5,7 @@ import { STAD } from '../kern/stad.js';
 import { CODE_MODES, MAX_PLAYERS_PER_ROOM, schoonNaam } from './network.js';
 import { WAGENS } from '../leven/wagens.js';
 import { figuren } from '../leven/mensen.js';
+import { t as tekst2 } from '../taal/index.js';
 
 const M = new T.Matrix4(),
   Q = new T.Quaternion(),
@@ -100,7 +101,7 @@ function createNameLabel(name, color = '#38bdf8') {
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(String(name || 'Speler').slice(0, 16), 108, 66);
+  ctx.fillText(String(name || tekst2('samen.speler')).slice(0, 16), 108, 66);
 
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace;
@@ -192,7 +193,7 @@ export class RemotePlayersManager {
   updateTargetPose(peerId, pose) {
     const goed = schoonPose(pose);
     if (!goed) return;
-    const p = this.players.get(peerId) || this.addOrUpdatePlayer(peerId, { name: 'Speler' });
+    const p = this.players.get(peerId) || this.addOrUpdatePlayer(peerId, { name: tekst2('samen.speler') });
     if (!p) return;
     const [x, y, z, h, speed, steer, mode] = goed;
 

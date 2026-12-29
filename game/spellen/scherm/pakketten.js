@@ -21,6 +21,7 @@ import { installeerModusPakket, alleExtraModi, verwijderModus, zetModiVervers } 
 import { ui } from '../../engine/kern/melding.js';
 import { G } from '../../engine/kern/core.js';
 import { $, el } from './basis.js';
+import { t as tekst2 } from '../taal/index.js';
 
 /** steden en losse spellen kiezen, erbij zetten, bijwerken en weer weghalen */
 export function initPakketten() {
@@ -33,8 +34,8 @@ export function initPakketten() {
       if (!sel) return;
       sel.replaceChildren(
         ...cities.map(c => el('option', { value: c.id, textContent: c.naam || c.id })),
-        el('option', { value: '+', textContent: 'Een andere plek…' }),
-        el('option', { value: '++', textContent: 'Stad van iemand anders…' })
+        el('option', { value: '+', textContent: tekst2('pak.anderePlek') }),
+        el('option', { value: '++', textContent: tekst2('pak.andereStad') })
       );
       if (cities.some(c => c.id === STAD_ID)) sel.value = STAD_ID;
       sel.onchange = () => {
@@ -70,7 +71,7 @@ export function initPakketten() {
   /** opnieuw laden is nodig: spellen en code komen erbij voordat de stad gebouwd wordt */
   const naHerladen = t => {
     if (uMsg) uMsg.textContent = t;
-    toonApply('Opnieuw laden', () => location.reload());
+    toonApply(tekst2('pak.herladen'), () => location.reload());
   };
   /** één toegevoegd pakket: wat het is, van wie, en wat je ermee kunt */
   const pakketRij = m => {
@@ -78,16 +79,16 @@ export function initPakketten() {
       beleid = codeBeleid(),
       klein = [
         SOORT[m.soort || 'stad'],
-        m.maker && `van ${m.maker}`,
+        m.maker && tekst2('pak.van', { wie: m.maker }),
         bronNaam(m.updateUrl),
-        `versie ${m.versie}`,
+        tekst2('pak.versie', { v: m.versie }),
         m.bytes && mb(m.bytes + (m.codeBinnen ? m.codeBytes || 0 : 0)),
       ].filter(Boolean),
       regels = [
-        m.spellen?.length && `Spellen: ${m.spellen.map(s => s.naam).join(', ')}`,
+        m.spellen?.length && tekst2('pak.spellen', { lijst: m.spellen.map(s => s.naam).join(', ') }),
         ...Object.entries(st?.nietHier || {}).map(([id, t]) => `${m.spellen.find(s => s.id === id)?.naam || id}: ${t}`),
-        st?.uitgezet && 'De code is deze keer overgeslagen, omdat het laden drie keer niet lukte.',
-        st?.fout && `Fout in de code: ${st.fout}`,
+        st?.uitgezet && tekst2('pak.overgeslagen'),
+        st?.fout && tekst2('pak.codeFout', { fout: st.fout }),
       ].filter(Boolean),
       tekst = el('div', {}, el('b', { textContent: m.naam }), el('small', { textContent: klein.join(' · ') })),
       rij = el('div', { className: 'pak' }, tekst),
@@ -105,9 +106,9 @@ export function initPakketten() {
       const zet = async aan => {
         try {
           await zetCode(m.id, aan);
-          naHerladen(`Eigen code van ${m.naam} staat ${aan ? 'aan' : 'uit'} na opnieuw laden.`);
+          naHerladen(tekst2(aan ? 'pak.codeAan' : 'pak.codeUit', { naam: m.naam }));
         } catch (e) {
-          if (uMsg) uMsg.textContent = `Dat lukt niet: ${e?.message || e}`;
+          if (uMsg) uMsg.textContent = tekst2('pak.gaatNiet', { fout: e?.message || e });
         }
         await renderInstalledLists();
       };
@@ -115,33 +116,39 @@ export function initPakketten() {
         if (!v.checked || beleid === 'vrij') return void zet(v.checked);
         v.checked = false;
         vraagPoort(() => zet(true), {
-          kop: 'Eigen code aanzetten',
-          tekst: `${m.naam} bevat eigen code van ${m.maker || 'de maker'} (${bronNaam(m.updateUrl)}). Code van anderen kan alles wat het spel kan. Zet haar alleen aan als je de maker vertrouwt. Dit is een vraag voor een volwassene.`,
+          kop: tekst2('pak.codeKop'),
+          tekst: tekst2('pak.codeVraag', {
+            naam: m.naam,
+            wie: m.maker || tekst2('pak.maker'),
+            waar: bronNaam(m.updateUrl),
+          }),
         });
       };
-      rij.append(el('label', {}, v, 'Eigen code'));
+      rij.append(el('label', {}, v, tekst2('pak.eigenCode')));
     }
-    if ((m.soort || 'stad') === 'stad' && m.id !== STAD_ID) knop('Spelen', () => naarStad(m.id));
-    knop('Bijwerken', async b => {
+    if ((m.soort || 'stad') === 'stad' && m.id !== STAD_ID) knop(tekst2('pak.spelen'), () => naarStad(m.id));
+    knop(tekst2('pak.bijwerken'), async b => {
       b.disabled = true;
       const r = await checkPakket(m);
       if (!r.nieuw) {
         if (uMsg)
-          uMsg.textContent = r.fout ? `Dat lukt niet: ${r.fout}` : `${m.naam} is de nieuwste versie (${m.versie}).`;
+          uMsg.textContent = r.fout
+            ? tekst2('pak.gaatNiet', { fout: r.fout })
+            : tekst2('pak.nieuwste', { naam: m.naam, v: m.versie });
         b.disabled = false;
         return;
       }
       try {
         await installCityPack(m.updateUrl, (a, n) => {
-          if (uMsg) uMsg.textContent = `${m.naam} bijwerken: ${a} van ${n} bestanden`;
+          if (uMsg) uMsg.textContent = tekst2('pak.bezig', { naam: m.naam, a, n });
         });
-        naHerladen(`${m.naam} is bijgewerkt naar versie ${r.versie}.`);
+        naHerladen(tekst2('pak.klaar', { naam: m.naam, v: r.versie }));
       } catch (e) {
-        if (uMsg) uMsg.textContent = `Bijwerken is niet gelukt: ${e?.message || e}. De vorige versie blijft staan.`;
+        if (uMsg) uMsg.textContent = tekst2('pak.bijFout', { fout: e?.message || e });
       }
       await renderInstalledLists();
     });
-    knop('Verwijderen', async b => {
+    knop(tekst2('pak.verwijderen'), async b => {
       b.disabled = true;
       await removeCityPack(m.id);
       await renderInstalledLists();
@@ -150,8 +157,8 @@ export function initPakketten() {
         const u = new URL(location.href);
         u.searchParams.delete('stad');
         location.href = u; // deze stad is weg: terug naar de gewone
-      } else if (m.soort === 'spel') naHerladen(`${m.naam} is verwijderd.`);
-      else if (uMsg) uMsg.textContent = `${m.naam} is verwijderd.`;
+      } else if (m.soort === 'spel') naHerladen(tekst2('pak.weg', { naam: m.naam }));
+      else if (uMsg) uMsg.textContent = tekst2('pak.weg', { naam: m.naam });
     });
     return rij;
   };
@@ -160,24 +167,24 @@ export function initPakketten() {
     const rows = [];
     for (const m of await pakketLijst().catch(() => [])) rows.push(pakketRij(m));
     for (const m of alleExtraModi()) {
-      const play = el('button', { type: 'button', textContent: 'Spelen' });
+      const play = el('button', { type: 'button', textContent: tekst2('pak.spelen') });
       play.onclick = () => {
         G.switchMode?.(m.id);
         ui.menu?.(false);
       };
-      const del = el('button', { type: 'button', textContent: 'Verwijder' });
+      const del = el('button', { type: 'button', textContent: tekst2('pak.verwijder') });
       del.onclick = async () => {
         del.disabled = true;
         await verwijderModus(m.id);
         G.verversModi?.();
         await renderInstalledLists();
-        ui.toast(`Spelmodus ${m.naam} verwijderd`);
+        ui.toast(tekst2('pak.modusWeg', { naam: m.naam }));
       };
       rows.push(
         el(
           'div',
           { className: 'upd-item' },
-          el('span', { textContent: `Modus: ${m.naam} (v${m.versie || '1.0.0'})` }),
+          el('span', { textContent: tekst2('pak.modus', { naam: m.naam, v: m.versie || '1.0.0' }) }),
           play,
           del
         )
@@ -185,19 +192,19 @@ export function initPakketten() {
     }
     const o = await opslagStand().catch(() => null);
     if (o?.aantal) {
-      const wis = el('button', { type: 'button', textContent: 'Wissen' });
+      const wis = el('button', { type: 'button', textContent: tekst2('pak.wissen') });
       wis.onclick = async () => {
         wis.disabled = true;
         await wisOpgehaald();
         await renderInstalledLists();
-        ui.toast('Gewist. Je voortgang en toegevoegde steden blijven staan');
+        ui.toast(tekst2('pak.gewist'));
       };
       rows.push(
         el(
           'div',
           { className: 'upd-item' },
           el('span', {
-            textContent: `Op dit apparaat bewaard: ${o.aantal} bestanden${o.bytes ? `, ongeveer ${mb(o.bytes)}` : ''}`,
+            textContent: tekst2(o.bytes ? 'pak.bewaardMb' : 'pak.bewaard', { n: o.aantal, mb: mb(o.bytes || 0) }),
           }),
           wis
         )
@@ -222,7 +229,12 @@ export function initPakketten() {
     import('./bijwerken/scherm.js').then(m => m.initBijwerken({ vernieuw: renderInstalledLists })).catch(console.error);
   laadEngineInfo().then(info => {
     if (uVer)
-      uVer.textContent = `${info.naam || 'Openworld Engine'} v${info.versie} · Stad: ${STAD.naam} v${STAD.versie || '1.0.0'}`;
+      uVer.textContent = tekst2('pak.versies', {
+        naam: info.naam || 'Openworld Engine',
+        v: info.versie,
+        stad: STAD.naam,
+        sv: STAD.versie || '1.0.0',
+      });
   });
   const toonApply = (label, fn) => {
     if (!uApply) return;
@@ -237,9 +249,9 @@ export function initPakketten() {
       if (uMsg) uMsg.textContent = r.bericht;
       ui.toast(r.bericht);
       if (r.updateBeschikbaar) {
-        toonApply(`Engine bijwerken (v${r.nieuw})`, async () => {
+        toonApply(tekst2('pak.engineBij', { v: r.nieuw }), async () => {
           uApply.disabled = true;
-          if (uMsg) uMsg.textContent = 'Engine bijwerken…';
+          if (uMsg) uMsg.textContent = tekst2('pak.engineBezig');
           await applyEngineUpdate();
         });
       } else if (uApply) uApply.hidden = true;
@@ -252,14 +264,14 @@ export function initPakketten() {
       if (uMsg) uMsg.textContent = r.bericht;
       ui.toast(r.bericht);
       if (r.updateBeschikbaar && r.url) {
-        toonApply(`Stad bijwerken (v${r.nieuw})`, async () => {
+        toonApply(tekst2('pak.stadBij', { v: r.nieuw }), async () => {
           uApply.disabled = true;
           try {
             await applyCityUpdate(STAD, r.url, (a, b) => {
-              if (uMsg) uMsg.textContent = `Bijwerken: ${a} van ${b} bestanden`;
+              if (uMsg) uMsg.textContent = tekst2('pak.bijwerkBezig', { a, b });
             });
           } catch (err) {
-            if (uMsg) uMsg.textContent = `Mislukt: ${err?.message || err}`;
+            if (uMsg) uMsg.textContent = tekst2('pak.mislukt', { fout: err?.message || err });
             uApply.disabled = false;
           }
         });
@@ -278,15 +290,15 @@ export function initPakketten() {
       const url = uMUrl.value.trim();
       if (!url) return;
       uMBtn.disabled = true;
-      if (uMsg) uMsg.textContent = 'Spelmodus ophalen…';
+      if (uMsg) uMsg.textContent = tekst2('pak.modusOphalen');
       try {
         const res = await installeerModusPakket(url);
         G.verversModi?.();
         await renderInstalledLists();
-        if (uMsg) uMsg.textContent = `Spelmodus "${res.def.naam}" toegevoegd!`;
-        ui.toast(`Nieuwe spelmodus: ${res.def.naam}`);
+        if (uMsg) uMsg.textContent = tekst2('pak.modusBij', { naam: res.def.naam });
+        ui.toast(tekst2('pak.modusNieuw', { naam: res.def.naam }));
       } catch (err) {
-        if (uMsg) uMsg.textContent = `Mislukt: ${err?.message || err}`;
+        if (uMsg) uMsg.textContent = tekst2('pak.mislukt', { fout: err?.message || err });
       } finally {
         uMBtn.disabled = false;
       }

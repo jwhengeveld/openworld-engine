@@ -1,5 +1,6 @@
 // Kijkt een stadspakket van een ander na (lijst, paden, soorten, grootte, controlegetal, inhoud). Werkt ook buiten de browser; voert nooit iets uit.
 import { codeFouten, stijlInvoer } from './code.js';
+import { t as tekst } from '../../taal/index.js';
 
 const MB = 1024 * 1024;
 /** hoe groot een pakket van buiten hooguit mag zijn (formaat 1) */
@@ -51,6 +52,15 @@ const begint = (b, ...L) => L.every((v, i) => b[i] === v),
 const eind = p => (/\.[^./]*$/.exec(p)?.[0] || '').toLowerCase(),
   kort = (t, n = 80) => (typeof t === 'string' ? t.replace(/\p{C}/gu, '').trim().slice(0, n) : '');
 
+/** { en: 'A small town' }: dezelfde beschrijving in andere talen; wat geen taal of geen tekst is valt weg */
+const perTaal = o =>
+  Object.fromEntries(
+    Object.entries(o && typeof o === 'object' ? o : {})
+      .filter(([c, v]) => /^[a-z]{2}$/.test(c) && kort(v, 300))
+      .slice(0, 12)
+      .map(([c, v]) => [c, kort(v, 300)])
+  );
+
 /** mag dit de id van een stad zijn? 'live-' is voor steden die in de browser zelf gemaakt worden */
 export const geldigId = id => typeof id === 'string' && /^[a-z0-9][a-z0-9-]{0,30}$/.test(id) && !id.startsWith('live-');
 
@@ -69,15 +79,15 @@ export function vergelijk(a, b) {
 
 /** geeft de reden waarom een pad niet mag, of niets als het goed is */
 export function padFout(p, G = GRENZEN) {
-  if (typeof p !== 'string' || !p) return 'een bestand zonder pad';
-  if (p.length > G.pad) return `een te lang pad (${kort(p, 40)}…)`;
-  if (/^([\\/]|[a-z]+:)/i.test(p)) return `een adres in plaats van een pad (${kort(p, 60)})`;
-  if (p.split(/[\\/]/).includes('..')) return `een pad dat de map van de stad verlaat (${kort(p, 60)})`;
+  if (typeof p !== 'string' || !p) return tekst('kijk.geenPad');
+  if (p.length > G.pad) return tekst('kijk.langPad', { pad: kort(p, 40) });
+  if (/^([\\/]|[a-z]+:)/i.test(p)) return tekst('kijk.adresPad', { pad: kort(p, 60) });
+  if (p.split(/[\\/]/).includes('..')) return tekst('kijk.uitPad', { pad: kort(p, 60) });
   if (!/^[A-Za-z0-9_-][A-Za-z0-9_.-]*(\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$/.test(p))
-    return `een pad met vreemde tekens (${kort(p, 60)})`;
-  if (p.split('/').length > G.diep) return `een te diepe map (${p})`;
+    return tekst('kijk.vreemdPad', { pad: kort(p, 60) });
+  if (p.split('/').length > G.diep) return tekst('kijk.diepPad', { pad: p });
   if (p.split('/').some(d => /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(d) || d.endsWith('.')))
-    return `een naam die niet op elke computer kan (${p})`;
+    return tekst('kijk.naamPad', { pad: p });
 }
 
 /** bij welke groep hoort een bestand van formaat 2? gegevens: gaat altijd mee; code: apart nagekeken en per stad uit te zetten; nabouw: haalt het spel nooit op */
@@ -109,36 +119,33 @@ function kijkManifest(lijst, uit, engine, fout) {
     codes = new Set(uit.code),
     data = new Set(uit.bestanden.map(b => b.pad)),
     moet = (pad, wat, set) => {
-      if (typeof pad !== 'string' || !set.has(pad))
-        fout(`${wat} wijst naar een bestand dat niet in de lijst staat (${kort(pad, 60) || '?'})`);
+      if (typeof pad !== 'string' || !set.has(pad)) fout(tekst('kijk.wijst', { wat, pad: kort(pad, 60) || '?' }));
     };
-  if (uit.soort === 'stad' && lijst.stad != null && lijst.stad !== 'stad.json') fout('"stad" moet stad.json zijn');
+  if (uit.soort === 'stad' && lijst.stad != null && lijst.stad !== 'stad.json') fout(tekst('kijk.stadJson'));
   s.engineMax = kort(lijst.engineMax, 20);
   if (s.engineMax && engine && vergelijk(engine, s.engineMax) > 0)
-    uit.let.push(
-      `Dit pakket is gemaakt voor versie ${s.engineMax} van het spel; dit is ${engine}. Er kan iets niet kloppen.`
-    );
+    uit.let.push(tekst('kijk.engineMax', { v: s.engineMax, nu: engine }));
   const code = isDing(lijst.code) ? lijst.code : { ingang: lijstVan(lijst.code) };
   uit.ingang = lijstVan(code.ingang);
   uit.hal = code.hal || null;
-  for (const p of uit.ingang) moet(p, 'de ingang van de code', codes);
-  if (uit.hal && uit.soort !== 'stad') fout('alleen een stad heeft een hal');
-  if (uit.hal) moet(uit.hal, 'de hal', codes);
+  for (const p of uit.ingang) moet(p, tekst('kijk.ingang'), codes);
+  if (uit.hal && uit.soort !== 'stad') fout(tekst('kijk.alleenHal'));
+  if (uit.hal) moet(uit.hal, tekst('kijk.hal'), codes);
   const ids = new Set();
-  if (lijst.spellen != null && !Array.isArray(lijst.spellen)) fout('"spellen" is geen lijst');
+  if (lijst.spellen != null && !Array.isArray(lijst.spellen)) fout(tekst('kijk.spellenLijst'));
   uit.spellen = [];
   for (const q of Array.isArray(lijst.spellen) ? lijst.spellen : []) {
     const id = kort(q?.id, 40);
     if (!geldigId(id) || id !== q.id) {
-      fout('een spel in het pakket heeft geen geldige id (a-z, 0-9 en -)');
+      fout(tekst('kijk.spelId'));
       continue;
     }
-    if (ids.has(id)) fout(`het spel "${id}" staat er twee keer in`);
+    if (ids.has(id)) fout(tekst('kijk.spelDubbel', { id }));
     ids.add(id);
-    if (!kort(q.naam)) fout(`het spel "${id}" heeft geen naam`);
-    moet(q.ingang, `het spel "${id}"`, codes);
-    for (const c of lijstVan(q.css)) moet(c, `de opmaak van "${id}"`, codes);
-    for (const b of [q.beeld, q.beeldGroot]) if (b) moet(b, `het beeld van "${id}"`, data);
+    if (!kort(q.naam)) fout(tekst('kijk.spelNaam', { id }));
+    moet(q.ingang, tekst('kijk.spel', { id }), codes);
+    for (const c of lijstVan(q.css)) moet(c, tekst('kijk.opmaak', { id }), codes);
+    for (const b of [q.beeld, q.beeldGroot]) if (b) moet(b, tekst('kijk.beeldVan', { id }), data);
     uit.spellen.push({
       id,
       naam: kort(q.naam, 40),
@@ -151,17 +158,17 @@ function kijkManifest(lijst, uit, engine, fout) {
       volwassen: !!q.volwassen || !!q.geheim || Number(lijst.leeftijd?.min) >= 18,
     });
   }
-  if (uit.soort === 'spel' && !uit.spellen.length) fout('een spelpakket heeft minstens één spel nodig');
+  if (uit.soort === 'spel' && !uit.spellen.length) fout(tekst('kijk.minEen'));
   uit.beelden = {};
   for (const [k, p] of Object.entries(isDing(lijst.beelden) ? lijst.beelden : {}))
     if (typeof p === 'string') {
-      moet(p, `het beeld "${kort(k, 20)}"`, data);
+      moet(p, tekst('kijk.beeld', { id: kort(k, 20) }), data);
       uit.beelden[k] = p;
     }
   uit.teksten = {};
   for (const [k, p] of Object.entries(isDing(lijst.teksten) ? lijst.teksten : {})) {
-    if (!/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(k)) fout(`"${kort(k, 20)}" is geen taal`);
-    moet(p, `de teksten voor "${kort(k, 20)}"`, data);
+    if (!/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(k)) fout(tekst('kijk.geenTaal', { id: kort(k, 20) }));
+    moet(p, tekst('kijk.teksten', { id: kort(k, 20) }), data);
     uit.teksten[k] = p;
   }
   uit.afhankelijk = (Array.isArray(lijst.afhankelijk) ? lijst.afhankelijk : [])
@@ -172,12 +179,12 @@ function kijkManifest(lijst, uit, engine, fout) {
     : null;
   if (uit.leeftijd?.min >= 12)
     uit.let.push(
-      `De maker zegt: vanaf ${uit.leeftijd.min} jaar.${uit.leeftijd.uitleg ? ' ' + uit.leeftijd.uitleg : ''}`
+      tekst('kijk.leeftijd', { n: uit.leeftijd.min, rest: uit.leeftijd.uitleg ? ' ' + uit.leeftijd.uitleg : '' })
     );
   uit.repository = kort(lijst.repository, 200);
   uit.contact = kort(lijst.contact, 200);
   if (/[<>]/.test(JSON.stringify([uit.spellen, uit.afhankelijk, uit.leeftijd, uit.repository, uit.contact])))
-    fout('er staat opmaak in een tekst van pack.json');
+    fout(tekst('kijk.opmaakTekst'));
   // alles wat hier staat blijft bewaard, ook sleutels die deze versie nog niet kent
   const { bestanden, ...rest } = lijst;
   uit.manifest = rest;
@@ -190,21 +197,20 @@ export const SOORTEN_PAKKET = ['stad', 'spel', 'bundel'];
 function kijkBundel(lijst, uit, fout) {
   uit.delen = [];
   const L = Array.isArray(lijst.delen) ? lijst.delen : [];
-  if (!L.length) fout('een bundel noemt in "delen" minstens één map');
-  if (L.length > 100) return void fout('een bundel heeft hooguit 100 delen');
+  if (!L.length) fout(tekst('kijk.bundelLeeg'));
+  if (L.length > 100) return void fout(tekst('kijk.bundelVol'));
   const gezien = new Set();
   for (const d of L) {
     const map = String(d?.map || '').replace(/\/$/, ''),
       f = padFout(map, GRENZEN2);
     if (f) fout(f);
-    else if (gezien.has(map)) fout(`${map} staat er twee keer in`);
-    else if (!['stad', 'spel'].includes(d.soort)) fout(`${map} is geen stad en geen spel`);
-    else if (!kort(d.naam) || /[<>]/.test(d.naam + (d.desc || ''))) fout(`${map} heeft geen goede naam`);
+    else if (gezien.has(map)) fout(tekst('kijk.dubbel', { wat: map }));
+    else if (!['stad', 'spel'].includes(d.soort)) fout(tekst('kijk.geenSoort', { wat: map }));
+    else if (!kort(d.naam) || /[<>]/.test(d.naam + (d.desc || ''))) fout(tekst('kijk.slechteNaam', { wat: map }));
     else uit.delen.push({ map: map + '/', soort: d.soort, naam: kort(d.naam), desc: kort(d.desc, 200) });
     gezien.add(map);
   }
-  if (lijst.bestanden?.length)
-    uit.let.push('Een bundel heeft zelf geen bestanden; die in de hoofdlijst worden niet gebruikt.');
+  if (lijst.bestanden?.length) uit.let.push(tekst('kijk.bundelBestanden'));
 }
 
 /**
@@ -215,12 +221,13 @@ function kijkBundel(lijst, uit, fout) {
 export function kijkLijst(lijst, { engine = '', bezet = [] } = {}) {
   const uit = { fouten: [], let: [], stad: null, bestanden: [], code: [], codeBestanden: [], nabouw: [], totaal: 0 },
     fout = t => void uit.fouten.push(t);
-  if (!lijst || typeof lijst !== 'object' || Array.isArray(lijst)) return (fout('pack.json is geen lijst'), uit);
+  if (!lijst || typeof lijst !== 'object' || Array.isArray(lijst)) return (fout(tekst('kijk.packLijst')), uit);
   const s = (uit.stad = {
     id: kort(lijst.id, 40),
     naam: kort(lijst.naam),
     regio: kort(lijst.regio),
     beschrijving: kort(lijst.beschrijving, 300),
+    beschrijvingen: perTaal(lijst.beschrijvingen),
     maker: alsTekst(lijst.maker),
     versie: kort(lijst.versie, 20),
     licentie: alsTekst(lijst.licentie),
@@ -229,23 +236,23 @@ export function kijkLijst(lijst, { engine = '', bezet = [] } = {}) {
   const formaat = (uit.formaat = lijst.formaat ?? 1),
     twee = formaat === 2,
     G = twee ? GRENZEN2 : GRENZEN;
-  if (formaat !== 1 && !twee) return (fout('dit pakket is voor een nieuwere versie van het spel gemaakt'), uit);
+  if (formaat !== 1 && !twee) return (fout(tekst('kijk.nieuwer')), uit);
   const soort = (uit.soort = twee ? (lijst.soort ?? 'stad') : 'stad'),
-    ding = soort === 'spel' ? 'dit spel' : 'deze stad';
-  if (!SOORTEN_PAKKET.includes(soort)) return (fout('dit soort pakket kent deze versie van het spel niet'), uit);
-  if (!geldigId(s.id) || s.id !== lijst.id) fout('de naam (id) mag alleen a-z, 0-9 en - bevatten');
-  else if (bezet.includes(s.id)) fout(`"${s.id}" hoort al bij het spel`);
-  if (!s.naam) fout(soort === 'stad' ? 'de stad heeft geen naam' : 'het pakket heeft geen naam');
-  if (/[<>]/.test(Object.values(s).join(''))) fout('er staat opmaak in de naam of beschrijving');
+    ding = soort === 'spel' ? tekst('kijk.ditSpel') : tekst('kijk.dezeStad');
+  if (!SOORTEN_PAKKET.includes(soort)) return (fout(tekst('kijk.soortOnbekend')), uit);
+  if (!geldigId(s.id) || s.id !== lijst.id) fout(tekst('kijk.id'));
+  else if (bezet.includes(s.id)) fout(tekst('kijk.bezet', { id: s.id }));
+  if (!s.naam) fout(soort === 'stad' ? tekst('kijk.stadNaam') : tekst('kijk.pakketNaam'));
+  if (/[<>]/.test([...Object.values(s), ...Object.values(s.beschrijvingen)].join(''))) fout(tekst('kijk.opmaakNaam'));
   if (!/^\d+\.\d+\.\d+$/.test(s.versie))
-    fout(`de versie van ${soort === 'stad' ? 'de stad' : 'het pakket'} ontbreekt of klopt niet`);
+    fout(tekst('kijk.versie', { wat: soort === 'stad' ? tekst('kijk.deStad') : tekst('kijk.hetPakket') }));
   if (s.engineMin && engine && vergelijk(engine, s.engineMin) < 0)
-    fout(`${ding} vraagt versie ${s.engineMin} van het spel, dit is ${engine}`);
-  if (!s.licentie) uit.let.push('Er staat geen licentie bij. Vraag de maker of je dit mag verspreiden.');
+    fout(tekst('kijk.engineMin', { wat: ding, v: s.engineMin, nu: engine }));
+  if (!s.licentie) uit.let.push(tekst('kijk.licentie'));
   if (soort === 'bundel') return (kijkBundel(lijst, uit, fout), uit);
   const L = Array.isArray(lijst.bestanden) ? lijst.bestanden : [];
-  if (!L.length) fout('er staan geen bestanden in de lijst');
-  if (L.length > G.aantal) return (fout(`te veel bestanden (${L.length}, hooguit ${G.aantal})`), uit);
+  if (!L.length) fout(tekst('kijk.leeg'));
+  if (L.length > G.aantal) return (fout(tekst('kijk.aantal', { n: L.length, max: G.aantal })), uit);
   const gezien = new Set();
   let codeTotaal = 0;
   for (const b of L) {
@@ -258,26 +265,26 @@ export function kijkLijst(lijst, { engine = '', bezet = [] } = {}) {
       hash = String(b.sha256 || b.hash || '').toLowerCase(),
       naam = b.pad.toLowerCase(),
       groep = twee ? groepVan(b.pad) : isCode(b.pad) ? 'code' : 'gegevens';
-    if (gezien.has(naam)) fout(`${b.pad} staat er twee keer in`);
+    if (gezien.has(naam)) fout(tekst('kijk.dubbel', { wat: b.pad }));
     gezien.add(naam);
     if (b.pad === 'pack.json') continue;
     if (groep === 'code') {
       // tussen de gegevens hoort nooit code; in formaat 1 mag ze alleen naast stad.json staan
       if (twee ? b.pad.startsWith('data/') : b.pad.includes('/')) {
-        fout(`code tussen de gegevens (${b.pad})`);
+        fout(tekst('kijk.codeTussen', { wat: b.pad }));
         continue;
       }
       uit.code.push(b.pad);
       if (!twee) continue;
     } else if (groep === 'nabouw' ? PROGRAMMA.test(b.pad) : !(twee ? SOORTEN2 : SOORTEN).includes(e))
-      fout(`een soort bestand die niet mag (${b.pad})`);
+      fout(tekst('kijk.soortBestand', { wat: b.pad }));
     const max = groep === 'code' ? G.codeBestand : G.bestand;
-    if (!Number.isSafeInteger(b.grootte) || b.grootte < 0) fout(`${b.pad} heeft geen geldige grootte`);
-    else if (b.grootte > max) fout(`${b.pad} is te groot (hooguit ${max / MB} MB)`);
+    if (!Number.isSafeInteger(b.grootte) || b.grootte < 0) fout(tekst('kijk.grootte', { wat: b.pad }));
+    else if (b.grootte > max) fout(tekst('kijk.teGroot', { wat: b.pad, max: max / MB }));
     else if (groep === 'code') codeTotaal += b.grootte;
     else if (groep === 'gegevens') uit.totaal += b.grootte;
     if (!(twee ? /^[0-9a-f]{64}$/ : /^[0-9a-f]{16,64}$/).test(hash))
-      fout(`${b.pad} heeft geen ${twee ? 'volledig ' : ''}controlegetal`);
+      fout(tekst(twee ? 'kijk.geenVolHash' : 'kijk.geenHashBij', { wat: b.pad }));
     (groep === 'code' ? uit.codeBestanden : groep === 'nabouw' ? uit.nabouw : uit.bestanden).push({
       pad: b.pad,
       grootte: b.grootte,
@@ -286,13 +293,16 @@ export function kijkLijst(lijst, { engine = '', bezet = [] } = {}) {
   }
   if (uit.totaal > G.totaal)
     fout(
-      `${soort === 'stad' ? 'de stad' : 'het pakket'} is te groot (${Math.round(uit.totaal / MB)} MB, hooguit ${G.totaal / MB} MB)`
+      tekst('kijk.totaal', {
+        wat: soort === 'stad' ? tekst('kijk.deStad') : tekst('kijk.hetPakket'),
+        n: Math.round(uit.totaal / MB),
+        max: G.totaal / MB,
+      })
     );
-  if (twee && codeTotaal > G.code) fout(`er is te veel code (hooguit ${G.code / MB} MB)`);
-  if (soort === 'stad' && !uit.bestanden.some(b => b.pad === 'stad.json')) fout('stad.json ontbreekt');
+  if (twee && codeTotaal > G.code) fout(tekst('kijk.codeVeel', { max: G.code / MB }));
+  if (soort === 'stad' && !uit.bestanden.some(b => b.pad === 'stad.json')) fout(tekst('kijk.stadWeg'));
   if (twee) kijkManifest(lijst, uit, engine, fout);
-  else if (uit.code.length)
-    uit.let.push('Deze stad heeft ook eigen code. Die laden we niet, dus nagebouwde gebouwen kunnen ontbreken.');
+  else if (uit.code.length) uit.let.push(tekst('kijk.eigenCode'));
   return uit;
 }
 
@@ -309,7 +319,7 @@ export const codeStempel = codeBestanden =>
 /** wat er van een nagekeken pakket bewaard wordt (de browser en de desktopapp doen dit gelijk) */
 export async function metaVan(k, bases) {
   const twee = k.formaat === 2,
-    { id, naam, regio, versie, beschrijving, maker, licentie } = k.stad;
+    { id, naam, regio, versie, beschrijving, beschrijvingen, maker, licentie } = k.stad;
   return {
     ...{
       id,
@@ -318,6 +328,7 @@ export async function metaVan(k, bases) {
       bron: 'extern',
       versie,
       beschrijving,
+      beschrijvingen,
       maker,
       licentie,
       formaat: k.formaat,
@@ -364,10 +375,10 @@ function tekstFout(j) {
   while (stapel.length) {
     const v = stapel.pop();
     if (typeof v === 'string') {
-      if (/[<>]|javascript:/i.test(v)) return 'opmaak of code in een tekst';
+      if (/[<>]|javascript:/i.test(v)) return tekst('kijk.opmaakCode');
     } else if (v && typeof v === 'object')
       for (const k of Object.keys(v)) {
-        if (/^(__proto__|constructor|prototype)$|[<>]/.test(k)) return 'een veld dat niet mag';
+        if (/^(__proto__|constructor|prototype)$|[<>]/.test(k)) return tekst('kijk.veld');
         stapel.push(v[k]);
       }
   }
@@ -375,13 +386,13 @@ function tekstFout(j) {
 
 /** een svg mag alleen een tekening zijn: niets dat iets uitvoert of ophaalt (het spel toont hem bovendien alleen als plaatje) */
 function svgFout(t, pad) {
-  if (!/<svg[\s>]/i.test(t)) return `${pad} is geen tekening`;
+  if (!/<svg[\s>]/i.test(t)) return tekst('kijk.geenTekening', { wat: pad });
   if (
     /<(script|foreignObject|iframe|handler|set\b|animate)|\son\w+\s*=|javascript:|<!ENTITY|<\?xml-stylesheet/i.test(t)
   )
-    return `${pad} bevat meer dan een tekening`;
+    return tekst('kijk.meerTekening', { wat: pad });
   if (/\b(href|src)\s*=(?!\s*["']?\s*(#|data:image\/))|url\((?!\s*["']?(#|data:image\/))|@import/i.test(t))
-    return `${pad} haalt iets van elders op`;
+    return tekst('kijk.elders', { wat: pad });
 }
 
 /** kijkt één codebestand (js of css) na tegen zijn regel en tegen wat er verder in het pakket zit; geeft de reden als het niet geladen mag worden */
@@ -397,19 +408,19 @@ export async function codeFout(regel, b, id, paden) {
 
 /** kijkt één binnengehaald bestand (Uint8Array) na tegen zijn regel in de lijst; geeft de reden als het niet klopt */
 export async function inhoudFout(regel, b) {
-  if (b.length !== regel.grootte) return `${regel.pad} is niet zo groot als de lijst zegt`;
+  if (b.length !== regel.grootte) return tekst('kijk.andereMaat', { wat: regel.pad });
   const h = await controlegetal(b);
-  if (!h) return 'een stad van een ander kan alleen op een beveiligde pagina (https)';
-  if (!h.startsWith(regel.hash)) return `het controlegetal van ${regel.pad} klopt niet`;
+  if (!h) return tekst('kijk.https');
+  if (!h.startsWith(regel.hash)) return tekst('kijk.hash', { wat: regel.pad });
   const e = eind(regel.pad);
-  if (KOP[e] && !KOP[e](b)) return `${regel.pad} is iets anders dan de naam zegt`;
+  if (KOP[e] && !KOP[e](b)) return tekst('kijk.anders', { wat: regel.pad });
   if (e === '.svg') return svgFout(new TextDecoder().decode(b), regel.pad);
   if (e !== '.json' && e !== '.geojson') return;
   let j;
   try {
     j = JSON.parse(new TextDecoder().decode(b));
   } catch {
-    return `${regel.pad} is niet te lezen`;
+    return tekst('kijk.onleesbaar', { wat: regel.pad });
   }
   const f = tekstFout(j);
   if (f) return `${regel.pad} bevat ${f}`;
@@ -421,18 +432,16 @@ export function schoneStad(stad, id) {
     getal = Number.isFinite,
     schoon = { ...stad };
   for (const k of Object.keys(schoon)) if (WEG.includes(k) || k.startsWith('_')) delete schoon[k];
-  if (stad?.id !== id) fouten.push('de id in stad.json is een andere dan in pack.json');
-  if (typeof stad?.naam !== 'string' || !stad.naam.trim()) fouten.push('stad.json mist een naam');
-  if (stad?.data && stad.data !== `steden/${id}/data/`)
-    fouten.push('stad.json wijst naar kaartgegevens buiten de eigen map');
+  if (stad?.id !== id) fouten.push(tekst('kijk.stadId'));
+  if (typeof stad?.naam !== 'string' || !stad.naam.trim()) fouten.push(tekst('kijk.stadGeenNaam'));
+  if (stad?.data && stad.data !== `steden/${id}/data/`) fouten.push(tekst('kijk.kaartBuiten'));
   const v = stad?.venster,
     t = stad?.tegel;
-  if (!v || ![v.x, v.z, v.w, v.h, t].every(getal) || t <= 0 || v.w <= 0 || v.h <= 0)
-    fouten.push('stad.json mist het venster of de tegelmaat');
-  else if ([v.x, v.z, v.w, v.h].some(n => n % t)) fouten.push('het venster past niet op de tegelmaat');
-  else if ((v.w / t) * (v.h / t) > 10000) fouten.push('het venster is te groot');
+  if (!v || ![v.x, v.z, v.w, v.h, t].every(getal) || t <= 0 || v.w <= 0 || v.h <= 0) fouten.push(tekst('kijk.venster'));
+  else if ([v.x, v.z, v.w, v.h].some(n => n % t)) fouten.push(tekst('kijk.vensterMaat'));
+  else if ((v.w / t) * (v.h / t) > 10000) fouten.push(tekst('kijk.vensterGroot'));
   if (![stad?.plek, stad?.rd].some(p => Array.isArray(p) && p.length === 2 && p.every(getal)))
-    fouten.push('stad.json mist de plek op de kaart');
+    fouten.push(tekst('kijk.plek'));
   if ('modi' in schoon)
     schoon.modi = Array.isArray(schoon.modi)
       ? schoon.modi.filter(m => m && typeof m === 'object').map(({ entry, bronUrl, ...m }) => m)

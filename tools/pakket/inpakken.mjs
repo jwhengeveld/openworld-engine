@@ -21,7 +21,7 @@ export const onder = (map, voor = '') =>
 export const inPakket = map => onder(map).filter(p => !REPO.test(p));
 
 const VOLGORDE =
-  '$schema formaat soort id naam regio beschrijving versie engineMin engineMax maker contact repository licentie bronvermelding talen leeftijd afhankelijk stad code spellen beelden teksten delen extra'.split(
+  '$schema formaat soort id naam regio beschrijving beschrijvingen versie engineMin engineMax maker contact repository licentie bronvermelding talen leeftijd afhankelijk stad code spellen beelden teksten delen extra'.split(
     ' '
   );
 /** de velden in een vaste volgorde, de lijst achteraan; onbekende velden blijven staan */

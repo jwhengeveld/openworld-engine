@@ -13,6 +13,8 @@ import { buurten, adressen, zaken, laad, afst } from './adressen.js';
 import { klant, zetRing, zetPijl, zetDoos } from './beeld.js';
 import { toonPlan, sluitPlan, planToets, afstanden, kortste, rondeLengte, zetKnop, LETTER } from './scherm.js';
 import { zin } from './teksten.js';
+import { getal } from '../../engine/kern/taal/taal.js';
+import { t } from './taal/index.js';
 
 const N = { kort: 6, gewoon: 8, lang: 8 },
   RUIM = { kort: [50, 260], gewoon: [60, 380], lang: [100, 650] };
@@ -51,7 +53,7 @@ export const pakket = {
       }
       if (L.length >= n) break;
     }
-    if (L.length < 3) return 'Hier zijn te weinig adressen voor een pakketronde.';
+    if (L.length < 3) return t('pakket.hierZijnTe');
     await laad(depot.x, depot.z);
     if (mijn !== B.beurt) return false;
     inBus(depot.x, depot.z, depot.h);
@@ -155,7 +157,7 @@ export const pakket = {
       input.enabled = true;
       speel('start', 0.7);
       this.wijs();
-      if (eerste) ui.toast(`Vanaf ${R.depot.naam}: eerst naar ${volgendeStop().naam}`, 'bz-start');
+      if (eerste) ui.toast(t('pakket.vanafEerstNaar', { depot: R.depot.naam, naam: volgendeStop().naam }), 'bz-start');
     };
     toonPlan({ P: R.P, M: R.M, volg: eerste ? [] : R.volg, breek: R.breek, klaar });
   },
@@ -192,7 +194,7 @@ export const pakket = {
     if (pl.mode === 'walk' && bij && c && afst(c, bij.a) < 45) {
       zetDoos({ x: pl.x + Math.cos(pl.h) * 0.38, z: pl.z - Math.sin(pl.h) * 0.38, y: pl.y + 1.02, h: pl.h });
     } else zetDoos();
-    zetKnop(aan ? 'Aanbellen' : null, 'E');
+    zetKnop(aan ? t('pakket.aanbellen') : null, 'E');
     if (B.t >= B.T) this.klaar(false);
   },
   schade(n) {
@@ -200,7 +202,7 @@ export const pakket = {
     const was = R.heel;
     R.heel = Math.max(0, R.heel - n);
     if (Math.floor(was / 10) !== Math.floor(R.heel / 10)) {
-      ui.toast('Rustig, er rinkelt iets achterin', 'bz-breek');
+      ui.toast(t('pakket.rustigErRinkelt'), 'bz-breek');
       speel('glas', 0.3);
     }
   },
@@ -222,7 +224,7 @@ export const pakket = {
       c = B.bus;
     if (B.fase !== 'rit' || !a || pl.mode !== 'walk') return false;
     if (!c || afst(c, a) > 45) {
-      ui.toast('Het pakje ligt nog in de bus. Zet hem wat dichterbij', 'bz-ver');
+      ui.toast(t('pakket.hetPakjeLigt'), 'bz-ver');
       return true;
     }
     const i = R.L.indexOf(a) + 1,
@@ -276,26 +278,22 @@ export const pakket = {
     zetRing();
     zetPijl(0);
     zetDoos();
-    const km = m => `${(m / 1000).toFixed(2).replace('.', ',')} km`;
+    const km = m => `${getal(m / 1000, 2)} km`;
     reken({
       sterren: st,
       klaar: alles,
       rijen: [
-        ['Pakjes', `${k} van ${n}`],
+        [t('pakket.pakjes'), t('krant.van', { k, n })],
         ...(alles
           ? [
-              ['Jouw ronde', km(lengte)],
-              ['Kortste ronde', km(beste)],
+              [t('pakket.jouwRonde'), km(lengte)],
+              [t('pakket.kortsteRonde'), km(beste)],
             ]
           : []),
-        ['Netjes geparkeerd', `${R.netjes} van ${k}`],
-        ['Breekbaar', `${Math.round(R.heel)}% heel`],
+        [t('pakket.netjesGeparkeerd'), t('krant.van', { k: R.netjes, n: k })],
+        [t('pakket.breekbaar'), t('pakket.heel', { p: Math.round(R.heel) })],
       ],
-      tekst: !alles
-        ? 'De werkdag zit erop, de rest gaat morgen mee.'
-        : kort
-          ? 'Een ronde waar een postduif jaloers op is.'
-          : 'Alles bezorgd. Met een andere volgorde kan het korter.',
+      tekst: !alles ? t('pakket.deWerkdagZit') : kort ? t('pakket.eenRondeWaar') : t('pakket.allesBezorgdMet'),
       tellers: { bez_route_best: alles && lengte <= beste * 1.01 ? 1 : 0 },
       opnieuw: B.opnieuw,
     });
@@ -318,12 +316,20 @@ export const pakket = {
       vracht = [...R.breek].some(i => !R.gedaan.includes(i));
     return {
       groot: `${R.gedaan.length}/${R.L.length}`,
-      eenheid: 'pakjes',
-      t: s ? `${s.naam}${R.breek.has(R.L.indexOf(s) + 1) ? ' (breekbaar)' : ''}` : 'Pakketten',
-      s: `${s ? ver(afst(s, pl)) + ', ' : ''}nog ${klok(over)}, € ${Math.round(B.verdiend)}`,
+      eenheid: t('pakket.pakjes2'),
+      t: s
+        ? R.breek.has(R.L.indexOf(s) + 1)
+          ? t('pakket.breekbaarNaam', { naam: s.naam })
+          : s.naam
+        : t('pakket.pakketten'),
+      s: (s ? ver(afst(s, pl)) + ', ' : '') + t('pakket.stand', { tijd: klok(over), e: Math.round(B.verdiend) }),
       balk: vracht
-        ? { naam: `Breekbaar ${Math.round(R.heel)}% heel`, p: R.heel / 100, kl: R.heel < 80 ? '#e0662a' : '#3ddc84' }
-        : { naam: `Nog ${klok(over)}`, p: over / B.T, kl: over < 30 ? '#e0662a' : '#3ddc84' },
+        ? {
+            naam: t('pakket.breekbaarHeel', { p: Math.round(R.heel) }),
+            p: R.heel / 100,
+            kl: R.heel < 80 ? '#e0662a' : '#3ddc84',
+          }
+        : { naam: t('krant.nog', { tijd: klok(over) }), p: over / B.T, kl: over < 30 ? '#e0662a' : '#3ddc84' },
     };
   },
   doel: () => R && volgendeStop(),
@@ -338,20 +344,20 @@ export const pakket = {
           tx: LETTER[i - 1],
         }))
       : [],
-  prompt: () => (B.fase === 'rit' && pl.mode === 'walk' && R?.bij ? 'Aanbellen' : null),
+  prompt: () => (B.fase === 'rit' && pl.mode === 'walk' && R?.bij ? t('pakket.aanbellen') : null),
   hulp: m =>
     m === 'car'
       ? [
-          ['Uitstappen', 'E'],
-          ['Volgorde', 'I'],
-          ['Kaart', 'M'],
+          [t('pakket.uitstappen'), 'E'],
+          [t('pakket.volgorde'), 'I'],
+          [t('krant.kaart'), 'M'],
         ]
       : [
-          ['Aanbellen of instappen', 'E'],
-          ['Rennen', 'Shift'],
-          ['Kaart', 'M'],
+          [t('pakket.aanbellenOfInstappen'), 'E'],
+          [t('pakket.rennen'), 'Shift'],
+          [t('krant.kaart'), 'M'],
         ],
-  keuzes: () => (R && B.fase === 'rit' ? [{ t: 'Volgorde opnieuw kiezen', f: () => pakket.kies() }] : []),
+  keuzes: () => (R && B.fase === 'rit' ? [{ t: t('pakket.volgordeOpnieuwKiezen'), f: () => pakket.kies() }] : []),
   eind() {
     if (R) setWay(null);
     R = null;

@@ -19,14 +19,22 @@ import {
 import { plek, LAAG } from '../deel.js';
 import { water } from './water.js';
 import { beginBij } from '../start/start.js';
+import { getal } from '../../engine/kern/taal/taal.js';
+import { t } from './taal/index.js';
 
 export default {
-  reizen: 'In dienst rijd je er zelf heen.', // op de kaart niet meteen ergens heen
+  get reizen() {
+    return t('spel.inDienstRijd');
+  }, // op de kaart niet meteen ergens heen
   tekening: 'M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-6 2 1 2 3 2 3 2-2 2-5 2-8z',
   id: 'brandweer',
   vuurknop: true,
-  naam: 'Brandweer',
-  desc: 'Een dienst van zes meldingen: rijd met sirene uit, blus branden, red een kat uit de boom en maak straten weer vrij.',
+  get naam() {
+    return t('spel.naam');
+  },
+  get desc() {
+    return t('spel.desc');
+  },
   bouw: buildBrandweer,
   instellingen: [beginBij('weg')],
   record: () => {
@@ -34,10 +42,12 @@ export default {
     try {
       c = +localStorage.getItem(sleutel('brandweer-cijfer')) || 0;
     } catch {}
-    return c ? `Beste dienst: cijfer ${c.toFixed(1).replace('.', ',')}` : '';
+    return c ? t('spel.beste', { c: getal(c, 1) }) : '';
   },
   /** wat de knop voor het werk op dit moment doet (ook de naam van de aanraakknop) */ knop: () =>
-    ({ 'Kat in de boom': 'Ladder', 'Boom over de weg': 'Zagen', Wateroverlast: 'Pompen' })[brandState.title] || 'Water',
+    ({ 'Kat in de boom': t('spel.ladder'), 'Boom over de weg': t('spel.zagen'), Wateroverlast: t('spel.pompen') })[
+      brandState.title
+    ] || t('spel.water'),
   start() {
     zetLive(false);
     G.hour = 15.0;
@@ -52,40 +62,48 @@ export default {
       bij = b.dist < 60 && b.firePct > 0 && b.waitT <= 0 && b.title,
       aanraak = document.body.classList.contains('touch');
     const bezig =
-      { 'Kat in de boom': 'De ladder schuift uit', 'Boom over de weg': 'Zagen', Wateroverlast: 'De pomp draait' }[
-        b.title
-      ] || 'Het water staat aan';
+      {
+        'Kat in de boom': t('spel.deLadderSchuift'),
+        'Boom over de weg': t('spel.bezigZagen'),
+        Wateroverlast: t('spel.dePompDraait'),
+      }[b.title] || t('spel.hetWaterStaat');
     const doe =
       {
-        'Kat in de boom': 'Ingedrukt houden voor de ladder',
-        'Boom over de weg': 'Ingedrukt houden om te zagen',
-        Wateroverlast: 'Ingedrukt houden om te pompen',
-      }[b.title] || 'Ingedrukt houden om te blussen';
-    const vol = `${Math.round(water.tank)}%${water.bron === 'brandkraan' ? ', kraan' : water.bron ? ', sloot' : ''}`;
+        'Kat in de boom': t('spel.ingedruktHoudenVoor'),
+        'Boom over de weg': t('spel.ingedruktHoudenOm'),
+        Wateroverlast: t('spel.ingedruktHoudenOmTe'),
+      }[b.title] || t('spel.ingedruktHoudenOmTeBlussen');
+    const vol = t(water.bron === 'brandkraan' ? 'spel.kraan' : water.bron ? 'spel.sloot' : 'spel.tank', {
+      p: Math.round(water.tank),
+    });
     return {
       soort: 'brandweer',
       streep: true,
-      t: b.title || 'Wachten op een melding',
+      t: b.title ? t('soort.' + b.title) : t('spel.wachten'),
       s: b.title ? plek(b.street, b.dist) : '',
       balk: {
-        naam: b.klus ? 'Nog te doen' : 'Brand',
+        naam: b.klus ? t('spel.nogTeDoen') : t('spel.brand'),
         p: b.title ? b.firePct / 100 : 0,
         kl: b.klus ? '#d99a06' : '#ff6a2b',
       },
       rij: [
-        ['Melding', `${Math.max(1, b.nr)}/6`],
+        [t('spel.melding'), `${Math.max(1, b.nr)}/6`],
         ...(b.klus
           ? []
           : [
-              ['Water', vol],
-              ['Schade', Math.round(b.schade) + '%'],
+              [t('spel.water'), vol],
+              [t('spel.schade'), Math.round(b.schade) + '%'],
             ]),
-        ...(b.wind && !b.klus ? [['Wind', b.wind > 1 ? 'hard' : 'matig']] : []),
+        ...(b.wind && !b.klus ? [[t('spel.wind'), b.wind > 1 ? t('spel.hard') : t('spel.matig')]] : []),
       ],
       toets: bij
         ? [
             aanraak ? this.knop() : 'F',
-            b.spraying ? bezig : b.hint === 'raak' ? doe : b.hint || (b.klus ? 'Kom dichterbij' : 'Zoek de brand'),
+            b.spraying
+              ? bezig
+              : b.hint === 'raak'
+                ? doe
+                : b.hint || (b.klus ? t('spel.komDichterbij') : t('spel.zoekDeBrand')),
             b.hint === 'raak' && !b.spraying,
           ]
         : null,
@@ -95,13 +113,13 @@ export default {
   sirene: inWagen,
   keuzes: () => [
     {
-      kop: 'Brandweerwagen',
+      kop: t('spel.brandweerwagen'),
       opties: [
-        { t: brandState.sirene ? 'Sirene uit' : 'Sirene aan', f: wisselSirene },
-        { t: 'Zet de wagen op de weg', f: wagenTerug },
+        { t: brandState.sirene ? t('brand.sireneUit') : t('brand.sireneAan'), f: wisselSirene },
+        { t: t('spel.zetDeWagen'), f: wagenTerug },
       ],
     },
-    { kop: 'Dienst', opties: [{ t: 'Opnieuw beginnen', f: nieuweDienst }] },
+    { kop: t('spel.dienst'), opties: [{ t: t('spel.opnieuwBeginnen'), f: nieuweDienst }] },
   ],
   muziek() {
     const b = brandState;
@@ -113,9 +131,9 @@ export default {
   hulp: m =>
     m === 'car'
       ? [
-          ['Sirene', 'H'],
-          ['Blussen en werken, vasthouden', 'F'],
-          ['Nitro', 'Shift'],
+          [t('spel.sirene'), 'H'],
+          [t('spel.blussenEnWerken'), 'F'],
+          [t('spel.nitro'), 'Shift'],
         ]
       : null,
 };

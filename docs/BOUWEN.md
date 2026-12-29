@@ -48,7 +48,7 @@ Een doel dat op jouw computer niet kan is grijs; kies je het toch, dan staat erb
 - **`game/release.json`** zegt welke steden en spellen erin zitten.
 - **Updates**: een Mac- of Windows-release met een eigen keuze haalt niet vanzelf updates op, anders zou de volledige versie hem vervangen. Bouw hem opnieuw als er een nieuwe engine is.
 - **Android** werkt op dezelfde manier: alleen de volledige release werkt zichzelf bij, een app met een eigen keuze houdt zijn steden en spellen. Elke Android-app heeft hetzelfde kenmerk (`app.jwh.opencity`) en kan dus niet naast een eerder geïnstalleerde versie staan.
-- **Switch** (homebrew) is een eigen, eenvoudiger versie met vaste spellen. Alleen je steden tellen daar: die zitten in het programma. Andere steden haalt het startscherm op het toestel zelf op uit `switch/cities.json`; hoe je een stad in die lijst zet staat in `switch/README.md`.
+- **Switch** (homebrew) is een eigen, eenvoudiger versie met vaste spellen. Alleen je steden tellen daar: die zitten in het programma. Andere steden haalt het startscherm op het toestel zelf op. De gewone Switch-versie werkt zichzelf bij; bouw je met `make -C switch EIGEN=1`, dan blijft het programma met jouw steden staan. Uitbrengen staat in `switch/README.md`.
 
 Een webmap open je via een server, niet door op `index.html` te klikken:
 

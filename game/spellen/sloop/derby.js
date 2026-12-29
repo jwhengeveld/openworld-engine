@@ -15,6 +15,7 @@ import { spawnDerbyVaten, clearDerbyVaten, vaten } from '../stadextra.js';
 import { ver } from '../deel.js';
 import { input } from '../../engine/kern/input.js';
 import { rivalen, zetRivalen, ruimRivalen, stapRivalen, stilRivalen } from './rivalen.js';
+import { t as taalT } from './taal/index.js';
 
 const DUUR = 120,
   REEKS = 4.5;
@@ -32,37 +33,77 @@ export const sloopDerby = {
 
 /** de drie wagens: licht en snel, of zwaar, trager en nergens door af te remmen */
 export const WAGENS = {
-  mustang: { naam: 'Mustang', col: [0.82, 0.22, 0.02], rijdt: {} },
+  mustang: {
+    get naam() {
+      return taalT('derby.mustang');
+    },
+    col: [0.82, 0.22, 0.02],
+    rijdt: {},
+  },
   hgv: {
-    naam: 'Vrachtwagen',
+    get naam() {
+      return taalT('derby.vrachtwagen');
+    },
     col: [0.86, 0.42, 0.02],
     rijdt: { power: 0.95, topSpeed: 0.85, grip: 1.05 },
     zwaar: true,
-    tekst: 'Vrachtwagen: traag op gang, maar niets remt je af',
+    get tekst() {
+      return taalT('derby.vrachtwagenTraagOp');
+    },
   },
   brand: {
-    naam: 'Brandweerwagen',
+    get naam() {
+      return taalT('derby.brandweerwagen');
+    },
     col: [0.62, 0.012, 0.012],
     rijdt: { power: 1.2, topSpeed: 1, grip: 1.1 },
     zwaar: true,
-    tekst: 'Brandweerwagen: zwaar en sterk, je dendert overal doorheen',
+    get tekst() {
+      return taalT('derby.brandweerwagenZwaarEn');
+    },
   },
 };
 /** wat iets oplevert: punten, wat er in beeld komt, hoe het heet als het dubbel telt, en de regel in de uitslag */
 const DING = {
-  paaltje: [50, 'Paaltje', 'paaltjes', 'klein'],
-  bord: [100, 'Verkeersbord', 'borden', 'bord'],
-  naam: [100, 'Straatnaambord', 'borden', 'bord'],
-  prullenbak: [100, 'Prullenbak', 'prullenbakken', 'klein'],
-  lamp: [150, 'Lantaarnpaal', 'lantaarnpalen', 'lamp'],
-  brandkraan: [200, 'Brandkraan', 'brandkranen', 'klein'],
-  spul: [100, 'Spullen op straat', 'spullen', 'klein'],
-  boom: [200, 'Boom', 'bomen', 'boom'],
-  vat: [250, 'Olievat', 'olievaten', 'vat'],
-  verkeerslicht: [300, 'Verkeerslicht', 'verkeerslichten', 'lamp'],
-  auto: [300, 'Auto', 'auto’s', 'auto'],
-  ram: [200, 'Tegenstander geramd', 'tegenstanders', 'ram'],
-  wrak: [2000, 'Uitgeschakeld', 'tegenstanders', 'wrak'],
+  get paaltje() {
+    return [50, taalT('derby.paaltje'), taalT('derby.paaltjes'), 'klein'];
+  },
+  get bord() {
+    return [100, taalT('derby.verkeersbord'), taalT('derby.borden'), 'bord'];
+  },
+  get naam() {
+    return [100, taalT('derby.straatnaambord'), taalT('derby.borden'), 'bord'];
+  },
+  get prullenbak() {
+    return [100, taalT('derby.prullenbak'), taalT('derby.bakken'), 'klein'];
+  },
+  get lamp() {
+    return [150, taalT('derby.lantaarnpaal'), taalT('derby.palen'), 'lamp'];
+  },
+  get brandkraan() {
+    return [200, taalT('derby.brandkraan'), taalT('derby.kranen'), 'klein'];
+  },
+  get spul() {
+    return [100, taalT('derby.spullenOpStraat'), taalT('derby.spullen'), 'klein'];
+  },
+  get boom() {
+    return [200, taalT('derby.boom'), taalT('derby.bomen'), 'boom'];
+  },
+  get vat() {
+    return [250, taalT('derby.olievat'), taalT('derby.vaten'), 'vat'];
+  },
+  get verkeerslicht() {
+    return [300, taalT('derby.verkeerslicht'), taalT('derby.lichten'), 'lamp'];
+  },
+  get auto() {
+    return [300, taalT('derby.auto'), taalT('derby.autos'), 'auto'];
+  },
+  get ram() {
+    return [200, taalT('derby.tegenstanderGeramd'), taalT('derby.tegenstanders'), 'ram'];
+  },
+  get wrak() {
+    return [2000, taalT('derby.uitgeschakeld'), taalT('derby.tegenstanders'), 'wrak'];
+  },
 };
 const DUBBEL = ['lamp', 'bord', 'ram', 'boom', 'auto', 'vat', 'paaltje'];
 export const dubbelNu = () =>
@@ -163,14 +204,14 @@ export function switchSloopVehicle(type = 'mustang') {
 }
 
 const TOP = 110000,
-  RANG = [
-    [0, 'Brokkenpiloot'],
-    [15000, 'Sloper'],
-    [40000, 'Sloopkogel'],
-    [70000, 'Sloopmeester'],
+  RANG = () => [
+    [0, taalT('derby.brokkenpiloot')],
+    [15000, taalT('derby.sloper')],
+    [40000, taalT('derby.sloopkogel')],
+    [70000, taalT('derby.sloopmeester')],
   ];
 export function sloopRank(score) {
-  return score >= TOP ? `Schrik van ${STAD.naam}` : RANG.findLast(r => score >= r[0])[1];
+  return score >= TOP ? taalT('derby.schrikVan', { stad: STAD.naam }) : RANG().findLast(r => score >= r[0])[1];
 }
 
 export function startSloopDerby() {
@@ -208,7 +249,7 @@ export function startSloopDerby() {
   zetWagen(q.x, q.z, q.h);
   spawnDerbyVaten();
   zetRivalen();
-  ui.toast('Ram de andere wagens en rij omver wat je kunt. Snel achter elkaar telt meer', 'sderby');
+  ui.toast(taalT('derby.ramDeAndere'), 'sderby');
 }
 
 export function stopSloopDerby() {
@@ -262,11 +303,11 @@ function raak(soort, extra = 0) {
   speel('munt', 0.3, { p: 0.85 + d.combo * 0.07, wis: 0 });
   d.combo = Math.min(10, d.combo + 1);
   d.reeks = Math.max(d.reeks, d.combo);
-  toonPlus(dubbel ? `${q[1]}, dubbel` : q[1], punten);
+  toonPlus(dubbel ? taalT('derby.dubbel', { wat: q[1] }) : q[1], punten);
   if (d.score > d.best) {
     if (d.oud && d.best === d.oud) {
       sfx.record?.();
-      ui.toast('Nieuw record', 'sderby-record');
+      ui.toast(taalT('derby.nieuwRecord'), 'sderby-record');
     }
     d.best = d.score;
     try {
@@ -325,14 +366,20 @@ function wijs() {
   if (!b || bd < 25) return '';
   const a = Math.atan2(pl.z - b.z, b.x - pl.x) - pl.h,
     k = Math.atan2(Math.sin(a), Math.cos(a));
-  return `${b.sderby ? 'Tegenstander' : b.mesh ? 'Vaten' : 'Veel te slopen'}: ${ver(bd)} ${Math.abs(k) < 0.6 ? 'vooruit' : Math.abs(k) > 2.4 ? 'achter je' : k > 0 ? 'naar links' : 'naar rechts'}`;
+  return taalT(
+    Math.abs(k) < 0.6 ? 'wijs.vooruit' : Math.abs(k) > 2.4 ? 'wijs.achter' : k > 0 ? 'wijs.links' : 'wijs.rechts',
+    {
+      wat: taalT(b.sderby ? 'wijs.tegenstander' : b.mesh ? 'wijs.vaten' : 'wijs.veel'),
+      d: ver(bd),
+    }
+  );
 }
 
 /** de regel onder de stand: een tip als je even niets raakt, anders wat nu dubbel telt */
 export function sloopTip() {
   const d = sloopDerby;
   if (!d.active) return '';
-  return (d.loopt && d.stil > 6 && wijs()) || `Dubbel: ${dubbelNu()[2]}`;
+  return (d.loopt && d.stil > 6 && wijs()) || taalT('derby.dubbel2', { wat: dubbelNu()[2] });
 }
 
 /** punten op de kaart: de olievaten die er nog staan en de straten waar veel staat */
@@ -359,7 +406,7 @@ export function updateSloopDerby(dt) {
     const n = Math.max(0, Math.ceil(d.aftel));
     if (n < d.roep) {
       d.roep = n;
-      toonPlus(n ? String(n) : 'Start!', 0);
+      toonPlus(n ? String(n) : taalT('derby.start'), 0);
       plus?.classList.add('aftel');
       speel('tel', n ? 0.6 : 0.9, { p: n ? 1 : 1.5, wis: 0 });
     }
@@ -377,14 +424,14 @@ export function updateSloopDerby(dt) {
       const q = nearest(pl.x, pl.z, CARS, 400) || startWeg();
       place(q.x, q.z, q.h);
       zetWagen(q.x, q.z, q.h);
-      ui.toast('Je wagen staat weer op de weg', 'sderby-weg');
+      ui.toast(taalT('derby.jeWagenStaat'), 'sderby-weg');
     }
   } else d.weg = 0;
   // vastgereden tegen een gevel of hek: na een paar tellen vanzelf rechtzetten
   d.klem = pl.mode === 'car' && v < 1.5 && (Math.abs(input.y) > 0.2 || pl.muur > 0.5) ? (d.klem || 0) + dt : 0;
   if (d.klem > 2.5) {
     d.klem = 0;
-    if (G.rechtzetten?.()) ui.toast('Je wagen staat weer recht', 'sderby-weg');
+    if (G.rechtzetten?.()) ui.toast(taalT('derby.jeWagenStaatWeer'), 'sderby-weg');
   }
   stapRivalen(dt, d.loopt, (soort, n) => {
     if (soort !== 'ram') {
@@ -399,7 +446,7 @@ export function updateSloopDerby(dt) {
   if (d.comboT > 0 && (d.comboT -= dt) <= 0) d.combo = 1;
   if (was > 30 && d.timeLeft <= 30) {
     speel('klaar', 0.4, { wis: 0 });
-    ui.toast('Nog een halve minuut', 'sderby-30');
+    ui.toast(taalT('derby.nogEenHalve'), 'sderby-30');
   }
   if (d.timeLeft <= 10 && d.timeLeft > 0) {
     document.body.classList.add('sloop-slot');
@@ -425,35 +472,46 @@ function einde() {
   }
   if (record) sfx.record?.();
   else sfx.win?.();
-  const volgende = RANG.find(r => r[0] > d.score) || (d.score < TOP ? [TOP, `Schrik van ${STAD.naam}`] : null);
+  const volgende =
+    RANG().find(r => r[0] > d.score) || (d.score < TOP ? [TOP, taalT('derby.schrikVan', { stad: STAD.naam })] : null);
   const stand = record
     ? d.oud
-      ? `Je oude record was ${d.oud} punten.`
-      : 'Dit is je eerste record.'
-    : `Je record staat op ${d.best} punten.`;
+      ? taalT('derby.jeOudeRecord', { n: d.oud })
+      : taalT('derby.ditIsJe')
+    : taalT('derby.jeRecordStaat', { n: d.best });
   toonUitslag({
-    kop: record ? 'Nieuw record' : sloopRank(d.score),
-    baan: `Twee minuten slopen met de ${d.type === 'mustang' ? 'Mustang' : WAGENS[d.type].naam.toLowerCase()}`,
+    kop: record ? taalT('derby.nieuwRecord') : sloopRank(d.score),
+    baan:
+      d.type === 'mustang'
+        ? taalT('derby.metMustang')
+        : taalT('derby.tweeMinuten', { wagen: WAGENS[d.type].naam.toLowerCase() }),
+    meta: { punten: d.score },
     rijen: [
-      { naam: 'Punten', tijd: d.score, ik: true },
+      { naam: taalT('derby.punten'), tijd: d.score, ik: true },
       ...[
-        ['wrak', 'Tegenstanders uitgeschakeld'],
-        ['ram', 'Keer geramd'],
-        ['auto', 'Auto’s'],
-        ['vat', 'Olievaten'],
-        ['lamp', 'Lantaarnpalen en verkeerslichten'],
-        ['bord', 'Borden'],
-        ['boom', 'Bomen'],
-        ['klein', 'Paaltjes, bankjes en ander spul'],
+        ['wrak', taalT('derby.tegenstandersUitgeschakeld')],
+        ['ram', taalT('derby.keerGeramd')],
+        ['auto', taalT('derby.autos2')],
+        ['vat', taalT('derby.olievaten')],
+        ['lamp', taalT('derby.lantaarnpalenEnVerkeerslichten')],
+        ['bord', taalT('derby.borden2')],
+        ['boom', taalT('derby.bomen2')],
+        ['klein', taalT('derby.paaltjesBankjesEn')],
       ]
         .filter(([k]) => n(k))
         .map(([k, t]) => ({ naam: t, tijd: n(k) })),
-      { naam: 'Beste reeks', tijd: `${d.reeks} keer` },
+      { naam: taalT('derby.besteReeks'), tijd: taalT('derby.keer', { n: d.reeks }) },
     ],
-    tekst: `Rang: ${sloopRank(d.score)}.${volgende ? ` Nog ${volgende[0] - d.score} punten tot ${volgende[1]}.` : ''} ${stand}`,
+    tekst: [
+      taalT('derby.rang', { rang: sloopRank(d.score) }),
+      volgende && taalT('derby.totVolgende', { n: volgende[0] - d.score, rang: volgende[1] }),
+      stand,
+    ]
+      .filter(Boolean)
+      .join(' '),
     knoppen: [
-      ['Nog een keer', startSloopDerby],
-      ['Verder rijden', null],
+      [taalT('derby.nogEenKeer'), startSloopDerby],
+      [taalT('derby.verderRijden'), null],
     ],
   });
 }

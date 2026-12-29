@@ -11,7 +11,7 @@ export default {
   woef: 'Woof!',
   aaien: 'Pet the dog',
   voeren: 'Feed the ducks',
-  opjagen: 'Shoo the pigeons',
+  opjagen: 'Chase the pigeons',
   schommelen: 'Swing',
   wipkip: 'Ride the spring chicken',
   glijbaan: 'Go down the slide',

@@ -1,11 +1,15 @@
 // De grote kaart: altijd met M (of een tik op het kaartje) over het spel heen. Slepen en zoomen, lagen aan en uit, zoeken,
 // een route ergens heen of er meteen heen. Speel je alleen, dan staat het spel zolang stil; met anderen erbij loopt het door.
+import { actief, sticks } from '../../engine/kern/invoer/pad.js';
+import { laatGaan } from '../../engine/kern/invoer/focus.js';
+import { plekVan } from '../../engine/kern/invoer/padtabel.js';
 import { haak } from '../../engine/kern/haken.js';
 import { G, GEB, rand, clamp } from '../../engine/kern/core.js';
 import { STAD, sleutel } from '../../engine/kern/stad.js';
 import { input } from '../../engine/kern/input.js';
 import { rol, uitlegToets } from '../../engine/kern/toetsen.js';
 import { net, nearSegs, streetAt } from '../../engine/wereld/net.js';
+import { vakStand } from '../../engine/wereld/vakken.js';
 import { shops } from '../../engine/wereld/shops.js';
 import { live, haalRegeling, patronen } from '../../engine/kern/live.js';
 import { S } from '../../engine/kern/voortgang.js';
@@ -19,6 +23,7 @@ import { eigen, zetBestemming, wisBestemming, waar, afstand, KLEUR } from './rou
 import { reis, reisReden } from './reizen.js';
 import { straten, gebieden } from './zoeken.js';
 import { zoekIn } from './treffers.js';
+import { t as tekst2 } from '../taal/index.js';
 
 const el = (n, t, c) => {
   const q = document.createElement(n);
@@ -34,18 +39,18 @@ const el = (n, t, c) => {
   document.head.append(l);
 }
 
-const LAGEN = [
-  ['plekken', 'Plekken'],
-  ['sterren', 'Sterren'],
-  ['spel', 'Opdrachten'],
-  ['winkels', 'Winkels'],
-  ['haltes', 'Haltes en lijnen'],
-  ['mensen', 'Mensen'],
+const LAGEN = () => [
+  ['plekken', tekst2('kaart.lagen.plekken')],
+  ['sterren', tekst2('kaart.lagen.sterren')],
+  ['spel', tekst2('kaart.lagen.spel')],
+  ['winkels', tekst2('kaart.lagen.winkels')],
+  ['haltes', tekst2('kaart.lagen.haltes')],
+  ['mensen', tekst2('kaart.lagen.mensen')],
 ];
 let lagen = null;
 const leesLagen = () => {
   if (lagen) return lagen;
-  lagen = Object.fromEntries(LAGEN.map(([k]) => [k, true]));
+  lagen = Object.fromEntries(LAGEN().map(([k]) => [k, true]));
   try {
     Object.assign(lagen, JSON.parse(localStorage.getItem(sleutel('kaart-lagen')) || '{}'));
   } catch {}
@@ -83,18 +88,20 @@ function halten() {
         if (!P.has(k))
           P.set(k, {
             n: kortHalte(h.n),
-            s: h.lijnen.length ? `Halte, lijn ${h.lijnen.slice(0, 5).join(', ')}` : 'Halte',
+            s: h.lijnen.length
+              ? tekst2('kaart.halteLijn', { lijnen: h.lijnen.slice(0, 5).join(', ') })
+              : tekst2('kaart.halte'),
             x: h.x,
             z: h.z,
           });
       }
     return [...P.values()];
   }
-  return B.halten().map(h => ({ n: h[0], s: 'Halte', x: h[1], z: -h[2] }));
+  return B.halten().map(h => ({ n: h[0], s: tekst2('kaart.halte'), x: h[1], z: -h[2] }));
 }
 const winkel = q => ({
   n: q.name,
-  s: `${q.soort || 'Winkel'}${q.y > 5 ? ', eerste verdieping' : q.y < 1 && q.stijl === 'onder' ? ', kelder' : ''}`,
+  s: `${q.soort || tekst2('kaart.winkel')}${q.y > 5 ? tekst2('kaart.verdieping') : q.y < 1 && q.stijl === 'onder' ? tekst2('kaart.kelder') : ''}`,
   x: q.x + q.nx * 2.2,
   z: q.z + q.nz * 2.2,
   px: q.x,
@@ -103,8 +110,8 @@ const winkel = q => ({
 const plek = p => {
   const f = S.found.includes(p[0]);
   return {
-    n: f ? p[1] : 'Nog niet ontdekt',
-    s: f ? 'Plek' : 'Ga erheen om hem te ontdekken',
+    n: f ? p[1] : tekst2('kaart.onontdekt'),
+    s: f ? tekst2('kaart.plek') : tekst2('kaart.onontdektSub'),
     x: p[2],
     z: p[3],
     geheim: !f,
@@ -113,7 +120,7 @@ const plek = p => {
 const mensen = () =>
   figuren
     .filter(f => f.def && inUren(f.def, G.hour))
-    .map(f => ({ n: f.def.naam.replace(/^./, c => c.toUpperCase()), s: 'Om mee te praten', x: f.h.x, z: f.h.z }));
+    .map(f => ({ n: f.def.naam.replace(/^./, c => c.toUpperCase()), s: tekst2('kaart.praten'), x: f.h.x, z: f.h.z }));
 let lijst = null,
   lijstT = 0;
 function zoeklijst() {
@@ -472,7 +479,14 @@ function wijsAan(x, z) {
   for (const m of G.modeMarkers?.() || [])
     if (L[m.tx === '★' ? 'sterren' : 'spel'])
       kijk({
-        n: m.tx === '★' ? 'Gouden ster' : m.tx === '!' ? 'Opdracht' : m.tx === 'H' ? 'Halte' : 'Punt van het spel',
+        n:
+          m.tx === '★'
+            ? tekst2('kaart.ster')
+            : m.tx === '!'
+              ? tekst2('kaart.opdracht')
+              : m.tx === 'H'
+                ? tekst2('kaart.halte')
+                : tekst2('kaart.punt'),
         s: '',
         x: m.x,
         z: m.z,
@@ -480,7 +494,7 @@ function wijsAan(x, z) {
   if (best) return best;
   if (rand(x, z) <= 0) return null;
   const s = streetAt(x, z);
-  return { n: s || 'Punt op de kaart', s: s ? 'Op de kaart aangewezen' : '', x, z };
+  return { n: s || tekst2('kaart.opKaart'), s: s ? tekst2('kaart.aangewezen') : '', x, z };
 }
 function kies(o, ga) {
   keus = o;
@@ -502,12 +516,12 @@ function knop(t, f, c) {
 function doeRoute(o = keus) {
   if (!o) return;
   setWay && !game.job && setWay(null);
-  zetBestemming(o.x, o.z, o.geheim ? 'een nieuwe plek' : o.n);
+  zetBestemming(o.x, o.z, o.geheim ? tekst2('kaart.nieuw') : o.n);
   sluit();
 }
 function doeReis(o = keus) {
   if (!o || reisReden() || o.geheim) return;
-  const naam = o.n === 'Punt op de kaart' ? '' : o.n;
+  const naam = o.n === tekst2('kaart.opKaart') ? '' : o.n;
   sluit();
   reis(o.x, o.z, naam);
 }
@@ -520,8 +534,8 @@ function kaartjeZet() {
     if (eigen.doel)
       kaartje.append(
         el('h3', eigen.doel.naam),
-        el('p', `Route aan, nog ${afstand(eigen.rest || 0)}`),
-        knop('Route wissen', () => {
+        el('p', tekst2('kaart.routeAan', { ver: afstand(eigen.rest || 0) })),
+        knop(tekst2('kaart.routeWis'), () => {
           wisBestemming();
           kaartjeZet();
           vraag();
@@ -530,29 +544,32 @@ function kaartjeZet() {
     return;
   }
   const [px, pz] = waar(),
-    reden = o.geheim ? 'Deze plek moet je zelf ontdekken.' : reisReden(),
+    reden = o.geheim ? tekst2('kaart.zelfOntdekken') : reisReden(),
     is = eigen.doel && Math.hypot(eigen.doel.x - o.x, eigen.doel.z - o.z) < 2;
   const rij = el('div', undefined, 'ks-doe');
   rij.append(
     is
-      ? knop('Route wissen', () => {
+      ? knop(tekst2('kaart.routeWis'), () => {
           wisBestemming();
           kaartjeZet();
           vraag();
         })
-      : knop('Route hierheen', () => doeRoute(), 'ks-eerst')
+      : knop(tekst2('kaart.routeHier'), () => doeRoute(), 'ks-eerst')
   );
-  if (!reden) rij.append(knop('Ga hierheen', () => doeReis()));
+  if (!reden) rij.append(knop(tekst2('kaart.gaHier'), () => doeReis()));
   const x = knop('×', () => kies(null), 'ks-weg');
-  x.setAttribute('aria-label', 'Keuze sluiten');
+  x.setAttribute('aria-label', tekst2('kaart.sluitKeuze'));
   kaartje.append(
     x,
     el('h3', o.n),
-    el('p', [o.s, `${afstand(Math.hypot(o.x - px, o.z - pz))} van hier`].filter(Boolean).join('. ')),
+    el(
+      'p',
+      [o.s, tekst2('kaart.vanHier', { ver: afstand(Math.hypot(o.x - px, o.z - pz)) })].filter(Boolean).join('. ')
+    ),
     rij
   );
   if (reden) kaartje.append(el('p', reden, 'ks-reden'));
-  if (game.job) kaartje.append(el('p', 'Het doel van je opdracht blijft geel op de kaart staan.', 'ks-reden'));
+  if (game.job) kaartje.append(el('p', tekst2('kaart.doelBlijft'), 'ks-reden'));
 }
 function zoek() {
   const q = zoekveld.value.trim();
@@ -578,7 +595,7 @@ function zoek() {
       return li;
     })
   );
-  if (!L.length) treffers.append(el('li', 'Niets gevonden. Probeer een deel van de naam.'));
+  if (!L.length) treffers.append(el('li', tekst2('kaart.niets')));
 }
 /** onder de keuze: snel naar een wijk, en de plekken die je al kent */
 function extraZet() {
@@ -589,9 +606,9 @@ function extraZet() {
     d.append(...L.map(o => knop(o.n, () => kies(o, true))));
     extra.append(el('h4', kop), d);
   };
-  rij('Wijken', STAD.wijken?.length ? gebieden().slice(0, 20) : []);
+  rij(tekst2('kaart.wijken'), STAD.wijken?.length ? gebieden().slice(0, 20) : []);
   rij(
-    `Ontdekt: ${PLACES.filter(p => S.found.includes(p[0])).length} van ${PLACES.length}`,
+    tekst2('kaart.ontdekt', { n: PLACES.filter(p => S.found.includes(p[0])).length, tot: PLACES.length }),
     PLACES.filter(p => S.found.includes(p[0])).map(plek)
   );
 }
@@ -602,7 +619,7 @@ function maak() {
   e.id = 'kaartscherm';
   e.hidden = true;
   e.setAttribute('role', 'dialog');
-  e.setAttribute('aria-label', 'Kaart');
+  e.setAttribute('aria-label', tekst2('kaart.kaart'));
   const vak = el('div', undefined, 'ks-vak');
   doek = el('canvas');
   vak.append(doek);
@@ -614,10 +631,10 @@ function maak() {
       return b;
     };
   knoppen.append(
-    kz('+', 'Inzoomen', () => zoomOm(1.5)),
-    kz('−', 'Uitzoomen', () => zoomOm(1 / 1.5)),
-    kz('Ik', 'Naar waar ik ben', () => zet(...waar(), Math.max(V.k, 1))),
-    kz('Stad', 'De hele stad', () => {
+    kz('+', tekst2('kaart.in'), () => zoomOm(1.5)),
+    kz('−', tekst2('kaart.uit'), () => zoomOm(1 / 1.5)),
+    kz(tekst2('kaart.ik'), tekst2('kaart.ikNaar'), () => zet(...waar(), Math.max(V.k, 1))),
+    kz(tekst2('kaart.stad'), tekst2('kaart.stadHeel'), () => {
       const q = kMin();
       zet(q.x, q.z, q.k);
     })
@@ -625,20 +642,23 @@ function maak() {
   vak.append(knoppen);
   zij = el('aside');
   const kop = el('header'),
-    dicht = knop('Sluiten', () => sluit(), 'ks-dicht');
-  kop.append(el('h2', 'Kaart'), dicht);
+    dicht = knop(tekst2('kaart.sluiten'), () => sluit(), 'ks-dicht');
+  kop.append(el('h2', tekst2('kaart.kaart')), dicht);
   zoekveld = el('input');
   zoekveld.type = 'search';
-  zoekveld.placeholder = 'Zoek straat, winkel of plek';
+  zoekveld.placeholder = tekst2('kaart.zoekPlek');
   zoekveld.autocomplete = 'off';
   zoekveld.spellcheck = false;
-  zoekveld.setAttribute('aria-label', 'Zoeken op de kaart');
+  zoekveld.setAttribute('aria-label', tekst2('kaart.zoeken'));
   zoekveld.oninput = zoek;
   treffers = el('ul', undefined, 'ks-treffers');
   kaartje = el('div', undefined, 'ks-keus');
   extra = el('div', undefined, 'ks-extra');
   lagenvak = el('div', undefined, 'ks-lagen');
   zij.append(kop, zoekveld, treffers, kaartje, lagenvak, extra);
+  const uitleg = el('p', undefined, 'ks-pad');
+  uitleg.dataset.uitleg = tekst2('kaart.pad');
+  vak.append(uitleg);
   e.append(vak, zij);
   document.body.append(e);
   // slepen, knijpen en tikken
@@ -710,20 +730,24 @@ function lagenZet() {
       haltes: live.haltes.length || B.halten().length,
       mensen: figuren.length,
     };
+  const v = vakStand();
   lagenvak.replaceChildren(
-    el('h4', 'Op de kaart'),
-    ...LAGEN.filter(([k]) => heeft[k]).map(([k, t]) => {
-      const b = knop(t, () => {
-        L[k] = !L[k];
-        b.setAttribute('aria-pressed', L[k]);
-        try {
-          localStorage.setItem(sleutel('kaart-lagen'), JSON.stringify(L));
-        } catch {}
-        vraag();
-      });
-      b.setAttribute('aria-pressed', !!L[k]);
-      return b;
-    })
+    ...(v.gemaakt < v.alle ? [el('p', tekst2('kaart.maken', { gemaakt: v.gemaakt, alle: v.alle }))] : []), // prettier-ignore
+    el('h4', tekst2('kaart.laagKop')),
+    ...LAGEN()
+      .filter(([k]) => heeft[k])
+      .map(([k, t]) => {
+        const b = knop(t, () => {
+          L[k] = !L[k];
+          b.setAttribute('aria-pressed', L[k]);
+          try {
+            localStorage.setItem(sleutel('kaart-lagen'), JSON.stringify(L));
+          } catch {}
+          vraag();
+        });
+        b.setAttribute('aria-pressed', !!L[k]);
+        return b;
+      })
   );
 }
 
@@ -766,38 +790,41 @@ function toets(ev) {
   }
 }
 addEventListener('keydown', toets, true);
-let padT = 0,
-  padOud = 0;
+let padT = 0;
+/** linkerstick schuift, trekkers of rechterstick zoomen; de knoppen komen via padKnop, het kruisje gaat langs de knoppen ernaast */
 function pad(t) {
   if (!open) return;
   requestAnimationFrame(pad);
   const dt = Math.min(0.05, (t - padT) / 1000 || 0);
   padT = t;
-  const g = [...(navigator.getGamepads?.() || [])].find(p => p?.connected);
-  if (!g) return;
-  const as = i => (Math.abs(g.axes[i] || 0) > 0.18 ? g.axes[i] : 0),
-    x = as(0),
-    y = as(1),
-    zm = (g.buttons[7]?.value || 0) - (g.buttons[6]?.value || 0) - as(3);
-  if (x || y) {
+  const p = actief();
+  if (!p || document.querySelector('.fk-laag')) return;
+  const { l, r } = sticks(p),
+    zm = p.los ? (p.k.R || 0) - (p.k.ZL || p.k.ZR || 0) : (p.k.ZR || 0) - (p.k.ZL || 0) - r.y;
+  if (l.x || l.y) {
     kruis = true;
-    zet(V.x + (x * 420 * dt) / V.k, V.z + (y * 420 * dt) / V.k);
+    laatGaan();
+    zet(V.x + (l.x * 420 * dt) / V.k, V.z + (l.y * 420 * dt) / V.k);
   }
   if (Math.abs(zm) > 0.1) {
     kruis = true;
-    zoomOm(Math.exp(zm * 1.8 * dt));
+    zoomOm(Math.exp(clamp(zm, -1, 1) * 1.8 * dt));
   }
-  const nu = g.buttons.reduce((a, b, i) => a | (b.pressed ? 1 << i : 0), 0),
-    neer = nu & ~padOud;
-  padOud = nu;
-  if (neer & 1) {
+}
+/** een knop van de controller; true als de kaart hem gebruikt. Staat er iets aangewezen, dan is bevestigen van die knop */
+function padKnop(k, p, gekozen) {
+  if (k === plekVan('ja', p.soort)) {
+    if (gekozen) return false;
     kruis = true;
     const o = wijsAan(V.x, V.z);
     if (o) kies(o);
-  } // A: kiezen wat onder het kruis ligt
-  if (neer & 4) doeRoute(); // X
-  if (neer & 8) doeReis(); // Y
-  if (!pauze && neer & 2) sluit(); // B; staat het spel stil, dan doet de invoer dat al
+    vraag();
+  } else if (k === plekVan('nee', p.soort)) sluit();
+  else if (k === 'links') doeRoute();
+  else if (k === 'boven') doeReis();
+  else if (k === 'min' || k === 'plus') sluit();
+  else return false;
+  return true;
 }
 
 /** mag de kaart nu open? */
@@ -867,7 +894,6 @@ export function openKaart() {
   klok = setInterval(() => {
     if (!pauze || n++ < 6) vraag();
   }, 500);
-  padOud = 0xffff;
   padT = performance.now();
   requestAnimationFrame(pad);
 }
@@ -884,7 +910,7 @@ export function sluit() {
   e.hidden = true;
   document.body.classList.remove('kaart-open');
 }
-/** toets M, knop 8 van een controller en de knop Kaart */
+/** toets M en de knop Kaart */
 export function wisselKaart() {
   if (open) return sluit();
   if (samen() && !document.body.classList.contains('touch')) return; // met meer op één toetsenbord is M de driftknop van speler twee; daar opent B de kaart
@@ -899,13 +925,13 @@ addEventListener('keydown', ev => {
 
 export function initKaart(bron) {
   B = bron;
-  G.kaart = { open: openKaart, sluit, wissel: wisselKaart, isOpen: kaartOpen };
+  G.kaart = { open: openKaart, sluit, wissel: wisselKaart, isOpen: kaartOpen, padKnop };
   // een tik op het kaartje in beeld opent de grote
   const k = document.getElementById('kaartje');
   if (k) {
-    k.title = `Grote kaart (${uitlegToets('M')})`;
+    k.title = tekst2('kaart.groot', { toets: uitlegToets('M') });
     k.setAttribute('role', 'button');
-    k.setAttribute('aria-label', 'Grote kaart openen');
+    k.setAttribute('aria-label', tekst2('kaart.grootOpen'));
     k.addEventListener('pointerdown', ev => ev.stopPropagation());
     k.addEventListener('click', ev => {
       ev.stopPropagation();

@@ -1050,6 +1050,7 @@ export function updateRaces(dt) {
                 [t('doorNaar', { baan: volgende.naam }), () => startStreetRace(volgende.id)],
                 [t('vrij')],
               ],
+              meta: { record: !!(rec && oudste) },
             });
             naUitslag(duel, rit);
           }

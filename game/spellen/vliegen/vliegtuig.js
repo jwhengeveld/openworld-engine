@@ -1,6 +1,7 @@
 // Vliegen boven de stad: drie toestellen, een baan van ringen op tijd, starten en landen.
 // Het gevoel van de assen komt uit tailfin (MIT, © 2026 Felix Yang), de meekantelende camera en het vliegen naar een
 // richtpunt uit slop-singapore (MIT, © 2026 Mr.doob) en OpenSkyFlight (MIT, © jeanjerome).
+import { knopNaam, knopOf } from '../../engine/kern/invoer/acties.js';
 import { STAD, eigenSleutel } from '../../engine/kern/stad.js';
 import * as T from 'three';
 import { G, rand, ground, cls, clamp, lerp, rayWalls } from '../../engine/kern/core.js';
@@ -20,12 +21,16 @@ import { speel } from '../../engine/geluid/klank.js';
 import { toonUitslag, sluitUitslag } from '../uitslag.js';
 import { klok } from '../deel.js';
 import { zoekVeld, bouwVeld, toonVeld, inBaan, opBaan, HELLING, RICHT, BREED } from './veld.js';
+import { getal } from '../../engine/kern/taal/taal.js';
+import { t as tekst } from './taal/index.js';
 
 /** min/kruis/max/turbo in m/s; rol en neus: [grootste hoek, draaisnelheid, versnelling] in graden; bocht: hoeveel scherper dan echt */
 export const PLANE_TYPES = {
   sport: {
     id: 'sport',
-    naam: 'Sportvliegtuig',
+    get naam() {
+      return tekst('vlucht.sportvliegtuig');
+    },
     min: 20,
     kruis: 40,
     max: 56,
@@ -39,7 +44,9 @@ export const PLANE_TYPES = {
   },
   jet: {
     id: 'jet',
-    naam: 'Straaljager',
+    get naam() {
+      return tekst('vlucht.straaljager');
+    },
     min: 34,
     kruis: 70,
     max: 104,
@@ -53,7 +60,9 @@ export const PLANE_TYPES = {
   },
   biplane: {
     id: 'biplane',
-    naam: 'Dubbeldekker',
+    get naam() {
+      return tekst('vlucht.dubbeldekker');
+    },
     min: 15,
     kruis: 30,
     max: 42,
@@ -67,7 +76,9 @@ export const PLANE_TYPES = {
   },
   heli: {
     id: 'heli',
-    naam: 'Helikopter',
+    get naam() {
+      return tekst('vlucht.helikopter');
+    },
     heli: true,
     min: 0,
     kruis: 28,
@@ -197,10 +208,18 @@ const lees = (k, d) => {
     } catch {}
   };
 const MET = {
-  sport: 'met het sportvliegtuig',
-  jet: 'met de straaljager',
-  biplane: 'met de dubbeldekker',
-  heli: 'met de helikopter',
+  get sport() {
+    return tekst('vlucht.metHetSportvliegtuig');
+  },
+  get jet() {
+    return tekst('vlucht.metDeStraaljager');
+  },
+  get biplane() {
+    return tekst('vlucht.metDeDubbeldekker');
+  },
+  get heli() {
+    return tekst('vlucht.metDeHelikopter');
+  },
 };
 const record = () => {
   try {
@@ -297,7 +316,7 @@ export function setPlaneType(type = 'sport') {
     if (!plane.grond) plane.speed = clamp(plane.speed, t.min, t.max);
     if (planeState.ringsHit) {
       opnieuw();
-      ui.toast('Ander toestel: de ronde begint opnieuw bij ring 1', 'wissel');
+      ui.toast(tekst('vlucht.anderToestelDe'), 'wissel');
     }
   }
 }
@@ -361,7 +380,7 @@ export function startPlane(type = planeState.type) {
   });
   grp.visible = true;
   voorbereiden();
-  ui.toast('Vlieg door de oranje ringen, zo snel als je kunt', 'plane');
+  ui.toast(tekst('vlucht.vliegDoorDe'), 'plane');
   if (merk) merk.hidden = true;
 }
 export function stopPlane() {
@@ -388,7 +407,7 @@ export function stopPlane() {
 export function togglePlaneSmoke() {
   if (!planeState.active) return;
   planeState.smoke = !planeState.smoke;
-  ui.toast(planeState.smoke ? 'Rook aan' : 'Rook uit', 'psmoke');
+  ui.toast(planeState.smoke ? tekst('vlucht.rookAan') : tekst('vlucht.rookUit'), 'psmoke');
 }
 
 function crash(reden) {
@@ -400,7 +419,7 @@ function crash(reden) {
   triggerExplosion(plane.x, plane.y, plane.z, 12, 1);
   rook.wis();
   if (planeState.ringsHit) planeState.tijd += 5;
-  ui.toast(planeState.ringsHit ? `${reden}. 5 seconden erbij` : reden, 'crash');
+  ui.toast(planeState.ringsHit ? tekst('vlucht.secondenErbij', { reden }) : reden, 'crash');
   // een plek schuin achter de klap vanwaar je hem ook echt ziet: niet achter een muur
   const x = plane.x,
     y = plane.y,
@@ -490,9 +509,9 @@ export function planeStep(dt) {
     plane.y = Math.min(420, plane.y + plane.vy * dt);
     waai(dt);
     if (plane.y <= laagste) {
-      if (!plane.grond && plane.vy < -9.5) return crash('Te hard geland met de helikopter');
+      if (!plane.grond && plane.vy < -9.5) return crash(tekst('vlucht.teHardGeland'));
       if (!plane.grond) {
-        if (cls(plane.x, plane.z) === WATER) return crash('Je kwam in het water terecht');
+        if (cls(plane.x, plane.z) === WATER) return crash(tekst('vlucht.jeKwamIn'));
         plane.grond = true;
         sfx.landing?.(clamp(-plane.vy / 8, 0.2, 0.9));
         if (planeState.les) raakt();
@@ -506,7 +525,7 @@ export function planeStep(dt) {
       plane.x = ox;
       plane.y = oy;
       plane.z = oz;
-      return crash('Dat was een gebouw');
+      return crash(tekst('vlucht.datWasEen'));
     }
     planeState.overtrek = false;
     planeState.alt = Math.max(0, Math.round(plane.y - u.onder - Math.max(0, gh)));
@@ -630,7 +649,7 @@ export function planeStep(dt) {
     plane.h += clamp(hoekV(plane.h, a), -1, 1) * dt * 1.8;
     if (hulp <= 0) {
       hulp = 8;
-      ui.toast('Hier houdt de kaart op. Je draait vanzelf terug', 'rand');
+      ui.toast(tekst('vlucht.hierHoudtDe'), 'rand');
     }
   }
   hulp -= dt;
@@ -651,8 +670,9 @@ export function planeStep(dt) {
     laagste = gh + u.onder;
   if (plane.y <= laagste) {
     if (!G_) {
-      if (plane.vy < -7.5 || Math.abs(plane.roll) > 0.5 || plane.pitch < -0.32) return crash('Te hard neergekomen');
-      if (cls(plane.x, plane.z) === WATER) return crash('Je kwam in het water terecht');
+      if (plane.vy < -7.5 || Math.abs(plane.roll) > 0.5 || plane.pitch < -0.32)
+        return crash(tekst('vlucht.teHardNeergekomen'));
+      if (cls(plane.x, plane.z) === WATER) return crash(tekst('vlucht.jeKwamIn'));
       plane.grond = true;
       if (planeState.les) raakt();
       planeState.netjes =
@@ -660,7 +680,7 @@ export function planeStep(dt) {
       sfx.landing?.(clamp(-plane.vy / 7, 0.3, 1));
       G.shake?.(0.35);
       sparks(plane.x, gh + 0.1, plane.z, 6);
-      if (plane.speed > 12) ui.toast('Aan de grond. Gas dicht om te remmen', 'land');
+      if (plane.speed > 12) ui.toast(tekst('vlucht.aanDeGrond'), 'land');
     }
     plane.y = laagste;
     neus.hoek = Math.max(0, neus.hoek);
@@ -670,10 +690,10 @@ export function planeStep(dt) {
     plane.x = ox;
     plane.y = oy;
     plane.z = oz;
-    return crash('Dat was een gebouw');
+    return crash(tekst('vlucht.datWasEen'));
   }
   if (plane.grond) {
-    if (cls(plane.x, plane.z) === WATER && gh < ground(ox, oz, oy + 3).h + 0.5) return crash('Je reed het water in');
+    if (cls(plane.x, plane.z) === WATER && gh < ground(ox, oz, oy + 3).h + 0.5) return crash(tekst('vlucht.jeReedHet'));
     if (plane.speed < 1.5 && planeState.netjes) {
       geland(planeState.netjes === 2);
       planeState.netjes = 0;
@@ -769,8 +789,8 @@ export function lesStand() {
     v = L.veld,
     d = v ? RICHT - inBaan(v, plane.x, plane.z).langs : 0;
   return {
-    rechts: v && d > 0 && !L.tik ? { groot: `${Math.round(d / 10) * 10} m`, s: 'tot de baan' } : undefined,
-    wind: L.w ? `zijwind van ${L.kant > 0 ? 'links' : 'rechts'}` : 'windstil',
+    rechts: v && d > 0 && !L.tik ? { groot: `${Math.round(d / 10) * 10} m`, s: tekst('vlucht.totDeBaan') } : undefined,
+    wind: L.w ? tekst(L.kant > 0 ? 'vlucht.windLinks' : 'vlucht.windRechts') : tekst('vlucht.windstil'),
   };
 }
 /** de volgende ring gezien vanuit het toestel: kompaskoers, afstand en hoogteverschil */
@@ -790,9 +810,24 @@ function doel() {
 }
 // ---- de landingsopdracht: aanvliegen op de grasbaan, met een cijfer voor hoe je neerkomt; vanaf niveau 2 met zijwind
 export const NIVEAUS = [
-  { naam: 'Windstil', wind: 0 },
-  { naam: 'Zijwind', wind: 3 },
-  { naam: 'Harde wind', wind: 5.5 },
+  {
+    get naam() {
+      return tekst('vlucht.niveauWindstil');
+    },
+    wind: 0,
+  },
+  {
+    get naam() {
+      return tekst('vlucht.zijwind');
+    },
+    wind: 3,
+  },
+  {
+    get naam() {
+      return tekst('vlucht.hardeWind');
+    },
+    wind: 5.5,
+  },
 ];
 const landKey = n => VK + 'land-' + n;
 export const landRecord = n => {
@@ -826,15 +861,13 @@ export async function startLanding(niveau = 0) {
   if (!v) {
     planeState.les = null;
     opnieuw();
-    ui.toast('Hier is geen open veld om op te landen', 'land');
+    ui.toast(tekst('vlucht.hierIsGeen'), 'land');
     return;
   }
   L.veld = v;
   aanvliegen();
   ui.toast(
-    niveau
-      ? `Zijwind van ${L.kant > 0 ? 'links' : 'rechts'}: stuur er iets tegenin`
-      : 'Vlieg door de poortjes naar de grasbaan en zet hem zacht neer',
+    niveau ? tekst(L.kant > 0 ? 'vlucht.tegenLinks' : 'vlucht.tegenRechts') : tekst('vlucht.vliegDoorDePoortjes'),
     'land'
   );
 }
@@ -898,7 +931,7 @@ function lesStap(dt) {
   if (!L.tik || L.gedaan) return;
   if (!plane.grond && planeState.alt > 10) {
     L.tik = null;
-    ui.toast('Doorgestart. Draai rond en probeer het nog eens', 'land');
+    ui.toast(tekst('vlucht.doorgestartDraaiRond'), 'land');
     return;
   }
   L.t += dt;
@@ -928,59 +961,73 @@ function cijfer() {
   if (tot >= 60) sfx.win?.();
   else speel('klaar', 0.7);
   const kop = !k.op
-      ? 'Naast de baan'
+      ? tekst('vlucht.naastDeBaan')
       : tot >= 85
-        ? 'Perfecte landing'
+        ? tekst('vlucht.perfecteLanding')
         : tot >= 65
-          ? 'Mooie landing'
+          ? tekst('vlucht.mooieLanding')
           : tot >= 40
-            ? 'Je staat aan de grond'
-            : 'Dat was een stuiter',
+            ? tekst('vlucht.jeStaatAan')
+            : tekst('vlucht.datWasEenStuiter'),
     door = L.niveau + 1 < NIVEAUS.length && tot >= 60;
   toonUitslag({
     kop,
-    baan: `Landing ${NIVEAUS[L.niveau].naam.toLowerCase()} ${MET[planeState.type]}: ${tot} van 100`,
+    meta: { landing: tot },
+    baan: tekst('vlucht.landingVan', { n: NIVEAUS[L.niveau].naam.toLowerCase(), met: MET[planeState.type], tot }),
     rijen: [
-      { naam: `Zacht (${k.vy.toFixed(1).replace('.', ',')} m/s)`, tijd: `${zacht} van 40` },
-      { naam: `Midden (${Math.round(Math.abs(k.zij))} m ernaast)`, tijd: `${midden} van 25` },
-      { naam: t.heli ? 'Midden op het veld' : 'Bij de blokken', tijd: `${plek} van 25` },
-      { naam: 'Recht op de baan', tijd: `${recht} van 10` },
-      { naam: 'Totaal', tijd: String(tot), ik: true },
+      { naam: tekst('vlucht.zacht', { v: getal(k.vy, 1) }), tijd: tekst('vlucht.van', { p: zacht }) },
+      {
+        naam: tekst('vlucht.middenMErnaast', { m: Math.round(Math.abs(k.zij)) }),
+        tijd: tekst('vlucht.van2', { p: midden }),
+      },
+      {
+        naam: t.heli ? tekst('vlucht.middenOpHet') : tekst('vlucht.bijDeBlokken'),
+        tijd: tekst('vlucht.van2', { p: plek }),
+      },
+      { naam: tekst('vlucht.rechtOpDe'), tijd: tekst('vlucht.van3', { p: recht }) },
+      { naam: tekst('vlucht.totaal'), tijd: String(tot), ik: true },
     ],
-    tekst: `${geld ? `€ ${geld} erbij. ` : ''}${tot > oud && oud ? 'Je beste landing tot nu toe.' : oud ? `Je beste was ${oud}.` : ''}${door ? '' : L.niveau + 1 < NIVEAUS.length ? ' Met 60 punten mag je door naar meer wind.' : ''}`,
+    tekst: `${geld ? tekst('vlucht.erbij', { e: geld }) + ' ' : ''}${tot > oud && oud ? tekst('vlucht.besteLanding') : oud ? tekst('vlucht.jeBeste', { n: oud }) : ''}${door ? '' : L.niveau + 1 < NIVEAUS.length ? ' ' + tekst('vlucht.met60') : ''}`,
     knoppen: [
-      ...(door ? [[`Verder: ${NIVEAUS[L.niveau + 1].naam.toLowerCase()}`, () => startLanding(L.niveau + 1)]] : []),
-      ['Nog een landing', () => startLanding(L.niveau)],
-      ['Ringen vliegen', () => startPlane()],
+      ...(door
+        ? [[tekst('vlucht.verder', { n: NIVEAUS[L.niveau + 1].naam.toLowerCase() }), () => startLanding(L.niveau + 1)]]
+        : []),
+      [tekst('vlucht.nogEenLanding'), () => startLanding(L.niveau)],
+      [tekst('vlucht.ringenVliegen'), () => startPlane()],
     ],
   });
 }
 function lesHint() {
   const L = planeState.les,
     v = L.veld;
-  if (!v) return 'Een open veld zoeken';
+  if (!v) return tekst('vlucht.eenOpenVeld');
   if (L.gedaan) return '';
-  if (plane.neer > 0) return 'Even wachten, je mag opnieuw aanvliegen';
+  if (plane.neer > 0) return tekst('vlucht.evenWachtenJe');
   const t = PLANE_TYPES[planeState.type];
-  const rem = document.body.classList.contains('touch') ? 'houd Rem vast' : 'gas dicht';
-  if (L.tik) return t.heli ? 'Geland' : plane.speed > 6 ? `Uitrollen: ${rem}` : 'Bijna stil';
+  const rem = document.body.classList.contains('touch') ? tekst('vlucht.houdRemVast') : tekst('vlucht.gasDicht');
+  if (L.tik)
+    return t.heli
+      ? tekst('vlucht.geland')
+      : plane.speed > 6
+        ? tekst('vlucht.uitrollen', { rem })
+        : tekst('vlucht.bijnaStil');
   const q = inBaan(v, plane.x, plane.z),
     tot = RICHT - q.langs;
-  if (tot < -60) return 'Voorbij de baan: draai rond of kies opnieuw aanvliegen';
+  if (tot < -60) return tekst('vlucht.voorbijDeBaan');
   const dh = Math.round(plane.y - (tuig?.userData.onder || 1) - v.y - Math.max(0, tot) * HELLING),
     koers = hoekV(plane.h, v.h),
     wil = clamp(q.zij * 0.006, -0.5, 0.5) + koers; // plus = naar links sturen
-  const zij = wil > 0.09 ? 'stuur iets naar links' : wil < -0.09 ? 'stuur iets naar rechts' : '',
-    hoog = dh > 7 ? `${dh} m te hoog` : dh < -5 ? `${-dh} m te laag` : '';
-  const snel = !t.heli && plane.speed > t.min * 1.7 ? 'gas minder' : '';
+  const zij = wil > 0.09 ? tekst('vlucht.stuurIetsNaar') : wil < -0.09 ? tekst('vlucht.stuurIetsNaarRechts') : '',
+    hoog = dh > 7 ? tekst('vlucht.mTeHoog', { m: dh }) : dh < -5 ? tekst('vlucht.mTeLaag', { m: -dh }) : '';
+  const snel = !t.heli && plane.speed > t.min * 1.7 ? tekst('vlucht.gasMinder') : '';
   const uit = [hoog, zij, snel].filter(Boolean).slice(0, 2).join(', ');
   return uit
     ? uit[0].toUpperCase() + uit.slice(1)
     : tot < 120
       ? t.heli
-        ? 'Rem af en zak rustig'
-        : `Bijna: neus iets omhoog, ${rem}`
-      : 'Precies goed, hou zo';
+        ? tekst('vlucht.remAfEn')
+        : tekst('vlucht.bijnaNeusIets', { rem })
+      : tekst('vlucht.preciesGoedHou');
 }
 /** stilstaan of neergezet na een vlucht: zacht op het gras levert het meeste op */
 function geland(zacht) {
@@ -992,37 +1039,38 @@ function geland(zacht) {
     addMoney(geld);
     sfx.win?.();
     G.big?.(
-      gras ? 'Nette landing' : 'Zachte landing',
-      `${gras ? 'Keurig in het gras' : 'In het gras was het nog mooier geweest'}. € ${geld} erbij`,
+      gras ? tekst('vlucht.netteLanding') : tekst('vlucht.zachteLanding'),
+      tekst(gras ? 'vlucht.inGras' : 'vlucht.naastGras', { e: geld }),
       'race'
     );
   }
-  ui.toast(
-    planeState.type === 'heli'
-      ? 'Geland. Gas om weer op te stijgen'
-      : 'Geland. Geef gas en trek de neus omhoog om weer op te stijgen',
-    'opstijg'
-  );
+  ui.toast(planeState.type === 'heli' ? tekst('vlucht.gelandGasOm') : tekst('vlucht.gelandGeefGas'), 'opstijg');
 }
 /** wat er onder in de stand hoort te staan: wat kun je nu doen */
 export function planeHint() {
   if (planeState.les) return lesHint();
   if (planeState.klaar) return '';
-  if (plane.neer > 0) return 'Even wachten op een nieuw toestel';
+  if (plane.neer > 0) return tekst('vlucht.evenWachtenOp');
   const aanraak = document.body.classList.contains('touch');
   if (plane.grond && plane.speed < PLANE_TYPES[planeState.type].min * 0.9 + 2)
     return planeState.type === 'heli'
-      ? `Houd ${aanraak ? 'Gas' : 'W'} vast om op te stijgen`
-      : `Opstijgen: ${aanraak ? 'houd Gas vast en duw de stick omhoog' : 'houd W vast en druk op pijl omhoog'}`;
+      ? tekst('vlucht.houdVast', { toets: aanraak ? tekst('vlucht.knopGas') : knopOf('W') })
+      : tekst(aanraak || knopNaam('KeyW') ? 'vlucht.opStick' : 'vlucht.opPijl', {
+          toets: aanraak ? tekst('vlucht.knopGas') : knopOf('W'),
+        });
   if (planeState.gevlogen && !plane.grond && planeState.alt < 40) {
     const v = planeState.type === 'heli' ? 0 : 50;
     if (cls(plane.x + Math.cos(plane.h) * v, plane.z - Math.sin(plane.h) * v) === GRAS)
-      return 'Gras voor je: hier kun je netjes landen';
+      return tekst('vlucht.grasVoorJe');
   }
   const r = doel();
   if (!r) return '';
   const h = Math.round(r.dh);
-  return `Ring ${planeState.ringsHit + 1}: ${Math.round(r.d / 10) * 10} m${h > 8 ? `, ${h} m hoger` : h < -8 ? `, ${-h} m lager` : ''}`;
+  return tekst(h > 8 ? 'vlucht.ringHoger' : h < -8 ? 'vlucht.ringLager' : 'vlucht.ringAfstand', {
+    nr: planeState.ringsHit + 1,
+    m: Math.round(r.d / 10) * 10,
+    h: Math.abs(h),
+  });
 }
 function ringen(dt) {
   if (planeState.les) return;
@@ -1051,11 +1099,7 @@ function ringen(dt) {
     if (vorigeKant !== null && kant * vorigeKant < 0 && d < 45) {
       speel('fout', 0.5);
       ui.toast(
-        dy > 9
-          ? 'Net mis, je ging eroverheen'
-          : dy < -9
-            ? 'Net mis, je ging eronderdoor'
-            : 'Net naast de ring, draai om',
+        dy > 9 ? tekst('vlucht.netMisJe') : dy < -9 ? tekst('vlucht.netMisJeGing') : tekst('vlucht.netNaastDe'),
         'mis'
       );
     }
@@ -1081,7 +1125,8 @@ function ringen(dt) {
     const best = lees(VK + 'tussen-' + planeState.type, [])[i],
       v = best != null && i ? planeState.tijd - best : null;
     ui.toast(
-      `${mid ? 'Door het midden, € 15 extra' : `Ring ${i + 1} van ${rings.length}`}${v === null ? '' : ` · ${Math.abs(v).toFixed(1).replace('.', ',')} s ${v <= 0 ? 'voor op' : 'achter op'} je record`}`,
+      (mid ? tekst('vlucht.doorMidden', { e: 15 }) : tekst('vlucht.ringVan', { nr: i + 1, n: rings.length })) +
+        (v === null ? '' : ' · ' + tekst(v <= 0 ? 'vlucht.voorOp' : 'vlucht.achterOp', { s: getal(Math.abs(v), 1) })),
       'ring' + i
     );
     return;
@@ -1116,17 +1161,26 @@ function finish() {
     try {
       b = +localStorage.getItem(VK + p.id) || 0;
     } catch {}
-    return { naam: p.naam, tijd: b ? klok(b, 1) : 'nog niet', ik: p.id === planeState.type };
+    return { naam: p.naam, tijd: b ? klok(b, 1) : tekst('vlucht.nogNiet'), ik: p.id === planeState.type };
   });
   toonUitslag({
-    kop: nieuw ? 'Nieuw record' : 'Rondje klaar',
-    baan: `${rings.length} ringen ${MET[planeState.type]} in ${klok(s, 1)}`,
+    kop: nieuw ? tekst('vlucht.nieuwRecord') : tekst('vlucht.rondjeKlaar'),
+    meta: { ringen: 1 },
+    baan: tekst('vlucht.ringenIn', { n: rings.length, met: MET[planeState.type], tijd: klok(s, 1) }),
     rijen,
-    tekst: `${oud ? (nieuw ? `Je was ${(oud - s).toFixed(1).replace('.', ',')} seconden sneller dan je oude record.` : s - oud < 0.05 ? 'Precies je record.' : `${(s - oud).toFixed(1).replace('.', ',')} seconden boven je record.`) : 'Je eerste tijd staat erop.'} ${planeState.midden} keer door het midden. € 250 erbij. Hierboven je records per toestel.`,
+    tekst: `${
+      !oud
+        ? tekst('vlucht.eersteTijd')
+        : nieuw
+          ? tekst('vlucht.sneller', { s: getal(oud - s, 1) })
+          : s - oud < 0.05
+            ? tekst('vlucht.precies')
+            : tekst('vlucht.boven', { s: getal(s - oud, 1) })
+    } ${tekst('vlucht.middenKeer', { n: planeState.midden, e: 250 })}`,
     knoppen: [
-      ['Nog een ronde', () => startPlane()],
-      ['Landen op het veld', () => startLanding(0)],
-      ['Verder vliegen', () => opnieuw()],
+      [tekst('vlucht.nogEenRonde'), () => startPlane()],
+      [tekst('vlucht.landenOpHet'), () => startLanding(0)],
+      [tekst('vlucht.verderVliegen'), () => opnieuw()],
     ],
   });
 }
