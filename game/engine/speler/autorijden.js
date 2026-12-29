@@ -11,6 +11,7 @@ import { trams } from '../ov/tram.js';
 import { nearest, CARS } from '../wereld/net.js';
 import { input } from '../kern/input.js';
 import { sfx } from '../geluid/audio.js';
+import { botsKlap } from '../geluid/botsklank.js';
 import { ui } from '../kern/melding.js';
 import { splash, sparks, puff } from '../effect/fx.js';
 import { STAD, wijkvak } from '../kern/stad.js';
@@ -339,7 +340,7 @@ export function carStep(dt) {
 export function crash(v, vonk) {
   if (v < 1.2 || pl.dash > 0) return;
   pl.dash = 0.25;
-  sfx.hit(clamp(v / 14, 0.1, 1));
+  botsKlap(v);
   schud(clamp(v / 18, 0.05, 0.9));
   G.rumble?.(clamp(v / 14, 0.2, 1), clamp(v / 10, 0.15, 0.9), 180);
   if (v > 3 && !vonk)

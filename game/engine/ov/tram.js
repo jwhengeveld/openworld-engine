@@ -5,6 +5,7 @@ import { inSpiegel, inVerte } from '../beeld/spiegel.js';
 import { outfit, cars, bump, drawHuman } from '../leven/actors.js';
 import { pl } from '../speler/player.js';
 import { sfx, speak } from '../geluid/audio.js';
+import { botsGeluid } from '../geluid/botsklank.js';
 import { ui } from '../kern/melding.js';
 import { live, bijLive } from '../kern/live.js';
 import { perrons, platforms } from './perron.js';
@@ -209,7 +210,7 @@ function ram(t, dt) {
       const v = t.v * 1.1,
         sd = Math.sign(b || Math.random() - 0.5);
       bump(o, c * v - s * sd * 3.5, s * v + c * sd * 3.5, sd * (0.6 + Math.random()));
-      sfx.hit(clamp(t.v / 12, 0.15, 1) * Math.max(0.05, vol(t)));
+      if (vol(t) > 0.15) botsGeluid('metaal', t.v, 'zwaar');
       t.v *= 0.93;
       if (t.drv) {
         G.ev?.('ram');

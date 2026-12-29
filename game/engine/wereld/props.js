@@ -428,6 +428,7 @@ function hekken(scene) {
         Math.max(F[i + 2], F[i + 5]) + F[i + 6],
       ];
       if (F[i + 7] === 3) s.zacht = true;
+      s.stof = [/* hek */ 'paal', 'steen', 'steen', , /* schutting */ 'hout', 'paal'][F[i + 7]];
       /* door een haag rijd je heen */ addSeg(s, t.k);
     }
     const G2 = t.hekG,

@@ -2,6 +2,7 @@
 import { G, clamp, lerp, overdekt, inGarage, inKelder } from '../kern/core.js';
 import { inside } from '../wereld/binnen.js';
 import { regenPlek, regenKlank } from './regenklank.js';
+import { stoeprand } from './botsklank.js';
 import { taal } from '../kern/taal/taal.js';
 import { stapVoorbij } from './voorbij.js';
 import { heeftMotor, stapMotor } from './motor.js';
@@ -90,6 +91,7 @@ G.tramBell = t => {
 export function updateAudio(dt, pl, W) {
   if (!ac) return;
   stapOmgeving(dt, pl);
+  stoeprand(pl);
   playRadio(dt, pl.mode === 'car' && !muziekAan());
   const k = Math.min(1, dt * 6),
     S = (g, v) => {
