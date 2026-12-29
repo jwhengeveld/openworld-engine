@@ -38,8 +38,11 @@ export function wegSeg(wie) {
 }
 /** een haag is zacht: een voertuig (door = true) rijdt erdoorheen; haag.t is het moment waarop dat het laatst gebeurde, haag.x/z de plek */
 export const haag = { t: -9, x: 0, z: 0 };
+/** het muurstuk dat de laatste collide() raakte, of null */
+export let geraakt = null;
 /** duwt cirkel p = {x,z} met straal r uit de muren; geeft true bij contact */
 export function collide(p, r, y, hgt = 1.6, out, door) {
+  geraakt = null;
   let hit = false;
   const l = grid.get(gk(Math.floor(p.x / GC), Math.floor(p.z / GC)));
   if (!l) return false;
@@ -77,6 +80,7 @@ export function collide(p, r, y, hgt = 1.6, out, door) {
         p.x += nx * (r - d);
         p.z += nz * (r - d);
         hit = true;
+        geraakt = s;
         if (out) {
           out.x = nx;
           out.z = nz;

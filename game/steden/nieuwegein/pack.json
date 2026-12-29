@@ -6,7 +6,7 @@
   "versie": "2.2.0",
   "engineMin": "2.4.1",
   "aantalBestanden": 709,
-  "totaalBytes": 100575201,
+  "totaalBytes": 100576631,
   "bestanden": [
     {
       "pad": "bakens.js",
@@ -20,8 +20,8 @@
     },
     {
       "pad": "dak.js",
-      "grootte": 4658,
-      "hash": "6de4b79e09bf9efc"
+      "grootte": 5417,
+      "hash": "3074d4f4a85aefe7"
     },
     {
       "pad": "fort.js",
@@ -85,8 +85,8 @@
     },
     {
       "pad": "plaza.js",
-      "grootte": 88600,
-      "hash": "f1a520c831b1df74"
+      "grootte": 89271,
+      "hash": "cb8a2b90936d066b"
     },
     {
       "pad": "plein.js",

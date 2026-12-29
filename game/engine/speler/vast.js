@@ -3,18 +3,23 @@ import { vloerObstakels as obstakels, G, collide, clamp } from '../kern/core.js'
 import { TYPES } from '../bouw/geo.js';
 import { treeHash, velBoom, boomHoogte } from '../wereld/nature.js';
 import { poles } from '../wereld/props.js';
-import { sfx } from '../geluid/audio.js';
 import { HOLTE, inGat } from '../kern/stad.js';
 import { slaOm } from '../effect/sloop.js';
 import { pl } from './player.js';
+import { geraakt } from '../kern/botsing.js';
+import { botsContact, botsTeVoet, botsGeluid } from '../geluid/botsklank.js';
 import { schud } from './camera.js';
 import { crash } from './autorijden.js';
 
 /** duwt positie p uit muren en voorwerpen en laat een snelle auto ze omverrijden */
 export function solids(p, r, y, h, out, carVel, door = !!carVel) {
   // muren, bomen, palen, plantenbakken (snel rijdend slaat de auto palen en borden om!)
-  let hit = collide(p, r, y, h, out, door);
-  const c = o => {
+  const x0 = p.x,
+    z0 = p.z;
+  let hit = collide(p, r, y, h, out, door),
+    wat = { s: geraakt };
+  if (hit && carVel) botsContact(wat, out, carVel);
+  const c = (o, boom) => {
     if (o.kapot) return;
     const dx = p.x - o.x,
       dz = p.z - o.z,
@@ -40,6 +45,8 @@ export function solids(p, r, y, h, out, carVel, door = !!carVel) {
         out.z = dz / d;
       }
       hit = true;
+      wat = { ding: o, boom };
+      if (carVel) botsContact(wat, out, carVel);
     }
   };
   {
@@ -54,18 +61,19 @@ export function solids(p, r, y, h, out, carVel, door = !!carVel) {
         ) {
           velBoom(t, carVel.vx, carVel.vz);
           const k = 1 - clamp(0.12 + (t.h || 8) * 0.05, 0.2, 0.8) * (pl.car && TYPES[pl.car.type].big ? 0.6 : 1);
+          botsContact({ boom: true });
           if (k < 0.6) crash(sp * 0.8);
           pl.vx *= k;
           pl.vz *= k;
           carVel.vx = pl.vx;
           carVel.vz = pl.vz;
           schud(0.5);
-          sfx.hit?.(0.8);
+          botsGeluid('hout', sp);
           G.rumble?.(0.8, 0.6, 220);
           return;
         }
       }
-      c(t);
+      c(t, true);
     });
   }
   poles.near(p.x, p.z, 3.5, o => {
@@ -85,9 +93,11 @@ export function solids(p, r, y, h, out, carVel, door = !!carVel) {
           out.z = dz / d;
         }
         hit = true;
+        wat = { ding: q };
       }
     }
   }
+  if (hit && !carVel && !door && pl.mode === 'walk') botsTeVoet(wat, p.x - x0, p.z - z0, pl);
   return hit;
 }
 /** muren, bomen en palen voor de medespelers op hetzelfde scherm */
