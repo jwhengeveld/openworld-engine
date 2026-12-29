@@ -1,9 +1,32 @@
 // Haken: zo doen een stad en de spellen mee zonder dat de engine ze kent. Wie iets aanbiedt roept haak(naam, f) aan, de engine
 // roept op het juiste moment roep(naam, …). Welke haken er zijn staat in docs/ENGINE.md.
 const H = new Map();
+let wacht = null; // zolang er code uit een pakket van buiten loopt: wie haar fouten krijgt
+/**
+ * Draait f terwijl elke haak die zich meldt wordt ingepakt: een fout daarin gaat naar `meld` en houdt het spel niet tegen.
+ * Voor code uit een stadspakket van een ander; de eigen steden merken er niets van.
+ */
+export function bewaakt(f, meld) {
+  const g = function (...a) {
+    const oud = wacht;
+    wacht = meld;
+    try {
+      const v = f.apply(this, a);
+      return typeof v?.then === 'function' ? v.then(null, e => void meld(e)) : v;
+    } catch (e) {
+      meld(e);
+    } finally {
+      wacht = oud;
+    }
+  };
+  return g;
+}
+/** zet de bewaking aan (meld) of uit (null) voor alles wat zich vanaf nu aanmeldt, zoals tijdens het laden van modules */
+export const bewaak = meld => void (wacht = meld);
 /** f meldt zich aan; geeft een functie terug om weer af te melden. Met `eerst` gaat f voor wie er al was */
 export function haak(naam, f, eerst = false) {
   const L = H.get(naam) || H.set(naam, []).get(naam);
+  if (wacht) f = bewaakt(f, wacht);
   if (eerst) L.unshift(f);
   else L.push(f);
   return () => {

@@ -1,0 +1,477 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/jwhengeveld/openworld-engine/main/docs/schema/pack-2.schema.json",
+  "title": "Openworld-pakket, formaat 2",
+  "description": "pack.json van een stad, een spel of een bundel. Uitleg: docs/STADSPAKKET.md",
+  "type": "object",
+  "required": [
+    "formaat",
+    "id",
+    "naam",
+    "versie"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Adres van dit schema, zodat een editor kan aanvullen"
+    },
+    "formaat": {
+      "const": 2
+    },
+    "soort": {
+      "enum": [
+        "stad",
+        "spel",
+        "bundel"
+      ],
+      "default": "stad",
+      "description": "stad: een plaats met kaart. spel: spellen voor elke stad. bundel: meer pakketten in een repository"
+    },
+    "id": {
+      "type": "string",
+      "description": "Vaste naam: kleine letters, cijfers en streepjes. Verander hem nooit meer",
+      "pattern": "^(?!live-)[a-z0-9][a-z0-9-]{0,30}$"
+    },
+    "naam": {
+      "type": "string",
+      "description": "Zoals de speler het ziet",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^[^<>]*$"
+    },
+    "regio": {
+      "type": "string",
+      "description": "Provincie of streek",
+      "maxLength": 80
+    },
+    "beschrijving": {
+      "type": "string",
+      "description": "Twee zinnen voor het toevoegscherm",
+      "maxLength": 300,
+      "pattern": "^[^<>]*$"
+    },
+    "versie": {
+      "type": "string",
+      "description": "Hoog op bij elke wijziging",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "engineMin": {
+      "type": "string",
+      "description": "Laagste versie van de engine waar dit mee werkt",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "engineMax": {
+      "type": "string",
+      "description": "Hoogste versie waarmee je het geprobeerd hebt; nieuwer geeft alleen een melding",
+      "pattern": "^(\\d+\\.\\d+\\.\\d+)?$"
+    },
+    "maker": {
+      "description": "Je naam, of een object met naam en adres",
+      "oneOf": [
+        {
+          "type": "string",
+          "maxLength": 80
+        },
+        {
+          "type": "object",
+          "required": [
+            "naam"
+          ],
+          "properties": {
+            "naam": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "adres": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "contact": {
+      "type": "string",
+      "description": "Waar iemand een fout kan melden"
+    },
+    "repository": {
+      "type": "string",
+      "description": "Waar dit pakket staat, bijvoorbeeld https://github.com/jouw-naam/mijn-stad"
+    },
+    "licentie": {
+      "description": "Een licentie voor alles, of per onderdeel",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "gegevens": {
+              "type": "string"
+            },
+            "code": {
+              "type": "string"
+            },
+            "beelden": {
+              "type": "string"
+            },
+            "modellen": {
+              "type": "string"
+            },
+            "geluid": {
+              "type": "string"
+            },
+            "teksten": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "bronvermelding": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Wie genoemd moet worden, een regel per bron"
+    },
+    "talen": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Talen van de teksten, bijvoorbeeld nl en en"
+    },
+    "leeftijd": {
+      "type": "object",
+      "description": "Vanaf welke leeftijd, en waarom. Vanaf 18 gaan alle spellen in het pakket achter het kinderslot",
+      "properties": {
+        "min": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 21
+        },
+        "uitleg": {
+          "type": "string",
+          "maxLength": 200
+        }
+      }
+    },
+    "afhankelijk": {
+      "type": "array",
+      "description": "Andere pakketten die hierbij horen, zoals een buurstad. De speler krijgt ze te zien en kiest zelf",
+      "items": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^(?!live-)[a-z0-9][a-z0-9-]{0,30}$"
+          },
+          "bron": {
+            "type": "string",
+            "description": "eigenaar/naam of een adres"
+          },
+          "waarvoor": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "nodig": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "stad": {
+      "const": "stad.json",
+      "description": "De beschrijving van de stad (alleen bij soort stad)"
+    },
+    "code": {
+      "description": "Eigen code. ingang: modules die bij het begin geladen worden. hal: een overdekte straat",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/pad"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pad"
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ingang": {
+              "description": "Modules die geladen worden voordat de stad gebouwd wordt",
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/pad"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/pad"
+                  }
+                }
+              ]
+            },
+            "hal": {
+              "$ref": "#/$defs/pad",
+              "description": "Module met de hal (docs/ENGINE.md)"
+            }
+          }
+        }
+      ]
+    },
+    "spellen": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/spel"
+      }
+    },
+    "beelden": {
+      "type": "object",
+      "description": "Beelden voor het toevoegscherm en het laadscherm",
+      "properties": {
+        "titel": {
+          "$ref": "#/$defs/pad",
+          "description": "Groot beeld, 1600 bij 900"
+        },
+        "tegel": {
+          "$ref": "#/$defs/pad",
+          "description": "Klein beeld, 320 bij 180"
+        }
+      },
+      "additionalProperties": true
+    },
+    "teksten": {
+      "type": "object",
+      "description": "Per taal een json-bestand; de eerste taal vult gaten in de andere",
+      "additionalProperties": {
+        "$ref": "#/$defs/pad"
+      }
+    },
+    "delen": {
+      "type": "array",
+      "description": "Alleen bij een bundel: mappen met elk een eigen pack.json",
+      "items": {
+        "type": "object",
+        "required": [
+          "map",
+          "soort",
+          "naam"
+        ],
+        "properties": {
+          "map": {
+            "$ref": "#/$defs/pad"
+          },
+          "soort": {
+            "enum": [
+              "stad",
+              "spel"
+            ]
+          },
+          "naam": {
+            "type": "string"
+          },
+          "desc": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    "extra": {
+      "type": "object",
+      "description": "Vrije ruimte. Zet je velden onder je eigen naam: { \"jouw-naam\": { … } }"
+    },
+    "aantalBestanden": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "totaalBytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "bestanden": {
+      "type": "array",
+      "description": "Vult `uitgeven` in; niet met de hand",
+      "items": {
+        "type": "object",
+        "required": [
+          "pad",
+          "grootte",
+          "hash"
+        ],
+        "properties": {
+          "pad": {
+            "$ref": "#/$defs/pad"
+          },
+          "grootte": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "soort": {
+            "const": "spel"
+          }
+        },
+        "required": [
+          "soort"
+        ]
+      },
+      "then": {
+        "required": [
+          "spellen"
+        ],
+        "properties": {
+          "spellen": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "soort": {
+            "const": "bundel"
+          }
+        },
+        "required": [
+          "soort"
+        ]
+      },
+      "then": {
+        "required": [
+          "delen"
+        ],
+        "properties": {
+          "delen": {
+            "minItems": 1
+          }
+        }
+      }
+    }
+  ],
+  "additionalProperties": true,
+  "$defs": {
+    "pad": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$",
+      "maxLength": 180,
+      "description": "Pad binnen het pakket"
+    },
+    "spel": {
+      "type": "object",
+      "required": [
+        "id",
+        "naam",
+        "ingang"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^(?!live-)[a-z0-9][a-z0-9-]{0,30}$",
+          "description": "Dezelfde id als in spel.js. In het spel heet het <pakket>/<id>"
+        },
+        "naam": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "desc": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "ingang": {
+          "$ref": "#/$defs/pad",
+          "description": "spel.js, met export default { … }"
+        },
+        "css": {
+          "description": "Stijlblad of -bladen",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/pad"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/pad"
+              }
+            }
+          ]
+        },
+        "beeld": {
+          "$ref": "#/$defs/pad",
+          "description": "Tegel, 320 bij 180"
+        },
+        "beeldGroot": {
+          "$ref": "#/$defs/pad",
+          "description": "Beeld op het startscherm, 1600 bij 900"
+        },
+        "volwassen": {
+          "type": "boolean",
+          "description": "18+: het spel staat achter het kinderslot"
+        },
+        "geheim": {
+          "type": "boolean",
+          "description": "Hetzelfde als volwassen"
+        },
+        "nodig": {
+          "type": "object",
+          "description": "Wat de stad moet hebben; anders verschijnt het spel niet en staat de reden bij Instellingen",
+          "properties": {
+            "water": {
+              "type": "boolean"
+            },
+            "spoor": {
+              "type": "boolean"
+            },
+            "trein": {
+              "type": "boolean"
+            },
+            "ov": {
+              "type": "boolean"
+            },
+            "oppervlak": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Vierkante kilometers van de kaart"
+            },
+            "lagen": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Namen uit \"lagen\" in stad.json"
+            },
+            "stad": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Sleutels van stad.json die gevuld moeten zijn, zoals races"
+            }
+          }
+        }
+      }
+    }
+  }
+}

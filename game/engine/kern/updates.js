@@ -10,11 +10,12 @@ import {
   cityPackDelete,
   cityPackWissel,
   cityPackGet,
-  haalNet,
   IN_APP,
 } from './cache.js';
 import { leesAdres } from './bron/adres.js';
-import { GRENZEN, kijkLijst, inhoudFout, schoneStad } from './bron/nakijken.js';
+import { kijkLijst, inhoudFout, codeFout, schoneStad, metaVan } from './bron/nakijken.js';
+import { haalLijst, haalBestand } from './bron/ophalen.js';
+import { pakketMeta, codeBeleid } from './bron/pakket.js';
 
 // de lichte starter haalt de zware bestanden uit openbare bronnen; dat moet geregeld zijn voordat het spel iets ophaalt
 const instelling = globalThis.document?.querySelector?.('meta[name=bronnen]')?.content;
@@ -157,80 +158,71 @@ export async function checkCityUpdate(stad = globalThis.STAD) {
   }
 }
 
-/** haalt pack.json op bij de eerste plek die hem heeft; geeft { lijst, bases } met die plek voorop */
-async function haalLijst(bases) {
-  let fout;
-  for (const [i, basis] of bases.entries())
-    try {
-      const b = await haalNet(basis + 'pack.json', { ...BUITEN, cache: 'no-store' }, grens(GRENZEN.lijst), 20000);
-      return { lijst: JSON.parse(new TextDecoder().decode(b)), bases: [basis, ...bases.filter((_, k) => k !== i)] };
-    } catch (e) {
-      fout ||= e;
-    }
-  throw new Error(`daar staat geen stadspakket (${fout?.message || 'geen pack.json'})`);
+/**
+ * Kijkt wat er op een adres staat zonder iets te bewaren: { k (zie kijkLijst), bases, meta, al }. `al` is de versie die er al staat, of niets.
+ * Bij een bundel staan de steden en spellen in k.delen; elk deel is een eigen pakket in de map ernaast. Gooit een fout met uitleg als het niet kan.
+ */
+export async function bekijkPakket(invoer) {
+  const { lijst, bases } = await haalLijst(leesAdres(invoer)),
+    info = await laadEngineInfo(),
+    // op Mac en Windows staan toegevoegde steden ook in deze lijst; die mogen gewoon nog een keer
+    k = kijkLijst(lijst, {
+      engine: info.versie,
+      bezet: (await gebundeld()).filter(s => !(s.extern && globalThis.NG_DESKTOP)).map(s => s.id),
+    });
+  if (k.fouten.length) throw new Error(k.fouten.slice(0, 3).join('; '));
+  if (k.soort === 'bundel') return { k, bases, meta: null, al: null };
+  return { k, bases, meta: await metaVan(k, bases), al: await pakketMeta(k.stad.id) };
 }
-/** naar een vreemde bron gaat niets mee behalve de vraag om het bestand */
-const BUITEN = { credentials: 'omit', referrerPolicy: 'no-referrer' };
-/** telt mee tijdens het ophalen en breekt af zodra er meer binnenkomt dan mag */
-const grens = max => {
-  let n = 0;
-  return k => {
-    if ((n += k) > max) throw new Error('groter dan de lijst zegt');
-  };
-};
 
 /**
- * Een stad van een ander erbij zetten of bijwerken. `invoer` is het adres van een pack.json (of stad.json, of de map), of een repository als
- * eigenaar/naam@label. Alleen gegevens gaan mee, nooit code, en elk bestand wordt nagekeken (bron/nakijken.js). Wat bij de vorige versie al
- * op het apparaat stond wordt niet opnieuw opgehaald. Op Mac en Windows doet de app het zelf en schrijft hem naar userData/cities/<id>/.
+ * Een stad of spel van een ander erbij zetten of bijwerken. `invoer` is het adres van een pack.json (of stad.json, of de map), of een repository als
+ * eigenaar/naam@label. Elk bestand wordt nagekeken (bron/nakijken.js), ook de eigen code van de stad, die meteen meekomt; een strenge starter
+ * houdt haar tegen (codeBeleid). Heeft de speler de code uitgezet, dan blijft ze uit. Wat bij de vorige versie al op het apparaat stond wordt
+ * niet opnieuw opgehaald. Op Mac en Windows doet de app het zelf en schrijft hem naar userData/cities/<id>/.
  */
 export async function installCityPack(invoer, onProgress) {
-  const plekken = leesAdres(invoer);
   if (typeof window !== 'undefined' && window.NG_DESKTOP?.installCityPack) {
     let fout;
-    for (const b of plekken)
+    for (const b of leesAdres(invoer))
       try {
-        return await window.NG_DESKTOP.installCityPack(b + 'pack.json');
+        const r = await window.NG_DESKTOP.installCityPack(b + 'pack.json');
+        return { let: [], ...r, meta: r.meta || (await pakketMeta(r.id)) };
       } catch (e) {
         fout ||= e;
       }
     throw fout;
   }
-  const { lijst, bases } = await haalLijst(plekken),
-    info = await laadEngineInfo(),
-    k = kijkLijst(lijst, { engine: info.versie, bezet: (await gebundeld()).map(s => s.id) });
-  if (k.fouten.length) throw new Error(k.fouten.slice(0, 3).join('; '));
-  const { id } = k.stad,
-    updateUrl = bases[0] + 'pack.json',
-    oud = (await cityPackList()).find(s => s.id === id);
+  const { k, bases, meta, al: oud } = await bekijkPakket(invoer),
+    { id } = k.stad;
+  if (k.soort === 'bundel') throw new Error('dit is een bundel: kies welke steden of spellen je wilt');
   if (oud && !bases.some(b => b + 'pack.json' === oud.updateUrl))
-    throw new Error(`er staat al een stad "${id}" van een ander adres; haal die eerst weg`);
+    throw new Error(`er staat al een pakket "${id}" van een ander adres; haal dat eerst weg`);
+  const beleid = codeBeleid(),
+    zelfde = !!meta.stempel && oud?.stempel === meta.stempel,
+    metCode = !!meta.stempel && (beleid === 'vrij' || (beleid === 'vragen' && zelfde && !!oud.vertrouwd));
+  Object.assign(meta, { codeBinnen: metCode, codeUit: !!oud?.codeUit, vertrouwd: zelfde ? oud.vertrouwd : null });
 
   // eerst alles apart binnenhalen, dan pas in één keer wisselen: valt het net halverwege uit, dan blijft de oude stad werken
   const klaarzet = `${id}~nieuw`,
-    rij = [...k.bestanden],
+    rij = [...k.bestanden, ...(metCode ? k.codeBestanden : [])],
+    paden = new Set([...k.code, ...k.bestanden.map(b => b.pad)]),
+    aantal = rij.length,
     vol = () => new Error('er is te weinig opslagruimte in de browser');
   let gedaan = 0,
     opgehaald = 0,
     stop = false;
   const haal = async b => {
-    let fout;
-    for (const basis of bases)
-      try {
-        // niet uit de tussenopslag van de browser: daar kan nog tien minuten het bestand van de vorige versie in staan
-        const buf = await haalNet(basis + b.pad, { ...BUITEN, cache: 'no-store' }, grens(b.grootte), 30000);
-        opgehaald += buf.length;
-        const f = await inhoudFout(b, buf);
-        if (f) throw new Error(f);
-        return buf;
-      } catch (e) {
-        fout = e;
-      }
-    throw fout;
+    const buf = await haalBestand(bases, b, (r, d) =>
+      k.code.includes(b.pad) ? codeFout(r, d, id, paden) : inhoudFout(r, d)
+    );
+    opgehaald += buf.length;
+    return buf;
   };
   const werk = async () => {
     for (let b; !stop && (b = rij.shift());) {
-      let buf = b.pad !== 'stad.json' && oud?.hashes?.[b.pad] === b.hash ? await cityPackGet(id, b.pad) : null;
+      const had = oud?.hashes?.[b.pad] || oud?.codeBestanden?.find(c => c.pad === b.pad)?.hash;
+      let buf = b.pad !== 'stad.json' && had === b.hash ? await cityPackGet(id, b.pad) : null;
       if (!buf) {
         buf = await haal(b);
         if (b.pad === 'stad.json') {
@@ -241,7 +233,7 @@ export async function installCityPack(invoer, onProgress) {
       }
       if (!(await cityPackPut(klaarzet, b.pad, buf))) throw vol();
       gedaan++;
-      onProgress?.(gedaan, k.bestanden.length, b.pad);
+      onProgress?.(gedaan, aantal, b.pad);
     }
   };
   await cityPackDelete(klaarzet);
@@ -255,23 +247,18 @@ export async function installCityPack(invoer, onProgress) {
     throw e;
   }
   await cacheClearCity(id); // tegels van de vorige versie
-  const meta = {
-    id,
-    naam: k.stad.naam,
-    regio: k.stad.regio,
-    bron: 'extern',
-    versie: k.stad.versie,
-    beschrijving: k.stad.beschrijving,
-    maker: k.stad.maker,
-    licentie: k.stad.licentie,
-    updateUrl,
-    extern: true,
-    bestandenAantal: gedaan,
-    bytes: k.totaal,
-    hashes: Object.fromEntries(k.bestanden.map(b => [b.pad, b.hash])),
-  };
   await cityPackMetaPut(id, meta);
   return { ok: true, id, meta, opgehaald, let: k.let };
+}
+
+/** kijkt bij de bron van een toegevoegd pakket of er iets nieuws is: { nieuw, versie } of { fout } */
+export async function checkPakket(meta) {
+  try {
+    const { lijst } = await haalLijst(meta.bases || [meta.updateUrl.replace(/[^/]*$/, '')]);
+    return { versie: lijst.versie, nieuw: vergelijkVersie(lijst.versie, meta.versie) > 0 };
+  } catch (e) {
+    return { fout: String(e?.message || e) };
+  }
 }
 
 /** verwijdert een gedownload stadspakket, via de desktopapp of de browseropslag */
@@ -306,7 +293,8 @@ export async function listAvailableCities() {
   } catch {}
   try {
     const idb = await cityPackList();
-    for (const s of idb) if (s?.id) byId.set(s.id, { ...byId.get(s.id), ...s, bronPakket: 'pakket' });
+    for (const s of idb)
+      if (s?.id && s.soort !== 'spel') byId.set(s.id, { ...byId.get(s.id), ...s, bronPakket: 'pakket' });
   } catch {}
   return [...byId.values()];
 }

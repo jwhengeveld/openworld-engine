@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld('NG_DESKTOP', {
   listCities: () => ipcRenderer.invoke('ng:list-cities'),
   installCityPack: url => ipcRenderer.invoke('ng:install-city-pack', url),
   deleteCityPack: id => ipcRenderer.invoke('ng:delete-city-pack', id),
+  listPacks: () => ipcRenderer.invoke('ng:list-packs'),
+  cityCode: (id, wat) => ipcRenderer.invoke('ng:city-code', id, wat),
   openCitiesFolder: () => ipcRenderer.invoke('ng:open-cities-folder'),
   listModes: () => ipcRenderer.invoke('ng:list-modes'),
   installModePack: url => ipcRenderer.invoke('ng:install-mode-pack', url),

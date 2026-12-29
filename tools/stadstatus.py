@@ -6,6 +6,7 @@ Aftekenen en vragen aan de maker (bewaard in tools/uitwerking/<id>.json, buiten 
   python3 tools/stadstatus.py <id> --open <fase>
   python3 tools/stadstatus.py <id> --vraag <fase> "…"
   python3 tools/stadstatus.py <id> --antwoord <nummer> "…"
+Staat er een specificatie van de opdrachtgever in tools/uitwerking/<id>.specificatie.json (docs/STAD-SPECIFICATIE.md), dan komen zijn wensen als punten bij de fasen.
 Leest alleen; alleen de vier laatste opdrachten schrijven, en alleen het eigen verslagbestand. Geen pakketten nodig."""
 import argparse
 import datetime
@@ -57,8 +58,20 @@ class Stad:
         self.winkels = lees(os.path.join(self.data, 'winkels.json'), {})
         self.verslag_pad = os.path.join(ROOT, 'tools', 'uitwerking', sid + '.json')
         self.verslag = lees(self.verslag_pad, {}) or {}
+        self.spec = self.lees_spec(os.path.join(ROOT, 'tools', 'uitwerking', sid + '.specificatie.json'))
         self.verslag.setdefault('fasen', {})
         self.verslag.setdefault('vragen', [])
+
+    def lees_spec(self, pad):
+        if not os.path.exists(pad):
+            return {}
+        spec = lees(pad)
+        if not isinstance(spec, dict) or spec.get('id') != self.id:
+            sys.exit(f'{pad} is geen geldige specificatie voor {self.id} (zie docs/STAD-SPECIFICATIE.md).')
+        vreemd = [f for f in spec.get('punten') or {} if f not in NAMEN]
+        if vreemd:
+            sys.exit(f'{pad}: onbekende fase bij "punten": {", ".join(vreemd)}. Kies uit: {", ".join(NAMEN)}')
+        return spec
 
     def bestand(self, naam):
         return os.path.exists(os.path.join(self.data, naam))
@@ -296,13 +309,79 @@ def f_openbaar(s):
     yield let('elke bron staat in game/licenties.txt; geen beelden van Google, geen foto\'s van anderen, geen logo\'s zonder toestemming')
 
 
+def f_spec(s, fase):
+    """de wensen uit de specificatie die bij deze fase horen"""
+    S, j = s.spec, s.j
+    W, eis = (lambda t: 'specificatie: ' + t), S.get('oplevering') or {}
+
+    def genoeg(sleutel, veld, wat):
+        n = eis.get(sleutel)
+        if n:
+            heeft = len(j.get(veld) or [])
+            yield punt(heeft >= n, W(f'{wat}: {heeft}, gewenst {n} of meer'), f'vul stad.json "{veld}" aan')
+
+    if fase == 'grond' and (S.get('gebied') or {}).get('rand') == 'gemeente':
+        yield punt(os.path.exists(os.path.join(s.map, 'grens.json')), W('de gemeentegrens is de rand (grens.json)'), 'zie docs/NIEUWE-STAD.md')
+    if fase == 'gebouwen':
+        for w in S.get('wijken') or []:
+            yield let(W(f'{w["naam"]}, detailniveau {w["niveau"]}' + (f': {w["let"]}' if w.get('let') else '')))
+    if fase == 'plekken':
+        er = {str(q).lower() for p in j.get('plekken') or [] if isinstance(p, list) for q in p[:2]}
+        yield from genoeg('plekken', 'plekken', 'herkenbare plekken')
+        for p in S.get('plekken') or []:
+            wat = p['naam'] + (f' ({p["uitwerking"]})' if p.get('uitwerking') else '')
+            yield punt(str(p.get('id') or p['naam']).lower() in er, W(f'plek {wat}'), 'zet hem met deze naam in stad.json "plekken"')
+            if p.get('herkenbaar'):
+                yield let(W(f'{p["naam"]} is te herkennen aan: {p["herkenbaar"]}'))
+        if eis.get('nagebouwd') or any(p.get('uitwerking') in ('nagebouwd', 'binnen') for p in S.get('plekken') or []):
+            yield punt(bool(j.get('code')), W('nagebouwde gebouwen (code in stad.json)'), 'zie docs/NIEUWE-STAD.md, stad.js')
+    if fase == 'winkels':
+        w = S.get('winkels') or {}
+        for t in w.get('straten') or []:
+            yield let(W(f'de zaken in {t} kloppen'))
+        namen = json.dumps(s.winkels, ensure_ascii=False).lower()
+        for t in w.get('weg') or []:
+            yield punt(t.lower() not in namen, W(f'"{t}" staat niet in de winkels'), 'haal hem uit de winkellijst')
+    if fase == 'ov':
+        o = S.get('ov') or {}
+        for t in o.get('lijnen') or []:
+            yield let(W(f'{t} rijdt van begin tot eind'))
+        if o.get('let'):
+            yield let(W(o['let']))
+    if fase == 'spelplekken':
+        for k, wat in (('races', 'straatraces'), ('kartbanen', 'kartbanen'), ('sterren', 'sterren')):
+            yield from genoeg(k, k, wat)
+        for t in (S.get('spellen') or {}).get('vast') or []:
+            yield let(W(f'het spel "{t}" staat in het menu en werkt'))
+        eigen = {q.get(k, '').lower() for q in j.get('spellen') or [] for k in ('id', 'naam')}
+        for q in (S.get('spellen') or {}).get('eigen') or []:
+            yield punt((q.get('id') or q['naam']).lower() in eigen, W(f'eigen spel {q["naam"]}: {q["idee"]}'), 'docs/SPELLEN.md; het mag ook pas in het pakket komen, teken dan af met --toch')
+    if fase == 'sfeer':
+        yield from genoeg('titelbeelden', 'titelbeelden', 'titelbeelden')
+        for t in (S.get('toon') or {}).get('grappen') or []:
+            yield let(W(f'grap: {t}'))
+    if fase == 'nalopen':
+        if eis.get('beeldenPerSeconde'):
+            yield let(W(f'{eis["beeldenPerSeconde"]} beelden per seconde op {eis.get("apparaat") or "het afgesproken apparaat"}, op de drukste plek (F3)'))
+        for t in S.get('niet') or []:
+            yield let(W(f'mag niet: {t}'))
+    if fase == 'openbaar':
+        for t in (S.get('bronnen') or {}).get('magNiet') or []:
+            yield let(W(f'niet gebruikt: {t}'))
+        if eis.get('megabytes') and not j.get('data'):
+            mb = sum(os.path.getsize(os.path.join(m, f)) for m, _, F in os.walk(s.map) for f in F if not f.startswith('.')) / 1e6
+            yield punt(mb <= eis['megabytes'], W(f'{mb:.0f} MB, hooguit {eis["megabytes"]}'), 'maak het venster of de beelden kleiner')
+    for t in (S.get('punten') or {}).get(fase) or []:
+        yield let(W(t))
+
+
 KIJK = {n: globals()['f_' + n] for n in NAMEN}
 
 
 def onderzoek(s):
     uit = []
     for i, (naam, titel, wie) in enumerate(FASEN):
-        punten = [dict(stand=a, tekst=b, stap=c) for a, b, c in KIJK[naam](s)]
+        punten = [dict(stand=a, tekst=b, stap=c) for a, b, c in [*KIJK[naam](s), *f_spec(s, naam)]]
         mist = [p for p in punten if p['stand'] == 'mist']
         af = s.verslag['fasen'].get(naam)
         if af:

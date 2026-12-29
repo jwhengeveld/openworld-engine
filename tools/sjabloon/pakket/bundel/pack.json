@@ -1,0 +1,14 @@
+{
+  "formaat": 2,
+  "soort": "bundel",
+  "id": "{{ID}}",
+  "naam": "{{NAAM}}",
+  "beschrijving": "VUL IN: wat zit er in deze bundel?",
+  "versie": "0.1.0",
+  "engineMin": "{{ENGINE}}",
+  "maker": { "naam": "{{MAKER}}" },
+  "repository": "https://github.com/{{REPO}}",
+  "licentie": { "code": "MIT", "beelden": "CC-BY-4.0" },
+  "delen": [],
+  "extra": {}
+}

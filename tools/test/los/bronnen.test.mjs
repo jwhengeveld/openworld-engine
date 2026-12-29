@@ -69,7 +69,7 @@ test('grootte, versie, naam en controlegetal', () => {
   assert.match(fouten(pakket([{ pad: 'data/a.bin', grootte: 3 }])), /controlegetal/);
   assert.match(fouten(pakket([{ pad: 'data/a.bin', grootte: -1, hash: 'a'.repeat(16) }])), /grootte/);
   assert.match(fouten(pakket([], { engineMin: '9.0.0' })), /vraagt versie 9/);
-  assert.match(fouten(pakket([], { formaat: 2 })), /nieuwere versie/);
+  assert.match(fouten(pakket([], { formaat: 3 })), /nieuwere versie/);
   assert.match(fouten(pakket([], { id: '../x' })), /id/);
   assert.match(fouten(pakket([], { naam: '<img src=x>' })), /opmaak/);
   assert.match(fouten(pakket(), { engine: '2.3.0', bezet: ['proefdorp'] }), /hoort al bij het spel/);

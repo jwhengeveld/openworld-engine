@@ -1,0 +1,380 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/jwhengeveld/openworld-engine/main/docs/schema/specificatie.schema.json",
+  "title": "Specificatie voor een uitgewerkte stad",
+  "description": "De invulvorm van docs/STAD-SPECIFICATIE.md. tools/stadstatus.py leest hem uit tools/uitwerking/<id>.specificatie.json",
+  "type": "object",
+  "required": [
+    "formaat",
+    "id",
+    "naam"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "formaat": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^(?!live-)[a-z0-9][a-z0-9-]{0,30}$",
+      "description": "Dezelfde id als game/steden/<id>/"
+    },
+    "naam": {
+      "type": "string"
+    },
+    "maker": {
+      "type": "string",
+      "description": "Wie vragen beantwoordt en keurt"
+    },
+    "voor": {
+      "type": "string"
+    },
+    "gebied": {
+      "type": "object",
+      "properties": {
+        "plek": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Breedte en lengte"
+        },
+        "km": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0.5
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "rand": {
+          "enum": [
+            "venster",
+            "gemeente"
+          ]
+        }
+      }
+    },
+    "wijken": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "naam": {
+            "type": "string"
+          },
+          "niveau": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          "let": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "naam",
+          "niveau"
+        ]
+      }
+    },
+    "plekken": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "id in \"plekken\" van stad.json; anders wordt op naam gezocht"
+          },
+          "naam": {
+            "type": "string"
+          },
+          "waar": {
+            "type": "string"
+          },
+          "uitwerking": {
+            "enum": [
+              "kaart",
+              "gevel",
+              "nagebouwd",
+              "binnen"
+            ]
+          },
+          "herkenbaar": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "naam"
+        ]
+      }
+    },
+    "winkels": {
+      "type": "object",
+      "properties": {
+        "straten": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "weg": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "lijst": {
+          "type": "string"
+        }
+      }
+    },
+    "ov": {
+      "type": "object",
+      "properties": {
+        "lijnen": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "let": {
+          "type": "string"
+        }
+      }
+    },
+    "spellen": {
+      "type": "object",
+      "properties": {
+        "vast": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "eigen": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "naam": {
+                "type": "string"
+              },
+              "idee": {
+                "type": "string"
+              },
+              "voor": {
+                "type": "string"
+              },
+              "klaar": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "naam",
+              "idee"
+            ]
+          }
+        }
+      }
+    },
+    "toon": {
+      "type": "object",
+      "properties": {
+        "tekst": {
+          "type": "string"
+        },
+        "grappen": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "talen": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "niet": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "bronnen": {
+      "type": "object",
+      "properties": {
+        "mag": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "magNiet": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "oplevering": {
+      "type": "object",
+      "properties": {
+        "plekken": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "nagebouwd": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "titelbeelden": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "races": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "kartbanen": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sterren": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "beeldenPerSeconde": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "megabytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "apparaat": {
+          "type": "string"
+        }
+      }
+    },
+    "punten": {
+      "type": "object",
+      "properties": {
+        "nulmeting": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "grond": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "gebouwen": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "plekken": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "winkels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ov": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "water": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "groen": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "namen": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "spelplekken": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sfeer": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "nalopen": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "openbaar": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "description": "Extra afvinkpunten per fase van het draaiboek"
+    },
+    "uitgeven": {
+      "type": "object",
+      "properties": {
+        "repository": {
+          "type": "string"
+        },
+        "licentie": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "openbaar": {
+          "type": "boolean"
+        }
+      }
+    },
+    "extra": {
+      "type": "object",
+      "description": "Vrije ruimte"
+    }
+  }
+}

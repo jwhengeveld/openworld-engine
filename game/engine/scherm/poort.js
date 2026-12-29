@@ -13,6 +13,8 @@ let open = false,
   fout = 0,
   dlg = null,
   klaar = null,
+  eenmaal = false /* alleen deze ene vraag: het kinderslot zelf blijft dicht */,
+  gewoon = null,
   wachtTot = 0; /* ook in het geheugen: met geblokkeerde opslag geldt de wachttijd dan toch */
 const $ = i => document.getElementById(i),
   tot = () => {
@@ -101,8 +103,10 @@ function bouw() {
       $('poort-uit').focus();
       return;
     }
-    open = true;
-    meldStand();
+    if (!eenmaal) {
+      open = true;
+      meldStand();
+    }
     dicht(true);
   };
 }
@@ -111,11 +115,16 @@ function blokkeer() {
   $('poort-vak').disabled = true;
   meld(`Dit kan nu niet open. Probeer het over ${min} ${min === 1 ? 'minuut' : 'minuten'} opnieuw.`);
 }
-/** toont de poort en roept f aan als die open mag */
-export function vraagPoort(f) {
-  if (open) return f();
+/** toont de poort en roept f aan als die open mag. Met { kop, tekst } is het één losse vraag aan een volwassene: het kinderslot blijft dan dicht */
+export function vraagPoort(f, vraag = null) {
+  if (open && !vraag) return f();
   if (!dlg) bouw();
   if (dlg.open) return;
+  const kop = $('poort-kop');
+  gewoon ||= { kop: kop.textContent, tekst: kop.nextElementSibling.textContent };
+  eenmaal = !!vraag;
+  kop.textContent = (vraag || gewoon).kop;
+  kop.nextElementSibling.textContent = (vraag || gewoon).tekst;
   klaar = f;
   setTimeout(() => {
     if (dlg.open) input.enabled = false;

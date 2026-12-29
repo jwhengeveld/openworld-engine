@@ -2,6 +2,9 @@
 // en start dan pas het spel. De engine en stadspakketten kunnen los van elkaar worden bijgewerkt.
 import { cityPackGet, cacheOpruimen, eigenAdres } from './engine/kern/cache.js';
 import { laadEngineInfo } from './engine/kern/updates.js';
+import { beginFocus } from './engine/kern/invoer/focus.js';
+
+beginFocus(); // kruisje, stick en pijltjes werken al op het laadscherm
 
 const P = new URLSearchParams(location.search);
 const kaal = /^[a-z0-9-]+$/,
@@ -18,6 +21,13 @@ const meta = n => document.querySelector(`meta[name=${n}]`)?.content,
 // ?plek=<breedte>,<lengte>: een stad die er nog niet is, gemaakt in de browser zelf (engine/maak)
 const maak = P.has('plek') || /^live-/.test(vraag) ? await import('./engine/maak/live.js') : null,
   plek = maak?.leesPlek(P);
+// ?pakket=<eigenaar/naam>: iemand deelt een stad of spel. Eerst laten zien wat het is; toevoegen doet de speler zelf, of hij gaat terug en speelt verder
+if (P.has('pakket')) {
+  await (await import('./spellen/scherm/toevoegen.js')).toonToevoegen(P.get('pakket'));
+  const u = new URL(location.href);
+  u.searchParams.delete('pakket');
+  history.replaceState(null, '', u);
+}
 const id = plek?.id || [vraag, opAdres, vast].find(s => s && kaal.test(s)) || 'nieuwegein';
 
 async function haalStadJson(stadId) {
@@ -82,7 +92,7 @@ function anderePagina(stad) {
 try {
   const [stad] = await Promise.all([haalStadJson(id), laadEngineInfo()]);
   globalThis.STAD = stad;
-  const vreemd = stad._uitPakket || stadUrl; // van buiten: alleen gegevens, nooit code
+  if (stadUrl) for (const k of ['code', 'hal', 'spellen', 'teksten']) delete stad[k]; // via ?stadUrl=: alleen gegevens, nooit code
   if (stad.id !== 'nieuwegein') {
     document.title = stad.naam;
     for (const e of document.querySelectorAll('h1, .plaats')) {
@@ -91,9 +101,11 @@ try {
     anderePagina(stad);
     if (stad.live) maak?.bronnen(stad);
   }
-  stad.hal = typeof stad.hal === 'string' && !vreemd ? (await import(`./steden/${stad.id}/${stad.hal}`)).default : null;
+  // eigen code en spellen van de stad; een fout in de code van een toegevoegde stad houdt het spel niet tegen
+  const eigen = await import('./spellen/pakket.js');
+  stad.hal = (await eigen.hal()) || null;
   const { speel } = await import('./spel.js');
-  if (stad.code && !vreemd) await import(`./steden/${stad.id}/${stad.code}`);
+  await eigen.code();
   speel();
   setTimeout(cacheOpruimen, 30e3);
 } catch (e) {

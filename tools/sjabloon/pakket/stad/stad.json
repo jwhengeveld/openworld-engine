@@ -1,0 +1,12 @@
+{
+  "id": "{{ID}}",
+  "naam": "{{NAAM}}",
+  "versie": "0.1.0",
+  "engineMin": "{{ENGINE}}",
+  "bron": "nl",
+  "taal": "nl",
+  "plek": [52.0286, 5.0869],
+  "venster": { "x": -1000, "z": -1000, "w": 2000, "h": 2000 },
+  "tegel": 250,
+  "startWeg": [0, 0]
+}

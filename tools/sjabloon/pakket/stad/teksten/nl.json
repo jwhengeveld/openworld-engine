@@ -1,0 +1,14 @@
+{
+  "naam": "Vlaggen halen",
+  "uitleg": "Haal alle vlaggen voordat de tijd om is.",
+  "aantal": "Aantal vlaggen",
+  "vlaggen": "Vlaggen",
+  "van": "{gehaald} van {aantal}",
+  "eenheid": "van {aantal} vlaggen",
+  "over": "Tijd over",
+  "nog": "Nog {n} te gaan",
+  "gewonnen": "Alle vlaggen!",
+  "verloren": "De tijd is om",
+  "opnieuw": "Nog een keer",
+  "rondlopen": "Rondlopen"
+}

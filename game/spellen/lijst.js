@@ -54,6 +54,19 @@ function basisModi() {
   return ALLE.filter(m => !m.heeft || (Array.isArray(STAD[m.heeft]) ? STAD[m.heeft].length : STAD[m.heeft]));
 }
 
+/** een spel uit een pakket heet hier <pakket>/<spel>: zo kan het nooit een spel van het spel zelf of van een ander pakket vervangen */
+export const pakketSpel = (pakket, id) => `${pakket}/${id}`;
+/** een spel uit een pakket erbij; geeft de reden als het niet kan. Aanroepen voor speel(), dan bouwt het gewoon mee */
+export function voegSpelToe(s) {
+  if (!s || typeof s !== 'object' || typeof s.start !== 'function') return 'het spel heeft geen start()';
+  if (!/^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/.test(s.id || '')) return 'het spel heeft geen geldige id';
+  if (SPEL[s.id]) return `er is al een spel "${s.id}"`;
+  SPELLEN.push(s);
+  SPEL[s.id] = s;
+  if (!s.geheim) ALLE.push(s);
+  herbouwModiLijst();
+}
+
 export function herbouwModiLijst() {
   const lijst = [...basisModi()];
   const ids = new Set(lijst.map(m => m.id));

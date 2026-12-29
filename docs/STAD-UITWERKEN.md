@@ -24,6 +24,10 @@ Dertien fasen, in deze volgorde. Na elke fase is de stad speelbaar.
 
 ## Voor je begint
 
+### De specificatie
+
+Begin met wat de opdrachtgever wil. [STAD-SPECIFICATIE.md](STAD-SPECIFICATIE.md) is de invulvorm; als `tools/uitwerking/<id>.specificatie.json` komen de wensen vanzelf als punten ("specificatie: …") bij de fasen hieronder. Zonder specificatie werkt het draaiboek ook: leg de vragen dan voor per fase.
+
 ### Drie hulpmiddelen
 
 ```
@@ -316,6 +320,15 @@ Dit is de fase die een stad haar gezicht geeft.
 
 - **Doel:** anderen kunnen de stad kiezen.
 - **Doe:** vul in `game/steden/steden.json` een eigen `beschrijving` in, haal `"proef"` weg als de stad in de keuzelijst mag, controleer `game/licenties.txt`, en draai `node tools/compileer.mjs pack <id>`.
-- **Controleer:** `python3 tools/maak_stad.py check <id>`; `stadstatus` zonder `MIST`.
-- **Af als:** de maker ja zegt. Live zetten doet de maker, niet de agent.
+- **Als eigen pakket** (de gewone weg voor een stad van iemand anders; naslag in [STADSPAKKET.md](STADSPAKKET.md)):
+  1. `node tools/compileer.mjs nieuw-pakket ../<id> --stad <id> --maker jouw-naam`. Hoort de id al bij het spel zelf, geef dan `--als <andere-id>`.
+  2. Vul in `pack.json` alles in waar "VUL IN" staat: beschrijving, bronvermelding, licentie per onderdeel, leeftijd. Kies een `LICENSE`.
+  3. Maak eigen gebouwen in `code/`, eigen spellen in `spellen/`, of haal de voorbeelden weg.
+  4. `node tools/compileer.mjs proef ../<id>`: voeg de stad toe zoals een speler dat doet, speel haar, zet de eigen code uit en kijk of ze dan nog werkt, en verwijder haar weer.
+  5. `node tools/compileer.mjs uitgeven ../<id>` en `nakijken ../<id>`.
+  6. De maker maakt de openbare repository, zet Pages aan en geeft haar het onderwerp `openworld-stad`.
+
+  Verandert de kaart later, draai dan `node tools/compileer.mjs uitgeven <id> ../<id>`: de kaart wordt vervangen, eigen code en spellen blijven.
+- **Controleer:** `python3 tools/maak_stad.py check <id>`; `stadstatus` zonder `MIST`; `nakijken` zonder fouten; de link `?pakket=jouw-naam/<id>` opent het toevoegscherm met de goede naam, maker en grootte.
+- **Af als:** de maker ja zegt. Online zetten doet de maker, niet de agent.
 - **Voorleggen:** de beschrijving, de bronnen, namen van zaken die bij bezwaar weg moeten.

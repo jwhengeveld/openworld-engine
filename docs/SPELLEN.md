@@ -18,6 +18,28 @@ De engine (`game/engine/`) is gedeeld. Elk spel staat in `game/spellen/<id>/` en
 
 Handige bouwstenen: `nearest(x, z, FEET)` geeft een plek op een pad of weg, `ground(x, z).h` de hoogte daar, `ui.toast('…')` een korte melding, `sfx.ok()` een geluidje. Bouw 3D-dingen één keer in `bouw(scene)` en zet ze daarna aan en uit met `visible`; steeds nieuwe dingen maken laat het spel haperen.
 
+## Je spel als pakket uitgeven
+
+Een spel hoeft niet in deze repository. In een eigen repository voegt iedereen het toe met `eigenaar/naam`, en het verschijnt dan als tegel in elke stad: ook in die van een ander en in een plaats die net in de browser gemaakt is.
+
+```
+node tools/compileer.mjs nieuw-pakket ../mijn-spel --soort spel --maker jouw-naam
+node tools/compileer.mjs proef ../mijn-spel        # speel het hier
+node tools/compileer.mjs uitgeven ../mijn-spel     # na elke wijziging
+node tools/compileer.mjs nakijken ../mijn-spel
+```
+
+Je krijgt "Vlaggen halen" als werkend begin. De vorm van `spel.js` is dezelfde als hieronder; dit is anders:
+
+- **Invoer** komt uit `'openworld'` in plaats van `'../../engine/…'`: `import { G, pl, ui, toonUitslag } from 'openworld'`. Wat daar niet in zit bereik je als `'openworld/engine/…'`, maar dat kan bij een nieuwe versie veranderen.
+- **Aanmelden** doe je in `pack.json` bij `spellen`, niet in `lijst.js`.
+- **Eigen bestanden** haal je met `bestand('…')` in plaats van `new URL(…, import.meta.url)`: `laadEigen({ fluit: await bestand('geluid/fluit.mp3') })`.
+- **De id** wordt `<pakket>/<spel>`. Gebruik `spelId('vlaggen')` voor `G.switchMode`. Een ingebouwd spel vervangen kan niet.
+- **Wat je nodig hebt** zet je bij `nodig` in `pack.json` (water, spoor, ov, een minimaal gebied). Waar het er niet is, staat er geen tegel en leest de speler bij Instellingen waarom.
+- **Wapens of griezelig?** Zet `"volwassen": true`; het spel valt dan onder het kinderslot.
+
+Zet het onderwerp `openworld-spel` op je repository en het staat in de lijst "Spellen van anderen". Alle velden, de ingang en de grenzen: [STADSPAKKET.md](STADSPAKKET.md).
+
 ## De spellen
 
 | Map | Spel | Eigen bestanden |

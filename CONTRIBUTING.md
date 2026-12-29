@@ -37,6 +37,12 @@ Code, modellen, geluiden en kaartgegevens van anderen neem je alleen over met ee
 
 De spellen zijn ook voor kinderen. Mensen worden nooit aangereden, er is geen bloed, en wapens bestaan alleen in de afgeschermde modi.
 
-## Een eigen stad
+## Een eigen stad of een eigen spel
 
-Zie `docs/ENGINE.md` en het deel "Een eigen stad" in de README. Heb je een stad gemaakt, laat het weten in een issue: dan komt er een verwijzing in de README.
+Die hoeft niet in deze repository, en daar is ook geen goedkeuring voor nodig. Zet hem in een eigen repository met `node tools/compileer.mjs nieuw-pakket <map>` en geef die het onderwerp `openworld-stad` of `openworld-spel`; dan staat hij vanzelf in het spel en op de uitlegpagina bij "van anderen". Alles over het formaat staat in [docs/STADSPAKKET.md](docs/STADSPAKKET.md).
+
+Wijzig je de ingang voor pakketten (`game/spellen/ingang.js`) of het formaat, denk dan aan wie er al op bouwt: iets erbij mag altijd, iets weghalen of anders laten werken alleen bij een nieuwe hoofdversie.
+
+## Met een agent
+
+Laat die beginnen bij [AGENTS.md](AGENTS.md). Jij blijft verantwoordelijk voor wat je instuurt: speel het zelf.

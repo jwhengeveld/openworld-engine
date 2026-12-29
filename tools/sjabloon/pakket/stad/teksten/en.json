@@ -1,0 +1,14 @@
+{
+  "naam": "Capture the flags",
+  "uitleg": "Reach every flag before time runs out.",
+  "aantal": "Number of flags",
+  "vlaggen": "Flags",
+  "van": "{gehaald} of {aantal}",
+  "eenheid": "of {aantal} flags",
+  "over": "Time left",
+  "nog": "{n} to go",
+  "gewonnen": "All flags!",
+  "verloren": "Time is up",
+  "opnieuw": "Play again",
+  "rondlopen": "Walk around"
+}

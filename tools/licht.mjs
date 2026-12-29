@@ -7,7 +7,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { dirname, isAbsolute, join, posix } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { bronAdres } from '../game/engine/kern/bron/bronnen.js';
-import { inhoudFout, kijkLijst } from '../game/engine/kern/bron/nakijken.js';
+import { codeFout, inhoudFout, kijkLijst, schoneStad } from '../game/engine/kern/bron/nakijken.js';
 
 const HIER = dirname(fileURLToPath(import.meta.url)),
   WORTEL = join(HIER, '..');
@@ -30,31 +30,39 @@ export async function leesInstelling(naam, versie) {
   return JSON.parse((await readFile(p, 'utf8')).replaceAll('{versie}', versie));
 }
 
-/** alle bestanden van een stad uit een andere repository (een uitgegeven map), nagekeken; code alleen als de id in `vertrouwd` staat */
+/**
+ * Alle bestanden van een stad uit een andere repository (een pakketmap, formaat 1 of 2), nagekeken. Code gaat alleen mee als de id in `vertrouwd`
+ * staat; die draait dan van de eigen host, als bij een stad van het spel zelf. Zonder kan de speler de stad altijd nog zelf toevoegen.
+ */
 export async function stadVanBuiten(map, I, engine, bezet) {
   const lijst = JSON.parse(await readFile(join(map, 'pack.json'), 'utf8')),
     k = kijkLijst(lijst, { engine, bezet });
   if (k.fouten.length) throw new Error(`${map}: ${k.fouten.join('; ')}`);
+  if (k.soort !== 'stad') throw new Error(`${map} is een ${k.soort}, geen stad; een spel voegt de speler zelf toe`);
   const { id } = k.stad,
     code = (I.vertrouwd || []).includes(id),
+    paden = new Set([...k.code, ...k.bestanden.map(b => b.pad)]),
     uit = [];
   if (!I.delen?.[`steden/${id}/`]) throw new Error(`zet in de instelling bij "delen" waar steden/${id}/ staat`);
   for (const b of lijst.bestanden) {
-    if (/\.m?js$/.test(b.pad) && !code) continue;
+    const isCode = k.code.includes(b.pad);
+    if ((isCode && !code) || k.nabouw.some(n => n.pad === b.pad)) continue;
     const data = await readFile(join(map, b.pad)),
-      f = /\.m?js$/.test(b.pad)
-        ? hash(data) !== String(b.hash || b.sha256).slice(0, 16) && `${b.pad} klopt niet met de lijst`
-        : await inhoudFout({ ...b, hash: b.sha256 || b.hash }, new Uint8Array(data));
+      regel = { ...b, hash: String(b.sha256 || b.hash).toLowerCase() },
+      f = isCode
+        ? await codeFout(regel, new Uint8Array(data), id, paden)
+        : await inhoudFout(regel, new Uint8Array(data));
     if (f) throw new Error(`${map}: ${f}`);
     uit.push({ pad: `steden/${id}/${b.pad}`, data });
   }
-  if (!code) {
-    const s = uit.find(b => b.pad.endsWith('/stad.json')),
-      j = JSON.parse(s.data);
-    delete j.code;
-    delete j.hal;
-    s.data = Buffer.from(JSON.stringify(j));
-  }
+  // wat de engine van een stad van het spel uit stad.json leest, staat bij een pakket in pack.json
+  const s = uit.find(b => b.pad.endsWith('/stad.json')),
+    oud = JSON.parse(s.data),
+    { stad } = schoneStad(oud, id);
+  if (code && k.formaat === 2)
+    Object.assign(stad, { code: k.ingang, spellen: k.spellen, teksten: k.teksten }, k.hal && { hal: k.hal });
+  else if (code) Object.assign(stad, oud.code && { code: oud.code }, oud.hal && { hal: oud.hal });
+  s.data = Buffer.from(JSON.stringify(stad));
   return { stad: k.stad, bestanden: uit };
 }
 

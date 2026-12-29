@@ -137,6 +137,12 @@ export class Magazijn {
         fouten: k.fouten,
         let: k.let,
       });
+      if (k.soort && k.soort !== 'stad')
+        uit.fouten.push(`dit is een ${k.soort}, geen stad; een speler voegt het zelf toe in het spel`);
+      if (k.formaat === 2 && k.code.length)
+        uit.let.push(
+          'Eigen code en spellen van deze stad gaan niet mee in deze uitgave. Wie de stad zelf in het spel toevoegt krijgt ze wel.'
+        );
       if (!k.stad?.maker) uit.let.push('De maker staat er niet bij.');
       if (bron.zonderLabel) uit.let.push('Zonder label krijg je de nieuwste stand, en die kan morgen anders zijn.');
       if (uit.fouten.length) return await this.#wijsAf(uit);

@@ -1,0 +1,236 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/jwhengeveld/openworld-engine/main/docs/schema/stad.schema.json",
+  "title": "stad.json",
+  "description": "Naam, plek en speelplekken van een stad. Uitleg: docs/ENGINE.md, \"Wat er in stad.json kan\"",
+  "type": "object",
+  "required": [
+    "id",
+    "naam",
+    "venster",
+    "tegel"
+  ],
+  "anyOf": [
+    {
+      "required": [
+        "rd"
+      ]
+    },
+    {
+      "required": [
+        "plek"
+      ]
+    }
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Adres van dit schema"
+    },
+    "id": {
+      "type": "string",
+      "description": "Dezelfde id als in pack.json",
+      "pattern": "^(?!live-)[a-z0-9][a-z0-9-]{0,30}$"
+    },
+    "naam": {
+      "type": "string",
+      "description": "Naam van de stad",
+      "minLength": 1
+    },
+    "regio": {
+      "type": "string",
+      "description": "Provincie of streek"
+    },
+    "beschrijving": {
+      "type": "string",
+      "description": "Korte beschrijving"
+    },
+    "versie": {
+      "type": "string",
+      "description": "Versie van de stad",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "engineMin": {
+      "type": "string",
+      "description": "Oudste engine waarmee de stad werkt",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "bron": {
+      "type": "string",
+      "description": "nl voor Nederlandse open data, anders een eigen naam"
+    },
+    "taal": {
+      "type": "string",
+      "description": "Taal van de opschriften"
+    },
+    "rd": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "Oorsprong in Rijksdriehoek"
+    },
+    "plek": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "Breedte en lengte"
+    },
+    "venster": {
+      "type": "object",
+      "required": [
+        "x",
+        "z",
+        "w",
+        "h"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number"
+        },
+        "h": {
+          "type": "number"
+        }
+      },
+      "description": "Kaartvenster in meters; deelbaar door de tegelmaat"
+    },
+    "tegel": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Tegelmaat in meters, gewoonlijk 250"
+    },
+    "data": {
+      "type": "string",
+      "description": "Map met kaartbestanden; laat weg bij een stad met eigen kaart"
+    },
+    "rijdt": {
+      "enum": [
+        "links",
+        "rechts"
+      ]
+    },
+    "dichtheid": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Inwoners per km2"
+    },
+    "inwoner": {
+      "type": "string",
+      "description": "Hoe een speler zonder naam heet"
+    },
+    "code": {
+      "description": "Ingang van eigen code, of een lijst",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "hal": {
+      "type": "string",
+      "description": "Module met een overdekte straat"
+    },
+    "spellen": {
+      "type": "array",
+      "description": "Eigen spellen, zelfde vorm als in pack.json"
+    },
+    "teksten": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "lagen": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Extra bestanden die de stad heeft"
+    },
+    "startWeg": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2,
+      "description": "Waar je begint"
+    },
+    "ov": {
+      "type": "boolean",
+      "description": "Er rijden bussen of trams"
+    },
+    "gaten": {
+      "type": "object",
+      "description": "Waar de kaart plaatsmaakt voor een nagebouwd stuk"
+    },
+    "races": {
+      "type": "array",
+      "description": "Straatraces"
+    },
+    "missies": {
+      "type": "array",
+      "description": "Opdrachten"
+    },
+    "sterren": {
+      "type": "array",
+      "description": "Plekken om te vinden"
+    },
+    "depots": {
+      "type": "array",
+      "description": "Taxistandplaatsen"
+    },
+    "wijken": {
+      "type": "array",
+      "description": "Vakken met een naam"
+    },
+    "rand": {
+      "type": "array",
+      "description": "Vakken aan de rand van de kaart"
+    },
+    "plekken": {
+      "type": "array",
+      "description": "Bekende plekken"
+    },
+    "titelbeelden": {
+      "type": "array",
+      "description": "Beelden achter het menu"
+    },
+    "kartbanen": {
+      "type": "array",
+      "description": "Kartbanen"
+    },
+    "ringen": {
+      "type": "array",
+      "description": "Ringen voor het vliegtuig"
+    },
+    "fotoplekken": {
+      "type": "array",
+      "description": "Plekken voor de fotodrone"
+    },
+    "ziekenhuis": {
+      "type": "object"
+    },
+    "spul": {
+      "type": "array",
+      "description": "Losse voorwerpen: [soort, x, z, richting]"
+    }
+  },
+  "additionalProperties": true
+}

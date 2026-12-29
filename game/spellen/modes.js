@@ -15,7 +15,7 @@ import { sfx } from '../engine/geluid/audio.js';
 import { ui } from '../engine/kern/melding.js';
 import { help } from './ui.js';
 import { zetStijl, keuzes } from '../engine/scherm/hud.js';
-import { spelTegel, bedienKeuze, toonSpel } from '../engine/scherm/start.js';
+import { spelTegel, toonSpel } from '../engine/scherm/start.js';
 import { toonStart, sluitStart } from './start/start.js';
 import { plekVan } from './start/keuzes.js';
 import { opDeStoep } from './kaart/reizen.js';
@@ -41,12 +41,9 @@ function tekenModiKnoppen() {
       })
     )
   );
+  /* met het kruisje loop je langs deze tegels; de vraag naar je leeftijd komt pas als je bevestigt */
+  if (!poortOpen()) for (const b of wrap.children) if (achterPoort(b.dataset.id)) b.dataset.eerst = '';
   selectMode(chosen);
-  bedienKeuze(
-    GAME_MODES.map(m => m.id),
-    () => chosen,
-    selectMode
-  );
 }
 
 export function verversModi() {
@@ -70,8 +67,10 @@ const GEHEIM = SPELLEN.find(s => s.geheim),
 let open = false;
 const bestaat = id => GAME_MODES.some(m => m.id === id) || ((open || poortOpen()) && !!GEHEIM && id === GEHEIM.id);
 const VOLWASSEN = 'zombie',
+  /** spellen achter de leeftijdspoort: het zombiespel, en elk spel uit een stadspakket dat zegt dat het voor volwassenen is */
+  achterPoort = id => id === VOLWASSEN || !!SPEL[id]?.volwassen,
   onthoud = id => {
-    if (id === GEHEIM?.id || id === VOLWASSEN) return;
+    if (id === GEHEIM?.id || achterPoort(id)) return;
     try {
       localStorage.setItem(sleutel('mode'), id);
     } catch {}
@@ -94,21 +93,24 @@ export function geheimeCode(t) {
   return true;
 }
 
-try {
-  const pm = new URLSearchParams(location.search).get('mode');
-  const sv = leesOud('mode', 'nieuwegein-mode');
-  const pick = pm || sv;
-  if (pick && pick !== VOLWASSEN && bestaat(pick)) chosen = pick;
-} catch {}
+/** het spel uit het adres, of dat van de vorige keer. Nog eens bij het bouwen: dan zijn de spellen uit het stadspakket er ook */
+function leesKeuze() {
+  try {
+    const pick = new URLSearchParams(location.search).get('mode') || leesOud('mode', 'nieuwegein-mode');
+    if (pick && !achterPoort(pick) && bestaat(pick)) chosen = pick;
+  } catch {}
+}
+leesKeuze();
 
 /** het zombiespel zit achter de leeftijdspoort, de geheime modus achter zijn code: elke weg naar die twee loopt hierlangs */
-const mag = id => (id === VOLWASSEN ? poortOpen() : id !== GEHEIM?.id || open || poortOpen());
-for (const s of [SPEL[VOLWASSEN], GEHEIM].filter(Boolean)) {
-  const f = s.start;
-  s.start = function (...a) {
-    if (mag(s.id)) return f.apply(this, a);
-  };
-} /* ook wie het spel zelf in handen heeft, zoals NG.modes */
+const mag = id => (achterPoort(id) ? poortOpen() : id !== GEHEIM?.id || open || poortOpen()),
+  bewaakStart = s => {
+    const f = s.start;
+    s.start = function (...a) {
+      if (mag(s.id)) return f.apply(this, a);
+    };
+  }; /* ook wie het spel zelf in handen heeft, zoals NG.modes */
+[SPEL[VOLWASSEN], GEHEIM].filter(Boolean).forEach(bewaakStart);
 
 /** wat op het startscherm in het lijnbord gekozen is, tot de vlucht naar de stad klaar is */
 let wacht = null,
@@ -116,7 +118,7 @@ let wacht = null,
 /** een spel kiezen zoals een speler dat doet: eerst het startscherm. applyMode start zonder scherm */
 export function kiesSpel(id = chosen, annuleer) {
   if (!bestaat(id)) return;
-  if (id === VOLWASSEN && !mag(id)) return void vraagPoort(() => kiesSpel(id));
+  if (achterPoort(id) && !mag(id)) return void vraagPoort(() => kiesSpel(id));
   const s = SPEL[id],
     speelt = !!G.speelt?.();
   if (s?.kanNiet?.()) return void ui.toast(s.kanNiet(), 'mode'); // niet op dit toestel
@@ -141,7 +143,7 @@ export const activeModeId = () => active;
 
 export function selectMode(id) {
   if (!bestaat(id)) return chosen;
-  if (id === VOLWASSEN && !mag(id)) {
+  if (achterPoort(id) && !mag(id)) {
     vraagPoort(() => selectMode(id));
     return chosen;
   }
@@ -157,6 +159,8 @@ export function selectMode(id) {
 export const nu = () => SPEL[active];
 
 export function buildModes(scene) {
+  SPELLEN.filter(s => s.volwassen).forEach(bewaakStart);
+  leesKeuze();
   buildCombat(scene);
   {
     const l = document.createElement('link');
@@ -169,7 +173,8 @@ export function buildModes(scene) {
     if (s.css) {
       const l = document.createElement('link');
       l.rel = 'stylesheet';
-      l.href = new URL(`./${s.id}/spel.css`, import.meta.url).href;
+      // `css: true` is spel.css in de map van het spel; een spel uit een stadspakket geeft zelf een adres
+      l.href = typeof s.css === 'string' ? s.css : new URL(`./${s.id}/spel.css`, import.meta.url).href;
       document.head.append(l);
     }
   }
@@ -186,6 +191,8 @@ export function buildModes(scene) {
   G.modeMarkers = modeMarkers;
   G.switchMode = id => applyMode(id);
   G.spelHulp = m => nu()?.hulp?.(m) || null;
+  /** eigen knoppen voor een controller, van een spel dat niet in knoppen.js staat (een spel uit een pakket) */ G.spelKnoppen =
+    () => nu()?.knoppen;
   /** het spel mag de claxontoets zelf afhandelen (sirene van de brandweer) */ G.spelToetsH = () => !!nu()?.toetsH?.();
   /** heeft de wagen waar de speler in zit een sirene van het spel zelf? */ G.spelSirene = () => !!nu()?.sirene?.();
   G.dienstFase = () => nu()?.fase?.() || '';
@@ -193,7 +200,7 @@ export function buildModes(scene) {
   G.naarSpel = (id, opt) => {
     const s = SPEL[id];
     if (!s) return;
-    if (!mag(id)) return void (id === VOLWASSEN && vraagPoort(() => G.naarSpel(id, opt)));
+    if (!mag(id)) return void (achterPoort(id) && vraagPoort(() => G.naarSpel(id, opt)));
     if (active !== id && active !== 'split') SPEL[active]?.stop?.();
     /* samen op één scherm loopt door in kart en race; elk ander spel ruimt eerst op */ active = id;
     G.gameMode = id;
@@ -258,8 +265,8 @@ function kinderslot() {
     if (v) v.checked = !poortOpen();
     if (!poortOpen()) {
       open = false; /* ook wie met de code binnen was */
-      if (active === VOLWASSEN || active === GEHEIM?.id) applyMode('vrij');
-      else if (chosen === VOLWASSEN || chosen === GEHEIM?.id) chosen = 'vrij';
+      if (achterPoort(active) || active === GEHEIM?.id) applyMode('vrij');
+      else if (achterPoort(chosen) || chosen === GEHEIM?.id) chosen = 'vrij';
     }
     verversModi();
     G.verversMenu?.();
@@ -290,7 +297,7 @@ export function applyMode(id = chosen, w) {
     id = 'vrij';
     w = undefined;
   }
-  if (id === VOLWASSEN && !mag(id)) return void vraagPoort(() => applyMode(id, w));
+  if (achterPoort(id) && !mag(id)) return void vraagPoort(() => applyMode(id, w));
   sluitStart();
   if (!w && wacht?.id === id) w = wacht.w;
   wacht = null;

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jwhengeveld/openworld-engine/main/docs/schema/specificatie.schema.json",
+  "formaat": 1,
+  "id": "mijn-stad",
+  "naam": "Mijn Stad",
+  "maker": "jouw-naam",
+  "voor": "inwoners en de basisscholen",
+  "gebied": { "plek": [52.02, 5.0428], "km": [2, 2], "rand": "venster" },
+  "wijken": [
+    { "naam": "Binnenstad", "niveau": 4, "let": "smalle straten, klinkers" },
+    { "naam": "Nieuwe wijk", "niveau": 2 }
+  ],
+  "plekken": [
+    { "naam": "De molen", "waar": "aan de gracht", "uitwerking": "nagebouwd", "herkenbaar": "rode wieken, witte galerij" },
+    { "naam": "Het stadhuis", "waar": "op de markt", "uitwerking": "gevel", "herkenbaar": "de trap en het torentje" }
+  ],
+  "winkels": { "straten": ["Hoofdstraat"], "weg": [], "lijst": "jouw-naam loopt hem na" },
+  "ov": { "lijnen": ["tram 21", "bus 74"], "let": "de halte op het viaduct" },
+  "spellen": {
+    "vast": ["vrij", "race", "brandweer"],
+    "eigen": [
+      { "id": "vlaggen", "naam": "Vlaggen halen", "idee": "Haal de vlaggen van de vier poorten voordat de tijd om is.", "voor": "kinderen vanaf 6", "klaar": "een ronde duurt twee tot vier minuten" }
+    ]
+  },
+  "toon": { "tekst": "vrolijk, gewoon Nederlands", "grappen": ["de duif op het standbeeld"], "talen": ["nl"] },
+  "niet": ["geen grappen over het oude ziekenhuis"],
+  "bronnen": { "mag": ["eigen foto's van de maker"], "magNiet": ["foto's van de krant"] },
+  "oplevering": { "plekken": 12, "nagebouwd": 1, "titelbeelden": 3, "races": 3, "kartbanen": 3, "sterren": 10, "beeldenPerSeconde": 30, "apparaat": "een tablet van drie jaar oud", "megabytes": 300 },
+  "punten": { "water": ["de ophaalbrug bij de haven klopt van onderen"] },
+  "uitgeven": { "repository": "jouw-naam/mijn-stad", "licentie": { "gegevens": "ODbL-1.0", "code": "MIT", "beelden": "CC-BY-4.0" }, "openbaar": true }
+}

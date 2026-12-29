@@ -22,7 +22,7 @@ const SLEUTEL = sleutel('verder'),
   OM_DE = 5, // seconden tussen twee keer kijken
   P = new URLSearchParams(location.search),
   /** achter een code of de leeftijdspoort: daar brengt een knop op het beginscherm je niet terug */
-  nooit = id => id === 'zombie' || !!SPEL[id]?.geheim,
+  nooit = id => id === 'zombie' || !!SPEL[id]?.geheim || !!SPEL[id]?.volwassen,
   bouw = () => `${STAD.versie || 1}/${ENGINE_INFO.versie}`,
   spelVan = id => GAME_MODES.find(m => m.id === id);
 
@@ -175,16 +175,6 @@ export function toonVerder(begin) {
     e.stopPropagation();
     if (!e.repeat) b.click();
   });
-  addEventListener(
-    'click',
-    e => {
-      const pad = [...(navigator.getGamepads?.() || [])].some(g => g?.buttons[0]?.pressed);
-      if (e.isTrusted || !pad || e.target.closest?.('#play') !== speel || document.activeElement !== b) return;
-      e.stopImmediatePropagation();
-      b.click();
-    },
-    true
-  );
   speel.before(rij);
   rij.append(b, speel);
   b.focus({ preventScroll: true });

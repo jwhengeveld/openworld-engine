@@ -221,19 +221,13 @@ async function clearByPrefix(storeName, prefix, behalve = null, blijft = null) {
       let n = 0;
       const tx = db.transaction(storeName, 'readwrite');
       const st = tx.objectStore(storeName);
-      const cur = st.openKeyCursor();
-      cur.onsuccess = () => {
-        const c = cur.result;
-        if (!c) return;
-        if (
-          String(c.key).startsWith(prefix) &&
-          !(behalve && String(c.key).startsWith(behalve)) &&
-          !blijft?.(String(c.key))
-        ) {
-          st.delete(c.key);
+      // alle namen in één keer: een voor een langslopen kost per naam een beeld zolang het spel draait
+      st.getAllKeys(IDBKeyRange.bound(prefix, prefix + '\uffff')).onsuccess = e => {
+        for (const k of e.target.result) {
+          if ((behalve && k.startsWith(behalve)) || blijft?.(k)) continue;
+          st.delete(k);
           n++;
         }
-        c.continue();
       };
       tx.oncomplete = () => res(n);
       tx.onerror = () => res(0);
@@ -364,6 +358,21 @@ export async function cityPackGet(id, path) {
   });
 }
 
+/** gooit losse bestanden van een stadspakket weg */
+export async function cityPackDel(id, paden) {
+  const db = await openDb();
+  if (!db) return;
+  await new Promise(res => {
+    try {
+      const tx = db.transaction('citypacks', 'readwrite');
+      for (const p of paden) tx.objectStore('citypacks').delete(packKey(id, p));
+      tx.oncomplete = tx.onerror = tx.onabort = () => res();
+    } catch {
+      res();
+    }
+  });
+}
+
 /** bewaart de beschrijving van een stadspakket */
 export async function cityPackMetaPut(id, meta) {
   const db = await openDb();
@@ -400,9 +409,8 @@ export async function cityPackList() {
 export async function cityPackDelete(id) {
   const db = await openDb();
   if (!db) return false;
-  await clearByPrefix('citypacks', `${id}:`);
-  await cacheClearCity(id);
-  return new Promise(res => {
+  // eerst uit de lijst: wordt het opruimen onderbroken, dan blijft er geen half pakket over
+  const goed = await new Promise(res => {
     try {
       const tx = db.transaction('citymeta', 'readwrite');
       tx.objectStore('citymeta').delete(id);
@@ -412,6 +420,9 @@ export async function cityPackDelete(id) {
       res(false);
     }
   });
+  await clearByPrefix('citypacks', `${id}:`);
+  await cacheClearCity(id);
+  return goed;
 }
 
 // ---- Race ghosts

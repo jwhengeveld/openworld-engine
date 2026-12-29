@@ -76,8 +76,8 @@ Je ziet eerst de maker, versie, licentie, grootte en waarschuwingen. De stad kom
 
 De stad moet dezelfde vorm hebben als de steden in `game/steden/`, met een `pack.json` waarin van elk bestand de grootte en het controlegetal staan. `node tools/compileer.mjs uitgeven <stad> <map>` maakt zo'n pakket. Het programma let op het volgende:
 
-- Alleen gegevens gaan mee, nooit JavaScript. Nagebouwde gebouwen en opdrachten uit de code van die stad ontbreken dus.
-- Alleen bekende soorten bestanden, hooguit 25 MB per bestand, 300 MB en 6000 bestanden samen.
+- Alleen gegevens gaan mee, nooit JavaScript. Nagebouwde gebouwen, opdrachten en eigen spellen van die stad ontbreken dus. Wie de stad in het spel zelf toevoegt krijgt ze wel.
+- Alleen een stad, geen los spel of bundel, met bekende soorten bestanden. De grenzen staan in [STADSPAKKET.md](STADSPAKKET.md#wat-mag-en-wat-niet).
 - Een pad dat buiten de map van de stad wijst, een koppeling, of een controlegetal dat niet klopt: dan komt de hele stad er niet in.
 - Een stad met dezelfde naam (id) als een stad van het project wordt geweigerd.
 

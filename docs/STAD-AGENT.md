@@ -6,9 +6,18 @@ Geef deze tekst aan een taalmodel-agent die in de repository bestanden kan lezen
 
 **Stad:** `<id>`
 **Maker (beantwoordt vragen en keurt):** dat ben ik.
-**Wat ik er al over wil zeggen:** `<plekken, namen, wensen, map met eigen foto's, of niets>`
+**Wat ik wil:** `tools/uitwerking/<id>.specificatie.json`, of de ingevulde `docs/STAD-SPECIFICATIE.md`, of in gewone woorden: `<plekken, namen, wensen, map met eigen foto's, of niets>`
+**Waar hij komt te staan:** `<jouw-naam/mijn-stad, of: nog niet openbaar>`
 
 Werk deze stad uit volgens `docs/STAD-UITWERKEN.md`. Lees dat draaiboek eerst helemaal, daarna `docs/NIEUWE-STAD.md`, `docs/ENGINE.md` en `docs/SPELLEN.md` voor zover je ze nodig hebt.
+
+## Van specificatie tot pakket
+
+1. **Specificatie.** Kreeg je hem als tekst of in losse zinnen, zet hem dan om naar `tools/uitwerking/<id>.specificatie.json` (vorm: `docs/schema/specificatie.schema.json`) en laat mij hem in één keer nalezen. Mijn wensen staan daarna als punten in `stadstatus`.
+2. **Stad.** De dertien fasen van het draaiboek.
+3. **Pakket.** `node tools/compileer.mjs nieuw-pakket <map> --stad <id>`. Eigen gebouwen en spellen maak je daar, met de ingang `openworld` (`docs/STADSPAKKET.md`). Haal weg wat je van het voorbeeld niet gebruikt.
+4. **Proberen.** `proef`, `uitgeven` en `nakijken` op die map, tot er geen fout meer is.
+5. **Overdragen.** Ik zet de repository, GitHub Pages en het onderwerp `openworld-stad` zelf aan. Geef me de stappen en de link die erbij hoort.
 
 ## Zo werk je
 
@@ -39,10 +48,12 @@ Stop en meld het als:
 
 ## Grenzen
 
-- Wijzig alleen `game/steden/<id>/`, een eigen lijst in `tools/winkels/`, de regel van deze stad in `game/steden/steden.json`, bronregels in `game/licenties.txt` en (via `stadstatus`) `tools/uitwerking/<id>.json`.
+- Wijzig alleen de pakketmap, `game/steden/<id>/`, een eigen lijst in `tools/winkels/`, de regel van deze stad in `game/steden/steden.json`, bronregels in `game/licenties.txt` en (via `stadstatus`) `tools/uitwerking/<id>.json` en de specificatie ernaast.
+- Eigen code haalt niets van internet en stuurt niets weg. Een spel met wapens of iets griezeligs meld je in `pack.json` als 18+.
+- Maak geen repository, onderwerp of release aan, ook niet als je dat kunt, tenzij ik er uitdrukkelijk om vraag.
 - Geen beelden van Google, ook niet om te kijken. Geen foto's van anderen. Geen logo's zonder toestemming. Verzin geen feiten: weet je het niet, vraag het.
 - Het spel is ook voor kinderen.
 - Niet publiceren, niet pushen, niet live zetten.
 - Verzamel geen persoonlijke gegevens en stuur ze nergens heen.
 
-Klaar ben je als `stadstatus` geen ontbrekend punt meer noemt of elk ontbrekend punt met reden is afgetekend, alle fasen zijn afgetekend en ik `work/nakijken/<id>/index.html` gezien heb.
+Klaar ben je als `stadstatus` geen ontbrekend punt meer noemt of elk ontbrekend punt met reden is afgetekend, alle fasen zijn afgetekend, `nakijken` van de pakketmap geen fouten geeft, het pakket in `proef` is toegevoegd en gespeeld, en ik `work/nakijken/<id>/index.html` gezien heb.

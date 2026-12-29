@@ -7,7 +7,7 @@ import https from 'node:https';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { initUpdater } from './updater.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -81,7 +81,7 @@ async function fetchBuffer(url) {
   return Buffer.from(await r.arrayBuffer());
 }
 
-const EIGEN_BRON = 'https://nieuwegein.jwh.app/'; // alleen van hier nemen we ook code mee; van andere bronnen alleen gegevens
+const EIGEN_BRON = 'https://nieuwegein.jwh.app/'; // de steden van het spel zelf; al het andere gaat door installPakket en wordt nagekeken
 /** klopt het bestand met het controlegetal uit de lijst? Van een vreemde bron moet dat getal er zijn (minstens 16 tekens) */
 const klopt = (buf, item, eigen) => {
   const h = String(item?.sha256 || item?.hash || '').toLowerCase();
@@ -90,6 +90,79 @@ const klopt = (buf, item, eigen) => {
   if (item?.grootte != null && Number(item.grootte) !== buf.length) return false;
   return createHash('sha256').update(buf).digest('hex').startsWith(h);
 };
+
+// ---- pakketten van anderen: steden en spellen, met dezelfde controle als in de browser (game/engine/kern/bron/nakijken.js)
+let nakijkP = null;
+const nakijken = () =>
+  (nakijkP ||= import(pathToFileURL(path.join(GAME_DIR, 'engine', 'kern', 'bron', 'nakijken.js')).href));
+const metaPad = id => path.join(CITIES_DIR(), id, 'meta.json');
+const leesMeta = id => (validCityId(id) ? readJsonSafe(metaPad(id)) : null);
+/** de toegevoegde steden en spellen, zoals `metaVan` ze beschrijft */
+function listPacks() {
+  const dir = CITIES_DIR();
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter(d => d.isDirectory() && validCityId(d.name))
+    .map(d => leesMeta(d.name))
+    .filter(m => m?.extern);
+}
+
+async function installPakket(url, manifest, bundel) {
+  const N = await nakijken(),
+    k = N.kijkLijst(manifest, { engine: getEngineInfo().versie, bezet: (bundel.steden || []).map(s => s.id) });
+  if (k.fouten.length) throw new Error(k.fouten.join('; '));
+  if (k.soort === 'bundel') throw new Error('dit is een bundel: kies welke steden of spellen je wilt');
+  const { id } = k.stad,
+    basis = url.replace(/[^/]*$/, ''),
+    oud = leesMeta(id);
+  if (oud && oud.updateUrl !== url)
+    throw new Error(`er staat al een pakket "${id}" van een ander adres; haal dat eerst weg`);
+  const meta = await N.metaVan(k, [basis]),
+    targetDir = path.join(CITIES_DIR(), id),
+    tmpDir = path.join(CITIES_DIR(), `.tmp-${id}-${Date.now()}`),
+    paden = new Set([...k.bestanden, ...k.codeBestanden].map(b => b.pad)),
+    rij = [...k.bestanden, ...(meta.stempel ? k.codeBestanden : [])],
+    aantal = rij.length;
+  Object.assign(meta, { codeBinnen: !!meta.stempel, codeUit: !!oud?.codeUit, vertrouwd: null });
+  const werk = async () => {
+    for (let b; (b = rij.shift());) {
+      let buf = await fetchBuffer(basis + b.pad.split('/').map(encodeURIComponent).join('/'));
+      const f = k.code.includes(b.pad) ? await N.codeFout(b, buf, id, paden) : await N.inhoudFout(b, buf);
+      if (f) throw new Error(f);
+      if (b.pad === 'stad.json') {
+        const s = N.schoneStad(JSON.parse(buf.toString('utf8')), id);
+        if (s.fouten.length) throw new Error(s.fouten.join('; '));
+        buf = Buffer.from(JSON.stringify({ ...s.stad, versie: k.stad.versie, _extern: true }));
+      }
+      const dest = path.join(tmpDir, b.pad);
+      await fsp.mkdir(path.dirname(dest), { recursive: true });
+      await fsp.writeFile(dest, buf);
+    }
+  };
+  try {
+    const uit = await Promise.allSettled(Array.from({ length: 6 }, () => werk().finally(() => (rij.length = 0))));
+    const mis = uit.find(u => u.status === 'rejected');
+    if (mis) throw mis.reason;
+    await fsp.writeFile(path.join(tmpDir, 'pack.json'), JSON.stringify({ ...manifest, updateUrl: url }));
+    await fsp.writeFile(path.join(tmpDir, 'meta.json'), JSON.stringify(meta));
+    await fsp.rm(targetDir, { recursive: true, force: true });
+    await fsp.rename(tmpDir, targetDir);
+  } catch (err) {
+    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+    throw err;
+  }
+  clearCacheForPrefix(targetDir);
+  return { ok: true, id, meta, versie: meta.versie, bestandenAantal: aantal, let: k.let };
+}
+
+/** zet de eigen code van een pakket aan of uit; de bestanden stonden er al en worden bij het laden opnieuw nagekeken */
+async function setCityCode(id, wat) {
+  const m = leesMeta(id);
+  if (!m) return false;
+  await fsp.writeFile(metaPad(id), JSON.stringify({ ...m, codeUit: !!wat?.codeUit }));
+  return true;
+}
 
 async function installCityPack(manifestUrl) {
   const url = String(manifestUrl || '').trim();
@@ -101,7 +174,7 @@ async function installCityPack(manifestUrl) {
   if (!validCityId(id)) throw new Error('Ongeldige stad-id in pack.json');
   const eigen = url.startsWith(EIGEN_BRON),
     bundel = readJsonSafe(path.join(GAME_DIR, 'steden', 'steden.json'), {});
-  if (!eigen && (bundel.steden || []).some(s => s.id === id)) throw new Error('Deze stad hoort al bij het spel');
+  if (!eigen) return installPakket(url, manifest, bundel);
   const basis = url.replace(/[^/]*$/, '');
   const bestanden = Array.isArray(manifest.bestanden) ? manifest.bestanden : [{ pad: 'stad.json' }];
 
@@ -117,7 +190,6 @@ async function installCityPack(manifestUrl) {
       if (norm.startsWith('/') || norm.includes('..') || norm.startsWith('._')) continue;
       const dest = path.resolve(tmpDir, norm);
       if (!dest.startsWith(tmpDir + path.sep)) continue;
-      if (!eigen && /\.m?js$/i.test(norm)) continue;
       const buf = await fetchBuffer(basis + norm);
       if (!klopt(buf, item, eigen)) throw new Error(`${norm} is beschadigd binnengekomen`);
       await fsp.mkdir(path.dirname(dest), { recursive: true });
@@ -126,13 +198,6 @@ async function installCityPack(manifestUrl) {
     }
     if (!fs.existsSync(path.join(tmpDir, 'stad.json'))) {
       throw new Error('stad.json ontbreekt in stadspakket');
-    }
-    if (!eigen) {
-      const f = path.join(tmpDir, 'stad.json'),
-        stad = JSON.parse(await fsp.readFile(f, 'utf8'));
-      delete stad.code;
-      delete stad.hal;
-      await fsp.writeFile(f, JSON.stringify(stad));
     }
     await fsp.writeFile(path.join(tmpDir, 'pack.json'), JSON.stringify({ ...manifest, updateUrl: url }, null, 2));
     await fsp.rm(targetDir, { recursive: true, force: true });
@@ -539,6 +604,8 @@ if (!app.requestSingleInstanceLock()) {
       ipcMain.handle('ng:list-cities', () => listAllCities().steden);
       ipcMain.handle('ng:install-city-pack', (_ev, url) => installCityPack(url));
       ipcMain.handle('ng:delete-city-pack', (_ev, id) => deleteCityPack(id));
+      ipcMain.handle('ng:list-packs', () => listPacks());
+      ipcMain.handle('ng:city-code', (_ev, id, wat) => setCityCode(id, wat));
       ipcMain.handle('ng:open-cities-folder', async () => {
         await fsp.mkdir(CITIES_DIR(), { recursive: true });
         return shell.openPath(CITIES_DIR());

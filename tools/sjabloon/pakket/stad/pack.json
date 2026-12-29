@@ -1,0 +1,34 @@
+{
+  "formaat": 2,
+  "soort": "stad",
+  "id": "{{ID}}",
+  "naam": "{{NAAM}}",
+  "regio": "",
+  "beschrijving": "VUL IN: twee zinnen voor wie de stad wil toevoegen.",
+  "versie": "0.1.0",
+  "engineMin": "{{ENGINE}}",
+  "engineMax": "{{ENGINE}}",
+  "maker": { "naam": "{{MAKER}}" },
+  "contact": "https://github.com/{{REPO}}/issues",
+  "repository": "https://github.com/{{REPO}}",
+  "licentie": { "gegevens": "ODbL-1.0", "code": "MIT", "beelden": "CC-BY-4.0", "teksten": "CC-BY-4.0" },
+  "bronvermelding": [],
+  "talen": ["nl", "en"],
+  "leeftijd": { "min": 0 },
+  "afhankelijk": [],
+  "stad": "stad.json",
+  "code": { "ingang": ["code/stad.js"] },
+  "spellen": [
+    {
+      "id": "vlaggen",
+      "naam": "Vlaggen halen",
+      "desc": "Haal alle vlaggen voordat de tijd om is.",
+      "ingang": "spellen/vlaggen/spel.js",
+      "beeld": "spellen/vlaggen/tegel.svg",
+      "nodig": {}
+    }
+  ],
+  "beelden": { "titel": "beelden/titel.svg" },
+  "teksten": { "nl": "teksten/nl.json", "en": "teksten/en.json" },
+  "extra": { "{{MAKER}}": {} }
+}

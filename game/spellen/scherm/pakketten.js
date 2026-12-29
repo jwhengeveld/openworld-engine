@@ -6,17 +6,21 @@ import {
   checkCityUpdate,
   applyEngineUpdate,
   installCityPack,
+  checkPakket,
   applyCityUpdate,
   removeCityPack,
   listAvailableCities,
 } from '../../engine/kern/updates.js';
 import { opslagStand, wisOpgehaald } from '../../engine/kern/cache.js';
+import { pakketLijst, zetCode, codeBeleid } from '../../engine/kern/bron/pakket.js';
+import { codeAan } from '../../engine/kern/bron/nakijken.js';
+import { vraagPoort } from '../../engine/scherm/poort.js';
+import { codeStand } from '../pakket.js';
+import { toonToevoegen, bronNaam, naarStad, mb, SOORT } from './toevoegen.js';
 import { installeerModusPakket, alleExtraModi, verwijderModus, zetModiVervers } from '../../engine/kern/modi.js';
 import { ui } from '../../engine/kern/melding.js';
 import { G } from '../../engine/kern/core.js';
 import { $, el } from './basis.js';
-
-const mb = n => `${(n / 1e6).toLocaleString('nl', { maximumFractionDigits: n < 1e7 ? 1 : 0 })} MB`;
 
 /** steden en losse spellen kiezen, erbij zetten, bijwerken en weer weghalen */
 export function initPakketten() {
@@ -29,7 +33,8 @@ export function initPakketten() {
       if (!sel) return;
       sel.replaceChildren(
         ...cities.map(c => el('option', { value: c.id, textContent: c.naam || c.id })),
-        el('option', { value: '+', textContent: 'Een andere plek…' })
+        el('option', { value: '+', textContent: 'Een andere plek…' }),
+        el('option', { value: '++', textContent: 'Stad van iemand anders…' })
       );
       if (cities.some(c => c.id === STAD_ID)) sel.value = STAD_ID;
       sel.onchange = () => {
@@ -40,10 +45,12 @@ export function initPakketten() {
           import('../../engine/maak/live.js').then(m => m.kiesPlek());
           return;
         }
-        const u = new URL(location.href);
-        u.searchParams.set('stad', next);
-        for (const k of ['stadUrl', 'plek', 'naam', 'km', 'opnieuw']) u.searchParams.delete(k);
-        location.href = u.toString();
+        if (next === '++') {
+          sel.value = STAD_ID;
+          toonToevoegen();
+          return;
+        }
+        naarStad(next);
       };
     };
     fill(sk);
@@ -57,37 +64,101 @@ export function initPakketten() {
     uEng = $('upd-engine'),
     uStad = $('upd-stad'),
     uApply = $('upd-apply'),
-    uUrl = $('upd-pack-url'),
-    uBtn = $('upd-pack-btn'),
     uMUrl = $('upd-mode-url'),
     uMBtn = $('upd-mode-btn'),
     uLijst = $('upd-lijst');
+  /** opnieuw laden is nodig: spellen en code komen erbij voordat de stad gebouwd wordt */
+  const naHerladen = t => {
+    if (uMsg) uMsg.textContent = t;
+    toonApply('Opnieuw laden', () => location.reload());
+  };
+  /** één toegevoegd pakket: wat het is, van wie, en wat je ermee kunt */
+  const pakketRij = m => {
+    const st = codeStand.get(m.id),
+      beleid = codeBeleid(),
+      klein = [
+        SOORT[m.soort || 'stad'],
+        m.maker && `van ${m.maker}`,
+        bronNaam(m.updateUrl),
+        `versie ${m.versie}`,
+        m.bytes && mb(m.bytes + (m.codeBinnen ? m.codeBytes || 0 : 0)),
+      ].filter(Boolean),
+      regels = [
+        m.spellen?.length && `Spellen: ${m.spellen.map(s => s.naam).join(', ')}`,
+        ...Object.entries(st?.nietHier || {}).map(([id, t]) => `${m.spellen.find(s => s.id === id)?.naam || id}: ${t}`),
+        st?.uitgezet && 'De code is deze keer overgeslagen, omdat het laden drie keer niet lukte.',
+        st?.fout && `Fout in de code: ${st.fout}`,
+      ].filter(Boolean),
+      tekst = el('div', {}, el('b', { textContent: m.naam }), el('small', { textContent: klein.join(' · ') })),
+      rij = el('div', { className: 'pak' }, tekst),
+      knop = (t, f) => {
+        const b = el('button', { type: 'button', textContent: t });
+        b.onclick = () => f(b);
+        rij.append(b);
+        return b;
+      };
+    for (const t of regels) tekst.append(el('small', { textContent: t }));
+    if (m.stempel) {
+      const v = el('input', { type: 'checkbox' });
+      v.checked = codeAan(m, beleid);
+      v.disabled = beleid === 'uit';
+      const zet = async aan => {
+        try {
+          await zetCode(m.id, aan);
+          naHerladen(`Eigen code van ${m.naam} staat ${aan ? 'aan' : 'uit'} na opnieuw laden.`);
+        } catch (e) {
+          if (uMsg) uMsg.textContent = `Dat lukt niet: ${e?.message || e}`;
+        }
+        await renderInstalledLists();
+      };
+      v.onchange = () => {
+        if (!v.checked || beleid === 'vrij') return void zet(v.checked);
+        v.checked = false;
+        vraagPoort(() => zet(true), {
+          kop: 'Eigen code aanzetten',
+          tekst: `${m.naam} bevat eigen code van ${m.maker || 'de maker'} (${bronNaam(m.updateUrl)}). Code van anderen kan alles wat het spel kan. Zet haar alleen aan als je de maker vertrouwt. Dit is een vraag voor een volwassene.`,
+        });
+      };
+      rij.append(el('label', {}, v, 'Eigen code'));
+    }
+    if ((m.soort || 'stad') === 'stad' && m.id !== STAD_ID) knop('Spelen', () => naarStad(m.id));
+    knop('Bijwerken', async b => {
+      b.disabled = true;
+      const r = await checkPakket(m);
+      if (!r.nieuw) {
+        if (uMsg)
+          uMsg.textContent = r.fout ? `Dat lukt niet: ${r.fout}` : `${m.naam} is de nieuwste versie (${m.versie}).`;
+        b.disabled = false;
+        return;
+      }
+      try {
+        await installCityPack(m.updateUrl, (a, n) => {
+          if (uMsg) uMsg.textContent = `${m.naam} bijwerken: ${a} van ${n} bestanden`;
+        });
+        naHerladen(`${m.naam} is bijgewerkt naar versie ${r.versie}.`);
+      } catch (e) {
+        if (uMsg) uMsg.textContent = `Bijwerken is niet gelukt: ${e?.message || e}. De vorige versie blijft staan.`;
+      }
+      await renderInstalledLists();
+    });
+    knop('Verwijderen', async b => {
+      b.disabled = true;
+      await removeCityPack(m.id);
+      await renderInstalledLists();
+      await populateCities();
+      if (m.id === STAD_ID) {
+        const u = new URL(location.href);
+        u.searchParams.delete('stad');
+        location.href = u; // deze stad is weg: terug naar de gewone
+      } else if (m.soort === 'spel') naHerladen(`${m.naam} is verwijderd.`);
+      else if (uMsg) uMsg.textContent = `${m.naam} is verwijderd.`;
+    });
+    return rij;
+  };
   const renderInstalledLists = async () => {
     if (!uLijst) return;
     const rows = [];
-    try {
-      const cities = (await listAvailableCities()).filter(c => c.bronPakket === 'pakket' || c.bronPakket === 'desktop');
-      for (const c of cities) {
-        const del = el('button', { type: 'button', textContent: 'Verwijder' });
-        del.onclick = async () => {
-          del.disabled = true;
-          await removeCityPack(c.id);
-          await populateCities();
-          await renderInstalledLists();
-          ui.toast(`Stadspakket ${c.naam || c.id} verwijderd`);
-        };
-        rows.push(
-          el(
-            'div',
-            { className: 'upd-item' },
-            el('span', {
-              textContent: `Stad: ${c.naam || c.id} (v${c.versie || '1.0.0'}${c.bytes ? `, ${mb(c.bytes)}` : ''})`,
-            }),
-            del
-          )
-        );
-      }
-    } catch {}
+    for (const m of await pakketLijst().catch(() => [])) rows.push(pakketRij(m));
     for (const m of alleExtraModi()) {
       const play = el('button', { type: 'button', textContent: 'Spelen' });
       play.onclick = () => {
@@ -192,33 +263,12 @@ export function initPakketten() {
       } else if (uApply) uApply.hidden = true;
       uStad.disabled = false;
     };
-  if (uBtn && uUrl) {
-    uUrl.type = 'text'; // eigenaar/naam@label mag ook
-    uUrl.placeholder = 'Adres van een stad, of eigenaar/naam op GitHub';
-    uUrl.onkeydown = e => e.stopPropagation();
-    uBtn.onclick = async () => {
-      const url = uUrl.value.trim();
-      if (!url) return;
-      uBtn.disabled = true;
-      if (uMsg) uMsg.textContent = 'Stadspakket ophalen…';
-      try {
-        const res = await installCityPack(url, (a, b, f) => {
-          if (uMsg) uMsg.textContent = `Pakket laden (${a}/${b}): ${f}`;
-        });
-        if (uMsg)
-          uMsg.textContent = [`${res.meta?.naam || res.id} staat in de lijst met steden.`, ...(res.let || [])].join(
-            ' '
-          );
-        await populateCities();
-        await renderInstalledLists();
-        ui.toast(`Stadspakket ${res.id} staat klaar`);
-      } catch (err) {
-        if (uMsg) uMsg.textContent = `Mislukt: ${err?.message || err}`;
-      } finally {
-        uBtn.disabled = false;
-      }
-    };
-  }
+  const uVoeg = $('upd-voeg');
+  if (uVoeg) uVoeg.onclick = () => toonToevoegen();
+  addEventListener('ng-pakketten', () => {
+    populateCities();
+    renderInstalledLists();
+  });
   if (uMBtn && uMUrl) {
     uMUrl.onkeydown = e => e.stopPropagation();
     uMBtn.onclick = async () => {
