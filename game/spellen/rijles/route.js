@@ -1,7 +1,7 @@
 // Lesroutes uit het wegennet en de borden van de stad: welke weg op, waar je voorrang geeft, waar een licht of zebrapad is en hoe hard je mag.
 import { json, ground, clamp, angDiff } from '../../engine/kern/core.js';
 import { STAD, ZIJ, heeftLaag } from '../../engine/kern/stad.js';
-import { net, nearest, lights, startWeg } from '../../engine/wereld/net.js';
+import { net, nearest, lights, startWeg, beginPlek } from '../../engine/wereld/net.js';
 import { spoorBij } from '../../engine/leven/actors.js';
 
 const STAP = 2,
@@ -148,8 +148,10 @@ export function zoekRoute(meters, wens = {}) {
   const groot = wens.licht || wens.zebra,
     sw = startWeg(),
     E = net.E.filter(e => RIJWEG(e.k) && e.L > 25 && e.k >= (groot ? 0 : 3));
-  const bij = E.filter(e => Math.hypot(e.p[0][0] - sw.x, e.p[0][2] - sw.z) < 1600);
-  const S = bij.length > 20 ? bij : E.length ? E : net.E.filter(e => RIJWEG(e.k));
+  const ver = e => Math.hypot(e.p[0][0] - sw.x, e.p[0][2] - sw.z),
+    bij = r => E.filter(e => ver(e) < r);
+  let S = bij(1600);
+  if (S.length <= 20) S = E.length ? E : net.E.filter(e => RIJWEG(e.k));
   if (!S.length) return null;
   /* wie lichten of zebrapaden wil oefenen, begint een stukje ervoor */ const doelen = [
     ...(wens.licht ? lights.cl.map(c => [c.x, c.z]) : []),
@@ -160,14 +162,23 @@ export function zoekRoute(meters, wens = {}) {
         ])
       : []),
   ];
-  const vanaf = doelen.length
-    ? S.filter(e =>
-        doelen.some(q => {
-          const d = Math.hypot(q[0] - e.p[0][0], q[1] - e.p[0][2]);
-          return d > 45 && d < 220;
-        })
-      )
-    : S;
+  const bijDoel = L =>
+    L.filter(e =>
+      doelen.some(q => {
+        const d = Math.hypot(q[0] - e.p[0][0], q[1] - e.p[0][2]);
+        return d > 45 && d < 220;
+      })
+    );
+  // een zelf gekozen buurt: zo dichtbij als kan, maar wel met de lichten of zebrapaden van deze les
+  if (beginPlek())
+    for (const r of [200, 400, 800]) {
+      const L = bij(r);
+      if ((doelen.length ? bijDoel(L) : L).length > 8) {
+        S = L;
+        break;
+      }
+    }
+  const vanaf = doelen.length ? bijDoel(S) : S;
   let beste = null,
     bs = -1e9;
   for (let poging = 0; poging < 320; poging++) {

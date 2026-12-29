@@ -15,7 +15,8 @@ import { remVoor } from '../../engine/leven/bijsturen.js';
 import { kleed, gebaar } from '../../engine/leven/mensen.js';
 import { stroomKlaar } from '../../engine/wereld/world.js';
 import { toonUitslag, sluitUitslag } from '../uitslag.js';
-import { sluitStart } from '../start/start.js';
+import { sluitStart, beginBij } from '../start/start.js';
+import { plekVan } from '../start/keuzes.js';
 import { LAAG } from '../deel.js';
 import { zoekPlekken, Veld, STRAAL } from './veld.js';
 import { maakKinderen, stapKind, roep } from './kind.js';
@@ -41,6 +42,7 @@ const ROLLEN = {
 const keus = { spel: 'tik', rol: 0, plek: 0 };
 let scene,
   plekken = null,
+  plekkenBij = '',
   donkerDiv = null,
   aan = false,
   ronde = null,
@@ -201,6 +203,12 @@ const record = k => {
 function toonMenu() {
   stopRonde();
   G.kiesSpel('buiten', () => G.switchMode('vrij'));
+}
+/** de speelplekken bij de gekozen straat of wijk (`vanaf` van het startscherm), of rond het begin van de stad */
+function zorgPlekken(vanaf = plekkenBij) {
+  if (plekken && vanaf === plekkenBij) return plekken;
+  plekkenBij = vanaf;
+  return (plekken = zoekPlekken(plekVan(vanaf)));
 }
 function naarPlek() {
   const p = plekken[keus.plek];
@@ -451,10 +459,11 @@ export default {
       toon: w => !!ROLLEN[w.spel],
       opties: w => (ROLLEN[w.spel] || []).map((t, i) => ({ w: i, t })),
     },
+    beginBij('zelf', { naam: 'In welke buurt?', gewoon: 'Bij het begin' }),
     {
       sleutel: 'plek',
       naam: 'Waar?',
-      opties: () => (plekken ||= zoekPlekken()).map((p, i) => ({ w: i, t: p.naam, kaart: { punten: [[p.x, p.z]] } })),
+      opties: w => zorgPlekken(w.vanaf || '').map((p, i) => ({ w: i, t: p.naam, kaart: { punten: [[p.x, p.z]] } })),
     },
   ],
   record: w => {
@@ -467,7 +476,7 @@ export default {
     G.hour = 15.5;
     setWeather('helder', true);
     G.crowd = 0.35;
-    plekken ||= zoekPlekken();
+    zorgPlekken(w ? w.vanaf || '' : undefined);
     if (w?.spel) Object.assign(keus, { spel: w.spel, rol: w.rol || 0, plek: w.plek || 0 });
     keus.plek = Math.min(keus.plek, plekken.length - 1);
     if (pl.mode !== 'walk') leave(true);

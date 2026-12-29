@@ -5,6 +5,7 @@ import { STAD, eigenSleutel } from '../../engine/kern/stad.js';
 import * as T from 'three';
 import { G, rand, ground, cls, clamp, lerp, rayWalls } from '../../engine/kern/core.js';
 import { pl } from '../../engine/speler/player.js';
+import { beginPlek } from '../../engine/wereld/net.js';
 import { input } from '../../engine/kern/input.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { puff, sparks } from '../../engine/effect/fx.js';
@@ -339,7 +340,8 @@ export function startPlane(type = planeState.type) {
   plane.gas = 0.55;
   planeState.les = null;
   setPlaneType(type);
-  const [x, y, z] = START;
+  const b = beginPlek(),
+    [x, y, z] = b ? [b.x, Math.max(START[1], ground(b.x, b.z).h + 90), b.z] : START;
   zet(x, y, z, Math.atan2(-(RINGEN[0][2] - z), RINGEN[0][0] - x), PLANE_TYPES[type].kruis);
   sluitUitslag();
   planeState.les = null;
@@ -1238,14 +1240,12 @@ export function planeMarkers() {
           return { x, z, r: i === 2 ? 8 : 4, c: i === 2 ? '#ff7a1a' : '#fff', s: '#7a3a00', tx: i === 2 ? 'L' : '' };
         })
       : [];
-  return rings
-    .slice(planeState.ringsHit)
-    .map((r, i) => ({
-      x: r.x,
-      z: r.z,
-      r: i ? 5 : 8,
-      c: i ? '#fff' : '#ff7a1a',
-      s: '#7a3a00',
-      tx: String(planeState.ringsHit + i + 1),
-    }));
+  return rings.slice(planeState.ringsHit).map((r, i) => ({
+    x: r.x,
+    z: r.z,
+    r: i ? 5 : 8,
+    c: i ? '#fff' : '#ff7a1a',
+    s: '#7a3a00',
+    tx: String(planeState.ringsHit + i + 1),
+  }));
 }

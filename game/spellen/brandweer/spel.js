@@ -18,6 +18,7 @@ import {
 } from './brandweer.js';
 import { plek, LAAG } from '../deel.js';
 import { water } from './water.js';
+import { beginBij } from '../start/start.js';
 
 export default {
   reizen: 'In dienst rijd je er zelf heen.', // op de kaart niet meteen ergens heen
@@ -27,6 +28,7 @@ export default {
   naam: 'Brandweer',
   desc: 'Een dienst van zes meldingen: rijd met sirene uit, blus branden, red een kat uit de boom en maak straten weer vrij.',
   bouw: buildBrandweer,
+  instellingen: [beginBij('weg')],
   record: () => {
     let c = 0;
     try {

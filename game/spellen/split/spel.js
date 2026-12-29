@@ -16,6 +16,7 @@ import {
   ergensAnders,
 } from './splitscreen.js';
 import { LAAG } from '../deel.js';
+import { beginBij } from '../start/start.js';
 
 /* op een telefoon is het beeld te klein voor twee spelers en liggen de aanraakknoppen over speler 2 */
 const telefoon = () => matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 600;
@@ -42,6 +43,7 @@ export default {
       std: () => tik.duur || 120,
       opties: [1, 2, 3].map(m => ({ w: m * 60, t: `${m} min` })),
     },
+    beginBij('weg'),
   ],
   start(w = {}) {
     zetLive(false);

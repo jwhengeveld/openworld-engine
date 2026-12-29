@@ -1,6 +1,6 @@
 // Waar bezorgd wordt, in elke stad: brievenbussen langs gevels in een woonstraat, adressen uit de kaart, en een winkel of doorgaande weg als beginpunt.
 import { ground, cls, rand, rayWalls, collide } from '../../engine/kern/core.js';
-import { net } from '../../engine/wereld/net.js';
+import { net, beginPlek } from '../../engine/wereld/net.js';
 import { stroomKlaar } from '../../engine/wereld/world.js';
 import { game } from '../game.js';
 import { stoep, openLucht, winkels, hussel, kies } from '../opdrachten/plaatsen.js';
@@ -9,8 +9,16 @@ export const afst = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const laad = (x, z) => Promise.race([stroomKlaar(x, z), new Promise(r => setTimeout(r, 12000))]);
 const naamBij = e => net.names[e.n] || '';
 
-/** plekken in de stad waar genoeg adressen om heen liggen, in willekeurige volgorde; zonder adressen: punten op woonstraten */
+/** plekken in de stad waar genoeg adressen om heen liggen, in willekeurige volgorde; zonder adressen: punten op woonstraten.
+ *  Koos de speler zelf een straat of wijk, dan die plek en daarna de adressen er steeds iets verder omheen */
 export function buurten(min, straal) {
+  const b = beginPlek();
+  if (b) {
+    const d = a => Math.hypot(a.x - b.x, a.z - b.z),
+      om = (game.addr || []).filter(a => rand(a.x, a.z) > 40).sort((p, q) => d(p) - d(q)),
+      verder = [150, 300, 500, 800].map(r => om.find(a => d(a) > r)).filter(Boolean);
+    return [b, ...verder].map(a => ({ x: a.x, z: a.z }));
+  }
   const A = (game.addr || []).filter(a => rand(a.x, a.z) > 120),
     L = hussel([...A])
       .slice(0, 160)

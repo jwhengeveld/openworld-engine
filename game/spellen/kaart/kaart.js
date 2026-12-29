@@ -17,6 +17,8 @@ import { figuren, inUren } from '../praat/figuren.js';
 import { zorgPlekken } from '../vrij/ontdek.js';
 import { eigen, zetBestemming, wisBestemming, waar, afstand, KLEUR } from './route.js';
 import { reis, reisReden } from './reizen.js';
+import { straten, gebieden } from './zoeken.js';
+import { zoekIn } from './treffers.js';
 
 const el = (n, t, c) => {
   const q = document.createElement(n);
@@ -71,11 +73,6 @@ let V = { x: 0, z: 0, k: 0.5 },
 export const kaartOpen = () => open;
 
 // ---- wat er op de kaart te vinden is
-const kaal = t =>
-  t
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f’']/g, '')
-    .toLowerCase();
 const kortHalte = n => n.replace(/^[^,]+, /, '');
 function halten() {
   if (live.haltes.length) {
@@ -122,28 +119,16 @@ let lijst = null,
 function zoeklijst() {
   if (lijst && performance.now() - lijstT < 4000) return lijst;
   lijstT = performance.now();
-  const L = [],
-    straat = new Set();
+  const L = [];
   for (const p of PLACES) if (S.found.includes(p[0])) L.push({ ...plek(p), r: 0 });
   for (const q of shops) if (!q.leeg) L.push({ ...winkel(q), r: 0 });
   for (const q of mensen()) L.push({ ...q, r: 0 });
   for (const h of halten()) L.push({ ...h, r: 1 });
-  for (const s of B.straten()) {
-    const n = net.names[s.n];
-    if (straat.has(n)) continue;
-    straat.add(n);
-    const m = s.p[s.p.length >> 1];
-    L.push({ n, s: 'Straat', x: m[0], z: m[2], r: 2 });
-  }
-  for (const w of STAD.wijken || [])
-    if (!straat.has('w:' + w[4])) {
-      straat.add('w:' + w[4]);
-      L.push({ n: w[4], s: 'Wijk', x: (w[0] + w[2]) / 2, z: (w[1] + w[3]) / 2, r: 1 });
-    }
+  for (const s of straten()) L.push({ ...s, r: 2 });
+  if (STAD.wijken?.length) for (const w of gebieden()) L.push({ ...w, r: 1 });
   lijst = L.filter(
     (o, i) => o.r || !L.some((q, j) => j < i && !q.r && q.n === o.n && Math.hypot(q.x - o.x, q.z - o.z) < 90)
   ); /* een zaak met twee puien staat er één keer in */
-  for (const o of lijst) o.k = kaal(o.n);
   return lijst;
 }
 
@@ -555,24 +540,15 @@ function kaartjeZet() {
   if (game.job) kaartje.append(el('p', 'Het doel van je opdracht blijft geel op de kaart staan.', 'ks-reden'));
 }
 function zoek() {
-  const q = kaal(zoekveld.value.trim());
+  const q = zoekveld.value.trim();
   treffers.replaceChildren();
   extra.hidden = !!q || !!keus;
   lagenvak.hidden = !!q;
   if (!q) return;
   const [px, pz] = waar(),
-    L = zoeklijst()
-      .map(o => {
-        const i = o.k.indexOf(q);
-        return i < 0
-          ? null
-          : [(i === 0 ? 0 : /[\s-]/.test(o.k[i - 1]) ? 1 : 2) * 10 + o.r + Math.hypot(o.x - px, o.z - pz) / 9000, o];
-      })
-      .filter(Boolean)
-      .sort((a, b) => a[0] - b[0])
-      .slice(0, 10);
+    L = zoekIn(zoeklijst(), q, [px, pz]);
   treffers.append(
-    ...L.map(([, o]) => {
+    ...L.map(o => {
       const li = el('li'),
         b = el('button');
       b.append(el('b', o.n), el('small', `${o.s}, ${afstand(Math.hypot(o.x - px, o.z - pz))}`));
@@ -592,16 +568,13 @@ function zoek() {
 /** onder de keuze: snel naar een wijk, en de plekken die je al kent */
 function extraZet() {
   extra.replaceChildren();
-  const W = new Map();
-  for (const w of STAD.wijken || [])
-    if (!W.has(w[4])) W.set(w[4], { n: w[4], s: 'Wijk', x: (w[0] + w[2]) / 2, z: (w[1] + w[3]) / 2 });
   const rij = (kop, L) => {
     if (!L.length) return;
     const d = el('div', undefined, 'ks-chips');
     d.append(...L.map(o => knop(o.n, () => kies(o, true))));
     extra.append(el('h4', kop), d);
   };
-  rij('Wijken', [...W.values()].slice(0, 14));
+  rij('Wijken', STAD.wijken?.length ? gebieden().slice(0, 20) : []);
   rij(
     `Ontdekt: ${PLACES.filter(p => S.found.includes(p[0])).length} van ${PLACES.length}`,
     PLACES.filter(p => S.found.includes(p[0])).map(plek)

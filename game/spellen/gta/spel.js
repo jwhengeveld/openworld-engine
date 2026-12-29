@@ -136,13 +136,14 @@ function einde(kop, waarom, kosten) {
 }
 import { WEAPONS } from '../actie/wapens.js';
 import { setPolitieEnabled } from '../actie/politie.js';
-import { WIE, politie } from '../start/start.js';
+import { WIE, politie, beginBij } from '../start/start.js';
+import { wegNaast } from '../kaart/reizen.js';
 /** een snelle auto op de weg naast je, met jou achter het stuur */
 function sportauto() {
   if (gta.uit) return;
   if (pl.mode !== 'walk') leave(true);
   if (auto && !auto.driven) cars.del(auto);
-  const q = nearest(pl.x, pl.z, CARS, 60),
+  const q = wegNaast() || nearest(pl.x, pl.z, CARS, 60),
     x = q?.x ?? pl.x,
     z = q?.z ?? pl.z;
   auto = makeCar({
@@ -182,6 +183,7 @@ export default {
       ],
     },
     { sleutel: 'wapen', naam: 'Wapen in de hand', std: 0, opties: () => WEAPONS.map((q, i) => ({ w: i, t: q.naam })) },
+    beginBij('voet'),
     politie(() => (G.set.politie === false ? 'uit' : 'aan')),
     WIE,
   ],

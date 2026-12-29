@@ -31,3 +31,7 @@
 .sk-voet:has(.sk-meer){gap:6px}.sk-voet:has(.sk-meer) button{min-width:0;padding-inline:.55em;white-space:normal;line-height:1.15;font-size:var(--l1)}.sk-voet:has(.sk-meer) .sk-ga{flex:none;min-width:112px;padding-right:1.8em;font-size:20px}}
 /* staand: naam, keuzes en knop onder elkaar */
 @media(max-width:700px){.sk-vlak{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"info" "keus" "voet"}.sk-beeld{flex:none;height:22vh}.sk-uitleg{display:none}.sk-keus{padding:16px}.sk-voet{padding:10px 16px 16px}}
+/* een beginplek zoeken: wijk en straat naast elkaar, de treffers eronder */
+.sk-rij>.sk-plek{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--a2);margin-top:var(--a2)}.sk-plek :is(select,input){width:100%;min-height:48px}.sk-plek>select[hidden]{display:none}.sk-plek>select[hidden]+input{grid-column:1/-1}
+.sk-treffers{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--a1) var(--a2);margin:0;padding:0;list-style:none;font-size:var(--l2);line-height:1.35}.sk-treffers:empty{display:none}.sk-treffers button{width:100%;overflow-wrap:anywhere}.sk-treffers li:not(:has(button)){grid-column:1/-1}
+@media(max-height:560px){.sk-rij>.sk-plek{margin-top:6px}.sk-plek :is(select,input){min-height:44px;font-size:16px}}

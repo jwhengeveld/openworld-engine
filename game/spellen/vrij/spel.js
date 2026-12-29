@@ -84,7 +84,8 @@ function plekRegel() {
   const p = onbekend().sort((a, b) => afstand(a) - afstand(b))[0];
   return p ? `Nieuwe plek: ${waarheen(p[2], p[3])}` : '';
 }
-import { WIE } from '../start/start.js';
+import { WIE, beginBij } from '../start/start.js';
+import { wegNaast } from '../kaart/reizen.js';
 import { cars, makeCar } from '../../engine/leven/actors.js';
 import { G, ground as grond } from '../../engine/kern/core.js';
 import { enterCar as instappen } from '../../engine/speler/player.js';
@@ -105,7 +106,7 @@ const hex = c =>
   lakken = () => BELONINGEN.lak.filter(b => (!b.prest && !b.bij) || vrijgespeeld(b));
 /** op het startscherm voor de auto gekozen: een gewone auto op de weg naast je */
 function eigenAuto() {
-  const q = nearest(pl.x, pl.z, CARS, 60),
+  const q = wegNaast() || nearest(pl.x, pl.z, CARS, 60),
     x = q?.x ?? pl.x,
     z = q?.z ?? pl.z,
     b = gekozen('lak'),
@@ -164,6 +165,7 @@ export default {
       toon: () => lakken().length > 1,
       opties: () => lakken().map(b => ({ w: b.id, t: b.naam, kleur: hex(b.kleur) })),
     },
+    beginBij('voet', { gewoon: () => (G.speelt?.() ? 'Waar je nu bent' : 'Gewone plek') }),
     WIE,
   ],
   start(w = {}) {

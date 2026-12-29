@@ -30,12 +30,13 @@ const straatBij = (x, z) => {
   const q = nearest(x, z, (k, e) => !!net.names[e.n], 130);
   return q ? net.names[q.e.n] : '';
 };
-/** een paar verschillende speelplekken, ver genoeg uit elkaar, liefst niet te ver van het begin */
-export function zoekPlekken(max = 5) {
+/** een paar verschillende speelplekken, ver genoeg uit elkaar, liefst niet te ver van het begin of van de zelf gekozen plek `bij` { x, z } */
+export function zoekPlekken(bij, max = 5) {
   const per = { gras: [], plein: [], speel: [], woon: [] },
-    [sx, sz] = START;
-  for (let x = sx - 640; x <= sx + 640; x += 20)
-    for (let z = sz - 640; z <= sz + 640; z += 20) {
+    [sx, sz] = bij ? [bij.x, bij.z] : START,
+    R = bij ? 360 : 640;
+  for (let x = sx - R; x <= sx + R; x += 20)
+    for (let z = sz - R; z <= sz + R; z += 20) {
       if (rand(x, z) < 60) continue;
       const m = kaartKlas(x, z);
       if (m === WATER || m === HUIS) continue;
@@ -49,7 +50,7 @@ export function zoekPlekken(max = 5) {
         open = [...LOOP].reduce((s, k) => s + (tel[k] || 0), 0) / n;
       if (open < 0.55) continue;
       const dek = Math.min(0.25, deel([18, 11, 12])),
-        basis = open + dek - deel([1, 7, 17]) * 0.9 - Math.hypot(x - sx, z - sz) / 2600;
+        basis = open + dek - deel([1, 7, 17]) * 0.9 - Math.hypot(x - sx, z - sz) / (bij ? 900 : 2600);
       for (const s in SOORTEN) {
         const f = deel(SOORTEN[s][0]);
         if (

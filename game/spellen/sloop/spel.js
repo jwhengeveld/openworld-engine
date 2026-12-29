@@ -18,7 +18,7 @@ import {
 import { klok, LAAG, politieKeus } from '../deel.js';
 import { autoHerstel } from '../stadextra.js';
 import { setPolitieEnabled } from '../actie/politie.js';
-import { politie } from '../start/start.js';
+import { politie, beginBij } from '../start/start.js';
 const hex = c =>
   '#' +
   c
@@ -50,6 +50,7 @@ export default {
           kleur: Array.isArray(q.col) ? hex(q.col) : undefined,
         })),
     },
+    beginBij('weg', { naam: 'Slopen in de buurt van' }),
     politie(() => (G.set.politie === false ? 'uit' : 'aan')),
   ],
   record: () => (sloopDerby.best ? `Record: ${sloopDerby.best} punten` : ''),

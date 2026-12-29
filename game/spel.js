@@ -1046,7 +1046,8 @@ export function frame(dt) {
   U.uTime.value = G.time;
   U.uCam.value.copy(c);
   U.uPlayer.value.set(pl.x, pl.y, pl.z);
-  trek(c.x, c.z);
+  const laad = G.laadPlek || c; /* er wordt vast een andere plek klaargezet: die niet weer opruimen */
+  trek(laad.x, laad.z);
   updateSky(dt, R.scene, R.cam, R.r);
   updateHemel(R.r);
   updateBorden(dt, c.x, c.z);

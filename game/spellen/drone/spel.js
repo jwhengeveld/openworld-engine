@@ -17,6 +17,7 @@ import {
   stopRace,
 } from './drone.js';
 import { bouwRace } from './race.js';
+import { beginBij } from '../start/start.js';
 import { LAAG } from '../deel.js';
 import { STAD } from '../../engine/kern/stad.js';
 import { telwoord } from '../deel.js';
@@ -40,6 +41,7 @@ export default {
         { w: 'race', t: 'Poortjesrace' },
       ],
     },
+    beginBij('zelf', { naam: 'Beginnen boven', toon: w => w.opdracht === 'foto' }) /* de poortjes staan vast */,
   ],
   start(w = {}) {
     zetLive(false);

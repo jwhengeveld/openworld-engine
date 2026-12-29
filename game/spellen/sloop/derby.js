@@ -4,7 +4,7 @@ import { STAD, sleutel, leesOud } from '../../engine/kern/stad.js';
 import { haak } from '../../engine/kern/haken.js';
 import { G, ground, CLS } from '../../engine/kern/core.js';
 import { cars, makeCar } from '../../engine/leven/actors.js';
-import { startWeg, nearest, CARS } from '../../engine/wereld/net.js';
+import { startWeg, beginPlek, nearest, CARS } from '../../engine/wereld/net.js';
 import { poles } from '../../engine/wereld/props.js';
 import { pl, enterCar, place, applyHandlingPreset, setHandling, HANDLING_PRESETS } from '../../engine/speler/player.js';
 import { toonUitslag, sluitUitslag } from '../uitslag.js';
@@ -86,9 +86,10 @@ function zoekRijk() {
       })
     );
   const s = startWeg(),
+    [bx, bz] = beginPlek() ? [240, 240] : [1400, 1600] /* zelf gekozen: ook echt daar */,
     L = [];
-  for (let x = s.x - 1400; x <= s.x + 1400; x += 60)
-    for (let z = s.z - 1600; z <= s.z + 1600; z += 60) {
+  for (let x = s.x - bx; x <= s.x + bx; x += 60)
+    for (let z = s.z - bz; z <= s.z + bz; z += 60) {
       const q = nearest(x, z, CARS, 35);
       if (!q) continue;
       for (const h of [q.h, q.h + Math.PI]) {
@@ -176,7 +177,12 @@ export function startSloopDerby() {
   stopSloopDerby();
   haakIn();
   const d = sloopDerby;
-  rijk ||= zoekRijk();
+  if (!rijk || rijk.bij !== beginPlek()) {
+    const bij = beginPlek();
+    if (bij || rijk?.bij) d.ronde = 0;
+    rijk = zoekRijk();
+    rijk.bij = bij;
+  }
   Object.assign(d, {
     klem: 0,
     active: true,

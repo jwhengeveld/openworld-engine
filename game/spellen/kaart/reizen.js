@@ -92,7 +92,10 @@ function wegpunten(x, z, r, ok) {
   });
   return L.sort((a, b) => a.d - b.d);
 }
-function opDeStoep(x, z, kop) {
+/** liever niet op de rijbaan: hoe dichter bij het midden van een straat met auto's, hoe slechter */
+const rijbaan = (w, d) => (w.e.k <= 5 ? Math.max(0, 9 - 2.5 * d) : 0);
+/** een plek op de stoep bij (x, z), of null; de stad moet daar al geladen zijn */
+export function opDeStoep(x, z, kop) {
   for (const r of [60, 160, 400]) {
     const W = wegpunten(x, z, r, () => true);
     let best = null,
@@ -102,7 +105,7 @@ function opDeStoep(x, z, kop) {
       const q = staat(x, z, W[0]);
       if (q) {
         best = q;
-        bs = q.stoep ? 0 : 5;
+        bs = (q.stoep ? 0 : 5) + rijbaan(W[0], W[0].d);
       }
     }
     for (const w of W) {
@@ -110,8 +113,7 @@ function opDeStoep(x, z, kop) {
       for (const o of [0, 1.5, -1.5, 3, -3, 4.5, -4.5, 6, -6]) {
         const q = staat(w.x - w.dz * o, w.z + w.dx * o, w);
         if (!q) continue;
-        const s =
-          Math.hypot(q.x - x, q.z - z) + (q.stoep ? 0 : 6) + (w.e.k <= 5 && !o ? 8 : 0); /* niet midden op de rijbaan */
+        const s = Math.hypot(q.x - x, q.z - z) + (q.stoep ? 0 : 6) + rijbaan(w, Math.abs(o));
         if (s < bs) {
           bs = s;
           best = q;
@@ -123,6 +125,7 @@ function opDeStoep(x, z, kop) {
   }
   return null;
 }
+/** een vrije plek op de eigen rijstrook bij (x, z), of null */
 function opDeWeg(x, z, fiets, kop) {
   const ok = fiets ? k => k >= 3 && k <= 7 : CARS;
   for (const [r, streng] of [
@@ -161,6 +164,29 @@ function opDeWeg(x, z, fiets, kop) {
   return null;
 }
 
+/** een plek op de weg voor een auto die naast de speler klaarstaat, hooguit `ver` meter weg, of null */
+export const wegNaast = (ver = 90) => {
+  const q = opDeWeg(pl.x, pl.z, false, pl.h);
+  return q && Math.hypot(q.x - pl.x, q.z - pl.z) < ver ? q : null;
+};
+
+/** de stad rond (x, z) laden en afmaken. Zolang G.laadPlek staat, houdt het beeld die plek vast in plaats van de plek van de camera */
+export async function laadPlek(x, z) {
+  let klaar = false;
+  const hier = (G.laadPlek = { x, z }),
+    laden = stroomKlaar(x, z)
+      .catch(() => {})
+      .then(() => {
+        klaar = true;
+      });
+  for (const tot = performance.now() + 15000; performance.now() < tot && G.laadPlek === hier;) {
+    const rest = werk(14);
+    if (klaar && !rest) break;
+    await wacht(16);
+  }
+  await laden;
+}
+
 let bezig = false;
 const wacht = ms => new Promise(r => setTimeout(r, ms));
 /** naar (x, z); geeft terug of het gelukt is */
@@ -178,19 +204,7 @@ export async function reis(x, z, naam) {
       place(x0, z0);
     }
     G.eye.set(x, ground(x, z).h + 2, z);
-    let klaar = false;
-    const laden = stroomKlaar(x, z)
-      .catch(() => {})
-      .then(() => {
-        klaar = true;
-      });
-    for (const tot = performance.now() + 15000; performance.now() < tot;) {
-      G.eye.set(x, G.eye.y, z);
-      const rest = werk(14);
-      if (klaar && !rest) break;
-      await wacht(16);
-    }
-    await laden;
+    await laadPlek(x, z);
     G.eye.set(x, G.eye.y, z);
     const rijdt = pl.mode === 'car' || pl.mode === 'bike',
       q = rijdt ? opDeWeg(x, z, pl.mode === 'bike', pl.h) : opDeStoep(x, z, pl.h);
@@ -222,6 +236,7 @@ export async function reis(x, z, naam) {
     if (naam) ui.toast(`Je bent bij ${naam}`, 'reis');
     return true;
   } finally {
+    G.laadPlek = null;
     G.kaartPauze = false;
     await wacht(250);
     f.classList.remove('on');

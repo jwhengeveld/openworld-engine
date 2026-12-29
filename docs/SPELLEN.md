@@ -61,7 +61,8 @@ Gedeeld tussen spellen: `deel.js` (tijd en afstand opschrijven, muzieklagen, pol
 ```js
 export default {
   id: 'race', naam: 'Straatrace', desc: 'Tekst in het menu.',
-  tekening: 'M3 15h2l2-4h7',     // plaatje in het menu: het pad van een svg van 24 bij 24
+  tekening: 'M3 15h2l2-4h7',     // voor de tegel als er geen beeld is: het pad van een svg van 24 bij 24
+  beeld: false,          // er is geen tex/spel/<id>-klein.webp (320 bij 180) en <id>.webp (1600 bij 900)
   heeft: 'races',        // optioneel: lijst in stad.json die de stad moet hebben
   bouw(scene) {},        // één keer bij het laden
   start(opt) {},         // het spel begint (wereld is al opgeruimd)
@@ -120,6 +121,11 @@ start(w = {}) { beginRonde(w.route, w.rondes || 3); },
 ```
 
 - Een optie: `{ w: waarde, t: tekst, sub, kleur, uit: 'waarom nog niet', kaart: { lijn, punten } }`. `rooster` zet ze in twee kolommen, `sfeer: true` zet de keuze bij de tweede stap, `onthoud: false` bewaart hem niet, `toon(w)` verbergt hem.
+- `beginBij('voet')` (uit `start/start.js`) in de lijst laat de speler een wijk of straat kiezen om te beginnen. De stad is daar geladen als `start()` komt, en de plek wordt per stad onthouden:
+  - `beginBij('voet')`: de speler staat er al, op de stoep.
+  - `beginBij('weg')`: `startWeg()` uit `engine/wereld/net.js` geeft de weg daar.
+  - `beginBij('zelf')`: je leest `beginPlek()` (`{ n, x, z }` of `null`) uit `engine/wereld/net.js`, zoals de drone en het bezorgen.
+  - Een tweede parameter: `{ naam, gewoon, toon(w) }`. Ligt de plek van je spel vast (een baan, een lijn, een veld), zet de keuze er dan niet bij, of verberg hem met `toon`.
 - Op het spel zelf: `record(w)` (regel onder het plaatje), `extra()` (knoppen onderaan, `[[tekst, functie]]`), `terug` (tekst op de annuleerknop), `laad()` (belofte; daarna tekent het scherm opnieuw), `loopt: true` (de wereld staat niet stil).
 - `start()` zonder keuze mag zelf om het scherm vragen: `G.kiesSpel('mijnspel', () => G.switchMode('vrij'))`; de tweede parameter is wat "Annuleren" doet.
 - `eigenScherm: true` is de uitweg voor een spel dat zijn keuzescherm echt zelf tekent. Geen spel gebruikt het nu; doe je dat wel, zet dan ook `G.keuzeOpen` en `G.keuzeSpelen`, die de tests gebruiken om voorbij het scherm te komen.

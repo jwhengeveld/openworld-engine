@@ -19,11 +19,13 @@ import {
 } from './rijles.js';
 import { sleutel } from '../../engine/kern/stad.js';
 import { LAAG } from '../deel.js';
+import { beginBij } from '../start/start.js';
 
 export default {
   terug: 'Terug',
   instellingen: [
     { sleutel: 'les', naam: 'Kies een les', rooster: true, onthoud: false, std: volgendeLes, opties: lessenKeuze },
+    beginBij('weg', { naam: 'Rijden in de buurt van' }),
   ],
   record: pasRegel,
   /* het rijbewijs hangt onder aan het startscherm; sluiten brengt je terug */

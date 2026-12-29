@@ -528,7 +528,16 @@ export function updateLights(dt) {
     }
   }
 }
-/** waar je met een auto begint: de weg bij het startpunt van de stad */ export const startWeg = () => {
+/** een zelf gekozen beginplek { x, z } voor het spel dat nu begint; null = de gewone plek van de stad */
+let begin = null;
+export const zetBegin = q => {
+  begin = q || null;
+};
+export const beginPlek = () => begin;
+/** waar je met een auto begint: de weg bij de gekozen beginplek, en anders bij het startpunt van de stad */
+export const startWeg = () => {
+  const q = begin && nearest(begin.x, begin.z, CARS, 1500);
+  if (q) return q;
   const [x, z] = STAD.startWeg || [0, 0];
   return nearest(x, z, CARS, 400) || { x, z, h: 0 };
 };

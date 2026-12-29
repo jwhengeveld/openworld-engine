@@ -461,5 +461,5 @@ Op een tablet:
 - **Gedeelde uitvoer.** `logos.py` en `winkels_bij.py` schrijven in `game/data` en `game/tex`, die van alle steden zijn.
 - **Overture verandert.** Een nieuwe uitgave kan andere zaken en wegen geven. Zet `OVERTURE` om een uitgave vast te kiezen.
 - **Lagen.** De engine mag je stad niet bij naam kennen. Heb je iets nieuws nodig, maak dan een sleutel in `stad.json` of een haak.
-- **Extra bestanden.** Het spel haalt `borden.json`, `drukte.png` en de kleurkaarten alleen op als ze in `lagen` staan. Zet je er zelf een bij, vul dan ook `lagen` aan. Met `spelfotos` toont het menu een foto per spel (`game/tex/spel/`); zonder staat er een tekening.
+- **Extra bestanden.** Het spel haalt `borden.json`, `drukte.png` en de kleurkaarten alleen op als ze in `lagen` staan. Zet je er zelf een bij, vul dan ook `lagen` aan. Met `spelfotos` staat op het beginscherm de grote foto van het spel (`game/tex/spel/`); zonder zie je daar je eigen stad. De tegels hebben in elke stad het spelbeeld.
 - **Geen beelden van Google.** Ook niet om kleuren uit te meten.

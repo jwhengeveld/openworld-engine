@@ -19,7 +19,7 @@ import {
   DIENST,
 } from './ambulance.js';
 import { klok, plek, ver, LAAG } from '../deel.js';
-import { WIE } from '../start/start.js';
+import { WIE, beginBij } from '../start/start.js';
 
 export default {
   reizen: 'In dienst rijd je er zelf heen.', // op de kaart niet meteen ergens heen
@@ -29,7 +29,7 @@ export default {
   naam: 'Ambulance',
   desc: 'Een dienst van vijf meldingen. Rijd met sirene door het verkeer, help ter plekke en breng de patiënt rustig naar het ziekenhuis.',
   bouw: buildAmbulance,
-  instellingen: [WIE],
+  instellingen: [beginBij('weg'), WIE],
   start() {
     zetLive(false);
     G.hour = 11.5;

@@ -7,6 +7,7 @@ import { pl } from '../../engine/speler/player.js';
 import { nearest, streetAt, FEET } from '../../engine/wereld/net.js';
 import { toonUitslag, sluitUitslag } from '../uitslag.js';
 import { klok, ver } from '../deel.js';
+import { beginBij } from '../start/start.js';
 
 let zuil,
   spel = null; // spel: { aantal, gehaald, over, doel } zolang er een ronde loopt
@@ -47,9 +48,11 @@ export default {
   id: 'voorbeeld',
   naam: 'Vlaggen halen',
   desc: 'Het voorbeeldspel: haal alle vlaggen voordat de tijd om is.',
+  beeld: false, // geen tex/spel/voorbeeld-klein.webp: de tegel toont de tekening
   tekening: 'M7 21V4M7 5h10l-3 3.5 3 3.5H7',
   instellingen: [
     { sleutel: 'aantal', naam: 'Aantal vlaggen', std: 3, opties: [3, 5, 8].map(n => ({ w: n, t: `${n}` })) },
+    beginBij('voet'), // de speler staat dan al in de gekozen straat als start() komt
   ],
   bouw(scene) {
     // één keer, bij het laden

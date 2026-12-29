@@ -20,7 +20,7 @@ import {
 } from './zombies.js';
 import { LAAG, dicht } from '../deel.js';
 import { WEAPONS } from '../actie/wapens.js';
-import { WIE } from '../start/start.js';
+import { WIE, beginBij } from '../start/start.js';
 
 export default {
   reizen: 'Tussen de zombies ga je er zelf heen.', // op de kaart niet meteen ergens heen
@@ -35,6 +35,7 @@ export default {
   vasteSfeer: true /* het is hier altijd nacht */,
   instellingen: [
     { sleutel: 'wapen', naam: 'Waarmee begin je?', std: 1, opties: () => WEAPONS.map((q, i) => ({ w: i, t: q.naam })) },
+    beginBij('voet'),
     WIE,
   ],
   record: () => (zombieState.bestWave ? `Beste golf: ${zombieState.bestWave}` : ''),

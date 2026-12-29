@@ -5,6 +5,7 @@
 //   opties  lijst of functie(waarden) van { w: waarde, t: tekst, sub?: tweede regel, kleur?: '#rrggbb', uit?: waarom nog niet, kaart?: { lijn, punten } }
 //   rooster zet de keuzes in twee kolommen onder elkaar (lijnen, lessen)
 //   std     waarde of functie: wat het spel zonder keuze ook zou doen. Zonder std de eerste mogelijkheid
+//   zoek    onder de knoppen kun je een wijk kiezen of een straat zoeken (beginBij in keuzes.js)
 //   sfeer   hoort bij de tweede stap (tijd, weer, wie je bent); onthoud: false wordt niet bewaard
 // Een waarde '' betekent "laat zoals het spel het doet" en komt niet bij start() aan.
 // Op het spel zelf, allemaal optioneel: laad() (belofte; daarna tekent het scherm opnieuw), record(waarden) (regel onder het plaatje),
@@ -15,8 +16,10 @@ import { STAD_ID } from '../../engine/kern/stad.js';
 import { input } from '../../engine/kern/input.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { tekenKaartje } from '../ui.js';
-import { UUR, WEER, lees, bewaar, lijstVan, vul, schoon } from './keuzes.js';
-export { WIE, politie } from './keuzes.js';
+import { UUR, WEER, lees, bewaar, lijstVan, vul, schoon, plekVan, kiesPlek, vorigePlek } from './keuzes.js';
+import { zoekPlek } from './plek.js';
+import { laadPlek } from '../kaart/reizen.js';
+export { WIE, politie, beginBij } from './keuzes.js';
 
 let open = null; // het scherm dat nu openstaat
 const el = (n, t, c) => {
@@ -44,6 +47,7 @@ export function sluitStart() {
   const o = open;
   open = null;
   clearInterval(o.pad);
+  G.laadPlek = null;
   o.toetsenLos();
   input.enabled = o.input;
   G.startOpen = false;
@@ -55,8 +59,9 @@ export function sluitStart() {
 export function toonStart(spel, { spelen, annuleer } = {}) {
   sluitStart();
   const items = [...(spel.instellingen || []), ...(spel.vasteSfeer ? [] : [UUR, WEER])],
-    oud = lees(spel.id),
-    w = vul(items, oud);
+    oud = lees(spel.id);
+  vorigePlek(oud?.vanaf);
+  const w = vul(items, oud);
   // hooguit twee stappen: eerst het spel zelf, dan de sfeer. Is het samen weinig, dan alles op één scherm
   let paginas = [
     ['Zo speel je', items.filter(q => !q.sfeer)],
@@ -104,16 +109,32 @@ export function toonStart(spel, { spelen, annuleer } = {}) {
     for (const [k, x] of Object.entries(vul(items, w))) w[k] = x;
     teken([q.sleutel, v]);
   };
-  const speel = keuze => {
+  let laadt = false;
+  const speel = async keuze => {
+    if (laadt) return;
+    const plek = plekVan(keuze.vanaf);
+    if (plek) {
+      // eerst de stad daar laden: dan sta je er meteen goed
+      laadt = true;
+      ga.disabled = true;
+      ga.textContent = 'Even laden';
+      for (const b of [vorige, ...meer]) b.disabled = true;
+      keus.inert = true;
+      await laadPlek(plek.x, plek.z);
+      if (open?.e !== e) return; // intussen geannuleerd
+    }
     bewaar(
       spel.id,
       Object.fromEntries(Object.entries(keuze).filter(([k]) => items.find(q => q.sleutel === k)?.onthoud !== false))
     );
+    const houd = G.laadPlek;
     sluitStart();
+    G.laadPlek = houd; // tot het spel begonnen is (modes.js)
     sfx.ok?.();
     spelen?.(schoon(keuze));
   };
   const verder = () => {
+    if (laadt) return;
     if (nr < paginas.length - 1) {
       nr++;
       teken();
@@ -122,7 +143,7 @@ export function toonStart(spel, { spelen, annuleer } = {}) {
     } else speel({ ...w });
   };
   const achteruit = () => {
-    if (nr > 0) {
+    if (nr > 0 && !laadt) {
       nr--;
       teken();
       ga.focus();
@@ -230,6 +251,14 @@ export function toonStart(spel, { spelen, annuleer } = {}) {
           groep.className = 'sk-bladeren';
           groep.append(blader(-1, '‹', 'Vorige'), knop(O[i]), blader(1, '›', 'Volgende'));
         } else groep.append(...O.map(knop));
+        if (q.zoek)
+          rij.append(
+            zoekPlek(v => {
+              kiesPlek(v);
+              kies(q, v);
+              sfx.menu?.();
+            })
+          );
         return rij;
       })
     );

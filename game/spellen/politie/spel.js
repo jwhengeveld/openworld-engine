@@ -23,7 +23,7 @@ import { plek, LAAG, klok } from '../deel.js';
 import { actieOpdracht, promptOpdracht, standOpdracht } from './opdrachten.js';
 import { PRIO } from './meldkamer.js';
 const inDienstwagen = () => pl.mode === 'car' && pl.car?.kit === 'balk';
-import { WIE } from '../start/start.js';
+import { WIE, beginBij } from '../start/start.js';
 const hoofd = t => (t ? t[0].toUpperCase() + t.slice(1) : '');
 
 export default {
@@ -54,6 +54,7 @@ export default {
         { w: 'sprinter', t: 'Bus' },
       ],
     },
+    beginBij('weg'),
     WIE,
   ],
   record: () => {

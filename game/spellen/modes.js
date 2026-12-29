@@ -4,10 +4,10 @@ import { sleutel, leesOud, STAD } from '../engine/kern/stad.js';
 import { G } from '../engine/kern/core.js';
 import { zetRegels, regels } from '../engine/kern/spelregels.js';
 import { laadGeinstalleerdeModi, zetModiVervers, vindExtraModus } from '../engine/kern/modi.js';
-import { pl, leave } from '../engine/speler/player.js';
+import { pl, leave, place } from '../engine/speler/player.js';
 import { setWeather, setSeason, season, W } from '../engine/beeld/sky.js';
 import { zetLive, live } from '../engine/kern/live.js';
-import { streetAt } from '../engine/wereld/net.js';
+import { streetAt, nearest, zetBegin, FEET } from '../engine/wereld/net.js';
 import { setPolitieEnabled, resetPolitie } from './actie/politie.js';
 import { poortOpen, sluitPoort, vraagPoort } from '../engine/scherm/poort.js';
 import { buildCombat, resetCombat, combat, updateCombat, stapBranden } from './actie/combat.js';
@@ -17,6 +17,8 @@ import { help } from './ui.js';
 import { zetStijl, keuzes } from '../engine/scherm/hud.js';
 import { spelTegel, bedienKeuze, toonSpel } from '../engine/scherm/start.js';
 import { toonStart, sluitStart } from './start/start.js';
+import { plekVan } from './start/keuzes.js';
+import { opDeStoep } from './kaart/reizen.js';
 import { view } from '../engine/beeld/view.js';
 import { maakFoto } from './drone/drone.js';
 import { LAAG } from './deel.js';
@@ -263,6 +265,22 @@ function kinderslot() {
     G.verversMenu?.();
   });
 }
+/** de beginplek van het startscherm (beginBij in start/keuzes.js). Zonder keuzes begint hetzelfde spel opnieuw waar het begon */
+let begin = null;
+function naarBegin(id, w) {
+  if (w || begin?.id !== id) {
+    const q = SPEL[id]?.instellingen?.find(q => q.zoek),
+      plek = q && (!q.toon || q.toon(w || {})) && plekVan(w?.vanaf);
+    begin = plek ? { id, plek, hoe: q.hoe } : null;
+  }
+  zetBegin(begin?.plek);
+  if (!begin) return;
+  view.intro = 0; /* niet eerst over de hele stad ernaartoe vliegen */
+  if (begin.hoe !== 'voet') return;
+  const { x, z } = begin.plek,
+    q = opDeStoep(x, z, pl.h) || nearest(x, z, FEET, 200) || nearest(x, z, () => true, 400);
+  if (q) place(q.x, q.z, q.h);
+}
 /** tijd, weer en figuur van het startscherm: gelden ook als je datzelfde spel opnieuw begint */
 let sfeer = null;
 export function applyMode(id = chosen, w) {
@@ -327,6 +345,7 @@ export function applyMode(id = chosen, w) {
   pl.show = true;
   dienstKleding(id);
 
+  naarBegin(id, w);
   if (s) s.start(w);
   else {
     const ext = vindExtraModus(id);
@@ -352,6 +371,8 @@ export function applyMode(id = chosen, w) {
     G.kijkBij?.(id);
   }
 
+  if (begin) G.eye.set(pl.x, pl.y + 2, pl.z);
+  G.laadPlek = null;
   const sg = $('sign');
   if (sg && !s?.eigenBord) sg.textContent = streetAt(pl.x, pl.z);
 

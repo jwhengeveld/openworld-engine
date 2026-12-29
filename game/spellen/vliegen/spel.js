@@ -23,6 +23,7 @@ import {
   landRecord,
 } from './vliegtuig.js';
 import { klok, LAAG } from '../deel.js';
+import { beginBij } from '../start/start.js';
 import { eigenSleutel } from '../../engine/kern/stad.js';
 const beste = t => {
   try {
@@ -62,6 +63,7 @@ export default {
         })),
       ],
     },
+    beginBij('zelf', { naam: 'Beginnen boven', toon: w => w.opdracht === 'ringen' }) /* de landingsbaan ligt vast */,
   ],
   record: w => {
     if (w.opdracht !== 'ringen') {

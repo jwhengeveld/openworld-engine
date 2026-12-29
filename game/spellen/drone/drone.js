@@ -6,6 +6,7 @@ import { STAD, eigenSleutel } from '../../engine/kern/stad.js';
 import * as T from 'three';
 import { G, clamp, lerp, ground, muren, rayWalls, rand, terug, terrain } from '../../engine/kern/core.js';
 import { pl } from '../../engine/speler/player.js';
+import { beginPlek } from '../../engine/wereld/net.js';
 import { treeHash, boomHoogte } from '../../engine/wereld/nature.js';
 import { input } from '../../engine/kern/input.js';
 import { sfx } from '../../engine/geluid/audio.js';
@@ -268,14 +269,16 @@ export function startDrone() {
   );
   Object.assign(d, { keus: null, eind: 0 });
   // Nieuwegein begint op zijn vaste plek bij het stadhuis, een andere stad boven haar beginpunt
-  const [bx, bz] = eigen ? START : [60, 8],
-    [ox, oz] = eigen ? [bx - 40, bz + 110] : [-40, 128];
+  // en wie op het startscherm een straat koos begint daar recht boven
+  const b = beginPlek(),
+    [bx, bz] = b ? [b.x, b.z] : eigen ? START : [60, 8],
+    [ox, oz] = b ? [bx, bz] : eigen ? [bx - 40, bz + 110] : [-40, 128];
   Object.assign(pl, { x: bx, z: bz, vx: 0, vz: 0, v: 0 });
   pl.y = ground(bx, bz, 6 + terrain(bx, bz)).h;
   const q = droneState.plekken.find(p => !p.st) || droneState.plekken[0];
   opstijgen(
     ox,
-    pl.y + (eigen ? Math.max(38, top(ox, oz) - pl.y + 12) : 38),
+    pl.y + (eigen || b ? Math.max(38, top(ox, oz) - pl.y + 12) : 38),
     oz,
     q ? Math.atan2(-(q.x - ox), -(q.z - oz)) : 0,
     -0.2

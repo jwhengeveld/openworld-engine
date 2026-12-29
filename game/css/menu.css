@@ -20,7 +20,7 @@
 .tab{display:none;grid-column:2;grid-row:1;min-height:0;overflow:auto;padding:30px var(--a6) 48px;scrollbar-width:thin;scrollbar-color:var(--vlak) transparent}.tab.on{display:block}
 .tab h2{margin:0 0 var(--a4);font-size:var(--l6);line-height:1.1;font-weight:800}.tab h3{margin:28px 0 var(--a2);font-size:var(--l4);line-height:1.2;font-weight:700}.tab p{max-width:66ch;margin:.3em 0 .8em}
 #menu-modes{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;max-width:1240px;margin:0 0 32px}.kz{max-width:900px}
-#menu-modes .spel{position:relative;display:block;min-height:0;padding:0;overflow:hidden;background:var(--vlak);color:#fff;text-align:left}#menu-modes .spel svg{display:none}#menu-modes .spel img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;background:var(--nacht)}
+#menu-modes .spel{position:relative;display:block;min-height:0;padding:0;overflow:hidden;background:var(--vlak);color:#fff;text-align:left}#menu-modes .spel img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;background:var(--nacht)}
 #menu-modes .spel b{display:flex;align-items:center;min-height:42px;padding:.3em 12px .1em;font-size:var(--l3);line-height:1.1}#menu-modes .spel em{position:absolute;right:6px;top:6px}
 #menu-modes .spel:hover{background:var(--vlak-op)}#menu-modes .spel[aria-checked=true]{background:#fff;color:var(--blue);box-shadow:0 0 0 4px #fff}
 

@@ -158,18 +158,18 @@ for (const e of document.querySelectorAll('[data-stad]')) e.textContent = STAD.n
 if (!STAD.ov) for (const e of document.querySelectorAll('[data-ov]')) e.remove();
 
 // ---- een spel kiezen
-// Heeft de stad een foto per spel (stad.json, lagen: 'spelfotos', bestanden in tex/spel), dan staan die in het menu.
-// Anders krijgt elk spel een effen vlak met zijn eigen lijntekening (`tekening` in spel.js), en achter de keuze zie je de stad zelf.
+// Op de tegel staat het spelbeeld: tex/spel/<id>-klein.webp. Een spel zonder beeld (uit een pakket, het voorbeeldspel) krijgt een effen vlak
+// met zijn lijntekening (`tekening` in spel.js). Het grote beeld achter de keuze zijn de foto's van de stad als die er zijn
+// (stad.json, lagen: 'spelfotos'), en anders zie je daar de stad zelf.
 const FOTOS = heeftLaag('spelfotos'),
   LOPER = 'M12 4.5a1.6 1.6 0 1 0 .1 0M13 9l-2 5 3 2 1 5M11 14l-3 7M12 9l-4 2v3M13 9l2 3 3 1';
 const getekend = m =>
-    'data:image/svg+xml,' +
-    encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#17458f"/><path transform="translate(103 33) scale(4.75)" d="${m.tekening || LOPER}" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`
-    ),
-  plaatje = m => (FOTOS ? `tex/spel/${m.id}-klein.webp` : getekend(m));
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#17458f"/><path transform="translate(103 33) scale(4.75)" d="${m.tekening || LOPER}" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+  );
 if (!FOTOS) document.body.classList.add('eigen-beeld');
-/** een spel met zijn lijntekening (het bord op het beginscherm) en zijn beeld (de tegels in het menu); de opmaak toont er een van */
+/** een tegel om een spel te kiezen: het spelbeeld met de naam eronder (beginscherm en menu) */
 export function spelTegel(m, aan, f) {
   const b = document.createElement('button');
   b.type = 'button';
@@ -178,13 +178,13 @@ export function spelTegel(m, aan, f) {
   b.title = m.desc;
   b.setAttribute('role', 'radio');
   b.setAttribute('aria-checked', aan ? 'true' : 'false');
-  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg><img src="${plaatje(m)}" alt="" width="320" height="180" loading="lazy" decoding="async"><b></b>`;
-  b.querySelector('path').setAttribute('d', m.tekening || LOPER);
-  // heeft dit ene spel nog geen foto, dan de lijntekening
-  b.querySelector('img').onerror = e => {
-    e.target.onerror = null;
-    e.target.src = getekend(m);
+  b.innerHTML = '<img alt="" width="320" height="180" loading="lazy" decoding="async"><b></b>';
+  const im = b.querySelector('img');
+  im.onerror = () => {
+    im.onerror = null;
+    im.src = getekend(m);
   };
+  im.src = m.beeld === false ? getekend(m) : `tex/spel/${m.id}-klein.webp`;
   b.querySelector('b').textContent = m.naam;
   if (m.merk) {
     const e = document.createElement('em');

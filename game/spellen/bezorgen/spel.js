@@ -17,6 +17,7 @@ import { krant } from './krant.js';
 import { pakket } from './pakket.js';
 import { maaltijd } from './maaltijd.js';
 import { DIENSTNAAM } from './teksten.js';
+import { beginBij } from '../start/start.js';
 
 const DIENST = { krant, pakket, maaltijd },
   UUR = { krant: 6.9, pakket: 13, maaltijd: 19.3 };
@@ -94,6 +95,7 @@ export default {
       std: 'gewoon',
       opties: LENGTES.map(l => ({ w: l, t: l[0].toUpperCase() + l.slice(1) })),
     },
+    beginBij('zelf', { naam: 'Bezorgen in de buurt van', gewoon: 'Ergens in de stad' }),
   ],
   record(w) {
     const r = boek().best[`${w.dienst}-${w.lengte}`];
