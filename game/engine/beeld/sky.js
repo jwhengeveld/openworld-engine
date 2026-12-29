@@ -99,17 +99,23 @@ function wolkKleuren(e) {
   }
 }
 // ---- telefoonstand: de lucht met zijn wolken wordt af en toe in een kubus getekend. Het beeld leest daaruit de lucht, het licht van de hemel en de spiegeling in ruiten en lak; dat scheelt per beeldpunt een heel lange som
+/* twee kubussen: er wordt in de achterste getekend en pas als alle zes kanten met hun verkleiningen af zijn wisselen ze. Het beeld leest zo nooit een half ververste lucht; op tablets flikkerde de lucht daardoor */
 let kubus = null,
+  voor = null,
   kc = null,
-  kant = -1;
+  kant = -1,
+  wacht = 0;
 function luchtKubus(r) {
-  const n = 512;
-  kubus = new T.CubeRenderTarget(n, {
-    type: T.HalfFloatType,
-    generateMipmaps: true,
-    minFilter: T.LinearMipmapLinearFilter,
-    magFilter: T.LinearFilter,
-  });
+  const n = 512,
+    mk = () =>
+      new T.CubeRenderTarget(n, {
+        type: T.HalfFloatType,
+        generateMipmaps: true,
+        minFilter: T.LinearMipmapLinearFilter,
+        magFilter: T.LinearFilter,
+      });
+  kubus = mk();
+  voor = mk();
   kc = new T.CubeCamera(0.4, 2600, kubus);
   kc.coordinateSystem = r.coordinateSystem;
   kc.updateCoordinateSystem();
@@ -137,6 +143,10 @@ function tekenKubus(r) {
     if (++kant === 6) {
       kant = -1;
       envRT = kubus;
+      U.uRef.value = kubus.texture;
+      const t = voor;
+      voor = kubus;
+      kubus = t;
     }
   } while (alles && kant >= 0);
   r.setRenderTarget(o);
@@ -461,7 +471,11 @@ export function updateSky(dt, scene, cam, renderer) {
       kant = 0;
     }
     tekenKubus(renderer);
-    if (G.bouwt) omgeving.stand = -9;
+    /* er werd nog een shader gebouwd: straks nog een keer, maar niet elk beeld opnieuw (onderweg wordt er bijna altijd wel iets gebouwd) */
+    if (G.bouwt && kant < 0 && (wacht -= dt) <= 0) {
+      omgeving.stand = -9;
+      wacht = 4;
+    }
   } else if (Math.abs(key - omgeving.stand) > 1 || !envRT) {
     omgeving.stand = key;
     G.envGround.material.color.copy(HZ).multiplyScalar(0.33);
