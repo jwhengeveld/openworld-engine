@@ -1,7 +1,7 @@
 {
-  "//": "Openbare starter op GitHub Pages: alles staat op dezelfde host, met GitHub zelf als uitwijk als die te druk wordt.",
+  "//": "Openbare starter op GitHub Pages met de voorpagina van de engine (site/engine): alles staat op dezelfde host, met GitHub zelf als uitwijk als die te druk wordt.",
   "wacht": 6000,
-  "startpagina": false,
+  "startpagina": "engine",
   "reserve": true,
   "bronnen": {
     "eigen": {

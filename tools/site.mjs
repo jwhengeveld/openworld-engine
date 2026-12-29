@@ -9,7 +9,7 @@ import { createServer } from 'node:http';
 import { existsSync } from 'node:fs';
 import { mkdir, open, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, posix, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import zlib from 'node:zlib';
 import { nl, en } from '../site/teksten.mjs';
@@ -235,7 +235,7 @@ async function bouw() {
     // een stad maken kan toch alleen met verbinding: die code hoeft niet mee, tenzij het spel haar bij het begin al invoert
     for (const p of code) if (p.startsWith('engine/maak/') && !delen.has(p)) code.delete(p);
     await zet('spel/sw.js', await maakSw(online, code, STAD));
-    if (!I.startpagina) await zet('.nojekyll', '');
+    if (I.startpagina !== true) await zet('.nojekyll', '');
     console.log(
       `starter: ${online.length} bestanden, ${mb(
         online.reduce((n, s) => n + s.data.length, 0),
@@ -254,7 +254,16 @@ async function bouw() {
       modus: /\.(command|sh|pl)$/.test(p) ? 0o755 : 0o644,
     };
   });
-  if (I && !I.startpagina)
+  if (I && I.startpagina === 'engine') {
+    // de voorpagina van de engine zelf: uitleg, de uitgewerkte steden, een eigen plaats en waar de code staat
+    const { pagina: voor, BIJLAGEN } = await import(pathToFileURL(join(SITE, 'engine/pagina.mjs')).href);
+    await zet(
+      'index.html',
+      voor({ steden: JSON.parse(await readFile(join(SPEL, 'steden/steden.json'), 'utf8')).steden, versie: VERSIE })
+    );
+    for (const b of BIJLAGEN) await zet('start/' + b, await readFile(join(SITE, 'engine', b)));
+    await zet('icoon.svg', icoon());
+  } else if (I && !I.startpagina)
     await zet(
       'index.html',
       `<!DOCTYPE html>\n<html lang="nl"><meta charset="utf-8"><title>Openworld Engine</title><meta http-equiv="refresh" content="0;url=spel/"><a href="spel/">Naar het spel</a></html>\n`
@@ -277,7 +286,7 @@ async function bouw() {
     new Date()
   );
 
-  if (I && !I.startpagina) return console.log(`${UIT} klaar; zip ${mb(zipMaat, 'nl')}`);
+  if (I && I.startpagina !== true) return console.log(`${UIT} klaar; zip ${mb(zipMaat, 'nl')}`);
   if (I?.zip) await rm(join(UIT, 'download'), { recursive: true }); // zip van elders: alleen de grootte was nodig
   const metZip = h => (I?.zip ? h.replaceAll('/download/nieuwegein.zip', I.zip) : h);
 
