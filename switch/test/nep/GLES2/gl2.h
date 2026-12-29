@@ -13,6 +13,10 @@ enum {
     GL_FLOAT = 0x1406, GL_SRC_ALPHA = 0x302, GL_ONE_MINUS_SRC_ALPHA = 0x303, GL_ARRAY_BUFFER = 0x8892,
     GL_STREAM_DRAW = 0x88E0, GL_STATIC_DRAW = 0x88E4, GL_FRAGMENT_SHADER = 0x8B30, GL_VERTEX_SHADER = 0x8B31,
     GL_LINK_STATUS = 0x8B82,
+    GL_TRUE = 1, GL_UNSIGNED_BYTE = 0x1401, GL_RGBA = 0x1908, GL_TEXTURE_2D = 0xDE1, GL_LINEAR = 0x2601, GL_CLAMP_TO_EDGE = 0x812F,
+    GL_TEXTURE_MAG_FILTER = 0x2800, GL_TEXTURE_MIN_FILTER = 0x2801, GL_TEXTURE_WRAP_S = 0x2802, GL_TEXTURE_WRAP_T = 0x2803,
+    GL_FRAMEBUFFER = 0x8D40, GL_RENDERBUFFER = 0x8D41, GL_COLOR_ATTACHMENT0 = 0x8CE0, GL_DEPTH_ATTACHMENT = 0x8D00,
+    GL_FRAMEBUFFER_COMPLETE = 0x8CD5, GL_DEPTH_COMPONENT16 = 0x81A5,
 };
 GLuint glCreateShader(GLenum t);
 void glShaderSource(GLuint s, GLsizei n, const GLchar* const* bron, const GLint* l);
@@ -43,3 +47,20 @@ void glViewport(GLint x, GLint y, GLsizei b, GLsizei h);
 void glScissor(GLint x, GLint y, GLsizei b, GLsizei h);
 void glClearColor(GLfloat r, GLfloat g, GLfloat b, GLfloat a);
 void glClear(GLbitfield w);
+void glUniform4f(GLint l, GLfloat a, GLfloat b, GLfloat c, GLfloat d);
+void glDisableVertexAttribArray(GLuint i);
+void glDepthMask(GLboolean b);
+void glFinish(void);
+GLenum glGetError(void);
+void glGenTextures(GLsizei n, GLuint* t);
+void glBindTexture(GLenum d, GLuint t);
+void glTexImage2D(GLenum d, GLint l, GLint f, GLsizei b, GLsizei h, GLint r, GLenum g, GLenum t, const void* p);
+void glTexParameteri(GLenum d, GLenum w, GLint v);
+void glGenFramebuffers(GLsizei n, GLuint* f);
+void glBindFramebuffer(GLenum d, GLuint f);
+void glFramebufferTexture2D(GLenum d, GLenum a, GLenum t, GLuint b, GLint l);
+void glGenRenderbuffers(GLsizei n, GLuint* r);
+void glBindRenderbuffer(GLenum d, GLuint r);
+void glRenderbufferStorage(GLenum d, GLenum f, GLsizei b, GLsizei h);
+void glFramebufferRenderbuffer(GLenum d, GLenum a, GLenum s, GLuint r);
+GLenum glCheckFramebufferStatus(GLenum d);

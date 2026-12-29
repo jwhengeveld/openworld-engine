@@ -1,23 +1,35 @@
-// Ophalen van de stedenlijst en van steden, in een eigen thread zodat het beeld blijft lopen.
-// Er loopt altijd hooguit één taak.
+// Ophalen van het overzicht, steden, spelgegevens en het programma zelf, in een eigen thread zodat het beeld blijft
+// lopen. Er loopt altijd hooguit één taak. Elk bestand komt eerst onder een tijdelijke naam binnen en komt pas op zijn
+// plek als de grootte, het controlegetal en de inhoud kloppen.
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "overzicht.h"
 #include "steden.h"
 
-// Hier staan cities.json en de steden. Een regel in bron.txt (zie main.c) gaat hiervoor.
-#define NET_BRON "https://raw.githubusercontent.com/jwhengeveld/openworld-engine/main/switch/"
+// overzicht.json en het programma zijn bijlagen van één vaste release: die adressen kennen geen aanvraaggrens zoals de
+// API van GitHub en verwijzen zelf door. De gegevens komen uit de repository, op de stand die in het overzicht staat.
+// Een regel in bron.txt gaat hiervoor; dan komt alles uit die ene map.
+#define NET_RELEASE "https://github.com/jwhengeveld/openworld-engine/releases/download/switch-latest/"
+#define NET_REPO "https://raw.githubusercontent.com/jwhengeveld/openworld-engine/"
+#define NET_BRON NET_REPO "main/switch/"
 
 typedef enum { NET_VRIJ = 0, NET_BEZIG, NET_KLAAR, NET_MIS, NET_GESTOPT } NetStand;
-typedef enum { TAAK_LIJST, TAAK_STAD } NetTaak;
+typedef enum { TAAK_LIJST, TAAK_STAD, TAAK_SPEL, TAAK_PROGRAMMA } NetTaak;
 
 // Kiest de bron. Geeft false als bron_bestand er is maar geen bruikbaar https-adres bevat; dan geldt NET_BRON.
 bool net_begin(const char* bron_bestand);
 void net_einde(void);
 const char* net_bron(void);
+bool net_eigen_bron(void);
+bool net_bron_goed(const char* adres);
+// De map op de SD-kaart waar spel/ en programma/ in komen.
+void net_map(const char* sd);
 
+// Haalt overzicht.json; is dat er niet, dan cities.json zoals vroeger.
 bool net_haal_lijst(void);
+bool net_haal_deel(NetTaak taak, const Deel* d);
 bool net_haal_stad(const StadInfo* s);
 void net_stop(void);
 

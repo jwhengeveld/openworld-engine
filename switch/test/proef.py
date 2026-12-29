@@ -2,6 +2,7 @@
 
   python3 switch/test/proef.py                    alles
   python3 switch/test/proef.py --beelden <map>    bewaart ook de schermen als PPM
+  python3 switch/test/proef.py --meten            meet alleen wat een beeld kost op deze computer
 
 Een los servertje op 127.0.0.1 speelt de bron na, met goede en kapotte bestanden. Er gaat niets naar buiten.
 """
@@ -66,6 +67,56 @@ def lijst():
     return json.dumps({'formaat': 1, 'steden': steden}, ensure_ascii=False).encode()
 
 
+def nro(versie):
+    """een .nro met alleen de kop, het ASET-deel en een NACP met de versie"""
+    code = bytearray(b'\7' * 0x1000)
+    code[0x10:0x14] = b'NRO0'
+    struct.pack_into('<I', code, 0x18, len(code))
+    nacp = bytearray(0x4000)
+    nacp[0x3060:0x3060 + len(versie)] = versie.encode()
+    aset = b'ASET' + struct.pack('<I6Q', 0, 0x38, 0, 0x38, 0x4000, 0x4038, 64)
+    return bytes(code) + aset + bytes(nacp) + b'r' * 64
+
+
+def deel(map_, naam, versie, data, **anders):
+    BESTANDEN[f'/{map_}/{naam}'] = data
+    d = {'versie': versie, 'grootte': len(data), 'sha256': hashlib.sha256(data).hexdigest(), 'pad': naam}
+    d.update(anders)
+    return d
+
+
+def overzichten():
+    spel = json.loads(lees(os.path.join(SWITCH, 'romfs', 'spel.json')))
+    spel['versie'] = '9.0.0'
+    spel = json.dumps(spel, ensure_ascii=False).encode()
+    kop = {'formaat': 1, 'steden': []}
+    bij = {**kop, 'programma': deel('bij', 'nieuwegein.nro', '8.0.0', nro('8.0.0')), 'spel': deel('bij', 'spel.json', '9.0.0', spel),
+           'steden': [{**deel('bij', 'nieuwegein.bin', '99.0.0', GOED), 'id': 'nieuwegein', 'naam': 'Nieuwegein'},
+                      {**deel('bij', 'later.bin', '1.0.0', GOED), 'id': 'later', 'naam': 'Later', 'vraagt': '99.0.0'}]}
+    groot = {**kop, 'programma': deel('groot', 'nieuwegein.nro', '8.0.0', nro('8.0.0'), grootte=20_000_000)}
+    fout = {**kop, 'programma': deel('fout', 'nieuwegein.nro', '8.0.0', b'<html>' * 900), 'spel': deel('fout', 'spel.json', '9.0.0', spel, sha256='0' * 64)}
+    # en zoals het er bij een echte release uitziet, gemaakt door het gereedschap zelf
+    with tempfile.TemporaryDirectory() as t:
+        gereedschap = os.path.join(SWITCH, 'tools', 'overzicht.py')
+        pad, uit = os.path.join(t, 'nieuwegein.nro'), os.path.join(t, 'overzicht.json')
+        data = nro(lees(os.path.join(SWITCH, 'VERSIE')).decode().strip())
+        with open(pad, 'wb') as f:
+            f.write(data)
+        subprocess.run([sys.executable, '-I', gereedschap, pad, '--vast', '0' * 40, '--uit', uit], check=True)
+        subprocess.run([sys.executable, '-I', gereedschap, '--controle', '--vorige', uit], check=True)
+        BESTANDEN['/echt/overzicht.json'] = lees(uit)
+        BESTANDEN['/echt/nieuwegein.nro'] = data
+        o = json.loads(lees(uit))
+        o['spel']['sha256'] = '0' * 64
+        with open(uit, 'w', encoding='utf-8') as f:
+            json.dump(o, f)
+        geweigerd = subprocess.run([sys.executable, '-I', gereedschap, '--controle', '--vorige', uit], capture_output=True).returncode
+        print('goed' if geweigerd else 'FOUT', 'een verandering zonder hogere versie wordt tegengehouden')
+        assert geweigerd
+    for naam, o in (('bij', bij), ('groot', groot), ('fout', fout)):
+        BESTANDEN[f'/{naam}/overzicht.json'] = json.dumps(o).encode()
+
+
 class Bron(http.server.BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.0'
 
@@ -101,10 +152,26 @@ def bouw(uit, *bestanden, vlaggen=()):
                     '-I', os.path.join(HIER, 'nep'), *vlaggen, *bestanden, '-o', uit, '-lcurl', '-lm', '-lpthread'], check=True)
 
 
+RIJDEN = ('spel', 'tekenen', 'letters', 'hud', 'kwaliteit', 'verkeersnet', 'spelgegevens', 'wereld', 'steden', 'bestand', 'json', 'sha256', 'overzicht')
+
+
+def rijden(werk, meten):
+    uit = os.path.join(werk, 'rijden')
+    bronnen = [os.path.join(HIER, 'rijden.c'), os.path.join(HIER, 'nepgl.c'), *(os.path.join(BRON, n + '.c') for n in RIJDEN)]
+    # bij het meten dezelfde vlaggen als op het toestel, zonder controles
+    vlaggen = ['-O3', '-ffast-math', '-fno-sanitize=all'] if meten else []
+    bouw(uit, *bronnen, vlaggen=vlaggen)
+    return subprocess.run([uit, os.path.join(SWITCH, 'romfs'), *(['meten'] if meten else [])]).returncode
+
+
 def main():
+    if '--meten' in sys.argv:
+        with tempfile.TemporaryDirectory() as werk:
+            sys.exit(rijden(werk, True))
     beelden = sys.argv[sys.argv.index('--beelden') + 1] if '--beelden' in sys.argv else None
-    los = [os.path.join(BRON, n + '.c') for n in ('steden', 'net', 'json', 'sha256', 'wereld')]
-    spel = [os.path.join(BRON, n + '.c') for n in ('app', 'menu', 'spel', 'tekenen', 'letters')]
+    los = [os.path.join(BRON, n + '.c') for n in ('steden', 'net', 'json', 'sha256', 'wereld', 'bestand', 'overzicht', 'spelgegevens', 'starter')]
+    spel = [os.path.join(BRON, n + '.c') for n in ('app', 'menu', 'spel', 'tekenen', 'letters', 'bijwerken', 'hud', 'keuze', 'kwaliteit', 'stadkaart', 'verkeersnet')]
+    bij = [os.path.join(BRON, n + '.c') for n in ('bijwerken', 'keuze')]
     with tempfile.TemporaryDirectory() as werk:
         BESTANDEN['/cities.json'] = lijst()
         BESTANDEN['/menu/cities.json'] = json.dumps({'formaat': 1, 'steden': [
@@ -118,19 +185,28 @@ def main():
         # in de map van het programma zitten Nieuwegein en de proefstad; IJsselstein moet van de bron komen
         for n in ('nieuwegein', 'kaal'):
             shutil.copytree(os.path.join(CITIES, n), os.path.join(werk, 'rom', 'cities', n))
+        shutil.copy(os.path.join(SWITCH, 'romfs', 'spel.json'), os.path.join(werk, 'rom'))
+        overzichten()
         proef = os.path.join(werk, 'ophalen')
         bouw(proef, os.path.join(HIER, 'ophalen.c'), *los, vlaggen=['-DNET_PROEF'])
         uit = subprocess.run([proef, werk, adres]).returncode
+
+        # de kaart valt stil als de stroom uitvalt: rename en remove lopen langs een teller
+        proef = os.path.join(werk, 'bijwerken')
+        bouw(proef, os.path.join(HIER, 'bijwerken.c'), *bij, *los, vlaggen=['-DNET_PROEF', '-DVERSIE="1.9.0"', '-Drename=proef_rename', '-Dremove=proef_remove'])
+        uit |= subprocess.run([proef, werk, adres]).returncode
 
         sd = os.path.join(werk, 'sd2')
         os.makedirs(sd)
         with open(os.path.join(sd, 'bron.txt'), 'w', encoding='utf-8') as f:
             f.write(adres + '/menu/\n')
         schermen = os.path.join(werk, 'schermen')
-        bouw(schermen, os.path.join(HIER, 'schermen.c'), os.path.join(HIER, 'nepgl.c'), *spel, *los, vlaggen=['-DNET_PROEF'])
+        bouw(schermen, os.path.join(HIER, 'schermen.c'), os.path.join(HIER, 'nepgl.c'), *spel, *los, vlaggen=['-DNET_PROEF', '-DVERSIE="2.0.0"'])
         map_ = beelden or os.path.join(werk, 'beelden')
         os.makedirs(map_, exist_ok=True)
         uit |= subprocess.run([schermen, sd, os.path.join(werk, 'rom'), map_]).returncode
+
+        uit |= rijden(werk, False)
 
         # zoals op het toestel: dan mag alleen https
         streng = os.path.join(werk, 'streng')

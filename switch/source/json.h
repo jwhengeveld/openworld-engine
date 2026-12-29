@@ -14,4 +14,6 @@ const char* json_volgende(const char* waarde);
 bool json_tekst(const char* waarde, char* uit, size_t maat);
 // Een geheel getal van 0 tot en met 2^53, anders -1.
 long long json_getal(const char* waarde);
+// Een getal met een komma erin, tussen min en plus een miljoen; anders krijg je de waarde in anders.
+double json_komma(const char* waarde, double anders);
 bool json_waar(const char* waarde);

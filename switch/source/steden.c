@@ -5,9 +5,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
-#include <sys/stat.h>
 #include <unistd.h>
+#include "bestand.h"
 #include "json.h"
+#include "overzicht.h"
 #include "wereld.h"
 
 #define PAD 320
@@ -24,14 +25,15 @@ bool steden_id_goed(const char* id) {
     for (const char* p = id; *p; p++) if (!isalnum((unsigned char)*p) && *p != '-' && *p != '_') return false;
     return true;
 }
-static bool pad_goed(const char* p) {
+bool pad_goed(const char* p) {
     if (!*p || *p == '/' || strstr(p, "..") || strstr(p, "//")) return false;
     for (; *p; p++) if (!isalnum((unsigned char)*p) && !strchr("-_./", *p)) return false;
     return true;
 }
-static bool sha_goed(const char* s) {
+bool sha_goed(const char* s) {
     return strlen(s) == 64 && strspn(s, "0123456789abcdef") == 64;
 }
+bool versie_goed(const char* v) { return *v >= '0' && *v <= '9' && strlen(v) < 16 && strspn(v, "0123456789.") == strlen(v); }
 int versie_vergelijk(const char* a, const char* b) {
     for (int i = 0; i < 4; i++) {
         const long x = strtol(a, (char**)&a, 10), y = strtol(b, (char**)&b, 10);
@@ -63,6 +65,8 @@ int steden_lijst(const char* json) {
     for (const char* o = json_eerste(veld); o && n < MAX_STEDEN; o = json_volgende(o)) {
         StadInfo s;
         if (!lees_info(o, &s) || s.proef || !s.grootte || !s.versie[0] || !sha_goed(s.sha256) || !pad_goed(s.pad)) continue;
+        json_tekst(json_veld(o, "vraagt"), s.vraagt, sizeof(s.vraagt));
+        if (!overzicht_past(s.vraagt)) continue;  // eerst een nieuwer programma
         bool dubbel = false;
         for (int i = 0; i < n; i++) if (!strcasecmp(s_lijst[i].id, s.id)) dubbel = true;
         if (!dubbel) s_lijst[n++] = s;
@@ -78,10 +82,6 @@ int steden_index(const char* id) {
 static void stad_map(const char* basis, const char* id, char* uit, size_t maat) { snprintf(uit, maat, "%s/cities/%s", basis, id); }
 void steden_pad(const Stad* s, char* uit, size_t maat) {
     snprintf(uit, maat, "%s/cities/%s/world.bin", s->plek == PLEK_SD ? s_sd : s_rom, s->id);
-}
-static long bestand_maat(const char* p) {
-    struct stat st;
-    return stat(p, &st) == 0 && S_ISREG(st.st_mode) ? (long)st.st_size : -1;
 }
 static void lees_hier(const char* basis, const char* id, long maat, StadInfo* s) {
     char p[PAD], tekst[1024];
@@ -170,20 +170,14 @@ void steden_begin(const char* sd, const char* rom) {
     snprintf(s_sd, sizeof(s_sd), "%s", sd);
     snprintf(s_rom, sizeof(s_rom), "%s", rom);
     s_n_lijst = 0;
-    char p[PAD], bin[PAD], oud[PAD], half[PAD];
+    char p[PAD], bin[PAD];
     snprintf(p, sizeof(p), "%s/cities", s_sd);
     DIR* d = opendir(p);
     if (d) {
         for (struct dirent* e; (e = readdir(d)) != NULL;) {
             if (!steden_id_goed(e->d_name)) continue;
             in_map(e->d_name, "world.bin", bin);
-            in_map(e->d_name, "world.bin.oud", oud);
-            in_map(e->d_name, "world.bin.deel", half);
-            if (bestand_maat(half) >= 0) remove(half);
-            if (bestand_maat(oud) < 0) continue;
-            // stopte het toestel precies tijdens het wisselen, dan staat de oude stad nog klaar
-            if (bestand_maat(bin) < 0) rename(oud, bin);
-            else remove(oud);
+            bestand_herstel(bin);
         }
         closedir(d);
     }
@@ -193,12 +187,7 @@ bool steden_klaar_voor(const StadInfo* s, char* half, size_t maat) {
     char p[PAD];
     if (!steden_id_goed(s->id)) return false;
     snprintf(p, sizeof(p), "%s/cities/%s/", s_sd, s->id);
-    for (char* c = strchr(p, '/'); c; c = strchr(c + 1, '/')) {
-        if (c == p || c[-1] == ':') continue;
-        *c = '\0';
-        mkdir(p, 0777);
-        *c = '/';
-    }
+    map_voor(p);
     in_map(s->id, "world.bin.deel", p);
     snprintf(half, maat, "%s", p);
     return true;
@@ -209,25 +198,15 @@ static void schrijf_tekst(FILE* f, const char* naam, const char* t) {
     fputs("\",\n", f);
 }
 bool steden_zet(const StadInfo* s) {
-    char half[PAD], bin[PAD], oud[PAD], info[PAD];
+    char half[PAD], bin[PAD], info[PAD];
     in_map(s->id, "world.bin.deel", half);
     in_map(s->id, "world.bin", bin);
-    in_map(s->id, "world.bin.oud", oud);
     in_map(s->id, "stad.json", info);
     Wereld w = {0};
     if (!wereld_lees(&w, half)) { remove(half); return false; }
     wereld_vrij(&w);
-    // hernoemen over een bestaand bestand kan op de SD-kaart niet; de oude blijft staan tot de nieuwe er is
-    remove(oud);
     remove(info);
-    const bool had = bestand_maat(bin) >= 0;
-    if (had && rename(bin, oud)) { remove(half); return false; }
-    if (rename(half, bin)) {
-        if (had) rename(oud, bin);
-        remove(half);
-        return false;
-    }
-    if (had) remove(oud);
+    if (!bestand_wissel(half, bin)) return false;
     FILE* f = fopen(info, "wb");
     if (f) {
         fputs("{\n", f);

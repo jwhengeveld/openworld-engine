@@ -1,8 +1,12 @@
 #include "menu.h"
 #include <stdio.h>
 #include <string.h>
+#include "bijwerken.h"
+#include "hud.h"
 #include "net.h"
 #include "spel.h"
+#include "stadkaart.h"
+#include "starter.h"
 #include "steden.h"
 #include "tekenen.h"
 
@@ -26,51 +30,62 @@
 #define VLAK_H (RIJEN * RIJ_STAP - 8.0f)
 #define VOET_Y 668.0f
 
-static const char* const TABS[TAB_AANTAL] = {"Stad", "Spel", "Spelers", "Baan", "Start"};
-static const char* const SPELLEN[MODE_AANTAL] = {"Kart GP", "Vrij rondrijden", "Politiejacht"};
-static const char* const SPEL_KORT[MODE_AANTAL] = {"Racen op een baan door de stad", "Rijd waar je wilt", "Blijf de politie voor"};
-static const char* const SPEL_LANG[MODE_AANTAL] = {
-    "Race met zes karts langs de bogen. Rijd door de gele blokken voor een banaan, een schild of een turbo. Laat je de kart lang genoeg driften, dan krijg je een zetje.",
-    "Geen wedstrijd en geen haast. Rijd op je gemak door de straten en bekijk de stad.",
-    "De andere auto's zijn van de politie en komen achter je aan. Hoe lang blijf jij ze voor?",
-};
-static const char* const PAUZE[] = {"Verder", "Opnieuw", "Ander spel", "Andere stad", "Afsluiten"};
-enum { PAUZE_AANTAL = 5 };
+static const char* const TABS[TAB_AANTAL] = {"Stad", "Spel", "Spelers", "Baan", "Start", "Toestel"};
+enum { P_VERDER, P_TERUG, P_OPNIEUW, P_SPEL, P_STAD, P_STOP, PAUZE_AANTAL };
+static const char* const PAUZE[] = {"Verder", "Terug op de weg", "Opnieuw", "Ander spel", "Andere stad", "Afsluiten"};
 
 // ---- stand ----
-typedef enum { VRAAG_GEEN, VRAAG_WEG, VRAAG_AFSLUITEN } Vraag;
+typedef enum { VRAAG_GEEN, VRAAG_WEG, VRAAG_AFSLUITEN, VRAAG_MEER, VRAAG_UPDATE, VRAAG_HERSTART, VRAAG_BRON } Vraag;
+// rijen van het tabblad Toestel; welke er staan hangt ervan af wat er kan
+typedef enum { T_ZOEK, T_ALLES, T_HERSTART, T_VANZELF, T_BRON, T_METEN, T_RIT, T_AANTAL } ToestelRij;
+enum { RIJ_KOPPEL = MAX_SPELERS, RIJ_TRIL, SPELERS_RIJEN };
 typedef struct { float x, y, w, h; int tab, rij; uint32_t knop; } Zone;
 
-Keuze g_keuze = {"nieuwegein", MODE_KART, 0, 1};
-static bool s_pauze = false, s_spel_loopt = false;
+static bool s_pauze = false, s_spel_loopt = false, s_klaar = false, s_opnieuw = false;
+static bool s_weinig = false, s_mag_meten = false, s_herstart_gevraagd = false;
+static char s_uitslag[120], s_sd[200], s_rom[64];
 static Tab s_tab = TAB_STAD;
 static int s_rij = 0, s_boven = 0;
 static char s_op[32];                 // stad waar de keuze op staat, zodat hij blijft staan als de lijst verandert
 static Vraag s_vraag = VRAAG_GEEN;
-static char s_kop[48], s_tekst[160];  // melding
+static int s_meer = 0;                // rij in het venster met wat je nog meer met een stad kunt
+static char s_kop[48], s_tekst[400];  // melding
 static char s_bericht[160];           // regel onder de lijst
 static bool s_stoppen = false;
-static StadInfo s_haalt;
+static StadInfo s_haalt;                // stad die de speler zelf ophaalt
+static bool s_haalt_zelf = false;
+static char s_wil[32];                 // wil opgehaald worden zodra het netwerk vrij is
 static float s_herhaal = 0.0f;
 static uint32_t s_richting = 0;
 static bool s_aan[MAX_SPELERS], s_los = false;
 static Zone s_zones[40];
 static int s_n_zones = 0;
-// kaart van de stad waar de keuze op staat
-static Wereld s_kaart;
-static char s_kaart_pad[320], s_kaart_sha[65];
 
 static Stad* stad_op(int i) { return i >= 0 && i < g_n_steden ? &g_steden[i] : NULL; }
 static Stad* gekozen(void) { return stad_op(steden_index(g_keuze.stad)); }
-static bool haalt_stad(void) { return net_stand() != NET_VRIJ && net_taak() == TAAK_STAD; }
+static bool haalt_stad(void) { return s_wil[0] || s_haalt_zelf; }
+static const SpelDef* spel_nu(void) { return &g_sg.spellen[g_keuze.spel]; }
+static bool is_race(void) { return spel_nu()->soort == MODE_KART; }
+static int toestel_rijen(ToestelRij uit[T_AANTAL]) {
+    int n = 0;
+    uit[n++] = T_ZOEK;
+    if (bijwerken_samen() && !bijwerken_loopt()) uit[n++] = T_ALLES;
+    if (bijwerken_kan_zelf() && bijwerken_klaar_programma()[0]) uit[n++] = T_HERSTART;
+    uit[n++] = T_VANZELF;
+    uit[n++] = T_BRON;
+    if (s_mag_meten) { uit[n++] = T_METEN; uit[n++] = T_RIT; }
+    return n;
+}
+static int banen_hier(int uit[SG_BANEN_LIJST]) { return banen_van(g_keuze.stad, uit); }
 
 static int rijen(void) {
     switch (s_tab) {
         case TAB_STAD: return g_n_steden + 1;  // de laatste rij haalt de lijst opnieuw op
-        case TAB_SPEL: return MODE_AANTAL;
-        case TAB_SPELERS: return MAX_SPELERS;
-        case TAB_BAAN: return g_keuze.spel == MODE_KART ? NG_TRACK_COUNT : 0;
-        default: return TAB_AANTAL;  // vier keuzes en de startknop
+        case TAB_SPEL: return g_sg.n_spellen;
+        case TAB_SPELERS: return SPELERS_RIJEN;  // na de spelers: koppelen en trillen
+        case TAB_BAAN: { int b[SG_BANEN_LIJST]; return is_race() ? banen_hier(b) : 0; }
+        case TAB_TOESTEL: { ToestelRij t[T_AANTAL]; return toestel_rijen(t); }
+        default: return TAB_START + 1;  // vier keuzes en de startknop
     }
 }
 static void zet_rij(int r) {
@@ -101,56 +116,107 @@ static void ververs(void) {
         for (int i = 0; i < g_n_steden; i++)
             if (g_steden[i].plek != PLEK_GEEN) { snprintf(g_keuze.stad, sizeof(g_keuze.stad), "%s", g_steden[i].id); break; }
     }
-    s_kaart_pad[0] = '\0';
+    stadkaart_vergeet();
+    int b[SG_BANEN_LIJST];
+    if (g_keuze.baan >= banen_hier(b)) g_keuze.baan = 0;
     if (s_tab == TAB_STAD) { const int i = steden_index(op); zet_rij(i >= 0 ? i : (op[0] ? s_rij : g_n_steden)); }
 }
 
-void menu_begin(void) {
+void menu_zoek(void) {
+    if (bijwerken_zoek()) snprintf(s_bericht, sizeof(s_bericht), "Kijken of er updates zijn...");
+    else if (net_stand() == NET_VRIJ) snprintf(s_bericht, sizeof(s_bericht), "Geen netwerk. Je speelt met wat er op dit toestel staat.");
+}
+void menu_begin(const char* sd, const char* rom, bool weinig_geheugen) {
+    snprintf(s_sd, sizeof(s_sd), "%s", sd);
+    snprintf(s_rom, sizeof(s_rom), "%s", rom);
+    s_weinig = weinig_geheugen;
     ververs();
-    if (net_haal_lijst()) snprintf(s_bericht, sizeof(s_bericht), "De lijst met steden wordt opgehaald...");
-    else snprintf(s_bericht, sizeof(s_bericht), "Geen netwerk. Je speelt met de steden op dit toestel.");
+    menu_zoek();
 }
 void menu_startscherm(Tab tab) { s_pauze = false; s_vraag = VRAAG_GEEN; naar_tab(tab); }
-void menu_pauze(void) { s_pauze = true; s_spel_loopt = true; s_vraag = VRAAG_GEEN; s_rij = 0; }
+void menu_pauze(void) { s_pauze = true; s_spel_loopt = true; s_klaar = false; s_vraag = VRAAG_GEEN; s_rij = P_VERDER; }
+void menu_einde(const char* uitslag) { menu_pauze(); s_klaar = true; s_rij = P_OPNIEUW; snprintf(s_uitslag, sizeof(s_uitslag), "%s", uitslag); }
 void menu_melding(const char* kop, const char* tekst) {
     snprintf(s_kop, sizeof(s_kop), "%s", kop);
     snprintf(s_tekst, sizeof(s_tekst), "%s", tekst);
 }
+void menu_meten_mag(void) { s_mag_meten = true; }
+void menu_spel_weg(void) { s_spel_loopt = false; s_pauze = false; }
+void menu_rust(void) { stadkaart_wacht(); }
+bool menu_wil_opnieuw(void) { return s_opnieuw; }
 
 // ---- stap ----
+static void maat_tekst(char* uit, size_t n, uint32_t bytes) {
+    if (bytes >= 1000000) snprintf(uit, n, "%u,%u MB", (unsigned)(bytes / 1000000), (unsigned)(bytes / 100000 % 10));
+    else snprintf(uit, n, "%u kB", (unsigned)((bytes + 999) / 1000));
+}
+static void begin_halen(void) {
+    const Stad* s = stad_op(steden_index(s_wil));
+    s_wil[0] = '\0';
+    if (!s || !s->in_lijst) return;
+    s_haalt = s->daar;
+    s_haalt_zelf = net_haal_stad(&s_haalt);
+    if (!s_haalt_zelf) menu_melding("Ophalen is niet gelukt", "Het netwerk is niet beschikbaar.");
+}
 static void volg_net(void) {
     const NetStand st = net_stand();
-    if (st == NET_VRIJ || st == NET_BEZIG) return;
-    const NetTaak taak = net_taak();
-    char fout[96];
-    snprintf(fout, sizeof(fout), "%s", net_fout());
-    if (taak == TAAK_LIJST) {
-        const int n = st == NET_KLAAR ? steden_lijst(net_lijst()) : -1;
+    if (s_haalt_zelf) {
+        if (st == NET_BEZIG) return;
+        char fout[96];
+        snprintf(fout, sizeof(fout), "%s", net_fout());
         net_weg();
-        if (n >= 0) {
+        s_haalt_zelf = s_stoppen = false;
+        if (st == NET_KLAAR) {
+            snprintf(g_keuze.stad, sizeof(g_keuze.stad), "%s", s_haalt.id);
+            snprintf(s_bericht, sizeof(s_bericht), "%s staat op de SD-kaart.", s_haalt.naam);
             ververs();
-            int nieuw = 0;
-            for (int i = 0; i < g_n_steden; i++) nieuw += steden_stand(&g_steden[i]) != STAND_OP_TOESTEL;
-            if (nieuw) snprintf(s_bericht, sizeof(s_bericht), "%d %s.", nieuw, nieuw == 1 ? "stad kun je ophalen of bijwerken" : "steden kun je ophalen of bijwerken");
-            else snprintf(s_bericht, sizeof(s_bericht), "Alle steden zijn bij.");
-        } else if (st == NET_KLAAR) snprintf(s_bericht, sizeof(s_bericht), "De lijst is niet te lezen. Je speelt met de steden op dit toestel.");
-        else snprintf(s_bericht, sizeof(s_bericht), "%s Je speelt met de steden op dit toestel.", fout);
+        } else if (st == NET_MIS) menu_melding("Ophalen is niet gelukt", fout);
         return;
     }
-    net_weg();
-    s_stoppen = false;
-    if (st == NET_KLAAR) {
-        snprintf(g_keuze.stad, sizeof(g_keuze.stad), "%s", s_haalt.id);
-        snprintf(s_bericht, sizeof(s_bericht), "%s staat op de SD-kaart.", s_haalt.naam);
-        ververs();
-    } else if (st == NET_MIS) menu_melding("Ophalen is niet gelukt", fout);
+    char fout[96];
+    snprintf(fout, sizeof(fout), "%s", st == NET_MIS ? net_fout() : "");
+    const int rijen_eerst = rijen();
+    switch (bijwerken_stap(g_keuze.vanzelf && !s_wil[0])) {
+        case MELDING_LIJST: {
+            bool gelukt;
+            bijwerken_zocht(&gelukt);
+            if (gelukt) {
+                ververs();
+                int nieuw = 0;
+                for (int i = 0; i < g_n_steden; i++) nieuw += steden_stand(&g_steden[i]) == STAND_OP_TE_HALEN;
+                if (bijwerken_aantal()) snprintf(s_bericht, sizeof(s_bericht), "Er %s %d %s.", bijwerken_aantal() == 1 ? "is" : "zijn", bijwerken_aantal(), bijwerken_aantal() == 1 ? "update" : "updates");
+                else if (nieuw) snprintf(s_bericht, sizeof(s_bericht), "Alles is bij. %d %s je nog ophalen.", nieuw, nieuw == 1 ? "stad kun" : "steden kun");
+                else snprintf(s_bericht, sizeof(s_bericht), "Alles is bij.");
+            } else snprintf(s_bericht, sizeof(s_bericht), "%s Je speelt met wat er op dit toestel staat.", fout[0] ? fout : "Het overzicht is niet te lezen.");
+            break;
+        }
+        case MELDING_STAD: ververs(); break;
+        case MELDING_SPEL:
+            menu_rust();
+            spelgegevens_begin(s_sd, s_rom);
+            keuze_pas();
+            ververs();
+            break;
+        case MELDING_PROGRAMMA: case MELDING_NIETS: break;
+    }
+    if (s_wil[0] && net_stand() == NET_VRIJ) begin_halen();
+    // de lijst op Toestel kan korter geworden zijn
+    if (s_tab == TAB_TOESTEL && !s_pauze && rijen() != rijen_eerst) zet_rij(s_rij);
+    // vragen alleen op het startscherm, nooit bovenop iets anders
+    if (s_vraag || s_kop[0] || s_pauze || haalt_stad()) return;
+    if (g_keuze.vanzelf && bijwerken_vraagt()) s_vraag = VRAAG_UPDATE;
+    else if (!s_spel_loopt && !s_herstart_gevraagd && !bijwerken_loopt() && !bijwerken_samen() && bijwerken_kan_zelf() && bijwerken_klaar_programma()[0]) {
+        s_herstart_gevraagd = true;
+        s_vraag = VRAAG_HERSTART;
+    }
 }
+// Zelf een stad ophalen gaat voor; wat er vanzelf binnenkwam stopt even en gaat daarna verder.
 static void haal(const Stad* s) {
     if (!s || !s->in_lijst) return;
-    if (net_stand() != NET_VRIJ) { menu_melding("Nog even", "De lijst wordt nog opgehaald."); return; }
+    snprintf(s_wil, sizeof(s_wil), "%s", s->id);
     s_haalt = s->daar;
     s_stoppen = false;
-    if (!net_haal_stad(&s_haalt)) menu_melding("Ophalen is niet gelukt", "Het netwerk is niet beschikbaar.");
+    if (net_stand() == NET_BEZIG && net_taak() != TAAK_LIJST) bijwerken_wijk();
 }
 static bool stad_speelbaar(void) {
     const Stad* s = gekozen();
@@ -158,6 +224,16 @@ static bool stad_speelbaar(void) {
     // zonder één enkele stad is er nog het noodstuk in het programma
     for (int i = 0; i < g_n_steden; i++) if (g_steden[i].plek != PLEK_GEEN) return false;
     return true;
+}
+// Wat je met een stad nog meer kunt; met X en Y kan het meteen, met alleen het kruisje via 'Meer'.
+static bool is_nieuwer(const Stad* s) { return s && s->plek != PLEK_GEEN && steden_stand(s) == STAND_NIEUWERE; }
+static bool kan_weg(const Stad* s) { return s && s->plek == PLEK_SD; }
+static int meer(const Stad* s, const char* uit[3]) {
+    int n = 0;
+    if (is_nieuwer(s)) uit[n++] = "Bijwerken";
+    if (kan_weg(s)) uit[n++] = "Verwijderen";
+    if (n) uit[n++] = "Terug";
+    return n;
 }
 static MenuActie begin_spel(void) {
     if (!stad_speelbaar()) { naar_tab(TAB_STAD); return MENU_NIETS; }
@@ -168,7 +244,7 @@ static MenuActie kies(void) {
         case TAB_STAD: {
             Stad* s = stad_op(s_rij);
             if (!s) {
-                if (net_haal_lijst()) snprintf(s_bericht, sizeof(s_bericht), "De lijst met steden wordt opgehaald...");
+                menu_zoek();
                 return MENU_NIETS;
             }
             if (s->plek == PLEK_GEEN) { haal(s); return MENU_NIETS; }
@@ -176,9 +252,27 @@ static MenuActie kies(void) {
             naar_tab(TAB_SPEL);
             return MENU_NIETS;
         }
-        case TAB_SPEL: g_keuze.spel = s_rij; naar_tab(TAB_SPELERS); return MENU_NIETS;
-        case TAB_SPELERS: g_keuze.spelers = s_rij + 1; naar_tab(g_keuze.spel == MODE_KART ? TAB_BAAN : TAB_START); return MENU_NIETS;
-        case TAB_BAAN: if (g_keuze.spel == MODE_KART) g_keuze.baan = s_rij; naar_tab(TAB_START); return MENU_NIETS;
+        case TAB_SPEL: g_keuze.spel = s_rij; snprintf(g_keuze.spel_id, sizeof(g_keuze.spel_id), "%s", spel_nu()->id); naar_tab(TAB_SPELERS); return MENU_NIETS;
+        case TAB_SPELERS:
+            if (s_rij == RIJ_KOPPEL) return MENU_KOPPEL;
+            if (s_rij == RIJ_TRIL) { g_keuze.trillen = !g_keuze.trillen; if (g_keuze.trillen) invoer_tril(0, 0.8f); return MENU_NIETS; }
+            g_keuze.spelers = s_rij + 1; naar_tab(is_race() ? TAB_BAAN : TAB_START); return MENU_NIETS;
+        case TAB_BAAN: if (is_race()) g_keuze.baan = s_rij; naar_tab(TAB_START); return MENU_NIETS;
+        case TAB_TOESTEL: {
+            ToestelRij t[T_AANTAL];
+            const int n = toestel_rijen(t);
+            switch (s_rij < n ? t[s_rij] : T_AANTAL) {
+                case T_ZOEK: menu_zoek(); break;
+                case T_ALLES: bijwerken_antwoord(true); break;
+                case T_HERSTART: s_vraag = VRAAG_HERSTART; break;
+                case T_VANZELF: g_keuze.vanzelf = !g_keuze.vanzelf; keuze_bewaar(); break;
+                case T_BRON: s_vraag = VRAAG_BRON; break;
+                case T_METEN: g_meetscherm = !g_meetscherm; break;
+                case T_RIT: return stad_speelbaar() ? MENU_MEETRIT : MENU_NIETS;
+                case T_AANTAL: break;
+            }
+            return MENU_NIETS;
+        }
         default:
             if (s_rij == TAB_START) return begin_spel();
             naar_tab((Tab)s_rij);
@@ -187,24 +281,28 @@ static MenuActie kies(void) {
 }
 static void terug(void) {
     if (s_tab == TAB_STAD) {
-        if (s_spel_loopt) menu_pauze();
+        if (s_spel_loopt) { const bool klaar = s_klaar; menu_pauze(); s_klaar = klaar; s_rij = klaar ? P_OPNIEUW : P_VERDER; }
         else s_vraag = VRAAG_AFSLUITEN;
         return;
     }
     Tab t = (Tab)(s_tab - 1);
-    if (t == TAB_BAAN && g_keuze.spel != MODE_KART) t = TAB_SPELERS;
+    if (t == TAB_BAAN && !is_race()) t = TAB_SPELERS;
     naar_tab(t);
 }
+static int s_wie = 0;  // wie er het laatst op A drukte
 static MenuActie stap_pauze(uint32_t k) {
-    if (k & K_OP) s_rij = (s_rij + PAUZE_AANTAL - 1) % PAUZE_AANTAL;
-    if (k & K_NEER) s_rij = (s_rij + 1) % PAUZE_AANTAL;
-    if (k & (K_B | K_PLUS)) return MENU_VERDER;
+    const int eerst = s_klaar ? P_OPNIEUW : P_VERDER, n = PAUZE_AANTAL - eerst;  // na afloop is er niets meer om mee verder te gaan
+    if (k & K_OP) s_rij = eerst + (s_rij - eerst + n - 1) % n;
+    if (k & K_NEER) s_rij = eerst + (s_rij - eerst + 1) % n;
+    s_opnieuw = false;
+    if (!s_klaar && (k & (K_B | K_PLUS))) { s_pauze = false; return MENU_VERDER; }
     if (!(k & K_A)) return MENU_NIETS;
     switch (s_rij) {
-        case 0: return MENU_VERDER;
-        case 1: return MENU_OPNIEUW;
-        case 2: menu_startscherm(TAB_SPEL); return MENU_NIETS;
-        case 3: menu_startscherm(TAB_STAD); return MENU_NIETS;
+        case P_VERDER: s_pauze = false; return MENU_VERDER;
+        case P_TERUG: spel_terug(s_wie); s_pauze = false; return MENU_VERDER;
+        case P_OPNIEUW: s_opnieuw = true; s_pauze = false; return MENU_OPNIEUW;
+        case P_SPEL: menu_startscherm(TAB_SPEL); return MENU_NIETS;
+        case P_STAD: menu_startscherm(TAB_STAD); return MENU_NIETS;
         default: s_vraag = VRAAG_AFSLUITEN; return MENU_NIETS;
     }
 }
@@ -212,6 +310,7 @@ static MenuActie stap_pauze(uint32_t k) {
 static uint32_t toetsen(const Invoer in[MAX_SPELERS], const Raak* raak, float dt) {
     uint32_t k = 0, r = 0;
     for (int i = 0; i < MAX_SPELERS; i++) {
+        if ((in[i].nieuw & K_A) && i < g_players) s_wie = i;
         k |= in[i].nieuw & ~(uint32_t)(K_OP | K_NEER | K_LINKS | K_RECHTS);
         r |= in[i].vast & (K_OP | K_NEER | K_LINKS | K_RECHTS);
         if (in[i].y > 0.55f) r |= K_OP;
@@ -231,7 +330,7 @@ static uint32_t toetsen(const Invoer in[MAX_SPELERS], const Raak* raak, float dt
             const Zone* z = &s_zones[i];
             if (raak->x < z->x || raak->x >= z->x + z->w || raak->y < z->y || raak->y >= z->y + z->h) continue;
             if (z->tab >= 0) naar_tab((Tab)z->tab);
-            if (z->rij >= 0) { if (s_pauze) s_rij = z->rij; else zet_rij(z->rij); }
+            if (z->rij >= 0) { if (s_vraag == VRAAG_MEER) s_meer = z->rij; else if (s_pauze) s_rij = z->rij; else zet_rij(z->rij); }
             k |= z->knop;
             break;
         }
@@ -242,12 +341,30 @@ MenuActie menu_stap(const Invoer in[MAX_SPELERS], const Raak* raak, float dt) {
     volg_net();
     const uint32_t k = toetsen(in, raak, dt);
     if (s_kop[0]) { if (k & (K_A | K_B | K_PLUS)) s_kop[0] = '\0'; return MENU_NIETS; }
-    if (haalt_stad()) { if (k & K_B) { s_stoppen = true; net_stop(); } return MENU_NIETS; }
+    if (haalt_stad()) { if (k & K_B) { if (s_haalt_zelf) { s_stoppen = true; net_stop(); } else s_wil[0] = '\0'; } return MENU_NIETS; }
+    if (s_vraag == VRAAG_MEER) {
+        const char* t[3];
+        Stad* s = stad_op(s_rij);
+        const int n = meer(s, t);
+        if (k & K_OP) s_meer = (s_meer + n - 1) % (n ? n : 1);
+        if (k & K_NEER) s_meer = (s_meer + 1) % (n ? n : 1);
+        if (!n || (k & K_B)) s_vraag = VRAAG_GEEN;
+        else if (k & K_A) {
+            s_vraag = VRAAG_GEEN;
+            if (t[s_meer][0] == 'B') haal(s);
+            else if (t[s_meer][0] == 'V') s_vraag = VRAAG_WEG;
+        }
+        return MENU_NIETS;
+    }
     if (s_vraag) {
-        if (k & K_B) s_vraag = VRAAG_GEEN;
-        if (!(k & K_A)) return MENU_NIETS;
         const Vraag v = s_vraag;
+        if ((k & K_B) && v == VRAAG_UPDATE) bijwerken_antwoord(false);
+        if (k & K_B) { s_vraag = VRAAG_GEEN; return MENU_NIETS; }
+        if (!(k & K_A)) return MENU_NIETS;
         s_vraag = VRAAG_GEEN;
+        if (v == VRAAG_UPDATE) { bijwerken_antwoord(true); return MENU_NIETS; }
+        if (v == VRAAG_HERSTART) return MENU_HERSTART;
+        if (v == VRAAG_BRON) return MENU_TYP;
         if (v == VRAAG_AFSLUITEN) return MENU_AFSLUITEN;
         const Stad* s = stad_op(s_rij);
         if (!s || strcmp(s->id, s_op)) return MENU_NIETS;
@@ -260,6 +377,11 @@ MenuActie menu_stap(const Invoer in[MAX_SPELERS], const Raak* raak, float dt) {
 
     if (k & K_PLUS) return begin_spel();
     if (k & K_B) { terug(); return MENU_NIETS; }
+    if (s_tab == TAB_STAD && (k & K_LINKS)) {
+        const char* t[3];
+        if (meer(stad_op(s_rij), t)) { s_vraag = VRAAG_MEER; s_meer = 0; }
+        return MENU_NIETS;
+    }
     if (k & (K_L | K_ZL | K_LINKS)) { if (s_tab > 0) naar_tab((Tab)(s_tab - 1)); return MENU_NIETS; }
     if (k & (K_R | K_ZR | K_RECHTS)) { if (s_tab < TAB_AANTAL - 1) naar_tab((Tab)(s_tab + 1)); return MENU_NIETS; }
     const int n = rijen();
@@ -267,8 +389,8 @@ MenuActie menu_stap(const Invoer in[MAX_SPELERS], const Raak* raak, float dt) {
     if (n && (k & K_NEER)) zet_rij((s_rij + 1) % n);
     if (s_tab == TAB_STAD) {
         const Stad* s = stad_op(s_rij);
-        if (s && (k & K_X) && s->plek != PLEK_GEEN && steden_stand(s) == STAND_NIEUWERE) { haal(s); return MENU_NIETS; }
-        if (s && (k & K_Y) && s->plek == PLEK_SD) { s_vraag = VRAAG_WEG; return MENU_NIETS; }
+        if ((k & K_X) && is_nieuwer(s)) { haal(s); return MENU_NIETS; }
+        if ((k & K_Y) && kan_weg(s)) { s_vraag = VRAAG_WEG; return MENU_NIETS; }
     }
     if (s_tab == TAB_SPELERS && (k & K_X)) return MENU_KOPPEL;
     return k & K_A ? kies() : MENU_NIETS;
@@ -309,73 +431,56 @@ static float rij(int i, int plek, bool is_gekozen, const char* naam, const char*
     return y;
 }
 
-static const Wereld* kaart_van(const Stad* s) {
-    char pad[320];
-    if (!s || s->plek == PLEK_GEEN) return NULL;
-    steden_pad(s, pad, sizeof(pad));
-    if (strcmp(pad, s_kaart_pad) || strcmp(s->hier.sha256, s_kaart_sha)) {
-        if (!wereld_lees(&s_kaart, pad)) wereld_vrij(&s_kaart);
-        snprintf(s_kaart_pad, sizeof(s_kaart_pad), "%s", pad);
-        snprintf(s_kaart_sha, sizeof(s_kaart_sha), "%s", s->hier.sha256);
-    }
-    return s_kaart.n_roads ? &s_kaart : NULL;
-}
-static void kaart(const Wereld* w, float x, float y, float b, float h, const NGTrackDef* baan) {
+// De kaart van een stad, met een baan erop als die er is.
+static SkStand kaart(const Stad* s, float x, float y, float b, float h, int baan) {
     ui_rect(x, y, b, h, DONKER);
-    const float s = h / 2700.0f, mx = x + b * 0.5f, my = y + h * 0.5f;
-    #define KX(v) (mx + (v) * s)
-    #define KY(v) (my + (v) * s)
-    if (w) {
-        for (uint32_t i = 0; i < w->n_waters; i++) {
-            const WldWater* q = &w->waters[i];
-            ui_rect(KX(q->x0), KY(q->z0), (q->x1 - q->x0) * s, (q->z1 - q->z0) * s, RGB(0x2F6FC4));
+    const SkStand st = stadkaart(s);
+    if (st == SK_BEZIG) { midden(x + b * 0.5f, y + h * 0.5f - 7, 2, ZACHT, "Kaart lezen..."); return st; }
+    if (st != SK_KLAAR) return st;
+    const Route* r = baan >= 0 ? stadkaart_baan(baan) : NULL;
+    // zonder baan de hele stad; met een baan zo groot als past
+    float mx = 0.0f, mz = 0.0f, schaal = h / 3000.0f;
+    if (r && r->n) {
+        float x0 = 1e9f, x1 = -1e9f, z0 = 1e9f, z1 = -1e9f;
+        for (int i = 0; i < r->n; i++) {
+            if (r->p[i].x < x0) x0 = r->p[i].x;
+            if (r->p[i].x > x1) x1 = r->p[i].x;
+            if (r->p[i].z < z0) z0 = r->p[i].z;
+            if (r->p[i].z > z1) z1 = r->p[i].z;
         }
-        for (uint32_t i = 0; i < w->n_roads; i++) {
-            const WldRoad* q = &w->roads[i];
-            const float x0 = KX(q->x0), y0 = KY(q->z0), x1 = KX(q->x1), y1 = KY(q->z1);
-            if (x0 < x || x0 > x + b || x1 < x || x1 > x + b || y0 < y || y0 > y + h || y1 < y || y1 > y + h) continue;
-            const bool groot = q->w > 6.0f;
-            ui_lijn(x0, y0, x1, y1, groot ? 2.0f : 1.2f, groot ? WIT : RGB(0x7E9BD0));
+        mx = (x0 + x1) * 0.5f; mz = (z0 + z1) * 0.5f;
+        const float sx = (b - 60.0f) / (x1 - x0 + 1.0f), sz = (h - 60.0f) / (z1 - z0 + 1.0f);
+        schaal = sx < sz ? sx : sz;
+        if (schaal > 0.6f) schaal = 0.6f;
+    }
+    ui_kaart(KAART_MENU, x, y, b, h, mx, mz, schaal);
+    if (r && r->n) {
+        #define KX(v) (x + b * 0.5f + ((v) - mx) * schaal)
+        #define KY(v) (y + h * 0.5f + ((v) - mz) * schaal)
+        for (int i = 0; i < r->n; i += 2) {
+            const P2 p = r->p[i], q = r->p[i + 2 < r->n ? i + 2 : 0];
+            ui_lijn(KX(p.x), KY(p.z), KX(q.x), KY(q.z), 5, GEEL);
         }
-    }
-    if (baan) {
-        for (int i = 0; i < baan->count; i++) {
-            const BaanPunt a = baan->pts[i], c = baan->pts[(i + 1) % baan->count];
-            ui_lijn(KX(a.x), KY(a.z), KX(c.x), KY(c.z), 5, GEEL);
-            ui_rond(KX(a.x), KY(a.z), i ? 5 : 9, i ? GEEL : WIT);
-        }
-    }
-    #undef KX
-    #undef KY
-}
-static void maat_tekst(char* uit, size_t n, uint32_t bytes) { snprintf(uit, n, "%u kB", (unsigned)((bytes + 512) / 1024)); }
-
-static int baan_meter(const NGTrackDef* t) {
-    float m = 0.0f;
-    for (int j = 0; j < t->count; j++) {
-        const BaanPunt a = t->pts[j], b = t->pts[(j + 1) % t->count];
-        m += __builtin_sqrtf((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z));
-    }
-    return (int)(m / 10.0f + 0.5f) * 10;
+        ui_rond(KX(r->p[0].x), KY(r->p[0].z), 9, WIT);
+        #undef KX
+        #undef KY
+    } else if (r) midden(x + b * 0.5f, y + h - 40, 2, GEEL, "Past niet in deze stad");
+    return st;
 }
 
 static void paneel_stad(void) {
     const float x = PANEEL_X + 24, b = PANEEL_B - 48;
     const Stad* s = stad_op(s_rij);
     if (!s) {
-        ui_tekst(x, TOP_Y + 28, 3, WIT, "Lijst verversen");
+        ui_tekst(x, TOP_Y + 28, 3, WIT, "Opnieuw zoeken");
         float y = ui_blok(x, TOP_Y + 72, b, 2, ZACHT, "Kijkt opnieuw welke steden je kunt ophalen en of er nieuwere versies zijn.");
         ui_tekst(x, y + 16, 2, WIT, "Bron");
         const char* bron = net_bron();
         ui_tekst_in(x, y + 42, b, 2, ZACHT, strncmp(bron, "https://", 8) ? bron : bron + 8);
         return;
     }
-    const Wereld* w = kaart_van(s);
-    kaart(w, PANEEL_X + 24, TOP_Y + 24, b, 300, NULL);
-    if (!w) {
-        const bool stuk = s->plek != PLEK_GEEN;
-        midden(PANEEL_X + PANEEL_B * 0.5f, TOP_Y + 156, 2, ZACHT, stuk ? "Dit bestand is niet te lezen" : "De kaart zie je na het ophalen");
-    }
+    const SkStand k = kaart(s, PANEEL_X + 24, TOP_Y + 24, b, 300, -1);
+    if (k == SK_STUK || k == SK_LEEG) midden(PANEEL_X + PANEEL_B * 0.5f, TOP_Y + 156, 2, ZACHT, k == SK_STUK ? "Dit bestand is niet te lezen" : "De kaart zie je na het ophalen");
     ui_tekst_in(x, TOP_Y + 344, b, 3, WIT, s->naam);
     char t[96], m[16];
     const StadInfo* n = s->plek == PLEK_GEEN ? &s->daar : &s->hier;
@@ -409,14 +514,14 @@ static void paneel_spelers(int n) {
     char t[64];
     snprintf(t, sizeof(t), "%d %s verbonden", aan, aan == 1 ? "controller" : "controllers");
     ui_tekst(x, ty, 2, aan < n ? GEEL : WIT, t);
-    ui_blok(x, ty + 30, b, 2, ZACHT, aan < n ? "Koppel er nog wat met X. Een losse Joy-Con zijwaarts telt ook mee." : "Een losse Joy-Con houd je zijwaarts. Dan zijn SL en SR de schouderknoppen.");
+    ui_blok(x, ty + 30, b, 2, ZACHT, aan < n ? "Koppel er nog wat. Een losse Joy-Con zijwaarts telt ook mee." : "Een losse Joy-Con houd je zijwaarts. Dan zijn SL en SR de schouderknoppen.");
 }
 static void tab_stad(void) {
     char t[64];
     for (int p = 0; p < RIJEN && s_boven + p < rijen(); p++) {
         const int i = s_boven + p;
         const Stad* s = stad_op(i);
-        if (!s) { rij(i, p, false, "Lijst verversen", "", ""); continue; }
+        if (!s) { rij(i, p, false, "Opnieuw zoeken", "", ""); continue; }
         char eind[48] = "Op toestel";
         const Stand st = steden_stand(s);
         if (st == STAND_OP_TE_HALEN) { char m[16]; maat_tekst(m, sizeof(m), s->daar.grootte); snprintf(eind, sizeof(eind), "Ophalen, %s", m); }
@@ -434,56 +539,106 @@ static void tab_stad(void) {
     }
     paneel_stad();
 }
+static void tab_toestel(void) {
+    const float x = PANEEL_X + 24, b = PANEEL_B - 48;
+    char t[200], m[24];
+    ToestelRij r[T_AANTAL];
+    const int n = toestel_rijen(r);
+    // hooguit zeven rijen; er passen er zes, dus het laatste stuk schuift
+    for (int p = 0; p < RIJEN && s_boven + p < n; p++) {
+        const int i = s_boven + p;
+        switch (r[i]) {
+            case T_ZOEK: rij(i, p, false, "Nu zoeken", "Kijk of er updates of nieuwe steden zijn", net_stand() == NET_BEZIG && net_taak() == TAAK_LIJST ? "Bezig" : ""); break;
+            case T_ALLES: maat_tekst(m, sizeof(m), bijwerken_samen()); rij(i, p, false, "Alles bijwerken", "", m); break;
+            case T_HERSTART: snprintf(t, sizeof(t), "Versie %s staat klaar", bijwerken_klaar_programma()); rij(i, p, false, "Opnieuw starten", t, ""); break;
+            case T_VANZELF: rij(i, p, false, "Vanzelf bijwerken", "Kleine updates komen binnen terwijl je kiest", g_keuze.vanzelf ? "Aan" : "Uit"); break;
+            case T_BRON: rij(i, p, false, "Bron", "Waar steden en updates vandaan komen", net_eigen_bron() ? "Eigen" : "Gewoon"); break;
+            case T_METEN: rij(i, p, false, "Meetscherm", "Laat tijdens het rijden de snelheid zien", g_meetscherm ? "Aan" : "Uit"); break;
+            case T_RIT: rij(i, p, false, "Meetrit", "Rijdt vanzelf en meet anderhalve minuut", ""); break;
+            case T_AANTAL: break;
+        }
+    }
+    snprintf(t, sizeof(t), "Programma %s", VERSIE);
+    ui_tekst(x, TOP_Y + 28, 3, WIT, t);
+    snprintf(t, sizeof(t), "Spelgegevens %s%s", g_sg.versie, g_sg_van_kaart ? ", van de SD-kaart" : "");
+    ui_tekst(x, TOP_Y + 64, 2, ZACHT, t);
+    float y = TOP_Y + 104;
+    for (int i = 0; i < bijwerken_aantal() && y < TOP_Y + 330; i++) {
+        const BijDeel* d = bijwerken_deel(i);
+        snprintf(t, sizeof(t), "%s %s", d->naam, d->versie);
+        ui_tekst_in(x, y, b, 2, WIT, t);
+        uint32_t nu, totaal;
+        net_voortgang(&nu, &totaal);
+        maat_tekst(m, sizeof(m), d->grootte);
+        if (d->stand == BIJ_BEZIG) snprintf(t, sizeof(t), "Ophalen, %u%% van %s", (unsigned)(totaal ? 100.0f * (float)nu / (float)totaal : 0.0f), m);
+        else if (d->stand == BIJ_KLAAR) snprintf(t, sizeof(t), d->taak == TAAK_PROGRAMMA ? "Klaar, gaat in bij de volgende start" : "Bijgewerkt");
+        else snprintf(t, sizeof(t), "%s", d->stand == BIJ_MIS ? d->fout[0] ? d->fout : "Niet gelukt" : m);
+        ui_tekst_in(x, y + 22, b, 2, d->stand == BIJ_BEZIG ? GEEL : ZACHT, t);
+        y += 54;
+    }
+    bool gelukt;
+    if (!bijwerken_aantal()) y = ui_blok(x, y, b, 2, ZACHT, bijwerken_zocht(&gelukt) && gelukt ? "Alles op dit toestel is bij." : "Er is nog niet gezocht, of er is geen internet.");
+    if (!bijwerken_kan_zelf()) y = ui_blok(x, y + 14, b, 2, ZACHT, "Als losse tegel kan het programma zichzelf niet vervangen. Steden en spelgegevens werken wel bij. Open de .nro via het Homebrew Menu, dan gaat alles vanzelf.");
+    if (s_weinig) ui_blok(x, y + 14, b, 2, GEEL, "Geopend vanuit het album: er is dan minder geheugen. Alles werkt, maar houd liever R ingedrukt terwijl je een gewoon spel opent.");
+}
 static void tab_inhoud(void) {
     const float x = PANEEL_X + 24, b = PANEEL_B - 48;
     char t[96];
     if (s_tab == TAB_STAD) { tab_stad(); return; }
+    if (s_tab == TAB_TOESTEL) { tab_toestel(); return; }
     if (s_tab == TAB_SPEL) {
-        for (int i = 0; i < MODE_AANTAL; i++) rij(i, i, i == g_keuze.spel, SPELLEN[i], SPEL_KORT[i], "");
-        ui_tekst(x, TOP_Y + 28, 3, WIT, SPELLEN[s_rij]);
-        float y = ui_blok(x, TOP_Y + 72, b, 2, ZACHT, SPEL_LANG[s_rij]);
-        static const char* const BED[][2] = {{"Sturen", "Stick"}, {"Gas en rem", "A en B, of ZR en ZL"}, {"Driften", "R of SR"}, {"Spullen gebruiken", "X, Y, L of SL"}};
-        for (int i = 0; i < (s_rij == MODE_KART ? 4 : 3); i++) {
-            ui_tekst(x, y + 24 + i * 50, 2, WIT, BED[i][0]);
-            ui_tekst(x, y + 46 + i * 50, 2, ZACHT, BED[i][1]);
+        for (int i = 0; i < g_sg.n_spellen; i++) rij(i, i, i == g_keuze.spel, g_sg.spellen[i].naam, g_sg.spellen[i].kort, "");
+        const SpelDef* d = &g_sg.spellen[s_rij];
+        ui_tekst(x, TOP_Y + 28, 3, WIT, d->naam);
+        float y = ui_blok(x, TOP_Y + 72, b, 2, ZACHT, d->lang);
+        static const char* const BED[][2] = {{"Sturen", "Stick"}, {"Gas en rem", "A en B, of ZR en ZL"}, {"Driften", "R of SR"}, {"Grote kaart", "-"}, {"Spullen gebruiken", "X, Y, L of SL"}};
+        for (int i = 0; i < (d->spullen ? 5 : 4); i++) {
+            ui_tekst(x, y + 14 + i * 46, 2, WIT, BED[i][0]);
+            ui_tekst(x, y + 34 + i * 46, 2, ZACHT, BED[i][1]);
         }
     } else if (s_tab == TAB_SPELERS) {
         static const char* const N[MAX_SPELERS] = {"1 speler", "2 spelers", "3 spelers", "4 spelers"};
         static const char* const O[MAX_SPELERS] = {"Het hele scherm", "Onder elkaar", "Drie vakken en een kaart", "Vier vakken"};
         for (int i = 0; i < MAX_SPELERS; i++) rij(i, i, i == g_keuze.spelers - 1, N[i], O[i], "");
-        paneel_spelers(s_rij + 1);
+        rij(RIJ_KOPPEL, RIJ_KOPPEL, false, "Controllers koppelen", "", "");
+        rij(RIJ_TRIL, RIJ_TRIL, false, "Trillen", "", g_keuze.trillen ? "Aan" : "Uit");
+        paneel_spelers(s_rij < MAX_SPELERS ? s_rij + 1 : g_keuze.spelers);
     } else if (s_tab == TAB_BAAN) {
         const Stad* s = gekozen();
-        if (g_keuze.spel != MODE_KART) {
+        if (!is_race()) {
             ui_rect(LINKS_X, TOP_Y, LIJST_B, RIJ_H, VLAK);
-            ui_tekst(LINKS_X + 24, TOP_Y + 29, 2, WIT, "Een baan kies je alleen bij Kart GP.");
-            kaart(kaart_van(s), x, TOP_Y + 24, b, VLAK_H - 48, NULL);
+            ui_tekst(LINKS_X + 24, TOP_Y + 29, 2, WIT, "Een baan kies je alleen bij een race.");
+            kaart(s, x, TOP_Y + 24, b, VLAK_H - 48, -1);
             return;
         }
-        const Wereld* w = kaart_van(s);
-        for (int i = 0; i < NG_TRACK_COUNT; i++) {
-            const NGTrackDef d = baan_voor(i, w, g_keuze.stad);
-            snprintf(t, sizeof(t), "%d meter, %d bogen", baan_meter(&d), d.count);
-            rij(i, i, i == g_keuze.baan, d.name, t, d.theme == 3 ? "Avond" : d.theme == 4 ? "Schemer" : "");
-            if (i == s_rij) kaart(w, x, TOP_Y + 24, b, VLAK_H - 48, &d);
+        int bn[SG_BANEN_LIJST];
+        const int n = banen_hier(bn);
+        const SkStand st = kaart(s, x, TOP_Y + 24, b, VLAK_H - 48, s_rij);
+        for (int i = 0; i < n; i++) {
+            const BaanDef* d = &g_sg.banen[bn[i]];
+            const Route* r = st == SK_KLAAR ? stadkaart_baan(i) : NULL;
+            if (!r) snprintf(t, sizeof(t), "Route zoeken...");
+            else if (r->n) snprintf(t, sizeof(t), "%d meter over de straten", (int)(r->lengte / 10.0f + 0.5f) * 10);
+            else snprintf(t, sizeof(t), "Past niet in deze stad");
+            rij(i, i, i == g_keuze.baan, d->naam, t, d->thema == THEMA_NACHT ? "Nacht" : d->thema == THEMA_SCHEMER ? "Schemer" : "");
         }
     } else {
         const Stad* s = gekozen();
-        const Wereld* w = kaart_van(s);
-        const bool kart = g_keuze.spel == MODE_KART;
-        const NGTrackDef d = baan_voor(g_keuze.baan, w, g_keuze.stad);
+        int bn[SG_BANEN_LIJST];
+        const int n = banen_hier(bn);
+        const bool race = is_race() && n;
         snprintf(t, sizeof(t), "%d %s", g_keuze.spelers, g_keuze.spelers == 1 ? "speler" : "spelers");
         rij(TAB_STAD, 0, false, s ? s->naam : "Nieuwegein", "Stad", "Wijzigen");
-        rij(TAB_SPEL, 1, false, SPELLEN[g_keuze.spel], "Spel", "Wijzigen");
+        rij(TAB_SPEL, 1, false, spel_nu()->naam, "Spel", "Wijzigen");
         rij(TAB_SPELERS, 2, false, t, "Spelers", "Wijzigen");
-        rij(TAB_BAAN, 3, false, kart ? d.name : "Geen", "Baan", kart ? "Wijzigen" : "");
+        rij(TAB_BAAN, 3, false, race ? g_sg.banen[bn[g_keuze.baan < n ? g_keuze.baan : 0]].naam : "Geen", "Baan", race ? "Wijzigen" : "");
         // de startknop is groter dan een rij
         const float y = TOP_Y + 4 * RIJ_STAP + 16;
         const bool op = s_rij == TAB_START;
         ui_rect(LINKS_X, y, LIJST_B, 96, op ? GEEL : BLAUW);
         midden(LINKS_X + LIJST_B * 0.5f, y + 34, 4, op ? DONKER : WIT, "Start");
         zone(LINKS_X, y, LIJST_B, 96, -1, TAB_START, K_A);
-        kaart(w, x, TOP_Y + 24, b, VLAK_H - 48, kart ? &d : NULL);
+        kaart(s, x, TOP_Y + 24, b, VLAK_H - 48, race ? g_keuze.baan : -1);
     }
 }
 static void teken_startscherm(void) {
@@ -497,7 +652,7 @@ static void teken_startscherm(void) {
     x += 66;
     for (int i = 0; i < TAB_AANTAL; i++) {
         const float b = ui_breedte(2, TABS[i]);
-        const bool op = i == (int)s_tab, uit = i == TAB_BAAN && g_keuze.spel != MODE_KART;
+        const bool op = i == (int)s_tab, uit = i == TAB_BAAN && !is_race();
         ui_tekst(x, y, 2, op ? WIT : uit ? RGB(0x6F87B8) : ZACHT, TABS[i]);
         if (op) ui_rect(x, y + 24, b, 4, GEEL);
         zone(x - 14, y - 20, b + 28, 54, i, -1, 0);
@@ -510,16 +665,32 @@ static void teken_startscherm(void) {
     ui_rect(PANEEL_X, TOP_Y, PANEEL_B, VLAK_H, BLAUW);
     tab_inhoud();
     voet();
-    if (s_tab == TAB_STAD) ui_tekst_in(LINKS_X, TOP_Y + VLAK_H + 8, SCREEN_W - 2 * LINKS_X, 2, ZACHT, s_bericht);
+    if (s_tab == TAB_STAD || s_tab == TAB_TOESTEL) ui_tekst_in(LINKS_X, TOP_Y + VLAK_H + 8, SCREEN_W - 2 * LINKS_X, 2, ZACHT, s_bericht);
+    // wat er op de achtergrond binnenkomt staat klein bovenin, op elk tabblad
+    for (int i = 0; i < bijwerken_aantal(); i++) {
+        const BijDeel* d = bijwerken_deel(i);
+        if (d->stand != BIJ_BEZIG) continue;
+        char t[96];
+        uint32_t nu, totaal;
+        net_voortgang(&nu, &totaal);
+        snprintf(t, sizeof(t), "%s bijwerken, %u%%", d->naam, (unsigned)(totaal ? 100.0f * (float)nu / (float)totaal : 0.0f));
+        rechts(SCREEN_W - LINKS_X, 44, 2, GEEL, t);
+    }
 
     float v = LINKS_X;
     const Stad* s = s_tab == TAB_STAD ? stad_op(s_rij) : NULL;
-    if (s_tab == TAB_STAD) v = hulp(v, "A", !s ? "Verversen" : s->plek == PLEK_GEEN ? "Ophalen" : "Kiezen", K_A);
-    else v = hulp(v, "A", s_tab == TAB_START ? (s_rij == TAB_START ? "Start" : "Wijzigen") : rijen() ? "Kiezen" : "Verder", K_A);
+    if (s_tab == TAB_STAD) v = hulp(v, "A", !s ? "Zoeken" : s->plek == PLEK_GEEN ? "Ophalen" : "Kiezen", K_A);
+    else if (s_tab == TAB_TOESTEL) {
+        ToestelRij t[T_AANTAL];
+        const int n = toestel_rijen(t);
+        const ToestelRij r = s_rij < n ? t[s_rij] : T_ZOEK;
+        v = hulp(v, "A", r == T_VANZELF ? (g_keuze.vanzelf ? "Uitzetten" : "Aanzetten") : r == T_METEN ? (g_meetscherm ? "Uitzetten" : "Aanzetten") : r == T_BRON ? "Wijzigen" : r == T_ZOEK ? "Zoeken" : r == T_ALLES ? "Bijwerken" : "Starten", K_A);
+    }
+    else v = hulp(v, "A", s_tab == TAB_SPELERS && s_rij == RIJ_TRIL ? (g_keuze.trillen ? "Uitzetten" : "Aanzetten") : s_tab == TAB_START ? (s_rij == TAB_START ? "Start" : "Wijzigen") : rijen() ? "Kiezen" : "Verder", K_A);
     v = hulp(v, "B", s_tab == TAB_STAD ? (s_spel_loopt ? "Terug naar het spel" : "Afsluiten") : "Terug", K_B);
-    if (s && s->plek != PLEK_GEEN && steden_stand(s) == STAND_NIEUWERE) v = hulp(v, "X", "Bijwerken", K_X);
-    if (s && s->plek == PLEK_SD) v = hulp(v, "Y", "Verwijderen", K_Y);
-    if (s_tab == TAB_SPELERS) v = hulp(v, "X", "Controllers koppelen", K_X);
+    if (is_nieuwer(s)) v = hulp(v, "X", "Bijwerken", K_X);
+    if (kan_weg(s)) v = hulp(v, "Y", "Verwijderen", K_Y);
+    if (is_nieuwer(s) || kan_weg(s)) v = hulp(v, "<", "Meer", K_LINKS);
     v = hulp(v, s_los ? "SL SR" : "L R", "Tabblad", 0);
     hulp(v, "+", "Start", K_PLUS);
 }
@@ -529,28 +700,31 @@ static void teken_pauze(void) {
     ui_rect(0, 0, SCREEN_W, SCREEN_H, dek);
     const float b = 520, x = (SCREEN_W - b) * 0.5f, y = 100;
     ui_rect(x, y, b, 500, DONKER);
-    ui_tekst(x + 32, y + 32, 4, WIT, "Pauze");
-    for (int i = 0; i < PAUZE_AANTAL; i++) {
-        const float ry = y + 92 + i * 76;
+    ui_tekst(x + 32, y + 32, 4, WIT, s_klaar ? "Uitslag" : "Pauze");
+    if (s_klaar) ui_tekst_in(x + 32, y + 92, b - 64, 3, GEEL, s_uitslag);
+    for (int i = s_klaar ? P_OPNIEUW : P_VERDER; i < PAUZE_AANTAL; i++) {
+        const float ry = y + 88 + i * 67;
         const bool op = i == s_rij && !s_vraag;
-        ui_rect(x + 24, ry, b - 48, 68, op ? GEEL : VLAK);
-        ui_tekst(x + 48, ry + 24, 3, op ? DONKER : WIT, PAUZE[i]);
-        zone(x + 24, ry, b - 48, 68, -1, i, K_A);
+        ui_rect(x + 24, ry, b - 48, 60, op ? GEEL : VLAK);
+        ui_tekst(x + 48, ry + 20, 3, op ? DONKER : WIT, PAUZE[i]);
+        zone(x + 24, ry, b - 48, 60, -1, i, K_A);
     }
     voet();
-    hulp(hulp(LINKS_X, "A", "Kiezen", K_A), "B", "Verder spelen", K_B);
+    const float v = hulp(LINKS_X, "A", "Kiezen", K_A);
+    if (!s_klaar) hulp(v, "B", "Verder spelen", K_B);
 }
 bool menu_is_pauze(void) { return s_pauze; }
 void menu_spelhulp(bool lang) {
     Kleur vlak = DONKER;
     vlak.a = 0.82f;
-    ui_rect(0, VOET_Y, !lang ? 136 : g_keuze.spel == MODE_KART ? 730 : 500, 52, vlak);
+    ui_rect(0, VOET_Y, !lang ? 136 : g_spel.spullen ? 830 : 600, 52, vlak);
     float x = hulp(16, "+", "Pauze", 0);
     if (!lang) return;
     x = hulp(x, "A", "Gas", 0);
     x = hulp(x, "B", "Rem", 0);
     x = hulp(x, s_los ? "SR" : "R", "Driften", 0);
-    if (g_keuze.spel == MODE_KART) hulp(x, "X", "Spullen gebruiken", 0);
+    if (g_spel.spullen) x = hulp(x, "X", "Spullen gebruiken", 0);
+    if (!s_los) hulp(x, "-", "Kaart", 0);
 }
 // Een venster over het scherm; de rest is dan niet aan te raken.
 static float venster(const char* kop, float h) {
@@ -565,13 +739,13 @@ static float venster(const char* kop, float h) {
     return y + 84;
 }
 static void teken_vensters(void) {
-    char t[128];
+    char t[240];
     if (s_kop[0]) {
-        ui_blok(360, venster(s_kop, 200), 560, 2, WIT, s_tekst);
+        ui_blok(360, venster(s_kop, strlen(s_tekst) > 120 ? 300 : 200), 560, 2, WIT, s_tekst);
         hulp(LINKS_X, "A", "Sluiten", K_A);
     } else if (haalt_stad()) {
-        uint32_t nu, totaal;
-        net_voortgang(&nu, &totaal);
+        uint32_t nu = 0, totaal = 0;
+        if (s_haalt_zelf) net_voortgang(&nu, &totaal);
         snprintf(t, sizeof(t), "%s ophalen", s_haalt.naam);
         const float y = venster(t, 220);
         ui_rect(360, y + 4, 560, 28, DONKER);
@@ -581,6 +755,17 @@ static void teken_vensters(void) {
         else snprintf(t, sizeof(t), "%u van %u kB", (unsigned)((nu + 512) / 1024), (unsigned)((totaal + 512) / 1024));
         ui_tekst(360, y + 56, 2, WIT, t);
         if (!s_stoppen) hulp(LINKS_X, "B", "Annuleren", K_B);
+    } else if (s_vraag == VRAAG_MEER) {
+        const char* m[3];
+        const Stad* s = stad_op(s_rij);
+        const int n = meer(s, m);
+        const float y = venster(s ? s->naam : "Stad", 130 + n * 76);
+        for (int i = 0; i < n; i++) {
+            ui_rect(360, y + i * 76, 560, 68, i == s_meer ? GEEL : VLAK);
+            ui_tekst(384, y + i * 76 + 24, 3, i == s_meer ? DONKER : WIT, m[i]);
+            zone(360, y + i * 76, 560, 68, -1, i, K_A);
+        }
+        hulp(hulp(LINKS_X, "A", "Kiezen", K_A), "B", "Terug", K_B);
     } else if (s_vraag == VRAAG_WEG) {
         const Stad* s = stad_op(s_rij);
         snprintf(t, sizeof(t), "%s verwijderen?", s ? s->naam : "Stad");
@@ -589,6 +774,19 @@ static void teken_vensters(void) {
                 : s && s->in_lijst ? "De stad gaat van de SD-kaart af. Je kunt hem later weer ophalen."
                 : "De stad gaat van de SD-kaart af. Hij staat niet in de lijst, dus ophalen kan daarna niet.");
         hulp(hulp(LINKS_X, "A", "Verwijderen", K_A), "B", "Laten staan", K_B);
+    } else if (s_vraag == VRAAG_UPDATE) {
+        char m[24];
+        maat_tekst(m, sizeof(m), bijwerken_samen());
+        snprintf(t, sizeof(t), "Er staat voor %s aan updates klaar. Je kunt intussen gewoon kiezen; begin je te rijden, dan gaat het later verder.", m);
+        ui_blok(360, venster("Updates ophalen?", 220), 560, 2, WIT, t);
+        hulp(hulp(LINKS_X, "A", "Ophalen", K_A), "B", "Niet nu", K_B);
+    } else if (s_vraag == VRAAG_HERSTART) {
+        snprintf(t, sizeof(t), "Versie %s staat klaar. Het programma sluit en gaat meteen weer open. Doe je het niet, dan gaat hij in bij de volgende start.", bijwerken_klaar_programma());
+        ui_blok(360, venster("Nu opnieuw starten?", 220), 560, 2, WIT, t);
+        hulp(hulp(LINKS_X, "A", "Opnieuw starten", K_A), "B", "Later", K_B);
+    } else if (s_vraag == VRAAG_BRON) {
+        ui_blok(360, venster("Eigen bron", 270), 560, 2, WIT, "Vul het https-adres in van een map met een eigen overzicht. Leeg laten geeft de gewone bron. Van een bron komen steden en ook nieuwe versies van het programma, dus kies er alleen een die je vertrouwt.");
+        hulp(hulp(LINKS_X, "A", "Adres typen", K_A), "B", "Terug", K_B);
     } else if (s_vraag == VRAAG_AFSLUITEN) {
         ui_blok(360, venster("Afsluiten?", 180), 560, 2, WIT, s_spel_loopt ? "Het spel dat nu loopt, stopt dan." : "Je gaat terug naar het toestel.");
         hulp(hulp(LINKS_X, "A", "Afsluiten", K_A), "B", "Terug", K_B);
@@ -598,4 +796,20 @@ void menu_teken(void) {
     s_n_zones = 0;
     if (s_pauze) teken_pauze(); else teken_startscherm();
     teken_vensters();
+}
+void menu_laden(bool meetrit) {
+    const Stad* s = gekozen();
+    char t[96];
+    snprintf(t, sizeof(t), "%s laden...", s ? s->naam : "Stad");
+    midden(SCREEN_W * 0.5f, 320, 4, WIT, t);
+    midden(SCREEN_W * 0.5f, 380, 2, ZACHT, meetrit ? "Meetrit" : spel_nu()->naam);
+}
+void menu_ritbalk(int spelers, float rest) {
+    char t[96];
+    Kleur vlak = DONKER;
+    vlak.a = 0.82f;
+    ui_rect(0, VOET_Y, SCREEN_W, SCREEN_H - VOET_Y, vlak);
+    snprintf(t, sizeof(t), "Meetrit met %d %s, nog %d seconden", spelers, spelers == 1 ? "speler" : "spelers", (int)rest + 1);
+    ui_tekst(LINKS_X, VOET_Y + 19, 2, WIT, t);
+    hulp(900, "+", "Stoppen", 0);
 }

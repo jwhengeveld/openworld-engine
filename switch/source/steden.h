@@ -12,6 +12,7 @@ typedef struct {
     char id[32], naam[48], regio[48], versie[16];
     char sha256[65];
     char pad[160];      // alleen in de lijst: plek van world.bin naast cities.json
+    char vraagt[16];    // alleen in de lijst: vanaf deze versie van het programma
     uint32_t grootte;
     bool proef;
 } StadInfo;
@@ -47,4 +48,7 @@ bool steden_zet(const StadInfo* s);
 bool steden_verwijder(const char* id);
 
 bool steden_id_goed(const char* id);
+bool pad_goed(const char* pad);      // alleen letters, cijfers en -_./ en nooit buiten de map
+bool sha_goed(const char* sha256);
+bool versie_goed(const char* versie);  // begint met een cijfer, dan cijfers en punten
 int versie_vergelijk(const char* a, const char* b);

@@ -21,14 +21,16 @@ ROMFS		:= romfs
 
 APP_TITLE	:= Nieuwegein 3D
 APP_AUTHOR	:= Jan Willem Hengeveld
-APP_VERSION	:= 1.0.0
+# het bestand VERSIE bepaalt of een toestel dit als update ziet; zie README.md, 'Uitbrengen'
+# make EIGEN=1: een versie met een eigen keuze steden; die laat zich niet door de gewone vervangen
+APP_VERSION	:= $(strip $(shell cat $(TOPDIR)/VERSIE))
 APP_ICON	:= $(TOPDIR)/icon.jpg
 ICON		:= $(TOPDIR)/icon.jpg
 
 ARCH		:= -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 
 CFLAGS		:= -O3 -ffast-math -Wall -ffunction-sections $(ARCH) $(DEFINES)
-CFLAGS		+= $(INCLUDE) -D__SWITCH__
+CFLAGS		+= $(INCLUDE) -D__SWITCH__ -DVERSIE='"$(APP_VERSION)"' $(if $(EIGEN),-DEIGEN_KEUZE)
 CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions
 ASFLAGS		:= -g $(ARCH)
 LDFLAGS		= -specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)

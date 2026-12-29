@@ -2,19 +2,28 @@
 // Hier staat alleen wat het toestel zelf vraagt; de rest begint in app.c.
 #include <switch.h>
 #include <EGL/egl.h>
+#include <stdio.h>
+#include <string.h>
 
 #include "app.h"
 #include "geluid.h"
 #include "invoer.h"
-#include "tekenen.h"
+#include "kwaliteit.h"
+#include "starter.h"
+
+#define SD "sdmc:/switch/opencity"
+#define VENSTER_B 1920
+#define VENSTER_H 1080
 
 static EGLDisplay s_disp = EGL_NO_DISPLAY;
 static EGLContext s_ctx = EGL_NO_CONTEXT;
 static EGLSurface s_surf = EGL_NO_SURFACE;
+static char s_starter[512];     // het bestand dat geïnstalleerd is en alles opent
 
 static bool beeld_begin(void) {
+    // Het venster is altijd zo groot als een tv; in de hand gebruiken we er 1280 bij 720 van (zie beeld_maat).
     NWindow* win = nwindowGetDefault();
-    nwindowSetDimensions(win, SCREEN_W, SCREEN_H);
+    nwindowSetDimensions(win, VENSTER_B, VENSTER_H);
     s_disp = eglGetDisplay(EGL_DEFAULT_DISPLAY);
     if (!s_disp) return false;
     eglInitialize(s_disp, NULL, NULL);
@@ -41,39 +50,105 @@ static void beeld_einde(void) {
     if (s_surf) eglDestroySurface(s_disp, s_surf);
     eglTerminate(s_disp);
 }
+// In de houder 1080p, in de hand 720p. OpenGL telt van onderen en het venster van boven, vandaar de lege regels onderin.
+static void beeld_maat(void) {
+    static int s_stand = -1;
+    const int stand = appletGetOperationMode() == AppletOperationMode_Console;
+    if (stand == s_stand) return;
+    s_stand = stand;
+    const int b = stand ? 1920 : 1280, h = stand ? 1080 : 720;
+    nwindowSetCrop(nwindowGetDefault(), 0, 0, b, h);
+    app_maat(b, h, VENSTER_H - h);
+}
+static void vraag_tekst(void) {
+    SwkbdConfig k;
+    char uit[256] = "";
+    if (R_FAILED(swkbdCreate(&k, 0))) return;
+    swkbdConfigMakePresetDefault(&k);
+    swkbdConfigSetHeaderText(&k, "Eigen bron");
+    swkbdConfigSetSubText(&k, "Begint met https:// en eindigt op de map. Leeg is de gewone bron.");
+    swkbdConfigSetGuideText(&k, "https://");
+    swkbdConfigSetInitialText(&k, app_tekst());
+    swkbdConfigSetStringLenMax(&k, 180);
+    const Result r = swkbdShow(&k, uit, sizeof(uit));
+    swkbdClose(&k);
+    if (R_SUCCEEDED(r)) app_getypt(uit);
+}
+static bool open_hierna(const char* pad) {
+    char argv[1100];
+    snprintf(argv, sizeof(argv), "\"%s\" \"--van=%s\"", pad, s_starter);
+    return R_SUCCEEDED(envSetNextLoad(pad, argv));
+}
+
+#ifdef EIGEN_KEUZE
+#define ZELF false  // de gewone versie zou de eigen keuze steden vervangen
+#else
+#define ZELF true
+#endif
 
 int main(int argc, char* argv[]) {
-    (void)argc; (void)argv;
+    // Dit bestand is ook de starter: staat er een nieuwere versie op de SD-kaart, dan opent hij die meteen.
+    const bool kan_openen = !envIsNso() && envHasNextLoad();
+    bool kind = false;
+    for (int i = 1; i < argc; i++) if (!strncmp(argv[i], "--van=", 6)) { kind = true; snprintf(s_starter, sizeof(s_starter), "%s", argv[i] + 6); }
+    if (!kind && kan_openen && argc > 0 && !strncmp(argv[0], "sdmc:/", 6) && strlen(argv[0]) < 400) {
+        char pad[320];
+        snprintf(s_starter, sizeof(s_starter), "%s", argv[0]);
+        if (starter_kies(SD, VERSIE, pad, sizeof(pad)) && open_hierna(pad)) return 0;
+    }
+
+    appletLockExit();  // sluit iemand af via HOME, dan ruimen we eerst netjes op
     romfsInit();
     const bool net = R_SUCCEEDED(socketInitializeDefault());
     invoer_begin();
     geluid_begin();
+    const AppletType soort = appletGetAppletType();
+    const AppToestel toestel = {
+        .netwerk = net,
+        .zelf_bijwerken = ZELF && kan_openen && s_starter[0],
+        .weinig_geheugen = soort != AppletType_Application && soort != AppletType_SystemApplication,
+    };
 
-    if (beeld_begin() && app_begin("sdmc:/switch/opencity", "romfs:", net)) {
+    bool opnieuw = false;
+    if (beeld_begin() && app_begin(SD, "romfs:", toestel)) {
         Invoer in[MAX_SPELERS];
         Raak raak = {0};
-        u64 vorige = armGetSystemTick();
-        const double freq = (double)armGetSystemTickFreq();
+        double vorige = tijd_ms();
+        int beelden = 0;
 
         while (appletMainLoop()) {
+            beeld_maat();
+            const double nu = tijd_ms();
             invoer_lees(in, &raak);
-            const u64 nu = armGetSystemTick();
-            float dt = (float)((double)(nu - vorige) / freq);
+            kwaliteit_deel(DEEL_KNOPPEN, (float)(tijd_ms() - nu));
+            const float dt = (float)((nu - vorige) * 0.001);
             vorige = nu;
-            if (dt > 0.05f) dt = 0.05f;
-            if (dt < 0.001f) dt = 1.0f / 60.0f;
 
             const AppVraag v = app_beeld(in, &raak, dt);
             if (v == APP_STOP) break;
-            if (v == APP_KOPPEL) { if (!invoer_koppel(MAX_SPELERS)) app_koppel_mislukt(); }
-            else eglSwapBuffers(s_disp, s_surf);
+            if (v == APP_HERSTART) { opnieuw = true; break; }
+            const double t = tijd_ms();
+            eglSwapBuffers(s_disp, s_surf);
+            kwaliteit_deel(DEEL_WISSELEN, (float)(tijd_ms() - t));
+            if (v == APP_KOPPEL && !invoer_koppel(MAX_SPELERS)) app_koppel_mislukt();
+            if (v == APP_TYP) vraag_tekst();
+            // twee seconden beeld en knoppen: deze versie doet het
+            if (kind && ++beelden == 120) starter_goed(SD);
         }
+        if (kind && beelden) starter_goed(SD);
+        app_einde();
     }
 
-    app_einde();
     geluid_einde();
     beeld_einde();
     if (net) socketExit();
     romfsExit();
+    // zonder argumenten, zodat het geïnstalleerde bestand weer als starter begint
+    if (opnieuw) {
+        char a[520];
+        snprintf(a, sizeof(a), "\"%s\"", s_starter);
+        envSetNextLoad(s_starter, a);
+    }
+    appletUnlockExit();
     return 0;
 }

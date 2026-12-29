@@ -1,4 +1,5 @@
 #include "json.h"
+#include <stdlib.h>
 #include <string.h>
 
 #define DIEP 16
@@ -117,5 +118,10 @@ long long json_getal(const char* w) {
     long long v = 0;
     for (; *w >= '0' && *w <= '9'; w++) if ((v = v * 10 + (*w - '0')) > (1LL << 53)) return -1;
     return *w == '.' || *w == 'e' || *w == 'E' ? -1 : v;
+}
+double json_komma(const char* w, double anders) {
+    if (!w || (*w != '-' && (*w < '0' || *w > '9'))) return anders;
+    const double v = strtod(w, NULL);
+    return v >= -1e6 && v <= 1e6 ? v : anders;
 }
 bool json_waar(const char* w) { return w && !strncmp(w, "true", 4); }

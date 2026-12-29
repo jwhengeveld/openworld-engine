@@ -4,11 +4,26 @@
 #include <stdbool.h>
 #include "invoer.h"
 
-typedef enum { APP_DOOR = 0, APP_STOP, APP_KOPPEL } AppVraag;
+typedef enum {
+    APP_DOOR = 0, APP_STOP,
+    APP_KOPPEL,     // open het systeemscherm voor controllers
+    APP_TYP,        // open het toetsenbord met app_tekst erin; geef het antwoord aan app_getypt
+    APP_HERSTART,   // sluit af en open de starter opnieuw
+} AppVraag;
+
+typedef struct {
+    bool netwerk;
+    bool zelf_bijwerken;   // een nieuwere versie van het programma kan hier geopend worden
+    bool weinig_geheugen;  // geopend vanuit het album
+} AppToestel;
 
 // sd en rom zijn de mappen met cities/ erin; roep daarna app_beeld aan voor elk beeld.
-bool app_begin(const char* sd, const char* rom, bool netwerk);
-// Rekent en tekent één beeld. Wisselen van beeld doet de aanroeper.
+bool app_begin(const char* sd, const char* rom, AppToestel t);
+// Rekent en tekent één beeld; dt is de echte tijd sinds het vorige, ook als dat lang was. Wisselen doet de aanroeper.
 AppVraag app_beeld(const Invoer in[MAX_SPELERS], const Raak* raak, float dt);
 void app_koppel_mislukt(void);
+const char* app_tekst(void);
+void app_getypt(const char* tekst);
+// Het toestel ging in of uit de houder: b bij h beeldpunten, met onder ongebruikte regels.
+void app_maat(int b, int h, int onder);
 void app_einde(void);

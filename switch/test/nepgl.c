@@ -4,18 +4,23 @@
 #include <GLES2/gl2.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
-#define B 1280
-#define H 720
+#define B 1920
+#define H 1080
 #define BUFS 64
-static float s_kleur[H][B][3], s_diep[H][B], s_leeg[3], s_mvp[16], s_mist[3], s_van, s_tot, s_scherm[2];
+// vlak 0 is het scherm, vlak 1 het beeld waar de wereld kleiner in getekend kan worden
+static float s_kleuren[2][H][B][3], s_diepten[2][H][B], s_leeg[3], s_mvp[16], s_mist[3], s_licht[3], s_van, s_tot, s_scherm[2], s_plek[4], s_deel[2];
+static float (*s_kleur)[B][3] = s_kleuren[0], (*s_diep)[B] = s_diepten[0];
+bool g_verf = true;               // uit: alleen tellen, niets inkleuren; dat scheelt bijna alle tijd
+long g_opdrachten = 0, g_punten = 0, g_bytes = 0;
 static struct { char* p; size_t n; } s_buf[BUFS];
-static struct { GLuint buf; size_t o, stap; int n; } s_attr[2];
+static struct { GLuint buf; size_t o, stap; int n; bool bytes; } s_attr[2];
 static GLuint s_bind, s_prog;
 static GLint s_v[4], s_s[4];
-static int s_cull, s_dt, s_blend, s_sc;
+static int s_cull, s_dt, s_blend, s_sc, s_dm = 1;
 long g_driehoeken = 0, g_te_veel = 0;
 
 static int* vlag(GLenum w) { return w == GL_CULL_FACE ? &s_cull : w == GL_DEPTH_TEST ? &s_dt : w == GL_BLEND ? &s_blend : &s_sc; }
@@ -27,11 +32,39 @@ void glAttachShader(GLuint p, GLuint s) { (void)p; (void)s; }
 void glBindAttribLocation(GLuint p, GLuint i, const GLchar* n) { (void)p; (void)i; (void)n; }
 void glLinkProgram(GLuint p) { (void)p; }
 void glGetProgramiv(GLuint p, GLenum w, GLint* uit) { (void)p; (void)w; *uit = 1; }
-GLint glGetUniformLocation(GLuint p, const GLchar* n) { (void)p; return n[1] == 'M' ? 0 : n[1] == 'S' ? 1 : n[4] == 'C' ? 2 : 3; }
+enum { U_MVP, U_MIST, U_VER, U_LICHT, U_SCHERM, U_PLEK, U_DEEL, U_AANTAL };
+GLint glGetUniformLocation(GLuint p, const GLchar* n) {
+    static const char* const NAAM[U_AANTAL] = {"uMVP", "uMist", "uVer", "uLicht", "uScherm", "uPlek", "uDeel"};
+    (void)p;
+    for (int i = 0; i < U_AANTAL; i++) if (!strcmp(n, NAAM[i])) return i;
+    return -1;
+}
 void glUseProgram(GLuint p) { s_prog = p; }
-void glUniform2f(GLint l, GLfloat a, GLfloat b) { if (l == 1) { s_scherm[0] = a; s_scherm[1] = b; } else { s_van = a; s_tot = b; } }
-void glUniform3f(GLint l, GLfloat a, GLfloat b, GLfloat c) { (void)l; s_mist[0] = a; s_mist[1] = b; s_mist[2] = c; }
+void glUniform2f(GLint l, GLfloat a, GLfloat b) { float* u = l == U_SCHERM ? s_scherm : s_deel; if (l == U_VER) { s_van = a; s_tot = b; } else { u[0] = a; u[1] = b; } }
+void glUniform3f(GLint l, GLfloat a, GLfloat b, GLfloat c) { float* u = l == U_MIST ? s_mist : s_licht; u[0] = a; u[1] = b; u[2] = c; }
+void glUniform4f(GLint l, GLfloat a, GLfloat b, GLfloat c, GLfloat d) { (void)l; s_plek[0] = a; s_plek[1] = b; s_plek[2] = c; s_plek[3] = d; }
+void glDisableVertexAttribArray(GLuint i) { (void)i; }
+void glDepthMask(GLboolean b) { s_dm = b; }
+void glFinish(void) {}
+GLenum glGetError(void) { return 0; }
+void glGenTextures(GLsizei n, GLuint* t) { while (n--) t[n] = 1; }
+void glBindTexture(GLenum d, GLuint t) { (void)d; (void)t; }
+void glTexImage2D(GLenum d, GLint l, GLint f, GLsizei b, GLsizei h, GLint r, GLenum g, GLenum t, const void* p) { (void)d; (void)l; (void)f; (void)b; (void)h; (void)r; (void)g; (void)t; (void)p; }
+void glTexParameteri(GLenum d, GLenum w, GLint v) { (void)d; (void)w; (void)v; }
+void glGenFramebuffers(GLsizei n, GLuint* f) { while (n--) f[n] = 1; }
+void glBindFramebuffer(GLenum d, GLuint f) { (void)d; s_kleur = s_kleuren[f]; s_diep = s_diepten[f]; }
+void glFramebufferTexture2D(GLenum d, GLenum a, GLenum t, GLuint b, GLint l) { (void)d; (void)a; (void)t; (void)b; (void)l; }
+void glGenRenderbuffers(GLsizei n, GLuint* r) { while (n--) r[n] = 1; }
+void glBindRenderbuffer(GLenum d, GLuint r) { (void)d; (void)r; }
+void glRenderbufferStorage(GLenum d, GLenum f, GLsizei b, GLsizei h) { (void)d; (void)f; (void)b; (void)h; }
+void glFramebufferRenderbuffer(GLenum d, GLenum a, GLenum s, GLuint r) { (void)d; (void)a; (void)s; (void)r; }
+GLenum glCheckFramebufferStatus(GLenum d) { (void)d; return GL_FRAMEBUFFER_COMPLETE; }
 void glUniformMatrix4fv(GLint l, GLsizei n, GLboolean t, const GLfloat* m) { (void)l; (void)n; (void)t; memcpy(s_mvp, m, sizeof(s_mvp)); }
+// waar een punt van de wereld op het scherm komt: -1 is de linkerrand, 1 de rechter
+float scherm_x(const float m[16], float x, float y, float z) {
+    return (m[0] * x + m[4] * y + m[8] * z + m[12]) / (m[3] * x + m[7] * y + m[11] * z + m[15]);
+}
+void scherm_mvp(float uit[16]) { memcpy(uit, s_mvp, sizeof(s_mvp)); }
 void glGenBuffers(GLsizei n, GLuint* b) {
     static GLuint volgende = 1;
     for (int i = 0; i < n; i++) {
@@ -53,11 +86,13 @@ void glBufferData(GLenum d, GLsizeiptr n, const void* p, GLenum g) {
 void glBufferSubData(GLenum d, GLintptr o, GLsizeiptr n, const void* p) {
     (void)d;
     if ((size_t)(o + n) > s_buf[s_bind].n) { g_te_veel++; return; }
+    g_bytes += n;
     memcpy(s_buf[s_bind].p + o, p, (size_t)n);
 }
 void glEnableVertexAttribArray(GLuint i) { (void)i; }
 void glVertexAttribPointer(GLuint i, GLint n, GLenum t, GLboolean g, GLsizei stap, const void* o) {
-    (void)t; (void)g;
+    (void)g;
+    s_attr[i].bytes = t == GL_UNSIGNED_BYTE;
     s_attr[i].buf = s_bind; s_attr[i].o = (size_t)o; s_attr[i].stap = (size_t)stap; s_attr[i].n = n;
 }
 void glEnable(GLenum w) { *vlag(w) = 1; }
@@ -68,6 +103,7 @@ void glViewport(GLint x, GLint y, GLsizei b, GLsizei h) { s_v[0] = x; s_v[1] = y
 void glScissor(GLint x, GLint y, GLsizei b, GLsizei h) { s_s[0] = x; s_s[1] = y; s_s[2] = b; s_s[3] = h; }
 void glClearColor(GLfloat r, GLfloat g, GLfloat b, GLfloat a) { (void)a; s_leeg[0] = r; s_leeg[1] = g; s_leeg[2] = b; }
 void glClear(GLbitfield w) {
+    if (!g_verf) return;
     for (int y = 0; y < H; y++) for (int x = 0; x < B; x++) {
         if (s_sc && (x < s_s[0] || x >= s_s[0] + s_s[2] || y < s_s[1] || y >= s_s[1] + s_s[3])) continue;
         if (w & GL_COLOR_BUFFER_BIT) memcpy(s_kleur[y][x], s_leeg, sizeof(s_leeg));
@@ -91,6 +127,12 @@ static void vul(const Punt* a, const Punt* b, const Punt* c) {
     int y0 = (int)floorf(fminf(y[0], fminf(y[1], y[2]))), y1 = (int)ceilf(fmaxf(y[0], fmaxf(y[1], y[2])));
     if (x0 < s_v[0]) x0 = s_v[0];
     if (y0 < s_v[1]) y0 = s_v[1];
+    if (s_sc) {
+        if (x0 < s_s[0]) x0 = s_s[0];
+        if (y0 < s_s[1]) y0 = s_s[1];
+        if (x1 > s_s[0] + s_s[2]) x1 = s_s[0] + s_s[2];
+        if (y1 > s_s[1] + s_s[3]) y1 = s_s[1] + s_s[3];
+    }
     if (x1 > s_v[0] + s_v[2]) x1 = s_v[0] + s_v[2];
     if (y1 > s_v[1] + s_v[3]) y1 = s_v[1] + s_v[3];
     for (int py = y0; py < y1; py++) for (int px = x0; px < x1; px++) {
@@ -101,14 +143,14 @@ static void vul(const Punt* a, const Punt* b, const Punt* c) {
         // een punt precies op een rand telt voor één van de twee driehoeken
         if (u < 0 || v < 0 || w < 0 || (w == 0 && opp > 0) || (u == 0 && opp < 0)) continue;
         const float d = u * z[0] + v * z[1] + w * z[2];
-        if (s_dt) { if (d >= s_diep[py][px] || d < 0) continue; s_diep[py][px] = d; }
+        if (s_dt) { if (d >= s_diep[py][px] || d < 0) continue; if (s_dm) s_diep[py][px] = d; }
         const float som = u * iw[0] + v * iw[1] + w * iw[2];
         float k[4];
         for (int i = 0; i < 4; i++) k[i] = (u * iw[0] * t[0]->k[i] + v * iw[1] * t[1]->k[i] + w * iw[2] * t[2]->k[i]) / som;
         if (s_prog == 1) {
             float f = (1.0f / som - s_van) / (s_tot - s_van);
             f = f < 0 ? 0 : f > 1 ? 1 : f;
-            for (int i = 0; i < 3; i++) k[i] += (s_mist[i] - k[i]) * f;
+            for (int i = 0; i < 3; i++) { k[i] = k[i] * s_licht[i]; k[i] = (k[i] > 1 ? 1 : k[i]) + (s_mist[i] - (k[i] > 1 ? 1 : k[i])) * f; }
             k[3] = 1;
         }
         for (int i = 0; i < 3; i++) s_kleur[py][px][i] = s_blend ? s_kleur[py][px][i] * (1 - k[3]) + k[i] * k[3] : k[i];
@@ -116,14 +158,21 @@ static void vul(const Punt* a, const Punt* b, const Punt* c) {
 }
 void glDrawArrays(GLenum m, GLint b, GLsizei n) {
     (void)m;
+    g_opdrachten++; g_punten += n;
+    if (!g_verf) return;
+    if (s_prog == 3) {  // het kleinere beeld uitrekken over het scherm
+        for (int y = 0; y < s_v[3]; y++) for (int x = 0; x < s_v[2]; x++)
+            memcpy(s_kleur[y][x], s_kleuren[1][(int)((y + 0.5f) / s_v[3] * s_deel[1] * H)][(int)((x + 0.5f) / s_v[2] * s_deel[0] * B)], 12);
+        return;
+    }
     for (int i = b; i + 2 < b + n; i += 3) {
         Punt t[3];
         for (int j = 0; j < 3; j++) {
             const float* p = (const float*)(s_buf[s_attr[0].buf].p + s_attr[0].o + s_attr[0].stap * (size_t)(i + j));
-            const float* k = (const float*)(s_buf[s_attr[1].buf].p + s_attr[1].o + s_attr[1].stap * (size_t)(i + j));
+            const unsigned char* k = (const unsigned char*)(s_buf[s_attr[1].buf].p + s_attr[1].o + s_attr[1].stap * (size_t)(i + j));
             if (s_prog == 1) for (int r = 0; r < 4; r++) t[j].p[r] = s_mvp[r] * p[0] + s_mvp[4 + r] * p[1] + s_mvp[8 + r] * p[2] + s_mvp[12 + r];
-            else { t[j].p[0] = p[0] / s_scherm[0] * 2 - 1; t[j].p[1] = 1 - p[1] / s_scherm[1] * 2; t[j].p[2] = 0; t[j].p[3] = 1; }
-            for (int r = 0; r < 4; r++) t[j].k[r] = r < s_attr[1].n ? k[r] : 1;
+            else { t[j].p[0] = (p[0] * s_plek[2] + s_plek[0]) / s_scherm[0] * 2 - 1; t[j].p[1] = 1 - (p[1] * s_plek[3] + s_plek[1]) / s_scherm[1] * 2; t[j].p[2] = 0; t[j].p[3] = 1; }
+            for (int r = 0; r < 4; r++) t[j].k[r] = k[r] / 255.0f;
         }
         // afsnijden aan het vlak vlak voor de camera
         Punt uit[4];
@@ -142,12 +191,12 @@ void glDrawArrays(GLenum m, GLint b, GLsizei n) {
         for (int j = 2; j < c; j++) vul(&uit[0], &uit[j - 1], &uit[j]);
     }
 }
-void beeld_bewaar(const char* pad) {
+void beeld_bewaar(const char* pad, int breed, int hoog) {
     FILE* f = fopen(pad, "wb");
     if (!f) { perror(pad); exit(1); }
-    fprintf(f, "P6\n%d %d\n255\n", B, H);
-    for (int y = H - 1; y >= 0; y--) for (int x = 0; x < B; x++) for (int i = 0; i < 3; i++) {
-        float v = s_kleur[y][x][i];
+    fprintf(f, "P6\n%d %d\n255\n", breed, hoog);
+    for (int y = hoog - 1; y >= 0; y--) for (int x = 0; x < breed; x++) for (int i = 0; i < 3; i++) {
+        float v = s_kleuren[0][y][x][i];
         fputc((int)((v < 0 ? 0 : v > 1 ? 1 : v) * 255 + 0.5f), f);
     }
     fclose(f);
