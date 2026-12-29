@@ -1,5 +1,6 @@
 #---------------------------------------------------------------------------------
-# Nieuwegein 3D + Kart GP (1-4P Split-Screen) — Offline Nintendo Switch Homebrew
+# Openworld Engine voor Switch (homebrew): 1 tot 4 spelers, startscherm, steden ophalen
+# Nodig: devkitPro met switch-dev, switch-mesa, switch-libdrm_nouveau en switch-curl
 # Build: docker run --rm -v "$PWD:/src" -w /src devkitpro/devkita64 make
 #---------------------------------------------------------------------------------
 .SUFFIXES:
@@ -26,13 +27,13 @@ ICON		:= $(TOPDIR)/icon.jpg
 
 ARCH		:= -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 
-CFLAGS		:= -O3 -ffast-math -Wall -Wno-unused-function -ffunction-sections $(ARCH) $(DEFINES)
+CFLAGS		:= -O3 -ffast-math -Wall -ffunction-sections $(ARCH) $(DEFINES)
 CFLAGS		+= $(INCLUDE) -D__SWITCH__
 CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions
 ASFLAGS		:= -g $(ARCH)
 LDFLAGS		= -specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
 
-LIBS		:= -lEGL -lGLESv2 -lglapi -ldrm_nouveau -lnx -lm
+LIBS		:= -lcurl -lz -lEGL -lGLESv2 -lglapi -ldrm_nouveau -lnx -lm
 LIBDIRS		:= $(PORTLIBS) $(LIBNX)
 
 ifneq ($(BUILD),$(notdir $(CURDIR)))

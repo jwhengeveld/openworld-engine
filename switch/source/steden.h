@@ -1,0 +1,50 @@
+// Welke steden er zijn: ingebakken in het programma, op de SD-kaart, en op te halen volgens de lijst.
+// Gebruikt alleen gewone C, zodat de proeven in switch/test dezelfde code op een computer kunnen draaien.
+#pragma once
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define MAX_STEDEN 64
+#define LIJST_FORMAAT 1
+
+typedef struct {
+    char id[32], naam[48], regio[48], versie[16];
+    char sha256[65];
+    char pad[160];      // alleen in de lijst: plek van world.bin naast cities.json
+    uint32_t grootte;
+    bool proef;
+} StadInfo;
+
+typedef enum { PLEK_GEEN = 0, PLEK_ROM, PLEK_SD } Plek;
+typedef enum { STAND_OP_TOESTEL = 0, STAND_OP_TE_HALEN, STAND_NIEUWERE } Stand;
+typedef struct {
+    char id[32], naam[48], regio[48];
+    Plek plek;
+    bool ook_rom;       // op de SD-kaart, en ook ingebakken
+    StadInfo hier;      // wat er op het toestel staat; lege versie als dat onbekend is
+    bool in_lijst;
+    StadInfo daar;      // wat de lijst zegt
+} Stad;
+
+extern Stad g_steden[MAX_STEDEN];
+extern int g_n_steden;
+
+// sd = map met cities/ erin op de kaart, rom = map met cities/ in het programma. Ruimt ook resten van een
+// afgebroken download op; doe dit dus alleen bij het begin.
+void steden_begin(const char* sd, const char* rom);
+void steden_zoek(void);
+// Verwerkt cities.json. Geeft het aantal bruikbare steden, of -1 als de lijst niet te lezen is.
+int steden_lijst(const char* json);
+Stand steden_stand(const Stad* s);
+int steden_index(const char* id);
+// Het bestand van een stad op het toestel.
+void steden_pad(const Stad* s, char* uit, size_t maat);
+
+// Ophalen: maakt de map en geeft de plek voor het halve bestand. Daarna neemt steden_zet het in gebruik.
+bool steden_klaar_voor(const StadInfo* s, char* half, size_t maat);
+bool steden_zet(const StadInfo* s);
+bool steden_verwijder(const char* id);
+
+bool steden_id_goed(const char* id);
+int versie_vergelijk(const char* a, const char* b);

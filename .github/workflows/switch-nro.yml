@@ -1,4 +1,4 @@
-name: Nintendo Switch Homebrew (.nro + .nsp Kit)
+name: Switch homebrew (.nro + .nsp Kit)
 
 on:
   push:
@@ -12,13 +12,29 @@ permissions:
   contents: write
 
 jobs:
+  proeven:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stedenlijst past bij de bestanden
+        run: python3 switch/tools/lijst.py --controle
+      - name: Ophalen, bestanden en schermen los proberen
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
+          python3 switch/test/proef.py
+
   build-switch:
+    needs: proeven
     runs-on: ubuntu-latest
     container:
       image: devkitpro/devkita64:latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: switch-curl (zit in het image; anders alsnog halen)
+        run: dkp-pacman -Q switch-curl || dkp-pacman -Sy --noconfirm switch-curl
 
       - name: Compile RomFS .nro and standalone NSP staging kit
         run: |
@@ -45,6 +61,7 @@ jobs:
           romfs_blob = data[aset_pos + romfs_off : aset_pos + romfs_off + romfs_sz]
           assert b'nieuwegein_world.bin' in romfs_blob, 'Missing nieuwegein_world.bin entry in RomFS'
           assert b'NGW1' in romfs_blob, 'Missing NGW1 magic inside embedded RomFS'
+          assert b'stad.json' in romfs_blob, 'Missing stad.json in RomFS (naam en versie voor het startscherm)'
           print(f'VERIFIED {p}: {len(data)/1024:.1f} KB (NRO0 + ASET + NACP + JPEG + RomFS={romfs_sz/1024:.1f}KB/NGW1 OK)')
 
           # 2. Verify ExeFS NSO0 + NPDM + RomFS NGW1
@@ -83,12 +100,12 @@ jobs:
           tag_name: switch-latest
           # anders wijst releases/latest (de downloadknoppen op de site) naar een release zonder dmg of exe
           make_latest: false
-          name: Nieuwegein 3D — Nintendo Switch (RomFS .nro + .nsp Kit)
+          name: Nieuwegein 3D — Switch (homebrew, .nro + .nsp Kit)
           body: |
-            Volledig offline 60 FPS Nintendo Switch-versie (`libnx` + `EGL` + `GLESv2` + `audout` synth-audio + `16-chunk` VBO culling + echte Nieuwegein RomFS-wereld met Street View-kleuren).
+            De eigen, eenvoudiger Switch-versie (homebrew) van de Openworld Engine, met een startscherm: kies een stad, een spel, het aantal spelers en een baan. Nieuwegein en IJsselstein zitten erin; andere steden en nieuwere versies haalt het startscherm op naar de SD-kaart. Zonder internet speel je met wat er op het toestel staat.
 
-            - **Optie 1 (`nieuwegein.nro`)**: direct in `sdmc:/switch/nieuwegein/nieuwegein.nro` (geen `prod.keys` nodig).
-            - **Optie 2 (`nieuwegein-switch-nsp-kit.zip`)**: bevat gecompileerde `ExeFS` (`NSO0` + `NPDM`), `RomFS` (`nieuwegein_world.bin`), `Control` (`control.nacp` + icoon) en `build_nsp.sh`/`build_nsp.bat` om met je eigen `prod.keys` + `hacbrewpack` een echte thuisscherm-`.nsp` te bouwen.
+            - **Optie 1 (`nieuwegein.nro`)**: zet hem in `sdmc:/switch/nieuwegein/nieuwegein.nro` (geen `prod.keys` nodig).
+            - **Optie 2 (`nieuwegein-switch-nsp-kit.zip`)**: bevat `ExeFS` (`NSO0` + `NPDM`), `RomFS`, `Control` (`control.nacp` + icoon) en `build_nsp.sh`/`build_nsp.bat` om met je eigen `prod.keys` en `hacbrewpack` een `.nsp` te bouwen.
           files: |
             switch/nieuwegein.nro
             switch/nieuwegein-switch-nsp-kit.zip

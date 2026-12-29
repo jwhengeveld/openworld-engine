@@ -37,7 +37,7 @@ node tools/bouwer/bouw.mjs --doel mac --steden nieuwegein --spellen alle --naam 
 | Web | Node 22 of nieuwer |
 | Mac, Windows | een Mac, en één keer `npm install` in `desktop/` |
 | Android | een Mac, Java 17 tot 21, de Android-SDK, en één keer `npm install` in `android/` |
-| Switch | devkitPro met `switch-dev`, en Python met `numpy` en `Pillow` |
+| Switch | devkitPro met `switch-dev` en `switch-portlibs` (daar zit `switch-curl` in), en Python met `numpy` en `Pillow` |
 
 Een doel dat op jouw computer niet kan is grijs; kies je het toch, dan staat erbij wat er ontbreekt en hoe je dat oplost. Het programma installeert zelf niets. Bouwen vraagt tijdelijk een paar gigabyte vrije ruimte; de schatting staat bij de controles.
 
@@ -48,7 +48,7 @@ Een doel dat op jouw computer niet kan is grijs; kies je het toch, dan staat erb
 - **`game/release.json`** zegt welke steden en spellen erin zitten.
 - **Updates**: een Mac- of Windows-release met een eigen keuze haalt niet vanzelf updates op, anders zou de volledige versie hem vervangen. Bouw hem opnieuw als er een nieuwe engine is.
 - **Android**: de app houdt hetzelfde kenmerk (`app.jwh.opencity`). Hij kan dus niet naast een eerder geïnstalleerde versie staan.
-- **Switch** is een eigen, eenvoudiger versie met vaste spellen. Alleen je steden tellen daar.
+- **Switch** (homebrew) is een eigen, eenvoudiger versie met vaste spellen. Alleen je steden tellen daar: die zitten in het programma. Andere steden haalt het startscherm op het toestel zelf op uit `switch/cities.json`; hoe je een stad in die lijst zet staat in `switch/README.md`.
 
 Een webmap open je via een server, niet door op `index.html` te klikken:
 

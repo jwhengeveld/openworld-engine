@@ -95,13 +95,20 @@ export function gereedschap(doel, wortel = WORTEL) {
     zetSchijf('/Volumes/NgAndroid', zet);
   }
   if (doel === 'switch') {
-    const kit = zoekDevkit(),
+    const dk = zoekDevkit(),
+      kit = dk && existsSync(join(dk, 'portlibs/switch/lib/libcurl.a')),
       py = lukt('python3', ['-c', 'import numpy, PIL']);
     zet(
       'devkitPro',
       kit,
-      kit ? 'devkitPro met libnx staat klaar' : 'devkitPro ontbreekt op deze computer',
-      'Installeer devkitPro met het pakket switch-dev (devkitpro.org), of laat de Switch-versie op GitHub bouwen.'
+      kit
+        ? 'devkitPro met libnx en curl staat klaar'
+        : dk
+          ? 'devkitPro mist het pakket switch-curl'
+          : 'devkitPro ontbreekt op deze computer',
+      dk
+        ? 'Typ: dkp-pacman -S switch-curl'
+        : 'Installeer devkitPro met de pakketten switch-dev en switch-portlibs (devkitpro.org), of laat de Switch-versie op GitHub bouwen.'
     );
     zet(
       'Python',
@@ -128,7 +135,7 @@ export function schatting(doel, spel, cluster = 4096, aantal = 0) {
   const kopie = spel + aantal * Math.min(cluster, 262144) * 0.6;
   // gemeten aan echte releases: het spel wordt ingepakt ongeveer 0,93 keer zo groot, en daar komt de motor van het doel bij
   if (doel === 'web') return { resultaat: spel, nodig: kopie };
-  if (doel === 'switch') return { resultaat: 3 * MB, nodig: kopie + 40 * MB };
+  if (doel === 'switch') return { resultaat: 8 * MB, nodig: kopie + 40 * MB };
   const grof = cluster > 65536 ? 1 : 0;
   if (doel === 'android')
     return { resultaat: spel * 0.93 + 9 * MB, nodig: kopie + (grof ? 500 : 80) * MB + 2.2 * 1024 * MB };
@@ -184,8 +191,8 @@ export async function kijkVooraf(keuze, plan, { tijdelijk, uit, wortel = WORTEL 
       'let op',
       'De Switch heeft een eigen, eenvoudiger versie met vaste spellen; je keuze telt daar niet'
     );
-    if (keuze.steden.length > 16)
-      zet('Steden', 'fout', 'De Switch-versie kan hooguit 16 steden aan', 'Vink steden uit.');
+    if (keuze.steden.length > 64)
+      zet('Steden', 'fout', 'De Switch-versie kan hooguit 64 steden aan', 'Vink steden uit.');
     for (const s of keuze.steden) {
       const L2 = [...s.bestanden.map(b => b.pad), ...(s.geleend || []).map(b => 'data/' + b.pad)];
       if (!L2.includes('data/net.bin') || !L2.includes('data/basis.bin'))

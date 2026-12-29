@@ -1,10 +1,12 @@
 """Exports city roads, water quads, buildings (with Street View RGB colors when available),
 and trees from game/steden/<id>/ into compact NGW1 binary format:
   - switch/romfs/cities/<id>/world.bin  (multi-city RomFS & SD-card city pack)
+  - switch/romfs/cities/<id>/stad.json  (naam, regio, versie en controlegetal voor het startscherm)
   - switch/romfs/nieuwegein_world.bin   (legacy path when --stad nieuwegein)
 """
 import argparse
 import gzip
+import hashlib
 import json
 import math
 import os
@@ -186,7 +188,8 @@ BLOCK_B = 12
 bh_b, bw_b = sub.shape[0] // BLOCK_B, sub.shape[1] // BLOCK_B
 b_frac = (sub[:bh_b * BLOCK_B, :bw_b * BLOCK_B] == 18).reshape(bh_b, BLOCK_B, bw_b, BLOCK_B).mean(axis=(1, 3))
 
-# Prominent Cityplaza/Stadshuis landmarks (guaranteed exact heights)
+# Prominent Cityplaza/Stadshuis landmarks (guaranteed exact heights); alleen waar de kaart van Nieuwegein ligt
+IS_NIEUWEGEIN = os.path.basename(os.path.dirname(DATA_DIR.rstrip(os.sep))) == 'nieuwegein'
 LANDMARKS = [
     (-185.0, -105.0, 86.0, 48.0, 18.0, 0.62, 0.59, 0.54),
     (-112.0, -125.0, 36.0, 32.0, 34.0, 0.56, 0.58, 0.62),
@@ -194,7 +197,7 @@ LANDMARKS = [
     (-80.0,  -45.0,  32.0, 26.0, 26.0, 0.68, 0.62, 0.52),
     (-145.0, -200.0, 44.0, 28.0, 20.0, 0.54, 0.38, 0.28),
     (40.0,   -120.0, 34.0, 28.0, 22.0, 0.66, 0.62, 0.58),
-]
+] if IS_NIEUWEGEIN else []
 buildings = list(LANDMARKS)
 
 rng = np.random.default_rng(1337)
@@ -253,3 +256,21 @@ if LEGACY_BIN:
         f.write(buf)
 
 print(f'Wrote {OUT_BIN} ({STAD_ID}): {len(buf)/1024:.1f} KB | roads={len(roads)} bldgs={len(buildings)} waters={len(waters)} trees={len(trees)}')
+
+# 4. Het briefje bij de stad: het startscherm leest hier de naam en de versie uit
+lijst_pad = os.path.join(ROOT, 'game', 'steden', 'steden.json')
+lijst = json.load(open(lijst_pad, encoding='utf-8'))['steden'] if os.path.exists(lijst_pad) else []
+regel = {**STAD_JSON, **next((s for s in lijst if s['id'] == STAD_ID), {})}
+info = {
+    'id': STAD_ID,
+    'naam': regel.get('naam', STAD_ID),
+    'regio': regel.get('regio', ''),
+    'versie': regel.get('versie', ''),
+    'grootte': len(buf),
+    'sha256': hashlib.sha256(buf).hexdigest(),
+}
+if regel.get('proef'):
+    info['proef'] = True
+with open(os.path.join(os.path.dirname(OUT_BIN), 'stad.json'), 'w', encoding='utf-8') as f:
+    json.dump(info, f, ensure_ascii=False, indent=2)
+    f.write('\n')
