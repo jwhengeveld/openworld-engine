@@ -206,7 +206,19 @@ export function updateUI(dt, cam) {
     tb = $('t-brake'),
     thb = $('t-hb'),
     tnit = $('t-nit'),
-    tfr = $('t-fire');
+    tfr = $('t-fire'),
+    tact = $('t-act');
+  // de actieknop zegt wat hij nu doet (Instappen, Praten, Openen); zonder iets in de buurt gewoon Actie
+  if (tact) {
+    const wat =
+      t?.txt && !t.soft && t.t !== 'wacht'
+        ? String(t.txt)
+            .replace(/<[^>]*>/g, '')
+            .trim()
+        : '';
+    set(tact, wat || K.actie);
+    tact.classList.toggle('lang', wat.length > 9);
+  }
   if (tg) show(tg, veh);
   if (tb) show(tb, veh);
   if (thb)
