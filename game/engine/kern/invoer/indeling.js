@@ -32,6 +32,7 @@ function maakBasis() {
         links: ['Space', t('knop.springen')],
         boven: ['KeyF', t('knop.schoppen')],
         L: ['KeyH', t('knop.groeten')],
+        neer: ['KeyZ', t('knop.hurken')],
         ZL: ['KeyB', t('knop.kijker')],
         ZR: ['ShiftLeft', t('knop.rennen')],
         LS: ['ShiftLeft', t('knop.rennen')],

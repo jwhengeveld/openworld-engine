@@ -151,6 +151,8 @@ import {
 import { RemotePlayersManager } from './engine/samen/remote.js';
 import { initBoot, toggleZeil } from './engine/speler/boot.js';
 import { isKijker, toggleKijker, zoomKijker, updateKijker } from './engine/beeld/kijker.js';
+import { vergrendel } from './engine/kern/invoer/muis.js';
+import { inOgen, standVan, volgendeStand } from './engine/speler/kijkstand.js';
 import { zoomDrone } from './spellen/drone/drone.js';
 import { terug } from './spellen/scherm/terug.js';
 import './spellen/scherm/padspel.js';
@@ -676,6 +678,18 @@ function trek(x, z) {
   updateZaken(x, z);
 }
 G.viewDrag = viewDrag;
+/** te voet: de volgende camerastand, en onthouden */
+function wisselStand() {
+  const s = volgendeStand(standVan(pl.fp, G.set.ogen, G.set.achter), G.combatAan?.());
+  pl.fp = inOgen(s);
+  if (pl.fp) G.set.ogen = s;
+  else {
+    G.set.achter = s;
+    pl.show = true;
+  }
+  saveSet();
+  ui.toast(tekst2('kern.stand.' + s));
+}
 function style(n) {
   if (!playing || ui.open || G.gameMode === 'drone') return;
   if (pl.mode === 'drone') leave(true);
@@ -722,10 +736,7 @@ function begin() {
   playing = true;
   setTimeout(laadRest, 2500);
   input.enabled = true;
-  if (!G.mobile)
-    try {
-      cv.requestPointerLock?.()?.catch?.(() => {});
-    } catch {}
+  if (!G.mobile) vergrendel(cv);
   if (!hervatNu()) applyMode(selectedModeId());
   help(18);
 }
@@ -912,7 +923,9 @@ function keys() {
       style('3d');
       return;
     }
-    if (playing && !ui.open) {
+    if (!playing || ui.open) return;
+    if (pl.mode === 'walk' && !isKijker()) wisselStand();
+    else {
       pl.fp = !pl.fp;
       if (!pl.fp) pl.show = true;
     }

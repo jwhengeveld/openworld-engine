@@ -113,6 +113,8 @@ export default {
   muis: 'Gevoeligheid van de muis',
   pad: 'Controller instellen',
   omdraaien: 'Omhoog en omlaag kijken omdraaien',
+  beeldhoek: 'Beeldhoek uit eigen ogen',
+  deining: 'Uit eigen ogen deint het beeld licht mee met je stappen',
   sneltoetsen: 'Sneltoetsen in beeld (F1)',
   tablet: 'Tablet- / aanraakbesturing tonen',
   kinderslot: 'Kinderslot: spellen met wapens blijven dicht',

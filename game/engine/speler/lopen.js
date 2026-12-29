@@ -9,6 +9,7 @@ import { splash } from '../effect/fx.js';
 import { glasliftStap } from '../wereld/glaslift.js';
 import { pl } from './player.js';
 import { schud } from './camera.js';
+import { loopRichting, optrek, HURK } from './kijkstand.js';
 import { solids, carCircles } from './vast.js';
 import { edge } from './autorijden.js';
 
@@ -24,9 +25,12 @@ function roltrap(r, a, dt) {
     G.ev?.('roltrap');
   }
 }
+/** de kant die vooruit is: zelf rondkijken in 3D geldt meteen, in de andere beeldstijlen die van het beeld */
+const kijkHoek = () => (G.w3 > 0.999 ? pl.yaw : (G.viewYaw ?? pl.yaw));
 /** laat de speler te voet één stap zetten: lopen, zwemmen, lift of winkel */
 export function walkStep(dt) {
   G.droog = inside.on || overdekt(pl.x, pl.z, pl.y + 0.5);
+  pl.duik = pl.fp && input.duik && !pl.swim && pl.air < 0.1;
   if (pl.lift === 'g') {
     glasliftStap(dt, pl);
     return;
@@ -37,13 +41,11 @@ export function walkStep(dt) {
   }
   if (inside.on) {
     const m = Math.hypot(input.x, input.y),
-      sp = (input.run ? 4.3 : 2.3) * Math.min(1, m),
-      s = Math.sin(G.viewYaw ?? pl.yaw),
-      c = Math.cos(G.viewYaw ?? pl.yaw),
-      k = 1 - Math.exp(-dt * 9),
-      L = m || 1;
-    pl.vx += (((-s * input.y + c * input.x) / L) * sp - pl.vx) * k;
-    pl.vz += (((-c * input.y - s * input.x) / L) * sp - pl.vz) * k;
+      sp = (pl.duik ? HURK.tempo : input.run ? 4.3 : 2.3) * Math.min(1, m),
+      r = loopRichting(input.x, input.y, kijkHoek()),
+      k = optrek(dt, pl.fp, !m);
+    pl.vx += (r.x * sp - pl.vx) * k;
+    pl.vz += (r.z * sp - pl.vz) * k;
     pl.x += pl.vx * dt;
     pl.z += pl.vz * dt;
     inCollide(pl);
@@ -59,7 +61,8 @@ export function walkStep(dt) {
     const v = Math.hypot(pl.vx, pl.vz);
     pl.v = v;
     pl.vis = lerp(pl.vis, v, k);
-    if (v > 0.2) pl.h += angDiff(pl.h, Math.atan2(-pl.vz, pl.vx)) * k;
+    if (pl.fp) pl.h = pl.yaw + Math.PI / 2;
+    else if (v > 0.2) pl.h += angDiff(pl.h, Math.atan2(-pl.vz, pl.vx)) * k;
     const op = pl.ph;
     pl.ph += pl.vis * dt * 4;
     if (Math.floor(op / Math.PI) !== Math.floor(pl.ph / Math.PI) && v > 0.3) sfx.step(5, v);
@@ -79,15 +82,11 @@ export function walkStep(dt) {
     sfx.splash();
     splash(pl.x, g0.h + 0.05, pl.z, 26);
   }
-  const sp = (pl.swim ? (run ? 4.8 : 2.9) : run ? (pl.boost > 0 ? 8.4 : 6.8) : 2.6) * m;
-  const s = Math.sin(G.viewYaw ?? pl.yaw),
-    c = Math.cos(G.viewYaw ?? pl.yaw);
-  const L = Math.hypot(mx, my) || 1,
-    wx = ((-s * my + c * mx) / L) * sp,
-    wz = ((-c * my - s * mx) / L) * sp,
-    k = 1 - Math.exp(-dt * (pl.air > 0.1 ? 1.5 : pl.swim ? 6.5 : 9));
-  pl.vx += (wx - pl.vx) * k;
-  pl.vz += (wz - pl.vz) * k;
+  const sp = (pl.swim ? (run ? 4.8 : 2.9) : pl.duik ? HURK.tempo : run ? (pl.boost > 0 ? 8.4 : 6.8) : 2.6) * m;
+  const r = loopRichting(mx, my, kijkHoek()),
+    k = pl.air > 0.1 ? 1 - Math.exp(-dt * 1.5) : pl.swim ? 1 - Math.exp(-dt * 6.5) : optrek(dt, pl.fp, m < 0.01);
+  pl.vx += (r.x * sp - pl.vx) * k;
+  pl.vz += (r.z * sp - pl.vz) * k;
   let ux = pl.vx,
     uz = pl.vz;
   const rl = pl.air < 0.1 && Array.isArray(g0.rol) && g0.rol;
@@ -164,7 +163,7 @@ export function walkStep(dt) {
       sfx.swim();
       splash(pl.x, wSurf + 0.04, pl.z, 10);
     }
-  } else if (input.jump && pl.air < 0.1 && !pl.swim) {
+  } else if (input.jump && pl.air < 0.1 && !pl.swim && !pl.duik) {
     pl.vy = 4.3;
     pl.air = 0.2;
     input.jump = false;
@@ -192,7 +191,8 @@ export function walkStep(dt) {
   const v = Math.hypot(pl.vx, pl.vz);
   pl.v = v;
   pl.vis = lerp(pl.vis, pl.air > 0.15 ? 0.2 : v, 1 - Math.exp(-dt * 12));
-  if (G.mikRicht?.()) pl.h += angDiff(pl.h, pl.yaw + Math.PI / 2) * (1 - Math.exp(-dt * 16));
+  if (pl.fp) pl.h = pl.yaw + Math.PI / 2;
+  else if (G.mikRicht?.()) pl.h += angDiff(pl.h, pl.yaw + Math.PI / 2) * (1 - Math.exp(-dt * 16));
   else if (v > 0.2) pl.h += angDiff(pl.h, Math.atan2(-pl.vz, pl.vx)) * (1 - Math.exp(-dt * 10));
   const op = pl.ph;
   pl.ph += pl.vis * dt * (v > 2.6 ? 2.35 : 4.0);

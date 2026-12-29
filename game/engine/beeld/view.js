@@ -1,7 +1,7 @@
 // Drie beeldstijlen die op elk moment in elkaar overlopen: 3D achter de speler, recht van boven en isometrische miniatuur.
 // Een virtuele 3D-camera (c3) loopt altijd mee. De echte camera is een gewogen mengsel van standpunt, lens en afstand (dolly-zoom).
 import * as T from 'three';
-import { G, U, clamp, lerp, smooth, rayWalls, plafond } from '../kern/core.js';
+import { G, U, clamp, lerp, rayWalls, plafond } from '../kern/core.js';
 import { achterBoom } from '../wereld/nature.js';
 import { pl } from '../speler/player.js';
 import { inside } from '../wereld/shops.js';
@@ -174,7 +174,7 @@ export function updateView(dt, cam) {
   if (w3 > 0.9999) {
     cam.position.copy(c3.position);
     cam.quaternion.copy(c3.quaternion);
-    fv = c3.fov + (G.debug || pl.mode !== 'car' || pl.fp ? 0 : smooth(12, 42, v) * 4 + (pl.nitroOn ? 2 : 0));
+    fv = c3.fov; // geen eigen kijkhoek bij snelheid: speler/camera.js doet dat rustig
   } // achter het stuur geen extra kijkhoek bij snelheid: dat zoomt het hele beeld bij elk gas geven en remmen
   else {
     const y3 = c3.rotation.y,

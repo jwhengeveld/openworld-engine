@@ -60,14 +60,24 @@ const helpRegels = () => {
             [tekst('hulp.borstcrawl'), 'Shift'],
             [tekst('hulp.kant'), 'Spatie'],
           ]
-        : [
-            [tekst('hulp.lopen'), '← ↑ ↓ →'],
-            [tekst('hulp.rennen'), 'Shift'],
-            [tekst('hulp.instappen'), 'E'],
-            [tekst('hulp.oppakken'), 'E'],
-            [tekst('hulp.schoppen'), 'F'],
-            [tekst('hulp.manVrouw'), 'Y'],
-          ];
+        : pl.fp
+          ? [
+              /* uit eigen ogen: zes regels, meer valt over het geld rechtsboven */
+              [tekst('hulp.lopen'), 'W A S D Muis'],
+              [tekst('hulp.springen'), 'Spatie'],
+              [tekst('hulp.hurken'), 'Z'],
+              [tekst('hulp.rennen'), 'Shift'],
+              [tekst('hulp.instappen'), 'E'],
+              [tekst('hulp.schoppen'), 'F'],
+            ]
+          : [
+              [tekst('hulp.lopen'), '← ↑ ↓ →'],
+              [tekst('hulp.rennen'), 'Shift'],
+              [tekst('hulp.instappen'), 'E'],
+              [tekst('hulp.oppakken'), 'E'],
+              [tekst('hulp.schoppen'), 'F'],
+              [tekst('hulp.manVrouw'), 'Y'],
+            ];
   if (m === 'plane')
     return [
       [tekst('hulp.sturen'), '← ↑ ↓ → of Muis'],
@@ -147,7 +157,12 @@ function beeldRegels(e, m) {
     );
   else if (!heeft('V'))
     e.append(
-      el('div', {}, pl.fp ? tekst('hulp.buiten') : tekst('hulp.ogen'), el('kbd', { textContent: uitlegToets('V') }))
+      el(
+        'div',
+        {},
+        pl.mode === 'walk' ? tekst('hulp.camera') : pl.fp ? tekst('hulp.buiten') : tekst('hulp.ogen'),
+        el('kbd', { textContent: uitlegToets('V') })
+      )
     );
 }
 export const help = (t = 14) => {

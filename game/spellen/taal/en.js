@@ -340,6 +340,13 @@ export default {
     weer: 'Play again',
   },
   kern: {
+    stand: {
+      achter: 'Camera: behind you',
+      schouder: 'Camera: over your shoulder',
+      ogen: 'Camera: first person',
+      breed: 'Camera: first person, wide',
+      lijf: 'Camera: first person, with your body',
+    },
     geenWebgl:
       'Your browser can’t draw the 3D view: WebGL 2 is off or not supported. Turn on hardware acceleration in your browser settings and restart the browser, or try another one (a recent Chrome, Edge, Firefox or Safari).',
     geenNet: 'You’re offline. Check your connection and try again.',
@@ -454,6 +461,9 @@ export default {
     uitstappen: 'Get out',
     draaien: 'Rotate',
     ogen: 'First person',
+    springen: 'Jump',
+    hurken: 'Crouch',
+    camera: 'Camera view',
   },
   pak: {
     'soort.uitbreiding': 'Extension',
@@ -691,7 +701,9 @@ export default {
     'toets.k': 'Put the car back on the nearest road',
     'toets.y': 'Switch between man and woman. More clothes in Settings',
     'toets.l': 'Next mood (sunset, neon night, winter, fog)',
-    'toets.v': 'Switch between outside view and first person',
+    'toets.v':
+      'Camera view. On foot: behind you, over your shoulder, first person, wide or with your body. In a vehicle: outside or inside',
+    'toets.hurk': 'First person: crouch while you hold the key',
     'toets.beeld': 'View: street level, from above or miniature. Tab goes to the next one',
     'toets.draai': 'From above and miniature: rotate the view. Zoom with the mouse wheel',
     'toets.i': 'Game options: another line, car, track or plane',

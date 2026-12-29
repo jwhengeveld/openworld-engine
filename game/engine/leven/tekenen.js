@@ -238,7 +238,11 @@ export function drawActors(pl) {
       });
     }
   }
-  if (pl && pl.show) human(pl, pl.x, pl.y, pl.z, pl.h, pl.ph, pl.pose, pl.vis);
+  if (pl && pl.show) {
+    /* uit eigen ogen met je lijf in beeld: een stap achter de camera, zodat je hoofd niet voor de lens zit */
+    const terug = pl.lijf ? 0.28 : 0;
+    human(pl, pl.x - Math.cos(pl.h) * terug, pl.y, pl.z + Math.sin(pl.h) * terug, pl.h, pl.ph, pl.pose, pl.vis);
+  }
   if (!inside.on) roep('mensen');
   drawLife(cx, cz);
   if (inside.on) {

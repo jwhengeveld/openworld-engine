@@ -342,6 +342,13 @@ export default {
     weer: 'Opnieuw spelen',
   },
   kern: {
+    stand: {
+      achter: 'Camera: achter je',
+      schouder: 'Camera: over je schouder',
+      ogen: 'Camera: uit eigen ogen',
+      breed: 'Camera: uit eigen ogen, breed',
+      lijf: 'Camera: uit eigen ogen, met je lijf',
+    },
     geenWebgl:
       'Je browser kan het 3D-beeld niet tekenen: WebGL 2 staat uit of wordt niet ondersteund. Zet hardwareversnelling aan in de instellingen van je browser en start de browser opnieuw, of probeer een andere browser (een recente Chrome, Edge, Firefox of Safari).',
     geenNet: 'Er is geen internetverbinding. Controleer je verbinding en probeer het opnieuw.',
@@ -456,6 +463,9 @@ export default {
     uitstappen: 'Uitstappen',
     draaien: 'Draaien',
     ogen: 'Uit eigen ogen',
+    springen: 'Springen',
+    hurken: 'Hurken',
+    camera: 'Camerastand',
   },
   pak: {
     'soort.uitbreiding': 'Uitbreiding',
@@ -694,7 +704,9 @@ export default {
     'toets.k': 'Auto rechtzetten op de dichtstbijzijnde weg',
     'toets.y': 'Wisselen tussen man en vrouw. Meer kleding kies je bij Instellingen',
     'toets.l': 'Volgende sfeer (avondzon, neon-nacht, winter, mist)',
-    'toets.v': 'Wisselen tussen van buiten en uit eigen ogen',
+    'toets.v':
+      'Camerastand. Te voet: achter je, over je schouder, uit eigen ogen, breed of met je lijf. In een voertuig: van buiten of erin',
+    'toets.hurk': 'Uit eigen ogen: hurken zolang je de toets vasthoudt',
     'toets.beeld': 'Beeldstijl: op straat, bovenaf of miniatuur. Tab gaat naar de volgende',
     'toets.draai': 'Bovenaf en miniatuur: het beeld draaien. Met het muiswiel zoom je',
     'toets.i': 'Keuzes bij het spel: andere lijn, auto, baan of vliegtuig',
