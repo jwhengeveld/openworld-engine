@@ -1,0 +1,26 @@
+// Riet en lisdodde langs de oevers, zoals langs bijna elke Nederlandse sloot: pollen op het gras dat aan water grenst, niet overal even
+// dicht. De plek volgt uit de kaart van de tegel, dus het staat in elke stad en elke keer op dezelfde plek.
+import * as T from 'three'; import { G, CLS, cls, ground, hash2, TG, TEGEL } from '../kern/core.js'; import { opTegel, afTegel } from './world.js'; import { GB, Scatter, propMat } from '../bouw/geo.js';
+const GROEI = new Set([CLS.grass, CLS.shrub, CLS.bank, CLS.forest, CLS.yard]), NAT = CLS.water;
+
+function pol(zaad) {
+  const b = new GB().mat(.9); let s = zaad; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 16; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * .5, l = .75 + r() * .7; b.col(r() < .22 ? [.36, .29, .12] : [.09 + r() * .06, .19 + r() * .08, .035]); b.blad([Math.cos(a) * d, 0, Math.sin(a) * d], r() * 6.283, 1.25 + r() * .3, l, .055, .35 + r() * .5, .3, 3); }
+  for (let i = 0; i < 3; i++) { const x = (r() - .5) * .5, z = (r() - .5) * .5, h = 1 + r() * .35; b.col([.2, .24, .08]); b.at(x, h / 2, z).cyl(.008, .012, h, 4, true); b.col([.11, .055, .025]); b.at(x, h + .06, z).cyl(.036, .036, .2, 6); }
+  return b.build();
+}
+
+export function buildRiet(scene) {
+  const sc = [pol(7), pol(1234)].map(g => new Scatter(scene, g, [], { R: 85, cap: 170, mat: propMat(), shadow: false })), gezet = new Set();
+  const maak = t => {
+    if (gezet.has(t.k) || !t.klas) return; gezet.add(t.k); const x0 = t.ix * TEGEL, z0 = -(t.iy + 1) * TEGEL;
+    for (let j = 0; j < TEGEL; j += 1.6) for (let i = 0; i < TEGEL; i += 1.6) {
+      const x = x0 + i + (hash2(x0 + i, z0 + j) - .5) * .7, z = z0 + j + (hash2(z0 + j, x0 + i) - .5) * .7, c = cls(x, z); if (!GROEI.has(c)) continue;
+      if (hash2(Math.floor(x / 14) * 3.1, Math.floor(z / 14) * 7.7) < .45 || hash2(x * 1.7, z * 2.3) < .3) continue; // in plukken
+      if (cls(x + .9, z) !== NAT && cls(x - .9, z) !== NAT && cls(x, z + .9) !== NAT && cls(x, z - .9) !== NAT) continue;
+      const h = hash2(x, z); sc[h < .5 ? 0 : 1].add([x, ground(x, z).h - .06, z, h * 6.283, 1.05 + hash2(z, x) * .65]);
+    }
+  };
+  opTegel.push(maak); afTegel.push(t => { gezet.delete(t.k); for (const s of sc) s.wis(t); });
+  for (const t of TG.values()) maak(t);
+}

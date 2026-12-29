@@ -47,6 +47,7 @@ const FC = `gE=vec3(0.); gN=vec2(0.); int K=int(vK.x+.5); float fn=vK.y,id=fract
   float v=smoothstep(.62,.10,vO.y)*(.35+.65*fbm(vec2(vO.x*2.3+id*19.,vO.y*3.+vO.z)))+.10*smoothstep(.55,.8,fbm(vO.xz*1.7+id*7.)); v*=(.18+.55*h11(id*91.3))*(1.+.9*uWet); v=min(v,1.); gF*=1.-v; col=mix(col,vec3(.115,.098,.078),v*.75); gC*=1.-v*.85; gR=mix(gR,.75,v); gM*=1.-v; }
  else if(K==4){ col=vec3(.008,.012,.014); gR=.02; gAl=.55; gW=1.; } else if(K==5){ col=vec3(.009,.011,.012); gR=.025; gAl=.32; gW=1.; }
  if((K==4||K==5)&&vO.y<1.05&&(vO.x>uL.x-.6||vO.x<uNood.x+.45)){ col=vec3(.012); gAl=.26; gW=0.; }
+ if((K==4||K==5)&&abs(vL-8.)<.25&&vO.x<uL.x-2.1&&vO.y>1.25){ col=vec3(.012,.014,.016); gAl=1.; gR=.12; gW=0.; } // ambulance: achterin geen doorkijk in de laadruimte, alles even donker getint
  if(K==4||K==5){ float gS=max(max(sch.x,sch.y),max(sch.z,sch.w)); if(gS>.45){ float br=abs(fbm(vec2(vO.z*7.+vO.x*3.,vO.y*8.+vO.x*4.))-.47); br=smoothstep(.030*gS,.0,br); col=mix(col,vec3(.62,.68,.70),br); gAl=mix(gAl,.85,br); gR=mix(gR,.5,br); } }
  if(K==6){ float on=fn<1.5?max(nacht*2.,rem*5.5):fn<2.5?rem*5.5:fn<3.5?kn*5.:fn<4.5?nacht*6.5:aan*(.7+nacht*1.8); vec3 lc=fn<2.5?vec3(1.,.018,.008):fn<3.5?vec3(1.,.28,.01):vec3(1.,.94,.84); float st=.65+.7*dot(col,vec3(.3,.6,.1)); gE=lc*on*(fn>3.5?1.7:1.9)*st; gR=.07; gC=1.; col*=.7; float kp=vO.x>0.?sch.x:sch.y; if(kp>.42){ gE=vec3(0.); col*=.35; gR=.6; } }
  else if(K==7){ col=kent(vT,id,gR); gM=0.; if(fn<.5)gE=col*nacht*.30; }

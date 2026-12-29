@@ -42,15 +42,21 @@ export const elk = (n, f) => { const a = plekken(n); for (let i = 0; i < a.lengt
 export function bordNr() { if (!NP.heeft('i_naam')) return new Int16Array(0); /* een kaart zonder naamborden */ NP.punten('i_naam'); const n = NP.h.s.i_naam[2], a = new Int16Array(n); vlak16(NP.b, NP.na, n, 1, a); return a; }
 export const wegen = () => { const [o0, , n] = NP.deel('weg'), a = new Uint16Array(n * 4), k = new Uint8Array(n * 2); vlak8(NP.b, vlak16(NP.b, o0, n, 4, a), n, 2, k); const [p0, , m] = NP.deel('punt'), P = new Float32Array(m * 3), z = new Int16Array(m), r = new Uint8Array(m); vlak8(NP.b, vlak16(NP.b, vlak24(NP.b, p0, m, 2, P, 0, 3, .01), m, 1, z), m, 1, r); for (let i = 0; i < m; i++) { P[i * 3 + 1] = -P[i * 3 + 1]; P[i * 3 + 2] = z[i] / 100; } return { a, k, P, r }; };
 /** gegevens van de stad */ export async function json(name) { return JSON.parse(new TextDecoder().decode(await bytes(stadsbestand(name + '.json')))); }
-export async function image(url) { return createImageBitmap(new Blob([await bytes(url)]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); }
+/** plaatje openen; met `o` (resizeWidth, resizeHeight) meteen op maat, dat gebeurt dan in een hulpdraad */
+export async function image(url, o) { const b = await bytes(url), p = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }; return o ? opMaat(b, { ...p, resizeQuality: 'medium', ...o }) : createImageBitmap(new Blob([b]), p); }
+let HULP = null, hulpNr = 0; const wacht = new Map();
+function opMaat(b, o) {
+  HULP ||= [0, 1, 2].map(() => { const w = new Worker(new URL('./plaatwerk.js', import.meta.url)); w.onmessage = ({ data: d }) => { const q = wacht.get(d.id); wacht.delete(d.id); d.p ? q[0](d.p) : q[1](Error(d.fout)); if (!wacht.size) { for (const h of HULP) h.terminate(); HULP = null; } }; return w; });
+  return new Promise((ok, nee) => { const id = hulpNr++; wacht.set(id, [ok, nee]); HULP[id % 3].postMessage({ id, b, o }); });
+}
 export async function texture(url, o = {}) {
-  const im = await image(url); let src = im;
+  const im = await image(url, G.q?.simpel && o.max && { resizeWidth: o.max }); let src = im;
   if (o.max && im.width > o.max) { src = await createImageBitmap(im, { resizeWidth: o.max, resizeHeight: Math.round(im.height * o.max / im.width), resizeQuality: 'high' }); im.close(); }
   const t = new T.Texture(src); t.flipY = false; t.colorSpace = o.linear ? T.NoColorSpace : T.SRGBColorSpace; t.wrapS = t.wrapT = o.clamp ? T.ClampToEdgeWrapping : T.RepeatWrapping; t.anisotropy = o.aniso ?? G.aniso ?? 8; t.name = url; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.needsUpdate = true; return eenmalig(t);
 }
 export async function textureArray(names, size, linear) {
   const D = new Uint8Array(size * size * 4 * names.length), c = new OffscreenCanvas(size, size), g = c.getContext('2d', { willReadFrequently: true });
-  const ims = await Promise.all(names.map(n => image(`tex/${n}.jpg`)));
+  const ims = await Promise.all(names.map(n => image(`tex/${n}.jpg`, G.q?.simpel && { resizeWidth: size, resizeHeight: size })));
   ims.forEach((im, i) => { g.drawImage(im, 0, 0, size, size); D.set(g.getImageData(0, 0, size, size).data, i * size * size * 4); im.close(); });
   const t = new T.DataArrayTexture(D, size, size, names.length); t.colorSpace = linear ? T.NoColorSpace : T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = G.aniso ?? 8; t.needsUpdate = true; return eenmalig(t);
 }
@@ -120,7 +126,7 @@ const verte = t => {
 };
 const kies = () => { let b = taken[0]; if (taken.length > 1) { let bd = verte(b); for (const t of taken) { const d = verte(t); if (d < bd - 1) { bd = d; b = t; } } } return b; };
 /** werk een paar milliseconden aan de rij; een begonnen taak wordt eerst afgemaakt */
-export function werk(ms = 2) { const t0 = performance.now(); while (taken.length) { if (!nu || !taken.includes(nu)) nu = kies(); if (nu.g.next().done) { taken.splice(taken.indexOf(nu), 1); nu = null; } if (performance.now() - t0 > ms) break; } return taken.length; }
+/* tot: alleen wat binnen zoveel meter hoort, de rest komt later; geeft terug hoeveel er nog moet */ export function werk(ms = 2, tot = 0) { const t0 = performance.now(), ver = t => tot && t.x !== undefined && Math.hypot(t.x - G.eye.x, t.z - G.eye.z) > tot; while (taken.length) { if (tot && !taken.some(t => !ver(t))) return 0; if (!nu || !taken.includes(nu) || ver(nu)) nu = tot ? taken.find(t => !ver(t)) : kies(); if (nu.g.next().done) { taken.splice(taken.indexOf(nu), 1); nu = null; } if (performance.now() - t0 > ms) break; } return taken.length; }
 
 // ---- muren als botsingslijnen in een raster van 8 m; een muur is [ax,az,bx,bz,onder,boven], per eigenaar (tegel) weer weg te halen
 const grid = new Map(), van = new Map(), GC = 8, gk = (i, j) => (i + 500) * 1000 + j + 500;

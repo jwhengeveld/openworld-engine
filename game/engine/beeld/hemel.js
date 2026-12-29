@@ -15,7 +15,7 @@ export async function laadHemel() {
 /** opnieuw rekenen als de zon merkbaar is verschoven */
 export function updateHemel(r) {
   if (!quad) return; D.copy(G.zonRicht || U.uSun.value); if (D.dot(L) > .99996 && vers) return; L.copy(D); vers++; const l = Math.hypot(D.x, D.z) || 1; Z.value.set(D.x / l, D.z / l, D.y / l, 1);
-  const o = r.getRenderTarget(); r.setRenderTarget(rt); quad.render(r); r.setRenderTarget(o);
+  const o = r.getRenderTarget(); r.setRenderTarget(rt); quad.render(r); r.setRenderTarget(o); if (G.bouwt) L.set(0, 0, 0); /* de shader is er nog niet: straks opnieuw */
 }
 
 // ---- wolken, zon en maan in de lucht: een eigen wolkendek over de luchtkleur heen. De vormen komen uit een naadloze ruisplaat die een keer bij de start gemaakt wordt.

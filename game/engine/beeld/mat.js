@@ -23,13 +23,13 @@ float wolk(vec3 w){ return 1.-uShade*smoothstep(.50,.64,fbm(w.xz*.0045-vec2(uTim
 // doorkijkgat: wat tussen de camera en de speler staat, lost op. Vlak voor de camera (voorbij uKap) wordt het gat snel wijder,
 // anders vult een dak op vijf meter van de lens het halve beeld. Wat achter de speler staat blijft heel, ook als het hoog is
 const CUT = 'if(uKap>.01&&vW.y>uCutY){ vec3 ca=uPlayer+vec3(0.,1.,0.),cd=normalize(cameraPosition-ca),cw=vW-ca; float ct=dot(cw,cd),cr=length(cw-cd*ct),cg=max(uCut,(ct-uKap)*1.5); if(ct>0.&&dot(cw.xz,cd.xz)>-.4&&cr<cg&&rooster(gl_FragCoord.xy)>smoothstep(cg*.91,cg,cr))discard; }';
-const SNOW = k => `if(uSnow>.01){ vec3 nw=normalize((vec4(normal,0.)*viewMatrix).xyz); float sk=(${k})*uSnow*smoothstep(.45,.80,nw.y+(vn(vW.xz*3.1)-.5)*.3); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.78,.84)*(.92+.12*vn(vW.xz*1.3)),sk); roughnessFactor=mix(roughnessFactor,.82,sk); }`;
+const SNOW = k => G.q.simpel ? `if(uSnow>.01)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.78,.84),(${k})*uSnow*smoothstep(.5,.8,(vec4(normal,0.)*viewMatrix).y));` : `if(uSnow>.01){ vec3 nw=normalize((vec4(normal,0.)*viewMatrix).xyz); float sk=(${k})*uSnow*smoothstep(.45,.80,nw.y+(vn(vW.xz*3.1)-.5)*.3); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.78,.84)*(.92+.12*vn(vW.xz*1.3)),sk); roughnessFactor=mix(roughnessFactor,.82,sk); }`;
 
 // ---- gedeelde omgeving: de algemene functies bestaan een keer
 let basis = null;
 export function basisEnv() { if (basis) return basis; basis = new Env(); basis.f = new Map(); const w = {}; for (const k in U) w[k] = U[k]; kop(COMMON.replace(/@@VAK\((.*?)\)@@/g, (_, p) => inVak(p)).replace('@@TIJD@@', G.q?.taa ? '5.588238*mod(floor(uTime*60.),64.)' : '0.'), basis, { U: w }); basis.zet('cameraPosition', S.cameraPosition).zet('viewMatrix', S.cameraViewMatrix).zet('modelMatrix', S.modelWorldMatrix).zet('PI', S.float(Math.PI)); return basis; }
 /** wolkenschaduw en zonkleur voor de zonlamp */
-export const wolk = w => reken('wolk(w_)*zonver(w_,d_)', new Env(basisEnv()).zet('w_', w).zet('d_', S.positionView.z.negate()));
+export const wolk = w => reken(G.q.simpel ? 'smoothstep(1.2,-.3,textureLod(uZonH,@U@,0.).r-w_.y)'.replace('@U@', inVak('w_.xz')) : 'wolk(w_)*zonver(w_,d_)', new Env(basisEnv()).zet('w_', w).zet('d_', S.positionView.z.negate()));
 
 const pR = S.property('float', 'ngRuw'), pM = S.property('float', 'ngMetaal'), pN = S.property('vec3', 'ngNormaal'), pE = S.property('vec3', 'ngGloei');
 const LUM = S.vec3(.3, .6, .1);
@@ -58,6 +58,27 @@ class Omgeving extends T.LightingNode {
   }
 }
 
+// ---- de telefoonstand (G.q.simpel): een zon, licht uit de luchtkubus en verder niets. De shader wordt een fractie zo lang, en juist het bouwen ervan duurt op een telefoon minuten.
+let halK = null; /* hoeveel de kijker zelf onder een overdekte straat staat */
+class Mat extends T.LightingModel {
+  direct({ lightDirection, lightColor, reflectedLight }) { reflectedLight.directDiffuse.addAssign(S.normalView.dot(lightDirection).clamp().mul(lightColor).mul(S.diffuseColor.rgb).mul(1 / Math.PI)); }
+  indirect(b) { const { irradiance, radiance, reflectedLight } = b.context; reflectedLight.indirectDiffuse.addAssign(irradiance.mul(S.diffuseColor.rgb).mul(1 / Math.PI)); reflectedLight.indirectSpecular.addAssign(radiance); }
+}
+class Lucht extends T.LightingNode {
+  static get type() { return 'Lucht'; }
+  constructor(mat, env) { super(); this.mat = mat; this.env = env; }
+  setup(b) {
+    const h = this.mat.ng, e = new Env(this.env).zet('nw_', S.normalWorld), I = S.materialEnvIntensity, zi = reken('zicht(vW,nw_)', e).toVar(); e.zet('hal_', halK ||= S.uniform(0).onRenderUpdate(() => G.halIn || 0)).zet('zi_', zi);
+    // de laagste mip van de kubus is het gemiddelde van een halve hemel: genoeg voor het licht van opzij en van boven
+    b.context.irradiance.addAssign(reken('mix(vec3(lum(textureLod(uRef,nw_,6.).rgb)),textureLod(uRef,nw_,6.).rgb,.3)*(zi_+vec3(.20,.175,.15)*(1.-zi_))+uHal.rgb*(.9*hal_*(1.-zi_))', e).mul(G.kA).mul(I));
+    const metaal = this.mat.metalness > .5 && !h?.refl; if (!h?.refl && !metaal) return;
+    e.zet('R_', S.positionViewDirection.negate().reflect(S.normalView).transformDirection(S.cameraWorldMatrix)).zet('r_', pR).zet('k_', metaal ? S.float(1) : reken(h.refl, e)).zet('m_', pM).zet('a_', S.diffuseColor.rgb).zet('f_', S.dot(S.normalView, S.positionViewDirection).clamp());
+    b.context.radiance.addAssign(reken('textureLod(uRef,R_,min(6.,r_*7.)).rgb*(clamp(k_,0.,1.)*(.25+.75*zi_))*mix(vec3(.05+.6*pow(1.-f_,4.)),a_,m_)', e).mul(I));
+  }
+}
+/** laat stukken weg die alleen de oneffenheid of de glans regelen, tenzij ze ook de kleur raken of iets klaarzetten dat later nodig is */
+const mag = (stuk, later) => { if (!stuk || /diffuseColor|totalEmissive|discard/.test(stuk)) return stuk; for (const [, n] of stuk.matchAll(/\b(?:float|int|uint|bool|vec[234]|mat[23])\s+(\w+)/g)) if (new RegExp(`\\b${n}\\b`).test(later)) return stuk; return ''; };
+
 const Ng = B => class extends B {
   constructor(p) { super(p); this.ng = null; }
   customProgramCacheKey() { return super.customProgramCacheKey() + (this.ng ? '|' + this.ng.id : ''); }
@@ -65,14 +86,14 @@ const Ng = B => class extends B {
     const h = this.ng; if (!h) return super.setupDiffuseColor(b); const { object, geometry } = b, env = h.frag();
     let c = S.materialColor; if (this.vertexColors && geometry.hasAttribute('color')) c = c.mul(S.vertexColor()); if (geometry.hasAttribute('iKl')) c = c.mul(S.varying(S.attribute('iKl', 'vec3'))); else if (object.instanceColor) c = c.mul(S.instanceColor);
     const dc = S.diffuseColor, ruw = pR, met = pM, nm = pN, em = pE; dc.assign(S.vec4(c)); dc.a.assign(dc.a.mul(S.materialOpacity));
-    ruw.assign(S.materialRoughness); met.assign(S.materialMetalness); em.assign(S.materialEmissive); nm.assign(this.normalMap ? S.materialNormal : S.negateOnBackSide(S.normalViewGeometry));
+    ruw.assign(S.materialRoughness); met.assign(S.materialMetalness); em.assign(S.materialEmissive); nm.assign(this.normalMap && !G.q.simpel ? S.materialNormal : S.negateOnBackSide(S.normalViewGeometry));
     env.zet('vColor', S.vec4(c)).zet('diffuseColor', dc).zet('roughnessFactor', ruw).zet('metalnessFactor', met).zet('normal', nm).zet('totalEmissiveRadiance', em);
     if (this.map) env.zet('map', S.texture(this.map)); if (h.cut) voer(CUT, env); voer(h.fColor, env); if (this.alphaTest > 0) dc.a.lessThan(S.materialAlphaTest).discard();
     voer(h.fRough, env); voer(h.fNormal, env); if (h.snow !== '0.') voer(SNOW(h.snow), env); voer(h.fEmis, env); if (!this.transparent) dc.a.assign(1); this._env = env;
   }
-  setupVariants(b) { super.setupVariants(b); const h = this.ng; if (h?.fMat) { const e = this._env; e.zet('material.specularColor', S.specularColor).zet('material.specularColorBlended', S.specularColorBlended).zet('material.specularF90', S.specularF90).zet('material.roughness', S.roughness).zet('material.clearcoat', S.clearcoat).zet('material.clearcoatRoughness', S.clearcoatRoughness); voer(h.fMat, e); } }
-  setupEnvironment(b) { if (this.envMap || this.envNode || !G.hemel) return super.setupEnvironment(b); return new Omgeving(this, this._env || new Env(basisEnv()).zet('vW', S.positionWorld)); }
-  setupLightingModel(b) { const m = super.setupLightingModel(b), h = this.ng, e = this._env; if (h?.fAo) { const f = m.indirect; m.indirect = function (q) { f.call(this, q); const r = q.context.reflectedLight; for (const k in r) e.zet('reflectedLight.' + k, r[k]); if (this.clearcoat) e.zet('ccDirect', this.clearcoatSpecularDirect).zet('ccIndirect', this.clearcoatSpecularIndirect); voer(h.fAo, e); }; } return m; }
+  setupVariants(b) { if (G.q.simpel) return; super.setupVariants(b); const h = this.ng; if (h?.fMat) { const e = this._env; e.zet('material.specularColor', S.specularColor).zet('material.specularColorBlended', S.specularColorBlended).zet('material.specularF90', S.specularF90).zet('material.roughness', S.roughness).zet('material.clearcoat', S.clearcoat).zet('material.clearcoatRoughness', S.clearcoatRoughness); voer(h.fMat, e); } }
+  setupEnvironment(b) { if (this.envMap || this.envNode || !(G.hemel || G.q.simpel)) return super.setupEnvironment(b); return new (G.q.simpel ? Lucht : Omgeving)(this, this._env || new Env(basisEnv()).zet('vW', S.positionWorld)); }
+  setupLightingModel(b) { if (G.q.simpel) return new Mat(); const m = super.setupLightingModel(b), h = this.ng, e = this._env; if (h?.fAo) { const f = m.indirect; m.indirect = function (q) { f.call(this, q); const r = q.context.reflectedLight; for (const k in r) e.zet('reflectedLight.' + k, r[k]); if (this.clearcoat) e.zet('ccDirect', this.clearcoatSpecularDirect).zet('ccIndirect', this.clearcoatSpecularIndirect); voer(h.fAo, e); }; } return m; }
   setupLighting(b) { const o = super.setupLighting(b), h = this.ng; if (!h?.fEnd) return o; const u = S.vec3(o).toVar(); this._env.zet('outgoingLight', u); voer(h.fEnd, this._env); return u; }
 };
 export class Std extends Ng(T.MeshStandardNodeMaterial) { static get type() { return 'NgStd'; } }
@@ -97,7 +118,8 @@ export class Veel extends T.Mesh {
 }
 /** Haakjes toevoegen. Alle stukken zijn GLSL; vHead/fHead zijn declaraties, de rest zijn opdrachten.
  *  v = vertex (transformed, objectNormal), f = fragment (diffuseColor, roughnessFactor, normal, totalEmissiveRadiance ...). */
-export function patch(mat, { refl, vHead = '', vBegin = '', vNormal = '', fHead = '', fColor = '', fRough = '', fNormal = '', fEmis = '', fEnd = '', fAo = '', fMat = '', uniforms = {}, key = '', envK, envS, snow = '1.', cut = true, schaduw = null, vSchaduw = '', extra = null, eigenPlaats = false, hal, omgf }) {
+export function patch(mat, { refl, vHead = '', vBegin = '', vNormal = '', fHead = '', fColor = '', fRough = '', fNormal = '', fEmis = '', fEnd = '', fAo = '', fMat = '', uniforms = {}, key = '', envK, envS, snow = '1.', cut = true, schaduw = null, vSchaduw = '', extra = null, eigenPlaats = false, hal, omgf, simpel = null }) {
+  if (G.q?.simpel) { if (simpel) ({ refl, fHead, fColor, fRough, fNormal, fEmis, fEnd, snow } = { refl, fHead, fColor, fRough, fNormal, fEmis, fEnd, snow, ...simpel }); const na = refl + fEmis + fEnd + snow; fNormal = mag(fNormal, na); fRough = mag(fRough, fNormal + na); }
   const vary = new Map(), alle = { ...U, ...uniforms }, h = { id: key ? key + '#' + (nr++) : 'm' + nr++, refl, hal, omgf, envK, envS, snow, cut, fColor, fRough, fNormal, fEmis, fEnd, fAo, fMat };
   const nieuw = () => { const e = new Env(basisEnv()); e.f = new Map(); if (extra) for (const k in extra) e.zet(k, extra[k]); return e; };
   let fe = null; h.frag = () => { if (!fe) { fe = nieuw(); kop(vHead.replace(/attribute[^;]*;/g, m => m), fe, { U: alle, vary }); kop(fHead, fe, { U: alle, vary }); fe.zet('vW', S.positionWorld).zet('gl_FragCoord', S.screenCoordinate).zet('gl_FrontFacing', S.frontFacing).zet('vUv', S.uv()).zet('vMapUv', S.uv()).zet('vNormal', S.normalViewGeometry); } return new Env(fe); };
