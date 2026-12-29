@@ -239,7 +239,6 @@ function muurRichting(o, d, t, bereik) {
 }
 function mikpunt(cam) {
   cam.getWorldPosition(_orig); cam.getWorldDirection(_dir);
-  if (G.view3d && !G.view3d()) { _orig.set(pl.x, pl.y + 1.35, pl.z); _dir.set(Math.cos(pl.h), 0, -Math.sin(pl.h)); }
   // begin pas ter hoogte van de speler: wat achter je staat telt niet
   const v = Math.max(0, (pl.x - _orig.x) * _dir.x + (pl.y + 1.4 - _orig.y) * _dir.y + (pl.z - _orig.z) * _dir.z) * (pl.mode === 'walk' ? 1 : .6);
   _orig.addScaledVector(_dir, v);

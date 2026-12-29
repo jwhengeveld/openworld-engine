@@ -1,4 +1,4 @@
-// De app zelf: het spel beeldvullend en liggend, het scherm blijft aan, en de terugknop doet wat Esc in het spel doet.
+// De app zelf: het spel beeldvullend en liggend, het scherm blijft aan, en de terugknop sluit wat openstaat of opent het menu.
 package app.jwh.opencity;
 
 import android.os.Build;
@@ -20,12 +20,12 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
-    /** waar is de speler? 'buiten' = laad- of startscherm, 'menu' = het menu van het spel, 'esc' = er valt iets met Esc te doen.
-        Meer weet de app niet van het spel; levert het spel ooit zelf NG.terug(), dan gaat die voor. */
+    /** NG.terug() doet in het spel zelf wat de terugknop hoort te doen en zegt wat: 'dicht' (een scherm gesloten), 'menu' (menu geopend)
+        of 'buiten' (hoofdmenu). Is die er niet (nog aan het laden, ouder spel), dan kijkt de app zelf en drukt op Esc: 'esc', 'oudmenu', 'buiten'. */
     private static final String STAND = "(function(){if(window.NG&&NG.terug)return NG.terug();"
         + "if(document.querySelector('dialog[open]'))return 'esc';"
         + "if(document.body.classList.contains('start'))return 'buiten';"
-        + "var m=document.getElementById('menu');return m&&!m.hidden?'menu':'esc'})()";
+        + "var m=document.getElementById('menu');return m&&!m.hidden?'oudmenu':'esc'})()";
     private static final long NOG_EEN_KEER = 2500;
     private long gevraagd;
     private Toast melding;
@@ -69,15 +69,15 @@ public class MainActivity extends BridgeActivity {
 
     private void terug() {
         WebView wv = getBridge().getWebView();
+        // twee keer kort na elkaar: weg, zonder het spel nog iets te laten doen
+        if (gevraagd > 0 && SystemClock.uptimeMillis() - gevraagd < NOG_EEN_KEER) { weg(); return; }
         wv.evaluateJavascript(STAND, uit -> {
-            if (SystemClock.uptimeMillis() - gevraagd < NOG_EEN_KEER) { weg(); return; }
-            boolean buiten = "\"buiten\"".equals(uit);
-            if (buiten || "\"menu\"".equals(uit)) {
+            if ("\"buiten\"".equals(uit) || "\"menu\"".equals(uit) || "\"oudmenu\"".equals(uit)) {
                 gevraagd = SystemClock.uptimeMillis();
                 melding = Toast.makeText(this, "Nog een keer terug om af te sluiten", Toast.LENGTH_SHORT);
                 melding.show();
             }
-            if (!buiten) esc(wv);
+            if ("\"esc\"".equals(uit) || "\"oudmenu\"".equals(uit)) esc(wv);
         });
     }
 

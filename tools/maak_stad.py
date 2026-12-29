@@ -284,6 +284,8 @@ def bouw(sid, args):
                 lagen.append('kunst')
     except (OSError, ValueError, AttributeError):
         pass
+    # lagen die met de hand zijn toegevoegd (wegdek, spelfoto's) blijven staan: dit script beheert alleen zijn eigen vier
+    lagen += [n for n in stad.get('lagen', []) if n not in ('borden', 'drukte', 'kleurkaarten', 'kunst') and n not in lagen]
     if stad.get('lagen', []) != lagen:
         stad['lagen'] = lagen
         schrijf_stad(os.path.join(sdir, 'stad.json'), stad)

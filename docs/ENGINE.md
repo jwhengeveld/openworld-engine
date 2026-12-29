@@ -393,8 +393,9 @@ Alleen de eerste regel is verplicht. Wat ontbreekt krijgt een gewone waarde of b
 | `stallingen` | parkeergarages en fietsenstallingen op de kaart: `[x, z, 'P1' of 'F']` |
 | `regenboog` | regenboogzebrapaden `[x, z, looprichting, halve breedte, halve lengte]` |
 | `wijzers`, `bussen`, `tram`, `firmas`, `wijnen`, `drift` | namen op borden, bussen, vrachtwagens en etiketten |
+| `adres` | openbaar adres van het spel voor uitnodigingen vanuit de app; zonder geldt `adres` uit `engine/versie.json` |
 | `races`, `kartbanen`, `ringen`, `fotoplekken`, `boeven`, `ov`, `ziekenhuis` | gegevens van een spel. Ontbreekt de lijst, dan staat het spel niet in het menu; wordt het toch gestart, dan valt het terug op vrij rondlopen |
-| `lagen` | extra bestanden die de stad heeft: `borden`, `drukte`, `kleurkaarten`, `spelfotos` (een foto per spel in `tex/spel/`). Het spel haalt alleen op wat hier staat |
+| `lagen` | extra bestanden die de stad heeft: `borden`, `drukte`, `kleurkaarten`, `spelfotos` (een foto per spel in `tex/spel/`), `kunst` (beelden uit `data/kunst.json`), `weg` (matrixborden voor de stand Nu). Het spel haalt alleen op wat hier staat |
 | `gevelstukken` | losse gevels die de kaart niet kent: `['flat' \| 'poort' \| 'gat', x0, z0, x1, z1, …]` |
 | `automix` | eigen cijfers voor het verkeer: `{soorten: {hatch, estate, suv, van}, kleuren: [[r, g, b, aandeel]]}`; zonder gelden landelijke cijfers |
 | `vleugelpak` | sprongen voor het vleugelpak: `[{id, naam, hoog, naar: [x, z], uit: [dx, dz], doelen?}]`. Zonder deze lijst kiest het spel zelf sprongen rond het beginpunt |

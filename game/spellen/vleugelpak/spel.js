@@ -24,7 +24,7 @@ const VAST = [
   { id: 'ziekenhuis', naam: 'Ziekenhuis', hoog: 620, naar: [-190, 235], uit: [-1, -.4], doelen: [[-28, 265], [-52, 499]] },
 ];
 const [BX, BZ] = STAD.start || STAD.startWeg || [0, 0];
-const PLEKKEN = STAD.vleugelpak?.length ? STAD.vleugelpak : STAD_ID === 'nieuwegein' ? VAST : [['midden', 'Midden', 0, 0], ['noord', 'Noordkant', 0, -700], ['oost', 'Oostkant', 700, 0], ['zuid', 'Zuidkant', 0, 700], ['west', 'Westkant', -700, 0]]
+export const PLEKKEN = STAD.vleugelpak?.length ? STAD.vleugelpak : STAD_ID === 'nieuwegein' ? VAST : [['midden', 'Midden', 0, 0], ['noord', 'Noordkant', 0, -700], ['oost', 'Oostkant', 700, 0], ['zuid', 'Zuidkant', 0, 700], ['west', 'Westkant', -700, 0]]
   .map(([id, naam, dx, dz]) => ({ id, naam, hoog: 600, naar: [BX + dx, BZ + dz], uit: [-(dx || 1), -dz || 0] })).filter(p => { const [x, z] = p.naar; return x > GEB.x + 100 && x < GEB.x + GEB.w - 100 && z > GEB.z + 100 && z < GEB.z + GEB.h - 100; });
 /** drie open plekken om op te landen: vlak bij het doel, niets erboven en geen water, ruim uit elkaar */
 function openPlekken([nx, nz]) {

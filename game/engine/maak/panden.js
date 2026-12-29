@@ -1,5 +1,5 @@
 // Gebouwen: driehoeken (uit het 3D-bestand van het Kadaster, of zelf opgetrokken uit een plattegrond) worden gevel- en dakvlakken met maten in centimeters, zoals tools/buildings.py ze maakt.
-import { vul, doos, driehoeken, rechthoek, zwaar, opp, dun, rang } from './meetkunde.js'; import { Net3 } from './pakker.js';
+import { vul, driehoeken, rechthoek, opp, dun, rang } from './meetkunde.js'; import { Net3 } from './pakker.js';
 export const STIJL = { oud: 0, rij70: 1, rij90: 2, modern: 3, flat70: 4, flatnieuw: 5, kantoor: 6, winkel: 7, industrie: 8, schuur: 9, ziekenhuis: 11, kerk: 12 };
 const KL = { apartments: 'flat', church: 'kerk', chapel: 'kerk', cathedral: 'kerk', mosque: 'kerk', temple: 'kerk', hospital: 'ziekenhuis', industrial: 'industrie', warehouse: 'industrie', hangar: 'industrie', factory: 'industrie', office: 'kantoor', government: 'kantoor', civic: 'kantoor', public: 'kantoor', school: 'kantoor', college: 'kantoor', university: 'kantoor', kindergarten: 'kantoor', hotel: 'kantoor', train_station: 'kantoor', retail: 'winkel', supermarket: 'winkel', commercial: 'winkel', parking: 'winkel', kiosk: 'winkel', shed: 'schuur', garage: 'schuur', garages: 'schuur', carport: 'schuur', hut: 'schuur', greenhouse: 'schuur', farm_auxiliary: 'schuur', barn: 'schuur' };
 function stijl(jaar, m2, h, soort, nr) {

@@ -120,6 +120,9 @@ function bouwRoute(def) {
   return { id: def.id, naam: def.naam, rondes: def.rondes, prijs: def.prijs, P, C, len: total * def.rondes, x: P[0][0], z: P[0][1], h0 };
 }
 
+/** het startteken (kaart, dichtbij de start) meteen op het begin van de rijlijn, niet pas na de eerste keer starten. De lijn zelf wordt pas bij de start bewaard: dan is de weg beter bekend */
+function zetStart(r) { if (r.l) return; const l = legLijn({ ...r, C: [] }); r.x = l.x[0]; r.z = l.z[0]; r.h0 = l.h[0]; }
+
 /** de rijlijn: de vaste uit lijnen.js als die bij deze route hoort, anders nu berekend. De poorten en de start komen op die lijn te staan */
 function legLijn(r) {
   if (r.l) return r.l;
@@ -165,6 +168,7 @@ export function buildRaces(sc) {
     const r = bouwRoute(d);
     if (r) streetRaces.push(r);
   }
+  streetRaces.forEach((r, i) => setTimeout(() => zetStart(r), 300 * (i + 1)));
 }
 
 export const activeRace = () => active;
@@ -395,9 +399,9 @@ function stapKoers(a, dt, cur) {
   const l = a.l, q = a.pli, afstand = Math.hypot(l.x[q] - pl.x, l.z[q] - pl.z), terug = pl.vx * Math.cos(l.h[q]) - pl.vz * Math.sin(l.h[q]) < -5;
   a.fout = terug && afstand < 30 ? a.fout + dt : 0;
   const voorbij = cur && afstand < 45 && q * l.len / l.n > cur.ls + 45;
-  a.wegT = voorbij || afstand > 40 ? a.wegT + dt : 0;
+  a.wegT = voorbij || afstand > 40 ? a.wegT + dt : 0; if (!a.wegT || !a.gemeld) a.gemeld = 0;
   if (a.fout > 1.2) ui.toast(`Verkeerde kant op. Keer om, of ${opAanraak() ? 'kies bij Keuzes: Terug op de baan' : `zet je terug met ${uitlegToets('K')}`}`, 'baan');
-  else if (a.wegT > 2) ui.toast(`${voorbij ? 'Controlepunt gemist' : 'Je bent van de baan'}. ${opAanraak() ? 'Kies bij Keuzes: Terug op de baan' : `${uitlegToets('K')} zet je terug`}`, 'baan');
+  else if (a.wegT > 2 && (voorbij ? 2 : 1) > a.gemeld) { a.gemeld = voorbij ? 2 : 1; /* één keer per uitstapje, niet elk beeld */ ui.toast(`${voorbij ? 'Controlepunt gemist' : 'Je bent van de baan'}. ${opAanraak() ? 'Kies bij Keuzes: Terug op de baan' : `${uitlegToets('K')} zet je terug`}`, 'baan'); }
 }
 
 /** vastgereden (gas erop en toch niet vooruit) of al lang van de baan: dan sta je vanzelf weer op de lijn. Op een tablet zit die knop diep in de la */

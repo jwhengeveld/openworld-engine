@@ -9,6 +9,8 @@ body.vl-cockpit :is(#speed,#vlucht .hoog,#vlucht .gas){display:none}
 /* aanraakscherm: hoogte en gas naast de meter in plaats van over het toestel en onder de knoppen; actie en toeter doen in de lucht niets */
 body.touch[data-mode=vliegen] #vlucht .hoog{right:calc(50% + 104px);bottom:30px;transform:none}
 body.touch[data-mode=vliegen] #vlucht .gas{right:auto;left:calc(50% + 104px)}
+/* liggende telefoon: daar staat de meter krap tegen de knoppen, dus er los boven */
+@media(max-height:520px){body.touch[data-mode=vliegen] #vlucht .gas{left:auto;right:28px;bottom:168px;height:94px}}
 body.touch[data-mode=vliegen] :is(#t-act,#t-horn){display:none}
 /* het wijkbord onder het kompas in plaats van eroverheen */
 body[data-mode=vliegen] #wijk{top:84px}body[data-mode=vliegen] #wijk:not(.on){transform:translate(-50%,-260%)}

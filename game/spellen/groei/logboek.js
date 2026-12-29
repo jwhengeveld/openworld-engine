@@ -1,7 +1,7 @@
 // Het logboek: een tabblad in het menu met je niveau, wat er vandaag te doen is, je prestaties, wat je vrijspeelde, records en plekken.
 import { G } from '../../engine/kern/core.js'; import { STAD, STAD_ID, eigenSleutel, sleutel } from '../../engine/kern/stad.js'; import { haak } from '../../engine/kern/haken.js';
 import { S as sv, fmt } from '../../engine/kern/voortgang.js'; import { pl } from '../../engine/speler/player.js';
-import { menu } from '../ui.js'; import { PLACES, game, goTo } from '../game.js'; import { GAME_MODES } from '../modes.js'; import { streetRaces } from '../race/race.js'; import { BANEN } from '../kart/kartbaan.js'; import { lessenKeuze, bekijkRijbewijs } from '../rijles/rijles.js'; import { KLASSEN } from '../kart/kartrijden.js';
+import { menu } from '../ui.js'; import { PLACES, game, goTo } from '../game.js'; import { GAME_MODES } from '../modes.js'; import { streetRaces } from '../race/race.js'; import { PLEKKEN } from '../vleugelpak/spel.js'; import { BANEN } from '../kart/kartbaan.js'; import { lessenKeuze, bekijkRijbewijs } from '../rijles/rijles.js'; import { KLASSEN } from '../kart/kartrijden.js';
 import { S, stad } from './opslag.js'; import { PRESTATIES } from './prestaties.js'; import { SOORTEN, BELONINGEN } from './beloningen.js';
 import { groei, niveau, dag, week, haalbaar, heeft, spellen } from './groei.js'; import { gekozen, kies } from './beloon.js'; import { el, balk } from './meld.js';
 
@@ -85,7 +85,7 @@ function records() {
   const br = +lees(sleutel('brandweer-cijfer')); rij('Brandweer', 'Beste cijfer', br && br.toFixed(1).replace('.', ','));
   const sl = +lees(sleutel('sloop-best')); rij('Slopen', 'Meeste punten', sl && getal(sl));
   const dr = +lees(eigenSleutel('ng-drone-race', 'drone-race')); rij('Fotodrone', 'Poortjes', dr && fmt(dr));
-  for (const p of STAD.vleugelpak?.plekken || []) { const v = +lees(sleutel('vleugelpak-' + p.id)); rij('Vleugelpak', p.naam, v && `${getal(v)} punten`); }
+  for (const p of PLEKKEN) { const v = +lees(sleutel('vleugelpak-' + p.id)); rij('Vleugelpak', p.naam, v && `${getal(v)} punten`); }
   for (const [t, n] of [['sport', 'Sportvliegtuig'], ['jet', 'Straaljager'], ['heli', 'Helikopter']]) { const v = +lees(eigenSleutel('ng-vlucht-', 'vlucht-') + t); rij('Vliegen', `Ringen, ${n.toLowerCase()}`, v && fmt(v)); }
   for (const r of game.races) rij('Rondlopen', r.naam, sv[r.id] && fmt(sv[r.id]));
   rij('Rondlopen', 'Sterrenronde', sv.speurtocht?.beste && fmt(sv.speurtocht.beste)); rij('Rondlopen', 'Langste drift', sv.bestDrift && `${getal(sv.bestDrift)} punten`); rij('Rondlopen', 'Verste sprong', sv.bestJump && `${sv.bestJump.toFixed(1).replace('.', ',')} m`);

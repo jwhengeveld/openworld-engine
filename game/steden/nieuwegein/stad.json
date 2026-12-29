@@ -6,7 +6,7 @@
   "bron": "nl",
   "rijdt": "rechts",
   "dichtheid": 2800,
-  "lagen": ["borden", "drukte", "kleurkaarten", "spelfotos"],
+  "lagen": ["borden", "drukte", "kleurkaarten", "spelfotos", "weg"],
   "inwoner": "Geiner",
   "schepenNamen": ["NIEUWE ZORG", "GEERTRUIDA", "ZONDER HAAST", "VREESWIJK I", "DE JONGE JUTPHAAS", "NOG EVEN DOOR", "HOOP OP KOFFIE", "MERWESTEIN"],
   "taal": "nl",
@@ -256,7 +256,7 @@
     ["Merwestein", 540, 160]
   ],
   "bussen": ["74  Nieuwegein Centrum", "77  Utrecht Centraal", "65  IJsselstein", "48  Vianen Lekbrug", "74  Fokkesteeg via Zuilenstein", "80  Houten Station", "Geen dienst", "99  Verkeerde Kant Op", "47  Stadshuis", "66  Galecop P+R"],
-  "firmas": {"bloemen": "Jutphaas", "opslag": ["PLOFSLUIS", "Sinds 1937 in het Kanaal in de weg"], "koel": "Merwede Koelvers", "bouw": "Bouwstoffen Zuilenstein"},
+  "firmas": {"bloemen": "Jutphaas", "opslag": ["PLOFSLUIS", "Sinds 1937 in het Kanaal in de weg"], "koel": "Merwede Koelvers", "bouw": "Bouwstoffen Zuilenstein", "verhuis": "VAN DER GEIJN", "bakker": "Geinbrood", "drank": "Lek & Linge", "pakket": "GeinExpress", "teken": "030", "net": ["GeinNet", "Sneller dan de sneltram"]},
   "tram": {"eindpunt": ["Nieuwegein-Zuid", "Utrecht Centraal", "IJsselstein-Zuid", "Utrecht Centraal"], "kort": {"Nieuwegein Stadscentrum": "Nieuwegein City", "Nieuwegein-Centrum": "Nieuwegein City"}, "einde": {"1": ["Verder dan dit bestaat de wereld niet. We gaan terug!", "Hierachter ligt Utrecht. Daar vind je toch geen parkeerplek. We keren om"], "2": ["Hierachter ligt IJsselstein, naar men zegt. We keren om", "IJsselstein is vol. De tram maakt kop en rijdt terug"], "3": ["Verder dan dit bestaat de wereld niet. We gaan terug!", "Hierachter ligt Utrecht. Daar vind je toch geen parkeerplek. We keren om"]}},
   "rand": [
     [-99999, -900, -1400, 99999, "Hier begint de rest van IJsselstein. Dat is een ander spel"],

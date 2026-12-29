@@ -52,6 +52,8 @@ const straks = {}; let tik = 0, toet = 0, gauw = [];
 function bijwerken() { gauw = []; if (live.aan && live.haltes.length) { for (const r of live.ritten) { if (!isTrein(r) || r.uit) continue; const k = plek(r); if (!k || !sporen[k[0]]) continue; const q = Object.create(r); q.v = r.v - 17; straks.i = r.i; stand(q, straks); gauw.push({ i: k[0], r, s0: k[1], n: wagens(r), tot: straks.d - k[1] }); } } else for (const e of eigen) { const u = (G.time + e.fase) % e.elke; gauw.push({ i: e.t.i, e, n: e.t.n, tot: eigenS(e, u + 17)[0] }); }
   for (const q of over) { q.dicht = 0; for (const g of gauw) for (const [i, s] of q.punten) if (g.i === i) { const nu = plaats(g)[0]; if (nu > -160 && nu < 1e8 && s > nu - g.n * WAGEN - 8 && s < g.tot + 14) q.dicht = 1; } } }
 const PL = [0, 0]; function plaats(g) { if (g.r) { stand(g.r); PL[0] = g.r.d - g.s0; PL[1] = g.r.tempo; } else [PL[0], PL[1]] = eigenS(g.e, (G.time + g.e.fase) % g.e.elke); return PL; }
+/** voor de kaart: het midden van elke trein die nu op het spoor staat */
+export const treinPlekken = () => treinen.map(q => { const t = sporen[q.i], P = { x: 0, y: 0, z: 0 }; tp(t, clamp(q.s - q.n * WAGEN / 2, 0, t.L), P); return P; });
 /** bepaalt waar de treinen nu rijden en laat bellen en geluiden horen */
 export function updateTreinen(dt, pl) { if (!sporen.length || !M) return; if ((tik -= dt) < 0) { tik = .5; bijwerken(); }
   treinen.length = 0; for (const g of gauw) { const [s, v] = plaats(g), t = sporen[g.i], lang = g.n * WAGEN; if (s <= 0 || s - lang >= t.L || treinen.length >= MAX || treinen.some(o => o.i === g.i && s < o.s + lang && s > o.s - o.n * WAGEN)) continue; treinen.push({ i: g.i, s, v, n: g.n, r: g.r }); }

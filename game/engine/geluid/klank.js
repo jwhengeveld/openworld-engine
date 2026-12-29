@@ -36,7 +36,7 @@ let stil = 0;
 export function stapMuziek(dt) { if (!ac || !info) return; const st = (G.set.muz ?? .6) > .01 && G.set.vol > .01 ? G.muziekStand?.() : null, n = ac.currentTime, rust = document.body.classList.contains('paused') ? .35 : 1; duikT = Math.max(0, duikT - dt); mbus.gain.setTargetAtTime((G.set.muz ?? .6) * .95 * rust * (duikT > 0 ? .42 : 1), n, duikT > 0 ? .04 : .25);
   const over = st?.over && (buf.get(st.over)?.L || (bereid(st.over), null)) ? st.over : null, wil = new Map(); if (st) { wil.set(st.naam, over ? 0 : 1); if (over) wil.set(over, 1); }
   for (const [k, w] of wil) { const o = loopt.get(k) || begin(k); if (!o) continue; if (k === over && !o.over) { o.over = true; o.snel = true; } o.m.gain.setTargetAtTime(w, n, w ? (k === over || o.was0 ? .05 : .4) : .06); o.was0 = !w; if (k === over) o.S.forEach(q => q.g.gain.setTargetAtTime(1, n, .02)); else o.S.forEach((q, i) => { const v = st.lagen[i] ?? 0; q.g.gain.setTargetAtTime(v, n, v > (q.v || 0) ? .5 : 1.1); q.v = v; q.s.playbackRate.setTargetAtTime(st.tempo || 1, n, .4); }); o.weg = 0; }
-  for (const [k, o] of loopt) if (!wil.has(k)) { o.m.gain.setTargetAtTime(0, n, o.over ? .08 : .45); if ((o.weg = (o.weg || 0) + dt) > (o.over ? .5 : 2.6)) { eind(k); if (!G.muziekHoud?.includes(k)) buf.delete(k); } }
+  for (const [k, o] of loopt) if (!wil.has(k)) { o.m.gain.setTargetAtTime(0, n, o.over ? .08 : .45); if ((o.weg = (o.weg || 0) + dt) > (o.over ? .5 : 2.6)) { eind(k); buf.delete(k); } }
   stil = loopt.size && [...wil.keys()].some(k => loopt.has(k)) ? 1 : 0; }
 /** klinkt er nu muziek? dan zwijgt de autoradio */
 export const muziekAan = () => !!stil;

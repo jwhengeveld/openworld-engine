@@ -6,6 +6,11 @@ const DB_VER = 3;
 let engineVer = '2.2.0';
 let dbP = null;
 
+/** draait het spel als app (Android of desktop)? Dan staan de bestanden al op het toestel */
+export const IN_APP = !!(globalThis.NG_DESKTOP || globalThis.Capacitor?.isNativePlatform?.());
+/** een bestand dat bij de app zelf zit (geen adres van elders): niet nog eens in de opslag zetten */
+const ingebouwd = key => IN_APP && !/^https?:/.test(key);
+
 /** stelt de versie in waaronder de enginebestanden in de cache staan */
 export const setEngineCacheVersion = v => { if (v) engineVer = String(v); };
 
@@ -73,7 +78,7 @@ export async function haalNet(url, opties = {}, tel, stil = 20000) {
 
 /** haalt een bestand uit de offline cache, of null als het er niet is */
 export async function cacheGet(key) {
-  if (overslaan(key)) return null;
+  if (overslaan(key) || ingebouwd(key)) return null;
   const db = await openDb();
   if (!db) return null;
   const k = cacheKey(key);
@@ -111,7 +116,7 @@ export async function cacheDel(key) {
 
 /** bewaart een kopie van een bestand in de offline cache */
 export function cachePut(key, data) {
-  if (overslaan(key)) return;
+  if (overslaan(key) || ingebouwd(key)) return;
   // meteen kopiëren: daarna mag wie het ophaalde er zelf in werken
   const buf = data instanceof Uint8Array ? data.slice().buffer : data instanceof ArrayBuffer ? data.slice(0) : null;
   if (!buf) return;
@@ -156,7 +161,7 @@ async function clearByPrefix(storeName, prefix, behalve = null) {
 export const cacheClearCity = id => clearByPrefix('bin', `city:${id}@`);
 
 /** Bestanden van een vorige versie opruimen, anders groeit de opslag bij elke update. */
-export const cacheOpruimen = async () => { const ns = activeCityNs(); if (ns !== 'engine' && !globalThis.STAD?._viaUrl) await clearByPrefix('bin', ns.split('@')[0] + '@', ns + ':'); await clearByPrefix('bin', 'engine@', `engine@${engineVer}:`); };
+export const cacheOpruimen = async () => { const ns = activeCityNs(); if (IN_APP && !globalThis.STAD?._viaUrl) { await clearByPrefix('bin', 'engine@'); if (ns !== 'engine') await clearByPrefix('bin', ns + ':'); } /* wat een oudere app bewaarde is nu overbodig */ if (ns !== 'engine' && !globalThis.STAD?._viaUrl) await clearByPrefix('bin', ns.split('@')[0] + '@', ns + ':'); await clearByPrefix('bin', 'engine@', `engine@${engineVer}:`); };
 
 /** Verwijder alleen gecachete engine-bestanden (stadstegels blijven intact). */
 export const cacheClearEngine = () => clearByPrefix('bin', 'engine');

@@ -236,8 +236,8 @@ void roof(inout vec3 col){ vec3 p=dk(vY); float u=vU.x/100.,v=vU.y/100.,W=vU.z/1
   if(rd<.17&&hel>14.){ float k=(rd-.08)/.09; n=vec3(0.,k*.8,.7); col=tc*(.85+.3*h11(floor(u/.33)))*mix(.45,1.,smoothstep(.0,.02,abs(fract(u/.33)-.5)*.33)); gR=.7; } if(v<.06){col*=.55;} n.xy*=pan; n.x+=.34*fijn*cos(kol*6.283); gNw=normalize(Tg*n.x-D*n.y+N*n.z); }
  else if(vK>1.5||(s==8&&hb<.45)){ // stalen dak met felsnaden
   float z=fract(u/.50)-.5; col=mix(vec3(.30,.31,.32),p*.9,.55)*(.85+.25*fbm(vec2(u*.4,v*.15)+hs*30.)); float nd=smoothstep(.055,.02,abs(z))*smoothstep(90.,15.,dist); col*=1.-.35*nd; n=vec3(sign(z)*nd*.7,0.,1.); gR=.42; gMet=.55; vec2 h=normalize(vec2(N.x,N.z)+vec2(1e-4,0.)); vec3 Tg=vec3(-h.y,0.,h.x); gNw=normalize(N+Tg*n.x); }
- else { float e=min(min(u,W-u),min(v,H-v)); bool veg=hb>.93||(p.g>max(p.r,p.b)*1.06&&gl<.3); vec2 uw=vec2(u,v);
-  if(veg&&e>.45){ lay(7.,vW.xz/2.2,a,n,r); col=mix(a*vec3(.9,.95,.45),vec3(.24,.075,.045)*(a.g*5.),smoothstep(.45,.62,fbm(vW.xz*.4+hb*9.))); }
+ else { float e=min(min(u,W-u),min(v,H-v)); bool groen=p.g>max(p.r,p.b)*1.06&&gl<.3,nieuw=s==3||s==5; /* sedum alleen waar het pand erbij past (nieuw, kantoor, ziekenhuis): groen op de luchtfoto is elders meestal een boom erboven */ bool veg=groen&&(nieuw||s==6||s==11); if(groen&&!veg)p=vec3(gl); vec2 uw=vec2(u,v);
+  if(veg&&e>.45){ lay(7.,vW.xz/2.2,a,n,r); col=mix(a*vec3(.9,.95,.45),vec3(.15,.09,.055)*(a.g*5.),smoothstep(.45,.62,fbm(vW.xz*.4+hb*9.))); }
   else if((hb<.30&&gl>.08)||veg){ lay(5.,uw/1.6,a,n,r); col=a*mix(vec3(1.),p/max(gl,.02),.35)*mix(.45,.85,smoothstep(.06,.35,gl))*(.8+.4*fbm(uw*.3+hs*20.)); }
   else { lay(13.,uw/2.,a,n,r); col=mix(vec3(.045),vec3(.22,.215,.205),smoothstep(.10,.50,gl))*mix(vec3(1.),p/max(gl,.02),.25)*(lum(a)/.2); float bn=fract(u)-.5; col*=1.-.35*smoothstep(.03,.0,abs(bn))*smoothstep(120.,30.,dist); col*=.90+.20*h21(vec2(floor(u+.5),floor(v/6.+hs*3.))); }
   vec2 lap=floor(uw/vec2(2.7,1.6)+hb*9.); col*=1.-.16*step(.90,h21(lap))+.10*step(h21(lap+5.),.06); col*=mix(.76,1.,smoothstep(.12,1.1,e+.5*vn(uw*1.7))); /* reparatielappen en vuil langs de rand */

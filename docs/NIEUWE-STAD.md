@@ -333,7 +333,7 @@ Wat je daarvan overneemt:
 
 ### Laag 13. Namen
 
-In `stad.json`, met de hand: `naam`, `inwoner`, `schepenNamen`, `firmas` (`{bloemen, opslag[2], koel, bouw}`, op vrachtwagens), `bussen`, `wijzers` (`[naam, x, z]`, wegwijzers; route 1 vult die al), `wijnen`, `drift`. Ontbreekt iets, dan is er een gewone waarde of blijft het weg. **Tijd:** een uur.
+In `stad.json`, met de hand: `naam`, `inwoner`, `schepenNamen`, `firmas` (`{bloemen, opslag[2], koel, bouw, verhuis, bakker, drank, pakket, teken, net[2]}`, op vrachtwagens en busjes; `teken` is de korte tekst in het rondje, `net` naam en leus van het glasvezelbusje), `bussen`, `wijzers` (`[naam, x, z]`, wegwijzers; route 1 vult die al), `wijnen`, `drift`. Ontbreekt iets, dan is er een gewone waarde of blijft het weg. **Tijd:** een uur.
 
 ### Laag 14. Kleine dingen op de kaart
 

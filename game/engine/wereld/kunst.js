@@ -4,15 +4,17 @@ import * as T from 'three'; import { heeftLaag } from '../kern/stad.js'; import 
 const DATA = heeftLaag('kunst') ? json('kunst').catch(() => null) : null;
 const BREED = 320, HOOG = 80, KOL = 4;
 
-/** 0 = beeld (figuur), 1 = zuil of steen, 2 = vorm, 3 = fontein */
-const soort = s => /statue|bust|beeld|buste|standbeeld/i.test(s) ? 0 : /memorial|monument|gedenk|steen|zuil|poort|gate/i.test(s) ? 1 : /fountain|fontein/i.test(s) ? 3 : 2;
+/** 0 = beeld (figuur), 1 = zuil of steen, 2 = vorm, 3 = fontein, 4 = poort of boog */
+const soort = s => /poort\b|poortgebouw|\bgate\b|boog\b|\barch\b/i.test(s) ? 4 : /statue|bust|beeld|buste|standbeeld/i.test(s) ? 0 : /memorial|monument|gedenk|steen|zuil/i.test(s) ? 1 : /fountain|fontein/i.test(s) ? 3 : 2;
 function vormen() {
   const steen = b => b.col([.34, .32, .29]).mat(.85), brons = b => b.col([.07, .095, .075]).mat(.42, .7), sokkel = (b, h = .9) => { steen(b); b.at(0, .07, 0).box(1.05, .14, 1.05); b.at(0, .14 + h / 2, 0).box(.72, h, .72); b.at(0, h + .19, 0).box(.86, .1, .86); };
   const f = new GB(); sokkel(f); brons(f); f.at(0, 1.62, 0).cyl(.14, .28, .95, 9); f.at(0, 2.2, 0).sph(.15, 10, 8); f.at(0, 1.86, 0, Math.PI / 2).cyl(.06, .06, .66, 6);
   const z = new GB(); sokkel(z, .3); steen(z); z.at(0, 1.3, 0).box(.56, 1.7, .26); z.at(0, 2.15, 0, Math.PI / 2).cyl(.28, .28, .26, 16);
   const v = new GB(); sokkel(v, .7); brons(v); v.at(0, 1.66, 0).tor(.45, .11, 8, 28); v.at(.12, 1.74, 0).sph(.17, 12, 8);
   const w = new GB(); steen(w); w.at(0, .2, 0).cyl(1.5, 1.55, .4, 24, true); w.at(0, .4, 0, Math.PI / 2).tor(1.5, .09, 6, 32); w.col([.03, .09, .11]).mat(.05); w.at(0, .28, 0).cyl(1.46, 1.46, .04, 24); steen(w); w.at(0, .6, 0).cyl(.14, .22, .9, 10); w.at(0, 1.1, 0).cyl(.55, .2, .16, 16);
-  return [f, z, v, w].map(b => b.build());
+  /* twee pijlers met een boog erboven */ const g = new GB(); steen(g); for (const x of [-1.1, 1.1]) { g.at(x, 1.2, 0).box(.5, 2.4, .6); g.at(x, 2.45, 0).box(.62, .14, .72); }
+  for (let i = 0; i < 9; i++) { const a = (i + .5) / 9 * Math.PI; g.at(Math.cos(a) * 1.1, 2.5 + Math.sin(a) * 1.1, 0, 0, 0, a + Math.PI / 2).box(.44, .42, .6); }
+  return [f, z, v, w, g].map(b => b.build());
 }
 
 /** plaatst beelden en gedenktekens met naamplaatjes uit de kunstgegevens */
@@ -29,9 +31,9 @@ export async function buildKunst(scene) {
   const maak = t => {
     if (staat.has(t.k)) return; const p = [], n = [], u = [], ix = [], vast = [];
     L.forEach((q, i) => { if (tegelOp(q.x, q.z) !== t) return; const y = ground(q.x, q.z).h; if (collide({ x: q.x, z: q.z }, .7, y)) return; /* in een gevel of gebouw: daar zien we het niet */
-      sc[q.s].add([q.x, y, q.z, 0]); const o = { x: q.x, z: q.z, y, r: q.s === 3 ? 1.55 : .55 }; poles.add(o); vast.push(o);
-      const uit = q.s === 3 ? 1.57 : .366, hy = q.s === 1 ? .3 : q.s === 3 ? .24 : .62, b = .34, h = b * HOOG / BREED, u0 = i % KOL / KOL, v0 = (i / KOL | 0) / rijen, u1 = u0 + 1 / KOL, v1 = v0 + 1 / rijen;
-      for (const kant of [1, -1]) { const m = p.length / 3, z = q.z + kant * (q.s === 1 ? .531 : uit); for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p.push(q.x + dx * b * kant, y + hy + dy * h, z); n.push(0, 0, kant); } u.push(u0, v1, u1, v1, u1, v0, u0, v0); ix.push(m, m + 1, m + 2, m, m + 2, m + 3); } });
+      sc[q.s].add([q.x, y, q.z, 0]); for (const dx of q.s === 4 ? [-1.1, 1.1] : [0]) { const o = { x: q.x + dx, z: q.z, y, r: q.s === 3 ? 1.55 : q.s === 4 ? .4 : .55 }; poles.add(o); vast.push(o); } /* onder een poort loop je door */
+      const uit = q.s === 3 ? 1.57 : q.s === 4 ? .31 : .366, hy = q.s === 1 ? .3 : q.s === 3 ? .24 : q.s === 4 ? 1.5 : .62, b = q.s === 4 ? .24 : .34, px = q.s === 4 ? q.x - 1.1 : q.x /* bij een poort hangt de naam op een pijler */, h = b * HOOG / BREED, u0 = i % KOL / KOL, v0 = (i / KOL | 0) / rijen, u1 = u0 + 1 / KOL, v1 = v0 + 1 / rijen;
+      for (const kant of [1, -1]) { const m = p.length / 3, z = q.z + kant * (q.s === 1 ? .531 : uit); for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p.push(px + dx * b * kant, y + hy + dy * h, z); n.push(0, 0, kant); } u.push(u0, v1, u1, v1, u1, v0, u0, v0); ix.push(m, m + 1, m + 2, m, m + 2, m + 3); } });
     if (!ix.length) return; const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(p, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); geo.setIndex(ix);
     const mesh = new T.Mesh(geo, mat); mesh.detail = .62; mesh.matrixAutoUpdate = false; scene.add(mesh); staat.set(t.k, { mesh, vast });
   };

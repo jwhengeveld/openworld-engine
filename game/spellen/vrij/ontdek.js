@@ -1,7 +1,7 @@
 // Plekken om te ontdekken in een stad die er zelf geen heeft (automatisch gebouwd): uit de gegevens van de kaart zelf, dus
 // kunstwerken (data/kunst.json), water met een naam, winkelstraten en de hoogste gebouwen. Ze gaan in de lijst van het spel
 // (PLACES), zodat ontdekken, de kaart, de kijker en het menu ze net zo behandelen als de vaste plekken van een stad.
-import { STAD } from '../../engine/kern/stad.js';
+import { STAD, heeftLaag } from '../../engine/kern/stad.js';
 import { json, uitpakUrl, rand } from '../../engine/kern/core.js';
 import { verUit } from '../../engine/wereld/tegel.js';
 import { nearest, streetAt, CARS } from '../../engine/wereld/net.js';
@@ -20,7 +20,7 @@ function voeg(id, naam, x, z, straal, tekst, tussen = 90) {
 const straatTekst = (x, z) => { const s = streetAt(x, z); return s ? ` Te vinden aan de ${s}.` : ''; };
 
 async function kunst() {
-  const d = await json('kunst').catch(() => null); let n = 0;
+  const d = heeftLaag('kunst') ? await json('kunst').catch(() => null) : null; /* een geleende kaart mag geen 404 geven */ let n = 0;
   for (const [x, z, naam, soort, qid, maker, jaar] of d?.punten || []) {
     if (n >= 14) break;
     if (voeg(`o-${qid}`, naam, x, z, 22, `${hoofdletter(soort || 'kunstwerk')}${maker ? ` van ${maker}` : ''}${jaar ? ` uit ${jaar}` : ''}.${straatTekst(x, z)}`, 35)) n++;

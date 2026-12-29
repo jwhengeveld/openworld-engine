@@ -9,7 +9,7 @@ Engine, spellen en steden delen één object: `G` uit `engine/kern/staat.js`. He
 3. `regels` (`kern/spelregels.js`), als een spel de engine iets oplegt;
 4. pas daarna `G`. Zet er dan een regel uitleg `/** … */` bij en vul deze lijst aan.
 
-Hieronder staan alle 225 namen. Haakjes betekenen dat het een functie is. Paden zijn vanaf `game/engine/`, `game/steden/` of `game/` (alles onder `spellen/`), zonder `.js`.
+Hieronder staan alle 222 namen. Haakjes betekenen dat het een functie is. Paden zijn vanaf `game/engine/`, `game/steden/` of `game/` (alles onder `spellen/`), zonder `.js`.
 
 ## Tijd en lus
 
@@ -53,7 +53,6 @@ Hieronder staan alle 225 namen. Haakjes betekenen dat het een functie is. Paden 
 | `kijkerZoom()` | Huidige vergroting van de kijker | `beeld/kijker` | `speler/camera` |
 | `kijkNu` | Huidige kijkstand: 3d, top of iso | `beeld/view` | `beeld/kijker`, `spellen/scherm/uitleg` |
 | `shake()` | Laat het beeld schudden met een sterkte van 0 tot 1 | `speler/camera` | `effect/knal`, `effect/sloop`, `spellen/actie/combat` en 7 meer |
-| `view3d()` | Zou zeggen of het beeld in 3D is, voor richten; nergens ingevuld | gereedschap of test | `spellen/actie/combat` |
 | `viewDrag()` | Gebruikt muisbeweging om platte kijkstanden te draaien; geeft de rest terug | `spel.js` | `speler/player` |
 | `viewYaw` | Draaihoek van het beeld in radialen | `beeld/view` | `effect/fx`, `geluid/akoestiek`, `geluid/voorbij` en 5 meer |
 | `vr` | Kijkafstand in de platte standen; 0 in 3D | `beeld/view` | `beeld/render`, `leven/aanvoer`, `leven/life` en 4 meer |
@@ -195,7 +194,6 @@ Hieronder staan alle 225 namen. Haakjes betekenen dat het een functie is. Paden 
 | `heliVol` | Hoe luid de politiehelikopter klinkt, van 0 tot 1 | `spellen/actie/politie` | `geluid/audio` |
 | `honk()` | Laat de claxon van auto o horen, zachter op afstand | `geluid/audio` | `leven/verkeer` |
 | `liftV` | 1 als de lift beweegt binnen 14 m van de kijker, anders 0 | `nieuwegein/lift` | `geluid/binnenklank` |
-| `muziekHoud` | Muzieknummers die in het geheugen mogen blijven; nergens ingevuld | gereedschap of test | `geluid/klank` |
 | `muziekStand()` | Zegt welke muziek nu moet klinken: naam, lagen en tempo | `spellen/modes` | `geluid/klank` |
 | `sireneVol` | Hoe luid de sirene klinkt, van 0 tot 1 | `spellen/actie/politie`, `spellen/ambulance/ambulance`, `spellen/brandweer/brandweer` en 1 meer | `geluid/audio` |
 | `tramBell()` | Laat de tramschel van tram t horen als die dichtbij is | `geluid/audio` | `ov/tramdienst` |
@@ -309,9 +307,8 @@ Hieronder staan alle 225 namen. Haakjes betekenen dat het een functie is. Paden 
 | `deelMs` | Opgetelde tijd in ms die het opdelen van grote vormen in vakken kostte | `beeld/afstand` | `beeld/afstand` |
 | `doos` | Maakt van elke winkelkamer een kleine kale ruimte; het etalagegereedschap zet dit aan | gereedschap of test | `wereld/binnen` |
 | `halFout` | Namen van looproutesoorten in de hal die niet aangesloten konden worden | `nieuwegein/hal` | `nieuwegein/hal` |
-| `kartAuto` | Laat de karts van spelers vanzelf rijden; nergens in het spel aangezet | gereedschap of test | `spellen/kart/kart` |
+| `kartAuto` | Laat de karts van spelers vanzelf rijden, voor proefritten; het spel zelf zet dit nooit aan | gereedschap of test | `spellen/kart/kart` |
 | `proef` | Onderdelen van de stad die aan de testfuncties worden toegevoegd | `nieuwegein/stad` | `spel.js` |
 | `regie()` | Vaste camera voor foto's en filmbeelden; krijgt de camera om te zetten | gereedschap of test | `beeld/view` |
 | `ronden` | Aantal keer dat tekenwerk in een extra ronde is geknipt | `beeld/ronden` | `beeld/ronden` |
 | `shaderLijst` | Verzamelt de gebouwde shaders als daar bij het starten om gevraagd is | `beeld/render` | gereedschap of test |
-| `zaakAltijd` | Laat winkelinrichting ook in platte standen zien; nergens in het spel aangezet | gereedschap of test | `wereld/zaak` |

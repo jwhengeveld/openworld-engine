@@ -2,6 +2,7 @@
 // stad ligt waar dezelfde lijn doorloopt. Alle steden staan in Rijksdriehoek (stad.json: rd en venster), dus een plek in de ene stad
 // is om te rekenen naar de andere. De overtocht onthouden we in sessionStorage; daarna laadt de pagina de andere stad.
 import { STAD, STAD_ID } from '../kern/stad.js';
+import { gladSpoor } from './rijlijn.js';
 const SLEUTEL = 'ov-overtocht', haal = async p => { try { const r = await fetch(p, { signal: AbortSignal.timeout?.(20000) }); return r.ok ? await r.json() : null; } catch { return null; } };
 const eenmaal = new Map(), json = p => { let q = eenmaal.get(p); if (!q) eenmaal.set(p, q = haal(p).then(j => { if (!j) eenmaal.delete(p); return j; })); return q; };
 const naarRd = (x, z, rd = STAD.rd) => [rd[0] + x, rd[1] - z], naarWereld = (p, rd = STAD.rd) => [p[0] - rd[0], rd[1] - p[1]];
@@ -13,6 +14,9 @@ export function dichtstbij(lijnen, x, z, hx, hz, max = 600) { let b = null; for 
 /** de buslijnen uit ov.json als lijnen met punten (alleen die met dit nummer) */
 function busvormen(O, nr) { if (!O) return []; return O.patronen.filter(p => String(O.lijnen[p[0]]?.[1]) === nr).map(p => { const s = p[3], pts = []; let x = 0, y = 0, d = 0; for (let i = 0; i < s.length; i += 3) { x += s[i]; y += s[i + 1]; d += s[i + 2]; pts.push({ x: x / 10, z: -y / 10, s: d }); } return { nr, p: pts, L: d }; }); }
 
+/** de wereld van een buurstad met hetzelfde gladgestreken spoor als de tram daar zelf rijdt (gladSpoor past de gegevens aan: een keer) */
+const glad = W => { if (W && !W._glad) { W._glad = 1; gladSpoor(W); } return W; };
+
 /** ligt er voorbij deze plek een andere stad waar de lijn verder gaat? soort: 'tram' (of 'trein') of 'bus'; (hx, hz) is de rijrichting.
  *  Geeft { id, naam, lijn, soort, rd, hx, hz } of null. `lijst` is er voor proeven: [{ id, stad, basis }] in plaats van steden.json */
 export async function overkant({ soort, lijn, x, z, hx, hz }, lijst) {
@@ -20,7 +24,7 @@ export async function overkant({ soort, lijn, x, z, hx, hz }, lijst) {
   lijst ||= (await json('steden/steden.json'))?.steden?.filter(s => s.id !== STAD_ID && /^[a-z0-9-]+$/.test(s.id)) || [];
   for (const q of lijst) { const S = q.stad || await json(`steden/${q.id}/stad.json`), V = S?.venster; if (!S?.rd || !V || (!q.basis && S.data && S.data !== `steden/${q.id}/data/`)) continue; /* een proefstad die de gegevens van een andere stad leent is geen buurstad */
     const [a, b] = naarWereld(rd, S.rd); if (a < V.x - 400 || a > V.x + V.w + 400 || b < V.z - 400 || b > V.z + V.h + 400) continue;
-    const basis = q.basis || S.data || `steden/${q.id}/data/`, L = soort === 'bus' ? busvormen(await json(basis + 'ov.json'), lijn) : sporen(await json(basis + 'world.json')).filter(t => t.nr === lijn);
+    const basis = q.basis || S.data || `steden/${q.id}/data/`, L = soort === 'bus' ? busvormen(await json(basis + 'ov.json'), lijn) : sporen(glad(await json(basis + 'world.json'))).filter(t => t.nr === lijn);
     // de lijn moet daar ook echt liggen en nog een eind doorgaan, anders sta je er meteen weer aan het eind
     const d = dichtstbij(L, a, b, hx, hz, 250); if (d && d.t.L - d.s > 200) return { id: q.id, naam: S.naam || q.naam || q.id, lijn, soort, rd, hx, hz }; }
   return null; }

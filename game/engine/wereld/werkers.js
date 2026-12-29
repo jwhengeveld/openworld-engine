@@ -1,5 +1,6 @@
 // Hulpdraden (tegelwerk.js) die tegels ophalen en uitrekenen, en welke tegel eerst aan de beurt is.
 import { STAD, stadsbestand } from '../kern/stad.js';
+import { IN_APP } from '../kern/cache.js';
 import { G, uitpakUrl } from '../kern/core.js';
 import { tegelUit, verUit } from './tegel.js';
 import { verdeel } from './gevel.js';
@@ -14,7 +15,7 @@ function werkerPool() {
   const n = Math.min(6, Math.max(2, (navigator.hardwareConcurrency || 4) - 2));
   for (let i = 0; i < n; i++) {
     try {
-      const w = new Worker(new URL('./tegelwerk.js', import.meta.url), { type: 'module', name: JSON.stringify({ id: STAD.id, versie: STAD.versie || '1.0.0', pakket: STAD._uitPakket ? 1 : 0, viaUrl: STAD._viaUrl ? 1 : 0, gaten: STAD.gaten }) });
+      const w = new Worker(new URL('./tegelwerk.js', import.meta.url), { type: 'module', name: JSON.stringify({ id: STAD.id, versie: STAD.versie || '1.0.0', pakket: STAD._uitPakket ? 1 : 0, viaUrl: STAD._viaUrl ? 1 : 0, app: IN_APP ? 1 : 0, gaten: STAD.gaten }) });
       const slot = { w, i, hoorde: 0, dood: false };
       w.onmessage = e => {
         const { id, v, fout } = e.data;

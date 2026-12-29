@@ -2,6 +2,8 @@
 // Ondersteunt privé-kamers (?room=CODE) en automatische publieke sharding (<stad>-1 t/m <stad>-15).
 import { joinRoom } from 'trystero/mqtt';
 import { STAD_ID, STAD, sleutel, leesOud } from '../kern/stad.js';
+import { IN_APP } from '../kern/cache.js';
+import { ENGINE_INFO } from '../kern/updates.js';
 
 const APP_ID = `opencity-${STAD_ID}-v1`;
 export const MAX_PLAYERS_PER_ROOM = 20;
@@ -46,6 +48,16 @@ export function schoonNaam(naam) {
 // per medespeler hoeveel berichten: [per seconde, uitschieter]; een houding komt normaal 15 keer per seconde
 const TEMPO = { pose: [30, 45], meta: [2, 8], honk: [.7, 3] };
 const MAX_META = 800; // tekens; een gewoon bericht is er zo'n 250
+
+/** de link om iemand in kamer `code` uit te nodigen. Een app draait op een adres van het toestel zelf: daar geldt het openbare adres
+    uit stad.json ("adres") of anders dat van de engine (versie.json) */
+export function uitnodigLink(code) {
+  if (!IN_APP) return location.href;
+  const u = new URL(STAD.adres || ENGINE_INFO.adres || location.href);
+  if (!STAD.adres) u.searchParams.set('stad', STAD_ID);
+  u.searchParams.set('room', code);
+  return u.href;
+}
 
 export const MODE_CODES = { walk: 0, car: 1, bike: 2, tram: 3, drone: 4, boat: 5, plane: 6 };
 export const CODE_MODES = ['walk', 'car', 'bike', 'tram', 'drone', 'boat', 'plane'];

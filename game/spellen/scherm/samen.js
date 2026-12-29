@@ -1,5 +1,5 @@
 // Het venster voor samen spelen: naam, code, kleur en wie er is.
-import { zetSamen } from '../../engine/samen/network.js';
+import { zetSamen, uitnodigLink } from '../../engine/samen/network.js';
 import { ui } from '../../engine/kern/melding.js';
 import { G } from '../../engine/kern/core.js';
 import { $ } from './basis.js';
@@ -37,7 +37,7 @@ export function initSamen() {
     $('mp-invite').onclick = async () => {
       if (!G.mpApi) return;
       const code = await G.mpApi.invite();
-      try { await navigator.clipboard.writeText(location.href); ui.toast(`Link gekopieerd. De kamercode is ${code}`); }
+      try { await navigator.clipboard.writeText(uitnodigLink(code)); ui.toast(`Link gekopieerd. De kamercode is ${code}`); }
       catch { ui.toast(`Je privékamer heeft code ${code}`); }
     };
     $('mp-join').onclick = async () => {
