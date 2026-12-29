@@ -32,6 +32,7 @@ Handige bouwstenen: `nearest(x, z, FEET)` geeft een plek op een pad of weg, `gro
 | `politie/` | Politie | `politiedienst.js` |
 | `brandweer/` | Brandweer | `brandweer.js` |
 | `ambulance/` | Ambulance | `ambulance.js` |
+| `bezorgen/` | Bezorgen: krantenwijk, pakketten, maaltijden | `krant.js`, `pakket.js`, `maaltijd.js`, `basis.js`, `adressen.js`, `gooien.js`, `hinder.js`, `beeld.js`, `scherm.js`, `teksten.js` |
 | `vliegen/` | Vliegen | `vliegtuig.js`, `toestel.js`, `cockpit.js` |
 | `drone/` | Fotodrone | `drone.js` |
 | `vleugelpak/` | Vleugelpak | `vlucht.js`, `hoogte.js`, `model.js` |
@@ -183,6 +184,10 @@ speel('fluit', .8);
 ```
 
 Beelden net zo: `new URL('./tex/bord.webp', import.meta.url).href`. Eigen opmaak: `spel.css` in de map en `css: true` in `spel.js`. De muziek zelf (`game/snd/muziek.json`) is gedeeld.
+
+## Een spel in meerdere bestanden: `bezorgen/`
+
+`spel.js` is alleen de ingang: het beschrijft het spel en geeft elke aanroep (`stap`, `stand`, `markers`, `toets`, `hulp`) door aan de dienst die draait. Elke dienst staat in een eigen bestand met dezelfde namen (`begin`, `stap`, `klaar`, `eind`), de gedeelde stand en het afrekenen in `basis.js`, het zoeken van adressen in `adressen.js`, wat je in de wereld ziet in `beeld.js` en de eigen vakken op het scherm in `scherm.js`. `begin()` geeft `true`, of een zin als er in deze stad te weinig adressen zijn.
 
 ## Een nieuw spel
 

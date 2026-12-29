@@ -1,0 +1,95 @@
+// Pakketten: acht adressen, zelf de volgorde kiezen, netjes parkeren, uitstappen en naar de deur. Breekbaar wil rustig rijden.
+import { G, angDiff, clamp } from '../../engine/kern/core.js'; import { pl, leave } from '../../engine/speler/player.js'; import { input } from '../../engine/kern/input.js'; import { nearest, CARS } from '../../engine/wereld/net.js';
+import { ui } from '../../engine/kern/melding.js'; import { speel } from '../../engine/geluid/klank.js'; import { sfx } from '../../engine/geluid/audio.js'; import { goTo, setWay } from '../game.js';
+import { klok, ver } from '../deel.js'; import { B, inBus, opWeg, goed, fout, reeksErbij, reken } from './basis.js'; import { buurten, adressen, zaken, laad, afst } from './adressen.js';
+import { klant, zetRing, zetPijl, zetDoos } from './beeld.js'; import { toonPlan, sluitPlan, planToets, afstanden, kortste, rondeLengte, zetKnop, LETTER } from './scherm.js'; import { zin } from './teksten.js';
+
+const N = { kort: 6, gewoon: 8, lang: 8 }, RUIM = { kort: [50, 260], gewoon: [60, 380], lang: [100, 650] };
+/** R: { L: adressen (index = nummer - 1), M, volg, best, gedaan: [nummers], heel: 100, park } */
+let R = null, vorig = 0, rem = 0;
+const rest = () => R.volg.filter(i => !R.gedaan.includes(i));
+const volgendeStop = () => { const i = rest()[0]; return i ? R.L[i - 1] : null; };
+/** staat de bus netjes: langs de straat, niet dwars en niet midden op de weg of ver op de stoep */
+function parkeert(c) {
+  const q = nearest(c.x, c.z, CARS, 30); if (!q) return false;
+  const scheef = Math.abs(angDiff(q.h, c.h)); return Math.min(scheef, Math.PI - scheef) < .3 && q.d < (q.e.k <= 3 ? 8 : 6);
+}
+export const pakket = {
+  async begin(mijn) {
+    const n = N[B.lengte], [min, max] = RUIM[B.lengte]; let L = [], depot = null;
+    for (const c of buurten(8, 350).slice(0, 4)) {
+      const d = zaken(c.x, c.z, 260, null, 1)[0], s = opWeg(d.x, d.z); inBus(s.x, s.z, s.h); await laad(s.x, s.z); if (mijn !== B.beurt) return false;
+      const q = adressen(s.x, s.z, min, max, n); if (q.length > L.length) { L = q; depot = { x: s.x, z: s.z, h: s.h, naam: d.naam }; } if (L.length >= n) break;
+    }
+    if (L.length < 3) return 'Hier zijn te weinig adressen voor een pakketronde.';
+    await laad(depot.x, depot.z); if (mijn !== B.beurt) return false; inBus(depot.x, depot.z, depot.h);
+    const P = [depot, ...L], M = afstanden(P), best = kortste(M);
+    const breek = new Set(); while (breek.size < Math.min(3, L.length)) breek.add(1 + (Math.random() * L.length | 0));
+    R = { L, P, M, best, volg: best.volg.map((_, i) => i + 1), gedaan: [], breek, heel: 100, gebroken: 0, netjes: 0, man: null, depot, klap: 0 };
+    B.T = Math.round(best.len / 7 + L.length * 22 + 45); vorig = 0; rem = 0;
+    this.kies(true); return true;
+  },
+  /** de kaart met alle adressen; bij het begin staat de klok nog stil */
+  kies(eerste) {
+    if (!R) return; const gedaan = R.gedaan; B.fase = 'plan'; input.enabled = false; G.losMuis?.(); zetKnop();
+    const klaar = volg => { if (!R) return; R.volg = gedaan.length ? [...gedaan, ...volg.filter(i => !gedaan.includes(i))] : volg; B.fase = 'rit'; input.enabled = true; speel('start', .7); this.wijs(); if (eerste) ui.toast(`Vanaf ${R.depot.naam}: eerst naar ${volgendeStop().naam}`, 'bz-start'); };
+    toonPlan({ P: R.P, M: R.M, volg: eerste ? [] : R.volg, breek: R.breek, klaar });
+  },
+  wijs() { const s = volgendeStop(); if (s) goTo(s.x, s.z, 1); else setWay(null); },
+  stap(dt) {
+    if (!R || B.fase !== 'rit') return;
+    const c = B.bus, rijdt = pl.mode === 'car', v = rijdt ? Math.abs(pl.v) : 0;
+    // hard remmen en klappen: alleen tellen zolang er nog iets breekbaars achterin ligt
+    const vracht = [...R.breek].some(i => !R.gedaan.includes(i)); rem += (((vorig - v) / Math.max(dt, .008)) - rem) * Math.min(1, dt * 8); vorig = v;
+    if (vracht && rijdt && B.t > 2 && rem > 7) this.schade((rem - 7) * dt * 6);
+    R.klap -= dt;
+    const open = rest().map(i => R.L[i - 1]); let bij = null; for (const a of open) { const d = afst(a, pl); if (!bij || d < bij.d) bij = { a, d }; }
+    // de klant komt pas naar buiten als je in de buurt bent
+    if (bij && bij.d < 90 && !bij.a.man) bij.a.man = klant(bij.a);
+    const stop = volgendeStop(); zetPijl(0, stop, 2.6);
+    for (const a of open) if (a.man) a.man.h = Math.atan2(-(pl.z - a.man.z), pl.x - a.man.x);
+    const aan = bij && !rijdt && pl.mode === 'walk' && bij.d < 5; R.bij = bij && bij.d < 5 ? bij.a : null;
+    zetRing(!rijdt && bij && bij.d < 60 ? bij.a : stop, aan ? 'groen' : 'wit', 1.8);
+    if (pl.mode === 'walk' && bij && c && afst(c, bij.a) < 45) { zetDoos({ x: pl.x + Math.cos(pl.h) * .38, z: pl.z - Math.sin(pl.h) * .38, y: pl.y + 1.02, h: pl.h }); } else zetDoos();
+    zetKnop(aan ? 'Aanbellen' : null, 'E');
+    if (B.t >= B.T) this.klaar(false);
+  },
+  schade(n) { if (!R) return; const was = R.heel; R.heel = Math.max(0, R.heel - n); if (Math.floor(was / 10) !== Math.floor(R.heel / 10)) { ui.toast('Rustig, er rinkelt iets achterin', 'bz-breek'); speel('glas', .3); } },
+  bots(v) { if (R && B.fase === 'rit' && pl.mode === 'car' && R.klap <= 0 && v > 2 && [...R.breek].some(i => !R.gedaan.includes(i))) { R.klap = .5; this.schade(clamp(v * 3, 5, 30)); } },
+  bel() {
+    const a = R?.bij, c = B.bus; if (B.fase !== 'rit' || !a || pl.mode !== 'walk') return false;
+    if (!c || afst(c, a) > 45) { ui.toast('Het pakje ligt nog in de bus. Zet hem wat dichterbij', 'bz-ver'); return true; }
+    const i = R.L.indexOf(a) + 1, netjes = parkeert(c), breekbaar = R.breek.has(i); R.gedaan.push(i); speel('klik', .8); sfx.bell(); R.bij = null; zetDoos(); zetKnop();
+    let euro = 4, tekst = zin('pak');
+    if (netjes) { R.netjes++; euro += 1; }
+    if (breekbaar) { if (R.heel >= 80) { euro += 2; tekst = zin('breek'); } else { R.gebroken++; tekst = zin('stuk'); } }
+    const heel = !breekbaar || R.heel >= 80; if (netjes && heel) euro += reeksErbij(); else B.reeks = 0;
+    B.verdiend += euro; if (heel) goed(); else fout(); if (a.man) a.man.act = 'zwaai';
+    ui.toast(`${tekst} ${zin(netjes ? 'park' : 'scheef')}`, 'bz-pak' + i);
+    if (rest().length) this.wijs(); else this.klaar(true);
+    return true;
+  },
+  klaar(alles) {
+    const n = R.L.length, k = R.gedaan.length, lengte = rondeLengte(R.M, R.gedaan), beste = alles ? R.best.len : 0, kort = alles && lengte <= beste * 1.08, heel = R.heel >= 80;
+    const over = Math.max(0, B.T - B.t); if (alles) B.verdiend += over * .06 + (kort ? 8 : 0);
+    const st = k < n * .6 ? 0 : 1 + (kort ? 1 : 0) + (alles && heel ? 1 : 0); setWay(null); zetKnop(); zetRing(); zetPijl(0); zetDoos();
+    const km = m => `${(m / 1000).toFixed(2).replace('.', ',')} km`;
+    reken({ sterren: st, klaar: alles, rijen: [['Pakjes', `${k} van ${n}`], ...alles ? [['Jouw ronde', km(lengte)], ['Kortste ronde', km(beste)]] : [], ['Netjes geparkeerd', `${R.netjes} van ${k}`], ['Breekbaar', `${Math.round(R.heel)}% heel`]],
+      tekst: !alles ? 'De werkdag zit erop, de rest gaat morgen mee.' : kort ? 'Een ronde waar een postduif jaloers op is.' : 'Alles bezorgd. Met een andere volgorde kan het korter.',
+      tellers: { bez_route_best: alles && lengte <= beste * 1.01 ? 1 : 0 }, opnieuw: B.opnieuw });
+  },
+  toets(k) { if (B.fase === 'plan') return planToets(k) || k === 'KeyE' || k === 'KeyM'; return false; },
+  actie() { if (B.fase === 'rit' && pl.mode === 'walk' && R?.bij) return this.bel(); return false; },
+  knop() { this.bel(); },
+  stand() {
+    if (!R) return null; const s = volgendeStop(), over = Math.max(0, B.T - B.t), vracht = [...R.breek].some(i => !R.gedaan.includes(i));
+    return { groot: `${R.gedaan.length}/${R.L.length}`, eenheid: 'pakjes', t: s ? `${s.naam}${R.breek.has(R.L.indexOf(s) + 1) ? ' (breekbaar)' : ''}` : 'Pakketten', s: `${s ? ver(afst(s, pl)) + ', ' : ''}nog ${klok(over)}, € ${Math.round(B.verdiend)}`,
+      balk: vracht ? { naam: `Breekbaar ${Math.round(R.heel)}% heel`, p: R.heel / 100, kl: R.heel < 80 ? '#e0662a' : '#3ddc84' } : { naam: `Nog ${klok(over)}`, p: over / B.T, kl: over < 30 ? '#e0662a' : '#3ddc84' } };
+  },
+  doel: () => R && volgendeStop(),
+  markers: () => R ? rest().map((i, n) => ({ x: R.L[i - 1].x, z: R.L[i - 1].z, r: n ? 7 : 10, c: n ? '#0c2448' : '#c8561a', s: '#fff', tx: LETTER[i - 1] })) : [],
+  prompt: () => B.fase === 'rit' && pl.mode === 'walk' && R?.bij ? 'Aanbellen' : null,
+  hulp: m => m === 'car' ? [['Uitstappen', 'E'], ['Volgorde', 'I'], ['Kaart', 'M']] : [['Aanbellen of instappen', 'E'], ['Rennen', 'Shift'], ['Kaart', 'M']],
+  keuzes: () => R && B.fase === 'rit' ? [{ t: 'Volgorde opnieuw kiezen', f: () => pakket.kies() }] : [],
+  eind() { if (R) setWay(null); R = null; sluitPlan(); input.enabled = true; },
+};

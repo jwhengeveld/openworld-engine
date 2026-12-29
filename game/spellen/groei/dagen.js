@@ -16,6 +16,7 @@ const DAG = [
   ['drone', 'foto_gemaakt', 3, 'Maak 3 drone-foto’s'],
   ['vleugelpak', 'sprong', 1, 'Maak een sprong in het vleugelpak'],
   ['sloop', 'sloop_ronde', 1, 'Speel een rondje slopen'],
+  ['bezorgen', 'bez_klaar', 1, 'Rond een bezorgdienst af'],
 ];
 const WEEK = [
   ['verschillend', 5, 'Speel 5 verschillende spellen'], ['meters', 25000, 'Leg 25 kilometer af, hoe je maar wilt'],
