@@ -7,7 +7,7 @@ import { tramCam, tramNaloop } from '../ov/tram.js';
 import { input } from '../kern/input.js';
 import { inside, toL } from '../wereld/shops.js';
 import { pl } from './player.js';
-import { beeldhoek, standVan, HURK } from './kijkstand.js';
+import { beeldhoek, standVan, rustigTempo, HURK } from './kijkstand.js';
 
 /** waar de camera achter de speler staat */
 export const cp = new T.Vector3();
@@ -31,6 +31,7 @@ function onderPlafond(ty, px, py, pz, f) {
   return f;
 }
 let oogH = 1.64,
+  tempo = 0,
   onder = 0,
   camD = 4.2,
   shake = 0,
@@ -102,6 +103,7 @@ export function camera(dt, cam) {
     camInit = true;
     return;
   }
+  tempo = veh && camInit ? rustigTempo(tempo, Math.abs(pl.v), dt) : Math.abs(pl.v);
   if (pl.fp || eerste('binnenin', pl) || pl.lift === 'g' || G.mikKijker?.() || G.kijkerAan?.()) {
     const voet = pl.mode === 'walk',
       stand = standVan(true, G.set?.ogen, G.set?.achter);
@@ -135,9 +137,9 @@ export function camera(dt, cam) {
           basis = beeldhoek(G.set?.fov, voet ? stand : 'ogen');
         setFov(
           cam,
-          z > 0.02 ? lerp(basis - 2, G.mikZoom(), z) : basis + (voet ? 0 : Math.min(4, Math.abs(pl.v) * 0.1)),
+          z > 0.02 ? lerp(basis - 2, G.mikZoom(), z) : basis + (voet ? 0 : Math.min(4, tempo * 0.1)),
           z > 0.02 ? dt * 5 : voet ? dt * 3 : dt * 0.6
-        ); /* achter het stuur verandert de kijkhoek nauwelijks met de snelheid: anders zoomt het beeld bij elk gas geven en remmen */
+        ); /* achter het stuur volgt de kijkhoek de rustige snelheid: anders zoomt het beeld bij elk gas geven en remmen */
       }
     }
     camInit = true;
@@ -150,13 +152,10 @@ export function camera(dt, cam) {
   const mz = pl.mode === 'walk' ? G.mikM?.() || 0 : 0;
   const pb = !inside.on && plafond(pl.x, pl.z, pl.y + 0.3) !== null;
   onder = lerp(onder, pb ? 1 : 0, 1 - Math.exp(-dt * 2.5));
-  const v = Math.abs(pl.v),
+  const v = veh ? tempo : Math.abs(pl.v),
     D =
       pl.mode === 'car'
-        ? 5.6 +
-          v * 0.055 +
-          (pl.nitroTik || 0) * 0.35 +
-          (TYPES[pl.car.type].k === 'van' ? 1.3 : TYPES[pl.car.type].big ? 6.5 : 0)
+        ? 5.6 + v * 0.055 + (TYPES[pl.car.type].k === 'van' ? 1.3 : TYPES[pl.car.type].big ? 6.5 : 0)
         : pl.mode === 'bike'
           ? 4.1
           : lerp(dicht ? 1.9 : lerp(3.3, 2.75, onder), dicht ? 1.5 : 1.85, mz),
@@ -206,7 +205,7 @@ export function camera(dt, cam) {
   if (y0 < g) cam.rotation.x = Math.max(pl.pitch - Math.atan2(g - y0, Math.max(0.6, camD * D)) * (1 - mz), -1.35);
   /* tegen een helling op: over het hoofd heen omlaag kijken, zodat je jezelf blijft zien */ setFov(
     cam,
-    lerp(62 + Math.min(9, v * 0.22) + (pl.nitroOn ? 5 : 0), 48, mz),
+    lerp(62 + Math.min(9, v * 0.22) + (pl.mode === 'car' ? smooth(12, 42, v) * 4 : 0), 48, mz),
     mz > 0.02 ? dt * 4 : dt * 0.7
   );
   camInit = true;

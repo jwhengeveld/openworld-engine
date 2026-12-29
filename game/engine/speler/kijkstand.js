@@ -1,4 +1,4 @@
-// De camerastanden te voet en het rekenwerk van lopen uit eigen ogen: richting, tempo en beeldhoek. Alleen rekenwerk.
+// Rekenwerk voor de camera en het lopen: standen te voet, looprichting, beeldhoek en de rustige snelheid van de rijcamera.
 
 /** in de volgorde waarin de camerawissel ze langsgaat: eerst achter de speler, dan uit eigen ogen */
 export const STANDEN = ['achter', 'schouder', 'ogen', 'breed', 'lijf'];
@@ -28,3 +28,11 @@ export const optrek = (dt, fp, stil) => 1 - Math.exp(-dt * (fp ? (stil ? 28 : 20
 /** hoe ver omhoog en omlaag je kunt kijken, in radialen */
 export const begrensKijk = p => Math.min(1.2, Math.max(-1.35, p));
 export const HURK = { oog: 1.05, tempo: 1.3 };
+
+/** de snelheid waar de rijcamera naar kijkt: loopt traag achter de echte aan, met hooguit 2 m/s per seconde.
+ *  Zo pompen beeldhoek en afstand niet bij gas los en weer vast, schakelen of nitro */
+export function rustigTempo(nu, v, dt) {
+  const stap = (v - nu) * (1 - Math.exp(-dt * 0.4)),
+    grens = 2 * dt;
+  return nu + Math.min(grens, Math.max(-grens, stap));
+}

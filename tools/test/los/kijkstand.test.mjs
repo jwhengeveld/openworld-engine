@@ -6,6 +6,7 @@ import {
   beeldhoek,
   loopRichting,
   optrek,
+  rustigTempo,
   standVan,
   volgendeStand,
 } from '../../../game/engine/speler/kijkstand.js';
@@ -53,4 +54,23 @@ test('uit eigen ogen trek je sneller op en sta je sneller stil dan erachter', ()
 test('dode zone en kromme van de kijkstick', () => {
   assert.deepEqual(radialDeadzone(0.08, 0.05, 0.12), { x: 0, y: 0 });
   assert.ok(kijkTempo(0.5, 0).x < kijkTempo(1, 0).x * 0.4);
+});
+
+test('de rijcamera volgt de snelheid traag: gas los en vast schommelt nauwelijks', () => {
+  const dt = 1 / 60;
+  let v = 20,
+    k = 20,
+    laag = Infinity,
+    hoog = -Infinity;
+  for (let i = 0; i < 1200; i++) {
+    v += (i % 120 < 72 ? 8 : -12) * dt;
+    const was = k;
+    k = rustigTempo(k, v, dt);
+    assert.ok(Math.abs(k - was) <= 2 * dt + 1e-12);
+    if (i > 600) {
+      laag = Math.min(laag, k);
+      hoog = Math.max(hoog, k);
+    }
+  }
+  assert.ok(hoog - laag < 1.5, String(hoog - laag));
 });
