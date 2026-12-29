@@ -9,7 +9,7 @@ import { setWeather, setSeason, season, W } from '../engine/beeld/sky.js';
 import { zetLive, live } from '../engine/kern/live.js';
 import { streetAt } from '../engine/wereld/net.js';
 import { setPolitieEnabled, resetPolitie } from './actie/politie.js';
-import { poortOpen, vraagPoort } from '../engine/scherm/poort.js';
+import { poortOpen, sluitPoort, vraagPoort } from '../engine/scherm/poort.js';
 import { buildCombat, resetCombat, combat, updateCombat, stapBranden } from './actie/combat.js';
 import { sfx } from '../engine/geluid/audio.js';
 import { ui } from '../engine/kern/melding.js';
@@ -49,6 +49,8 @@ function tekenModiKnoppen() {
 
 export function verversModi() {
   herbouwModiLijst();
+  if (GEHEIM && poortOpen() && !GAME_MODES.includes(GEHEIM))
+    GAME_MODES.push(GEHEIM); /* kinderslot eraf: de geheime modus staat gewoon in het menu */
   tekenModiKnoppen();
 }
 
@@ -58,12 +60,13 @@ let chosen = 'vrij',
   lastHudT = 0;
 /** tijd, weer en seizoen van het rondlopen: een spel met eigen nacht of mist laat dat niet achter voor het volgende */
 let thuis = null;
-// staat bewust niet in GAME_MODES: gaat alleen open met de code, en na opnieuw laden weer dicht.
+// staat alleen in GAME_MODES als het kinderslot eraf is (de poort open); anders gaat hij alleen open met de code.
+// Na opnieuw laden zit alles weer dicht.
 // Een uitgave hoeft de geheime modus en het zombiespel niet mee te leveren: GEHEIM en SPEL[VOLWASSEN] kunnen ontbreken
 const GEHEIM = SPELLEN.find(s => s.geheim),
   HASH = 2900048465;
 let open = false;
-const bestaat = id => GAME_MODES.some(m => m.id === id) || (open && !!GEHEIM && id === GEHEIM.id);
+const bestaat = id => GAME_MODES.some(m => m.id === id) || ((open || poortOpen()) && !!GEHEIM && id === GEHEIM.id);
 const VOLWASSEN = 'zombie',
   onthoud = id => {
     if (id === GEHEIM?.id || id === VOLWASSEN) return;
@@ -97,7 +100,7 @@ try {
 } catch {}
 
 /** het zombiespel zit achter de leeftijdspoort, de geheime modus achter zijn code: elke weg naar die twee loopt hierlangs */
-const mag = id => (id === VOLWASSEN ? poortOpen() : id !== GEHEIM?.id || open);
+const mag = id => (id === VOLWASSEN ? poortOpen() : id !== GEHEIM?.id || open || poortOpen());
 for (const s of [SPEL[VOLWASSEN], GEHEIM].filter(Boolean)) {
   const f = s.start;
   s.start = function (...a) {
@@ -200,6 +203,7 @@ export function buildModes(scene) {
   };
   G.verversModi = verversModi;
   zetModiVervers(verversModi);
+  kinderslot();
   modeScene = scene;
   G.kiesSpel = kiesSpel;
   /** hoe de knop voor de hoofdactie op dit moment heet */ G.spelKnop = () => nu()?.knop?.();
@@ -237,6 +241,28 @@ function stopAlles() {
   for (const s of SPELLEN) if (!EERST.includes(s.id) && !DAN.includes(s.id)) s.stop?.();
 }
 
+/** het vinkje in de instellingen: eraf halen vraagt geboortedatum en som, erop zetten sluit de spellen met wapens meteen */
+function kinderslot() {
+  const v = $('s-kind');
+  if (v)
+    v.onchange = () => {
+      if (v.checked) sluitPoort();
+      else {
+        v.checked = true; /* pas eraf als de poort echt open is */
+        vraagPoort(() => {});
+      }
+    };
+  addEventListener('ng-poort', () => {
+    if (v) v.checked = !poortOpen();
+    if (!poortOpen()) {
+      open = false; /* ook wie met de code binnen was */
+      if (active === VOLWASSEN || active === GEHEIM?.id) applyMode('vrij');
+      else if (chosen === VOLWASSEN || chosen === GEHEIM?.id) chosen = 'vrij';
+    }
+    verversModi();
+    G.verversMenu?.();
+  });
+}
 /** tijd, weer en figuur van het startscherm: gelden ook als je datzelfde spel opnieuw begint */
 let sfeer = null;
 export function applyMode(id = chosen, w) {

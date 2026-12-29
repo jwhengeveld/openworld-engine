@@ -201,6 +201,8 @@ function lists() {
     )
   );
 }
+/** de lijst met spellen is veranderd terwijl het menu openstaat (kinderslot) */
+G.verversMenu = () => open && lists();
 export function menu(v = !open, tab) {
   if (document.body.classList.contains('start')) return;
   if (v) sluitKaart();
@@ -378,6 +380,16 @@ function initVolledigScherm() {
       ui.toast('Volledig scherm niet ondersteund in deze browser', 'fs');
     }
   };
+  G.volledigScherm = toggleFullscreen;
+  /* in volledig scherm houdt de browser Esc voor zichzelf en gooit hij je eruit. Met de toets vastgezet opent Esc gewoon
+     het menu en blijft het scherm vol (Chrome, Edge en de app; elders verandert er niets). */
+  const escVast = () => {
+    try {
+      if (fsEl()) navigator.keyboard?.lock?.(['Escape'])?.catch?.(() => {});
+      else navigator.keyboard?.unlock?.();
+    } catch {}
+  };
+  document.addEventListener('fullscreenchange', escVast);
   document.addEventListener('fullscreenchange', syncFs);
   document.addEventListener('webkitfullscreenchange', syncFs);
   for (const id of ['intro-fs', 's-full']) {
@@ -505,6 +517,8 @@ export function initUI(onQ, W0) {
     ...[
       ['W A S D', 'Lopen, rijden en fietsen. Pijltjes werken ook'],
       ['Muis', 'Rondkijken. Klik in beeld om de muis vast te zetten'],
+      ['Alt', 'De muisaanwijzer terug zonder het spel te stoppen. Nog een keer, of klik in beeld: weer rondkijken'],
+      ['F11', 'Volledig scherm aan of uit (ook Alt + Enter). Esc opent daarna gewoon het menu'],
       ['Shift', 'Rennen, harder trappen, of Nitro in de auto'],
       ['Spatie', 'Springen; in de auto handrem en driften'],
       ['E', 'In- en uitstappen, iets kopen of lezen, een opdracht, fontein, vuurwerk of straatrace starten'],

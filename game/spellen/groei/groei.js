@@ -74,7 +74,7 @@ export const groei = { beurt: { xp: 0, prest: [], dag: [], niveau: 0 }, luister:
 const meld = (wat, x) => groei.luister.forEach(f => f(wat, x));
 /** stil: tijdens het inhalen van eerdere voortgang geen kaartjes */ let stil = false;
 
-export const spellen = () => GAME_MODES.map(m => m.id);
+export const spellen = () => GAME_MODES.filter(m => !m.geheim).map(m => m.id);
 /** kan deze prestatie in deze stad? */
 export const haalbaar = p =>
   (!p.stad || p.stad === STAD_ID) && (!p.spel || spellen().includes(p.spel) || p.spel === 'zombie');

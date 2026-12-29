@@ -24,7 +24,7 @@ const NAAM = {
   Backspace: 'Backspace',
   IntlBackslash: '<',
 };
-const VAST = /^(Escape|Enter|Tab|F\d+|Arrow|Meta|Digit|ContextMenu|Numpad)/;
+const VAST = /^(Escape|Enter|Tab|F\d+|Arrow|Meta|Alt|Digit|ContextMenu|Numpad)/;
 let letters = null;
 navigator.keyboard
   ?.getLayoutMap?.()

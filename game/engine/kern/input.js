@@ -242,6 +242,25 @@ export function initInput(cv) {
   });
   addEventListener('keydown', e => {
     if (e.target.closest?.('input,select')) return;
+    /* volledig scherm vanuit het spel: F11 of Alt + Enter */
+    if (e.code === 'F11' || (e.altKey && (e.code === 'Enter' || e.code === 'NumpadEnter'))) {
+      e.preventDefault();
+      if (!e.repeat) fire('volledig');
+      return;
+    }
+    /* Alt: de aanwijzer los of weer vast, zonder dat het menu opengaat */
+    if (e.code === 'AltLeft' || e.code === 'AltRight') {
+      e.preventDefault();
+      if (e.repeat || !input.enabled) return;
+      if (document.pointerLockElement === cv) {
+        input.keep = true;
+        document.exitPointerLock();
+      } else
+        try {
+          cv.requestPointerLock?.()?.catch?.(() => {});
+        } catch {}
+      return;
+    }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
     if (!e.repeat) {
       const c = rol(e.code);
@@ -250,6 +269,8 @@ export function initInput(cv) {
     }
   });
   addEventListener('keyup', e => {
+    if (e.code === 'AltLeft' || e.code === 'AltRight')
+      e.preventDefault(); /* anders springt in Windows de menubalk aan */
     K[rol(e.code)] = 0;
   });
   addEventListener('blur', () => {

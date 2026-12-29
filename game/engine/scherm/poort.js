@@ -1,4 +1,5 @@
-// Leeftijdspoort voor modi die niet voor kinderen zijn: geboortedatum (18+) en een lastige keersom.
+// Leeftijdspoort voor modi die niet voor kinderen zijn: geboortedatum (18+) en een lastige keersom. Het kinderslot in de
+// instellingen is dezelfde poort: slot eraf = poort open (ng-poort meldt elke verandering).
 // De geboortedatum wordt alleen hier uitgerekend en nergens bewaard; de poort blijft open tot het spel opnieuw laadt.
 import { input } from '../kern/input.js';
 import { sleutel } from '../kern/stad.js';
@@ -29,6 +30,13 @@ const opSlot = () => {
 };
 /** geeft aan of de leeftijdspoort nu openstaat */
 export const poortOpen = () => open;
+const meldStand = () => dispatchEvent(new CustomEvent('ng-poort', { detail: open }));
+/** het kinderslot gaat er weer op: de spellen voor volwassenen zijn dicht tot de poort opnieuw opengaat */
+export function sluitPoort() {
+  if (!open) return;
+  open = false;
+  meldStand();
+}
 
 /** hele jaren op vandaag, of null als de datum niet bestaat */
 function leeftijd(d, m, j, nu = new Date()) {
@@ -62,6 +70,7 @@ function dicht(goed) {
   const f = klaar;
   klaar = null;
   if (goed) f?.();
+  else meldStand(); /* het vinkje van het kinderslot springt terug */
 }
 function bouw() {
   dlg = $('poort');
@@ -93,15 +102,14 @@ function bouw() {
       return;
     }
     open = true;
+    meldStand();
     dicht(true);
   };
 }
 function blokkeer() {
   const min = Math.max(1, Math.ceil((tot() - Date.now()) / 60e3));
   $('poort-vak').disabled = true;
-  meld(
-    `Je kunt deze modus nu niet openen. Probeer het over ${min} ${min === 1 ? 'minuut' : 'minuten'} opnieuw of kies een andere modus.`
-  );
+  meld(`Dit kan nu niet open. Probeer het over ${min} ${min === 1 ? 'minuut' : 'minuten'} opnieuw.`);
 }
 /** toont de poort en roept f aan als die open mag */
 export function vraagPoort(f) {

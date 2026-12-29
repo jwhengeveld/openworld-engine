@@ -137,6 +137,7 @@
     <label class="chk"><input type="checkbox" id="s-inv"> Omhoog en omlaag kijken omdraaien</label>
     <label class="chk"><input type="checkbox" id="s-toetsen"> Sneltoetsen in beeld (F1)</label>
     <label class="chk"><input type="checkbox" id="s-touch"> Tablet- / aanraakbesturing tonen</label>
+    <label class="chk"><input type="checkbox" id="s-kind" checked> Kinderslot: spellen met wapens blijven dicht</label>
     <label class="chk"><input type="checkbox" id="s-politie"> Politie en achtervolgingen aan (bij straatraces)</label>
     <h3>Stad en uitbreidingen</h3>
     <label id="s-stad-rij" hidden>Stad <select id="s-stad"></select></label>
@@ -177,8 +178,8 @@
   </div>
 </section>
 <dialog id="poort" class="op-venster" aria-labelledby="poort-kop"><form id="poort-form" novalidate>
-  <h2 id="poort-kop">Alleen voor volwassenen</h2>
-  <p>In de zombiemodus wordt geschoten en is het griezelig. Je moet 18 jaar of ouder zijn.</p>
+  <h2 id="poort-kop">Kinderslot eraf halen</h2>
+  <p>Met het kinderslot eraf komen de spellen met wapens erbij. Daar wordt geschoten en het is soms griezelig. Je moet 18 jaar of ouder zijn.</p>
   <fieldset id="poort-vak"><div class="poort-rij" role="group" aria-label="Geboortedatum"><label>Dag <input id="poort-d" inputmode="numeric" maxlength="2" autocomplete="off"></label><label>Maand <input id="poort-m" inputmode="numeric" maxlength="2" autocomplete="off"></label><label>Geboortejaar <input id="poort-j" inputmode="numeric" maxlength="4" autocomplete="off"></label></div>
   <label class="poort-reken"><span id="poort-som"></span> <input id="poort-uit" inputmode="numeric" maxlength="5" autocomplete="off" aria-label="Uitkomst van de keersom"></label></fieldset>
   <p id="poort-fout" role="alert"></p>

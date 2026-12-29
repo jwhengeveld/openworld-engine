@@ -879,6 +879,7 @@ function keys() {
   on('Escape', () => {
     if (playing) menu();
   });
+  on('volledig', () => G.volledigScherm?.());
   on('unlock', () => {
     if (playing && !ui.open) menu(true);
   });
