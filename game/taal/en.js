@@ -111,6 +111,8 @@ export default {
   muis: 'Mouse sensitivity',
   pad: 'Set up controller',
   omdraaien: 'Invert looking up and down',
+  beeldhoek: 'First person field of view',
+  deining: 'In first person the view bobs gently with your steps',
   sneltoetsen: 'Show shortcuts (F1)',
   tablet: 'Show tablet / touch controls',
   kinderslot: 'Parental lock: games with weapons stay locked',

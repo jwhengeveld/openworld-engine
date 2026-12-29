@@ -7,6 +7,7 @@ import { tramCam, tramNaloop } from '../ov/tram.js';
 import { input } from '../kern/input.js';
 import { inside, toL } from '../wereld/shops.js';
 import { pl } from './player.js';
+import { beeldhoek, standVan, HURK } from './kijkstand.js';
 
 /** waar de camera achter de speler staat */
 export const cp = new T.Vector3();
@@ -29,7 +30,8 @@ function onderPlafond(ty, px, py, pz, f) {
     }
   return f;
 }
-let onder = 0,
+let oogH = 1.64,
+  onder = 0,
   camD = 4.2,
   shake = 0,
   camInit = false,
@@ -101,10 +103,16 @@ export function camera(dt, cam) {
     return;
   }
   if (pl.fp || eerste('binnenin', pl) || pl.lift === 'g' || G.mikKijker?.() || G.kijkerAan?.()) {
-    pl.show = false;
+    const voet = pl.mode === 'walk',
+      stand = standVan(true, G.set?.ogen, G.set?.achter);
+    /* je eigen lijf zien: de speler wordt een stukje achter de camera getekend (leven/tekenen.js) */
+    pl.lijf = voet && stand === 'lijf' && !pl.swim && !inside.on && !G.combatAan?.() && !G.kijkerAan?.() && pl.fp;
+    pl.show = pl.lijf;
+    oogH = lerp(oogH, pl.duik ? HURK.oog : 1.64, 1 - Math.exp(-dt * 14));
+    const deint = rust && G.set?.deining !== false;
     let hx = pl.x,
       hz = pl.z,
-      hy = pl.y + 1.64 + Math.sin(pl.ph * 2) * 0.018 * Math.min(1, pl.vis);
+      hy = pl.y + oogH + (deint ? Math.sin(pl.ph * 2) * 0.018 * Math.min(1, pl.vis) : 0);
     if (pl.mode === 'car') {
       const o = TYPES[pl.car.type].oog;
       hx = pl.x + co * o[0] - si * o[2];
@@ -123,19 +131,22 @@ export function camera(dt, cam) {
       if (G.kijkerAan?.()) {
         setFov(cam, 62 / (G.kijkerZoom?.() || 6), dt * 6);
       } else {
-        const z = pl.mode === 'walk' ? G.mikM?.() || 0 : 0;
+        const z = voet ? G.mikM?.() || 0 : 0,
+          basis = beeldhoek(G.set?.fov, voet ? stand : 'ogen');
         setFov(
           cam,
-          z > 0.02 ? lerp(72, G.mikZoom(), z) : 74 + Math.min(4, Math.abs(pl.v) * 0.1),
-          z > 0.02 ? dt * 5 : dt * 0.6
+          z > 0.02 ? lerp(basis - 2, G.mikZoom(), z) : basis + (voet ? 0 : Math.min(4, Math.abs(pl.v) * 0.1)),
+          z > 0.02 ? dt * 5 : voet ? dt * 3 : dt * 0.6
         ); /* achter het stuur verandert de kijkhoek nauwelijks met de snelheid: anders zoomt het beeld bij elk gas geven en remmen */
       }
     }
     camInit = true;
     return;
   }
+  pl.lijf = false;
   pl.show = pl.mode === 'walk';
   pl.show2 = true;
+  const dicht = pl.mode === 'walk' && G.set?.achter === 'schouder';
   const mz = pl.mode === 'walk' ? G.mikM?.() || 0 : 0;
   const pb = !inside.on && plafond(pl.x, pl.z, pl.y + 0.3) !== null;
   onder = lerp(onder, pb ? 1 : 0, 1 - Math.exp(-dt * 2.5));
@@ -148,9 +159,9 @@ export function camera(dt, cam) {
           (TYPES[pl.car.type].k === 'van' ? 1.3 : TYPES[pl.car.type].big ? 6.5 : 0)
         : pl.mode === 'bike'
           ? 4.1
-          : lerp(lerp(3.3, 2.75, onder), 1.85, mz),
+          : lerp(dicht ? 1.9 : lerp(3.3, 2.75, onder), dicht ? 1.5 : 1.85, mz),
     hy = pl.mode === 'car' ? (TYPES[pl.car.type].big ? 3 : 1.35) : pl.mode === 'bike' ? 1.55 : 1.55,
-    side = pl.mode === 'walk' ? lerp(0.42, 0.66, mz) : 0;
+    side = pl.mode === 'walk' ? lerp(dicht ? 0.55 : 0.42, 0.66, mz) : 0;
   camLead = lerp(
     camLead,
     pl.mode === 'car' && !pl.fp ? clamp(-(pl.yr || 0) * 0.28, -0.28, 0.28) : 0,

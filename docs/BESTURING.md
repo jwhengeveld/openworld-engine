@@ -72,3 +72,9 @@ Links en rechts veranderen een schuif, keuzelijst of keuzerij. Vasthouden herhaa
 - `node --test tools/test/los/controller.test.mjs` rekent de tabellen, het gevoel en de indelingen na.
 - `node tools/test/rook.mjs --controller` speelt met een nepcontroller, loopt elk scherm af met alleen het kruisje en meldt wat onbereikbaar is.
 - In de browserconsole: laad `tools/test/nepcontroller.js` en gebruik `nep.erbij('switch')`, `nep.stick(0, -1)`, `nep.druk('ZR', 500)`.
+
+## Te voet: de camerastanden
+
+`V` (controller: rechterstick indrukken, aanraken: Beeld) gaat te voet langs: achter je, over je schouder, uit eigen ogen, uit eigen ogen breed, uit eigen ogen met je lijf. Met een wapen in de hand is er geen stand met lijf. In een voertuig wisselt dezelfde toets tussen buiten en binnen. Vooruit is in elke stand de kant waar de camera naar kijkt.
+
+Uit eigen ogen kijkt de muis direct (rauwe beweging waar de browser dat kan) en trek je sneller op en sta je sneller stil. `Z` (controller: kruisje omlaag) is hurken zolang je vasthoudt. Bij Instellingen: gevoeligheid van de muis, omhoog en omlaag omdraaien, beeldhoek en lichte loopdeining (uit bij 'Minder beweging'). Het rekenwerk staat in `engine/speler/kijkstand.js`, de muisvergrendeling in `engine/kern/invoer/muis.js`.

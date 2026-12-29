@@ -12,6 +12,7 @@ import { camOpnieuw, kijkRust, camera, setFov } from './camera.js';
 import { out, leave } from './doen.js';
 import { walkStep } from './lopen.js';
 import { carStep, bikeStep, doorHaag } from './autorijden.js';
+import { begrensKijk } from './kijkstand.js';
 export { HANDLING_PRESETS, handling, setHandling, applyHandlingPreset } from './rijgedrag.js';
 export { raakVast } from './vast.js';
 export { nearThing, act, naarBinnen, out, enterCar, leave, toggleDrone } from './doen.js';
@@ -112,7 +113,7 @@ export function updatePlayer(dt, cam) {
   }
   kijkRust(drag.x || drag.y ? 0 : dt);
   pl.yaw -= drag.x;
-  pl.pitch = clamp(pl.pitch - drag.y, -1.35, 1.2);
+  pl.pitch = begrensKijk(pl.pitch - drag.y);
   if (regels.besturing && pl.mode === 'car') {
     pl.fp = false;
     pl.show = false;

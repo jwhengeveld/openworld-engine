@@ -8,6 +8,7 @@ import { PK, laatLos, stapPad } from './invoer/acties.js';
 import { vanSpeler } from './invoer/pad.js';
 import { opSplit } from './invoer/samen.js';
 import { tril } from './invoer/tril.js';
+import { vergrendel } from './invoer/muis.js';
 const K = {};
 let mx = 0,
   my = 0,
@@ -31,6 +32,7 @@ export const input = {
   y: 0,
   vlieg: { x: 0, neus: 0, gas: 0 },
   run: false,
+  duik: false,
   hb: false,
   jump: false,
   down: false,
@@ -96,6 +98,7 @@ export const input = {
     this._j = hb;
     this.hb = !!hb || (this.enabled && this.thb);
     this.down = !!K.KeyC || p.neer > 0.15;
+    this.duik = !!(this.enabled && (K.KeyZ || PK.KeyZ));
     /* hoe hard omhoog of omlaag: met de trekkers van een controller precies zo veel als je indrukt */
     this.hoog = this.enabled ? clamp((K.Space || this.thb ? 1 : 0) + p.op - (K.KeyC ? 1 : 0) - p.neer, -1, 1) : 0;
     this.pitchKey = this.enabled && !multi ? (K.ArrowUp ? 1 : 0) - (K.ArrowDown ? 1 : 0) : 0;
@@ -174,10 +177,7 @@ export function initInput(cv) {
       if (document.pointerLockElement === cv) {
         input.keep = true;
         document.exitPointerLock();
-      } else
-        try {
-          cv.requestPointerLock?.()?.catch?.(() => {});
-        } catch {}
+      } else vergrendel(cv);
       return;
     }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
@@ -206,10 +206,7 @@ export function initInput(cv) {
       zetAim(true);
       if (document.pointerLockElement) return;
     } else held = input.mouseHeld = true;
-    if (!document.pointerLockElement)
-      try {
-        cv.requestPointerLock?.()?.catch?.(() => {});
-      } catch {}
+    if (!document.pointerLockElement) vergrendel(cv);
   });
   addEventListener('mouseup', e => {
     if (e.button === 2) zetAim(false);
@@ -219,8 +216,8 @@ export function initInput(cv) {
   addEventListener('mousemove', e => {
     if (!input.enabled) return;
     if (document.pointerLockElement === cv || held) {
-      mx += clamp(e.movementX, -160, 160);
-      my += clamp(e.movementY, -160, 160);
+      mx += clamp(e.movementX, -600, 600);
+      my += clamp(e.movementY, -600, 600);
     }
   });
   document.addEventListener('pointerlockchange', () => {

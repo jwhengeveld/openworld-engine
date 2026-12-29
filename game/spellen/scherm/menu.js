@@ -477,6 +477,10 @@ export function initUI(onQ, W0) {
   bind('s-sens', 'sens');
   bind('s-inv', 'inv');
   bind('s-rust', 'rust');
+  if (s.fov === undefined) s.fov = 74;
+  if (s.deining === undefined) s.deining = true;
+  bind('s-fov', 'fov');
+  bind('s-deining', 'deining');
   {
     const t = v => document.documentElement.style.setProperty('--tekst', v || 1);
     if (!s.tekst) s.tekst = 1;
@@ -533,6 +537,7 @@ export function initUI(onQ, W0) {
       ['Y', tekst('doen.toets.y')],
       ['L', tekst('doen.toets.l')],
       ['V', tekst('doen.toets.v')],
+      ['Z', tekst('doen.toets.hurk')],
       ['1 2 3', tekst('doen.toets.beeld')],
       ['Z X', tekst('doen.toets.draai')],
       ['I', tekst('doen.toets.i')],

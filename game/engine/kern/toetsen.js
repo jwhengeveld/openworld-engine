@@ -87,6 +87,7 @@ export const ROLLEN = () => [
   ['KeyF', tekst('toets.schoppen')],
   ['KeyH', tekst('toets.claxon')],
   ['KeyV', tekst('toets.zicht')],
+  ['KeyZ', tekst('toets.hurken')],
   ['KeyK', tekst('toets.terug')],
   ['KeyI', tekst('toets.keuzes')],
   ['KeyM', tekst('toets.kaart')],
