@@ -1,0 +1,78 @@
+{
+  "fasen": {
+    "nulmeting": {
+      "datum": "2026-12-29",
+      "door": "agent",
+      "versie": "1.1.0",
+      "notitie": "Rooktest geslaagd op WebGPU, alle spellen van het menu zonder fouten"
+    },
+    "grond": {
+      "datum": "2026-12-29",
+      "door": "agent",
+      "versie": "1.1.0",
+      "notitie": "Alle 36 vakken naast de luchtfoto bekeken; grillige westrand en de strook buiten de zuidrand blijven over"
+    },
+    "gebouwen": {
+      "datum": "2026-12-29",
+      "door": "agent",
+      "versie": "1.1.0",
+      "notitie": "27 plekken schuin en van boven bekeken; muren, daken en erven hersteld met sleutels"
+    },
+    "winkels": {
+      "datum": "2026-12-29",
+      "door": "agent",
+      "versie": "1.1.0",
+      "notitie": "Lijst uit OpenStreetMap nagelopen; niet ter plaatse gecontroleerd"
+    },
+    "groen": {
+      "datum": "2026-12-29",
+      "door": "agent",
+      "versie": "1.1.0",
+      "notitie": "Boomgaarden in rijen, reuzenbomen bij mast en kerk weg; sportvelden hebben geen lijnen"
+    },
+    "namen": {
+      "datum": "2026-12-29",
+      "door": "agent",
+      "versie": "1.1.0",
+      "notitie": "Wijken naar de CBS-buurten; de maker keurt de namen nog"
+    },
+    "sfeer": {
+      "datum": "2026-12-29",
+      "door": "agent",
+      "versie": "1.1.0",
+      "notitie": "Titelbeelden, avond, regen en winter met lampen op de mast bekeken"
+    }
+  },
+  "vragen": [
+    {
+      "fase": "plekken",
+      "datum": "2026-12-29",
+      "vraag": "Kloppen de teksten van de 24 plekken en de wijknamen met hoe IJsselsteiners het zeggen?"
+    },
+    {
+      "fase": "plekken",
+      "datum": "2026-12-29",
+      "vraag": "Is het goed dat het gezondheidscentrum in het spel als ziekenhuis dienst doet?"
+    },
+    {
+      "fase": "plekken",
+      "datum": "2026-12-29",
+      "vraag": "Waar staan de Koffiepot, het beeld van Bertha van Heukelom en de Apenluiders precies? Dat was niet zeker te vinden"
+    },
+    {
+      "fase": "spelplekken",
+      "datum": "2026-12-29",
+      "vraag": "Rijd de vier overige races en de kartbanen een keer helemaal uit"
+    },
+    {
+      "fase": "ov",
+      "datum": "2026-12-29",
+      "vraag": "Rijd de bussen van begin tot eind"
+    },
+    {
+      "fase": "water",
+      "datum": "2026-12-29",
+      "vraag": "Vaar de vier vaarroutes en ga onder elke brug door"
+    }
+  ]
+}
