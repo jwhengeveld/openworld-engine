@@ -3,7 +3,7 @@
   "naam": "IJsselstein",
   "regio": "Utrecht, NL",
   "bron": "nl",
-  "versie": "1.3.0",
+  "versie": "1.3.1",
   "engineMin": "2.4.1",
   "aantalBestanden": 167,
   "totaalBytes": 34746616,
@@ -31,7 +31,7 @@
     {
       "pad": "stad.json",
       "grootte": 27435,
-      "hash": "837dc8eabf9cb356"
+      "hash": "b4e8d166ed9c196f"
     },
     {
       "pad": "stadtekst.js",

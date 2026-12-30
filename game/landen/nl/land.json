@@ -1,7 +1,7 @@
 {
   "naam": "Nederland",
   "regio": "NL",
-  "versie": "1.0.1",
+  "versie": "1.0.2",
   "engineMin": "2.6.0",
   "maker": {
     "naam": "jwhengeveld"

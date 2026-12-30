@@ -3,7 +3,7 @@
   "naam": "Nieuwegein",
   "regio": "",
   "bron": "nl",
-  "versie": "2.3.2",
+  "versie": "2.3.3",
   "engineMin": "2.4.1",
   "aantalBestanden": 710,
   "totaalBytes": 101054141,
@@ -101,7 +101,7 @@
     {
       "pad": "stad.json",
       "grootte": 37478,
-      "hash": "9b62dc73dd74ae8a"
+      "hash": "fda071b71c7c1bbc"
     },
     {
       "pad": "stadtekst.js",
