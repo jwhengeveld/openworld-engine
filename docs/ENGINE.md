@@ -657,6 +657,7 @@ Dat haalt de brongegevens op, maakt de tegels, kiest speelplekken, zet de stad i
 Goed om te weten over de tegels:
 
 - De browser bewaart de tegels per stadsversie. `direct` hoogt de versie zelf op. Wijzig je met de hand iets aan tegels of `stad.json`, hoog dan `"versie"` op en draai `node tools/compileer.mjs pack <id>`; anders blijft de oude stad in beeld.
+- `tools/dekrecht.py` trekt brede viaducten recht in de kant-en-klare tegels: de rand van een dek volgt het dichtstbijzijnde vlakke stuk. Ook dit is herhaalbaar.
 - `tools/dichtmuren.py` werkt de gebouwtegels na en is herhaalbaar: het zet een muur onder dakranden die anders open zijn, geeft blinde wanden aan de straat ramen, en geeft hoge gevels boven een winkelplint ramen. `node --stack-size=8000 tools/test/gevels.mjs [stad]` kijkt daarna met stralen of er nog ergens een gevel ontbreekt.
 - Elke muur in een tegel draagt vlaggen (vierde byte van `s`): de laagste twee bits zeggen aan welke kant hij staat (0 blind of gedeeld met de buren, 1 straatkant, 2 privékant), 8 = bovenbouw (de muur begint niet op de grond), 16 = kopgevel, 32 = de muur loopt boven de goot door, 64 = hoge bovenbouw die ramen krijgt vanaf de tweede verdieping. De shader in `engine/wereld/gevelstijl.js` tekent de ramen; `engine/wereld/gevel.js` zet de driedimensionale details erop.
 - Hekken, muurtjes en hagen komen uit `t.hek` en worden botslijnen (`addSeg` in `engine/kern/botsing.js`). Een haag is `zacht`: `collide(..., door = true)` laat een voertuig erdoorheen en zet `haag.t`, lopend houdt hij je tegen.

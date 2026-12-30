@@ -6,7 +6,7 @@
   "versie": "2.3.2",
   "engineMin": "2.4.1",
   "aantalBestanden": 710,
-  "totaalBytes": 100951422,
+  "totaalBytes": 100933355,
   "bestanden": [
     {
       "pad": "bakens.js",
@@ -380,8 +380,8 @@
     },
     {
       "pad": "data/t/-10_0.bin",
-      "grootte": 212431,
-      "hash": "57b94fb402ad964c"
+      "grootte": 212208,
+      "hash": "3f981c98b368972b"
     },
     {
       "pad": "data/t/-10_1.bin",
@@ -585,13 +585,13 @@
     },
     {
       "pad": "data/t/-2_-14.bin",
-      "grootte": 32068,
-      "hash": "6336e4a914f29bc6"
+      "grootte": 31617,
+      "hash": "372bf916a936aa7a"
     },
     {
       "pad": "data/t/-2_-15.bin",
-      "grootte": 27927,
-      "hash": "4444a82f5a5b30f8"
+      "grootte": 26906,
+      "hash": "fb483137fe4139e5"
     },
     {
       "pad": "data/t/-2_-2.bin",
@@ -685,13 +685,13 @@
     },
     {
       "pad": "data/t/-2_4.bin",
-      "grootte": 159890,
-      "hash": "3e97cedc480173d0"
+      "grootte": 159799,
+      "hash": "4ec70b647851467c"
     },
     {
       "pad": "data/t/-2_5.bin",
-      "grootte": 258453,
-      "hash": "82d74cf8dc5e1076"
+      "grootte": 258335,
+      "hash": "52ef9be1fc98f876"
     },
     {
       "pad": "data/t/-2_6.bin",
@@ -730,18 +730,18 @@
     },
     {
       "pad": "data/t/-3_-12.bin",
-      "grootte": 91895,
-      "hash": "730354b89d94eb4f"
+      "grootte": 91889,
+      "hash": "a9ee61966a74ddde"
     },
     {
       "pad": "data/t/-3_-13.bin",
-      "grootte": 56750,
-      "hash": "c176a60c6e8b23ca"
+      "grootte": 55455,
+      "hash": "8e3b817d8879a40c"
     },
     {
       "pad": "data/t/-3_-14.bin",
-      "grootte": 30145,
-      "hash": "b0ac99b0374a5eba"
+      "grootte": 29593,
+      "hash": "d34d3a6eb1d186cf"
     },
     {
       "pad": "data/t/-3_-15.bin",
@@ -795,8 +795,8 @@
     },
     {
       "pad": "data/t/-3_1.bin",
-      "grootte": 267329,
-      "hash": "96d320722a49a85b"
+      "grootte": 267317,
+      "hash": "4dd8cade5551a2c2"
     },
     {
       "pad": "data/t/-3_10.bin",
@@ -815,8 +815,8 @@
     },
     {
       "pad": "data/t/-3_13.bin",
-      "grootte": 118608,
-      "hash": "bd898e5fac35120e"
+      "grootte": 118590,
+      "hash": "b9e199e7e1d434c0"
     },
     {
       "pad": "data/t/-3_14.bin",
@@ -980,8 +980,8 @@
     },
     {
       "pad": "data/t/-4_15.bin",
-      "grootte": 64810,
-      "hash": "6e3ee8d51b9d93e1"
+      "grootte": 64707,
+      "hash": "81fa4514e6b99153"
     },
     {
       "pad": "data/t/-4_2.bin",
@@ -1075,8 +1075,8 @@
     },
     {
       "pad": "data/t/-5_-5.bin",
-      "grootte": 162319,
-      "hash": "45e2f7045e5d364e"
+      "grootte": 162278,
+      "hash": "4fa6cc5ca4ce99d2"
     },
     {
       "pad": "data/t/-5_-6.bin",
@@ -1135,8 +1135,8 @@
     },
     {
       "pad": "data/t/-5_15.bin",
-      "grootte": 63057,
-      "hash": "44aabd40209adeca"
+      "grootte": 62580,
+      "hash": "a87fe7fdc2154dad"
     },
     {
       "pad": "data/t/-5_2.bin",
@@ -1180,8 +1180,8 @@
     },
     {
       "pad": "data/t/-6_-1.bin",
-      "grootte": 159871,
-      "hash": "dd6640a48749d97f"
+      "grootte": 159269,
+      "hash": "f208e28b896add30"
     },
     {
       "pad": "data/t/-6_-10.bin",
@@ -1200,8 +1200,8 @@
     },
     {
       "pad": "data/t/-6_-2.bin",
-      "grootte": 90220,
-      "hash": "8bf8b64926b326e7"
+      "grootte": 90088,
+      "hash": "1bff9895f5c46f8e"
     },
     {
       "pad": "data/t/-6_-3.bin",
@@ -1210,13 +1210,13 @@
     },
     {
       "pad": "data/t/-6_-4.bin",
-      "grootte": 106932,
-      "hash": "df5e79e3cfd961a4"
+      "grootte": 106903,
+      "hash": "82966a4f7141d740"
     },
     {
       "pad": "data/t/-6_-5.bin",
-      "grootte": 106474,
-      "hash": "7c4e5f59ac6d8152"
+      "grootte": 105990,
+      "hash": "6b22c48ed5aed41e"
     },
     {
       "pad": "data/t/-6_-6.bin",
@@ -1595,8 +1595,8 @@
     },
     {
       "pad": "data/t/0_-1.bin",
-      "grootte": 219507,
-      "hash": "fb97bffa9c1069d8"
+      "grootte": 218337,
+      "hash": "3e0791c0032b9df7"
     },
     {
       "pad": "data/t/0_-10.bin",
@@ -1845,8 +1845,8 @@
     },
     {
       "pad": "data/t/10_12.bin",
-      "grootte": 103097,
-      "hash": "6a5316e1b3338418"
+      "grootte": 102643,
+      "hash": "980199412158c2fe"
     },
     {
       "pad": "data/t/10_13.bin",
@@ -2035,13 +2035,13 @@
     },
     {
       "pad": "data/t/12_-1.bin",
-      "grootte": 107723,
-      "hash": "c038d959fd66f223"
+      "grootte": 106699,
+      "hash": "caef3255b5dc0a66"
     },
     {
       "pad": "data/t/12_-2.bin",
-      "grootte": 85235,
-      "hash": "c4965387fd376829"
+      "grootte": 84721,
+      "hash": "76cf9ed034f3dfcd"
     },
     {
       "pad": "data/t/12_-3.bin",
@@ -2330,13 +2330,13 @@
     },
     {
       "pad": "data/t/1_14.bin",
-      "grootte": 69308,
-      "hash": "9d88847a5ca3b76d"
+      "grootte": 69239,
+      "hash": "db097b7ded68a434"
     },
     {
       "pad": "data/t/1_15.bin",
-      "grootte": 73655,
-      "hash": "2ee5a7f342d9b27c"
+      "grootte": 73673,
+      "hash": "888b3966dbbd26ca"
     },
     {
       "pad": "data/t/1_2.bin",
@@ -2480,8 +2480,8 @@
     },
     {
       "pad": "data/t/2_14.bin",
-      "grootte": 83109,
-      "hash": "feae21ae27a76065"
+      "grootte": 83118,
+      "hash": "b18bf47d78cd4429"
     },
     {
       "pad": "data/t/2_15.bin",
@@ -2530,8 +2530,8 @@
     },
     {
       "pad": "data/t/3_-1.bin",
-      "grootte": 186308,
-      "hash": "1427487b6bde1a3c"
+      "grootte": 185602,
+      "hash": "d19afafbdcc6bfcd"
     },
     {
       "pad": "data/t/3_-10.bin",
@@ -2580,8 +2580,8 @@
     },
     {
       "pad": "data/t/3_-6.bin",
-      "grootte": 166579,
-      "hash": "d52392a51c702bec"
+      "grootte": 166545,
+      "hash": "1d515caf0f358201"
     },
     {
       "pad": "data/t/3_-7.bin",
@@ -2600,8 +2600,8 @@
     },
     {
       "pad": "data/t/3_0.bin",
-      "grootte": 193330,
-      "hash": "405755511e05ed52"
+      "grootte": 193161,
+      "hash": "09343255e7d0e3c3"
     },
     {
       "pad": "data/t/3_1.bin",
@@ -2620,8 +2620,8 @@
     },
     {
       "pad": "data/t/3_12.bin",
-      "grootte": 102418,
-      "hash": "3444a8fb1bd5de2c"
+      "grootte": 102409,
+      "hash": "ea1a55e2dd203f47"
     },
     {
       "pad": "data/t/3_13.bin",
@@ -2630,8 +2630,8 @@
     },
     {
       "pad": "data/t/3_14.bin",
-      "grootte": 69599,
-      "hash": "8d1e211aa1ffe002"
+      "grootte": 69867,
+      "hash": "0109df6264176cea"
     },
     {
       "pad": "data/t/3_15.bin",
@@ -2660,8 +2660,8 @@
     },
     {
       "pad": "data/t/3_6.bin",
-      "grootte": 206510,
-      "hash": "e3aec4c879801223"
+      "grootte": 206408,
+      "hash": "92c53982e30c15cb"
     },
     {
       "pad": "data/t/3_7.bin",
@@ -2745,8 +2745,8 @@
     },
     {
       "pad": "data/t/4_0.bin",
-      "grootte": 129929,
-      "hash": "85401094c19128fc"
+      "grootte": 129893,
+      "hash": "0b38f39335b12763"
     },
     {
       "pad": "data/t/4_1.bin",
@@ -2755,8 +2755,8 @@
     },
     {
       "pad": "data/t/4_10.bin",
-      "grootte": 161079,
-      "hash": "d02d1888cace7fca"
+      "grootte": 161082,
+      "hash": "ce200097b219db56"
     },
     {
       "pad": "data/t/4_11.bin",
@@ -2775,8 +2775,8 @@
     },
     {
       "pad": "data/t/4_14.bin",
-      "grootte": 34043,
-      "hash": "40946f1b6798e68d"
+      "grootte": 34055,
+      "hash": "19b6a96c4b52584b"
     },
     {
       "pad": "data/t/4_2.bin",
@@ -2900,8 +2900,8 @@
     },
     {
       "pad": "data/t/5_11.bin",
-      "grootte": 109864,
-      "hash": "3ddaed6d9205c4e1"
+      "grootte": 110049,
+      "hash": "770310c2af142122"
     },
     {
       "pad": "data/t/5_12.bin",
@@ -2935,8 +2935,8 @@
     },
     {
       "pad": "data/t/5_5.bin",
-      "grootte": 141591,
-      "hash": "d14e76b683401c00"
+      "grootte": 141365,
+      "hash": "92ed26b0d42d705f"
     },
     {
       "pad": "data/t/5_6.bin",
@@ -3045,8 +3045,8 @@
     },
     {
       "pad": "data/t/6_12.bin",
-      "grootte": 131642,
-      "hash": "23a2ab6f607a65fb"
+      "grootte": 131678,
+      "hash": "932edd822cc42129"
     },
     {
       "pad": "data/t/6_13.bin",
@@ -3080,8 +3080,8 @@
     },
     {
       "pad": "data/t/6_6.bin",
-      "grootte": 75582,
-      "hash": "c19926753225962b"
+      "grootte": 74747,
+      "hash": "b3e0b45872955479"
     },
     {
       "pad": "data/t/6_7.bin",
@@ -3120,13 +3120,13 @@
     },
     {
       "pad": "data/t/7_-13.bin",
-      "grootte": 32800,
-      "hash": "8dd321a7743e0daf"
+      "grootte": 28766,
+      "hash": "ec942d3719af100f"
     },
     {
       "pad": "data/t/7_-14.bin",
-      "grootte": 29541,
-      "hash": "c5b6d209dcf9832a"
+      "grootte": 26996,
+      "hash": "d13ca2aa5760971e"
     },
     {
       "pad": "data/t/7_-2.bin",
@@ -3210,8 +3210,8 @@
     },
     {
       "pad": "data/t/7_2.bin",
-      "grootte": 75568,
-      "hash": "733e9c7831009c1b"
+      "grootte": 75638,
+      "hash": "5b59a6c828e22a28"
     },
     {
       "pad": "data/t/7_3.bin",
@@ -3230,8 +3230,8 @@
     },
     {
       "pad": "data/t/7_6.bin",
-      "grootte": 54754,
-      "hash": "8c7865dc50147b8f"
+      "grootte": 54302,
+      "hash": "beb310417e37d3d6"
     },
     {
       "pad": "data/t/7_7.bin",
@@ -3270,8 +3270,8 @@
     },
     {
       "pad": "data/t/8_-13.bin",
-      "grootte": 21770,
-      "hash": "c67bd7f0944e5b12"
+      "grootte": 21696,
+      "hash": "1c2affd84679b4e4"
     },
     {
       "pad": "data/t/8_-14.bin",
@@ -3361,7 +3361,7 @@
     {
       "pad": "data/t/8_2.bin",
       "grootte": 69934,
-      "hash": "78de52d79ade4105"
+      "hash": "bcf295d08140a8aa"
     },
     {
       "pad": "data/t/8_3.bin",
@@ -3495,13 +3495,13 @@
     },
     {
       "pad": "data/t/9_12.bin",
-      "grootte": 90530,
-      "hash": "90c15be7bd038bd6"
+      "grootte": 90123,
+      "hash": "8a372ebc3197f2c8"
     },
     {
       "pad": "data/t/9_13.bin",
-      "grootte": 50849,
-      "hash": "1cab71304ef76777"
+      "grootte": 50696,
+      "hash": "03211550777d1862"
     },
     {
       "pad": "data/t/9_2.bin",

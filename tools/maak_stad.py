@@ -129,6 +129,7 @@ STAPPEN = (
     ('regeling', 'ov.py', 'dienstregeling, en de buslijnen over de weg', 'mag'),
     ('tegels', 'tegels.py', 'alles in tegels van 250 m', False),
     ('muren', 'dichtmuren.py', 'open gevels dichtzetten', False),
+    ('dekken', 'dekrecht.py', 'brede viaducten rechttrekken', False),
     ('hemel', 'hemel.py', 'licht en schaduw', False),
     ('plekken', 'spelplekken.py', 'speelplekken kiezen', False),
 )

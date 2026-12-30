@@ -6,7 +6,7 @@
   "versie": "1.3.0",
   "engineMin": "2.4.1",
   "aantalBestanden": 167,
-  "totaalBytes": 34747151,
+  "totaalBytes": 34746616,
   "bestanden": [
     {
       "pad": "fun.js",
@@ -710,8 +710,8 @@
     },
     {
       "pad": "data/t/1_3.bin",
-      "grootte": 193138,
-      "hash": "1ebb871ade4cc5ac"
+      "grootte": 192919,
+      "hash": "da7322828883f0ae"
     },
     {
       "pad": "data/t/1_4.bin",
@@ -745,8 +745,8 @@
     },
     {
       "pad": "data/t/2_-6.bin",
-      "grootte": 70979,
-      "hash": "ce288b1718bc5782"
+      "grootte": 70663,
+      "hash": "99c06648f59bd694"
     },
     {
       "pad": "data/t/2_0.bin",
