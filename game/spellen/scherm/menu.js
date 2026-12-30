@@ -479,6 +479,10 @@ export function initUI(onQ, W0) {
     nuUit();
   });
   bind('s-q', 'q', onQ);
+  /* alleen waar elk ding telt (beeld/schraal.js); de stad wordt er opnieuw voor opgebouwd */ if (s.kleed === undefined)
+    s.kleed = '0';
+  $('s-kleed-rij').hidden = !G.q?.snel;
+  bind('s-aankleding', 'kleed', () => location.reload());
   bind('s-dyn', 'dyn');
   bind('s-perf', 'perf', v => {
     const pe = $('perf');

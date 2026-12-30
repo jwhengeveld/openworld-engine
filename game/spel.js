@@ -779,7 +779,7 @@ function begin() {
   initAudio();
   document.body.classList.remove('start');
   playing = true;
-  setTimeout(laadRest, 2500);
+  /* met de kleine tekenaar (een trage kern) staat het spel stil terwijl een figuur wordt uitgepakt: dan blijft het bij de eerste veertien */ if (!G.q.snel) setTimeout(laadRest, 2500);
   input.enabled = true;
   if (!G.mobile) vergrendel(cv);
   if (!hervatNu()) applyMode(selectedModeId());

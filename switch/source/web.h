@@ -50,3 +50,5 @@ bool web_zet_start(const char* stad, const char* zoek, const char* terug);
 bool web_wens(char stad[32], char zoek[WEB_ZOEK_MAX]);
 // Leest en wist hoever het laden de vorige keer kwam. true als het halverwege stopte; dan staat in uit waar dat was.
 bool web_gestopt(char* uit, size_t maat);
+// Hoe vlot het spel de laatste keer liep, in gewone regels. Onwaar als er nog niet gespeeld is.
+bool web_meting(char* uit, size_t maat);

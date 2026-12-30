@@ -541,6 +541,23 @@ export function patch(
     if (extra) for (const k in extra) e.zet(k, extra[k]);
     return e;
   };
+  /* dezelfde stukken als tekst, voor de kleine tekenaar (kaal/tekenaar.js) */
+  if (G.q?.snel)
+    h.bron = {
+      vHead,
+      vBegin,
+      vNormal,
+      fHead,
+      fColor,
+      fRough,
+      fEmis,
+      fEnd,
+      snow,
+      cut,
+      refl,
+      extra: Object.keys(extra || {}),
+      uniforms: { ...uniforms, ...extra },
+    };
   let fe = null;
   h.frag = () => {
     if (!fe) {
@@ -627,11 +644,12 @@ const vanObj =
   ({ object, material }) =>
     object?.material?.[n] ?? material[n];
 /** textuurknoop die per object de textuur uit materiaaleigenschap n haalt */
-export const eigenTex = n => S.texture(EENX()).onObjectUpdate(vanObj(n)),
+const metDing = (k, f) => ((k.vanDing = f), k.onObjectUpdate(f));
+export const eigenTex = n => metDing(S.texture(EENX()), vanObj(n)),
   /** uniform met beginwaarde w en type t, per object gevuld uit eigenschap n */
-  eigenWaarde = (n, w, t) => S.uniform(w, t).onObjectUpdate(vanObj(n));
+  eigenWaarde = (n, w, t) => metDing(S.uniform(w, t), vanObj(n));
 /** waarde per voorwerp (voorwerp.userData[naam]) */ export const perDing = (n, w, t) =>
-  S.uniform(w, t).onObjectUpdate(({ object }) => object.userData[n]);
+  metDing(S.uniform(w, t), ({ object }) => object.userData[n]);
 /** zelfde shader, andere platen en waarden */
 export function variant(m0, props) {
   const m = m0.clone();
@@ -691,6 +709,7 @@ export class Vrij extends T.NodeMaterial {
     };
     const nr0 = nr++;
     this.sleutel = 'vrij' + nr0;
+    if (G.q?.snel) this.bron = { vs, fs, uniforms };
     this.vertexNode = S.Fn(b => {
       const e = e0(),
         g = b.geometry,
@@ -726,4 +745,10 @@ export class Vrij extends T.NodeMaterial {
     return super.customProgramCacheKey() + '|' + this.sleutel;
   }
 }
+/** wat de kleine tekenaar nodig heeft om dezelfde shaders als tekst te bouwen */
+export const stukken = () => ({
+  gemeen: COMMON.replace(/@@VAK\((.*?)\)@@/g, (_, p) => inVak(p)).replace('@@TIJD@@', '0.'),
+  cut: CUT,
+  snow: SNOW,
+});
 export { uniform, voer };

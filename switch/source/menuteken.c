@@ -134,6 +134,7 @@ static void tab_toestel(void) {
         case T_BIJ: snprintf(t, sizeof(t), "%d", M.nieuw + (b == BIJ_WACHT || b == BIJ_MIS)); rij(i, false, "Alles bijwerken", "Het spel, je steden en je extra's", t); break;
         case T_HERSTART: snprintf(t, sizeof(t), "Versie %s staat klaar", bijwerken_klaar_programma()); rij(i, false, "Opnieuw starten", t, ""); break;
         case T_VANZELF: rij(i, false, "Vanzelf bijwerken", "Haalt nieuwe versies op als je speelt", g_keuze.vanzelf ? "Aan" : "Uit"); break;
+        case T_METING: rij(i, false, "Hoe liep het spel", "Laadtijd en beelden per seconde, voor de maker", ""); break;
         case T_TEGEL: rij(i, false, "Als game op je beginscherm", "Een eigen tegel tussen je andere spellen", ""); break;
         case T_BRON: rij(i, false, "Bron", "Waar steden en updates vandaan komen", net_eigen_bron() ? "Eigen" : "Gewoon"); break;
         case T_AANTAL: break;

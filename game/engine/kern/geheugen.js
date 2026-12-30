@@ -1,5 +1,6 @@
 // Geheugen teruggeven. Modellen en platen staan na het uploaden op de videokaart; de kopie in het werkgeheugen is dan alleen nog ballast (samen ruim een gigabyte).
 import * as T from 'three';
+import { G } from './staat.js';
 /** deze plaat verandert nooit meer: laat de bron los zodra hij op de videokaart staat */
 export function eenmalig(t) {
   t.onUpdate = () => {
@@ -68,7 +69,7 @@ const leeg = a => {
 const bron = a => (a.isInterleavedBufferAttribute ? a.data : a);
 /** eens per twee seconden kijken wat erbij kwam, daarna een paar stukken per beeld */
 export function ruimOp(R) {
-  const op = R.r._attributes;
+  const op = G.opKaart || R.r._attributes; /* de kleine tekenaar houdt het zelf bij */
   if (!op) return;
   if (!rij.length) {
     const t = performance.now();

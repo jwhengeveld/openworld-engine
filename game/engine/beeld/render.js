@@ -10,9 +10,11 @@ import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { G, U } from '../kern/staat.js';
-import { glsl, wolk } from './mat.js';
+import { glsl, stukken, wolk } from './mat.js';
 import { buildOog, updateOog } from './oog.js';
 import { PLAT } from './bollucht.js';
+import { zeef } from './schraal.js';
+import { Tekenaar } from './kaal/tekenaar.js';
 export const QUALITY = {
   laag: { px: 0.75, sh: 1024, cas: 2, far: 140, ao: 0, bloom: 0, taa: 0, near: 28, grass: 0, nabij: 300 },
   middel: { px: 1, sh: 2048, cas: 3, far: 260, ao: 1, bloom: 1, taa: 1, near: 45, grass: 1, nabij: 330 },
@@ -92,9 +94,15 @@ function losBouwen(r) {
 /** maakt de tekenmotor met scène en camera voor de gekozen kwaliteit; gl dwingt WebGL 2 af, licht geeft laag de korte shaders van de telefoonstand */
 export async function buildRenderer(canvas, qn, gl, licht = G.mobile) {
   if (!(await kanTekenen(gl))) throw new Error('geen WebGPU of WebGL 2');
-  const wens = new URLSearchParams(location.search).get('q.simpel'),
-    q = qn === 'laag' && (wens === null ? licht : +wens) ? SIMPEL : QUALITY[qn] || QUALITY.middel,
-    plat = PLAT, // een driver zonder uniform-blokken, zoals op de Switch: zie platgl.js
+  const zoek = new URLSearchParams(location.search),
+    wens = zoek.get('q.simpel'),
+    q0 = qn === 'laag' && (wens === null ? licht : +wens) ? SIMPEL : QUALITY[qn] || QUALITY.middel,
+    plat = PLAT,
+    /* snel: de kleine tekenaar, alleen in de lichte standen en met WebGL. schraal: 0 alles, 1 minder aankleding, 2 kaal */
+    q =
+      q0.simpel && zoek.has('snel') && zoek.get('snel') !== '0'
+        ? { ...q0, snel: 1, schraal: [0, 1, 2].find(n => n === +(zoek.get('schraal') ?? G.set?.kleed ?? 0)) || 0 }
+        : q0, // een driver zonder uniform-blokken, zoals op de Switch: zie platgl.js
     r = new T.WebGPURenderer({
       canvas,
       ...(plat && {
@@ -152,6 +160,7 @@ export async function buildRenderer(canvas, qn, gl, licht = G.mobile) {
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(62, 1, 0.12, 6500);
   G.q = q;
+  zeef(scene);
   /* zuinig is voor de rest van het spel gewoon laag, met q.kaal erbij */ G.qn = q.kaal ? 'laag' : qn;
   /* kleinere platen en kaarten, ook op een computer die de lichte stand krijgt */ G.licht = G.mobile || !!q.simpel;
   if (q.simpel) globalThis.NGV.klein = 3;
@@ -422,6 +431,19 @@ export function styleGrade(R) {
   u.spd.value = G.qn === 'laag' ? 0 : Math.min(1, sp) * G.w3;
   u.sp.value = 0.25 + (G.vr || 40) * 0.012;
 }
+/** met de kleine tekenaar is er geen naverwerking: het lichtbeeld gaat meteen in schermkleuren */
+function zetSnel(R, p) {
+  if (!G.q.snel) return false;
+  if (!R.snel) {
+    R.snel = new Tekenaar(R.r, stukken());
+    R.snel.krom = GR.krom = KROM;
+    R.snel.hit = GR.hit;
+    R.r.setPixelRatio(1);
+    R.r.setSize(innerWidth, innerHeight);
+  }
+  R.snel.schaal = p / R.r.getPixelRatio();
+  return true;
+}
 /** past tekengrootte, camera en schaduwcascades aan het venster aan, scale verlaagt de resolutie */
 export function resize(R, scale = 1) {
   const w = innerWidth,
@@ -435,6 +457,7 @@ export function resize(R, scale = 1) {
   R.cam.aspect = w / h;
   R.cam.updateProjectionMatrix();
   U.uPx.value.set(2 / (w * p), 2 / (h * p));
+  if (zetSnel(R, p)) return G.csm.updateFrustums();
   if (!R.p) buildPost(R);
   if (vast) R.pass.setResolutionScale(p);
   G.csm.updateFrustums();
@@ -442,7 +465,8 @@ export function resize(R, scale = 1) {
 /** tekent één beeld en voert daarna een eventueel wachtende actie op dat beeld uit */
 export function teken(R) {
   if (G.q.simpel) updateAfstand(R.scene, R.cam, R.r);
-  if (!(G.splitRender && G.splitRender(R))) R.p.render();
+  if (R.snel) R.snel.teken(R.scene, R.cam);
+  else if (!(G.splitRender && G.splitRender(R))) R.p.render();
   R.r.drie = R.r.info.render.triangles;
   if (G.naBeeld) {
     const f = G.naBeeld;

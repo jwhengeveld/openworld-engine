@@ -345,3 +345,11 @@ bool web_gestopt(char* uit, size_t maat) {
         "Probeer het nog eens. Blijft het zo, geef deze regels dan door aan de maker.", pct, naam, js, js_max, rest, rest_max);
     return true;
 }
+// meting.txt: gewone regels over hoe vlot het spel de laatste keer liep, klaar om te tonen (tools/switch/standboek.js)
+bool web_meting(char* uit, size_t maat) {
+    char p[PAD];
+    app_pad("meting.txt", p);
+    if (bestand_maat(p) <= 0 || !bestand_lees(p, uit, maat)) return false;
+    for (char* c = uit; *c; c++) if (*c == '\n') *c = ' ';
+    return true;
+}

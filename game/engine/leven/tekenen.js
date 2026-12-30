@@ -18,6 +18,7 @@ import { drawTreinen } from '../ov/trein.js';
 import { lights, phase, buildLights } from '../wereld/net.js';
 import { opVak } from '../wereld/vakken.js';
 import { cars, people, riders, cx, cz, fx, fz } from './actors.js';
+import { meest } from '../beeld/schraal.js';
 import { maakAgent, maakBestuurder, loose } from './autos.js';
 
 const M = new T.Matrix4(),
@@ -132,7 +133,8 @@ export function drawActors(pl) {
   fietslicht.n = 0;
   near.length = 0;
   drvCars.length = 0;
-  const R = G.qn === 'laag' ? 130 : G.qn === 'middel' ? 200 : 280;
+  const S_ = G.kijkers ? null : meest(),
+    R = S_ ? S_.wagenVer : G.qn === 'laag' ? 130 : G.qn === 'middel' ? 200 : 280;
   cars.near(cx, cz, R, c => {
     const d = Math.hypot(c.x - cx, c.z - cz);
     if (d < R && !c.hide) {
@@ -152,6 +154,7 @@ export function drawActors(pl) {
         }
       });
   near.sort((a, b) => a._d - b._d);
+  if (S_ && near.length > S_.wagens) near.length = S_.wagens;
   for (const c of near) {
     telZwaai(c, c._d);
     const behind = !G.kijkers && !c.driven && c._d > 22 && (c.x - cx) * fx + (c.z - cz) * fz < -10;
@@ -219,6 +222,7 @@ export function drawActors(pl) {
   beams.klaar(beams.n);
   meetDreiging(pl);
   beginMensen();
+  if (S_ && !S_.dieren) drvCars.length = 0; /* bestuurders achter het glas zie je op die afstand amper */
   for (const { c, t, d, p } of drvCars) {
     E.set(c.roll || 0, c.h, c.pitch || 0, 'YZX');
     Q.setFromEuler(E);
@@ -246,13 +250,20 @@ export function drawActors(pl) {
     human(pl, pl.x - Math.cos(pl.h) * terug, pl.y, pl.z + Math.sin(pl.h) * terug, pl.h, pl.ph, pl.pose, pl.vis);
   }
   if (!inside.on) roep('mensen');
-  drawLife(cx, cz);
+  if (!S_ || S_.dieren) drawLife(cx, cz);
   if (inside.on) {
     for (const h of inside.npc) human(h, h.x, h.y, h.z, h.h, h.ph, h.pose, h.vis ?? h.v);
     const S = inside.S;
     if (S)
       for (const h of people)
         if (Math.hypot(h.x - S.x, h.z - S.z) < 65) human(h, h.x, h.y, h.z, h.h, h.ph, h.pose, h.vis ?? h.v);
+  } else if (S_) {
+    let n = 0;
+    for (const h of people)
+      if (n < S_.mensen && Math.hypot(h.x - cx, h.z - cz) < S_.mensVer) {
+        human(h, h.x, h.y, h.z, h.h, h.ph, h.pose, h.vis ?? h.v);
+        n++;
+      }
   } else
     for (const h of people)
       if (!diep || Math.hypot(h.x - cx, h.z - cz) < 45) human(h, h.x, h.y, h.z, h.h, h.ph, h.pose, h.vis ?? h.v);

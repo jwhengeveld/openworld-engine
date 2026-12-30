@@ -1,6 +1,6 @@
 // Gevels dichtbij: kozijnen, balkons, dakranden en schoorstenen als echte vormen.
 // Draait in de hulpdraad (tegelwerk.js), dus zonder three.js. De maten zijn die van de gevelshader in gevelstijl.js.
-import { inGat, BINNENGEVEL, PANDGAT, HOLTE } from '../kern/stad.js';
+import { inGat, BINNENGEVEL, PANDGAT, HOLTE, KAALDAK } from '../kern/stad.js';
 import { h11, ANT, plant, STY, DOEK, WIT, ZINK, pick, Bk, losseDeur } from './gevelbouw.js';
 import { daken, dakRGB, meng, glad, roofCell, dakenOpnieuw } from './geveldak.js';
 export { h11 } from './gevelbouw.js';
@@ -9,10 +9,11 @@ export { h11 } from './gevelbouw.js';
 const inHal = (x, z) =>
   !!inGat(BINNENGEVEL.vak || [], x, z) ||
   (BINNENGEVEL.rond || []).some(([cx, cz, r, zt]) => z < zt && Math.hypot(x - cx, z - cz) < r);
-/** ligt dit dakvlak in een inrit, onderdoorgang of kelder (stad.json gaten)? daar staan geen dakspullen */
+/** ligt dit dakvlak in een inrit, onderdoorgang of kelder, of is het een kaal dak (stad.json gaten)? daar staan geen dakspullen */
 export const inRuimte = (x, z, y) =>
   PANDGAT.some(g => x > g[0] - 0.5 && x < g[1] + 0.5 && z > g[2] - 0.5 && z < g[3] + 0.5 && y < g[4]) ||
-  HOLTE.some(g => x > g[0] && x < g[1] && z > g[2] && z < g[3] && y < g[5]);
+  HOLTE.some(g => x > g[0] && x < g[1] && z > g[2] && z < g[3] && y < g[5]) ||
+  !!inGat(KAALDAK, x, z);
 /** hoge bovenbouw boven een plint (vlag 64): kozijnen en balkons op de ramen die world.js daar tekent. Niets onder de 4,6 m, en geen balkon door een lager dak heen */
 function bovenbouw(b, w, S) {
   const { s, W, H, fl, sd, bk } = w,
@@ -406,6 +407,8 @@ function facade(b, w) {
         sl = S[4],
         cx = marg + (ci + 0.5) * cw;
       if (bijDeur(fi, cx)) continue;
+      // in een doorgang (stad.json gaten.pand) is de muur weg, dus ook wat eraan hangt
+      if (PANDGAT.length && inRuimte(w.x + w.tx * cx, w.z + w.tz * cx, w.y + (fi + 0.5) * fh)) continue;
       if (s === 6 || s === 11) ww = cw - (s === 11 ? 0.12 : 0.08);
       if (s === 1) {
         if (side > 1 && fi < 1) {

@@ -6,7 +6,7 @@
 
 #define RIJEN 6
 typedef enum { VRAAG_GEEN, VRAAG_WEG, VRAAG_AFSLUITEN, VRAAG_MEER, VRAAG_HERSTART, VRAAG_BRON, VRAAG_EERSTE, VRAAG_TEGEL } Vraag;
-typedef enum { T_ZOEK, T_BIJ, T_HERSTART, T_VANZELF, T_TEGEL, T_BRON, T_AANTAL } ToestelRij;
+typedef enum { T_ZOEK, T_BIJ, T_HERSTART, T_VANZELF, T_METING, T_TEGEL, T_BRON, T_AANTAL } ToestelRij;
 enum { S_STAD, S_EXTRA, S_START, S_AANTAL };  // rijen van het tabblad Start
 typedef enum { D_OPENEN, D_STAD, D_PAK, D_BIJ, D_TEGEL } Doel;
 typedef enum { F_NIETS, F_KIJKT, F_VRAAGT, F_HAALT } Fase;

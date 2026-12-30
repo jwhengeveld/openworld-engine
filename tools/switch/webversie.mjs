@@ -11,6 +11,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statS
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { zonderSteden } from '../../android/licht.mjs';
+import { klarePlaten } from './platen.mjs';
 import { voorBrewser } from './css.js';
 import { maakTabellen } from './taal.js';
 import { reeksen, soortenIn, zonderTabellen } from './tekens.js';
@@ -22,7 +23,7 @@ const WORTEL = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..'),
   met = arg('--met', '').split(',').filter(Boolean),
   ID = 'com.jwh.openworld',
   LIJST = 'web-lijst.json',
-  STAND = { q: 'zuinig', droog: '' },
+  STAND = { q: 'zuinig', snel: '', droog: '' },
   // de versie van de Switch-uitgave: zo komt ook een verandering in de kop of in sd.js bij de spelers aan
   versie = readFileSync(path.join(WORTEL, 'switch/VERSIE'), 'utf8').trim();
 if (!uit || existsSync(uit)) throw new Error('geef met --uit een map die nog niet bestaat');
@@ -47,6 +48,8 @@ cpSync(path.join(WORTEL, 'tools/switch/groepen.js'), path.join(doel, 'brewsergro
 cpSync(path.join(WORTEL, 'tools/switch/standboek.js'), path.join(doel, 'brewserstandboek.js'));
 cpSync(path.join(WORTEL, 'tools/switch/letters'), path.join(doel, 'vendor'), { recursive: true, filter: b => !path.basename(b).startsWith('._') });
 cpSync(path.join(WORTEL, 'tools/switch/opmaak.css'), path.join(doel, 'opmaak.css'));
+// platen die het spel hier kleiner wil dan ze zijn, staan al op maat klaar
+for (const [naam, plaat] of klarePlaten()) cpSync(plaat, path.join(doel, naam));
 // de css: vertaald naar wat Brewser kent (css.js)
 const heeft = new Map();
 (function door(m) {

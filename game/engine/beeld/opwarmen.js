@@ -2,6 +2,7 @@
 // Daarom tekenen we achter het laadscherm één beeld waarin van elke soort (materiaal met zijn vorm van gegevens) minstens één ding meedoet, ook wat straks pas opduikt.
 import { G } from '../kern/staat.js';
 import { deelAlles } from './afstand.js';
+import { snoei } from './schraal.js';
 const vorm = g => {
   let s = g.index ? g.index.array.BYTES_PER_ELEMENT : 0;
   const A = g.attributes;
@@ -15,6 +16,7 @@ const vorm = g => {
 const soort = (o, m) => `${m.id}|${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}${o.layers.mask}|${vorm(o.geometry)}`;
 /** scene: de wereld; teken: maakt het beeld. Geeft terug hoeveel soorten er extra meededen */
 export function warmOp(scene, teken) {
+  snoei(scene);
   deelAlles(scene);
   const gezien = new Set(),
     mee = new Set(),

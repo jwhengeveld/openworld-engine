@@ -86,6 +86,8 @@ const g = STAD.gaten || {};
   g.perron || [];
 /** plekken die met de hand zijn ingericht: geen losse spullen uit detail.js */ export const INGERICHT =
   g.ingericht || [];
+/** daken waar niets op staat, bijvoorbeeld een viaduct dat in de bron een pand is: [x0, x1, z0, z1] */ export const KAALDAK =
+  g.kaaldak || [];
 /** gevels die onder een dak liggen, dus geen buitengevel krijgen: { vak: [[x0, x1, z0, z1]], rond: [[x, z, straal, z-max]], kelder } */ export const BINNENGEVEL =
   g.binnengevel || {};
 /** ruimten onder de grond of onder een plein: [x0, x1, z0, z1, vloer, plafond] */ export const HOLTE = g.holte || [];

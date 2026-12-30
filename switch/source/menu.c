@@ -26,6 +26,7 @@ int menu_extras_aan(void) {
     for (int i = 0; i < g_n_extras; i++) n += !g_extras[i].land && g_extras[i].aan;
     return n;
 }
+static char s_meting[420];
 int menu_toestel(ToestelRij uit[T_AANTAL]) {
     int n = 0;
     const BijStand b = bijwerken_stand();
@@ -33,6 +34,7 @@ int menu_toestel(ToestelRij uit[T_AANTAL]) {
     if (M.nieuw || b == BIJ_WACHT || b == BIJ_MIS) uit[n++] = T_BIJ;
     if (bijwerken_klaar_programma()[0] && s_kan_openen) uit[n++] = T_HERSTART;
     uit[n++] = T_VANZELF;
+    if (s_meting[0]) uit[n++] = T_METING;
     if (s_kan_openen) uit[n++] = T_TEGEL;
     uit[n++] = T_BRON;
     return n;
@@ -207,6 +209,7 @@ void menu_begin(const char* sd, bool kan_openen, bool weinig) {
     ververs();
     menu_zoek();
     char t[sizeof(M.tekst)];
+    if (!web_meting(s_meting, sizeof(s_meting))) s_meting[0] = '\0';  // één keer lezen, niet elk beeld
     if (web_gestopt(t, sizeof(t))) menu_melding("Het spel stopte tijdens het laden", t);
     wens();
 }
@@ -252,6 +255,7 @@ static void kies_toestel(void) {
         case T_BIJ: bijwerken_nu(); if (M.nieuw) haal(D_BIJ, "", "Updates"); break;
         case T_HERSTART: M.vraag = VRAAG_HERSTART; break;
         case T_VANZELF: g_keuze.vanzelf = !g_keuze.vanzelf; keuze_bewaar(); break;
+        case T_METING: menu_melding("Hoe het spel de laatste keer liep", s_meting); break;
         case T_TEGEL:
             if (tegel_er(pad) || g_overzicht.sphaira.er) M.vraag = VRAAG_TEGEL;
             else menu_melding("Eerst zoeken", "Hiervoor is een keer internet nodig. Kies Nu zoeken als er verbinding is.");

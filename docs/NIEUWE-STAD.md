@@ -261,6 +261,7 @@ De automatische kaart maakt plaats voor wat je zelf bouwt. Sleutel: `stad.json` 
 |---|---|---|
 | `grond` | `[x0, x1, z0, z1, …]` | gat in de grond (inrit, onderdoorgang) |
 | `pand` | `[x0, x1, z0, z1, hoogte]` | gat in gevels en daken |
+| `kaaldak` | vak | geen zonnepanelen en kasten op het dak, bijvoorbeeld op een viaduct dat in de bron een pand is |
 | `hek` | vak | hekken en muurtjes uit de bron vervallen |
 | `eigen` | vak | hier komt een eigen gebouw in plaats van het pand |
 | `ingericht` | vak | geen automatische losse spullen |
