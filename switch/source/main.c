@@ -1,15 +1,16 @@
-// Openworld Engine voor Switch (homebrew): 1 tot 4 spelers, libnx met OpenGL ES 2.0.
+// Openworld voor Switch (homebrew): het startscherm, met libnx en OpenGL ES 2.0.
 // Hier staat alleen wat het toestel zelf vraagt; de rest begint in app.c.
 #include <switch.h>
 #include <EGL/egl.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 #include "app.h"
-#include "geluid.h"
 #include "invoer.h"
-#include "kwaliteit.h"
 #include "starter.h"
+#include "tegel.h"
+#include "tekenen.h"
 #include "web.h"
 
 #define KAART "sdmc:/switch"
@@ -22,6 +23,7 @@ static EGLContext s_ctx = EGL_NO_CONTEXT;
 static EGLSurface s_surf = EGL_NO_SURFACE;
 static char s_starter[512];     // het bestand dat geïnstalleerd is en alles opent
 
+static double tijd_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec * 1000.0 + (double)t.tv_nsec * 1e-6; }
 static bool beeld_begin(void) {
     // Het venster is altijd zo groot als een tv; in de hand gebruiken we er 1280 bij 720 van (zie beeld_maat).
     NWindow* win = nwindowGetDefault();
@@ -60,7 +62,7 @@ static void beeld_maat(void) {
     s_stand = stand;
     const int b = stand ? 1920 : 1280, h = stand ? 1080 : 720;
     nwindowSetCrop(nwindowGetDefault(), 0, 0, b, h);
-    app_maat(b, h, VENSTER_H - h);
+    tekenen_maat(b, h, VENSTER_H - h);
 }
 static void vraag_tekst(void) {
     SwkbdConfig k;
@@ -82,12 +84,6 @@ static bool open_hierna(const char* pad) {
     return R_SUCCEEDED(envSetNextLoad(pad, argv));
 }
 
-#ifdef EIGEN_KEUZE
-#define ZELF false  // de gewone versie zou de eigen keuze steden vervangen
-#else
-#define ZELF true
-#endif
-
 int main(int argc, char* argv[]) {
     // Dit bestand is ook de starter: staat er een nieuwere versie op de SD-kaart, dan opent hij die meteen.
     const bool kan_openen = !envIsNso() && envHasNextLoad();
@@ -103,21 +99,16 @@ int main(int argc, char* argv[]) {
     romfsInit();
     const bool net = R_SUCCEEDED(socketInitializeDefault());
     invoer_begin();
-    geluid_begin();
     const AppletType soort = appletGetAppletType();
-    // vanaf 2.1 zitten er geen steden meer in het programma; die van het geïnstalleerde bestand blijven zo speelbaar
-    const long long oud = ZELF && kind ? nro_romfs(s_starter) : -1;
-    const bool oude = oud > 0 && R_SUCCEEDED(romfsMountFromFsdev(s_starter, (u64)oud, "oud"));
     const AppToestel toestel = {
-        .oude_steden = oude ? "oud:" : NULL,
         .netwerk = net,
         .kaart = KAART,
         .starter = kan_openen && s_starter[0] ? s_starter : NULL,
-        .zelf_bijwerken = ZELF && kan_openen && s_starter[0],
+        .zelf_bijwerken = kan_openen && s_starter[0],
         .weinig_geheugen = soort != AppletType_Application && soort != AppletType_SystemApplication,
     };
 
-    bool opnieuw = false, web = false;
+    bool opnieuw = false, web = false, tegel = false;
     if (beeld_begin() && app_begin(SD, "romfs:", toestel)) {
         Invoer in[MAX_SPELERS];
         Raak raak = {0};
@@ -128,7 +119,6 @@ int main(int argc, char* argv[]) {
             beeld_maat();
             const double nu = tijd_ms();
             invoer_lees(in, &raak);
-            kwaliteit_deel(DEEL_KNOPPEN, (float)(tijd_ms() - nu));
             const float dt = (float)((nu - vorige) * 0.001);
             vorige = nu;
 
@@ -136,10 +126,8 @@ int main(int argc, char* argv[]) {
             if (v == APP_STOP) break;
             if (v == APP_HERSTART) { opnieuw = true; break; }
             if (v == APP_WEB) { web = true; break; }
-            const double t = tijd_ms();
+            if (v == APP_TEGEL) { tegel = true; break; }
             eglSwapBuffers(s_disp, s_surf);
-            kwaliteit_deel(DEEL_WISSELEN, (float)(tijd_ms() - t));
-            if (v == APP_KOPPEL && !invoer_koppel(MAX_SPELERS)) app_koppel_mislukt();
             if (v == APP_TYP) vraag_tekst();
             // twee seconden beeld en knoppen: deze versie doet het
             if (kind && ++beelden == 120) starter_goed(SD);
@@ -148,10 +136,8 @@ int main(int argc, char* argv[]) {
         app_einde();
     }
 
-    geluid_einde();
     beeld_einde();
     if (net) socketExit();
-    if (oude) romfsUnmount("oud");
     romfsExit();
     // zonder argumenten, zodat het geïnstalleerde bestand weer als starter begint
     if (opnieuw) {
@@ -162,9 +148,16 @@ int main(int argc, char* argv[]) {
     // Brewser opent zo meteen het spel, zonder zijn eigen menu's; het spel zelf leest start.json
     char brewser[320];
     if (web && web_brewser(brewser)) {
-        char a[420];
-        snprintf(a, sizeof(a), "\"%s\" --fwd=1 --app=com.jwh.openworld", brewser);
+        // het pad staat er twee keer: Brewser draait op nx.js, en dat opent het eerste argument als bestand
+        char a[760];
+        snprintf(a, sizeof(a), "\"%s\" \"%s\" --fwd=1 --app=com.jwh.openworld", brewser, brewser);
         envSetNextLoad(brewser, a);
+    }
+    char sphaira[320];
+    if (tegel && tegel_er(sphaira)) {
+        char a[330];
+        snprintf(a, sizeof(a), "\"%s\"", sphaira);
+        envSetNextLoad(sphaira, a);
     }
     appletUnlockExit();
     return 0;

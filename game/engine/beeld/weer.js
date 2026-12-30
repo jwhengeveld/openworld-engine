@@ -11,8 +11,8 @@ const TARGET = {
   regen: { clouds: 1, dens: 0.95, wind: 1, rain: 1, fog: 0.55 },
   mist: { clouds: 0.75, dens: 0.5, wind: 0.08, rain: 0, fog: 13 },
 };
-/** ?droog: nooit neerslag, voor apparaten waar regen en sneeuw te veel kosten (de Switch) */
-const DROOG = new URLSearchParams(globalThis.location?.search || '').has('droog');
+/** ?droog: nooit neerslag en geen sneeuw op de grond, voor apparaten waar regen en sneeuw te veel kosten (de Switch) */
+export const DROOG = new URLSearchParams(globalThis.location?.search || '').has('droog');
 export const WEATHERS = Object.keys(TARGET);
 export let tgt = TARGET.helder;
 export const SEASONS = {
@@ -26,6 +26,7 @@ export const season = { name: 'zomer', wit: false, kerst: false }; // wit: neers
 /** kiest seizoen n, en zet met now de kleuren meteen zonder geleidelijke overgang */
 export const setSeason = (n, now) => {
   sea = SEASONS[n] || SEASONS.zomer;
+  if (DROOG && sea.snow) sea = { ...sea, n: sea.n || n, snow: 0 };
   season.name = sea.n || (SEASONS[n] ? n : 'zomer');
   season.wit = sea.snow > 0.5;
   season.kerst = sea.kerst ?? n === 'winter';

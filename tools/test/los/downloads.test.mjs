@@ -22,8 +22,8 @@ const ALLES = [
   'Nieuwegein-2.4.0-mac-arm64.zip',
   'Nieuwegein-Setup-2.4.0-win-x64.exe.blockmap',
   'Nieuwegein-Setup-2.4.0-win-x64.exe',
-  'nieuwegein-switch-nsp-kit.zip',
-  'nieuwegein.nro',
+  'openworld-switch-compleet.zip',
+  'openworld.nro',
   'OpenworldEngine-2.4.0-android-licht.apk',
   'OpenworldEngine-Nieuwegein-2.4.0-android.apk',
 ];
@@ -35,8 +35,8 @@ test('elke knop krijgt zijn bestand, geen blockmap, zip of andere chip', () => {
     win: 'Nieuwegein-Setup-2.4.0-win-x64.exe',
     android: 'OpenworldEngine-Nieuwegein-2.4.0-android.apk',
     androidLicht: 'OpenworldEngine-2.4.0-android-licht.apk',
-    nro: 'nieuwegein.nro',
-    nsp: 'nieuwegein-switch-nsp-kit.zip',
+    kaart: 'openworld-switch-compleet.zip',
+    nro: 'openworld.nro',
   });
 });
 test('andere namen en ontbrekende bestanden', () => {

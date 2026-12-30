@@ -1,4 +1,4 @@
-// Knoppen zoals het spel ze ziet. Een losse Joy-Con zijwaarts is dan al omgerekend: A is altijd de rechterknop,
+// Knoppen zoals het menu ze ziet. Een losse Joy-Con zijwaarts is dan al omgerekend: A is altijd de rechterknop,
 // B de onderste, en de stick wijst de kant op die de speler bedoelt.
 #pragma once
 #include <stdbool.h>
@@ -14,21 +14,12 @@ enum {
 typedef struct {
     uint32_t vast, nieuw;  // ingedrukt, en net dit beeld ingedrukt
     float x, y;            // stick, -1 tot 1; y omhoog
-    float kijk;            // rechterstick, naar links of rechts kijken
-    float gas, rem;        // 0 tot 1; invoer_lees vult alleen echte trekkers, pedalen() de knoppen
     bool aan;              // er is een controller
     bool los;              // een losse Joy-Con zijwaarts
 } Invoer;
 typedef struct { bool nieuw; float x, y; } Raak;
 
-#define MAX_SPELERS 4
-
-// Knoppen als pedaal: ze lopen in een paar beelden op naar vol, zodat een korte tik een beetje gas is.
-void pedalen(Invoer in[MAX_SPELERS], float dt);
+#define MAX_SPELERS 4  // elke controller mag het menu bedienen
 
 void invoer_begin(void);
 void invoer_lees(Invoer in[MAX_SPELERS], Raak* raak);
-// Laat de controller van speler i kort trillen, sterk van 0 tot 1. Loopt vanzelf weer af.
-void invoer_tril(int i, float sterk);
-// Opent het systeemscherm om controllers te koppelen. false als dat hier niet kan.
-bool invoer_koppel(int spelers);

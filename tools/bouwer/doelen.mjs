@@ -12,8 +12,6 @@ const MB = 1024 * 1024,
 export const DOELEN = ['web', 'mac', 'win', 'android', 'switch'];
 export const NAMEN = { web: 'Webmap', mac: 'Mac', win: 'Windows', android: 'Android', switch: 'Switch' };
 
-const lukt = (opdracht, args) => spawnSync(opdracht, args, { stdio: 'ignore', timeout: 20e3 }).status === 0;
-
 /** een Java waarmee de Android-bouw werkt (17 tot en met 21), of niets */
 export function zoekJava() {
   const plekken = [process.env.JAVA_HOME];
@@ -96,8 +94,7 @@ export function gereedschap(doel, wortel = WORTEL) {
   }
   if (doel === 'switch') {
     const dk = zoekDevkit(),
-      kit = dk && existsSync(join(dk, 'portlibs/switch/lib/libcurl.a')),
-      py = lukt('python3', ['-c', 'import numpy, PIL']);
+      kit = dk && existsSync(join(dk, 'portlibs/switch/lib/libcurl.a'));
     zet(
       'devkitPro',
       kit,
@@ -109,12 +106,6 @@ export function gereedschap(doel, wortel = WORTEL) {
       dk
         ? 'Typ: dkp-pacman -S switch-curl'
         : 'Installeer devkitPro met de pakketten switch-dev en switch-portlibs (devkitpro.org), of laat de Switch-versie op GitHub bouwen.'
-    );
-    zet(
-      'Python',
-      py,
-      py ? 'Python met numpy en Pillow staat klaar' : 'Python mist numpy of Pillow',
-      'Typ: python3 -m pip install numpy Pillow'
     );
   }
   return uit;
@@ -186,18 +177,7 @@ export async function kijkVooraf(keuze, plan, { tijdelijk, uit, wortel = WORTEL 
     if (s.leent) zet('Steden', 'let op', `${s.naam} leent de kaart van ${s.leent}; die gaat mee`);
   }
   if (keuze.doel === 'switch') {
-    zet(
-      'Spellen',
-      'let op',
-      'De Switch heeft een eigen, eenvoudiger versie met vaste spellen; je keuze telt daar niet'
-    );
-    if (keuze.steden.length > 64)
-      zet('Steden', 'fout', 'De Switch-versie kan hooguit 64 steden aan', 'Vink steden uit.');
-    for (const s of keuze.steden) {
-      const L2 = [...s.bestanden.map(b => b.pad), ...(s.geleend || []).map(b => 'data/' + b.pad)];
-      if (!L2.includes('data/net.bin') || !L2.includes('data/basis.bin'))
-        zet('Steden', 'fout', `${s.naam} mist de kaart die de Switch nodig heeft`, 'Laat deze stad weg.');
-    }
+    zet('Spellen', 'let op', 'Op de Switch kies je stad en spellen op het toestel zelf; je keuze telt daar niet');
   } else {
     const kapot = keuze.spelInfo.filter(s => !s.compleet);
     for (const s of kapot) zet('Spellen', 'fout', `${s.naam}: ${s.reden}`);

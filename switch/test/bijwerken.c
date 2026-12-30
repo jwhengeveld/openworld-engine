@@ -1,4 +1,4 @@
-// Proeft de starter en het bijwerken: nieuwe versies, stroomuitval, kapotte bestanden, terugvallen en de spelgegevens.
+// Proeft de starter en het bijwerken: nieuwe versies, stroomuitval, kapotte bestanden, en terugvallen.
 // Gebruik: bijwerken <werkmap> <adres van de bron>. test/proef.py zet de bestanden op de bron klaar.
 #include <fcntl.h>
 #include <setjmp.h>
@@ -11,12 +11,11 @@
 #include "../source/bijwerken.h"
 #include "../source/keuze.h"
 #include "../source/overzicht.h"
-#include "../source/spelgegevens.h"
 #include "../source/starter.h"
 #include "../source/steden.h"
 
 static int s_fout = 0;
-static char s_sd[300], s_rom[300];
+static char s_sd[300];
 static void klopt(bool ok, const char* wat) { printf("%s %s\n", ok ? "goed" : "FOUT", wat); s_fout += !ok; }
 
 // ---- stroomuitval: bij de zoveelste handeling op de kaart houdt alles op ----
@@ -69,8 +68,6 @@ static void proef_starter(void) {
     klopt(is(start("2.0.0"), "zelf"), "starter: zonder iets op de kaart gaat het geïnstalleerde programma zelf verder");
     zet_klaar("2.1.0");
     klopt(is(start("2.0.0"), "2.1.0") && !versie_van("nieuw.nro")[0], "starter: een nieuwe versie gaat in bij de volgende start");
-    pad(p, "spel.nro");
-    klopt(nro_romfs(p) == 0x1000 + 0x4038 && nro_romfs("/bestaat/niet") == -1, "starter: waar de romfs van een oud programma begint");
     starter_goed(s_sd);
     klopt(is(start("2.0.0"), "2.1.0") && is(start("2.0.0"), "2.1.0") && is(start("2.0.0"), "2.1.0"), "starter: een goede versie blijft");
     zet_klaar("2.2.0");
@@ -115,98 +112,75 @@ static void proef_starter(void) {
     leeg();
 }
 
-static void loop(bool vanzelf, int* meldingen) {
+static int loop(bool vanzelf) {
+    int klaar = 0;
     for (int i = 0, stil = 0; i < 4000; i++) {
         const BijMelding m = bijwerken_stap(vanzelf);
-        if (m == MELDING_SPEL) spelgegevens_begin(s_sd, s_rom);
-        if (m == MELDING_STAD) steden_zoek();
-        if (m) meldingen[m]++;
+        klaar += m == MELDING_PROGRAMMA;
         stil = !m && net_stand() == NET_VRIJ ? stil + 1 : 0;
-        if (stil > 3) return;
+        if (stil > 3) return klaar;
         usleep(1000);
     }
     klopt(false, "bijwerken bleef hangen");
+    return 0;
 }
-static const BijDeel* deel(NetTaak t) { for (int i = 0; i < bijwerken_aantal(); i++) if (bijwerken_deel(i)->taak == t) return bijwerken_deel(i); return NULL; }
-static void bron(const char* adres) {
-    char p[400];
+static void bron(const char* adres, const char* map) {
+    char p[400], a[400];
     snprintf(p, sizeof(p), "%s/bron.txt", s_sd);
-    map_voor(p); bestand_schrijf(p, adres);
+    snprintf(a, sizeof(a), "%s/%s", adres, map);
+    map_voor(p); bestand_schrijf(p, a);
     net_einde();
-    if (!net_begin(p)) klopt(false, adres);
+    if (!net_begin(p)) klopt(false, a);
 }
+static int zoek(bool zelf, bool vanzelf) { bijwerken_begin(s_sd, zelf); bijwerken_zoek(); return loop(vanzelf); }
 static void proef_bijwerken(const char* adres) {
-    char a[400], p[400];
-    int m[5] = {0};
-    net_map(s_sd);
-    steden_begin(s_sd, s_rom); spelgegevens_begin(s_sd, s_rom); keuze_lees(s_sd);
-    klopt(g_sg.n_spellen >= 3 && banen_van("nieuwegein", (int[SG_BANEN_LIJST]){0}) >= 1 && !g_sg_van_kaart, "spelgegevens uit het programma");
-
-    bron("http://127.0.0.1:1/"); bijwerken_begin(s_sd, true); bijwerken_zoek(); loop(true, m);
+    char p[400];
     bool gelukt;
-    klopt(bijwerken_zocht(&gelukt) && !gelukt && !bijwerken_aantal(), "zonder verbinding: niets te doen en geen foutscherm");
-
-    snprintf(a, sizeof(a), "%s/bij/", adres); bron(a);
-    memset(m, 0, sizeof(m)); bijwerken_begin(s_sd, true); bijwerken_zoek(); loop(false, m);
-    klopt(bijwerken_aantal() == 3 && deel(TAAK_SPEL) && deel(TAAK_STAD) && deel(TAAK_PROGRAMMA) && deel(TAAK_SPEL)->stand == BIJ_WACHT, "vanzelf uit: wel laten zien, niets ophalen");
-    bijwerken_antwoord(true); loop(false, m);
-    klopt(m[MELDING_SPEL] == 1 && m[MELDING_STAD] == 1 && m[MELDING_PROGRAMMA] == 1, "op verzoek komt alles binnen");
-    klopt(g_sg_van_kaart && !strcmp(g_sg.versie, "9.0.0"), "nieuwe spelgegevens zijn meteen in gebruik");
-    klopt(g_steden[steden_index("nieuwegein")].plek == PLEK_SD, "stad uit het programma krijgt een nieuwere versie op de kaart");
+    net_map(s_sd);
+    bron("http://127.0.0.1:1", "");
+    klopt(!zoek(true, true) && bijwerken_zocht(&gelukt) && !gelukt && bijwerken_stand() == BIJ_NIETS, "zonder verbinding: niets te doen");
+    bron(adres, "bij/");
+    klopt(!zoek(true, false) && bijwerken_stand() == BIJ_WACHT && is(bijwerken_versie(), "8.0.0"), "vanzelf uit: wel laten zien, niets ophalen");
+    bijwerken_nu();
+    klopt(loop(false) == 1 && bijwerken_stand() == BIJ_KLAAR, "op verzoek komt het binnen");
     klopt(is(bijwerken_klaar_programma(), "8.0.0") && is(start(VERSIE), "8.0.0"), "programma staat klaar en start de volgende keer");
-    memset(m, 0, sizeof(m)); bijwerken_begin(s_sd, true); starter_goed(s_sd); zet_klaar("8.0.0"); bijwerken_begin(s_sd, true); bijwerken_zoek(); loop(true, m);
-    klopt(!bijwerken_aantal(), "daarna is alles bij en wordt er niets nog eens opgehaald");
-    leeg(); bijwerken_begin(s_sd, false); bijwerken_zoek(); loop(true, m);
-    klopt(!deel(TAAK_PROGRAMMA), "als losse tegel geen update van het programma");
-    maak_nro("spel.nro", "8.0.0"); snprintf(p, sizeof(p), "%s/programma/slecht.txt", s_sd); bestand_schrijf(p, "8.0.0\n");
-    bijwerken_begin(s_sd, true); bijwerken_zoek(); loop(true, m);
-    klopt(!deel(TAAK_PROGRAMMA), "een versie die niet wilde starten wordt niet opnieuw opgehaald");
+    starter_goed(s_sd); zet_klaar("8.0.0");
+    klopt(!zoek(true, true) && bijwerken_stand() == BIJ_NIETS, "wat al klaarstaat wordt niet nog eens opgehaald");
     leeg();
-
-    // oude spelgegevens op de kaart verliezen van een nieuwer programma; kapotte ook
-    snprintf(p, sizeof(p), "%s/spel/spel.json", s_sd);
-    bestand_schrijf(p, "{\"formaat\":1,\"versie\":\"9.9.9\",\"spellen\":["); spelgegevens_begin(s_sd, s_rom);
-    klopt(!g_sg_van_kaart && g_sg.n_spellen >= 3, "kapotte spelgegevens op de kaart: dan die uit het programma");
-    bestand_schrijf(p, "{\"formaat\":2,\"versie\":\"9.9.9\"}"); spelgegevens_begin(s_sd, s_rom);
-    klopt(!g_sg_van_kaart, "spelgegevens voor een later programma tellen niet");
-    remove(p); spelgegevens_begin(s_sd, s_rom);
-
-    snprintf(a, sizeof(a), "%s/groot/", adres); bron(a);
-    memset(m, 0, sizeof(m)); bijwerken_begin(s_sd, true); bijwerken_zoek(); loop(true, m);
-    klopt(bijwerken_vraagt() && !m[MELDING_PROGRAMMA] && deel(TAAK_PROGRAMMA)->stand == BIJ_WACHT, "grote update: eerst vragen");
-    bijwerken_antwoord(false); loop(true, m);
-    klopt(!bijwerken_vraagt() && deel(TAAK_PROGRAMMA)->stand == BIJ_WACHT, "nee is nee");
-
-    snprintf(a, sizeof(a), "%s/fout/", adres); bron(a);
-    memset(m, 0, sizeof(m)); bijwerken_begin(s_sd, true); bijwerken_zoek(); loop(true, m);
-    klopt(deel(TAAK_PROGRAMMA) && deel(TAAK_PROGRAMMA)->stand == BIJ_MIS && !bijwerken_klaar_programma()[0] && !versie_van("nieuw.nro")[0], "programma met een goed controlegetal dat geen .nro is wordt geweigerd");
-    klopt(deel(TAAK_SPEL) && deel(TAAK_SPEL)->stand == BIJ_MIS && !g_sg_van_kaart && bestand_maat(p) < 0, "spelgegevens met een verkeerd controlegetal ook");
-
-    remove(p); spelgegevens_begin(s_sd, s_rom); steden_zoek();
-    snprintf(a, sizeof(a), "%s/echt/", adres); bron(a);
-    memset(m, 0, sizeof(m)); bijwerken_begin(s_sd, true); bijwerken_zoek(); loop(true, m);
-    klopt(g_overzicht.programma.er && g_overzicht.spel.er && strlen(g_overzicht.vast) == 40 && m[MELDING_PROGRAMMA] == 1 && !deel(TAAK_SPEL), "het overzicht van tools/overzicht.py werkt op het toestel");
+    klopt(!zoek(false, true) && bijwerken_stand() == BIJ_NIETS, "kan het programma zich niet vervangen, dan haalt het niets op");
+    snprintf(p, sizeof(p), "%s/programma/slecht.txt", s_sd); map_voor(p); bestand_schrijf(p, "8.0.0\n");
+    klopt(!zoek(true, true) && bijwerken_stand() == BIJ_NIETS, "een versie die niet wilde starten wordt niet opnieuw opgehaald");
     leeg();
-
-    klopt(overzicht_lees("{\"formaat\":1,\"steden\":[],\"programma\":{\"versie\":\"9.0\",\"grootte\":100,\"sha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"pad\":\"../../../boot.nro\"}}") == 0 && !g_overzicht.programma.er, "een pad buiten de map telt niet");
-    klopt(overzicht_lees("{\"formaat\":1,\"steden\":[],\"spel\":{\"versie\":\"9.0\",\"grootte\":99000000,\"sha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"pad\":\"spel.json\"}}") == 0 && !g_overzicht.spel.er, "een onmogelijke grootte telt niet");
-    klopt(overzicht_lees("{\"formaat\":1,\"vast\":\"../../andere/repo\",\"steden\":[]}") == 0 && !g_overzicht.vast[0], "de stand van de repository is alleen een commit");
+    bron(adres, "fout/");
+    klopt(!zoek(true, true) && bijwerken_stand() == BIJ_MIS && bijwerken_fout()[0] && !bijwerken_klaar_programma()[0] && !versie_van("nieuw.nro")[0], "een goed controlegetal dat geen .nro is wordt geweigerd");
+    bron(adres, "echt/");
+    klopt(zoek(true, true) == 1 && g_overzicht.programma.er && g_overzicht.sphaira.er && strlen(g_overzicht.vast) == 40, "het overzicht van tools/overzicht.py werkt op het toestel");
+    leeg();
+    #define SOM "\"sha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\""
+    klopt(overzicht_lees("{\"formaat\":1,\"programma\":{\"versie\":\"9.0\",\"grootte\":100," SOM ",\"pad\":\"../../../boot.nro\"}}") && !g_overzicht.programma.er, "een pad buiten de map telt niet");
+    klopt(overzicht_lees("{\"formaat\":1,\"web\":{\"versie\":\"9.0\",\"grootte\":99000000," SOM ",\"pad\":\"x.json\"}}") && !g_overzicht.web.er, "een onmogelijke grootte telt niet");
+    klopt(overzicht_lees("{\"formaat\":1,\"vast\":\"../../andere/repo\"}") && !g_overzicht.vast[0], "de stand van de repository is alleen een commit");
     net_einde();
 }
 static void proef_keuze(void) {
-    g_keuze.spelers = 3; g_keuze.vanzelf = false; g_keuze.trillen = false; g_keuze.baan = 2;
-    snprintf(g_keuze.stad, sizeof(g_keuze.stad), "ijsselstein"); snprintf(g_keuze.spel_id, sizeof(g_keuze.spel_id), "politie");
-    keuze_bewaar();
-    g_keuze = (Keuze){"x", "", 0, 0, 1, true, true, false};
+    char p[400];
     keuze_lees(s_sd);
-    klopt(g_keuze.spelers == 3 && !g_keuze.vanzelf && !g_keuze.trillen && g_keuze.baan == 2 && !strcmp(g_keuze.stad, "ijsselstein") && g_sg.spellen[g_keuze.spel].soort == MODE_POLICE, "keuzes blijven bewaard");
+    g_keuze.vanzelf = false;
+    snprintf(g_keuze.stad, sizeof(g_keuze.stad), "ijsselstein");
+    keuze_bewaar();
+    g_keuze = (Keuze){"x", true};
+    keuze_lees(s_sd);
+    klopt(!g_keuze.vanzelf && !strcmp(g_keuze.stad, "ijsselstein"), "keuzes blijven bewaard");
+    snprintf(p, sizeof(p), "%s/keuze.json", s_sd);
+    bestand_schrijf(p, "{\"stad\":\"utrecht\",\"spel\":\"politie\",\"spelers\":3,\"echt\":true,\"vanzelf\":true}");
+    keuze_lees(s_sd);
+    klopt(g_keuze.vanzelf && !strcmp(g_keuze.stad, "utrecht"), "keuzes van een oudere versie tellen nog");
 }
 
 int main(int argc, char** argv) {
     if (argc < 3) return 2;
     setvbuf(stdout, NULL, _IOLBF, 0);
     snprintf(s_sd, sizeof(s_sd), "%s/sd3", argv[1]);
-    snprintf(s_rom, sizeof(s_rom), "%s/rom", argv[1]);
     proef_starter();
     proef_bijwerken(argv[2]);
     proef_keuze();

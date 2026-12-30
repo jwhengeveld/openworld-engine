@@ -1,6 +1,6 @@
-"""Maakt overzicht.json: het ene bestand waarin een Switch leest of er een nieuwer programma, spel of stad is.
+"""Maakt overzicht.json: het ene bestand waarin een Switch leest of er een nieuwer programma of spel is. De versies van steden en extra's staan in hun eigen repository.
 
-  python3 switch/tools/overzicht.py <nieuwegein.nro> --vast <commit> --uit <bestand> [--web <web-lijst.json>]
+  python3 switch/tools/overzicht.py <openworld.nro> --vast <commit> --uit <bestand> [--web <web-lijst.json>]
   python3 switch/tools/overzicht.py --controle [--vorige <overzicht.json van de vorige release>]
 
 De controle kijkt of alles past, en met --vorige ook of een verandering een hogere versie heeft gekregen. Zonder hogere
@@ -15,7 +15,7 @@ import struct
 import sys
 
 SWITCH = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-NRO_MAX, SPEL_MAX = 32 * 1024 * 1024, 256 * 1024 - 1   # zoals in source/starter.h en source/spelgegevens.h
+NRO_MAX = 32 * 1024 * 1024   # zoals in source/starter.h
 
 
 def lees(*pad):
@@ -40,13 +40,13 @@ def programma_versie():
 
 
 def bron():
-    """controlegetal over alles waar het programma uit gemaakt wordt; steden en spelgegevens hebben hun eigen versie"""
+    """controlegetal over alles waar het programma uit gemaakt wordt"""
     s = hashlib.sha256()
     for map_ in ('source',):
         for naam in sorted(os.listdir(os.path.join(SWITCH, map_))):
             if naam.endswith(('.c', '.h')):
                 s.update(naam.encode() + b'\0' + lees(map_, naam) + b'\0')
-    s.update(lees('Makefile'))
+    s.update(lees('Makefile') + lees('romfs', 'foto.565'))
     return s.hexdigest()
 
 
@@ -64,17 +64,8 @@ def nro_versie(data):
     return v.split(b'\0')[0].decode()
 
 
-def spel_deel():
-    data = lees('romfs', 'spel.json')
-    v = json.loads(data)['versie']
-    getallen(v)
-    if len(data) > SPEL_MAX:
-        raise SystemExit('spel.json is te groot')
-    return {'versie': v, 'grootte': len(data), 'sha256': som(data), 'pad': 'romfs/spel.json'}
-
-
 def web_deel(pad):
-    """het echte spel: de lijst van tools/switch/webversie.mjs --lijst. Die heeft de versie van dit programma, zodat elke uitgave hem kan bijwerken"""
+    """het spel: de lijst van tools/switch/webversie.mjs --lijst. Die heeft de versie van dit programma, zodat elke uitgave hem kan bijwerken"""
     data = lees(os.path.abspath(pad))
     v = json.loads(data)['versie']
     if v != programma_versie():
@@ -96,40 +87,27 @@ def maak(nro, vast, web=None):
         'formaat': 1,
         'programma': {'versie': v, 'grootte': len(data), 'sha256': som(data), 'pad': os.path.basename(nro), 'bron': bron()},
         'vast': vast,
-        'spel': spel_deel(),
         **({'web': web_deel(web), 'brewser': json.loads(lees('brewser', 'versie.json'))} if web else {}),
-        'steden': json.loads(lees('cities.json'))['steden'],
+        'sphaira': json.loads(lees('sphaira', 'versie.json')),
+        'steden': [],   # versies tot en met 2.6 weigeren een overzicht zonder deze regel
     }
 
 
 def controle(vorige):
-    v, spel = programma_versie(), spel_deel()
-    print(f"programma {v}, spelgegevens {spel['versie']}")
+    v = programma_versie()
+    print(f'programma {v}')
     if not vorige:
         return
     with open(vorige, encoding='utf-8') as f:
         oud = json.load(f)
-    mis = []
-
-    def vergelijk(naam, was, nu, veranderd, hoe):
-        if getallen(nu) < getallen(was):
-            mis.append(f'{naam} gaat terug van {was} naar {nu}')
-        elif nu == was and veranderd:
-            mis.append(f'{naam} is veranderd maar heet nog steeds {nu}; {hoe}')
-
     p = oud.get('programma', {})
-    if p.get('bron'):
-        vergelijk('het programma', p['versie'], v, p['bron'] != bron(), 'verhoog switch/VERSIE')
-    if oud.get('spel'):
-        vergelijk('spel.json', oud['spel']['versie'], spel['versie'], oud['spel']['sha256'] != spel['sha256'], 'verhoog de versie in switch/romfs/spel.json')
-    er = {s['id']: s for s in oud.get('steden', [])}
-    for s in json.loads(lees('cities.json'))['steden']:
-        if s['id'] in er:
-            # een stad met een ander controlegetal haalt het toestel ook bij dezelfde versie op
-            vergelijk(s['naam'], er[s['id']]['versie'], s['versie'], False, '')
-    if mis:
-        raise SystemExit('Toestellen zouden dit niet ophalen:\n- ' + '\n- '.join(mis))
-    print('alles wat veranderd is heeft een hogere versie')
+    if not p.get('bron'):
+        return
+    if getallen(v) < getallen(p['versie']):
+        raise SystemExit(f"het programma gaat terug van {p['versie']} naar {v}")
+    if v == p['versie'] and p['bron'] != bron():
+        raise SystemExit(f'het programma is veranderd maar heet nog steeds {v}: geen toestel haalt dat op. Verhoog switch/VERSIE')
+    print('wat veranderd is heeft een hogere versie')
 
 
 if __name__ == '__main__':
@@ -147,7 +125,7 @@ if __name__ == '__main__':
         o = maak(k.nro, k.vast, k.web)
         with open(k.uit, 'w', encoding='utf-8') as f:
             f.write(json.dumps(o, ensure_ascii=False, indent=2) + '\n')
-        print(f"{k.uit}: programma {o['programma']['versie']}, spel {o['spel']['versie']}, {len(o['steden'])} steden")
+        print(f"{k.uit}: programma {o['programma']['versie']}")
     else:
         a.print_help()
         sys.exit(2)

@@ -1,6 +1,6 @@
 // Het weer bij Keuzes, in elk spel hetzelfde: zon, wolken of regen, en regen of alleen het geluid ervan helemaal uit.
 import { G } from '../../engine/kern/core.js';
-import { W, setWeather } from '../../engine/beeld/sky.js';
+import { W, DROOG, setWeather } from '../../engine/beeld/sky.js';
 import { saveSet } from './menu.js';
 import { t as tekst } from '../taal/index.js';
 
@@ -14,7 +14,7 @@ export const weerKeuze = zet => ({
   kop: tekst('weer.kop'),
   weer: true,
   opties: [
-    ...['helder', 'wolken', 'regen'].map(w => ({
+    ...['helder', 'wolken', ...(DROOG ? [] : ['regen'])].map(w => ({
       t: tekst('weer.kies.' + w),
       aan: W.name === w,
       blijf: 1,
@@ -29,7 +29,11 @@ export const weerKeuze = zet => ({
         }
       },
     })),
-    { t: tekst('weer.nooit'), aan: G.set.regen === false, blijf: 1, f: wissel('regen') },
-    { t: tekst('weer.stil'), aan: G.set.regenKlank === false, blijf: 1, f: wissel('regenKlank') },
+    ...(DROOG
+      ? []
+      : [
+          { t: tekst('weer.nooit'), aan: G.set.regen === false, blijf: 1, f: wissel('regen') },
+          { t: tekst('weer.stil'), aan: G.set.regenKlank === false, blijf: 1, f: wissel('regenKlank') },
+        ]),
   ],
 });

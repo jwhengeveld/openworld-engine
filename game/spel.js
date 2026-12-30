@@ -220,7 +220,7 @@ let R,
   network = null,
   remotePlayers = null,
   lastMetaSig = '';
-if (G.mobile) document.body.classList.add('touch');
+if (G.mobile && !globalThis.NG_SWITCH) document.body.classList.add('touch');
 const fail = e => {
   console.error(e);
   if (kapot) return kapot();
@@ -228,7 +228,7 @@ const fail = e => {
   laadFout(
     /WebGL|WebGPU|context|adapter/i.test(e?.message)
       ? tekst2('kern.geenWebgl')
-      : navigator.onLine === false
+      : navigator.onLine === false && !globalThis.NG_SWITCH // daar staat alles op de kaart
         ? tekst2('kern.geenNet')
         : tekst2('kern.stadMis')
   );

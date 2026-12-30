@@ -76,7 +76,7 @@ export function toonKaartje(aan) {
   }
   set(K.wat, t(reis.staat ? 'halte' : reis.stop ? 'stoptBij' : eind ? 'eindpunt' : 'volgende', { halte: st[i] }));
   const n = Math.min(N, st.length);
-  K.baan.style.setProperty('--n', n);
+  K.baan.style.setProperty('--n', String(n));
   K.pop.style.left = `${(((reis.staat || !i ? i : i - 1 + reis.f) - van + 0.5) / n) * 100}%`;
   K.e.classList.toggle('stopt', reis.stop && !reis.staat);
   set(K.tekst, reis.stop && !reis.staat ? t('stopt') : t('stop'));

@@ -1,4 +1,4 @@
-name: Switch homebrew (.nro + .nsp Kit)
+name: Switch homebrew
 
 on:
   push:
@@ -18,10 +18,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Stedenlijst past bij de bestanden
-        run: |
-          python3 switch/tools/lijst.py --controle
-          python3 switch/tools/spel.py --controle
       - name: Wat veranderd is heeft een hogere versie (anders haalt geen toestel het op)
         run: |
           adres="https://github.com/${{ github.repository }}/releases/download/switch-latest/overzicht.json"
@@ -34,10 +30,10 @@ jobs:
       - name: Ophalen, bestanden en schermen los proberen
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
+          sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev zlib1g-dev
           python3 switch/test/proef.py
 
-  # het echte spel uit game/, voor Brewser: een keer als losse bestanden voor het bijwerken, een keer compleet voor de SD-kaart
+  # het spel uit game/, voor Brewser: een keer als losse bestanden voor het bijwerken, een keer compleet voor de SD-kaart
   webspel:
     needs: proeven
     runs-on: ubuntu-latest
@@ -68,45 +64,30 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: switch-curl (zit in het image; anders alsnog halen)
-        run: dkp-pacman -Q switch-curl || dkp-pacman -Sy --noconfirm switch-curl
+      - name: switch-curl en switch-zlib (zitten in het image; anders alsnog halen)
+        run: dkp-pacman -Q switch-curl switch-zlib || dkp-pacman -Sy --noconfirm switch-curl switch-zlib
 
-      - name: Compile RomFS .nro and standalone NSP staging kit
+      - name: Bouwen
         run: |
           make -C switch -j4
-          make -C switch nsp-kit
-          ls -lh switch/nieuwegein.* switch/nsp_staging/exefs/* switch/nsp_staging/romfs/* switch/nsp_staging/control/*
+          ls -lh switch/openworld.*
 
-      - name: Verify NRO, embedded RomFS, NSO0, NPDM and NGW1 world binary
+      - name: Naam, icoon en foto zitten in de .nro
         run: |
           python3 - <<'EOF'
-          import os, struct
-          # 1. Verify .nro + embedded ASET + NACP + JPEG + IVFC RomFS + NGW1
-          p = 'switch/nieuwegein.nro'
-          data = open(p, 'rb').read()
-          assert len(data) > 64 * 1024
-          assert data[0x10:0x14] == b'NRO0', f'Bad NRO magic: {data[0x10:0x14]!r}'
-          nro_size = struct.unpack_from('<I', data, 0x18)[0]
-          aset_pos = data.find(b'ASET', max(0, nro_size - 16))
-          assert aset_pos >= 0, 'Missing ASET section'
-          assert b'Nieuwegein 3D' in data[aset_pos:], 'Missing NACP title'
-          assert b'\xff\xd8\xff' in data[aset_pos:], 'Missing JPEG icon'
-          romfs_off, romfs_sz = struct.unpack_from('<QQ', data, aset_pos + 0x28)
-          romfs_blob = data[aset_pos + romfs_off : aset_pos + romfs_off + romfs_sz]
-          assert b'spel.json' in romfs_blob, 'Missing spel.json in RomFS (spellen en banen)'
-          assert b'NGW1' not in romfs_blob and b'stad.json' not in romfs_blob, 'Er zit een stad in de RomFS; die horen er niet in'
-          print(f'VERIFIED {p}: {len(data)/1024:.1f} KB (NRO0 + ASET + NACP + JPEG + RomFS={romfs_sz/1024:.1f}KB, geen steden)')
-
-          # 2. Verify ExeFS NSO0 + NPDM + RomFS zonder steden
-          nso = open('switch/nsp_staging/exefs/main', 'rb').read()
-          assert nso[:4] == b'NSO0', f'Bad NSO0 magic: {nso[:4]!r}'
-          npdm = open('switch/nsp_staging/exefs/main.npdm', 'rb').read()
-          assert npdm[:4] == b'META', f'Bad NPDM magic: {npdm[:4]!r}'
-          assert os.path.isfile('switch/nsp_staging/romfs/spel.json')
-          assert not os.path.exists('switch/nsp_staging/romfs/cities')
-          assert os.path.getsize('switch/nsp_staging/control/control.nacp') > 0
-          assert os.path.getsize('switch/nsp_staging/control/icon_AmericanEnglish.dat') > 0
-          print(f'VERIFIED NSP KIT: NSO0={len(nso)/1024:.1f}KB NPDM={len(npdm)}B')
+          import json, struct
+          data = open('switch/openworld.nro', 'rb').read()
+          assert data[0x10:0x14] == b'NRO0', 'geen .nro'
+          a = struct.unpack_from('<I', data, 0x18)[0]
+          assert data[a:a + 4] == b'ASET', 'geen icoon en gegevens achteraan'
+          icoon, icoon_n, nacp, nacp_n, romfs, romfs_n = struct.unpack_from('<6Q', data, a + 8)
+          assert data[a + icoon:a + icoon + 3] == b'\xff\xd8\xff', 'het icoon is geen JPEG'
+          kop = data[a + nacp:a + nacp + nacp_n]
+          assert kop[:0x200].rstrip(b'\0') == b'Openworld', kop[:32]
+          versie = open('switch/VERSIE').read().strip()
+          assert kop[0x3060:0x3070].rstrip(b'\0').decode() == versie, 'de versie klopt niet'
+          assert b'foto.565' in data[a + romfs:a + romfs + romfs_n], 'de foto ontbreekt'
+          print(f'openworld.nro {versie}: {len(data) / 1e6:.1f} MB')
           EOF
 
       # hierin lezen de toestellen of er iets nieuws is; het hoort bij precies deze .nro en deze commit
@@ -116,31 +97,20 @@ jobs:
           path: webspel
 
       - name: Overzicht voor het bijwerken
-        run: python3 switch/tools/overzicht.py switch/nieuwegein.nro --vast "${{ github.sha }}" --uit switch/overzicht.json --web webspel/web-los/release/web-lijst.json
+        run: python3 switch/tools/overzicht.py switch/openworld.nro --vast "${{ github.sha }}" --uit switch/overzicht.json --web webspel/web-los/release/web-lijst.json
 
       # Brewser (MPL-2.0) gaat ongewijzigd mee; sdkaart.py kijkt het controlegetal na
       - name: Zip voor de SD-kaart
         run: |
           v=$(python3 -c "import json;print(json.load(open('switch/brewser/versie.json'))['versie'])")
           curl -fsSL --retry 3 -o /tmp/brewser.nro "https://github.com/natureglass/Brewser/releases/download/v$v/brewser.nro"
-          python3 switch/tools/sdkaart.py --web webspel/web-kaart --nro switch/nieuwegein.nro --brewser /tmp/brewser.nro --uit switch/openworld-switch-compleet.zip
-
-      - name: Package nieuwegein-switch-nsp-kit.zip
-        run: |
-          cd switch && zip -r nieuwegein-switch-nsp-kit.zip nsp_staging build_nsp.sh build_nsp.bat README.md
-          ls -lh nieuwegein-switch-nsp-kit.zip
+          python3 switch/tools/sdkaart.py --web webspel/web-kaart --nro switch/openworld.nro --brewser /tmp/brewser.nro --uit switch/openworld-switch-compleet.zip
 
       - name: Upload Switch NRO artifact
         uses: actions/upload-artifact@v4
         with:
-          name: nieuwegein-switch-nro
-          path: switch/nieuwegein.nro
-
-      - name: Upload Switch NSP Kit artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: nieuwegein-switch-nsp-kit
-          path: switch/nieuwegein-switch-nsp-kit.zip
+          name: openworld-switch-nro
+          path: switch/openworld.nro
 
       - name: Publish switch-latest GitHub Release
         uses: softprops/action-gh-release@v2
@@ -148,23 +118,22 @@ jobs:
           tag_name: switch-latest
           # anders wijst releases/latest (de downloadknoppen op de site) naar een release zonder dmg of exe
           make_latest: false
-          name: Nieuwegein 3D — Switch (homebrew, .nro + .nsp Kit)
+          name: Openworld voor Switch (homebrew, experimenteel)
           body: |
-            **Experimenteel.** De Openworld Engine voor de Switch (homebrew), met een startscherm: kies een stad, een spel en extra's.
+            **Experimenteel.** Openworld op een Switch met homebrew: hetzelfde spel als op de computer en de telefoon. Het kan nog haperen; laat het weten als het bij jou wel of niet werkt.
 
-            - **Het echte spel**: hetzelfde spel als op de computer en de telefoon. Dit deel is nog niet op een echte Switch getest; laat het weten als het bij jou wel of niet werkt.
-            - **Lichte spellen**: Kart GP, Tijdrit, Vrij rondrijden en Politiejacht, voor 1 tot 4 spelers.
+            - **Alles in één (`openworld-switch-compleet.zip`)**: zet de map `switch` op je SD-kaart. Nieuwegein en Nederland zitten erin.
+            - **Klein (`openworld.nro`)**: zet hem in `sdmc:/switch/openworld/openworld.nro`. De rest haalt hij op als je een stad kiest (de eerste keer ongeveer 250 MB).
 
-            Je installeert hem één keer. Daarna haalt het programma zelf updates op: van zichzelf, van de spellen en banen en van je steden. Dat kun je uitzetten op het tabblad Toestel. Had je versie 1, zet deze dan nog één keer met de hand op de kaart.
+            Open het Homebrew Menu met R ingedrukt op een gewoon spel, dan is er genoeg geheugen. Wil je Openworld als tegel op je beginscherm, kies dan op het tabblad Toestel "Als game op je beginscherm".
 
-            - **Alles in één (`openworld-switch-compleet.zip`)**: zet de map `switch` op je SD-kaart. Nieuwegein en Nederland zitten erin. Open het Homebrew Menu met R ingedrukt op een gewoon spel, dan is er genoeg geheugen.
-            - **Klein (`nieuwegein.nro`)**: zet hem in `sdmc:/switch/nieuwegein/nieuwegein.nro`. Steden en het echte spel haalt hij op als je ze kiest.
-            - **Als tegel (lichte spellen) (`nieuwegein-switch-nsp-kit.zip`)**: bevat `ExeFS` (`NSO0` + `NPDM`), `RomFS`, `Control` (`control.nacp` + icoon) en `build_nsp.sh`/`build_nsp.bat` om met je eigen `prod.keys` en `hacbrewpack` een `.nsp` te bouwen. Een tegel werkt het programma zelf niet bij, wel de spellen, banen en steden.
+            Je installeert hem één keer. Daarna haalt hij zelf nieuwe versies op, van zichzelf, het spel, je steden en je extra's. Had je hem al, dan gaat dat dus vanzelf. Alleen in het Homebrew Menu blijft dan de oude naam "Nieuwegein 3D" staan; zet deze versie er één keer met de hand op om dat te veranderen, en verwijder de map `switch/nieuwegein`.
 
-            Het echte spel draait in [Brewser](https://github.com/natureglass/Brewser) van natureglass. Dat zit ongewijzigd in de zip, onder de Mozilla Public License 2.0; de broncode staat [hier](https://github.com/natureglass/Brewser/tree/v0.1.1.31). Dit project hoort niet bij de makers van Brewser en niet bij Nintendo.
+            _English: experimental homebrew build of the full game. Copy the `switch` folder from the zip to your SD card and open the Homebrew Menu while holding R on a regular game. It updates itself afterwards._
+
+            Het spel draait in [Brewser](https://github.com/natureglass/Brewser) van natureglass. Dat zit ongewijzigd in de zip, onder de Mozilla Public License 2.0; de broncode staat [hier](https://github.com/natureglass/Brewser/tree/v0.1.1.31). Dit project hoort niet bij de makers van Brewser en niet bij Nintendo.
           files: |
-            switch/nieuwegein.nro
-            switch/nieuwegein-switch-nsp-kit.zip
+            switch/openworld.nro
             switch/overzicht.json
             switch/openworld-switch-compleet.zip
             webspel/web-los/release/*

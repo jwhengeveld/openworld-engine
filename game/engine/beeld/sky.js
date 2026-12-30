@@ -6,7 +6,8 @@ import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { clamp, lerp, U, G, smooth } from '../kern/staat.js';
 import { hemelKleur, WK, WOLK_F, maakWolken } from './hemel.js';
 import { sea, W, omgeving, tgt } from './weer.js';
-export { W, omgeving, WEATHERS, SEASONS, season, setSeason, setWeather } from './weer.js';
+import { PLAT, bolLucht } from './bollucht.js';
+export { W, DROOG, omgeving, WEATHERS, SEASONS, season, setSeason, setWeather } from './weer.js';
 export { daken, droogte, buildRain, updateRain } from './regen.js';
 
 let uurOud = 0,
@@ -117,9 +118,9 @@ function luchtKubus(r) {
         minFilter: T.LinearMipmapLinearFilter,
         magFilter: T.LinearFilter,
       });
-  kubus = mk();
-  voor = mk();
-  kc = new T.CubeCamera(0.4, 2600, kubus);
+  kubus = PLAT ? bolLucht(n) : mk();
+  voor = PLAT ? bolLucht(n) : mk();
+  kc = new T.CubeCamera(0.4, 2600, PLAT ? null : kubus);
   kc.coordinateSystem = r.coordinateSystem;
   kc.updateCoordinateSystem();
   U.uRef.value = kubus.texture;
@@ -149,9 +150,12 @@ function tekenKubus(r) {
     los = G.bouwLos;
   /* altijd op de shader wachten: een kant die overgeslagen wordt blijft zwart tot de volgende verversing */ G.bouwLos = false;
   do {
-    kubus.texture.generateMipmaps = kant === 5;
-    r.setRenderTarget(kubus, kant);
-    r.render(envScene, kc.children[kant]);
+    if (PLAT) kubus.teken(r, envScene, kant);
+    else {
+      kubus.texture.generateMipmaps = kant === 5;
+      r.setRenderTarget(kubus, kant);
+      r.render(envScene, kc.children[kant]);
+    }
     if (++kant === 6) {
       kant = -1;
       if (alles) wissel();

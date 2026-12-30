@@ -1,4 +1,4 @@
-// overzicht.json: één klein bestand met de nieuwste versie van het programma, de spelgegevens en elke stad.
+// overzicht.json: één klein bestand met de nieuwste versie van dit programma, van het spel en van Brewser.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
@@ -10,13 +10,13 @@ typedef struct {
     uint32_t grootte;
 } Deel;
 typedef struct {
-    Deel programma, spel;
-    Deel web, brewser;             // het echte spel (de lijst met zijn bestanden) en wat het draait, zie web.h
+    Deel programma;
+    Deel web, brewser;             // het spel (de lijst met zijn bestanden) en wat het draait, zie web.h
+    Deel sphaira;                  // maakt een tegel op het beginscherm, zie tegel.h
     char vast[41];                 // de vastgezette stand van de repository waar de gegevens bij horen, of leeg
 } Overzicht;
 
 extern Overzicht g_overzicht;
-// Verwerkt overzicht.json of een oude cities.json (die heeft alleen steden). Geeft het aantal steden, of -1.
-int overzicht_lees(const char* json);
+bool overzicht_lees(const char* json);
 // Kan dit programma het deel gebruiken?
 bool overzicht_past(const char* vraagt);

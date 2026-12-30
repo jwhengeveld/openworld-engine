@@ -101,15 +101,15 @@ export const de = {
       win: '.exe herunterladen',
       android: '.apk herunterladen',
       androidLicht: 'Leichte .apk herunterladen',
-      nro: '.nro herunterladen',
-      nsp: 'nsp-Baukasten herunterladen',
+      kaart: 'Alles in einem herunterladen (zip)',
+      nro: 'Nur der Startbildschirm (.nro)',
     },
     uitleg: {
       mac: 'Für einen Mac mit Apple-Chip (M1 oder neuer). Die App ist nicht von Apple signiert. Sagt dein Mac, sie sei beschädigt oder lasse sich nicht öffnen, zieh sie in den Ordner Programme und gib einmal im Terminal ein: <code>xattr -cr /Applications/Nieuwegein.app</code>',
       win: 'Installationsprogramm für Windows mit 64 Bit. Es ist nicht von Microsoft signiert. Kommt eine Warnung, wähle Weitere Informationen und dann Trotzdem ausführen.',
       android:
         'Kommt nicht aus einem App-Store, deshalb fragt Android einmal, ob du aus dieser Quelle installieren möchtest. In der leichten Version steckt noch keine Stadt: Du wählst beim ersten Start eine aus, dann wird sie geladen. Installiere eine der beiden; die eine ersetzt die andere.',
-      switch: `Läuft nur auf einer Konsole mit Homebrew. Mit dem Baukasten machst du dir eine eigene Kachel für das Startmenü. <a href="${doc('switch/README.md')}">Anleitung (auf Niederländisch)</a>`,
+      switch: `Läuft nur auf einer Konsole mit Homebrew und ist noch experimentell. Du startest es im Homebrew-Menü; das Programm hilft dir, daraus eine Kachel im Startmenü zu machen. <a href="${doc('switch/README.md')}">Anleitung (auf Niederländisch)</a>`,
     },
     web: {
       naam: 'Im Browser',

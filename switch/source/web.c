@@ -6,6 +6,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include "aanbod.h"
 #include "bestand.h"
 #include "json.h"
 #include "sha256.h"
@@ -47,6 +48,35 @@ bool web_versie(const char* id, char uit[16]) {
     if (!ok) uit[0] = '\0';
     return ok;
 }
+static WebPak s_pak[MAX_STEDEN + MAX_EXTRAS];
+static int s_n_pak = -1;
+void web_vergeet(void) { s_n_pak = -1; }
+int web_pakketten(const WebPak** uit) {
+    char p[PAD];
+    *uit = s_pak;
+    if (s_n_pak >= 0) return s_n_pak;
+    s_n_pak = 0;
+    app_pad("steden", p);
+    DIR* d = opendir(p);
+    if (!d) return 0;
+    for (struct dirent* b; (b = readdir(d)) != NULL && s_n_pak < MAX_STEDEN + MAX_EXTRAS;) {
+        if (!steden_id_goed(b->d_name)) continue;
+        WebPak* w = &s_pak[s_n_pak];
+        memset(w, 0, sizeof(*w));
+        snprintf(w->id, sizeof(w->id), "%.31s", b->d_name);
+        char* t = lees_lijst(w->id);
+        if (!t) continue;
+        const char* land = json_veld(t, "land");
+        if (json_tekst(json_veld(t, "versie"), w->versie, sizeof(w->versie)) && versie_goed(w->versie) && json_tekst(json_veld(t, "soort"), w->soort, sizeof(w->soort))) {
+            if (!aanbod_tekst(json_veld(t, "naam"), w->naam, sizeof(w->naam)) || !w->naam[0]) snprintf(w->naam, sizeof(w->naam), "%s", w->id);
+            if (!aanbod_tekst(json_veld(t, "regio"), w->regio, sizeof(w->regio)) || !w->regio[0]) aanbod_tekst(land, w->regio, sizeof(w->regio));
+            s_n_pak++;
+        }
+        free(t);
+    }
+    closedir(d);
+    return s_n_pak;
+}
 
 // ---- wat is er nodig ----
 // van de map switch/ in een pakket naar het pakket zelf
@@ -61,6 +91,7 @@ static bool pak_erbij(WebVraag* v, const char* id, const char* naam, const char*
     char hier[16];
     const bool er = web_versie(id, hier);
     if (er && !(nieuwer && daar[0] && versie_vergelijk(daar, hier) > 0)) return true;
+    if (v->n > MAX_EXTRAS) return er;
     if (!pak_basis(basis, v->pak[v->n].basis, sizeof(v->pak[0].basis))) return er;
     snprintf(v->pak[v->n].id, sizeof(v->pak[0].id), "%s", id);
     snprintf(v->pak[v->n].naam, sizeof(v->pak[0].naam), "%s", naam);
@@ -79,10 +110,7 @@ bool web_nodig(const Stad* stad, bool nieuwer, WebVraag* v, const char** uitleg)
     const Deel* w = &g_overzicht.web;
     if (w->er && overzicht_past(w->vraagt) && (!er || (nieuwer && versie_vergelijk(w->versie, hier) > 0))) v->spel = *w;
     else if (!er) return false;
-    if (!pak_erbij(v, stad->id, stad->naam, stad->web, stad->web_versie, nieuwer)) {
-        if (stad->in_lijst) *uitleg = "Van deze stad is er alleen een lichte versie. Kies een andere stad of een ander spel.";
-        return false;
-    }
+    if (!pak_erbij(v, stad->id, stad->naam, stad->basis, stad->daar, nieuwer)) return false;
     // het land van de stad en wat er aan staat; lukt dat niet, dan speelt het zonder
     const Extra* land = extras_land(stad->regio);
     if (land) pak_erbij(v, land->id, land->naam, land->basis, land->daar, nieuwer);
@@ -90,6 +118,29 @@ bool web_nodig(const Stad* stad, bool nieuwer, WebVraag* v, const char** uitleg)
         const Extra* e = &g_extras[i];
         if (!e->land && e->aan) pak_erbij(v, e->id, e->naam, e->basis, e->daar, nieuwer);
     }
+    return true;
+}
+int web_nieuwer(WebVraag* v) {
+    char hier[16];
+    memset(v, 0, sizeof(*v));
+    const Deel* w = &g_overzicht.web;
+    if (web_versie("", hier) && w->er && overzicht_past(w->vraagt) && versie_vergelijk(w->versie, hier) > 0) v->spel = *w;
+    for (int i = 0; i < g_n_steden && v->n <= MAX_EXTRAS; i++) {
+        const Stad* s = &g_steden[i];
+        if (s->hier[0]) pak_erbij(v, s->id, s->naam, s->basis, s->daar, true);
+    }
+    for (int i = 0; i < g_n_extras && v->n <= MAX_EXTRAS; i++) {
+        const Extra* e = &g_extras[i];
+        if (e->hier[0]) pak_erbij(v, e->id, e->naam, e->basis, e->daar, true);
+    }
+    return v->n + v->spel.er;
+}
+bool web_los(const char* id, const char* naam, const char* basis, WebVraag* v) {
+    memset(v, 0, sizeof(*v));
+    if (!pak_basis(basis, v->pak[0].basis, sizeof(v->pak[0].basis))) return false;
+    snprintf(v->pak[0].id, sizeof(v->pak[0].id), "%s", id);
+    snprintf(v->pak[0].naam, sizeof(v->pak[0].naam), "%s", naam);
+    v->n = 1;
     return true;
 }
 bool web_leeg(const WebVraag* v) { return !v->n && !v->spel.er && !v->brewser.er; }
@@ -152,6 +203,17 @@ static void wis_map(const char* pad, int diep) {
     }
     closedir(d);
     rmdir(pad);
+}
+bool web_verwijder(const char* id) {
+    char m[PAD], p[PAD + 20];
+    if (!steden_id_goed(id)) return false;
+    map_van(id, m);
+    // zonder lijst telt het pakket niet meer, ook als het wissen halverwege stopt
+    snprintf(p, sizeof(p), "%s/" LIJST_PAK, m);
+    remove(p);
+    wis_map(m, 0);
+    web_vergeet();
+    return bestand_maat(p) < 0;
 }
 static int op_pad(const void* a, const void* b) { return strcmp(((const Regel*)a)->pad, ((const Regel*)b)->pad); }
 // Alles wat nieuw is komt eerst in <map>/nieuw~ te staan. Pas als het compleet is gaat het op zijn plek, met de lijst als laatste: zonder lijst telt

@@ -2,8 +2,8 @@
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include "json.h"
-#include "wereld.h"
 
 // een stuk van eigenaar/naam@label: letters, cijfers, _ . -, en het begint niet met een punt of streep
 static bool deel_goed(const char* s, size_t n) {
@@ -52,7 +52,7 @@ bool aanbod_basis(const char* p, char* uit, size_t maat) {
 }
 
 // Tekst uit het aanbod, afgekapt op een heel teken. Opmaak (< of >) telt niet, net als in het spel.
-static bool tekst(const char* waarde, char* uit, size_t maat) {
+bool aanbod_tekst(const char* waarde, char* uit, size_t maat) {
     char t[400];
     if (!json_tekst(waarde, t, sizeof(t)) || strpbrk(t, "<>")) { uit[0] = '\0'; return false; }
     size_t n = strlen(t);
@@ -61,40 +61,30 @@ static bool tekst(const char* waarde, char* uit, size_t maat) {
     uit[n] = '\0';
     return true;
 }
-int aanbod_lees(const char* json, StadInfo* uit, int max) {
+int aanbod_lees(const char* json, Stad* uit, int max) {
     if (!json_goed(json) || json_getal(json_veld(json, "formaat")) != 1) return -1;
     const char* veld = json_veld(json, "pakketten");
     if (!veld || *veld != '[') return -1;
     int n = 0;
     for (const char* o = json_eerste(veld); o && n < max; o = json_volgende(o)) {
         char soort[8], pakket[200];
-        StadInfo s;
+        Stad s;
         memset(&s, 0, sizeof(s));
         if (!json_tekst(json_veld(o, "soort"), soort, sizeof(soort)) || strcmp(soort, "stad")) continue;
         if (!json_tekst(json_veld(o, "id"), s.id, sizeof(s.id)) || !steden_id_goed(s.id)) continue;
-        if (!tekst(json_veld(o, "naam"), s.naam, sizeof(s.naam)) || !s.naam[0]) continue;
-        tekst(json_veld(o, "regio"), s.regio, sizeof(s.regio));
+        if (!aanbod_tekst(json_veld(o, "naam"), s.naam, sizeof(s.naam)) || !s.naam[0]) continue;
+        aanbod_tekst(json_veld(o, "regio"), s.regio, sizeof(s.regio));
         bool dubbel = false;
-        for (int i = 0; i < n; i++) if (!strcmp(uit[i].id, s.id)) dubbel = true;
-        if (dubbel) continue;
-        const bool mag = json_tekst(json_veld(o, "pakket"), pakket, sizeof(pakket)) && aanbod_basis(pakket, s.basis, sizeof(s.basis));
-        s.sw = mag ? SW_ONBEKEND : SW_NEE;
+        for (int i = 0; i < n; i++) if (!strcasecmp(uit[i].id, s.id)) dubbel = true;
+        if (dubbel || !json_tekst(json_veld(o, "pakket"), pakket, sizeof(pakket)) || !aanbod_basis(pakket, s.basis, sizeof(s.basis))) continue;
         uit[n++] = s;
     }
     return n;
 }
-bool aanbod_lijstje(const char* json, StadInfo* s) {
-    s->sw = SW_NEE;
-    char id[32];
-    if (!json_goed(json) || json_getal(json_veld(json, "formaat")) != LIJSTJE_FORMAAT) return false;
-    if (!json_tekst(json_veld(json, "id"), id, sizeof(id)) || strcmp(id, s->id)) return false;
-    if (!json_tekst(json_veld(json, "versie"), s->versie, sizeof(s->versie)) || !versie_goed(s->versie)) return false;
-    if (!json_tekst(json_veld(json, "sha256"), s->sha256, sizeof(s->sha256)) || !sha_goed(s->sha256)) return false;
-    const long long n = json_getal(json_veld(json, "grootte"));
-    if (n < WLD_KOP || n > WLD_MAX_BYTES) return false;
-    s->grootte = (uint32_t)n;
-    // de naam van het bestand staat vast: niets van buiten wordt een bestandsnaam
-    snprintf(s->pad, sizeof(s->pad), "world.bin");
-    s->sw = SW_JA;
-    return true;
+bool aanbod_versie(const char* json, const char* id, char uit[16]) {
+    char wie[32];
+    if (json_goed(json) && json_getal(json_veld(json, "formaat")) == LIJSTJE_FORMAAT && json_tekst(json_veld(json, "id"), wie, sizeof(wie)) && !strcmp(wie, id) &&
+        json_tekst(json_veld(json, "versie"), uit, 16) && versie_goed(uit)) return true;
+    uit[0] = '\0';
+    return false;
 }

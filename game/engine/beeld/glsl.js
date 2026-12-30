@@ -2,6 +2,7 @@
 // Daardoor draait dezelfde bron zowel op WebGPU (WGSL) als op WebGL 2 (GLSL).
 import * as T from 'three';
 import * as S from 'three/tsl';
+import { PLAT, bolPlek } from './bollucht.js';
 
 // ---- lezen
 const TYPES = new Set(
@@ -339,7 +340,7 @@ for (const [g, t] of [
 const tex = (s, uv) =>
   s.value?.isDataArrayTexture || s.value?.isArrayTexture ? s.sample(uv.xy).depth(S.int(uv.z.add(0.5))) : s.sample(uv);
 FN.texture = FN.texture2D = FN.textureCube = (s, uv, b) => (b === undefined ? tex(s, uv) : tex(s, uv).bias(b));
-FN.textureLod = FN.texture2DLodEXT = (s, uv, l) => tex(s, uv).level(l);
+FN.textureLod = FN.texture2DLodEXT = (s, uv, l) => tex(s, s.bol ? bolPlek(uv) : uv).level(l);
 FN.textureGrad = (s, uv, x, y) => tex(s, uv).grad(x, y);
 FN.texelFetch = (s, p, l) => S.textureLoad(s, p, l);
 FN.textureSize = (s, l) => S.textureSize(s, l);
@@ -680,6 +681,13 @@ export function kop(src, env, { U = {}, vary = new Map(), frag = false } = {}) {
 export function uniform(u, t) {
   const x = u.value;
   if (x?.isTexture || x === null || x === undefined) {
+    if (PLAT && t === 'samplerCube') {
+      // de lucht rondom staat dan in een platte plaat (bollucht.js)
+      const b = S.texture(x || leegTex);
+      b.bol = true;
+      koppel(u, b);
+      return b;
+    }
     const k =
       x?.isCubeTexture || t === 'samplerCube' ? (x ? S.cubeTexture(x) : S.cubeTexture()) : S.texture(x || leegTex);
     koppel(u, k);

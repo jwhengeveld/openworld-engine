@@ -9,8 +9,8 @@
 #include "aanbod.h"
 #include "bestand.h"
 #include "sha256.h"
-#include "spelgegevens.h"
 #include "starter.h"
+#include "tegel.h"
 #include "web.h"
 
 #define LIJST_MAX (256 * 1024)
@@ -32,13 +32,12 @@ static atomic_int s_stand = NET_VRIJ;
 static atomic_bool s_stop = false;
 static atomic_uint s_nu = 0, s_totaal = 0;
 static NetTaak s_taak;
-static StadInfo s_stad;
 static Deel s_deel;
 static WebVraag s_web;
 static uint32_t s_voor = 0;  // bytes van eerdere bestanden in dezelfde taak
 static char s_lijst[LIJST_MAX + 1];
 static char s_tekst[AANBOD_MAX_BYTES + 1];  // het aanbod en de lijstjes
-static StadInfo s_aanbod[MAX_STEDEN];
+static Stad s_aanbod[MAX_STEDEN];
 static int s_n_aanbod = -1;
 static Extra s_extras[MAX_EXTRAS];
 static int s_n_extras = -1;
@@ -71,7 +70,6 @@ bool net_begin(const char* bron_bestand) {
         while (n && strchr(" \t\r\n", p[n - 1])) p[--n] = '\0';
         if (!n || *p == '#') continue;
         // het adres van de lijst zelf mag ook
-        if (n > 12 && !strcmp(p + n - 12, "/cities.json")) p[n -= 11] = '\0';
         if (n > 15 && !strcmp(p + n - 15, "/overzicht.json")) p[n -= 14] = '\0';
         goed = net_bron_goed(p);
         if (goed) {
@@ -184,21 +182,6 @@ NetStand net_bestand(const char* basis, const char* pad, const char* half, uint3
     if (!ok) { remove(half); return NET_MIS; }
     return NET_KLAAR;
 }
-static NetStand werk_stad(void) {
-    char half[320];
-    if (!steden_klaar_voor(&s_stad, half, sizeof(half))) { fout("De stad heeft geen geldige naam."); return NET_MIS; }
-    const bool pakket = s_stad.basis[0] != '\0';
-    const NetStand st = net_bestand(pakket ? s_stad.basis : s_bron, s_stad.pad, half, s_stad.grootte, s_stad.sha256, !pakket);
-    if (st == NET_KLAAR && !steden_zet(&s_stad)) { fout("Dit is geen goede stad voor dit spel."); return NET_MIS; }
-    return st;
-}
-static NetStand werk_spel(void) {
-    char half[320];
-    spelgegevens_klaar_voor(s_sd, half, sizeof(half));
-    const NetStand st = net_bestand(s_bron, s_deel.pad, half, s_deel.grootte, s_deel.sha256, true);
-    if (st == NET_KLAAR && !spelgegevens_zet(s_sd)) { fout("De spelgegevens passen niet bij dit programma."); return NET_MIS; }
-    return st;
-}
 static NetStand werk_programma(void) {
     char half[320];
     starter_klaar_voor(s_sd, half, sizeof(half));
@@ -228,37 +211,31 @@ static NetStand werk_web(void) {
     }
     return web_haal(&s_web, s_release, bestanden, brewser, true);
 }
-// aanbod.json en per stad switch/lijst.json. Een eigen bron mag een eigen aanbod.json hebben.
+static NetStand werk_tegel(void) {
+    char basis[256];
+    if (s_eigen) snprintf(basis, sizeof(basis), "%s", s_bron);
+    else snprintf(basis, sizeof(basis), NET_SPHAIRA "%s/", s_deel.versie);
+    return tegel_haal(&s_deel, basis);
+}
+// aanbod.json en per pakket switch/lijst.json, voor de versie. Een eigen bron mag een eigen aanbod.json hebben.
 static void werk_aanbod(void) {
     bool ok = haal_tekst(s_eigen ? s_bron : AANBOD_BRON, "aanbod.json", AANBOD_MAX_BYTES, false);
     int n = ok ? aanbod_lees(s_tekst, s_aanbod, MAX_STEDEN) : -1;
+    if (n < 0 && !s_eigen && !atomic_load(&s_stop) && haal_tekst(AANBOD_UITWIJK, "aanbod.json", AANBOD_MAX_BYTES, false)) n = aanbod_lees(s_tekst, s_aanbod, MAX_STEDEN);
     if (n >= 0) s_n_extras = extras_lees(s_tekst, s_extras, MAX_EXTRAS);
-    if (n < 0 && !s_eigen && !atomic_load(&s_stop) && haal_tekst(AANBOD_UITWIJK, "aanbod.json", AANBOD_MAX_BYTES, false))
-        if ((n = aanbod_lees(s_tekst, s_aanbod, MAX_STEDEN)) >= 0) s_n_extras = extras_lees(s_tekst, s_extras, MAX_EXTRAS);
-    bool stil = false;  // geen antwoord meer: dan niet bij elke stad opnieuw wachten
-    for (int i = 0; i < n && !stil && !atomic_load(&s_stop); i++) {
-        StadInfo* s = &s_aanbod[i];
-        if (!s->basis[0]) continue;
-        if (haal_tekst(s->basis, "lijst.json", LIJSTJE_MAX_BYTES, false)) aanbod_lijstje(s_tekst, s);
-        else if (s_code == 404) s->sw = SW_NEE;
-        else stil = !s_code;
-    }
-    for (int i = 0; i < s_n_extras && !stil && !atomic_load(&s_stop); i++) {
-        if (haal_tekst(s_extras[i].basis, "lijst.json", EXTRA_MAX_BYTES, false)) extras_lijstje(s_tekst, &s_extras[i]);
-        else if (s_code == 404) s_extras[i].niet = true;
+    // geen antwoord meer: dan niet bij elk pakket opnieuw wachten
+    bool stil = false;
+    for (int i = 0; i < n + s_n_extras && n >= 0 && !stil && !atomic_load(&s_stop); i++) {
+        const bool stad = i < n;
+        const char *basis = stad ? s_aanbod[i].basis : s_extras[i - n].basis, *id = stad ? s_aanbod[i].id : s_extras[i - n].id;
+        if (haal_tekst(basis, "lijst.json", LIJSTJE_MAX_BYTES, false)) aanbod_versie(s_tekst, id, stad ? s_aanbod[i].daar : s_extras[i - n].daar);
         else stil = !s_code;
     }
     s_n_aanbod = n;
 }
 static NetStand werk_lijst(void) {
-    Tekst t = {s_lijst, 0, LIJST_MAX};
     s_n_aanbod = s_n_extras = -1;
-    bool ok = haal(s_release, "overzicht.json", vang_lijst, &t, true);
-    if (!ok && s_code >= 400) {
-        t.n = 0;
-        ok = haal(s_bron, "cities.json", vang_lijst, &t, true);
-    }
-    s_lijst[ok ? t.n : 0] = '\0';
+    const bool ok = net_tekst(s_release, "overzicht.json", s_lijst, LIJST_MAX, true);
     char mis[sizeof(s_fout)];
     memcpy(mis, s_fout, sizeof(mis));
     if (!atomic_load(&s_stop)) werk_aanbod();
@@ -267,7 +244,7 @@ static NetStand werk_lijst(void) {
 }
 static void* werk(void* u) {
     (void)u;
-    const NetStand uit = s_taak == TAAK_LIJST ? werk_lijst() : s_taak == TAAK_STAD ? werk_stad() : s_taak == TAAK_SPEL ? werk_spel() : s_taak == TAAK_WEB ? werk_web() : werk_programma();
+    const NetStand uit = s_taak == TAAK_LIJST ? werk_lijst() : s_taak == TAAK_WEB ? werk_web() : s_taak == TAAK_TEGEL ? werk_tegel() : werk_programma();
     atomic_store(&s_stand, uit);
     return NULL;
 }
@@ -292,23 +269,22 @@ bool net_haal_lijst(void) { return s_curl && net_stand() == NET_VRIJ && start(TA
 static void zet_stand(void) {
     if (!s_eigen) snprintf(s_bron, sizeof(s_bron), NET_REPO "%s/switch/", g_overzicht.vast[0] ? g_overzicht.vast : "main");
 }
-bool net_haal_stad(const StadInfo* s) {
-    if (!s_curl || net_stand() != NET_VRIJ || !s->grootte) return false;
-    zet_stand();
-    s_stad = *s;
-    return start(TAAK_STAD, s->grootte);
-}
 bool net_haal_web(const WebVraag* v) {
     if (!s_curl || net_stand() != NET_VRIJ || web_leeg(v)) return false;
     s_web = *v;
     zet_stand();
     return start(TAAK_WEB, 0);
 }
-bool net_haal_deel(NetTaak taak, const Deel* d) {
-    if (!s_curl || net_stand() != NET_VRIJ || !d->er || (taak != TAAK_SPEL && taak != TAAK_PROGRAMMA)) return false;
+bool net_haal_programma(const Deel* d) {
+    if (!s_curl || net_stand() != NET_VRIJ || !d->er) return false;
     s_deel = *d;
     zet_stand();
-    return start(taak, d->grootte);
+    return start(TAAK_PROGRAMMA, d->grootte);
+}
+bool net_haal_tegel(const Deel* d) {
+    if (!s_curl || net_stand() != NET_VRIJ || !d->er) return false;
+    s_deel = *d;
+    return start(TAAK_TEGEL, d->grootte);
 }
 void net_stop(void) { atomic_store(&s_stop, true); }
 NetStand net_stand(void) { return (NetStand)atomic_load(&s_stand); }
@@ -316,7 +292,7 @@ NetTaak net_taak(void) { return s_taak; }
 void net_voortgang(uint32_t* nu, uint32_t* totaal) { *nu = atomic_load(&s_nu); *totaal = atomic_load(&s_totaal); }
 const char* net_fout(void) { return s_fout; }
 const char* net_lijst(void) { return s_lijst; }
-int net_aanbod(const StadInfo** uit) { *uit = s_aanbod; return s_n_aanbod; }
+int net_aanbod(const Stad** uit) { *uit = s_aanbod; return s_n_aanbod; }
 int net_extras(const Extra** uit) { *uit = s_extras; return s_n_extras; }
 void net_weg(void) {
     if (net_stand() == NET_VRIJ) return;

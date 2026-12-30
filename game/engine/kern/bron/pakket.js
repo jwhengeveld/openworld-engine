@@ -124,7 +124,9 @@ export async function laadCode(id, ingang) {
         naar = new Map();
       if (t == null) return null;
       for (const [u, p] of stijlInvoer(t, pad).paden) naar.set(u, (await pakketAdres(id, p)) || '');
-      return URL.createObjectURL(new Blob([stijlMet(t, naar)], { type: 'text/css' }));
+      // op de Switch wordt css vertaald naar wat de browser daar kent (tools/switch/css.js)
+      const css = stijlMet(t, naar);
+      return URL.createObjectURL(new Blob([globalThis.NG_CSS?.(css) ?? css], { type: 'text/css' }));
     },
   };
 }

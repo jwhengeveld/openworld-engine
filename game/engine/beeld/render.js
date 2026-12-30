@@ -12,6 +12,7 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { G, U } from '../kern/staat.js';
 import { glsl, wolk } from './mat.js';
 import { buildOog, updateOog } from './oog.js';
+import { PLAT } from './bollucht.js';
 export const QUALITY = {
   laag: { px: 0.75, sh: 1024, cas: 2, far: 140, ao: 0, bloom: 0, taa: 0, near: 28, grass: 0, nabij: 300 },
   middel: { px: 1, sh: 2048, cas: 3, far: 260, ao: 1, bloom: 1, taa: 1, near: 45, grass: 1, nabij: 330 },
@@ -93,7 +94,7 @@ export async function buildRenderer(canvas, qn, gl, licht = G.mobile) {
   if (!(await kanTekenen(gl))) throw new Error('geen WebGPU of WebGL 2');
   const wens = new URLSearchParams(location.search).get('q.simpel'),
     q = qn === 'laag' && (wens === null ? licht : +wens) ? SIMPEL : QUALITY[qn] || QUALITY.middel,
-    plat = new URLSearchParams(location.search).has('plat'), // een driver zonder uniform-blokken, zoals op de Switch: zie platgl.js
+    plat = PLAT, // een driver zonder uniform-blokken, zoals op de Switch: zie platgl.js
     r = new T.WebGPURenderer({
       canvas,
       ...(plat && {
@@ -425,14 +426,17 @@ export function styleGrade(R) {
 export function resize(R, scale = 1) {
   const w = innerWidth,
     h = innerHeight,
-    p = Math.min(devicePixelRatio || 1, G.q.px) * scale;
-  R.r.setPixelRatio(p);
+    p = Math.min(devicePixelRatio || 1, G.q.px) * scale,
+    /* op de Switch wordt het canvas niet opgerekt: daar blijft het even groot als het scherm en wordt alleen de stad kleiner getekend */ vast =
+      globalThis.NG_SWITCH && G.q.simpel;
+  R.r.setPixelRatio(vast ? 1 : p);
   R.r.setSize(w, h);
   globalThis.NGV.hoog = h * p;
   R.cam.aspect = w / h;
   R.cam.updateProjectionMatrix();
   U.uPx.value.set(2 / (w * p), 2 / (h * p));
   if (!R.p) buildPost(R);
+  if (vast) R.pass.setResolutionScale(p);
   G.csm.updateFrustums();
 }
 /** tekent één beeld en voert daarna een eventueel wachtende actie op dat beeld uit */

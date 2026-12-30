@@ -101,15 +101,15 @@ const nl = {
       win: 'Download .exe',
       android: 'Download .apk',
       androidLicht: 'Download lichte .apk',
-      nro: 'Download .nro',
-      nsp: 'Download nsp-kit',
+      kaart: 'Download alles in één (zip)',
+      nro: 'Alleen het startscherm (.nro)',
     },
     uitleg: {
       mac: 'Voor een Mac met Apple-chip (M1 of nieuwer). De app is niet door Apple ondertekend. Zegt je Mac dat hij beschadigd is of niet open mag, sleep hem dan naar Programma’s en typ eenmalig in Terminal: <code>xattr -cr /Applications/Nieuwegein.app</code>',
       win: 'Installatieprogramma voor Windows, 64-bits. Het is niet door Microsoft ondertekend. Komt er een waarschuwing, kies dan Meer informatie en Toch uitvoeren.',
       android:
         'Komt niet uit een app-winkel. Android vraagt daarom eenmalig of je installeren uit deze bron toestaat. In de lichte versie zit nog geen stad: je kiest er een bij de eerste start en die wordt dan opgehaald. Installeer één van de twee; de ene vervangt de andere.',
-      switch: `Werkt alleen op een toestel met homebrew. Met de kit maak je zelf een tegel voor het thuisscherm. <a href="${doc('switch/README.md')}">Uitleg</a>`,
+      switch: `Werkt alleen op een toestel met homebrew, en is nog experimenteel. Je start hem uit het Homebrew Menu; het programma helpt je om er een tegel op het beginscherm van te maken. <a href="${doc('switch/README.md')}">Uitleg</a>`,
     },
     web: {
       naam: 'In de browser',
@@ -331,15 +331,15 @@ const en = {
       win: 'Download .exe',
       android: 'Download .apk',
       androidLicht: 'Download light .apk',
-      nro: 'Download .nro',
-      nsp: 'Download nsp kit',
+      kaart: 'Download everything (zip)',
+      nro: 'Launcher only (.nro)',
     },
     uitleg: {
       mac: 'For a Mac with an Apple chip (M1 or newer). The app is not signed by Apple. If your Mac says it is damaged or cannot be opened, drag it to Applications and type this once in Terminal: <code>xattr -cr /Applications/Nieuwegein.app</code>',
       win: 'Installer for 64-bit Windows. It is not signed by Microsoft. If a warning appears, choose More info and then Run anyway.',
       android:
         'Does not come from an app store, so Android asks once whether you allow installing from this source. The light version has no city in it yet: you choose one the first time you start, and it is downloaded then. Install one of the two; each replaces the other.',
-      switch: `Only works on a console with homebrew. With the kit you make your own tile for the home screen. <a href="${doc('switch/README.md')}">Instructions (in Dutch)</a>`,
+      switch: `Only works on a console with homebrew, and still experimental. You start it from the Homebrew Menu; the app helps you make a tile for it on the home screen. <a href="${doc('switch/README.md')}">Instructions (in Dutch)</a>`,
     },
     web: {
       naam: 'In the browser',

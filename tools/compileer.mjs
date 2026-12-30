@@ -107,13 +107,6 @@ function cmdPack(stadId) {
   const id = (stadId || '').trim().toLowerCase();
   if (!id) throw new Error('Geef een stad-id op: node tools/compileer.mjs pack <stad>');
   run('python3', ['tools/maak_stad.py', 'pack', id]);
-  const stad = readJson(path.join(GAME_DIR, 'steden', id, 'stad.json'));
-  const dataDir = stad?.data ? path.resolve(GAME_DIR, stad.data) : path.join(GAME_DIR, 'steden', id, 'data');
-  if (fs.existsSync(path.join(dataDir, 'net.bin')) && fs.existsSync(path.join(dataDir, 'basis.bin'))) {
-    run('python3', ['switch/tools/export_map.py', '--stad', id]);
-  } else {
-    console.log(`[pack] Switch-export overgeslagen voor ${id} (geen net.bin/basis.bin in ${dataDir}).`);
-  }
 }
 
 const kortPakket = p =>
@@ -200,19 +193,9 @@ function cmdAndroid() {
   run('bash', [sh], path.join(ROOT, 'android'));
 }
 
-function cmdSwitch(stadId) {
-  const cities = stadId ? [{ id: stadId }] : listCities();
-  for (const c of cities) {
-    const stad = readJson(path.join(GAME_DIR, 'steden', c.id, 'stad.json'));
-    const dataDir = stad?.data ? path.resolve(GAME_DIR, stad.data) : path.join(GAME_DIR, 'steden', c.id, 'data');
-    if (fs.existsSync(path.join(dataDir, 'net.bin')) && fs.existsSync(path.join(dataDir, 'basis.bin'))) {
-      run('python3', ['switch/tools/export_map.py', '--stad', c.id]);
-    }
-  }
+function cmdSwitch() {
   if (!process.env.DEVKITPRO && !hasCmd('aarch64-none-elf-gcc')) {
-    console.log(
-      '[switch] devkitPro/libnx niet gevonden; alleen RomFS world.bin bestanden zijn geëxporteerd naar switch/romfs/cities/.'
-    );
+    console.log('[switch] devkitPro/libnx niet gevonden; de actie "Switch homebrew" op GitHub bouwt hem ook.');
     return;
   }
   run('make', [], path.join(ROOT, 'switch'));

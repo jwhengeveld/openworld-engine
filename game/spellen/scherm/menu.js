@@ -487,7 +487,7 @@ export function initUI(onQ, W0) {
   bind('s-fov', 'fov');
   bind('s-deining', 'deining');
   {
-    const t = v => document.documentElement.style.setProperty('--tekst', v || 1);
+    const t = v => document.documentElement.style.setProperty('--tekst', String(v || 1));
     if (!s.tekst) s.tekst = 1;
     bind('s-tekst', 'tekst', v => t(+v));
     t(+s.tekst);

@@ -54,7 +54,7 @@ const LAATSTE = `${REPO}/releases/latest`,
     ['mac', 'Mac', ['mac']],
     ['win', 'Windows', ['win']],
     ['android', 'Android', ['android', 'androidLicht']],
-    ['switch', 'Switch (homebrew)', ['nro', 'nsp']],
+    ['switch', 'Switch (homebrew)', ['kaart', 'nro']],
   ];
 
 /** een lijst met links: [adres, naam, uitleg] */

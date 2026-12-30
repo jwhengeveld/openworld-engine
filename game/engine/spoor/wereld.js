@@ -15,6 +15,7 @@ import { Bielzen } from './bielzen.js';
 import { Borden } from './borden.js';
 import { stationsoort, spoornummer } from './stationsoort.js';
 import { gebouwplek } from './stationsbouw.js';
+import { Zelf } from './landwerk.js';
 import { BAK, VER, breedte, meetEmplacement } from './emplacement.js';
 
 /** plek van de ritwereld: zo ver naast de stad dat je er niets meer van ziet */
@@ -98,7 +99,7 @@ export class RitWereld {
   werkers() {
     if (this.w) return;
     this.w = ['land', 'spoor'].map(() => {
-      const w = new Worker(new URL('./landwerker.js', import.meta.url), { type: 'module' });
+      const w = typeof Worker === 'undefined' ? new Zelf() : new Worker(new URL('./landwerker.js', import.meta.url), { type: 'module' }); // prettier-ignore
       w.onmessage = e => {
         const f = this.wacht.get(e.data.nr);
         this.wacht.delete(e.data.nr);

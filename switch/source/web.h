@@ -1,4 +1,4 @@
-// Het echte spel (de webversie met alle spellen) op de Switch. Brewser (https://github.com/natureglass/Brewser, MPL-2.0) draait het; dit programma is
+// Het spel zelf (de webversie met alle spellen) op de Switch. Brewser (https://github.com/natureglass/Brewser, MPL-2.0) draait het; dit programma is
 // de voordeur: het haalt op wat er nog niet is, houdt het bij, en opent het spel. Alles staat op de SD-kaart:
 //
 //   <kaart>/brewser.nro                                   Brewser zelf, ongewijzigd
@@ -18,6 +18,8 @@
 #define WEB_BESTAND_MAX (64u * 1024 * 1024)
 #define WEB_ZOEK_MAX 400
 
+// Een pakket dat compleet op de kaart staat.
+typedef struct { char id[32], soort[16], naam[48], regio[48], versie[16]; } WebPak;
 // Wat er opgehaald moet worden. spel en brewser tellen alleen mee als er is waar is.
 typedef struct WebVraag {
     Deel spel, brewser;
@@ -29,9 +31,17 @@ void web_begin(const char* kaart);
 // De versie die er staat, van het spel (id "") of van een pakket. false als het er niet (heel) staat.
 bool web_versie(const char* id, char uit[16]);
 bool web_brewser(char pad[320]);
+// Alle pakketten op de kaart. Leest de kaart alleen opnieuw na web_vergeet, want sommige lijsten zijn groot.
+int web_pakketten(const WebPak** uit);
+void web_vergeet(void);
+bool web_verwijder(const char* id);
 // Vult de vraag: wat er ontbreekt voor deze stad met alles wat aan staat, en met nieuwer ook wat er bijgewerkt kan worden.
 // false als er iets ontbreekt dat nu niet op te halen is; waarom staat dan in uitleg.
 bool web_nodig(const Stad* stad, bool nieuwer, WebVraag* v, const char** uitleg);
+// Alles wat al op de kaart staat en waar een nieuwere versie van is. Geeft hoeveel dat er zijn.
+int web_nieuwer(WebVraag* v);
+// Alleen dit ene pakket. false als het nu niet op te halen is.
+bool web_los(const char* id, const char* naam, const char* basis, WebVraag* v);
 bool web_leeg(const WebVraag* v);
 // Het werk zelf, in de draad van net.c.
 NetStand web_haal(const WebVraag* v, const char* web_basis, const char* bestand_basis, const char* brewser_basis, bool volg);

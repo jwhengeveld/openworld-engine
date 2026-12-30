@@ -70,9 +70,19 @@ export function plekVanTekst(t, I = indelingNu()) {
   const r = rol(c);
   return plekBij(r, I) || (/^Key[WASD]$/.test(r) && I.stick !== 'stuur' ? 'stickL' : '');
 }
+/** de toets waar het om gaat. Brewser tekent geen plaatje als er ook tekst in staat: op de Switch verhuist die naar data-toets */
+function toetsVan(e) {
+  const t = e.textContent.trim();
+  if (!globalThis.NG_SWITCH) return t;
+  if (t) {
+    e.dataset.toets = t;
+    e.textContent = '';
+  }
+  return e.dataset.toets || '';
+}
 function versier(e, I, p) {
   if (e.dataset.vast !== undefined) return;
-  const plek = plekVanTekst(e.textContent.trim(), I);
+  const plek = plekVanTekst(toetsVan(e), I);
   if (!plek) {
     if (e.dataset.vorm) {
       delete e.dataset.vorm;

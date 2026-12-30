@@ -1,4 +1,4 @@
-// Ophalen van het overzicht, steden, spelgegevens en het programma zelf, in een eigen thread zodat het beeld blijft
+// Ophalen van het overzicht, het spel met zijn pakketten en dit programma zelf, in een eigen thread zodat het beeld blijft
 // lopen. Er loopt altijd hooguit één taak. Elk bestand komt eerst onder een tijdelijke naam binnen en komt pas op zijn
 // plek als de grootte, het controlegetal en de inhoud kloppen.
 #pragma once
@@ -16,10 +16,12 @@
 #define NET_REPO "https://raw.githubusercontent.com/jwhengeveld/openworld-engine/"
 // Brewser komt rechtstreeks van zijn eigen makers
 #define NET_BREWSER "https://github.com/natureglass/Brewser/releases/download/v"
+// en Sphaira van die van hem
+#define NET_SPHAIRA "https://github.com/NaGaa95/sphaira/releases/download/"
 #define NET_BRON NET_REPO "main/switch/"
 
 typedef enum { NET_VRIJ = 0, NET_BEZIG, NET_KLAAR, NET_MIS, NET_GESTOPT } NetStand;
-typedef enum { TAAK_LIJST, TAAK_STAD, TAAK_SPEL, TAAK_PROGRAMMA, TAAK_WEB } NetTaak;
+typedef enum { TAAK_LIJST, TAAK_PROGRAMMA, TAAK_WEB, TAAK_TEGEL } NetTaak;
 
 // Kiest de bron. Geeft false als bron_bestand er is maar geen bruikbaar https-adres bevat; dan geldt NET_BRON.
 bool net_begin(const char* bron_bestand);
@@ -27,15 +29,15 @@ void net_einde(void);
 const char* net_bron(void);
 bool net_eigen_bron(void);
 bool net_bron_goed(const char* adres);
-// De map op de SD-kaart waar spel/ en programma/ in komen.
+// De map op de SD-kaart waar programma/ in komt.
 void net_map(const char* sd);
 
-// Haalt overzicht.json (is dat er niet, dan cities.json zoals vroeger) en daarna het aanbod met de lijstjes van de steden.
+// Haalt overzicht.json en daarna het aanbod met de lijstjes van alle pakketten.
 bool net_haal_lijst(void);
-bool net_haal_deel(NetTaak taak, const Deel* d);
-bool net_haal_stad(const StadInfo* s);
+bool net_haal_programma(const Deel* d);
 struct WebVraag;
-bool net_haal_web(const struct WebVraag* v);  // het echte spel, zie web.h
+bool net_haal_web(const struct WebVraag* v);  // het spel en zijn pakketten, zie web.h
+bool net_haal_tegel(const Deel* d);  // Sphaira, zie tegel.h
 void net_stop(void);
 
 NetStand net_stand(void);
@@ -46,7 +48,7 @@ const char* net_fout(void);
 // Pas geldig na NET_KLAAR van TAAK_LIJST.
 const char* net_lijst(void);
 // Pas geldig na NET_KLAAR van TAAK_LIJST: de steden uit het aanbod, of -1 als het niet te halen was.
-int net_aanbod(const StadInfo** uit);
+int net_aanbod(const Stad** uit);
 // En de landen en uitbreidingen daarbij, met hun lijstjes; -1 als het niet te halen was.
 int net_extras(const Extra** uit);
 // Rondt een afgelopen taak af; daarna is er weer plek voor een nieuwe.

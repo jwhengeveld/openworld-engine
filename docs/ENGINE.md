@@ -391,7 +391,7 @@ Haalt een apparaat het tijdens het spelen niet, dan stapt `zetTrap` in `spel.js`
 | `rooster.js` | Welke trein van het vertrekbord in de stad op welk spoor rijdt. |
 | `wereld.js` | Het land dat vooruit wordt neergezet en achter je opgeruimd; schuift het middelpunt mee. |
 | `tegels.js`, `bronnen.js` | De kaartvakken langs de lijn ophalen, lezen en in de browser bewaren. |
-| `landwerker.js`, `land.js`, `strook.js`, `kunstwerk.js`, `perronbouw.js` | Hulpdraad die van een kaartvak huizen, water, wegen en bomen maakt, en van de lijn het spoor met bruggen, tunnels en perrons. |
+| `landwerk.js`, `landwerker.js`, `land.js`, `strook.js`, `kunstwerk.js`, `perronbouw.js` | Hulpdraad die van een kaartvak huizen, water, wegen en bomen maakt, en van de lijn het spoor met bruggen, tunnels en perrons. |
 | `stationsoort.js` | Welk soort station het wordt, uit de gegevens: knooppunt, stad, dorp of halte, met gebouw, kap, overgang en fietsen. |
 | `stationsbouw.js`, `stationshal.js` | Het station langs de lijn: gebouw, plein, grote kap, loopbrug, trap en lift. De tien grootste hebben een eigen vorm. |
 | `emplacement.js` | De andere sporen en perrons van een station, zoals ze op de kaart staan. |
@@ -778,7 +778,7 @@ Opties: `--gl` (WebGL), `--tablet` (aanraakscherm), `--alle` (ook spellen die ni
 
 ## Platforms
 
-`node tools/compileer.mjs <browser|mac|win|android|switch>` maakt een versie (de site bouw je met `node tools/site.mjs`; `SITE_STAD=<id>` kiest de stad die vooraf geladen wordt, standaard `nieuwegein`); `status` laat zien wat er op deze computer kan en `doctor` controleert versies, lagen, steden, modellen en spellen. Mac en Windows gebruiken Electron (`desktop/`), Android is een schil om de site (`android/`). De Switch-versie (`switch/`) is een eigen, veel eenvoudiger programma voor zelfgemaakte software, met alleen `world.bin`.
+`node tools/compileer.mjs <browser|mac|win|android|switch>` maakt een versie (de site bouw je met `node tools/site.mjs`; `SITE_STAD=<id>` kiest de stad die vooraf geladen wordt, standaard `nieuwegein`); `status` laat zien wat er op deze computer kan en `doctor` controleert versies, lagen, steden, modellen en spellen. Mac en Windows gebruiken Electron (`desktop/`), Android is een schil om de site (`android/`). De Switch-versie (`switch/`) is een startscherm voor zelfgemaakte software, dat ditzelfde spel met zijn pakketten ophaalt en in Brewser opent.
 
 Een release met een eigen keuze van steden en spellen, ook met een stad uit een andere repository, maak je met `node tools/bouwer/start.mjs`: zie [BOUWEN.md](BOUWEN.md).
 

@@ -5,6 +5,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "../source/bestand.h"
+#include "../source/tegel.h"
 #include "../source/web.h"
 
 static int s_fout = 0;
@@ -14,6 +15,9 @@ static NetStand af(void) { while (net_stand() == NET_BEZIG) usleep(2000); const 
 static void pad(const char* p, char* uit) { snprintf(uit, 700, "%s/brewser/apps/com.jwh.openworld/%s", s_kaart, p); }
 static bool is(const char* p, const char* inhoud) { char q[700], t[400]; pad(p, q); return bestand_lees(q, t, sizeof(t)) && !strcmp(t, inhoud); }
 static bool er(const char* p) { char q[700]; pad(p, q); return bestand_maat(q) >= 0; }
+static void ververs(void) { web_vergeet(); steden_zoek(); extras_zoek(); }
+static Extra* extra(const char* id) { for (int i = 0; i < g_n_extras; i++) if (!strcmp(g_extras[i].id, id)) return &g_extras[i]; return NULL; }
+static const Stad* dorp(void) { return &g_steden[steden_index("dorp")]; }
 static void zoek(const char* adres, const char* map) {
     char b[400], t[400];
     snprintf(b, sizeof(b), "%s/bron.txt", s_kaart);
@@ -23,17 +27,17 @@ static void zoek(const char* adres, const char* map) {
     net_begin(b);
     net_haal_lijst();
     af();
-    const StadInfo* a; const Extra* e;
+    const Stad* a; const Extra* e;
     overzicht_lees(net_lijst());
-    steden_aanbod(a = NULL, 0);
     if (net_aanbod(&a) >= 0) steden_aanbod(a, net_aanbod(&a));
-    if (net_extras(&e) >= 0) extras_aanbod(e, net_extras(&e), true);
-    steden_zoek();
+    if (net_extras(&e) >= 0) extras_aanbod(e, net_extras(&e));
+    ververs();
 }
 static NetStand haal(bool nieuwer) {
     WebVraag v; const char* u;
-    const int i = steden_index("dorp");
-    return i >= 0 && web_nodig(&g_steden[i], nieuwer, &v, &u) && net_haal_web(&v) ? af() : NET_VRIJ;
+    const NetStand st = web_nodig(dorp(), nieuwer, &v, &u) && net_haal_web(&v) ? af() : NET_VRIJ;
+    ververs();
+    return st;
 }
 
 int main(int argc, char** argv) {
@@ -42,30 +46,31 @@ int main(int argc, char** argv) {
     snprintf(s_kaart, sizeof(s_kaart), "%s", argv[1]);
     snprintf(sd, sizeof(sd), "%s/opencity", s_kaart);
     net_map(s_kaart);
-    steden_begin(sd, "weg");
-    extras_begin(sd);
     web_begin(s_kaart);
+    tegel_begin(s_kaart);
+    extras_begin(sd);
 
     WebVraag w; const char* uitleg;
     Stad leeg = {.id = "dorp"};
     klopt(!web_nodig(&leeg, true, &w, &uitleg) && uitleg[0], "zonder internet en zonder spel: uitleg");
     zoek(argv[2], "web1");
     klopt(g_overzicht.web.er && g_overzicht.brewser.er, "het overzicht noemt het spel en Brewser");
-    Extra* mod = NULL;
-    for (int i = 0; i < g_n_extras; i++) if (!strcmp(g_extras[i].id, "muts")) mod = &g_extras[i];
-    klopt(mod && extras_zet(mod, true), "uitbreiding aan");
-    const int i = steden_index("dorp");
-    klopt(i >= 0 && web_nodig(&g_steden[i], true, &w, &uitleg) && w.spel.er && w.brewser.er && w.n == 3, "eerste keer: spel, Brewser, stad, land en uitbreiding");
+    klopt(extra("muts") && !extra("muts")->spel && extras_zet(extra("muts"), true), "uitbreiding aan");
+    klopt(extra("potje") && extra("potje")->spel && extras_zet(extra("potje"), true), "los spel aan");
+    klopt(extra("land-nl") && !extras_zet(extra("land-nl"), true), "een land zet je niet zelf aan");
+    klopt(steden_index("dorp") >= 0 && web_nodig(dorp(), true, &w, &uitleg) && w.spel.er && w.brewser.er && w.n == 4, "eerste keer: spel, Brewser, stad, land, uitbreiding en los spel");
     klopt(haal(true) == NET_KLAAR, "alles opgehaald");
-    klopt(is("main.js", "een") && is("tex/a.txt", "aa") && is("oud.txt", "weg straks") && is("steden/dorp/data/net.bin", "net 1") && is("steden/muts/uitbreiding.js", "muts"), "elk bestand op zijn plek");
+    klopt(is("main.js", "een") && is("tex/a.txt", "aa") && is("oud.txt", "weg straks") && is("steden/dorp/data/net.bin", "net 1") && is("steden/muts/uitbreiding.js", "muts") && is("steden/potje/spellen/potje/spel.js", "potje"), "elk bestand op zijn plek");
     klopt(web_brewser(p) && web_versie("", v) && !strcmp(v, "1.0.0") && web_versie("dorp", v) && !strcmp(v, "1.0.0") && !er("nieuw~/main.js"), "versies bekend en niets half");
     pad("steden/dorp/bron.txt", q);
     klopt(bestand_lees(q, z, sizeof(z)) && strstr(z, "/pakweb/dorp/") && !strstr(z, "switch"), "het adres van het pakket staat erbij");
-    klopt(web_nodig(&g_steden[i], true, &w, &uitleg) && web_leeg(&w), "daarna is er niets meer nodig");
+    klopt(web_nodig(dorp(), true, &w, &uitleg) && web_leeg(&w) && !web_nieuwer(&w), "daarna is er niets meer nodig");
+    klopt(!strcmp(dorp()->hier, "1.0.0") && !strcmp(extra("muts")->hier, "1.0.0") && !strcmp(extra("land-nl")->hier, "1.0.0"), "het startscherm ziet wat er op de kaart staat");
 
     // web2: van alles wat hetzelfde bleef geeft de server nu iets kapots; alleen het nieuwe mag dus opgehaald worden
     zoek(argv[2], "web2");
-    klopt(web_nodig(&g_steden[i], false, &w, &uitleg) && web_leeg(&w), "vanzelf bijwerken uit: niets nodig");
+    klopt(web_nodig(dorp(), false, &w, &uitleg) && web_leeg(&w), "vanzelf bijwerken uit: niets nodig");
+    klopt(web_nieuwer(&w) == 1 && w.spel.er && !w.n, "er is precies een update");
     klopt(haal(true) == NET_KLAAR && is("main.js", "twee") && is("tex/a.txt", "aa") && !er("oud.txt"), "bijwerken haalt alleen wat anders is en ruimt op");
     klopt(web_versie("", v) && !strcmp(v, "2.0.0"), "nieuwe versie");
 
@@ -81,14 +86,33 @@ int main(int argc, char** argv) {
     zoek(argv[2], "web4");
     klopt(!web_versie("", v) && haal(true) == NET_KLAAR && web_versie("", v), "zonder lijst telt het spel niet; hij komt terug");
 
-    klopt(web_zet_start("dorp", "?mode=trein&stad=dorp", "sdmc:/switch/n/n.nro") && is("start.json", "{\"stad\":\"dorp\",\"zoek\":\"?mode=trein&stad=dorp\",\"terug\":\"sdmc:/switch/n/n.nro\",\"pakketten\":[\"dorp\",\"muts\",\"land-nl\"]}\n"), "start.json");
-    extras_zet(mod, false);
+    klopt(web_zet_start("dorp", "?mode=trein&stad=dorp", "sdmc:/switch/n/n.nro") && is("start.json", "{\"stad\":\"dorp\",\"zoek\":\"?mode=trein&stad=dorp\",\"terug\":\"sdmc:/switch/n/n.nro\",\"pakketten\":[\"dorp\",\"muts\",\"potje\",\"land-nl\"]}\n"), "start.json");
+    extras_zet(extra("muts"), false);
+    extras_zet(extra("potje"), false);
+    extras_begin(sd);
+    klopt(extra("potje") && extra("potje")->spel && !extra("potje")->aan, "na opnieuw openen is het nog steeds een los spel");
     klopt(web_zet_start("dorp", "?a=\"},x", "x") && is("start.json", "{\"stad\":\"dorp\",\"zoek\":\"\",\"terug\":\"x\",\"pakketten\":[\"dorp\",\"land-nl\"]}\n"), "vreemde tekens gaan niet mee, en wat uit staat ook niet");
     pad("wens.json", q);
     bestand_schrijf(q, "{\"stad\":\"dorp\",\"zoek\":\"?stad=dorp&mode=tram\"}");
     klopt(web_wens(stad, z) && !strcmp(stad, "dorp") && !strcmp(z, "?stad=dorp&mode=tram") && !er("wens.json") && !web_wens(stad, z), "een wens geldt een keer");
     bestand_schrijf(q, "{\"stad\":\"../x\"}");
     klopt(!web_wens(stad, z) && !er("wens.json"), "een foute wens gaat weg");
+    zoek(argv[2], "web4");
+    klopt(web_verwijder("muts") && !er("steden/muts/uitbreiding.js") && !web_verwijder("../x"), "verwijderen, en nooit buiten de map");
+    ververs();
+    klopt(!extra("muts")->hier[0] && dorp()->hier[0], "daarna staat het er niet meer");
+    klopt(web_los("muts", "Muts", extra("muts")->basis, &w) && net_haal_web(&w) && af() == NET_KLAAR && is("steden/muts/uitbreiding.js", "muts"), "een los pakket ophalen");
+
+    // de tegel: Sphaira komt uit een zip
+    klopt(!tegel_er(p) && g_overzicht.sphaira.er, "Sphaira staat in het overzicht en nog niet op de kaart");
+    klopt(net_haal_tegel(&g_overzicht.sphaira) && af() == NET_KLAAR && tegel_er(p), "Sphaira opgehaald en uitgepakt");
+    snprintf(q, sizeof(q), "%s/sphaira/sphaira.zip.deel", s_kaart);
+    klopt(bestand_maat(q) < 0, "de zip is weer weg");
+    snprintf(q, sizeof(q), "%s/sphaira/sphaira.nro", s_kaart);
+    remove(q);
+    Deel fout = g_overzicht.sphaira;
+    fout.sha256[0] = fout.sha256[0] == '0' ? '1' : '0';
+    klopt(net_haal_tegel(&fout) && af() == NET_MIS && !tegel_er(p), "met een verkeerd controlegetal komt hij er niet op");
     net_einde();
     return s_fout != 0;
 }

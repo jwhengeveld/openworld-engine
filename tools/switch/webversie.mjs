@@ -11,6 +11,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statS
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { zonderSteden } from '../../android/licht.mjs';
+import { voorBrewser } from './css.js';
 
 const WORTEL = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..'),
   A = process.argv.slice(2),
@@ -36,6 +37,23 @@ cpSync(bron, doel, {
 const steden = path.join(doel, 'steden/steden.json');
 writeFileSync(steden, JSON.stringify({ ...zonderSteden(JSON.parse(readFileSync(steden, 'utf8'))).lijst, steden: [] }) + '\n');
 cpSync(path.join(WORTEL, 'tools/switch/sd.js'), path.join(doel, 'sd.js'));
+cpSync(path.join(WORTEL, 'tools/switch/pagina.js'), path.join(doel, 'pagina.js'));
+cpSync(path.join(WORTEL, 'tools/switch/css.js'), path.join(doel, 'brewsercss.js'));
+cpSync(path.join(WORTEL, 'tools/switch/letters'), path.join(doel, 'vendor'), { recursive: true, filter: b => !path.basename(b).startsWith('._') });
+cpSync(path.join(WORTEL, 'tools/switch/opmaak.css'), path.join(doel, 'opmaak.css'));
+// de css: vertaald naar wat Brewser kent (css.js)
+const heeft = new Map();
+(function door(m) {
+  for (const e of readdirSync(m, { withFileTypes: true })) {
+    const p = path.join(m, e.name);
+    if (e.isDirectory()) door(p);
+    else if (e.name.endsWith('.css')) {
+      const r = voorBrewser(readFileSync(p, 'utf8').replace(/@font-face\s*\{[^}]*\}/g, '')); // de letters zet de kop hieronder klaar
+      writeFileSync(p, r.css);
+      for (const h of r.heeft) heeft.set(h.klas + h.basis, h);
+    }
+  }
+})(doel);
 /** Op de Switch verandert history.replaceState het adres niet en doen location.reload() en location.href = … niets. Het spel krijgt daarom een eigen
  *  adres-object (NG_PLEK). Naar een ander adres gaan loopt via het startscherm: het spel schrijft in wens.json wat het wil openen, start het
  *  startscherm, en dat opent het spel meteen opnieuw. Lukt dat niet, dan komt er een link over het hele scherm; een tik daarop werkt altijd.
@@ -47,9 +65,27 @@ const kop = `<script>
     P = begin.searchParams;
   globalThis.NG_HIER = thuis;
   globalThis.NG_SWITCH = true;
+  globalThis.NG_HEEFT = ${JSON.stringify([...heeft.values()])};
+  // Brewser verwacht bij setProperty altijd tekst; een getal breekt het laden af
+  const stijl = Object.getPrototypeOf(document.createElement('i').style),
+    zetStijl = stijl.setProperty;
+  if (zetStijl) stijl.setProperty = function (n, w) { return zetStijl.call(this, n, w == null ? '' : String(w)); };
   try { globalThis.Worker = undefined; } catch (e) {}
+  // een canvas of plaatje uit de pagina op een los canvas tekenen kan er alleen met het beeld dat erachter zit
+  const doek = Object.getPrototypeOf(new OffscreenCanvas(1, 1).getContext('2d')),
+    beeldVan = b => b?.getOffscreen?.() || b?.getLoadedImage?.() || b;
+  for (const n of ['drawImage', 'createPattern']) {
+    const eerst = doek[n];
+    if (eerst) doek[n] = function (b, ...r) { return eerst.call(this, beeldVan(b), ...r); };
+  }
   const map = decodeURIComponent(thuis).replace(/^brewser:\\/\\//i, 'sdmc:/switch/brewser/'),
     lees = p => new TextDecoder().decode(Switch.readFileSync(map + p));
+  // de letters van het spel, als ttf: woff2 leest Brewser niet, en per letter kent hij maar één dikte
+  for (const [naam, b] of [['Overpass', 'overpass'], ['Sofia', 'sofia-900i'], ['Caveat Brush', 'caveatbrush']])
+    try {
+      const d = Switch.readFileSync(map + 'vendor/' + b + '.ttf');
+      globalThis.fonts.add(new FontFace(naam, d));
+    } catch (e) { console.error('[openworld] letter ' + naam + ': ' + e.message); }
   let start = {};
   try { start = JSON.parse(lees('start.json')); } catch (e) {}
   globalThis.NG_START = { pakketten: [], ...start, versie: ${JSON.stringify(versie)} };
@@ -131,7 +167,7 @@ const kop = `<script>
   blad = path.join(doel, 'index.html'),
   html = readFileSync(blad, 'utf8');
 if (!html.includes('<script type="importmap">')) throw new Error('index.html heeft geen importmap meer');
-writeFileSync(blad, html.replace('<script type="importmap">', kop + '<script type="importmap">'));
+writeFileSync(blad, html.replace('<script type="importmap">', '<link rel="stylesheet" href="opmaak.css">\n' + kop + '<script type="importmap">'));
 /** past één module aan op de Switch: vaste adressen in plaats van import.meta.url, en het eigen adres-object in plaats van location */
 export function pasAan(bron, pad) {
   let t = bron.replaceAll('import.meta.url', `(globalThis.NG_HIER+${JSON.stringify(pad)})`);
@@ -171,8 +207,13 @@ writeFileSync(
       permissions: ['network', 'storage', 'device_info'], // device_info: ons eigen startscherm weer openen
       compatibility: ['switch', 'web'],
       allowed_origins: ['https://jwhengeveld.github.io', 'https://raw.githubusercontent.com'],
-      // + is in het spel het menu, en de andere knoppen horen ook bij het spel
-      buttonMapping: Object.fromEntries(['back', 'forward', 'reload', 'addressBar', 'home', 'bookmark'].map(k => [k, ''])),
+      // Alle knoppen horen bij het spel. Leeg laten betekent in Brewser 'zoals het was' (− instellingen, + afsluiten, L terug, A klikken met de muis);
+      // daarom gaat elke actie naar HOME, een knop die er niets doet.
+      buttonMapping: Object.fromEntries(
+        'back forward reload addressBar home bookmark settings exit leftClick rightClick middleClick scrollUp scrollDown scrollLeft scrollRight'
+          .split(' ')
+          .map(k => [k, 'HOME'])
+      ),
       fullscreen: true,
       hideMouseDocked: true,
       hideMouseUndocked: true,

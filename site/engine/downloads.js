@@ -8,8 +8,9 @@ const REPO = 'jwhengeveld/openworld-engine',
     // de volle app (met de voorbeeldstad erin) en de lichte, waarin de speler zelf een stad ophaalt
     android: /^(?!.*licht).*\.apk$/i,
     androidLicht: /licht.*\.apk$/i,
+    // alles in één voor de SD-kaart, en alleen het startscherm dat de rest zelf ophaalt
+    kaart: /switch.*compleet\.zip$/i,
     nro: /\.nro$/i,
-    nsp: /nsp.*\.zip$/i,
   };
 
 /** { mac: { naam, adres, grootte }, … } uit een release van GitHub; wat ontbreekt staat er niet in */

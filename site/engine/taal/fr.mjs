@@ -101,15 +101,15 @@ export const fr = {
       win: 'Télécharger le .exe',
       android: 'Télécharger l’.apk',
       androidLicht: 'Télécharger l’.apk léger',
-      nro: 'Télécharger le .nro',
-      nsp: 'Télécharger le kit nsp',
+      kaart: 'Télécharger le tout (zip)',
+      nro: 'L’écran de démarrage seul (.nro)',
     },
     uitleg: {
       mac: 'Pour un Mac avec une puce Apple (M1 ou plus récente). L’application n’est pas signée par Apple. Si votre Mac dit qu’elle est endommagée ou qu’elle ne peut pas être ouverte, glissez-la dans Applications et tapez une fois dans le Terminal : <code>xattr -cr /Applications/Nieuwegein.app</code>',
       win: 'Programme d’installation pour Windows 64 bits. Il n’est pas signé par Microsoft. Si un avertissement apparaît, choisissez Informations complémentaires, puis Exécuter quand même.',
       android:
         'L’application ne vient pas d’un magasin d’applications : Android demande donc une fois si vous autorisez l’installation depuis cette source. La version légère ne contient pas encore de ville : vous en choisissez une au premier démarrage et elle est téléchargée à ce moment-là. Installez l’une des deux ; l’une remplace l’autre.',
-      switch: `Fonctionne uniquement sur une console avec homebrew. Avec le kit, vous créez votre propre tuile pour l’écran d’accueil. <a href="${doc('switch/README.md')}">Mode d’emploi (en néerlandais)</a>`,
+      switch: `Fonctionne uniquement sur une console avec homebrew, et reste expérimental. Vous le lancez depuis le Homebrew Menu ; le programme vous aide à en faire une tuile sur l’écran d’accueil. <a href="${doc('switch/README.md')}">Mode d’emploi (en néerlandais)</a>`,
     },
     web: {
       naam: 'Dans le navigateur',

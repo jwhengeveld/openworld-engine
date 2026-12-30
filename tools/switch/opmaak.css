@@ -1,0 +1,87 @@
+/* Wat er op de Switch anders staat dan in een gewone browser. Het beeld is er altijd 1280 bij 720, dus maten staan hier in punten.
+   Brewser kent geen clip-path en geen transform-origin, en een flex-vak met alleen tekst krijgt er geen rand. Komt na de andere css. */
+button.op-hoofd{background:var(--geel);border-radius:var(--rond)}
+button.op-hoofd::before{content:none}
+
+/* ---- laden */
+#laden h1{display:block;font-size:46px;line-height:56px;padding:10px 26px 2px}
+.lijn::after{width:calc(var(--p,0) * 100%);right:auto;transform:none}
+
+/* ---- een spel kiezen */
+#kies{grid-template-columns:396px 884px;grid-template-rows:118px 372px 230px}
+#kies-beeld{grid-column:2;grid-row:1/3}
+.stad-bar{align-content:flex-start;gap:6px 12px;height:118px;padding:16px 16px 4px 24px}
+#kies .plaats{display:block;font-size:26px;line-height:32px;padding:7px 16px 3px}
+#kies #stad-kies{font-size:15px;padding:0 12px}
+#modes{grid-row:2/4;grid-auto-rows:100px;gap:8px;height:602px;padding:4px 16px 16px 24px}
+#modes .spel{display:block;height:100px}
+#modes .spel img{width:100%;height:64px}
+#modes .spel b{display:block;height:34px;padding:2px 6px 0;font-size:13px;line-height:15px}
+#kies .uitleg{grid-column:2;grid-row:3;height:230px;max-width:none;padding:16px 32px 0}
+#m-naam{font-size:44px;line-height:50px}
+#m-desc{max-width:780px;height:56px;margin:4px 0 12px;font-size:19px;line-height:27px}
+#play{display:block;width:240px;height:62px;padding:0 24px;font-size:28px;line-height:66px}
+
+/* ---- knoppen van de controller: de letter staat los op de knop, het kruisje is van twee balkjes */
+html body.pad kbd[data-vorm]::before,html body kbd[data-vast][data-vorm]::before{position:absolute;left:7px;top:5px;background:none;color:#0e1a26;font-size:15px}
+html body.pad kbd[data-vorm=schouder]::before,html body kbd[data-vast][data-vorm=schouder]::before{left:13px}
+html body.pad kbd[data-vorm=trekker]::before,html body kbd[data-vast][data-vorm=trekker]::before,html body.pad kbd[data-vorm=kruis]::before,html body kbd[data-vast][data-vorm=kruis]::before{left:7px;color:#fff}
+html body.pad #prompt kbd[data-vorm]::before{left:11px;top:8px;font-size:22px}
+html body.pad kbd[data-vorm=kruis],html body kbd[data-vast][data-vorm=kruis]{filter:none;border-color:rgba(255,255,255,.9);border-radius:7px!important;background:#0d1216}
+html body.pad kbd[data-vorm=kruis][data-teken=op]::before,html body kbd[data-vast][data-vorm=kruis][data-teken=op]::before{content:"↑";width:auto!important;height:auto!important;left:7px;top:4px;background:none}
+html body.pad kbd[data-vorm=kruis][data-teken=neer]::before,html body kbd[data-vast][data-vorm=kruis][data-teken=neer]::before{content:"↓";width:auto!important;height:auto!important;left:7px;top:4px;background:none}
+html body.pad kbd[data-vorm=kruis][data-teken=naarlinks]::before,html body kbd[data-vast][data-vorm=kruis][data-teken=naarlinks]::before{content:"‹";width:auto!important;height:auto!important;left:8px;top:1px;font-size:20px;background:none}
+html body.pad kbd[data-vorm=kruis][data-teken=naarrechts]::before,html body kbd[data-vast][data-vorm=kruis][data-teken=naarrechts]::before{content:"›";width:auto!important;height:auto!important;left:8px;top:1px;font-size:20px;background:none}
+html body.pad kbd[data-teken=dpad]::before,html body kbd[data-vast][data-teken=dpad]::before{content:"";left:4px;top:9px;width:16px!important;height:5px!important;background:#fff}
+html body.pad kbd[data-teken=dpad]::after,html body kbd[data-vast][data-teken=dpad]::after{content:"";position:absolute;left:9px;top:4px;width:5px;height:16px;background:#fff}
+
+/* ---- tijdens het spelen */
+#mini{border-radius:116px}
+#sign{display:inline-block;height:40px;padding:12px 16px 0;margin:-34px 0 0 2px;font-size:21px;line-height:25px}
+#mode-hud .gr{align-items:flex-end;height:46px}
+#mode-hud .gr b{height:46px;line-height:52px}
+#mode-hud .gr span{height:26px;line-height:26px}
+#rechts{width:190px}
+#tijd{white-space:nowrap}
+#gr-plus{display:none}
+input[type=checkbox]{max-width:48px}
+#card{animation:none;opacity:1;left:896px;right:auto;width:360px;padding:20px 24px 14px;background:#6a3a1c;border:3px solid #fff}
+#card h2{line-height:34px}
+#hud:has(#card:not([hidden])) #help{display:none}
+#help .beeld{border-top:0}
+[data-hud=race] #mini{border-radius:0}
+
+/* ---- keuzes voor een spel: links beeld en uitleg, rechts de keuzes en de startknop */
+#startkeuze .sk-vlak{grid-template-columns:680px 600px;grid-template-rows:616px 104px;height:720px}
+#startkeuze .sk-info{grid-column:1;grid-row:1/3;width:680px;height:720px}
+#startkeuze .sk-beeld{width:680px;height:500px;overflow:hidden}
+#startkeuze .sk-beeld img,#startkeuze .sk-beeld canvas{width:680px;height:500px}
+#startkeuze .sk-rij{margin-bottom:18px}
+/* een knop kan hier maar één regel tekst tonen */
+#startkeuze .sk-rij button small{display:none}
+#startkeuze .sk-uitleg{max-width:624px;height:72px}
+#startkeuze .sk-keus{grid-column:2;grid-row:1;width:600px;height:616px;padding:22px 28px 12px}
+#startkeuze .sk-voet{grid-column:2;grid-row:2;width:600px;height:104px;padding:20px 28px}
+
+/* ---- het menu */
+#menu nav #back{display:block;width:220px;height:52px;margin-left:24px;padding:0 16px;background:var(--geel);color:var(--inkt);border-radius:var(--rond);font-size:18px;line-height:54px}
+#t-stel .stel-vak>.chk,#t-stel .chk{display:flex;justify-content:space-between;align-items:center}
+#t-stel output{left:330px}
+
+html body.pad.treinrit .hendel kbd[data-vorm]::before,html body.pad.treinrit .noodrem kbd[data-vorm]::before,html body.pad.treinrit .tr-voet kbd[data-vorm]::before{left:4px;top:3px;font-size:11px}
+
+/* ---- racen: Brewser zet grote schuine letters lager dan een gewone browser */
+[data-hud=race] #speed{bottom:40px;width:300px}
+[data-hud=race] #speed .r p{display:block;height:84px}
+[data-hud=race] #speed .r b{display:inline-block;min-width:0;height:84px;font-size:76px;line-height:96px;letter-spacing:0}
+[data-hud=race] #mode-hud .gr{height:90px}
+[data-hud=race] #mode-hud .gr b{height:90px;font-size:88px;line-height:100px}
+[data-hud=race] #mode-hud .gr span{height:40px;line-height:40px}
+
+/* ---- karten: de stand in gewone letters */
+#kart-hud .stand li,#kart-hud .stand li span{font-family:Overpass;font-size:15px;line-height:20px;letter-spacing:0;-webkit-text-stroke:0}
+/* een vak per speler: hij rekt een leeg vak niet zelf op */
+#kart-hud.een .kh{width:1280px;height:720px}
+#kart-hud.twee .kh{width:1280px;height:360px}
+#kart-hud.vier .kh{width:640px;height:360px}
+#kart-hud .vaart{bottom:56px}

@@ -1,4 +1,5 @@
 // De keuzes die meer spellen delen, en het rekenwerk eraan voor het startscherm (start.js): bewaren, lezen en altijd een geldige waarde.
+import { DROOG } from '../../engine/beeld/sky.js';
 import { sleutel } from '../../engine/kern/stad.js';
 import { t } from '../taal/index.js';
 
@@ -106,7 +107,7 @@ export const WEER = {
         return t('start.regen');
       },
     },
-  ],
+  ].filter(o => !DROOG || o.w !== 'regen'),
 };
 
 // ---- waar je begint. De waarde is 'naam|x|z', of leeg voor de gewone plek van het spel; plekVan() maakt er weer een plek van

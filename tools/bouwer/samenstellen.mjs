@@ -179,20 +179,9 @@ async function zetKlaar(keuze, kopie, { wortel, signaal, regel, droog }) {
     await kopieerMap(join(wortel, 'android'), join(kopie, 'android'), { over, signaal });
   } else if (doel === 'switch') {
     await kopieerMap(join(wortel, 'switch'), join(kopie, 'switch'), {
-      over: p => /^(romfs|build|nsp_staging|out_nsp)$/.test(p) || /\.(nro|elf|nacp|zip)$/.test(p),
+      over: p => /^build$/.test(p) || /\.(nro|elf|nacp|zip)$/.test(p),
       signaal,
     });
-    await mkdir(join(kopie, 'switch/romfs/cities'), { recursive: true });
-    await copyFile(join(wortel, 'switch/romfs/spel.json'), join(kopie, 'switch/romfs/spel.json'));
-    for (const s of keuze.steden) {
-      const uit = join(kopie, 'switch/romfs/cities', s.id, 'world.bin');
-      await voerUit(
-        { opdracht: 'python3', args: ['-B', join(kopie, 'switch/tools/export_map.py'), '--stad', s.id], map: kopie },
-        { signaal, regel }
-      );
-      if ((await readFile(uit)).toString('latin1', 0, 4) !== 'NGW1')
-        throw new Error(`de Switch-kaart van ${s.naam} is mislukt`);
-    }
   }
 }
 
@@ -207,10 +196,7 @@ async function resultaten(keuze, kopie) {
   if (keuze.doel === 'mac') return in_('desktop/release', keuze.vol ? /mac/ : /\.(dmg|zip)$/);
   if (keuze.doel === 'win') return in_('desktop/release', keuze.vol ? /win|latest\.yml/ : /\.exe$/);
   if (keuze.doel === 'android') return (await in_('android/release', /\.apk$/)).map(([p]) => [p, `${s}-android.apk`]);
-  return [
-    [join(kopie, 'switch/nieuwegein.nro'), `${s}-switch.nro`],
-    [join(kopie, 'switch/nsp_staging'), `${s}-switch-nsp`],
-  ];
+  return [[join(kopie, 'switch/openworld.nro'), `${s}-switch.nro`]];
 }
 
 const maat = async p => {

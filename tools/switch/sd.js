@@ -1,6 +1,9 @@
 // Pakketten van de SD-kaart, voor het spel op de Switch (tools/switch/webversie.mjs zet dit bestand ernaast en voert het als eerste in). Het startscherm
 // (switch/source/web.c) haalt de pakketten op, kijkt ze na en zet ze in steden/<id>/; start.json noemt welke er aan staan. Het spel vindt ze langs
 // dezelfde weg als in de app voor Mac en Windows (NG_DESKTOP). Erbij zetten, weghalen en bijwerken gebeurt niet hier maar in het startscherm.
+import './pagina.js';
+import { voorBrewser } from './brewsercss.js';
+
 const S = globalThis.NG_START,
   EN = !/^nl/i.test(navigator.language || 'nl'),
   hier = p => fetch(globalThis.NG_HIER + p, { cache: 'no-store' }),
@@ -58,3 +61,26 @@ globalThis.NG_DESKTOP = {
   deleteModePack: weiger,
   quit: () => globalThis.NG_NAAR_START(),
 };
+
+// ---- css: Brewser kent geen :has. Wat zo'n regel nodig heeft staat in de klasse heeft-…, en die houden we hier bij
+const heeft = new Map();
+const volg = L => L.forEach(h => heeft.set(h.klas + h.basis, h));
+volg(globalThis.NG_HEEFT || []);
+globalThis.NG_CSS = t => {
+  const r = voorBrewser(t);
+  volg(r.heeft);
+  return r.css;
+};
+function kijkHeeft() {
+  const vind = (el, k) => {
+    const los = /^\s*>/.test(k),
+      n = el.querySelectorAll(k.replace(/^\s*>/, ''));
+    return los ? [...n].some(x => x.parentNode === el) : n.length > 0;
+  };
+  for (const { klas, basis, binnen } of heeft.values())
+    for (const el of document.querySelectorAll(basis)) {
+      const aan = binnen.some(k => vind(el, k));
+      if (aan !== el.classList.contains(klas)) el.classList.toggle(klas, aan);
+    }
+}
+setInterval(kijkHeeft, 250);

@@ -1,6 +1,6 @@
-"""Maakt de zip voor de SD-kaart: het startscherm, het echte spel met zijn pakketten, en Brewser (ongewijzigd, met licentie).
+"""Maakt de zip voor de SD-kaart: het startscherm, het spel met zijn pakketten, en Brewser (ongewijzigd, met licentie).
 
-  python3 switch/tools/sdkaart.py --web <map van webversie.mjs --met nieuwegein,land-nl> --nro switch/nieuwegein.nro --brewser <brewser.nro> --uit <zip>
+  python3 switch/tools/sdkaart.py --web <map van webversie.mjs --met nieuwegein,land-nl> --nro switch/openworld.nro --brewser <brewser.nro> --uit <zip>
 
 De inhoud is dezelfde als het startscherm zelf neerzet, dus daarna werkt het bijwerken gewoon door.
 """
@@ -30,29 +30,13 @@ def main():
         raise SystemExit('dit is niet de brewser.nro uit switch/brewser/versie.json')
     if not os.path.isfile(os.path.join(k.web, APP, 'web-lijst.json')):
         raise SystemExit(f'in {k.web} staat het spel niet')
-    aanbod = json.loads(lees(os.path.join(SWITCH, '..', 'aanbod.json')))['pakketten']
     with zipfile.ZipFile(k.uit, 'w', zipfile.ZIP_DEFLATED) as z:
         def erin(pad, data):
             z.writestr(zipfile.ZipInfo(pad, (2026, 1, 1, 0, 0, 0)), data, zipfile.ZIP_DEFLATED)
         erin('LEESMIJ.txt', lees(os.path.join(SWITCH, 'brewser', 'LEESMIJ.txt')))
         erin('brewser-LICENSE.txt', lees(os.path.join(SWITCH, 'brewser', 'LICENSE')))
         erin('switch/brewser.nro', brewser)
-        erin('switch/nieuwegein/nieuwegein.nro', lees(k.nro))
-        steden = os.path.join(k.web, APP, 'steden')
-        for id_ in sorted(os.listdir(steden)):
-            if not os.path.isdir(os.path.join(steden, id_)):
-                continue
-            # de lichte versie van dezelfde pakketten, zodat alles zonder internet begint
-            if id_.startswith('land-'):
-                p = next(q for q in aanbod if q['id'] == id_)
-                doet = json.loads(lees(os.path.join(SWITCH, '..', 'game', 'landen', id_[5:], 'land.json')))['switch']
-                versie = json.loads(lees(os.path.join(steden, id_, 'pack.json')))['versie']
-                erin(f'switch/opencity/extras/{id_}.json', json.dumps(
-                    {'aan': True, 'naam': p['naam'], 'uitleg': p['beschrijving'], 'pakket': {'formaat': 1, 'id': id_, 'versie': versie, 'doet': doet}},
-                    ensure_ascii=False, separators=(',', ':')).encode() + b'\n')
-            else:
-                for n in ('world.bin', 'stad.json'):
-                    erin(f'switch/opencity/cities/{id_}/{n}', lees(os.path.join(SWITCH, 'romfs', 'cities', id_, n)))
+        erin('switch/openworld/openworld.nro', lees(k.nro))
         aantal = 0
         for m, mappen, namen in os.walk(k.web):
             mappen.sort()

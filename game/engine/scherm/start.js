@@ -99,7 +99,7 @@ export function toonKeuze() {
     localStorage.setItem(sleutel, Math.round(stand.eind || stand.got));
   } catch {}
   nu = HALTES.length;
-  $('laden').style.setProperty('--p', 1);
+  $('laden').style.setProperty('--p', '1');
   $('l-pct').textContent = '100%';
   $('intro').classList.remove('laadt');
   $('laden').inert = true;

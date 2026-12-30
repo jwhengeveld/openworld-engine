@@ -235,7 +235,7 @@ export function initInput(cv) {
   });
   // auto-activeer tablet-/aanraakbesturing zodra een echt aanraakscherm wordt gebruikt
   const enableTouchUI = () => {
-    if (G.set?.touch === false) return;
+    if (G.set?.touch === false || globalThis.NG_SWITCH) return; // de Switch heeft altijd knoppen: daar geen knoppen op het scherm
     if (!document.body.classList.contains('touch')) {
       G.mobile = true;
       document.body.classList.add('touch');

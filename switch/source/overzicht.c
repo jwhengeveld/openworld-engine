@@ -1,7 +1,6 @@
 #include "overzicht.h"
 #include <string.h>
 #include "json.h"
-#include "spelgegevens.h"
 #include "starter.h"
 #include "steden.h"
 
@@ -20,15 +19,14 @@ static void lees_deel(const char* o, Deel* d, long long meest) {
     d->grootte = (uint32_t)n;
     d->er = true;
 }
-int overzicht_lees(const char* json) {
-    const int n = steden_lijst(json);
-    if (n < 0) return -1;
+bool overzicht_lees(const char* json) {
+    if (!json_goed(json) || json_getal(json_veld(json, "formaat")) != 1) return false;
     memset(&g_overzicht, 0, sizeof(g_overzicht));
     lees_deel(json_veld(json, "programma"), &g_overzicht.programma, NRO_MAX_BYTES);
-    lees_deel(json_veld(json, "spel"), &g_overzicht.spel, SG_MAX_BYTES - 1);
     lees_deel(json_veld(json, "web"), &g_overzicht.web, 2 * 1024 * 1024);
     lees_deel(json_veld(json, "brewser"), &g_overzicht.brewser, 150 * 1000 * 1000);
+    lees_deel(json_veld(json, "sphaira"), &g_overzicht.sphaira, 60 * 1000 * 1000);
     char v[41];
     if (json_tekst(json_veld(json, "vast"), v, sizeof(v)) && strlen(v) == 40 && strspn(v, "0123456789abcdef") == 40) memcpy(g_overzicht.vast, v, 41);
-    return n;
+    return true;
 }

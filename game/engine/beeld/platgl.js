@@ -92,7 +92,10 @@ export function maakPlat(gl) {
     });
   };
   neem('shaderSource', (s, t) => {
-    const { tekst, blokken } = platBlok(t);
+    let { tekst, blokken } = platBlok(t);
+    // Brewser leest een kubusplaat uit een platte plaat, met een hulpfunctie die nog de oude naam texture2D gebruikt
+    if (globalThis.NG_SWITCH && tekst.includes('samplerCube'))
+      tekst = tekst.replace(/^(#version[^\n]*\n)/, '$1#define texture2D texture\n');
     schetsen.set(s, blokken);
     echt.shaderSource(s, gl.getShaderParameter(s, gl.SHADER_TYPE) === gl.VERTEX_SHADER ? platHaal(tekst) : tekst);
   });

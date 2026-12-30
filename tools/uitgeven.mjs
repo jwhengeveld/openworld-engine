@@ -3,8 +3,6 @@
 // node tools/compileer.mjs uitgeven land-<code> <map>                   zet een land uit game/landen/ in een pakketmap
 // node tools/compileer.mjs uitgeven <stad> <map> [--zonder-code] [--als <id>]   zet een stad uit game/steden/ in een pakketmap, nieuw of bestaand;
 //                                                                     met --als onder een andere id, zodat ze naast de stad van het spel kan staan
-import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { geldigId, groepVan } from '../game/engine/kern/bron/nakijken.js';
@@ -13,11 +11,26 @@ import { zetBladzijden } from './pakket/bladzijden.mjs';
 
 const lees = p => JSON.parse(readFileSync(p, 'utf8'));
 
+/**
+ * switch/lijst.json: hierin leest het startscherm van de Switch de versie, zodat het niet van elk pakket de hele pack.json
+ * hoeft op te halen (switch/README.md). Het staat naast het pakket en niet in pack.json.
+ */
+function zetSwitch(uit, p) {
+  if (p.soort === 'bundel') return;
+  rmSync(join(uit, 'switch/world.bin'), { force: true }); // tot en met 2.6 stond hier een eigen kaart
+  mkdirSync(join(uit, 'switch'), { recursive: true });
+  writeFileSync(
+    join(uit, 'switch/lijst.json'),
+    JSON.stringify({ formaat: 1, id: p.id, versie: p.versie }, null, 2) + '\n'
+  );
+}
+
 /** werkt een pakketmap bij: controlegetallen, leesmij, bladzijde en knop. Een bundel doet al zijn delen */
 export function werkBij(map) {
   const uit = resolve(map),
     p = pakIn(uit);
   zetBladzijden(uit, p);
+  zetSwitch(uit, p);
   return { uit, pakket: p };
 }
 
@@ -30,35 +43,6 @@ const bronnenVan = stad => [
       ]
     : []),
 ];
-
-/** maakt <doel>/world.bin uit de gegevens van een stad (vraagt Python met numpy en Pillow) */
-function maakKaart({ wortel, bronId, doel }) {
-  const r = spawnSync('python3', ['-B', join(wortel, 'switch/tools/export_map.py'), '--stad', bronId, '--uit', doel], {
-    encoding: 'utf8',
-  });
-  if (r.status !== 0) throw new Error((r.stderr || r.error?.message || '').trim().split('\n').pop());
-}
-
-/**
- * De kaart voor de Switch: switch/world.bin met switch/lijst.json (versie, grootte, controlegetal). Die staat naast
- * het pakket en niet in pack.json. Geeft een lijst met opmerkingen; lukt het niet, dan blijft wat er stond.
- */
-export function zetSwitch({ wortel, bronId, uit, id, versie, maak = maakKaart }) {
-  const data = join(wortel, 'game/steden', bronId, 'data'),
-    doel = join(uit, 'switch');
-  if (!['net.bin', 'basis.bin'].every(n => existsSync(join(data, n))))
-    return [`geen kaart voor de Switch: ${bronId} heeft geen data/net.bin en data/basis.bin`];
-  try {
-    mkdirSync(doel, { recursive: true });
-    maak({ wortel, bronId, doel });
-    const b = readFileSync(join(doel, 'world.bin')),
-      lijst = { formaat: 1, id, versie, grootte: b.length, sha256: createHash('sha256').update(b).digest('hex') };
-    writeFileSync(join(doel, 'lijst.json'), JSON.stringify(lijst, null, 2) + '\n');
-    return [];
-  } catch (e) {
-    return [`de kaart voor de Switch is niet bijgewerkt: ${e.message}`];
-  }
-}
 
 /** zet een land uit game/landen/<code>/ in een pakketmap. Naam, versie en licentie staan in land.json; wat de maker in pack.json zette blijft staan */
 function geefLandUit({ id, naar, wortel }) {
@@ -79,15 +63,7 @@ function geefLandUit({ id, naar, wortel }) {
     copyFileSync(join(van, p), join(uit, p));
   }
   const info = lees(join(wortel, 'game/engine/versie.json')),
-    { switch: doet, ...over } = lees(join(van, 'land.json'));
-  // de Switch draait geen code uit een pakket: die leest alleen deze kleuren en keuzes (switch/README.md)
-  if (doet) {
-    mkdirSync(join(uit, 'switch'), { recursive: true });
-    writeFileSync(
-      join(uit, 'switch/lijst.json'),
-      JSON.stringify({ formaat: 1, id, versie: over.versie, doet }, null, 2) + '\n'
-    );
-  }
+    { switch: _, ...over } = lees(join(van, 'land.json')); // alleen voor de Switch tot en met 2.6
   writeFileSync(
     join(uit, 'pack.json'),
     alsJson(
@@ -118,7 +94,7 @@ function geefLandUit({ id, naar, wortel }) {
 }
 
 /** zet een stad uit game/steden/ in een pakketmap. Wat de maker daar zelf bij zette (code, spellen, velden in pack.json) blijft staan */
-export function geefUit({ id: bronId, naar, wortel, code = true, als = '', kaart }) {
+export function geefUit({ id: bronId, naar, wortel, code = true, als = '' }) {
   if (/^land-[a-z]{2}$/.test(bronId || '')) return geefLandUit({ id: bronId, naar, wortel });
   const id = als || bronId;
   if (!geldigId(id)) throw new Error(`"${id}" kan geen id zijn: kleine letters, cijfers en streepjes`);
@@ -202,14 +178,10 @@ export function geefUit({ id: bronId, naar, wortel, code = true, als = '', kaart
     ['licenties.txt', 'game/licenties.txt'], // waar de gegevens vandaan komen, ook per stad
   ])
     if (!existsSync(join(uit, naam))) copyFileSync(join(wortel, bron), join(uit, naam));
-  const switchLet = zetSwitch({ wortel, bronId, uit, id, versie: p.versie, maak: kaart }),
-    r = werkBij(uit),
+  const r = werkBij(uit),
     extra = onder(uit).filter(q => /\.m?js$/.test(q) && !q.includes('/') && !nu.has(q));
   return {
     ...r,
-    let: [
-      ...switchLet,
-      ...(extra.length ? [`staat wel in het pakket en niet in game/steden/${bronId}: ${extra.join(', ')}`] : []),
-    ],
+    let: [...(extra.length ? [`staat wel in het pakket en niet in game/steden/${bronId}: ${extra.join(', ')}`] : [])],
   };
 }
