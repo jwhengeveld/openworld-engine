@@ -22,9 +22,9 @@ test('het bestand in de repository klopt met het schema en met de regels van het
   assert.deepEqual(kijkSchema(echt, leesSchema('aanbod')), []);
   const k = kijkAanbod(echt);
   assert.deepEqual(k.fouten, []);
-  assert.equal(k.steden.length + k.spellen.length + k.uitbreidingen.length, echt.pakketten.length);
+  assert.equal(k.landen.length + k.steden.length + k.spellen.length + k.uitbreidingen.length, echt.pakketten.length);
   assert.equal(k.overgeslagen, 0);
-  for (const d of [...k.steden, ...k.spellen, ...k.uitbreidingen])
+  for (const d of [...k.landen, ...k.steden, ...k.spellen, ...k.uitbreidingen])
     assert.ok(
       leesAdres(d.pakket).every(b => b.startsWith('https://')),
       `${d.id} staat op een adres met https`
@@ -59,6 +59,7 @@ test('nakijken: een goede regel blijft en komt in de lijst van haar soort', () =
     beschrijving: 'Een dorp.',
     beschrijvingen: { en: 'A village.' },
     pakket: 'iemand/dorp',
+    volwassen: false,
   });
   assert.equal(k.spellen[0].soort, 'spel');
   // een stad en een spel mogen dezelfde id hebben

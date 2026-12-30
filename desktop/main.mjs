@@ -108,7 +108,32 @@ function listPacks() {
     .filter(m => m?.extern);
 }
 
-async function installPakket(url, manifest, bundel) {
+/** een nieuwe versie die pas bij de volgende start van het spel meedoet */
+const straksMap = id => path.join(CITIES_DIR(), `.straks-${id}`);
+function straksKlaar() {
+  if (!fs.existsSync(CITIES_DIR())) return [];
+  return fs
+    .readdirSync(CITIES_DIR())
+    .filter(n => n.startsWith('.straks-'))
+    .map(n => readJsonSafe(path.join(CITIES_DIR(), n, 'meta.json')))
+    .filter(m => m && validCityId(m.id));
+}
+/** wat klaarstaat komt in de plaats van de oude versie; is die intussen verwijderd, dan gaat het weg */
+async function zetPakkettenKlaar() {
+  for (const m of straksKlaar()) {
+    const doel = path.join(CITIES_DIR(), m.id),
+      oud = leesMeta(m.id);
+    if (oud) {
+      await fsp.writeFile(path.join(straksMap(m.id), 'meta.json'), JSON.stringify({ ...m, codeUit: !!oud.codeUit }));
+      await fsp.rm(doel, { recursive: true, force: true });
+      await fsp.rename(straksMap(m.id), doel);
+      clearCacheForPrefix(doel);
+    } else await fsp.rm(straksMap(m.id), { recursive: true, force: true });
+  }
+  return true;
+}
+
+async function installPakket(url, manifest, bundel, straks) {
   const N = await nakijken(),
     k = N.kijkLijst(manifest, { engine: getEngineInfo().versie, bezet: (bundel.steden || []).map(s => s.id) });
   if (k.fouten.length) throw new Error(k.fouten.join('; '));
@@ -119,7 +144,7 @@ async function installPakket(url, manifest, bundel) {
   if (oud && oud.updateUrl !== url)
     throw new Error(`er staat al een pakket "${id}" van een ander adres; haal dat eerst weg`);
   const meta = await N.metaVan(k, [basis]),
-    targetDir = path.join(CITIES_DIR(), id),
+    targetDir = straks ? straksMap(id) : path.join(CITIES_DIR(), id),
     tmpDir = path.join(CITIES_DIR(), `.tmp-${id}-${Date.now()}`),
     paden = new Set([...k.bestanden, ...k.codeBestanden].map(b => b.pad)),
     rij = [...k.bestanden, ...(meta.stempel ? k.codeBestanden : [])],
@@ -152,6 +177,7 @@ async function installPakket(url, manifest, bundel) {
     await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
     throw err;
   }
+  if (!straks) await fsp.rm(straksMap(id), { recursive: true, force: true });
   clearCacheForPrefix(targetDir);
   return { ok: true, id, meta, versie: meta.versie, bestandenAantal: aantal, let: k.let };
 }
@@ -164,7 +190,7 @@ async function setCityCode(id, wat) {
   return true;
 }
 
-async function installCityPack(manifestUrl) {
+async function installCityPack(manifestUrl, { straks = false } = {}) {
   const url = String(manifestUrl || '').trim();
   if (!/^https?:\/\//i.test(url)) throw new Error('Ongeldige pakket-URL (alleen http/https toegestaan)');
   const manifest = JSON.parse((await fetchBuffer(url)).toString('utf8'));
@@ -174,7 +200,7 @@ async function installCityPack(manifestUrl) {
   if (!validCityId(id)) throw new Error('Ongeldige stad-id in pack.json');
   const eigen = url.startsWith(EIGEN_BRON),
     bundel = readJsonSafe(path.join(GAME_DIR, 'steden', 'steden.json'), {});
-  if (!eigen) return installPakket(url, manifest, bundel);
+  if (!eigen) return installPakket(url, manifest, bundel, straks);
   const basis = url.replace(/[^/]*$/, '');
   const bestanden = Array.isArray(manifest.bestanden) ? manifest.bestanden : [{ pad: 'stad.json' }];
 
@@ -215,6 +241,7 @@ async function deleteCityPack(id) {
   if (!validCityId(id)) return { ok: false };
   const targetDir = path.join(CITIES_DIR(), id);
   await fsp.rm(targetDir, { recursive: true, force: true });
+  await fsp.rm(straksMap(id), { recursive: true, force: true });
   clearCacheForPrefix(targetDir);
   return { ok: true, id };
 }
@@ -602,7 +629,9 @@ if (!app.requestSingleInstanceLock()) {
       });
       ipcMain.handle('ng:quit', () => app.quit());
       ipcMain.handle('ng:list-cities', () => listAllCities().steden);
-      ipcMain.handle('ng:install-city-pack', (_ev, url) => installCityPack(url));
+      ipcMain.handle('ng:install-city-pack', (_ev, url, opt) => installCityPack(url, opt));
+      ipcMain.handle('ng:straks', () => straksKlaar());
+      ipcMain.handle('ng:zet-klaar', () => zetPakkettenKlaar());
       ipcMain.handle('ng:delete-city-pack', (_ev, id) => deleteCityPack(id));
       ipcMain.handle('ng:list-packs', () => listPacks());
       ipcMain.handle('ng:city-code', (_ev, id, wat) => setCityCode(id, wat));

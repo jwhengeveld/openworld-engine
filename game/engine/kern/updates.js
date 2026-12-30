@@ -11,6 +11,7 @@ import {
   cityPackWissel,
   cityPackGet,
   IN_APP,
+  STRAKS,
 } from './cache.js';
 import { leesAdres } from './bron/adres.js';
 import { kijkLijst, inhoudFout, codeFout, schoneStad, metaVan } from './bron/nakijken.js';
@@ -181,14 +182,15 @@ export async function bekijkPakket(invoer) {
  * Een stad of spel van een ander erbij zetten of bijwerken. `invoer` is het adres van een pack.json (of stad.json, of de map), of een repository als
  * eigenaar/naam@label. Elk bestand wordt nagekeken (bron/nakijken.js), ook de eigen code van de stad, die meteen meekomt; een strenge starter
  * houdt haar tegen (codeBeleid). Heeft de speler de code uitgezet, dan blijft ze uit. Wat bij de vorige versie al op het apparaat stond wordt
- * niet opnieuw opgehaald. Op Mac en Windows doet de app het zelf en schrijft hem naar userData/cities/<id>/.
+ * niet opnieuw opgehaald. Met `straks` staat de nieuwe versie klaar en komt ze pas bij de volgende start in de plaats van de oude (zetPakkettenKlaar):
+ * zo verandert er niets onder een spel dat loopt. Op Mac en Windows doet de app het zelf en schrijft hem naar userData/cities/<id>/.
  */
-export async function installCityPack(invoer, onProgress) {
+export async function installCityPack(invoer, onProgress, { straks = false } = {}) {
   if (typeof window !== 'undefined' && window.NG_DESKTOP?.installCityPack) {
     let fout;
     for (const b of leesAdres(invoer))
       try {
-        const r = await window.NG_DESKTOP.installCityPack(b + 'pack.json');
+        const r = await window.NG_DESKTOP.installCityPack(b + 'pack.json', { straks });
         return { let: [], ...r, meta: r.meta || (await pakketMeta(r.id)) };
       } catch (e) {
         fout ||= e;
@@ -242,14 +244,40 @@ export async function installCityPack(invoer, onProgress) {
     const uit = await Promise.allSettled(Array.from({ length: 6 }, () => werk().finally(() => (stop = true))));
     const mis = uit.find(u => u.status === 'rejected');
     if (mis) throw mis.reason;
-    if (!(await cityPackWissel(klaarzet, id))) throw vol();
+    if (!(await cityPackWissel(klaarzet, straks ? id + STRAKS : id))) throw vol();
   } catch (e) {
     await cityPackDelete(klaarzet);
     throw e;
   }
-  await cacheClearCity(id); // tegels van de vorige versie
-  await cityPackMetaPut(id, meta);
+  if (straks) await cityPackMetaPut(id + STRAKS, meta);
+  else {
+    await cityPackDelete(id + STRAKS); // wat er klaarstond is nu ouder
+    await cacheClearCity(id); // tegels van de vorige versie
+    await cityPackMetaPut(id, meta);
+  }
   return { ok: true, id, meta, opgehaald, let: k.let };
+}
+
+/** wat er klaarstaat voor de volgende start: [{ id, naam, versie }] */
+export async function straksKlaar() {
+  const L = globalThis.NG_DESKTOP ? await globalThis.NG_DESKTOP.straksKlaar?.() : await cityPackList(true);
+  return (L || []).map(({ id, naam, versie }) => ({ id: id.replace(STRAKS, ''), naam, versie }));
+}
+/** bij de start, voordat er iets uit een pakket geladen is: wat klaarstaat komt in de plaats van de oude versie. Wat de speler intussen aan of uit zette blijft zo */
+export async function zetPakkettenKlaar() {
+  if (globalThis.NG_DESKTOP) return void (await globalThis.NG_DESKTOP.zetPakkettenKlaar?.());
+  const L = await cityPackList(true);
+  if (!L.length) return;
+  const er = new Map((await cityPackList()).map(m => [m.id, m]));
+  for (const { id: straks, t: _, ...meta } of L) {
+    const id = straks.replace(STRAKS, ''),
+      oud = er.get(id);
+    if (oud && (await cityPackWissel(straks, id))) {
+      await cacheClearCity(id);
+      await cityPackMetaPut(id, { ...meta, codeUit: !!oud.codeUit });
+    }
+    await cityPackDelete(straks);
+  }
 }
 
 /** kijkt bij de bron van een toegevoegd pakket of er iets nieuws is: { nieuw, versie } of { fout } */
@@ -267,6 +295,7 @@ export async function removeCityPack(id) {
   if (typeof window !== 'undefined' && window.NG_DESKTOP?.deleteCityPack) {
     return window.NG_DESKTOP.deleteCityPack(id);
   }
+  await cityPackDelete(id + STRAKS);
   return cityPackDelete(id);
 }
 

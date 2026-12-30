@@ -38,7 +38,7 @@ function pakketAdres(v) {
 
 /**
  * Kijkt het ingelezen aanbod na. Geeft { landen, steden, spellen, uitbreidingen, fouten, overgeslagen }; elk ding is { id, soort, naam, regio, beschrijving,
- * beschrijvingen, pakket }. Een regel die niet deugt valt weg (met een reden in `fouten`), de rest blijft bruikbaar. Een regel van een soort
+ * beschrijvingen, pakket, volwassen }. Een regel die niet deugt valt weg (met een reden in `fouten`), de rest blijft bruikbaar. Een regel van een soort
  * die deze versie niet kent wordt overgeslagen zonder fout: zo breekt een ouder spel niet als er later een soort bijkomt. Deugt het geheel
  * niet, dan zijn beide lijsten leeg.
  */
@@ -64,6 +64,7 @@ export function kijkAanbod(j) {
       beschrijving: kort(q.beschrijving, 300),
       beschrijvingen: perTaal(q.beschrijvingen),
       pakket: pakketAdres(q.pakket),
+      volwassen: q.volwassen === true, // alleen te zien met het kinderslot eraf (kern/slot.js)
     };
     if (!geldigId(ding.id) || ding.id !== q.id) uit.fouten.push(`${waar}: id`);
     else if (gezien.has(`${ding.soort}:${ding.id}`)) uit.fouten.push(`${waar}: dubbel`);

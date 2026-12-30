@@ -3,6 +3,8 @@
 import { bekijkPakket, installCityPack } from '../../engine/kern/updates.js';
 import { codeBeleid } from '../../engine/kern/bron/pakket.js';
 import { zoekPakketten } from '../../engine/kern/bron/zoeken.js';
+import { magZien } from '../../engine/kern/slot.js';
+import { vraagPoort } from '../../engine/scherm/poort.js';
 import { $, el } from './basis.js';
 import { openAanbod, over } from './aanbod.js';
 import { taal } from '../../engine/kern/taal/taal.js';
@@ -171,7 +173,7 @@ async function bekijk(adres) {
   if (zelfde) meld(tekst('pak.alHier', { naam: s.naam }));
   balk.firstChild.style.transform = 'scaleX(0)';
   kaart.append(balk, el('div', { className: 'op-voet' }, ...(zelfde ? [speelKnop(k)] : []), knop));
-  knop.onclick = async () => {
+  const doe = async () => {
     knop.disabled = $('pk-form').lastElementChild.disabled = true;
     balk.hidden = false;
     try {
@@ -198,6 +200,8 @@ async function bekijk(adres) {
       $('pk-form').lastElementChild.disabled = false;
     }
   };
+  // iets voor 18+ komt pas op het apparaat als het kinderslot eraf is
+  knop.onclick = () => (magZien(k) ? doe() : vraagPoort(doe));
   knop.focus();
 }
 function speelKnop(k) {
@@ -225,7 +229,7 @@ async function vulLijsten() {
   // eerst wat de maker van het spel heeft goedgekeurd en hier nog niet staat; elke keer opnieuw, want er kan net iets bijgekomen zijn
   const open = openAanbod();
   open.then(a => {
-    const L = [...a.landen, ...a.steden, ...a.spellen, ...a.uitbreidingen],
+    const L = [...a.landen, ...a.steden, ...a.spellen, ...a.uitbreidingen].filter(magZien),
       rij = el('ul', { className: 'pk-rij' });
     for (const q of L)
       rij.append(
@@ -250,7 +254,7 @@ async function vulLijsten() {
       // wat goedgekeurd is staat hierboven al
       const a = await open,
         goed = new Set([...a.landen, ...a.steden, ...a.spellen, ...a.uitbreidingen].map(q => q.pakket.toLowerCase()));
-      r.lijst = r.lijst.filter(p => !goed.has(p.adres.toLowerCase()));
+      r.lijst = r.lijst.filter(p => magZien(p) && !goed.has(p.adres.toLowerCase()));
       uit.textContent = r.lijst.length
         ? r.oud
           ? tekst('pak.oudeLijst')

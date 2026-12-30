@@ -55,8 +55,14 @@
     "beschrijvingen": {
       "type": "object",
       "description": "Dezelfde beschrijving in andere talen, per taalcode: { \"en\": \"…\" }",
-      "propertyNames": { "pattern": "^[a-z]{2}$" },
-      "additionalProperties": { "type": "string", "maxLength": 300, "pattern": "^[^<>]*$" }
+      "propertyNames": {
+        "pattern": "^[a-z]{2}$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "maxLength": 300,
+        "pattern": "^[^<>]*$"
+      }
     },
     "versie": {
       "type": "string",
@@ -332,6 +338,10 @@
           }
         }
       }
+    },
+    "volwassen": {
+      "type": "boolean",
+      "description": "Het hele pakket is voor 18 jaar en ouder: het staat achter het kinderslot. Hetzelfde als leeftijd.min 18"
     }
   },
   "allOf": [
@@ -378,8 +388,7 @@
           }
         }
       }
-    }
-,
+    },
     {
       "if": {
         "properties": {

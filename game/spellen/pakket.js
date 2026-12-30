@@ -4,6 +4,7 @@ import { STAD, STAD_ID } from '../engine/kern/stad.js';
 import { bewaak, bewaakt } from '../engine/kern/haken.js';
 import { laadCode, codeGoed, pakketAdres, pakketLijst } from '../engine/kern/bron/pakket.js';
 import { ui } from '../engine/kern/melding.js';
+import { magZien } from '../engine/kern/slot.js';
 import { nietHier } from './nodig.js';
 import { inVolgorde } from './volgorde.js';
 import { t } from './taal/index.js';
@@ -64,7 +65,8 @@ export async function hal() {
       a => a && document.getElementById('laden')?.style.setProperty('background-image', `url("${a}")`)
     );
   const L = alle.filter(
-    m => m.stempel && (m.soort === 'spel' || m.soort === 'uitbreiding' || (vreemd && m.id === STAD_ID))
+    // een uitbreiding voor 18+ doet niets zolang het kinderslot erop zit
+    m => m.stempel && (m.soort === 'spel' || (m.soort === 'uitbreiding' && magZien(m)) || (vreemd && m.id === STAD_ID))
   );
   await Promise.all(L.map(open));
   if (!vreemd) return typeof STAD.hal === 'string' ? (await import(`../steden/${STAD_ID}/${STAD.hal}`)).default : null;

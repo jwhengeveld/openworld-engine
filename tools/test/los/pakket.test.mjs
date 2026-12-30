@@ -340,7 +340,7 @@ test('zoeken: alleen echte pakketten, één keer vragen, en het oude antwoord al
   );
   await zoekPakketten('spel', opslag);
   assert.equal(gezocht, 1);
-  la['opencity-zoek-spel'].t = 0;
+  la['opencity-zoek2-spel'].t = 0;
   stand = 403;
   const c = await zoekPakketten('spel', opslag);
   assert.deepEqual([c.lijst.length, c.oud, c.druk], [1, true, true]);

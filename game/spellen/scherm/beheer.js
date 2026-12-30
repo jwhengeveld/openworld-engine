@@ -6,30 +6,37 @@ import {
   installCityPack,
   listAvailableCities,
   removeCityPack,
+  straksKlaar,
 } from '../../engine/kern/updates.js';
 import { pakketLijst, zetCode, codeBeleid } from '../../engine/kern/bron/pakket.js';
 import { codeAan } from '../../engine/kern/bron/nakijken.js';
 import { haalAanbod, nogNiet, aanbodUit } from '../../engine/kern/bron/aanbod.js';
 import { LANG, deelLink, landNaam, pakketVan, past, perLand, regioTekst } from '../../engine/kern/bron/stadlijst.js';
+import { isGoed } from '../../engine/kern/bron/vanzelf.js';
+import { wachtOpKlik } from './vanzelf.js';
 import { leesAdres } from '../../engine/kern/bron/adres.js';
 import { opslagStand, wisOpgehaald } from '../../engine/kern/cache.js';
 import { vergeetBegin } from '../../engine/kern/beginstad.js';
 import { taal } from '../../engine/kern/taal/taal.js';
 import { toonTaalkeuze } from '../../engine/scherm/taalkeuze.js';
 import { toonToevoegen, bronNaam, naarStad, mb, SOORT } from './toevoegen.js';
-import { over } from './aanbod.js';
+import { metSlot, over } from './aanbod.js';
 import { landenHier } from '../../engine/kern/bron/landladen.js';
 import { landPakket } from '../../engine/kern/bron/landkeuze.js';
+import { magZien } from '../../engine/kern/slot.js';
+import { slotSchakelaar } from './slot.js';
 import { $, el } from './basis.js';
 import { t } from '../taal/index.js';
 
 const TABS = ['landen', 'steden', 'spellen', 'uitbreidingen'],
   SOORT_VAN = { landen: 'land', steden: 'stad', spellen: 'spel', uitbreidingen: 'uitbreiding' };
 let d = null,
+  slot = null,
   tab = 'steden',
   eerste = false, // de eerste start zonder stad: het scherm sluit niet
   beurt = 0,
   bezig = false,
+  klaar = new Map(), // nieuwe versies die bij de volgende start meedoen: id -> versie
   geladen = null; // wat er bij de start van het spel stond: verschilt het, dan moet er herladen worden
 const zonderNet = () => globalThis.navigator?.onLine === false,
   hier = () => globalThis.STAD?.id,
@@ -38,7 +45,7 @@ const zonderNet = () => globalThis.navigator?.onLine === false,
 /** wat alleen na opnieuw laden verandert: de spellen en uitbreidingen met hun versie en of ze aanstaan */
 const stempel = L =>
   L.filter(m => ['land', 'spel', 'uitbreiding'].includes(m.soort))
-    .map(m => `${m.id}@${m.versie}:${codeAan(m, codeBeleid())}`)
+    .map(m => `${m.id}@${m.versie}:${codeAan(m, codeBeleid()) && (m.soort !== 'uitbreiding' || magZien(m))}`)
     .sort()
     .join();
 /** bij de start van het spel: dit is wat er geladen wordt */
@@ -74,6 +81,7 @@ function bouw() {
   talen.setAttribute('role', 'group');
   status.setAttribute('role', 'status');
   nav.append(
+    (slot = slotSchakelaar()),
     talen,
     knop('', () => d.close(), { id: 'bh-terug', className: 'op-rustig' })
   );
@@ -99,6 +107,7 @@ function bouw() {
   d.addEventListener('close', () => eerste && d.showModal());
   addEventListener('ng-pakketten', () => d.open && teken());
   addEventListener('online', () => d.open && teken());
+  addEventListener('ng-poort', () => d.open && teken());
   toonTaalkeuze();
 }
 
@@ -165,6 +174,28 @@ async function bijwerken(m, b) {
     meld(t('pak.bijFout', { fout: e?.message || e }), true);
   }
   await teken();
+}
+/** kijkt bij elk pakket op dit apparaat, en zet er meteen de nieuwste versie van neer */
+async function allesBij(b) {
+  b.disabled = true;
+  meld(t('pak.kijken'));
+  const gedaan = [],
+    mis = [];
+  for (const m of await pakketLijst().catch(() => [])) {
+    const r = await checkPakket(m);
+    if (r.fout) mis.push(m.naam);
+    if (!r.nieuw) continue;
+    try {
+      await installCityPack(m.updateUrl, (a, n) => meld(t('pak.bezig', { naam: m.naam, a, n })));
+      wachtOpKlik.delete(m.id);
+      gedaan.push(`${m.naam} ${r.versie}`);
+    } catch {
+      mis.push(m.naam);
+    }
+  }
+  await teken();
+  if (mis.length) meld(t('beheer.nietBij', { lijst: mis.join(', ') }), true);
+  else meld(gedaan.length ? t('beheer.welBij', { lijst: gedaan.join(', ') }) : t('beheer.allesNieuw'));
 }
 async function verwijder(m, b) {
   b.disabled = true;
@@ -284,9 +315,6 @@ function deelKnop(s, o) {
 /** de naam zoals de speler hem kent: een land heet zoals in zijn eigen taal */
 const naamVan = q => (q.soort === 'land' ? landNaam(q.id.slice(5).toUpperCase(), taal()) : q.naam);
 
-/** goedgekeurd, of zelf toegevoegd? */
-const isGoed = (m, aanbod) =>
-  aanbod.some(q => q.id === m.id && leesAdres(q.pakket).some(basis => basis + 'pack.json' === m.updateUrl));
 /** een rij voor iets dat als pakket op dit apparaat staat */
 function pakketRij(m, aanbod, stand) {
   const st = stand.get(m.id),
@@ -308,9 +336,18 @@ function pakketRij(m, aanbod, stand) {
         ]
           .filter(Boolean)
           .join(', '),
-        m.spellen?.length && t('pak.spellen', { lijst: m.spellen.map(s => s.naam).join(', ') }),
+        m.spellen?.length &&
+          t('pak.spellen', {
+            lijst: m.spellen
+              .filter(magZien)
+              .map(s => s.naam)
+              .join(', '),
+          }),
       ],
       let: [
+        klaar.has(m.id)
+          ? t('beheer.straks', { v: klaar.get(m.id) })
+          : wachtOpKlik.has(m.id) && t('beheer.nieuwer', { v: wachtOpKlik.get(m.id) }),
         ...Object.entries(st?.nietHier || {}).map(([id, r]) => `${m.spellen.find(s => s.id === id)?.naam || id}: ${r}`),
         st?.uitgezet && t('pak.overgeslagen'),
         st?.fout && t('pak.codeFout', { fout: st.fout }),
@@ -443,21 +480,27 @@ async function teken() {
     b.textContent = t('beheer.' + n);
     b.setAttribute('aria-selected', n === tab);
   }
+  slot.vertaal();
   $('bh-terug').textContent = t('pak.terug');
   $('bh-terug').hidden = eerste;
   $('bh-taal').hidden = !eerste;
   $('bh-taal').setAttribute('aria-label', t('stadkeuze.taal'));
   $('bh-kop').textContent = eerste && tab === 'steden' ? t('stadkeuze.kop') : t('beheer.' + tab);
   $('bh-uitleg').textContent = eerste && tab === 'steden' ? t('stadkeuze.uitleg') : t('beheer.uitleg_' + tab);
-  const [aanbod, pakketten, steden, modi, stand, opslag] = await Promise.all([
-    haalAanbod(),
-    pakketLijst().catch(() => []),
+  const [aanbod, pakketten, steden, modi, stand, opslag, straks] = await Promise.all([
+    haalAanbod().then(metSlot),
+    pakketLijst().then(
+      L => L.filter(m => magZien(m) || m.id === hier()),
+      () => []
+    ),
     listAvailableCities().catch(() => []),
     tab === 'spellen' ? modusRijen() : { rijen: [], onder: [] },
     inSpel() ? import('../pakket.js').then(m => m.codeStand) : new Map(),
     opslagStand().catch(() => null),
+    straksKlaar().catch(() => []),
   ]);
   if (ik !== beurt) return;
+  klaar = new Map(straks.map(s => [s.id, s.versie]));
   const alles = [...aanbod.landen, ...aanbod.steden, ...aanbod.spellen, ...aanbod.uitbreidingen],
     van = m => (m.soort || 'stad') === soort,
     er = pakketten.filter(van),
@@ -515,6 +558,7 @@ async function teken() {
     ...(['landen', 'steden'].includes(tab)
       ? [knop(t('stappen.openen'), () => import('./stappen.js').then(m => m.toonStappen()), { id: 'bh-stappen' })]
       : []),
+    ...(pakketten.length ? [knop(t('beheer.allesBij'), allesBij, { id: 'bh-alles' })] : []),
     knop(t('beheer.github'), () => toonToevoegen().then(teken), { id: 'bh-github' }),
   ];
   if (tab === 'steden')
@@ -540,7 +584,9 @@ async function teken() {
     );
   $('bh-onder').replaceChildren(...onder);
 
-  const anders = geladen != null && inSpel() && stempel(pakketten) !== geladen;
+  const anders =
+    (inSpel() && straks.length > 0) ||
+    (geladen != null && inSpel() && stempel(await pakketLijst().catch(() => [])) !== geladen);
   $('bh-herlaad').hidden = !anders;
   if (anders)
     $('bh-herlaad').replaceChildren(

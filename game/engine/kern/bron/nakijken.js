@@ -156,7 +156,7 @@ function kijkManifest(lijst, uit, engine, fout) {
       beeld: q.beeld || null,
       beeldGroot: q.beeldGroot || null,
       nodig: nodigVan(q.nodig),
-      volwassen: !!q.volwassen || !!q.geheim || Number(lijst.leeftijd?.min) >= 18,
+      volwassen: !!q.volwassen || !!q.geheim || !!lijst.volwassen || Number(lijst.leeftijd?.min) >= 18,
     });
   }
   if (uit.soort === 'spel' && !uit.spellen.length) fout(tekst('kijk.minEen'));
@@ -187,6 +187,7 @@ function kijkManifest(lijst, uit, engine, fout) {
   uit.leeftijd = isDing(lijst.leeftijd)
     ? { min: Number(lijst.leeftijd.min) || 0, uitleg: kort(lijst.leeftijd.uitleg, 200) }
     : null;
+  uit.volwassen = !!lijst.volwassen || uit.leeftijd?.min >= 18;
   if (uit.leeftijd?.min >= 12)
     uit.let.push(
       tekst('kijk.leeftijd', { n: uit.leeftijd.min, rest: uit.leeftijd.uitleg ? ' ' + uit.leeftijd.uitleg : '' })
@@ -359,7 +360,13 @@ export async function metaVan(k, bases) {
     hashes: Object.fromEntries(k.bestanden.map(b => [b.pad, b.hash])),
     ...(twee && {
       manifest: k.manifest,
-      ...{ beelden: k.beelden, teksten: k.teksten, afhankelijk: k.afhankelijk, leeftijd: k.leeftijd },
+      ...{
+        beelden: k.beelden,
+        teksten: k.teksten,
+        afhankelijk: k.afhankelijk,
+        leeftijd: k.leeftijd,
+        volwassen: k.volwassen,
+      },
       ...{ repository: k.repository, contact: k.contact },
     }),
     ...(twee &&

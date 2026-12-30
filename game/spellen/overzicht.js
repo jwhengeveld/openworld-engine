@@ -1,6 +1,6 @@
 // De ingebouwde spellen in het kort, voor schermen die er al zijn voordat er een stad geladen is (scherm/stappen.js). lijst.js kan dat niet: de
 // spellen zelf vragen een stad. `naam` is de sleutel in taal/ van het spel, `heeft` wat er in stad.json moet staan. tools/test/los/stappen.test.mjs
-// houdt deze lijst gelijk aan lijst.js; wat achter de leeftijdspoort zit staat er niet in.
+// houdt deze lijst gelijk aan lijst.js; `volwassen` staat alleen in beeld met het kinderslot eraf.
 export const OVERZICHT = [
   { id: 'vrij', naam: 'spel.naam' },
   { id: 'buiten', naam: 'spel.naam' },
@@ -19,6 +19,8 @@ export const OVERZICHT = [
   { id: 'vleugelpak', naam: 'vlucht.naam' },
   { id: 'daklijn', naam: 'naam' },
   { id: 'sloop', naam: 'spel.slopen' },
+  { id: 'zombie', naam: 'golf.zombies', volwassen: true },
+  { id: 'gta', naam: 'spel.zonderRegels', volwassen: true },
 ];
 /** past dit spel bij deze stad? Zonder stad.json (een plaats die nog gebouwd moet worden) weten we het niet: dan ja */
 export const pastBij = (s, stad) => {
@@ -30,6 +32,6 @@ export const metNamen = () =>
   Promise.all(
     OVERZICHT.map(async s => {
       const { t } = await import(`./${s.id}/taal/index.js`);
-      return { ...s, tekst: () => t(s.naam) };
+      return { ...s, tekst: stad => t(s.naam, { stad }) };
     })
   );

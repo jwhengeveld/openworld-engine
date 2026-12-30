@@ -86,6 +86,10 @@
           "minLength": 3,
           "maxLength": 400,
           "pattern": "^(https://[^\\s<>\"']+|[A-Za-z0-9_][A-Za-z0-9_.-]*/[A-Za-z0-9_][A-Za-z0-9_.-]*(@[A-Za-z0-9_][A-Za-z0-9_./-]*)?)$"
+        },
+        "volwassen": {
+          "type": "boolean",
+          "description": "Alleen voor 18 jaar en ouder: staat pas in beeld als het kinderslot eraf is"
         }
       }
     }

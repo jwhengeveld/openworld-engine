@@ -1,7 +1,7 @@
 // Begin: kies de stad (?stad=<id> of ?stadUrl=<pack.json>), haal haar gegevens op (lokaal pakket of server)
 // en start dan pas het spel. De engine en stadspakketten kunnen los van elkaar worden bijgewerkt.
 import { cityPackGet, cacheOpruimen, eigenAdres } from './engine/kern/cache.js';
-import { laadEngineInfo } from './engine/kern/updates.js';
+import { laadEngineInfo, zetPakkettenKlaar } from './engine/kern/updates.js';
 import { taalKlaar } from './engine/kern/taal/taal.js';
 import { t } from './engine/taal/index.js';
 import './taal/index.js';
@@ -12,6 +12,8 @@ import { leesBegin, onthoudBegin, vergeetBegin, zonderStad } from './engine/kern
 await taalKlaar(); // eerst de taal: ook het laadscherm en een foutmelding zijn al vertaald
 toonTaalkeuze();
 beginFocus(); // kruisje, stick en pijltjes werken al op het laadscherm
+
+await zetPakkettenKlaar().catch(e => console.error('klaargezette pakketten:', e)); // nog voor er iets uit een pakket geladen is
 
 const P = new URLSearchParams(location.search);
 const kaal = /^[a-z0-9-]+$/,

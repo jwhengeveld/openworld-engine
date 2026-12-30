@@ -390,15 +390,17 @@ export async function cityPackMetaPut(id, meta) {
   });
 }
 
-/** geeft de lijst met opgeslagen stadspakketten */
-export async function cityPackList() {
+/** wat na de volgende start pas meedoet staat onder <id>~straks */
+export const STRAKS = '~straks';
+/** geeft de lijst met opgeslagen stadspakketten; `straks`: juist die van de volgende start */
+export async function cityPackList(straks = false) {
   const db = await openDb();
   if (!db) return [];
   return new Promise(res => {
     try {
       const tx = db.transaction('citymeta', 'readonly');
       const req = tx.objectStore('citymeta').getAll();
-      req.onsuccess = () => res(req.result || []);
+      req.onsuccess = () => res((req.result || []).filter(m => String(m?.id).endsWith(STRAKS) === straks));
       req.onerror = () => res([]);
     } catch {
       res([]);

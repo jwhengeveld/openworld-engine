@@ -8,6 +8,7 @@ import {
   applyCityUpdate,
 } from '../../engine/kern/updates.js';
 import { toonBeheer, onthoudGeladen } from './beheer.js';
+import { begin as beginVanzelf } from './vanzelf.js';
 import { ui } from '../../engine/kern/melding.js';
 import { $ } from './basis.js';
 import { t as tekst2 } from '../taal/index.js';
@@ -26,10 +27,15 @@ export function initPakketten() {
     uStad = $('upd-stad'),
     uApply = $('upd-apply');
   // de Android-app zoekt en bewaart zelf: één scherm voor engine, spellen, steden en pakketten in plaats van de twee knoppen
+  // op Android begint bijwerken/scherm.js hier zelf mee, met de keuze voor wifi
+  if (!globalThis.Capacitor?.isNativePlatform?.()) beginVanzelf();
   if (globalThis.Capacitor?.isNativePlatform?.())
     import('./bijwerken/scherm.js')
       .then(m => m.initBijwerken({ vernieuw: () => dispatchEvent(new CustomEvent('ng-pakketten')) }))
-      .catch(console.error);
+      .catch(e => {
+        console.error(e);
+        beginVanzelf();
+      });
   laadEngineInfo().then(info => {
     if (uVer)
       uVer.textContent = tekst2('pak.versies', {

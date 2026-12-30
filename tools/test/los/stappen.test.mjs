@@ -16,14 +16,14 @@ const WORTEL = fileURLToPath(new URL('../../../', import.meta.url)),
 
 test('het overzicht heeft dezelfde spellen als lijst.js, in dezelfde volgorde', () => {
   const [, rij] = /export const SPELLEN = \[([\s\S]*?)\.\.\./.exec(lees('game/spellen/lijst.js')),
-    ids = rij.match(/\w+/g).filter(id => !['zombie', 'gta'].includes(id)); // achter de poort
+    ids = rij.match(/\w+/g);
   assert.deepEqual(OVERZICHT.map(s => s.id), ids); // prettier-ignore
   for (const s of OVERZICHT) {
     const code = lees(`game/spellen/${s.id}/spel.js`);
     assert.equal(/^ {2}heeft: '(\w+)'/m.exec(code)?.[1], s.heeft, s.id);
     assert.match(
       code,
-      new RegExp(`^ {2}get naam\\(\\) \\{\\s+return \\w+\\('${s.naam.replace('.', '\\.')}'\\)`, 'm'),
+      new RegExp(`^ {2}get naam\\(\\) \\{\\s+return \\w+\\('${s.naam.replace('.', '\\.')}'[,)]`, 'm'),
       s.id
     );
   }
@@ -51,4 +51,16 @@ test('Nederland als pakket: uitgeven, nakijken, en de id en ingang liggen vast',
 test('landen in het aanbod', () => {
   const k = kijkAanbod({ formaat: 1, pakketten: [{ soort: 'land', id: 'land-nl', naam: 'Nederland', pakket: 'a/openworld-nl' }] }); // prettier-ignore
   assert.equal(k.landen[0].id, 'land-nl');
+});
+test('het kinderslot: wat 18+ is staat pas in beeld als het eraf is', async () => {
+  const { isVolwassen, magZien, zetSlot } = await import('../../../game/engine/kern/slot.js'),
+    k = kijkAanbod({ formaat: 1, pakketten: [{ soort: 'uitbreiding', id: 'eng', naam: 'Eng', pakket: 'a/eng', volwassen: true }, { soort: 'uitbreiding', id: 'lief', naam: 'Lief', pakket: 'a/lief' }] }); // prettier-ignore
+  assert.deepEqual(k.uitbreidingen.filter(magZien).map(q => q.id), ['lief']); // prettier-ignore
+  assert.ok(isVolwassen({ leeftijd: { min: 18 } }));
+  assert.ok(!isVolwassen({ leeftijd: { min: 12 } }));
+  assert.deepEqual(OVERZICHT.filter(s => !magZien(s)).map(s => s.id), ['zombie', 'gta']); // prettier-ignore
+  zetSlot(true);
+  assert.equal(k.uitbreidingen.filter(magZien).length, 2);
+  zetSlot(false);
+  assert.equal(k.uitbreidingen.filter(magZien).length, 1);
 });

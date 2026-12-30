@@ -61,7 +61,7 @@ let chosen = 'vrij',
 /** tijd, weer en seizoen van het rondlopen: een spel met eigen nacht of mist laat dat niet achter voor het volgende */
 let thuis = null;
 // staat alleen in GAME_MODES als het kinderslot eraf is (de poort open); anders gaat hij alleen open met de code.
-// Na opnieuw laden zit alles weer dicht.
+// Na afsluiten van het spel zit alles weer dicht (engine/kern/slot.js).
 // Een uitgave hoeft de geheime modus en het zombiespel niet mee te leveren: GEHEIM en SPEL[VOLWASSEN] kunnen ontbreken
 const GEHEIM = SPELLEN.find(s => s.geheim),
   HASH = 2900048465;
@@ -98,7 +98,7 @@ export function geheimeCode(t) {
 function leesKeuze() {
   try {
     const pick = new URLSearchParams(location.search).get('mode') || leesOud('mode', 'nieuwegein-mode');
-    if (pick && !achterPoort(pick) && bestaat(pick)) chosen = pick;
+    if (pick && (poortOpen() || !achterPoort(pick)) && bestaat(pick)) chosen = pick;
   } catch {}
 }
 leesKeuze();
@@ -254,6 +254,7 @@ function stopAlles() {
 /** het vinkje in de instellingen: eraf halen vraagt geboortedatum en som, erop zetten sluit de spellen met wapens meteen */
 function kinderslot() {
   const v = $('s-kind');
+  if (v) v.checked = !poortOpen();
   if (v)
     v.onchange = () => {
       if (v.checked) sluitPoort();

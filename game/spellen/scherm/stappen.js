@@ -11,13 +11,16 @@ import { landenKlaar } from '../../engine/kern/bron/landladen.js';
 import { cityPackGet } from '../../engine/kern/cache.js';
 import { taal, taalKlaar } from '../../engine/kern/taal/taal.js';
 import { toonTaalkeuze } from '../../engine/scherm/taalkeuze.js';
+import { magZien, slotOpen } from '../../engine/kern/slot.js';
+import { slotSchakelaar } from './slot.js';
 import { metNamen, pastBij } from '../overzicht.js';
-import { over } from './aanbod.js';
+import { metSlot, over } from './aanbod.js';
 import { $, el } from './basis.js';
 import { t } from '../taal/index.js';
 
 const STAPPEN = ['land', 'stad', 'spel', 'extra'];
 let d = null,
+  slot = null,
   vast = false, // de eerste start: er is nog niets om naar terug te gaan
   stap = 0,
   bezig = false,
@@ -55,7 +58,7 @@ function bouw() {
   talen.setAttribute('role', 'group');
   status.setAttribute('role', 'status');
   d.append(
-    el('header', {}, spoor, talen),
+    el('header', {}, spoor, el('div', { id: 'st-rechts' }, (slot = slotSchakelaar()), talen)),
     el(
       'section',
       { id: 'st-vak' },
@@ -172,7 +175,7 @@ const groep = (naam, L) => {
     if (aanbodUit() || navigator.onLine === false || new URLSearchParams(location.search).has('offline')) return vak;
     const bekend = new Set([...aanbod.map(q => q.pakket), ...er.map(m => pakketVan(m.updateUrl))].map(a => a.toLowerCase())); // prettier-ignore
     zoekPakketten(soort).then(({ lijst }) => {
-      const L = lijst.filter(p => !bekend.has(p.adres.toLowerCase()));
+      const L = lijst.filter(p => magZien(p) && !bekend.has(p.adres.toLowerCase()));
       if (!L.length) return;
       vak.append(
         el('h3', { textContent: t('stappen.anderen') }),
@@ -318,8 +321,8 @@ const INHOUD = {
         keus.spel = s;
         naar(3);
       },
-      tegel = (id, naam, beeld) => {
-        const b = knop('', () => kies({ id, naam }), { className: 'spel' }),
+      tegel = (id, naam, beeld, volwassen) => {
+        const b = knop('', () => kies({ id, naam, volwassen }), { className: 'spel' }),
           im = el('img', { alt: '', width: 320, height: 180, loading: 'lazy', src: beeld });
         im.onerror = () => im.remove();
         b.append(im, el('b', { textContent: naam }));
@@ -330,11 +333,13 @@ const INHOUD = {
       tegels = el(
         'div',
         { className: 'st-spellen' },
-        ...spellen.filter(s => pastBij(s, raw)).map(s => tegel(s.id, s.tekst(), `tex/spel/${s.id}-klein.webp`)),
+        ...spellen
+          .filter(s => magZien(s) && pastBij(s, raw))
+          .map(s => tegel(s.id, s.tekst(keus.stad.naam), `tex/spel/${s.id}-klein.webp`, s.volwassen)),
         ...pakketten.flatMap(m =>
           (m.spellen || [])
-            .filter(s => !s.volwassen)
-            .map(s => tegel(`${m.id}/${s.id}`, s.naam, m.bases[0] + (s.beeld || '')))
+            .filter(magZien)
+            .map(s => tegel(`${m.id}/${s.id}`, s.naam, m.bases[0] + (s.beeld || ''), s.volwassen))
         )
       ),
       nieuw = opNaam(aanbod.spellen.filter(q => !heeft.has(q.id)));
@@ -357,7 +362,7 @@ const INHOUD = {
   },
 
   async extra(aanbod) {
-    const er = (await pakketLijst().catch(() => [])).filter(m => m.soort === 'uitbreiding'),
+    const er = (await pakketLijst().catch(() => [])).filter(m => m.soort === 'uitbreiding' && magZien(m)),
       L = [...opNaam(er), ...opNaam(aanbod.uitbreidingen.filter(q => !er.some(m => m.id === q.id)))]; // wat er al is staat vooraan
     const ander = vanAnderen('uitbreiding', aanbod.uitbreidingen, er);
     if (!L.length) return [el('p', { textContent: t('stappen.geenExtra') }), ander];
@@ -431,7 +436,8 @@ async function teken() {
   $('st-terug').hidden = vast && !stap;
   $('st-verder').textContent = stap < 3 ? t('stappen.volgende') : t('stappen.start', { stad: keus.stad.naam });
   $('st-verder').hidden = !open(Math.min(3, stap + 1));
-  const L = await INHOUD[n](await haalAanbod());
+  slot.vertaal();
+  const L = await INHOUD[n](metSlot(await haalAanbod()));
   if (ik !== beurt) return;
   $('st-inhoud').replaceChildren(...L);
   zeef();
@@ -442,6 +448,14 @@ export async function toonStappen({ eersteKeer = false } = {}) {
   if (!d) {
     bouw();
     addEventListener('online', () => d.open && !bezig && teken());
+    addEventListener('ng-poort', () => {
+      if (!d.open || bezig) return;
+      if (keus.spel?.volwassen && !slotOpen()) {
+        keus.spel = null;
+        stap = Math.min(stap, 2);
+      }
+      teken();
+    });
     const { haak } = await import('../../engine/kern/haken.js');
     haak('taal', () => d.open && teken());
   }

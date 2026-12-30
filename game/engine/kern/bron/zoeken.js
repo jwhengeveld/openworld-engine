@@ -42,7 +42,15 @@ async function lijstVan(adres) {
       const k = kijkLijst(await haal(b + 'pack.json', { referrerPolicy: 'no-referrer' }));
       if (k.fouten.length) return null;
       const { naam, versie, beschrijving, beschrijvingen, maker } = k.stad;
-      return { naam, versie, desc: beschrijving, descs: beschrijvingen, maker, soort: k.soort };
+      return {
+        volwassen: !!k.volwassen,
+        naam,
+        versie,
+        desc: beschrijving,
+        descs: beschrijvingen,
+        maker,
+        soort: k.soort,
+      };
     } catch {}
   return null;
 }
@@ -52,7 +60,7 @@ async function lijstVan(adres) {
  * net of GitHub nu niet meewerkt, `druk` dat GitHub even geen vragen meer aanneemt.
  */
 export async function zoekPakketten(soort = 'stad', opslag = kast) {
-  const k = 'opencity-zoek-' + soort,
+  const k = 'opencity-zoek2-' + soort,
     oud = opslag.lees(k);
   if (oud && Array.isArray(oud.lijst) && Date.now() - oud.t < VERS) return { lijst: oud.lijst };
   let j;
@@ -77,7 +85,14 @@ export async function zoekPakketten(soort = 'stad', opslag = kast) {
     ruw.map(async (r, i) => {
       const m = i < MET_LIJST ? await lijstVan(r.adres) : {};
       if (!m) return; // wel het onderwerp, maar geen pakket dat te laden is
-      lijst.push({ ...r, naam: m.naam || r.naam, versie: m.versie || '', desc: m.desc || r.desc, i });
+      lijst.push({
+        ...r,
+        volwassen: !!m.volwassen,
+        naam: m.naam || r.naam,
+        versie: m.versie || '',
+        desc: m.desc || r.desc,
+        i,
+      });
     })
   );
   lijst.sort((a, b) => a.i - b.i).forEach(r => delete r.i);

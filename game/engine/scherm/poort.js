@@ -1,16 +1,14 @@
 // Leeftijdspoort voor modi die niet voor kinderen zijn: geboortedatum (18+) en een lastige keersom. Het kinderslot in de
 // instellingen is dezelfde poort: slot eraf = poort open (ng-poort meldt elke verandering).
-// De geboortedatum wordt alleen hier uitgerekend en nergens bewaard; de poort blijft open tot het spel opnieuw laadt.
+// De geboortedatum wordt alleen hier uitgerekend en nergens bewaard; de stand staat in kern/slot.js.
 import { input } from '../kern/input.js';
-import { sleutel } from '../kern/stad.js';
+import { meldSlot, slotOpen, zetSlot } from '../kern/slot.js';
 import { t as tekst } from '../taal/index.js';
 
 const SLOT = 'opencity-poort',
-  OUD = sleutel('poort') /* het slot hoort bij de speler: van stad wisselen omzeilt het niet */,
   WACHT = 10 * 60e3,
   JAAR = 18;
-let open = false,
-  som = null,
+let som = null,
   fout = 0,
   dlg = null,
   klaar = null,
@@ -21,7 +19,7 @@ const $ = i => document.getElementById(i),
   tot = () => {
     let s = 0;
     try {
-      s = Math.max(+localStorage.getItem(SLOT) || 0, +localStorage.getItem(OUD) || 0);
+      s = +localStorage.getItem(SLOT) || 0;
     } catch {}
     return Math.max(s, wachtTot);
   };
@@ -32,13 +30,10 @@ const opSlot = () => {
   } catch {}
 };
 /** geeft aan of de leeftijdspoort nu openstaat */
-export const poortOpen = () => open;
-const meldStand = () => dispatchEvent(new CustomEvent('ng-poort', { detail: open }));
+export const poortOpen = slotOpen;
 /** het kinderslot gaat er weer op: de spellen voor volwassenen zijn dicht tot de poort opnieuw opengaat */
 export function sluitPoort() {
-  if (!open) return;
-  open = false;
-  meldStand();
+  if (slotOpen()) zetSlot(false);
 }
 
 /** hele jaren op vandaag, of null als de datum niet bestaat */
@@ -73,7 +68,7 @@ function dicht(goed) {
   const f = klaar;
   klaar = null;
   if (goed) f?.();
-  else meldStand(); /* het vinkje van het kinderslot springt terug */
+  else meldSlot(); /* het vinkje van het kinderslot springt terug */
 }
 function bouw() {
   dlg = $('poort');
@@ -104,10 +99,7 @@ function bouw() {
       $('poort-uit').focus();
       return;
     }
-    if (!eenmaal) {
-      open = true;
-      meldStand();
-    }
+    if (!eenmaal) zetSlot(true);
     dicht(true);
   };
 }
@@ -118,7 +110,7 @@ function blokkeer() {
 }
 /** toont de poort en roept f aan als die open mag. Met { kop, tekst } is het één losse vraag aan een volwassene: het kinderslot blijft dan dicht */
 export function vraagPoort(f, vraag = null) {
-  if (open && !vraag) return f();
+  if (slotOpen() && !vraag) return f();
   if (!dlg) bouw();
   if (dlg.open) return;
   const kop = $('poort-kop');

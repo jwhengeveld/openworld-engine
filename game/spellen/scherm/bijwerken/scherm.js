@@ -1,13 +1,13 @@
 // Bijwerken in de Android-app (Instellingen, Bijwerken): één lijst met het spel, de steden en wat de speler zelf toevoegde, met de
 // versie van nu en de nieuwe, de grootte en de voortgang. Het werk zelf doet engine/kern/bron/app.js.
 import { maakBijwerker, vindSchil } from '../../../engine/kern/bron/app.js';
-import { APPGRENS } from '../../../engine/kern/bron/appversie.js';
 import { pakketLijst } from '../../../engine/kern/bron/pakket.js';
 import { checkPakket, installCityPack } from '../../../engine/kern/updates.js';
 import { haak } from '../../../engine/kern/haken.js';
 import { ui } from '../../../engine/kern/melding.js';
 import { STAD_ID } from '../../../engine/kern/stad.js';
 import { getal, taalKlaar } from '../../../engine/kern/taal/taal.js';
+import { begin as beginVanzelf } from '../vanzelf.js';
 import { $, el } from '../basis.js';
 import { t } from './taal/index.js';
 
@@ -19,9 +19,9 @@ const inMenu = () => document.body.classList.contains('start') || !$('menu')?.hi
 export async function initBijwerken({ vernieuw }) {
   const schil = vindSchil(),
     doos = $('upd-box');
-  if (!schil || !doos) return;
+  if (!schil || !doos) return void beginVanzelf();
   const r = await fetch('app-lijst.json');
-  if (!r.ok) return;
+  if (!r.ok) return void beginVanzelf();
   const apk = await r.json();
   await taalKlaar();
 
@@ -152,7 +152,7 @@ export async function initBijwerken({ vernieuw }) {
     if (B.stand.fase === 'nieuw') await B.haal();
     teken();
   }
-  /** uit zichzelf: kleine updates binnenhalen, en van toegevoegde steden alleen wat nu niet in gebruik is en geen eigen code heeft */
+  /** uit zichzelf: kleine updates van het spel en zijn steden binnenhalen. De toegevoegde pakketten doet ../vanzelf.js */
   async function vanzelf() {
     const voor = B.stand.gezocht;
     await B.vanzelf();
@@ -160,22 +160,6 @@ export async function initBijwerken({ vernieuw }) {
     if (s.gezocht === voor || s.fase === 'geenNet') return;
     if (s.fase === 'klaar') ui.toast(t('tipKlaar'), 'bijwerken');
     else if (s.fase === 'nieuw' && s.vraag === 'groot') ui.toast(t('tipGroot', { mb: mb(s.bytes) }), 'bijwerken');
-    const { mobiel } = await schil.stand();
-    if (mobiel && B.instelling().wifi) return;
-    for (const m of await pakketLijst().catch(() => [])) {
-      const u = await checkPakket(m);
-      if (!u.nieuw) continue;
-      const p = { m, nieuw: u.versie };
-      pakketten = [...pakketten.filter(q => q.m.id !== m.id), p];
-      if (
-        m.id !== STAD_ID &&
-        (m.soort || 'stad') === 'stad' &&
-        !m.stempel &&
-        (m.bytes || 0) < APPGRENS.VANZELF &&
-        inMenu()
-      )
-        await haalPakket(p);
-    }
     pakketStand = '';
     await vernieuw?.();
     teken();
@@ -196,6 +180,12 @@ export async function initBijwerken({ vernieuw }) {
     ui.toast(t(mis), 'bijwerken');
   }
   teken();
+  beginVanzelf({
+    async mag() {
+      const I = B.instelling();
+      return I.vanzelf ? { zuinig: I.wifi && (await schil.stand()).mobiel } : null;
+    },
+  });
   const klok = () => window.ready && !document.hidden && vanzelf().catch(e => console.warn('[bijwerken]', e));
   setInterval(klok, 10e3); // wacht tot het spel er staat; wie meteen gaat spelen krijgt het als hij weer in het menu is. Hoe vaak het echt zoekt staat in app.js
 }
