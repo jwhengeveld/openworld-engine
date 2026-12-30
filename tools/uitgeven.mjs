@@ -115,8 +115,8 @@ export function geefUit({ id: bronId, naar, wortel, code = true, als = '', kaart
       maker: stad.maker || { naam: 'jouw-naam' },
       repository: `https://github.com/jouw-naam/${id}`,
       extra: {},
-      engineMax: info.versie,
       ...vorig,
+      engineMax: info.versie, // met deze versie is de stad net uitgegeven
       $schema: SCHEMA,
       formaat: 2,
       soort: 'stad',

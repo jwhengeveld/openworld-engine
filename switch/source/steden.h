@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define MAX_STEDEN 64
+#define MAX_STEDEN 200
 #define LIJST_FORMAAT 1
 
 // is er voor de Switch iets op te halen? Alleen van belang voor een stad uit het aanbod

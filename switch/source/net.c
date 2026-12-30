@@ -107,9 +107,13 @@ static int kijk(void* u, curl_off_t a, curl_off_t b, curl_off_t c, curl_off_t d)
 }
 static void fout(const char* t) { snprintf(s_fout, sizeof(s_fout), "%s", t); }
 
+static CURL* s_greep;  // alleen van de draad die ophaalt; er loopt er nooit meer dan één
 // volg = doorverwijzingen volgen; voor het aanbod en de pakketten niet, anders kom je bij een andere host uit
 static bool haal(const char* basis, const char* pad, curl_write_callback vang, void* u, bool volg) {
-    CURL* c = curl_easy_init();
+    // één greep voor alles: de verbinding blijft open, zodat vijftig steden niet vijftig keer opnieuw verbinden
+    if (s_greep) curl_easy_reset(s_greep);
+    else s_greep = curl_easy_init();
+    CURL* c = s_greep;
     if (!c) { fout("Het netwerk is niet beschikbaar."); return false; }
     char url[512];
     snprintf(url, sizeof(url), "%s%s", basis, pad);
@@ -136,7 +140,6 @@ static bool haal(const char* basis, const char* pad, curl_write_callback vang, v
     s_code = 0;
     curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &s_code);
     const long code = s_code;
-    curl_easy_cleanup(c);
     if (r == CURLE_OK && code >= 300) { fout("De bron verwijst ergens anders heen."); return false; }
     if (r == CURLE_OK) return true;
     if (code == 404) { fout("Dit bestand staat niet bij de bron."); return false; }
@@ -289,6 +292,8 @@ void net_weg(void) {
 void net_einde(void) {
     net_stop();
     net_weg();
+    if (s_greep) curl_easy_cleanup(s_greep);
+    s_greep = NULL;
     if (s_curl) curl_global_cleanup();
     s_curl = false;
 }

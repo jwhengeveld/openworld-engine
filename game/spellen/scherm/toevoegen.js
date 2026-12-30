@@ -49,6 +49,7 @@ const zoekenUit = () => document.querySelector('meta[name=pakketlijst]')?.conten
 
 let d = null,
   gezocht = false,
+  meteen = false, // via een gedeelde link naar een stad uit het aanbod: alleen die stad, en na het ophalen begint het spel
   klaar = null, // na het sluiten
   beurt = 0;
 const meld = (t, fout) => {
@@ -161,7 +162,7 @@ async function bekijk(adres) {
         ? tekst('pak.weerOphalen')
         : al
           ? tekst('pak.bijNaar', { v: s.versie })
-          : tekst('pak.toevoegen'),
+          : tekst(meteen ? 'pak.ophaalSpeel' : 'pak.toevoegen'),
     }),
     balk = el('u', { className: 'op-balk', hidden: true }, el('s'));
   if (zelfde) meld(tekst('pak.alHier', { naam: s.naam }));
@@ -176,6 +177,7 @@ async function bekijk(adres) {
         meld(tekst('pak.ophalen', { a, b }));
       });
       if (ik !== beurt) return;
+      if (meteen && k.soort === 'stad') return naarStad(k.stad.id);
       meld(
         k.soort === 'stad'
           ? tekst('pak.inLijst', { naam: u.meta?.naam || s.naam })
@@ -273,13 +275,16 @@ async function vulLijsten() {
 }
 
 /** opent het venster; met een adres erbij staat dat pakket er meteen, maar toevoegen doet de speler zelf */
-export function toonToevoegen(adres = '') {
+export function toonToevoegen(adres = '', { alleenDeze = false } = {}) {
   if (!d) bouw();
+  meteen = alleenDeze;
+  d.classList.toggle('pk-een', meteen);
+  $('pk-kop').textContent = tekst(meteen ? 'pak.deelKop' : 'pak.kop');
   if (!d.open) d.showModal();
   $('pk-uit').replaceChildren();
   meld('');
   $('pk-adres').value = adres;
-  vulLijsten();
+  if (!meteen) vulLijsten();
   if (adres) bekijk(adres);
   else $('pk-adres').focus();
   return new Promise(r => (klaar = r));

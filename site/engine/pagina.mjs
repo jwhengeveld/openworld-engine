@@ -133,6 +133,12 @@ ${[...TALEN.map(q => [q.taal, map(q.taal)]), ['x-default', '']].map(([taal, m]) 
   <p class="inleiding">${t.steden.lead}</p>
   <ul class="steden">${klaar.map(stad).join('')}
   </ul>
+  <div id="meer-steden" data-er="${x(klaar.map(s => s.id).join(' '))}" hidden>
+    <h3>${t.steden.meer}</h3>
+    <input type="search" id="stad-zoek" aria-label="${x(t.steden.zoek)}" placeholder="${x(t.steden.zoek)}" autocomplete="off" hidden>
+    <div id="per-land"></div>
+    <p id="stad-niets" role="status" hidden>${t.steden.niets}</p>
+  </div>
 </section>
 
 <section id="anderen" class="blok">

@@ -9,10 +9,12 @@ import {
 } from '../../engine/kern/updates.js';
 import { pakketLijst, zetCode, codeBeleid } from '../../engine/kern/bron/pakket.js';
 import { codeAan } from '../../engine/kern/bron/nakijken.js';
-import { haalAanbod, nogNiet } from '../../engine/kern/bron/aanbod.js';
+import { haalAanbod, nogNiet, aanbodUit } from '../../engine/kern/bron/aanbod.js';
+import { LANG, deelLink, pakketVan, past, perLand, regioTekst } from '../../engine/kern/bron/stadlijst.js';
 import { leesAdres } from '../../engine/kern/bron/adres.js';
 import { opslagStand, wisOpgehaald } from '../../engine/kern/cache.js';
 import { vergeetBegin } from '../../engine/kern/beginstad.js';
+import { taal } from '../../engine/kern/taal/taal.js';
 import { toonTaalkeuze } from '../../engine/scherm/taalkeuze.js';
 import { toonToevoegen, bronNaam, naarStad, mb, SOORT } from './toevoegen.js';
 import { over } from './aanbod.js';
@@ -63,7 +65,9 @@ function bouw() {
   }
   const talen = el('div', { className: 'taalkeuze', id: 'bh-taal' }),
     balk = el('u', { className: 'op-balk', id: 'sk-balk', hidden: true }, el('s')),
-    status = el('p', { id: 'bh-meld' });
+    status = el('p', { id: 'bh-meld' }),
+    zoek = el('input', { type: 'search', id: 'bh-zoek', hidden: true, autocomplete: 'off', maxLength: 60 });
+  zoek.oninput = filter;
   talen.dataset.taalkeuze = '';
   talen.setAttribute('role', 'group');
   status.setAttribute('role', 'status');
@@ -81,6 +85,7 @@ function bouw() {
       status,
       balk,
       el('p', { id: 'bh-herlaad', hidden: true }),
+      zoek,
       el('ul', { id: 'bh-lijst' }),
       el('div', { id: 'bh-onder' })
     )
@@ -98,6 +103,7 @@ function bouw() {
 function kiesTab(n) {
   if (bezig) return;
   tab = n;
+  $('bh-zoek').value = '';
   meld('');
   teken();
 }
@@ -203,13 +209,61 @@ function rij(naam, regels, acties) {
   for (const r of regels.filter(Boolean)) tekst.append(el('small', { textContent: r }));
   return el('li', {}, tekst, el('div', { className: 'bh-acties' }, ...acties));
 }
-/** goedgekeurd, of zelf toegevoegd? */
-const herkomst = (m, aanbod) => {
-  const goed = aanbod.some(
-    q => q.id === m.id && leesAdres(q.pakket).some(basis => basis + 'pack.json' === m.updateUrl)
-  );
-  return t(goed ? 'beheer.goedgekeurd' : 'beheer.zelf');
+/** de regel met kleine gegevens van een stad waar de speler op kan zoeken: ook het land, in zijn eigen taal */
+const zoekbaar = (li, s) => {
+  li.dataset.zoek = [s.naam, regioTekst(s.regio, taal()), s.regio, over(s)].filter(Boolean).join(' ');
+  return li;
 };
+const kopje = naam => el('li', { className: 'bh-land' }, el('h3', { textContent: naam }));
+/** laat zien wat bij het zoekveld past; een kop zonder regels eronder verdwijnt mee */
+function filter() {
+  const v = $('bh-zoek').hidden ? '' : $('bh-zoek').value;
+  let kop = null,
+    n = 0;
+  for (const li of $('bh-lijst').children) {
+    if (li.id === 'bh-niets') continue;
+    if (li.classList.contains('bh-land')) {
+      kop = li;
+      kop.hidden = true;
+      continue;
+    }
+    li.hidden = !past(li.dataset.zoek ?? li.textContent, v);
+    if (li.hidden) continue;
+    n++;
+    if (kop) kop.hidden = false;
+  }
+  const niets = $('bh-niets');
+  if (niets) niets.hidden = n > 0;
+}
+
+/** deelt de link: op een telefoon met het deelvenster, anders naar het klembord, en kan dat niet dan staat hij in beeld om over te nemen */
+async function deel(naam, url, b) {
+  if (navigator.share && matchMedia('(pointer:coarse)').matches)
+    try {
+      return await navigator.share({ title: naam, url });
+    } catch (e) {
+      if (e?.name === 'AbortError') return;
+    }
+  try {
+    await navigator.clipboard.writeText(url);
+    b.textContent = t('beheer.gekopieerd');
+    setTimeout(() => (b.textContent = t('beheer.deel')), 2500);
+  } catch {
+    meld(url);
+  }
+}
+/** de knop om iets te delen, of niets als er geen link voor is */
+function deelKnop(s, o) {
+  const url = deelLink(s, { uit: aanbodUit(), ...o });
+  if (!url) return [];
+  const b = knop(t('beheer.deel'), b => deel(s.naam, url, b), { className: 'op-rustig' });
+  b.setAttribute('aria-label', t('beheer.deelNaam', { naam: s.naam }));
+  return [b];
+}
+
+/** goedgekeurd, of zelf toegevoegd? */
+const isGoed = (m, aanbod) =>
+  aanbod.some(q => q.id === m.id && leesAdres(q.pakket).some(basis => basis + 'pack.json' === m.updateUrl));
 /** een rij voor iets dat als pakket op dit apparaat staat */
 function pakketRij(m, aanbod, stand) {
   const st = stand.get(m.id),
@@ -220,7 +274,8 @@ function pakketRij(m, aanbod, stand) {
       [
         t('pak.versie', { v: m.versie }),
         m.bytes && mb(m.bytes + (m.codeBinnen ? m.codeBytes || 0 : 0)),
-        herkomst(m, aanbod),
+        stad && regioTekst(m.regio, taal()),
+        t(isGoed(m, aanbod) ? 'beheer.goedgekeurd' : 'beheer.zelf'),
         m.maker && t('pak.van', { wie: m.maker }),
         bronNaam(m.updateUrl),
       ]
@@ -235,6 +290,7 @@ function pakketRij(m, aanbod, stand) {
     [
       ...(m.stempel ? [schakelaar(m)] : []),
       ...(stad ? [stadKnop(m)] : []),
+      ...deelKnop({ ...m, pakket: pakketVan(m.updateUrl) }, { inAanbod: isGoed(m, aanbod) }),
       knop(t('pak.bijwerken'), b => bijwerken(m, b)),
       knop(t('pak.verwijderen'), b => verwijder(m, b)),
     ]
@@ -252,26 +308,56 @@ function aanbodRij(q) {
       if (eerste && q.soort === 'stad') return void haal(q, maat);
       toonToevoegen(q.pakket).then(teken); // eerst zien wat het is en hoe groot
     }),
-    r = rij(q.naam, [t('stadkeuze.maatKomt'), over(q)], [k]),
-    klein = r.querySelector('small'),
-    vast = [SOORT[q.soort], q.regio, t('beheer.goedgekeurd')].filter(Boolean);
-  bekijkPakket(q.pakket)
-    .then(
-      ({ k: p }) => {
-        if (p.soort !== q.soort || p.stad.id !== q.id) throw new Error(t('stadkeuze.andersDan'));
-        maat = p.totaal + p.codeBestanden.reduce((n, b) => n + b.grootte, 0);
-        klein.textContent = [...vast, mb(maat)].join(', ');
-      },
-      e => {
-        klein.textContent = zonderNet() ? t('stadkeuze.maatOnbekend') : String(e?.message || e);
-        if (!zonderNet()) k.disabled = true;
-      }
-    )
-    .catch(e => {
-      klein.textContent = e.message;
-      k.disabled = true;
-    });
+    vast = [q.soort !== 'stad' && SOORT[q.soort], regioTekst(q.regio, taal()), t('beheer.goedgekeurd')].filter(Boolean),
+    r = rij(q.naam, [[...vast, t('stadkeuze.maatKomt')].join(', '), over(q)], [k, ...deelKnop(q, { inAanbod: true })]),
+    klein = r.querySelector('small');
+  // elk pakket heeft zijn eigen lijst: die halen we pas op als de regel in beeld komt, anders zijn het er bij vijftig steden vijftig tegelijk
+  alsInBeeld(r, () =>
+    bekijkEens(q.pakket)
+      .then(
+        ({ k: p }) => {
+          if (p.soort !== q.soort || p.stad.id !== q.id) throw new Error(t('stadkeuze.andersDan'));
+          maat = p.totaal + p.codeBestanden.reduce((n, b) => n + b.grootte, 0);
+          klein.textContent = [...vast, mb(maat)].join(', ');
+        },
+        e => {
+          klein.textContent = zonderNet() ? t('stadkeuze.maatOnbekend') : String(e?.message || e);
+          if (!zonderNet()) k.disabled = true;
+        }
+      )
+      .catch(e => {
+        klein.textContent = e.message;
+        k.disabled = true;
+      })
+  );
   return r;
+}
+let kijker = null;
+const taken = new WeakMap(),
+  bekeken = new Map();
+/** doet iets één keer, zodra dit element (bijna) te zien is */
+function alsInBeeld(e, doe) {
+  kijker ||= new IntersectionObserver(
+    L => {
+      for (const { isIntersecting, target } of L)
+        if (isIntersecting) {
+          kijker.unobserve(target);
+          taken.get(target)?.();
+        }
+    },
+    { root: $('bh-vak'), rootMargin: '150px 0px' }
+  );
+  taken.set(e, doe);
+  kijker.observe(e);
+}
+/** wat al bekeken is niet bij elk tekenen opnieuw ophalen */
+function bekijkEens(adres) {
+  if (!bekeken.has(adres)) {
+    const p = bekijkPakket(adres);
+    bekeken.set(adres, p);
+    p.catch(() => bekeken.delete(adres));
+  }
+  return bekeken.get(adres);
 }
 
 /** de eenvoudige spellen zonder code (json), alleen als het spel draait */
@@ -351,33 +437,50 @@ async function teken() {
   const alles = [...aanbod.steden, ...aanbod.spellen, ...aanbod.uitbreidingen],
     van = m => (m.soort || 'stad') === soort,
     er = pakketten.filter(van),
-    rijen = [];
+    rijen = [],
+    inLijst = new Set(aanbod.steden.map(q => q.id));
   if (tab === 'steden') {
     const opId = new Map(er.map(m => [m.id, m]));
     for (const s of steden) {
       const m = opId.get(s.id);
       opId.delete(s.id);
       rijen.push(
-        m
-          ? pakketRij(m, alles, stand)
-          : rij(
-              s.naam || s.id,
-              [
-                [s.versie && t('pak.versie', { v: s.versie }), s.regio, t('beheer.ingebouwd')]
-                  .filter(Boolean)
-                  .join(', '),
-                over(s),
-              ],
-              [stadKnop(s)]
-            )
+        zoekbaar(
+          m
+            ? pakketRij(m, alles, stand)
+            : rij(
+                s.naam || s.id,
+                [
+                  [s.versie && t('pak.versie', { v: s.versie }), regioTekst(s.regio, taal()), t('beheer.ingebouwd')]
+                    .filter(Boolean)
+                    .join(', '),
+                  over(s),
+                ],
+                [stadKnop(s), ...deelKnop(s, { ingebouwd: true, inAanbod: inLijst.has(s.id) })]
+              ),
+          m || s
+        )
       );
     }
-    for (const m of opId.values()) rijen.push(pakketRij(m, alles, stand));
+    for (const m of opId.values()) rijen.push(zoekbaar(pakketRij(m, alles, stand), m));
   } else rijen.push(...er.map(m => pakketRij(m, alles, stand)), ...modi.rijen);
   const heeft = [...pakketten.filter(van).map(m => m.id), ...(tab === 'steden' ? steden.map(s => s.id) : [])];
-  rijen.push(...nogNiet(aanbod[tab], heeft).map(aanbodRij));
+  const nieuw = nogNiet(aanbod[tab], heeft),
+    lang = rijen.length + nieuw.length > LANG;
+  if (tab === 'steden' && lang) {
+    // een lange lijst: eerst wat er al is, dan per land
+    if (rijen.length) rijen.unshift(kopje(t('beheer.opApparaat')));
+    for (const g of perLand(nieuw, taal()))
+      rijen.push(kopje(g.naam || t('beheer.overig')), ...g.steden.map(q => zoekbaar(aanbodRij(q), q)));
+  } else rijen.push(...nieuw.map(aanbodRij));
+  const zoek = $('bh-zoek');
+  zoek.hidden = !lang;
+  zoek.placeholder = t(tab === 'steden' ? 'beheer.zoekStad' : 'beheer.zoek');
+  zoek.setAttribute('aria-label', zoek.placeholder);
+  if (lang) rijen.push(el('li', { id: 'bh-niets', className: 'bh-leeg', hidden: true, textContent: t(tab === 'steden' ? 'beheer.nietsStad' : 'beheer.niets') })); // prettier-ignore
   if (!rijen.length) rijen.push(el('li', { className: 'bh-leeg', textContent: t('beheer.leeg_' + tab) }));
   $('bh-lijst').replaceChildren(...rijen);
+  filter();
 
   const onder = [knop(t('beheer.github'), () => toonToevoegen().then(teken), { id: 'bh-github' })];
   if (tab === 'steden')

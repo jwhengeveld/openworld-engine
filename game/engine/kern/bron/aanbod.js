@@ -9,7 +9,7 @@ export const AANBOD = [
   'https://raw.githubusercontent.com/jwhengeveld/openworld-engine/main/aanbod.json',
   'https://jwhengeveld.github.io/openworld-engine/aanbod.json',
 ];
-export const AANBODGRENS = { bytes: 65536, aantal: 120 };
+export const AANBODGRENS = { bytes: 262144, aantal: 400 };
 const SLEUTEL = 'opencity-aanbod',
   VERS = 10 * 60e3, // zo lang vragen we het niet opnieuw
   /** de soorten die deze versie kent, met de lijst waar ze in komen */

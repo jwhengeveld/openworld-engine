@@ -30,10 +30,11 @@ Pas `aanbod.json` aan, leg vast en push naar `main`. Meer is er niet nodig: geen
 | Veld | Wat |
 |---|---|
 | `formaat` | `1`. Verplicht |
-| `pakketten` | één lijst, hooguit 120 regels. De volgorde is de volgorde in het spel |
+| `pakketten` | één lijst, hooguit 400 regels. Bij een korte lijst is dit de volgorde in het spel; vanaf negen steden staan ze per land, op naam, met een zoekveld erboven |
 | `soort` | `stad`, `spel` of `uitbreiding`. Staat er nog geen spel in, dan zie je in het spel ook niets van spellen. Een soort die het spel niet kent slaat het over, de rest blijft werken: zo breekt een oudere app niet als er later een soort bijkomt |
 | `id` | dezelfde id als in `pack.json` van het pakket. Staat daar een andere, dan is de regel niet te kiezen |
-| `naam`, `regio`, `beschrijving` | gewone tekst. Het spel toont ze altijd als tekst, nooit als html; een regel met `<` of `>` valt weg |
+| `naam`, `beschrijving` | gewone tekst. Het spel toont ze altijd als tekst, nooit als html; een regel met `<` of `>` valt weg |
+| `regio` | de streek en dan de landcode van twee hoofdletters: `Utrecht, NL`, `Massachusetts, US`, of alleen `DK`. Het spel maakt er de naam van het land van, in de taal van de speler, en zet de steden per land bij elkaar. Zonder landcode komt een stad onder Overig |
 | `beschrijvingen` | de beschrijving in andere talen: `{ "en": "…" }` |
 | `pakket` | waar het pakket staat: `eigenaar/naam` (een repository op GitHub, met `@v1.2.0` voor een vast label), of het adres met https van een map waar `pack.json` in staat |
 
@@ -49,12 +50,24 @@ Het schema voor je editor staat in [`schema/aanbod.schema.json`](schema/aanbod.s
 
 Een stad die al bij het spel hoort (`game/steden/steden.json`) of al is opgehaald, staat niet nog een keer in de lijst. Een opgehaalde stad werkt bij zoals elk pakket: staat er in haar `pack.json` een hoger nummer, dan biedt het spel de nieuwe versie aan.
 
+## Een stad delen
+
+Elke stad heeft een eigen adres. In het beheerscherm staat bij elke stad "Deel link"; je kunt hem ook zelf maken:
+
+| Soort stad | Adres |
+|---|---|
+| uit het aanbod of bij het spel | `…/spel/?stad=berlijn` |
+| van iemand anders, niet in het aanbod | `…/spel/?pakket=eigenaar/naam` |
+| in de browser gebouwd | `…/spel/?plek=52.5163,13.3777&naam=Berlijn` |
+
+`…/spel/` is `https://jwhengeveld.github.io/openworld-engine/spel/`, of het adres van je eigen site. Staat de stad nog niet op het apparaat van wie de link opent, dan ziet die eerst welke stad het is, van wie en hoe groot. Na "Ophalen en spelen" begint het spel er meteen. Een `id` uit het aanbod is dus een vast adres: verander hem niet meer als er links rondgaan.
+
 ## Waar het spel het haalt, en wat er mis kan gaan
 
 1. `https://raw.githubusercontent.com/jwhengeveld/openworld-engine/main/aanbod.json`
 2. lukt dat niet: `https://jwhengeveld.github.io/openworld-engine/aanbod.json`, de kopie die `tools/site.mjs --licht pages` bij het uitbrengen op de site zet.
 
-Het bestand mag hooguit 64 kB zijn en wordt nagekeken voordat er iets van in beeld komt (`game/engine/kern/bron/aanbod.js`). Een regel die niet deugt valt weg, de rest blijft. Is er geen internet of is het bestand kapot, dan gebruikt het spel het antwoord van de vorige keer, en is dat er niet, dan is het aanbod leeg. Het spel zelf werkt in alle gevallen gewoon door.
+Het bestand mag hooguit 256 kB zijn en wordt nagekeken voordat er iets van in beeld komt (`game/engine/kern/bron/aanbod.js`). Een regel die niet deugt valt weg, de rest blijft. Is er geen internet of is het bestand kapot, dan gebruikt het spel het antwoord van de vorige keer, en is dat er niet, dan is het aanbod leeg. Het spel zelf werkt in alle gevallen gewoon door.
 
 Het aanbod zegt alleen wáár een pakket staat. Wat er binnenkomt wordt daarna nagekeken zoals elk pakket: grootte, controlegetal en inhoud van elk bestand. Goedkeuren betekent dus: jij staat in voor de maker van dat pakket. Code in een pakket kan alles wat het spel kan; zet alleen pakketten in het aanbod van iemand die je vertrouwt.
 

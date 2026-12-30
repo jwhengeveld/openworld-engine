@@ -39,6 +39,9 @@ const nl = {
     lead: 'Deze steden zijn vooraf gebouwd en met de hand afgewerkt, met eigen gebouwen, winkels, lijnen en opdrachten. Ze starten het snelst.',
     beeld: '{stad} in het spel, van boven gezien',
     speel: 'Speel {stad}',
+    meer: 'Meer steden om op te halen',
+    zoek: 'Zoek een stad of land',
+    niets: 'Die stad staat er niet bij. Bovenaan kun je haar zelf laten maken.',
     /** per stad een eigen omschrijving; zonder komt die uit steden.json (in het Nederlands) */
     over: {},
   },
@@ -210,6 +213,7 @@ const nl = {
 
   script: {
     dezePlek: 'Deze plek',
+    overig: 'Overig',
     zoeken: 'Zoeken…',
     niets: 'Die plaats vinden we niet. Probeer een andere schrijfwijze.',
     een: 'Gevonden. Kies om te beginnen:',
@@ -260,6 +264,9 @@ const en = {
     lead: 'These cities were built in advance and finished by hand, with their own buildings, shops, tram and bus lines, and jobs to do. They start the fastest.',
     beeld: '{stad} in the game, seen from above',
     speel: 'Play {stad}',
+    meer: 'More cities to download',
+    zoek: 'Search for a city or country',
+    niets: 'That city is not on the list. At the top of the page you can have it built.',
     over: {
       nieuwegein:
         'All of Nieuwegein at full scale, with Cityplaza, Fort Jutphaas, Vreeswijk, trams 20 and 21, and live data.',
@@ -438,6 +445,7 @@ const en = {
 
   script: {
     dezePlek: 'This spot',
+    overig: 'Other',
     zoeken: 'Searching…',
     niets: 'We cannot find that place. Try a different spelling.',
     een: 'Found it. Choose it to begin:',

@@ -119,7 +119,23 @@ try {
     const keuze = await import('./spellen/scherm/kiesstad.js');
     await taalKlaar(); // de teksten van dit scherm in de taal van de speler
     await keuze.toonStadkeuze();
-  } else await meldFout(e, weg);
+  } else if (!(weg && kaal.test(vraag) && (await biedAan(vraag)))) await meldFout(e, weg);
+}
+/** een link naar een stad die hier nog niet staat: staat ze in het aanbod, dan kan de speler haar meteen ophalen */
+async function biedAan(stadId) {
+  const { haalAanbod } = await import('./engine/kern/bron/aanbod.js'),
+    q = (await haalAanbod()).steden.find(s => s.id === stadId);
+  if (!q) return false;
+  window.ready = 'keuze';
+  const { toonToevoegen } = await import('./spellen/scherm/toevoegen.js');
+  await taalKlaar();
+  await toonToevoegen(q.pakket, { alleenDeze: true });
+  // toch niet: naar de gewone stad, of het keuzescherm
+  vergeetBegin(P);
+  const u = new URL(location.href);
+  u.searchParams.delete('stad');
+  location.replace(u);
+  return true;
 }
 /** het laden is mislukt: zeg het op het laadscherm */
 async function meldFout(e, weg) {

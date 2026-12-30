@@ -123,7 +123,8 @@ function kijkManifest(lijst, uit, engine, fout) {
     };
   if (uit.soort === 'stad' && lijst.stad != null && lijst.stad !== 'stad.json') fout(tekst('kijk.stadJson'));
   s.engineMax = kort(lijst.engineMax, 20);
-  if (s.engineMax && engine && vergelijk(engine, s.engineMax) > 0)
+  // binnen dezelfde hoofdversie blijft een pakket werken: pas bij een nieuwe hoofdversie waarschuwen
+  if (s.engineMax && engine && parseInt(engine, 10) > parseInt(s.engineMax, 10))
     uit.let.push(tekst('kijk.engineMax', { v: s.engineMax, nu: engine }));
   const code = isDing(lijst.code) ? lijst.code : { ingang: lijstVan(lijst.code) };
   uit.ingang = lijstVan(code.ingang);
