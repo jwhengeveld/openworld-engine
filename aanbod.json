@@ -125,16 +125,6 @@
         "en": "Only sporty cars drive and park in the streets."
       },
       "pakket": "jwhengeveld/openworld-sportwagens"
-    },
-    {
-      "soort": "spel",
-      "id": "tanks",
-      "naam": "Tanks",
-      "beschrijving": "Met een tank vol verf door je eigen stad: ploeg tegen ploeg, een plein veroveren of golven overleven.",
-      "beschrijvingen": {
-        "en": "Drive a tank full of paint through your own city: team battles, hold the square or survive the waves."
-      },
-      "pakket": "jwhengeveld/openworld-tanks"
     }
   ]
 }
