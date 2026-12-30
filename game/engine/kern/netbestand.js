@@ -1,10 +1,17 @@
 // Het netbestand van een stad: het wegennet en de plekken van straatmeubilair en naamborden.
 import { vlak16, vlak8, vlak24 } from '../wereld/tegel.js';
 import { pak } from './laden.js';
+import { maakSpoorvrij } from './spoorvrij.js';
 
 // losse voorwerpen en het wegennet
 let NP = null;
 const plk = new Map();
+/** wat in de kaartgegevens op het spoor staat schuift opzij; de wereld geeft de rails door voordat er iets geplaatst wordt */
+let vrij = (x, h, z) => [x, z];
+export const houdSpoorVrij = lijnen => {
+  vrij = maakSpoorvrij(lijnen);
+  plk.clear();
+};
 /** laadt het netbestand van de stad met wegennet en straatmeubilair */
 export const laadNet = async () => (NP = await pak('net'));
 /** plekken van een soort straatmeubilair: [x, y, z, richting, 1] per stuk */
@@ -16,9 +23,10 @@ export function plekken(n) {
     m = q.length / 4;
   a = new Float32Array(m * 5);
   for (let i = 0; i < m; i++) {
-    a[i * 5] = q[i * 4];
+    const [x, z] = vrij(q[i * 4], q[i * 4 + 2], q[i * 4 + 1]);
+    a[i * 5] = x;
     a[i * 5 + 1] = q[i * 4 + 2];
-    a[i * 5 + 2] = q[i * 4 + 1];
+    a[i * 5 + 2] = z;
     a[i * 5 + 3] = q[i * 4 + 3];
     a[i * 5 + 4] = 1;
   }
@@ -43,8 +51,9 @@ export function* plekkenBij(P, zaad) {
     if (!P.heeft('i_' + n)) continue;
     const q = P.punten('i_' + n);
     for (let i = 0; i < q.length; i += 4) {
+      const [x, z] = vrij(q[i], q[i + 2], q[i + 1]);
       for (const f of F) {
-        const w = f(q[i], q[i + 2], q[i + 1], q[i + 3], zaad + i / 4);
+        const w = f(x, q[i + 2], z, q[i + 3], zaad + i / 4);
         if (typeof w === 'function') weg.push(w);
       }
       if (i % 400 === 0) yield;

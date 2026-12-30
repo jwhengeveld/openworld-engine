@@ -565,6 +565,7 @@ export default {
       ...r.game.markers(),
     ];
   },
+  actieAltijd: true,
   actieE() {
     const r = ronde;
     if (r?.laden) return true;

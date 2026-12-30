@@ -14,10 +14,10 @@ body.pad .ks-pad{position:absolute;left:12px;bottom:34px;max-width:calc(100% - 1
 body.pad #menu nav [data-uitleg]{padding:10px 12px 10px 24px;color:var(--zacht)}
 body.pad #kies>[data-uitleg]{position:absolute;right:16px;top:16px;z-index:3;padding:6px 12px;border-radius:var(--rond);background:var(--plaat)}
 @media(max-width:900px),(max-height:560px){body.pad #menu nav [data-uitleg]{display:none}}
-.stad-bar:has(#stad-kies[data-fk]) .plaats{outline:4px solid var(--geel);outline-offset:3px}
+#stad-kies[data-fk]{outline:4px solid var(--geel);outline-offset:3px}
 /* een controller bij een tablet of telefoon: de knoppen op het glas gaan weg tot je het scherm weer aanraakt */
 body.pad.touch :is(#touch,#t-pad){opacity:0}body.pad.touch #prompt kbd[data-vorm]{display:inline-grid!important}
 @media(min-height:640px) and (min-width:1000px){body.pad.touch #help{display:block}}
 body.pad #help div:last-child{color:#fff;font-weight:600}
 /* in de trein is de hendel smal: kleine knoppen */
-body.pad.treinrit :is(.tr-hendel,.tr-nood,.tr-voet) kbd[data-vorm]{--kb:20px;margin:0 0 0 5px}
+body.pad.treinrit :is(.hendel,.noodrem,.tr-voet) kbd[data-vorm]{--kb:20px;margin:0 0 0 5px}

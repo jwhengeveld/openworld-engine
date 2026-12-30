@@ -44,6 +44,7 @@ export function dress(h) {
   return h;
 }
 const KM_ = new T.Matrix4(),
+  KH_ = new T.Matrix4(),
   KT = new T.Matrix4(),
   KP = new T.Vector3(),
   KQ = new T.Quaternion(),
@@ -75,7 +76,10 @@ export function drawKit(h, x, y, z, a, pose, v) {
     KQ.setFromAxisAngle(UPv, a);
     KS.setScalar(1);
     KM_.compose(KP, KQ, KS);
-    KT.makeTranslation(-0.05, -1.16, -0.16);
+    /* de rand van het doek blijft een handbreedte boven het hoofd: wie zijn hand laag houdt, pakt de steel lager vast */ const hoofd =
+        botM(h, BOT.hoofd, KH_),
+      hoger = hoofd ? Math.min(0.3, Math.max(0, hoofd.elements[13] + 0.34 - (KP.y + 0.74))) : 0.12;
+    KT.makeTranslation(-0.05, -1.16 + hoger, -0.16);
     pools.paraplu.putM(KM_.multiply(KT), h.kc);
   }
   if (h.hat && season.name === 'winter' && !h.politie)

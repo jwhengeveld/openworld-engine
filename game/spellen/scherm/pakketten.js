@@ -17,7 +17,7 @@ import { t as tekst2 } from '../taal/index.js';
 export function initPakketten() {
   onthoudGeladen();
   // de stadsnaam op het beginscherm en de knop bij Instellingen openen hetzelfde scherm
-  for (const id of ['stad-kies', 's-stad']) {
+  for (const id of ['stad-kies', 'm-kies', 's-stad']) {
     const b = $(id);
     if (b) b.onclick = () => toonBeheer();
   }

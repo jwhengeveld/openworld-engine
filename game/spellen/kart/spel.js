@@ -111,6 +111,7 @@ export default {
   },
   stop: () => stopKart(false),
   markers: kartMarkers,
+  actieAltijd: false,
   actieE: () => true,
   actieF: () => true,
   muziek() {

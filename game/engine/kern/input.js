@@ -1,4 +1,5 @@
 // Toetsenbord, muis en aanraking, en de stand van de controller erbij (die komt uit invoer/).
+import { tweedeVinger } from './invoer/tweedevinger.js';
 import { G, clamp } from './core.js';
 import { steerCurve } from './invoer/gevoelig.js';
 import { rol } from './toetsen.js';
@@ -212,7 +213,13 @@ export function initInput(cv) {
     if (e.button === 2) zetAim(false);
     else held = input.mouseHeld = false;
   });
-  cv.addEventListener('contextmenu', e => e.preventDefault());
+  /* ook niet op de knoppen: wie gas ingedrukt houdt kreeg op een tablet steeds het menu van de browser */ addEventListener(
+    'contextmenu',
+    e => {
+      if (!e.target.closest?.('input,textarea,a[href]')) e.preventDefault();
+    }
+  );
+  tweedeVinger(window, b => !!b.closest('#touch'));
   addEventListener('mousemove', e => {
     if (!input.enabled) return;
     if (document.pointerLockElement === cv || held) {

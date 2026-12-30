@@ -198,6 +198,7 @@ export function updateUI(dt, cam) {
     set(p.firstElementChild, uitlegToets('E'));
     p.classList.toggle('wait', t.t === 'wacht');
   }
+  G.ovPaneel?.();
   // Context-afhankelijke knoppenlabels & zichtbaarheid voor tablet-besturing
   const veh =
     pl.mode === 'car' || pl.mode === 'bike' || pl.mode === 'tram' || pl.mode === 'plane' || pl.mode === 'boat';
@@ -211,16 +212,22 @@ export function updateUI(dt, cam) {
   // de actieknop zegt wat hij nu doet (Instappen, Praten, Openen); zonder iets in de buurt gewoon Actie
   if (tact) {
     const wat =
-      t?.txt && !t.soft && t.t !== 'wacht'
+      t?.txt && t.t !== 'wacht'
         ? String(t.txt)
             .replace(/<[^>]*>/g, '')
             .trim()
         : '';
     set(tact, wat || K.actie);
     tact.classList.toggle('lang', wat.length > 9);
+    /* zonder iets om te doen geen knop; een paar spellen luisteren er altijd naar */ show(
+      tact,
+      !!wat || !!G.actieAltijd?.()
+    );
   }
-  if (tg) show(tg, veh);
-  if (tb) show(tb, veh);
+  /* de tram rijd je met de hendel (hendel.js) */ const hendel = document.body.classList.contains('tramhendel');
+  if (tg) show(tg, veh && !hendel);
+  if (tb) show(tb, veh && !hendel);
+  if (thb) show(thb, !hendel);
   if (thb)
     set(
       thb,
@@ -258,7 +265,14 @@ export function updateUI(dt, cam) {
   }
   /* vastgereden of in het water: met een tik terug op de rijbaan (toets K) */
   const tw = $('t-weg');
-  if (tw) show(tw, pl.mode === 'car' && !document.getElementById('race-uit'));
+  if (tw) {
+    if (pl.muur > 0.8) vastT = G.time;
+    /* alleen als er iets terug te zetten valt: in het water, klem of naast de weg */ show(
+      tw,
+      pl.mode === 'car' && !document.getElementById('race-uit') && !!(pl.teWater || pl.off || G.time - vastT < 8)
+    );
+    tw.classList.toggle('roept', !!pl.teWater);
+  }
   const th = $('t-horn');
   if (th)
     set(
@@ -276,7 +290,8 @@ export function updateUI(dt, cam) {
               : K.claxon
     );
 }
-let UT = 0;
+let UT = 0,
+  vastT = -99;
 /** uitslag van een dienst met tram of bus; de beste score per lijn blijft bewaard */
 G.uitslag = (id, titel, u, opnieuw) => {
   const e = $('uitslag');

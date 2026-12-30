@@ -2,6 +2,7 @@
 import { G, clamp } from '../../engine/kern/core.js';
 import { klok } from '../../engine/spoor/rit.js';
 import { haak } from '../../engine/kern/haken.js';
+import { maakHendel } from '../../engine/scherm/hendel.js';
 import { getal } from '../../engine/kern/taal/taal.js';
 import { t as tekst } from './taal/index.js';
 
@@ -55,45 +56,21 @@ export function bouwScherm(f) {
   K.door = knop(tekst('scherm.doorNaarVolgend'), 'N', () => F.door());
   K.zicht = knop(tekst('scherm.anderUitzicht'), 'V', () => F.zicht());
   K.voet.append(K.zicht, K.door);
-  // ---- de hendel: verticaal schuiven, met de vinger of de muis
-  const h = (K.hendel = el('div', 'tr-hendel'));
-  h.setAttribute('role', 'slider');
-  h.setAttribute('aria-label', tekst('scherm.hendelOmhoogIs'));
-  h.setAttribute('aria-valuemin', '-100');
-  h.setAttribute('aria-valuemax', '100');
-  const kant = (x, toets) => {
-    const q = el('em', '', x);
-    q.append(el('kbd', '', toets));
-    return q;
-  };
-  h.append(kant(tekst('scherm.rijden'), 'W'), (K.greep = el('i')), kant(tekst('scherm.remmen'), 'S'));
-  let pak = null;
-  const naar = ev => {
-    const r = h.getBoundingClientRect(),
-      v = clamp(1 - (2 * (ev.clientY - r.top - 26)) / (r.height - 52), -1, 1);
-    F.hendel(Math.abs(v) < 0.09 ? 0 : v);
-  };
-  h.addEventListener('pointerdown', ev => {
-    pak = ev.pointerId;
-    h.setPointerCapture(pak);
-    naar(ev);
-    ev.preventDefault();
-    ev.stopPropagation();
-  });
-  h.addEventListener('pointermove', ev => ev.pointerId === pak && naar(ev));
-  for (const n of ['pointerup', 'pointercancel']) h.addEventListener(n, () => (pak = null));
-  K.nood = el('button', 'tr-nood', tekst('scherm.noodrem'));
-  K.nood.type = 'button';
-  K.nood.append(el('kbd', '', tekst('scherm.spatie')));
-  const nood = v => ev => {
-    F.nood(v);
-    ev.preventDefault();
-  };
-  K.nood.addEventListener('pointerdown', nood(true));
-  for (const n of ['pointerup', 'pointercancel', 'pointerleave']) K.nood.addEventListener(n, nood(false));
+  const H = maakHendel(
+    {
+      naam: tekst('scherm.hendelOmhoogIs'),
+      rijden: tekst('scherm.rijden'),
+      remmen: tekst('scherm.remmen'),
+      noodrem: tekst('scherm.noodrem'),
+      spatie: tekst('scherm.spatie'),
+    },
+    v => F.hendel(v),
+    v => F.nood(v)
+  );
+  Object.assign(K, { hendel: H.hendel, nood: H.nood, stand: H.toon });
   K.wacht = el('div', 'tr-wacht');
   K.wacht.append(el('b'), el('span', '', tekst('scherm.hetLandLangs')));
-  e.append(bord, h, K.nood, K.wacht);
+  e.append(bord, K.hendel, K.nood, K.wacht);
   document.getElementById('hud').append(e);
 }
 /** elk beeld aangeroepen, maar schrijft hooguit vijf keer per tel */
@@ -106,8 +83,7 @@ export function toonScherm(rit, nu, tip) {
   document.body.classList.toggle('treintip', open && !!tip);
   if (!open) return;
   const h = rit.hendel || 0;
-  K.greep.style.transform = `translateY(${(-h * 48).toFixed(1)}px)`;
-  K.greep.className = h > 0.03 ? 'rij' : h < -0.03 ? 'rem' : '';
+  K.stand(h);
   if (G.time - t < 0.2 && G.time >= t) return;
   t = G.time;
   const L = rit.loop,
@@ -166,6 +142,5 @@ export function toonScherm(rit, nu, tip) {
     b = L.haltes.at(-1).s;
   K.punt.style.left = clamp((L.s - L.lang / 2 - a) / (b - a), 0, 1) * 100 + '%';
   K.hendel.hidden = K.nood.hidden = !nu.zelf;
-  K.hendel.setAttribute('aria-valuenow', Math.round(h * 100));
   K.door.hidden = nu.zelf || eind;
 }

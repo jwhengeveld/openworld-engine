@@ -150,7 +150,7 @@ body.kijker :is(#help,#crosshair,#speed){opacity:0}
 
 /* ---- aanraken, tablet en telefoon: knoppen minstens 44 px, meldingen onder de stand, niets buiten beeld */
 #touch #t-horn,#touch #t-weg,#touch #t-cam,#touch #t-map,#touch #t-menu,#touch #t-keus{height:44px}
-body.touch.uitslag-open :is(#touch,#t-pad){display:none}body.touch.uitslag-open #rechts{visibility:hidden}
+#touch #t-weg.roept{background:#fff;color:var(--inkt)}body.touch.uitslag-open :is(#touch,#t-pad){display:none}body.touch.uitslag-open #rechts{visibility:hidden}
 #keuze button{min-height:44px;min-width:44px}body.touch:has(#keuze:not([hidden])) #t-pad{display:none}
 .touch #weapon-hud button{height:44px}.touch:where(:has(#weapon-hud:not([hidden]))) #hp-bar{bottom:146px}
 .touch #toast,.touch.rijdt #toast{top:205px}.touch[data-hud=race] #toast{top:136px}
@@ -199,4 +199,4 @@ body:is(.uitslag-open,:has(#race-uit:not([hidden]))) #draai{display:none}}
 /* telefoon en smal venster: geen toetsenhulp, ook niet na een toetsaanslag; hij zou de tijd en het geld bedekken */
 @media(max-width:900px),(max-height:520px){body #hud>#help#help{display:none!important}}
 #vakwacht{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:60;max-width:calc(100vw - 32px);padding:10px 16px;border-radius:6px;background:#fff;color:#0b1f44;border:1.5px solid #0b1f44;font:600 17px/1.35 Overpass,Arial,sans-serif;text-align:center}#vakwacht[hidden]{display:none}
-#t-act.lang{font-size:12px;line-height:1.1;white-space:normal;overflow:hidden;overflow-wrap:anywhere;padding:4px}
+#touch #t-act.lang{font-size:12px;letter-spacing:-.01em;line-height:1.1;white-space:normal;overflow:hidden;overflow-wrap:break-word;padding:2px}

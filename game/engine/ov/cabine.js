@@ -29,6 +29,7 @@ const licht = new Map();
 /** stand van de rijhendel van -1 (vol remmen) tot 1 (vol rijden); blijft staan waar je hem loslaat */
 export const cab = {
   hendel: 0,
+  /** de noodrem op het scherm wordt ingedrukt */ nood: false,
   get houdt() {
     return houdt;
   },

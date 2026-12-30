@@ -10,6 +10,7 @@ import { cars, bump } from '../leven/actors.js';
 import { trams } from '../ov/tram.js';
 import { nearest, CARS } from '../wereld/net.js';
 import { input } from '../kern/input.js';
+import { knopOf } from '../kern/invoer/acties.js';
 import { sfx } from '../geluid/audio.js';
 import { botsKlap } from '../geluid/botsklank.js';
 import { ui } from '../kern/melding.js';
@@ -49,10 +50,14 @@ export function carStep(dt) {
     si = -Math.sin(pl.h);
   let vf = pl.vx * co + pl.vz * si,
     vs = -pl.vx * si + pl.vz * co;
+  if (pl.teWater) {
+    vf *= Math.exp(-dt * 2.4);
+    vs *= Math.exp(-dt * 2.4);
+  }
   const g = ground(pl.x, pl.z, pl.y + 0.8),
     off = [10, 11, 12, 13, 23, 16].includes(g.c),
     wet = G.wet;
-  const th = G.ovDoorsLocked ? 0 : input.y,
+  const th = G.ovDoorsLocked || pl.teWater ? 0 : input.y,
     hb = G.ovDoorsLocked ? true : input.hb;
   const hd = handling,
     drv = hd.drive || 'awd',
@@ -264,7 +269,9 @@ export function carStep(dt) {
     gr = ground(pl.x - cc * A, pl.z - ss * A, pl.y + 0.9),
     gl = ground(pl.x - ss * 0.75, pl.z + cc * 0.75, pl.y + 0.9),
     gt = ground(pl.x + ss * 0.75, pl.z - cc * 0.75, pl.y + 0.9);
-  const y = Math.max((gf.h + gr.h) / 2, -99),
+  const nat = isWater(gf) && isWater(gr),
+    /* in de sloot ligt hij tot zijn ramen in het water en deint een beetje */ y =
+      Math.max((gf.h + gr.h) / 2, -99) - (nat ? 0.62 - Math.sin(G.time * 1.7) * 0.03 : 0),
     bmp = off ? Math.sin(pl.x * 2.3) * Math.sin(pl.z * 2.9) * 0.025 * Math.min(1, Math.abs(vf) / 5) : 0;
   if (pl.y - y > 0.35 || pl.fly) {
     if (!pl.fly) {
@@ -300,10 +307,17 @@ export function carStep(dt) {
   const kk = 1 - Math.exp(-dt * 9);
   c.pitch = lerp(c.pitch, clamp(Math.atan2(gf.h - gr.h, 2 * A), -0.4, 0.4) + veer.pitch, kk);
   c.roll = lerp(c.roll, clamp(Math.atan2(gl.h - gt.h, 1.5), -0.35, 0.35) + veer.roll, kk);
-  if (isWater(gf) && isWater(gr) && !gf.deck) {
+  if (nat && !pl.teWater) {
     sfx.splash();
     splash(pl.x, pl.y, pl.z, 60);
     G.ev?.('nat');
+  }
+  /* in een race of met een volle bus gaat hij vanzelf terug de weg op; anders blijft hij liggen tot de speler zelf kiest: terugzetten of uitstappen */
+  const vanzelf = nat && !!(G.terugOpLijn?.() || G.busDienst);
+  if (nat && !vanzelf && !pl.teWater)
+    ui.toast(tekst(G.mobile ? 'rijden.inWaterTik' : 'rijden.inWater', { k: knopOf('K'), e: knopOf('E') }), 'water');
+  pl.teWater = nat && !vanzelf;
+  if (vanzelf) {
     ui.toast(tekst('rijden.uitWater'));
     const q = nearest(pl.lx ?? pl.x, pl.lz ?? pl.z, CARS, 200) || { x: 60, z: 20, h: 0 };
     pl.x = q.x;

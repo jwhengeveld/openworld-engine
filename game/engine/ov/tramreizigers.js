@@ -108,7 +108,8 @@ export function openDoors(t, st) {
       over: false,
       n: 0,
       tram: t,
-      wait: Math.random() * 3 + 1,
+      wait: t.drv ? Math.random() * 0.8 : Math.random() * 3 + 1,
+      vlot: t.drv,
       path: [
         [a.x, a.z],
         [d0.x, d0.z],
@@ -154,7 +155,8 @@ export function instap(t, st, ver) {
         [a.x, a.z],
         [z.x, z.z],
       ],
-      wait: 2.5 + Math.random() * 4,
+      wait: t.drv ? 0.2 + Math.random() * 1.6 : 2.5 + Math.random() * 4,
+      vlot: t.drv,
       end: 'zit',
       slot: i,
       tram: t,
@@ -179,6 +181,30 @@ export const nearDoor = (u, t, st) => {
     }
     return true;
   },
+  /** de deuren gaan nu dicht: wie al in de deur is zit meteen, wie nog op het perron loopt wacht op de volgende, en wie eruit wil staat buiten */
+  sluitAan = t => {
+    for (let i = movers.length - 1; i >= 0; i--) {
+      const h = movers[i];
+      if (h.tram !== t) continue;
+      if (h.end === 'zit') {
+        movers.splice(i, 1);
+        const binnen = h.path.length < 4;
+        t.pax[h.slot] = binnen ? h : null;
+        if (!binnen) {
+          t.inN = Math.max(0, t.inN - 1);
+          t.at?.P.w.push(h);
+        }
+        Object.assign(h, { path: null, end: null, tram: null, wait: 0, v: 0, vis: 0, pose: 0 });
+      } else {
+        while (h.path.length > 1 && h.path[0][2] !== 1) h.path.shift();
+        [h.x, h.z] = h.path[0];
+        if (h.path.length > 1) h.path.shift();
+        h.y = ground(h.x, h.z, h.y + 0.7).h;
+        h.tram = null;
+        h.wait = 0;
+      }
+    }
+  },
   /** waar zolang er nog reizigers van of naar tram t lopen */
   busy = t => movers.some(h => h.tram === t),
   /** sterkte van 0 tot 1 naar de afstand van de speler tot de tram */
@@ -199,7 +225,7 @@ export function moveFolk(dt) {
       dx = q[0] - h.x,
       dz = q[1] - h.z,
       d = Math.hypot(dx, dz),
-      v = 1.35;
+      /* rijdt de speler, dan lopen ze door */ v = h.tram && h.vlot ? 2.3 : 1.35;
     if (!h.tram && h.been !== q) {
       if (overSpoor(h.x, h.z, q[0], q[1]) && !veilig(h.x, h.z, q[0], q[1])) {
         h.pose = 0;

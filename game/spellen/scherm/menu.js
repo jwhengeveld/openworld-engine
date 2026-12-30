@@ -194,8 +194,9 @@ function lists() {
   const naar = document.querySelector('meta[name=stadkeuze]')?.content,
     p = $('m-stad');
   if (naar && p) {
-    p.hidden = false;
-    p.firstElementChild.href = naar;
+    const a = p.querySelector('a');
+    a.hidden = false;
+    a.href = naar;
   }
 }
 /** de lijst met spellen is veranderd terwijl het menu openstaat (kinderslot) */

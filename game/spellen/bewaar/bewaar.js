@@ -13,7 +13,7 @@ import { pl } from '../../engine/speler/player.js';
 import { aankomst } from '../../engine/ov/grens.js';
 import { wijkAt } from '../ui.js';
 import { SPEL, GAME_MODES } from '../lijst.js';
-import { applyMode, selectMode, kiesSpel } from '../modes.js';
+import { applyMode, selectMode, selectedModeId, kiesSpel } from '../modes.js';
 import { t as woord } from './taal/index.js';
 import { VERSIE, GROOTST, keur, zelfde, zin } from './stand.js';
 import { neemPlaats, zetNeer } from './plaats.js';
@@ -182,5 +182,11 @@ export function toonVerder(begin) {
   });
   speel.before(rij);
   rij.append(b, speel);
-  b.focus({ preventScroll: true });
+  /* de knop hoort bij het spel waarin je bezig was: kies je een ander spel, dan is er daar niets om mee verder te gaan */
+  const pas = id => {
+    b.hidden = id !== o.spel;
+  };
+  haak('spelgekozen', pas);
+  pas(selectedModeId());
+  if (!b.hidden) b.focus({ preventScroll: true });
 }

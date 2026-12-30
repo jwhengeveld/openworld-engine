@@ -40,7 +40,11 @@ export const setSeason = (n, now) => {
 };
 /** n = naam van een weersoort, of een gemeten stand met dezelfde velden */
 export const setWeather = (n, now) => {
-  if (DROOG) n = n === 'regen' ? 'bewolkt' : n.rain ? { ...n, rain: 0, name: 'bewolkt' } : n;
+  /* wie bij Keuzes regen uitzet, krijgt wolken; sneeuw mag blijven */ if (
+    DROOG ||
+    (G.set?.regen === false && !season.wit)
+  )
+    n = n === 'regen' ? 'bewolkt' : n.rain ? { ...n, rain: 0, name: 'bewolkt' } : n;
   tgt = n.name ? n : TARGET[n] || TARGET.helder;
   W.name = n.name || n;
   if (now) {

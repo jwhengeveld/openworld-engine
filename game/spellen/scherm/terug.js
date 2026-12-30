@@ -30,6 +30,7 @@ const LOS = [
   ],
   [bezig, () => sluitGesprek()],
   [() => zichtbaar('phone'), () => $('ph-decline').click()],
+  [() => zichtbaar('omroep'), () => ($('omroep').hidden = true)],
 ];
 
 /** doet wat de terugknop hoort te doen: 'dicht' (een scherm gesloten), 'menu' (het menu geopend) of 'buiten' (hoofdmenu, de app mag sluiten) */

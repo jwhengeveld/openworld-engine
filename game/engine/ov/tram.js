@@ -32,7 +32,7 @@ import { t as tekst } from '../taal/index.js';
 export { MODS, setSign } from './tramvorm.js';
 export { NR, spoorHaltes, spoorNaar, gladSpoor, spoorLijnen, spoorPlek } from './rijlijn.js';
 export { perrons, perronPlekken } from './perron.js';
-export { tramKnop, tramZicht, tramHud, tramNaloop, boardTramDriver } from './trambestuur.js';
+export { HALTETIJD, tramKnop, tramZicht, tramHud, tramNaloop, boardTramDriver } from './trambestuur.js';
 export { tramThing, tramAct, exitTram, tramStep, tramCam } from './meerijden.js';
 
 export const trams = [];

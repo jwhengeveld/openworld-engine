@@ -10,9 +10,12 @@ import { setWeather } from '../../engine/beeld/sky.js';
 import { cars, makeCar, outfit, drawHuman, say } from '../../engine/leven/actors.js';
 import { nearest, CARS } from '../../engine/wereld/net.js';
 import { pl, enterCar, leave, applyHandlingPreset } from '../../engine/speler/player.js';
+import { zetBron, wisselOmroep, rijdtTram } from './omroep.js';
+import { toonPaneel } from './bedienpaneel.js';
 import { busLijn } from '../../engine/leven/wagens.js';
 import {
   boardTramDriver,
+  HALTETIJD,
   tramKnop,
   tramZicht,
   spoorHaltes,
@@ -83,11 +86,18 @@ const pick = a => a[(Math.random() * a.length) | 0],
   KMU = [100, 70, 50, 50, 50, 30, 30];
 /** toetsen die in een tram of bus iets anders doen dan te voet */
 const TRAMTOETS = { KeyH: 'bel', KeyZ: 'zand', KeyX: 'ruit', KeyR: 'richting' },
-  BUSTOETS = { KeyX: 'ruit', KeyZ: 'haltrem', KeyR: 'omroep', KeyH: 'bel' };
+  BUSTOETS = { KeyX: 'ruit', KeyZ: 'haltrem', KeyR: 'omroep', KeyO: 'omroep', KeyH: 'bel' };
+zetBron(() =>
+  rijdtTram()
+    ? { stop: (pl.tram.at || pl.tram.nextStop)?.n || pl.tram.dest, reizigers: pl.tram.pax }
+    : D && !D.klaar && inBus()
+      ? { stop: D.st[D.i]?.n || D.p.naar, reizigers: D.pax }
+      : null
+);
 haak('toets', k => {
   if (ui.open) return false;
-  if (pl.mode === 'tram' && pl.tram?.drv)
-    return k === 'KeyV' ? tramZicht() : TRAMTOETS[k] ? tramKnop(TRAMTOETS[k]) : false;
+  if (k === 'KeyO' && rijdtTram()) return wisselOmroep();
+  if (rijdtTram()) return k === 'KeyV' ? tramZicht() : TRAMTOETS[k] ? tramKnop(TRAMTOETS[k]) : false;
   if (!inBus()) return false;
   if (k === 'KeyV') return busZicht();
   if (BUSTOETS[k] && (D || k === 'KeyX')) {
@@ -132,7 +142,7 @@ function busKnop(n) {
       busStaat.vast = !busStaat.vast;
       return true;
     case 'omroep':
-      if (D && !D.klaar) omroep(D.st[D.i]);
+      wisselOmroep();
       return true;
   }
   return false;
@@ -697,23 +707,35 @@ export function ovNearPrompt() {
   if (!D || D.klaar || pl.car !== D.c) return null;
   if (D.deur)
     return {
-      txt: druk()
-        ? tekst('rit.reizigersStappenIn')
-        : D.u < D.h[D.i].af - 4
-          ? tekst('rit.deurenSluitenVertrek', { s: Math.ceil(D.h[D.i].af - D.u) })
-          : tekst('rit.deurenSluiten'),
+      txt: tekst('rit.deurenSluiten'),
     };
   return goed(stand()) ? { txt: tekst('rit.deurenOpenen') } : null;
 }
-const druk = () => D.loop.some(q => q.eind === 'in' || q.uitstap);
+/** deuren dicht: wie de bus in stapt zit meteen, wie nog buiten loopt wacht op de volgende, en uitstappers staan op de stoep */
+function sluitBus() {
+  for (let i = D.loop.length - 1; i >= 0; i--) {
+    const q = D.loop[i];
+    if (q.eind === 'in') {
+      D.loop.splice(i, 1);
+      if (q.binnen) D.pax[q.stoel] = q.h;
+      else {
+        D.mens--;
+        D.wacht.get(D.i)?.push(q.h);
+      }
+    } else if (q.uitstap) {
+      while (q.pad.length > 1 && q.pad[0][2] !== 1) q.pad.shift();
+      [q.h.x, q.h.z] = q.pad[0];
+      if (q.pad.length > 1) q.pad.shift();
+      q.h.y = ground(q.h.x, q.h.z, q.h.y + 0.8).h;
+      q.uitstap = q.wacht = 0;
+      q.buiten = 1;
+    }
+  }
+}
 export function ovDoorAction() {
   if (!D || D.klaar || pl.car !== D.c) return false;
   if (D.deur) {
-    if (druk()) {
-      sfx.bad();
-      ui.toast(tekst('rit.wachtEvenEr'), 'ovwait');
-      return true;
-    }
+    sluitBus();
     D.deur = 0;
     busStaat.open = 0;
     sfx.doorT?.(1);
@@ -742,6 +764,7 @@ export function ovDoorAction() {
         ),
         true);
   D.deur = 1;
+  D.deurT = 0;
   busStaat.open = 1;
   sfx.doorT?.(1);
   D.fout = Math.abs(s.langs);
@@ -764,7 +787,7 @@ export function ovDoorAction() {
     h.y = D.c.y + 0.36;
     D.loop.push({
       h,
-      wacht: 1.1 + n++ * 0.75,
+      wacht: 0.8 + n++ * 0.45,
       uitstap: 1,
       pad: [
         [a.x, a.z],
@@ -790,7 +813,7 @@ export function ovDoorAction() {
       D.mens++;
       D.loop.push({
         h,
-        wacht: 1.4 + n++ * 1.1,
+        wacht: 0.9 + n++ * 0.6,
         stoel: i,
         pad: [
           [a.x, a.z],
@@ -814,7 +837,7 @@ function loop(dt) {
       dx = p[0] - h.x,
       dz = p[1] - h.z,
       d = Math.hypot(dx, dz),
-      v = 1.4;
+      v = 2.2;
     h.v = lerp(h.v || 0, v, Math.min(1, dt * 7));
     h.pose = 0;
     if (d < 0.1 + v * dt) {
@@ -960,22 +983,10 @@ function tramRit(dt) {
   const w = TS.wacht,
     i = live_ ? D_.st.indexOf(w || t.at || t.nextStop) : -1;
   if (w) {
-    const ga = i < 0 || D_.u >= D_.h[i].af - 5;
-    if (ga && TS.ga === false) {
-      sfx.piep?.();
-      ui.toast(tekst('rit.seinOpVeilig'), 'sein');
-    } else if (!ga && TS.ga !== false)
-      ui.toast(tekst('rit.teVroegWacht', { tijd: klok(D_.begin + D_.h[i].af) }), 'sein');
+    /* het sein gaat op veilig zodra de deuren dicht zijn: op de klok wachten hoeft niet */ const ga = t.open < 0.05;
+    if (ga && !TS.ga) sfx.piep?.();
     TS.ga = ga;
-    if (t.s > w.s + SEINVOOR + 0.6 || t.s < w.s - 4) {
-      if (!ga && t.s > w.s) {
-        D_?.rood();
-        t.comfort = Math.max(0, t.comfort - 0.1);
-        sfx.bad();
-        ui.toast(tekst('rit.doorHetStopsein'), 'sein');
-      }
-      TS.wacht = TS.ga = null;
-    }
+    if (t.s > w.s + SEINVOOR + 0.6 || t.s < w.s - 4) TS.wacht = TS.ga = null;
   }
   const q = TS.wacht || t.at || (t.nextStop && !t.terug ? t.nextStop : null);
   cabPlan.t =
@@ -1081,6 +1092,7 @@ function sluitKaart() {
 }
 let tik = 0,
   navT = 0;
+G.ovPaneel = () => toonPaneel(!!D && !D.klaar && inBus());
 export function updateOvSim(dt) {
   if (!ovState.active) return;
   if (kaart) {
@@ -1152,10 +1164,9 @@ export function updateOvSim(dt) {
     }
     busStaat.stop = wil;
     D.meet ||= () => D.fout;
-    if (D.deur && D.i < D.st.length - 1 && D.u >= D.h[D.i].af - 4 && D.klaarSein !== D.i && !druk()) {
-      D.klaarSein = D.i;
-      sfx.piep?.();
-      ui.toast(tekst('rit.vertrektijdDeurenDicht'), 'vertrek');
+    /* de deuren sluiten vanzelf; wie gas geeft of op Actie drukt gaat eerder weg */ if (D.deur) {
+      D.deurT += dt;
+      if (D.deurT > HALTETIJD || (input.y > 0.3 && D.deurT > 1.6)) return void ovDoorAction();
     }
     if (D.om !== D.i && rest < 260 && rest > 20) {
       D.om = D.i;
@@ -1244,12 +1255,7 @@ const tijd = () => {
     h = D.h[Math.min(D.i, D.h.length - 1)];
   return {
     laat: e > 75,
-    tekst:
-      e > 25
-        ? tekst('rit.laat', { hoe: e < 90 ? e + ' s' : Math.round(e / 60) + ' min' })
-        : D.deur && D.u < h.af - 4
-          ? tekst('rit.nogSWachten', { s: Math.ceil(h.af - D.u) })
-          : tekst('rit.opTijd'),
+    tekst: e > 25 ? tekst('rit.laat', { hoe: e < 90 ? e + ' s' : Math.round(e / 60) + ' min' }) : tekst('rit.opTijd'),
   };
 };
 /** dezelfde regel linksboven als in de tram */
@@ -1285,9 +1291,7 @@ G.busHud = () => {
     f: D.i ? clamp((D.d - va) / Math.max(1, h.d - va), 0, 1) : 1,
     stop: h.n,
     d: D.deur
-      ? druk()
-        ? tekst('rit.reizigersStappenIn')
-        : tekst('rit.iedereenZitDeuren')
+      ? tekst('rit.dichtOver', { s: Math.max(0, Math.ceil(HALTETIJD - D.deurT)) })
       : D.af > 45
         ? tekst('rit.volgDeGele')
         : dicht

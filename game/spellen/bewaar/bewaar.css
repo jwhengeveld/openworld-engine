@@ -2,7 +2,8 @@
 #verder-rij{display:flex;flex-wrap:wrap;align-items:stretch;gap:12px}
 #verder{position:relative;isolation:isolate;min-height:64px;padding:.5em 2.6em .4em 1.1em;background:none;color:var(--inkt);text-align:left;text-shadow:none}#verder::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--geel);clip-path:polygon(0 0,calc(100% - 22px) 0,100% 50%,calc(100% - 22px) 100%,0 100%)}#verder:hover::before{background:var(--geel-op)}
 #verder b{display:block;font-size:26px;line-height:1.1;font-weight:800}#verder small{display:block;margin-top:3px;max-width:34em;font-size:15px;line-height:1.25;font-weight:600}
-#verder-rij #play{min-width:150px;padding-right:1.1em;text-align:center;background:var(--vlak);color:#fff}#verder-rij #play::before{display:none}#verder-rij #play:hover{background:var(--vlak-op)}
+#verder[hidden]{display:none}
+#verder:not([hidden])~#play{min-width:150px;padding-right:1.1em;text-align:center;background:var(--vlak);color:#fff}#verder:not([hidden])~#play::before{display:none}#verder:not([hidden])~#play:hover{background:var(--vlak-op)}
 #verder:focus-visible,#verder-rij #play:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #bewaar{width:min(760px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);overflow:hidden;padding:20px 22px 18px;border:0;border-radius:7px;background:var(--diep);color:#fff;box-shadow:var(--sch-los)}
 #bewaar[open]{display:flex;flex-direction:column}#bewaar>*{flex:none}#bewaar .bw-twee{flex:0 1 auto;min-height:0;overflow:auto}

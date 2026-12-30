@@ -106,7 +106,7 @@ export function updateAudio(dt, pl, W) {
       garage: inGarage(pl.x, pl.z, y),
       dak: overdekt(pl.x, pl.z, y),
     }),
-    regen = regenKlank(plek, W.rain * (1 - (G.snow || 0)), G.schuil || 0),
+    regen = regenKlank(plek, G.set.regenKlank === false ? 0 : W.rain * (1 - (G.snow || 0)), G.schuil || 0),
     r = Math.min(1, dt * 3),
     R = (p, v) => {
       p.value = lerp(p.value, v, r);

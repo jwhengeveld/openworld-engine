@@ -77,6 +77,7 @@ export default {
   hervat: hervatRijles,
   stop: stopRijles,
   stap: stapRijles,
+  actieAltijd: false,
   actieE: () => true /* uitstappen kan niet midden in de les */,
   stand: standRijles,
   keuzes: keuzesRijles,

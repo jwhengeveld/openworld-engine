@@ -2,6 +2,11 @@
    de telefoon rechts (op een aanraakscherm midden boven), niveau en prestatie rechts onder het geld (groei/groei.css), politieradio rechts onder de sterren,
    gezondheid linksboven onder het kaartje op aanraken. */
 #phone{left:auto;right:24px;top:150px;bottom:auto;max-height:calc(100dvh - 168px);overflow:auto;box-sizing:border-box}
+/* iemand belt: een klein knopje onder het geld, de oproep opent pas als je erop tikt */
+#bel{position:absolute;right:24px;top:150px;display:flex;align-items:center;gap:8px;min-height:0;height:52px;padding:0 13px;border:2px solid #fff;border-radius:var(--rond);background:var(--groen,#1f8a4c);color:#fff;pointer-events:auto;z-index:22;animation:tril .5s 2}
+#bel[hidden]{display:none}#bel svg{width:24px;height:24px;fill:currentColor}.touch #bel{right:max(18px,env(safe-area-inset-right));width:52px;padding:0;justify-content:center}.touch #bel kbd{display:none}
+/* ligt er een infobord, dan ernaast */body:has(#card:not([hidden])) #bel{right:396px}
+@media(max-height:520px){#bel{top:96px;height:46px}.touch #bel{width:46px}}
 body:has(#phone:not([hidden])) :is(#help,#pursuit){visibility:hidden}
 body:has(#phone:not([hidden])) #toast{visibility:hidden}
 .touch #phone{right:auto;left:50%;margin-left:calc(-1 * min(155px,50vw - 24px));top:8px;max-height:calc(100dvh - 16px);z-index:30}

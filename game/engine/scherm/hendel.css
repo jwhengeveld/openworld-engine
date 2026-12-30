@@ -1,0 +1,123 @@
+/* de rijhendel en de noodrem van trein en tram (hendel.js) */
+.hendel {
+  position: absolute;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: 24px;
+  width: 96px;
+  height: 200px;
+  box-sizing: border-box;
+  padding: 8px 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  border-radius: var(--rond);
+  background: var(--plaat);
+  color: #fff;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: ns-resize;
+}
+.hendel em {
+  font:
+    700 14px/1 Overpass,
+    Arial;
+  font-style: normal;
+  pointer-events: none;
+}
+.hendel::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 36px;
+  bottom: 36px;
+  width: 6px;
+  margin-left: -3px;
+  border-radius: 3px;
+  background: #5d7482;
+}
+.hendel::after {
+  content: '';
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  top: 50%;
+  height: 2px;
+  background: #c3d3db;
+}
+.hendel i {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 50%;
+  height: 36px;
+  margin-top: -18px;
+  border-radius: 6px;
+  background: #e3e7ee;
+  z-index: 1;
+  pointer-events: none;
+}
+.hendel i.rij {
+  background: #4bc979;
+}
+.hendel i.rem {
+  background: #f0b13c;
+}
+.noodrem {
+  position: absolute;
+  right: calc(max(20px, env(safe-area-inset-right)) + 106px);
+  bottom: 24px;
+  margin: 0;
+  min-height: 44px;
+  padding: 0.4em 1em 0.25em;
+  border: 0;
+  border-radius: var(--rond);
+  background: var(--fout);
+  color: #fff;
+  font:
+    800 15px/1 Overpass,
+    Arial;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+}
+:is(.hendel, .noodrem) kbd {
+  font:
+    700 12px/1 Overpass,
+    Arial;
+  margin-left: 6px;
+  padding: 4px 6px 2px;
+  border-radius: 4px;
+  background: #fff;
+  color: #111;
+}
+.touch :is(.hendel, .noodrem) kbd {
+  display: none;
+}
+:is(.hendel, .noodrem)[hidden] {
+  display: none !important;
+}
+.hendel:focus-visible {
+  outline: 3px solid var(--geel);
+  outline-offset: 2px;
+}
+@media (max-height: 560px) {
+  .hendel {
+    height: 190px;
+    bottom: 10px;
+    width: 76px;
+  }
+  .noodrem {
+    bottom: 10px;
+    font-size: 14px;
+  }
+}
+/* op een aanraakscherm staan rechtsonder de knoppen van het spel: de hendel gaat naar links, onder de linkerduim */
+.touch .hendel {
+  right: auto;
+  left: max(20px, env(safe-area-inset-left));
+}
+.touch .noodrem {
+  right: auto;
+  left: calc(max(20px, env(safe-area-inset-left)) + 96px);
+}

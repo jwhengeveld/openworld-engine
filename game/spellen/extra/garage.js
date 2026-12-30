@@ -109,7 +109,8 @@ export function vastTik() {
 G.rechtzetten = () => autoHerstel();
 export function autoHerstel() {
   if (pl.mode !== 'car' || !pl.car || document.getElementById('race-uit')) return false;
-  const q = G.terugOpLijn?.() || nearest(pl.x, pl.z, CARS, 80);
+  /* uit de sloot: terug naar waar hij het laatst op de weg reed */ const nat = pl.teWater,
+    q = G.terugOpLijn?.() || nearest((nat && pl.lx) || pl.x, (nat && pl.lz) || pl.z, CARS, nat ? 200 : 80);
   if (!q) return false;
   pl.x = q.x;
   pl.z = q.z;
@@ -121,6 +122,7 @@ export function autoHerstel() {
   pl.car.z = pl.z;
   pl.car.h = pl.h;
   pl.car.pitch = pl.car.roll = 0;
+  pl.teWater = false;
   repareer(pl.car);
   cars.move(pl.car);
   ui.toast(t('auto.recht'));

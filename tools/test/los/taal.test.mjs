@@ -56,7 +56,7 @@ test('geen Frans of Duits in de Nederlandse en Engelse teksten, en geen geweld i
     vreemd = /\b(soleil|nuages|avec|une|pour|vous|dans|und|nicht|ist|eine|für|sonnig|bewölkt)\b/i,
     ruw = /\b(kill\w*|guns?|murder\w*|bullets?|blood\w*|shoot the \w+|corpses?|bombs?)\b/i,
     // deze woorden zijn in twee talen echt hetzelfde
-    gelijk = new Set(['Sirene', 'Auto', 'Driften', 'Drift', '{nr}{rang} place', 'version {v}']),
+    gelijk = new Set(['Wolken', 'Regen', 'Sirene', 'Auto', 'Driften', 'Drift', '{nr}{rang} place', 'version {v}']),
     fout = [];
   assert.ok(mappen.length > 20);
   for (const map of mappen) {

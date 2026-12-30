@@ -18,13 +18,13 @@ import { NR, side } from './rijlijn.js';
 import { slotHalte } from './tramdienst.js';
 import { PERRON } from './tramvorm.js';
 import { roep } from '../kern/haken.js';
-import { inTram, doorPos, nearDoor, openDoors, busy } from './tramreizigers.js';
+import { inTram, doorPos, nearDoor, openDoors } from './tramreizigers.js';
 import {
   inZone,
   rij,
   zichtTerug,
   beginDienst,
-  settle,
+  vertrek,
   release,
   zicht,
   zetCabine,
@@ -42,7 +42,7 @@ export function tramThing() {
     if (isBus(t)) return busBinnen();
     if (t.drv) {
       if (inZone(t)) return { t: 'deur', txt: tekst('ov.deurOpen') };
-      if (t.at) return { t: 'deur', txt: tekst('ov.deurDicht') };
+      if (t.at) return { t: 'deur', txt: tekst('ov.vertrekken') };
       return t.v < 0.4 && regels.cabineKnop
         ? { t: 'cabuit', txt: tekst('ov.cabineUit') }
         : t.nextStop
@@ -168,15 +168,10 @@ export function tramAct(n) {
       return true;
     case 'deur':
       if (t.at) {
-        if (busy(t)) {
-          sfx.bad();
-          ui.toast(pick([tekst('ov.tussenDeur'), tekst('ov.rent')]), 'tussen');
-          return true;
-        }
-        t.opening = false;
-        settle(t);
+        vertrek(t);
       } else {
         t.stopErr = openDoors(t, t.nextStop);
+        t.openT = 0;
         info(t, t.at.n);
         const e = t.stopErr;
         speak?.(t.at.n);

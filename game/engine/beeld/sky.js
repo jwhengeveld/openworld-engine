@@ -104,7 +104,10 @@ let kubus = null,
   voor = null,
   kc = null,
   kant = -1,
-  wacht = 0;
+  rust = 0,
+  nogEens = false;
+/** zo veel beelden ligt een verse kubus stil voordat hij in gebruik gaat: op tablets is de laatst getekende kant in hetzelfde beeld nog zwart */
+const RUST = 4;
 function luchtKubus(r) {
   const n = 512,
     mk = () =>
@@ -131,27 +134,28 @@ function luchtKubus(r) {
       'varying vec3 d; uniform samplerCube uRef; uniform vec3 uSun; uniform float uNight; void main(){ vec3 n=normalize(d); vec3 c=textureLod(uRef,vec3(n.x,max(n.y,.02),n.z),0.).rgb; gl_FragColor=vec4(c+vec3(1.,.92,.75)*(pow(max(0.,dot(n,uSun)),1800.)*9.*(1.-uNight)),1.); }',
   });
 }
+/** de verse kubus gaat in gebruik, de oude wordt de volgende om in te tekenen */
+function wissel() {
+  envRT = kubus;
+  U.uRef.value = kubus.texture;
+  [voor, kubus] = [kubus, voor];
+}
 /** een kant per beeld, de eerste keer alles tegelijk */
 function tekenKubus(r) {
+  if (rust && !--rust) wissel();
   if (kant < 0) return;
   const o = r.getRenderTarget(),
     alles = !envRT,
     los = G.bouwLos;
-  /* de eerste kubus wacht op zijn shaders: anders bleef de lucht zwart tot de volgende verversing, soms een minuut later */ if (
-    alles
-  )
-    G.bouwLos = false;
+  /* altijd op de shader wachten: een kant die overgeslagen wordt blijft zwart tot de volgende verversing */ G.bouwLos = false;
   do {
     kubus.texture.generateMipmaps = kant === 5;
     r.setRenderTarget(kubus, kant);
     r.render(envScene, kc.children[kant]);
     if (++kant === 6) {
       kant = -1;
-      envRT = kubus;
-      U.uRef.value = kubus.texture;
-      const t = voor;
-      voor = kubus;
-      kubus = t;
+      if (alles) wissel();
+      else rust = RUST;
     }
   } while (alles && kant >= 0);
   G.bouwLos = los;
@@ -470,18 +474,15 @@ export function updateSky(dt, scene, cam, renderer) {
   const key = e * 40 + W.clouds * 14 + W.dens * 5;
   if (kubus) {
     U.uRefP.value.set(cam.position.x, cam.position.y, cam.position.z, 1);
-    if (kant < 0 && (Math.abs(key - omgeving.stand) > 1 || !envRT)) {
+    if (kant < 0 && !rust && (Math.abs(key - omgeving.stand) > 1 || !envRT || (nogEens && !G.bouwt))) {
+      /* werd er bij de eerste keer nog een shader gebouwd, dan één keer opnieuw als dat klaar is. Niet vaker: onderweg wordt er bijna altijd wel iets gebouwd */ nogEens =
+        !envRT && G.bouwt > 0;
       omgeving.stand = key;
       G.envGround.material.color.copy(HZ).multiplyScalar(0.33);
       kc.updateMatrixWorld(true);
       kant = 0;
     }
     tekenKubus(renderer);
-    /* er werd nog een shader gebouwd: straks nog een keer, maar niet elk beeld opnieuw (onderweg wordt er bijna altijd wel iets gebouwd) */
-    if (G.bouwt && kant < 0 && (wacht -= dt) <= 0) {
-      omgeving.stand = -9;
-      wacht = 4;
-    }
   } else if (Math.abs(key - omgeving.stand) > 1 || !envRT) {
     omgeving.stand = key;
     G.envGround.material.color.copy(HZ).multiplyScalar(0.33);

@@ -20,7 +20,7 @@ import { lim, DEST, NR, tp, bochtOp, side, tracks } from './rijlijn.js';
 import { LEN, MODS, info, SEATS, label } from './tramvorm.js';
 import { aanraak, pick, trams } from './tram.js';
 import { echt, verschil, keer, fade, los, volgendeRit, put, naarStal } from './tramdienst.js';
-import { busy, inTram, movers, guest } from './tramreizigers.js';
+import { inTram, movers, guest, sluitAan } from './tramreizigers.js';
 import { t as tekst } from '../taal/index.js';
 
 // ================= zelf rijden
@@ -101,6 +101,15 @@ const rijtijd = (t, a, b) => {
   for (let q = a; q < b; q += 10) s += 10 / ((lim(t, q) / (G.tramTurbo || 1)) * 0.9);
   return s;
 };
+/** zo lang staan de deuren open voordat ze vanzelf sluiten, in seconden */
+export const HALTETIJD = 10;
+/** deuren dicht en weg: wie half binnen is zit, wie nog op het perron loopt neemt de volgende */
+export function vertrek(t) {
+  if (!t.at) return;
+  sluitAan(t);
+  t.opening = false;
+  settle(t);
+}
 /** nieuwe dienst vanaf waar de tram nu staat */
 export function beginDienst(t) {
   const st = t.st.filter(q => q.s > t.s - 3);
@@ -114,7 +123,7 @@ export function beginDienst(t) {
     u += q === t.at || q === t.start ? 0 : rijtijd(t, s, q.s);
     s = q.s;
     const aan = u;
-    u += q === t.start ? 12 : 26;
+    u += HALTETIJD;
     /* op je beginhalte sta je klaar: meteen instappen en weg */ return { n: q.n, aan, af: u };
   });
   t.dienst = Object.assign(new Dienst(H), { st, u: 0, k: t.k, begin: Math.round(G.hour * 3600) });
@@ -141,15 +150,24 @@ function stapDienst(t, dt, L, ahead) {
 }
 /** laat de zelf bestuurde tram rijden en remmen volgens de knoppen, met deuren en dienst */
 export function drive(t, dt, nx, ahead) {
-  if (Math.abs(input.y) > 0.1) cab.hendel = 0;
+  /* de hendel blijft staan waar je hem zet, net als in de trein: toetsen en knoppen schuiven hem */
+  if (Math.abs(input.y) > 0.15) cab.hendel = clamp(cab.hendel + clamp(input.y, -1, 1) * dt * 1.3, -1, 1);
+  else if (cab.houdt !== 'hendel' && Math.abs(cab.hendel) < 0.07) cab.hendel = 0;
+  if (t.at && t.opening) {
+    t.openT = (t.openT || 0) + dt;
+    /* de deuren sluiten vanzelf; eerder weg kan met Actie of door de hendel naar rijden te zetten */ if (
+      t.openT >= HALTETIJD ||
+      (cab.hendel > 0.25 && t.openT > 1.6)
+    )
+      vertrek(t);
+  }
   const h = cab.houdt,
-    kracht = clamp(Math.max(input.y, cab.hendel, h === 'power' ? 1 : 0), 0, 1),
-    nood = (input.hb && t.v > 0.1) || h === 'emergency',
+    kracht = clamp(Math.max(cab.hendel, h === 'power' ? 1 : 0), 0, 1),
+    nood = ((input.hb || cab.nood) && t.v > 0.1) || h === 'emergency',
     dicht = t.open <= 0.02 && !t.opening,
     ri = t.terug ? -1 : 1;
-  let rem = clamp(Math.max(-input.y, -cab.hendel, h === 'brake' ? 1 : 0), 0, 1);
-  if (!dicht && t.opening && kracht > 0.3 && t.v < 0.1 && G.time - (t.meldT ?? -9) > 5 && (t.meldT = G.time))
-    ui.toast(tekst('ov.eerstDicht'), 'deur');
+  /* na een noodrem of met open deuren trekt hij niet vanzelf weer op */ if (nood && cab.hendel > 0) cab.hendel = 0;
+  let rem = clamp(Math.max(-cab.hendel, h === 'brake' ? 1 : 0), 0, 1);
   if (ahead < 1 && !t.terug) {
     rem = 1;
     t.v = Math.min(t.v, 0.5);
@@ -200,9 +218,6 @@ export function drive(t, dt, nx, ahead) {
     sfx.bad();
     ui.toast(tekst(aanraak() ? 'ov.gemistKnop' : 'ov.gemist', { stop: nx.n, r: knopOf('R') }));
   }
-  if (t.at && t.opening && t.openT !== undefined) {
-    t.openT += dt;
-  }
   stapDienst(t, dt, L, ahead);
 }
 /** hoe je op de dienstregeling ligt */
@@ -212,12 +227,7 @@ function opTijd(t) {
   const e = Math.round(D.achter(D.u));
   return {
     laat: e > 60,
-    tekst:
-      e > 15
-        ? tekst('ov.laat', { hoe: e < 90 ? e + ' s' : Math.round(e / 60) + ' min' })
-        : D.bij >= 0 && e < -10
-          ? tekst('ov.wachten', { n: -Math.round(D.u - D.h[D.bij].af) })
-          : tekst('ov.opTijd'),
+    tekst: e > 15 ? tekst('ov.laat', { hoe: e < 90 ? e + ' s' : Math.round(e / 60) + ' min' }) : tekst('ov.opTijd'),
   };
 }
 let B = null;
@@ -331,9 +341,7 @@ export const tramHud = () => {
     stop: nx ? nx.n : tekst('ov.eindeKaart', { naar: t.dest }),
     nog: !t.at && nx && !stil && !rem && d >= 0 ? fmtD(d) : null,
     d: t.at
-      ? busy(t)
-        ? tekst('ov.inUit')
-        : tekst('ov.iedereenZit')
+      ? tekst('ov.dichtOver', { n: Math.max(0, Math.ceil(HALTETIJD - (t.openT || 0))) })
       : nx
         ? stil
           ? t.start === nx

@@ -3,6 +3,12 @@ export default {
   ontdekt: { kort: 'Découvert : {plek}', tel: 'Découvertes : {n} sur {tot}' },
   ov: { tram: 'Tram', bus: 'Bus' },
   weer: {
+    kop: 'Météo',
+    'kies.helder': 'Soleil',
+    'kies.wolken': 'Nuages',
+    'kies.regen': 'Pluie',
+    nooit: 'Jamais de pluie',
+    stil: 'Bruit de pluie coupé',
     zonnig: 'soleil',
     helder: 'clair',
     wolken: 'nuages',

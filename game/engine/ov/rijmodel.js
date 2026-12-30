@@ -48,9 +48,8 @@ export function strooi(r, v) {
   return true;
 }
 
-/** een halve minuut te vroeg of twee minuten te laat telt nog als op tijd */
-const VROEG = 30,
-  LAAT = 120;
+/** twee minuten te laat telt nog als op tijd; te vroeg weg mag, als iedereen binnen is ga je */
+const LAAT = 120;
 const deel = (a, b) => (b ? a / b : 0);
 /** Een dienst langs haltes [{ n, aan, af }] met tijden in seconden vanaf het begin. zie() kijkt elk beeld mee. */
 export class Dienst {
@@ -82,12 +81,12 @@ export class Dienst {
   /** vertrokken terwijl het sein nog op stop stond */ rood() {
     this.sein++;
   }
-  oordeel(t, plan, vanaf) {
+  oordeel(t, plan) {
     const na = t - plan;
     this.buiten = clamp(this.buiten, 0, Math.max(0, na));
     this.laat = na - this.buiten;
     this.gemeten++;
-    if (this.laat >= vanaf && this.laat <= LAAT) this.optijd++;
+    if (this.laat <= LAAT) this.optijd++;
   }
   /** halte zonder in- of uitstappers: voorbijrijden mag */
   sla(i) {
@@ -107,7 +106,7 @@ export class Dienst {
     const bij = k.halte < n ? k.halte : -1;
     if (bij !== this.bij) {
       if (this.open && this.bij > this.weg && this.bij < n - 1) {
-        this.oordeel(t, this.h[this.bij].af, -VROEG);
+        this.oordeel(t, this.h[this.bij].af);
         this.weg = this.bij;
       }
       this.bij = bij;
@@ -122,7 +121,7 @@ export class Dienst {
     const m = this.meet?.();
     if (m != null) this.naast.push(m);
     /* hoe ver van de streep */ if (bij !== n - 1) return;
-    this.oordeel(t, this.h[bij].aan, -Infinity);
+    this.oordeel(t, this.h[bij].aan);
     this.klaar = true;
   }
   /** hoeveel seconden achter op de dienstregeling, nu */

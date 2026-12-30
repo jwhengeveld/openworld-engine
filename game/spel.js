@@ -8,7 +8,20 @@ import { STANDNAAM, geleerd, kies as kiesStand, leesApparaat, onthoud, vergeet }
 import * as T from 'three';
 import { buildContact } from './engine/beeld/contact.js';
 import { titel, naarStart, shotOp } from './engine/scherm/titel.js';
-import { G, U, json, laadNet, werk, klaarMetLaden, losPak, ground, cls, clamp, TG } from './engine/kern/core.js';
+import {
+  G,
+  U,
+  json,
+  laadNet,
+  houdSpoorVrij,
+  werk,
+  klaarMetLaden,
+  losPak,
+  ground,
+  cls,
+  clamp,
+  TG,
+} from './engine/kern/core.js';
 import { buildKnal, stapKnal } from './engine/effect/knal.js';
 import { telefoonLiggend } from './engine/scherm/telefoon.js';
 import { warmOp, bouwKlaar } from './engine/beeld/opwarmen.js';
@@ -132,6 +145,7 @@ import {
   chooseMissie,
   stopMissie,
   activeMissie,
+  neemOp,
   MISSIES,
 } from './spellen/missies.js';
 import { cacheClear } from './engine/kern/cache.js';
@@ -351,6 +365,7 @@ async function boot() {
   (G.glow ||= []).push(...lampjes());
   await halt(3);
   gladSpoor(W);
+  houdSpoorVrij([...(W.lijnen || []).flatMap(l => l.r || []), ...(W.rails || [])]);
   await buildProps(R.scene, W);
   buildNet(W);
   beginpunt();
@@ -822,7 +837,8 @@ function keys() {
     if (vrijRond()) startTaxi();
   });
   on('KeyN', () => {
-    if (vrijRond()) triggerMissie();
+    if (activeMissie()?.state === 'RINGING') neemOp();
+    else if (vrijRond()) triggerMissie();
   });
   on('KeyB', () => {
     if (!playing || ui.open) return;
@@ -885,7 +901,7 @@ function keys() {
   cv.addEventListener('mousedown', () => keuzes(false));
   ['Digit1', 'Digit2', 'Digit3'].forEach((k, i) =>
     on(k, () => {
-      if (activeMissie()?.state === 'RINGING') {
+      if (activeMissie()?.open) {
         i < 2 ? chooseMissie(i) : stopMissie(tekst2('kern.geweigerd'));
         return;
       }

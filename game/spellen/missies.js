@@ -160,8 +160,18 @@ function politieUit() {
 }
 
 function hidePhone() {
-  const el = $('phone');
-  if (el) el.hidden = true;
+  for (const id of ['phone', 'bel']) {
+    const el = $(id);
+    if (el) el.hidden = true;
+  }
+}
+/** de oproep openen: tot dan staat er alleen een klein telefoonknopje, het spel loopt gewoon door */
+export function neemOp() {
+  if (state !== 'RINGING' || !cur) return false;
+  $('bel').hidden = true;
+  ringT = 60;
+  showPhone(cur);
+  return true;
 }
 
 function showPhone(m) {
@@ -191,6 +201,7 @@ export function buildMissies() {
   const b0 = el.querySelector('#ph-opt-0');
   const b1 = el.querySelector('#ph-opt-1');
   const bd = el.querySelector('#ph-decline');
+  $('bel').onclick = () => neemOp();
   if (b0) b0.onclick = () => chooseMissie(0);
   if (b1) b1.onclick = () => chooseMissie(1);
   if (bd) bd.onclick = () => stopMissie(t('missie.geweigerd'));
@@ -201,6 +212,7 @@ export function activeMissie() {
     ? null
     : {
         state,
+        open: state === 'RINGING' && !$('phone')?.hidden,
         id: cur?.id,
         naam: cur?.naam,
         opt: opt?.label || null,
@@ -222,8 +234,10 @@ export function triggerMissie(id) {
   state = 'RINGING';
   ringT = 30;
   belT = 0;
-  showPhone(m);
-  ui.toast(t('missie.belt', { wie: m.beller }), 'missie');
+  const bel = $('bel');
+  bel.setAttribute('aria-label', t('missie.belt', { wie: m.beller }));
+  bel.title = t('missie.belt', { wie: m.beller });
+  bel.hidden = false;
   return true;
 }
 
@@ -317,9 +331,9 @@ export function updateMissies(dt) {
     belT -= dt;
     if (belT <= 0) {
       belT = 2.4;
-      if (ringT > 22) sfx.ring?.();
+      if (ringT > 25 && !$('bel').hidden) sfx.ring?.();
     }
-    if (ringT <= 0) stopMissie(t('missie.gemist'));
+    if (ringT <= 0) stopMissie(); // niet opgenomen: het knopje gaat stil weg
     return;
   }
   if (state === 'DONE' || !cur || !opt) return;

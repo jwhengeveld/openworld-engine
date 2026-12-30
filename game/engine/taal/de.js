@@ -73,4 +73,8 @@ export default {
     ],
     mijnauto: ['Mein Auto!', 'Nichts wie weg!', 'Das zahlt die Versicherung bestimmt nicht'],
   },
+  rijden: {
+    inWater: 'Das Auto liegt im Wasser. {k} stellt es zurück auf die Straße, mit {e} steigst du aus',
+    inWaterTik: 'Das Auto liegt im Wasser. Stell es zurück auf die Straße oder steig aus',
+  },
 };

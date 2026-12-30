@@ -272,6 +272,7 @@ export default {
     const q = nearest(pl.x, pl.z, FEET, 80) || nearest(pl.x, pl.z, () => true, 200);
     if (q) opFiets(q.x, q.z, q.h);
   },
+  actieAltijd: true,
   actieE() {
     if (!B.aan) return false;
     if (B.fase === 'laden' || B.fase === 'plan') return true;

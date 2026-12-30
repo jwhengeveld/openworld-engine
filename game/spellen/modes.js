@@ -24,6 +24,8 @@ import { maakFoto } from './drone/drone.js';
 import { LAAG } from './deel.js';
 import { GAME_MODES, herbouwModiLijst, SPELLEN, SPEL } from './lijst.js';
 import { renderModeHud, syncHudStatic, wapenStand, eersteStand } from './scherm/spelstand.js';
+import { roep } from '../engine/kern/haken.js';
+import { weerKeuze } from './scherm/weerkeuze.js';
 import { jsonRunner } from './jsonspel.js';
 import { t as tekst } from './taal/index.js';
 export { GAME_MODES } from './lijst.js';
@@ -157,6 +159,7 @@ export function selectMode(id) {
   const wrap = $('modes');
   if (wrap) for (const b of wrap.children) b.setAttribute('aria-checked', b.dataset.id === id ? 'true' : 'false');
   toonSpel(GAME_MODES.find(q => q.id === id) || GEHEIM);
+  roep('spelgekozen', id);
   return chosen;
 }
 
@@ -409,6 +412,11 @@ export function modeActionE() {
   if (G._actieveExtModus?.actionE?.()) return true;
   return !!nu()?.actieE?.();
 }
+/** luistert dit spel ook naar Actie zonder dat er een tekst bij staat? Dan blijft de aanraakknop in beeld */
+G.actieAltijd = () => {
+  const s = nu();
+  return !!(G._actieveExtModus?.actionE || (s?.actieE && (s.actieAltijd ?? !s.prompt)));
+};
 /** de drone kan in elk spel opstijgen, dus de fotoknop werkt overal */
 export function modeActionF() {
   if (G._actieveExtModus?.actionF?.()) return true;
@@ -455,15 +463,18 @@ const metAuto = L =>
     : L;
 G.keuzes = () => {
   const s = nu();
-  if (s)
+  if (s) {
+    const eigen = s.keuzes?.() || [];
     return [
-      ...metAuto(s.keuzes?.() || []),
+      ...metAuto(eigen),
+      ...(eigen.some(g => g.weer) || s.eigenScherm ? [] : [weerKeuze()]),
       ...(s.eigenScherm
         ? []
         : [
             { kop: tekst('spel.startscherm'), opties: [{ t: tekst('spel.opnieuwInstel'), f: () => kiesSpel(active) }] },
           ]),
     ];
+  }
   if (G._actieveExtModus)
     return [{ kop: G._actieveExtModus.naam, opties: [{ t: tekst('spel.opnieuw'), f: () => applyMode(active) }] }];
   return [];

@@ -130,7 +130,7 @@ export function kits() {
   b = new GB().mat(0.7);
   b.col([0.9, 0.9, 0.9]);
   b.at(0.05, 2.02, 0.16).add(new T.ConeGeometry(0.56, 0.24, 10, 1, true));
-  b.col([0.05, 0.05, 0.05]).at(0.05, 1.55, 0.16).cyl(0.008, 0.008, 0.95, 6);
+  b.col([0.05, 0.05, 0.05]).at(0.05, 1.43, 0.16).cyl(0.008, 0.008, 1.18, 6);
   pool('paraplu', b, 90, { col: true, mat: dbl() });
   // rugzak en boodschappentas: gescande spullen, de rugzak in alle kleuren
   waarPool(

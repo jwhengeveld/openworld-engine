@@ -24,6 +24,8 @@ import {
 } from './ovsim.js';
 import { aankomst, aangekomen } from '../../engine/ov/grens.js';
 import { STAD, STAD_ID } from '../../engine/kern/stad.js';
+import { omroepKeuzes } from './omroep.js';
+import { weerKeuze } from '../scherm/weerkeuze.js';
 import { t as tekst } from './taal/index.js';
 
 /** uit de cabine kan alleen als de tram stilstaat met de deuren dicht */
@@ -217,22 +219,10 @@ export default {
           },
         })),
       },
-      weer = {
-        kop: tekst('spel.weer'),
-        opties: [
-          [tekst('spel.droog'), 'wolken'],
-          [tekst('spel.zon'), 'helder'],
-          [tekst('spel.regen'), 'regen'],
-        ].map(([t, w]) => ({
-          t,
-          aan: (ovState.weer || 'wolken') === w,
-          blijf: 1,
-          f: () => {
-            ovState.weer = w;
-            setWeather(w, true);
-          },
-        })),
-      };
+      weer = weerKeuze(w => {
+        ovState.weer = w;
+        setWeather(w, true);
+      });
     const kies = { kop: tekst('spel.nieuweDienst'), opties: [{ t: tekst('spel.lijnEnRichting'), f: () => vraag() }] };
     /* zolang je niet rijdt kies je eerst lijn en richting in het keuzescherm */ if (!pl.tram?.drv && !G.busDienst)
       return [kies, uren, weer];
@@ -240,6 +230,7 @@ export default {
       kies,
       ...(R.length ? [richting] : []),
       rit,
+      ...omroepKeuzes(),
       uren,
       weer,
       ...(H.length

@@ -24,6 +24,7 @@ for (const [id, direct] of [
   ['praat', 1],
   ['keuze', 1],
   ['tuner', 1],
+  ['omroep', 1],
 ])
   laag({
     naam: id,
