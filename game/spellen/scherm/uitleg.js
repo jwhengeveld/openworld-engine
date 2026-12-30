@@ -135,7 +135,7 @@ const helpRegels = () => {
 /** onderaan altijd het beeld: 1 2 3 kiest op straat, bovenaf of miniatuur (de gekozen is gemarkeerd), en daaronder wat je binnen dat beeld nog kunt */
 const BEELDEN = ['3d', 'top', 'iso'];
 function beeldRegels(e, m) {
-  if (G.gameMode === 'drone' || pl.mode === 'drone') return;
+  if (G.gameMode === 'drone' || pl.mode === 'drone' || G.kijkVast?.()) return;
   const nu = G.kijkNu || '3d',
     heeft = k => m.some(r => r[1].split(' ').includes(k));
   const rij = el('div', { className: 'beeld' }, tekst('hulp.beeld.' + nu));

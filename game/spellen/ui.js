@@ -4,6 +4,7 @@ import { STAD, wijkvak, eigenSleutel } from '../engine/kern/stad.js';
 import { ui } from '../engine/kern/melding.js';
 import { roep } from '../engine/kern/haken.js';
 import { G, clamp, lerp } from '../engine/kern/core.js';
+import { regels } from '../engine/kern/spelregels.js';
 import { pl, nearThing } from '../engine/speler/player.js';
 import { streetAt } from '../engine/wereld/net.js';
 import { fmt } from '../engine/kern/voortgang.js';
@@ -247,8 +248,8 @@ export function updateUI(dt, cam) {
     set(tnit, pl.mode === 'car' || pl.mode === 'plane' ? K.nitro : pl.swim || pl.mode === 'bike' ? K.sneller : K.ren);
   if (tfr) {
     const gm = G.gameMode;
-    const eigen = gm === 'kart' || gm === 'brandweer' || gm === 'politie',
-      showF = eigen || (!!(gm === 'gta' || gm === 'zombie') && !veh); /* schieten kan niet vanuit een voertuig */
+    const metKnop = gm === 'kart' || gm === 'brandweer' || gm === 'politie',
+      showF = metKnop || (!!(gm === 'gta' || gm === 'zombie') && !veh); /* schieten kan niet vanuit een voertuig */
     show(tfr, showF);
     if (showF)
       set(
@@ -263,6 +264,28 @@ export function updateUI(dt, cam) {
                 : K.vuur)
       );
   }
+  /* een eigen voertuig noemt zelf zijn knoppen; wat het niet noemt is er niet */
+  const eigen = pl.mode === 'car' && regels.besturing?.aanraak,
+    ta = $('t-aim'),
+    tc = $('t-cam');
+  if (eigen) {
+    for (const [knop, naam] of [
+      [tfr, eigen.vuur],
+      [ta, eigen.richt],
+      [thb, eigen.rem],
+      [$('t-horn'), eigen.extra],
+    ]) {
+      show(knop, !!naam);
+      if (naam) set(knop, naam);
+    }
+    show(tnit, false);
+  } else if (eigenWas) {
+    // de richtknop zet het volgende spel zelf (syncHudStatic)
+    show($('t-horn'), true);
+    show(tnit, true);
+  }
+  eigenWas = !!eigen;
+  show(tc, !G.kijkVast?.());
   /* vastgereden of in het water: met een tik terug op de rijbaan (toets K) */
   const tw = $('t-weg');
   if (tw) {
@@ -274,7 +297,7 @@ export function updateUI(dt, cam) {
     tw.classList.toggle('roept', !!pl.teWater);
   }
   const th = $('t-horn');
-  if (th)
+  if (th && !eigen)
     set(
       th,
       pl.mode === 'car'
@@ -291,7 +314,8 @@ export function updateUI(dt, cam) {
     );
 }
 let UT = 0,
-  vastT = -99;
+  vastT = -99,
+  eigenWas = false;
 /** uitslag van een dienst met tram of bus; de beste score per lijn blijft bewaard */
 G.uitslag = (id, titel, u, opnieuw) => {
   const e = $('uitslag');

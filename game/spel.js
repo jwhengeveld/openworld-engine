@@ -195,6 +195,7 @@ import {
   startKart,
   kartUseItem,
   grantKartItem,
+  spelVan,
 } from './spellen/modes.js';
 import { selectWeapon, cycleWeapon, herlaad } from './spellen/actie/combat.js';
 import { toonVerder, hervatNu, bewaarNu } from './spellen/bewaar/bewaar.js';
@@ -709,6 +710,7 @@ function wisselStand() {
 }
 function style(n) {
   if (!playing || ui.open || G.gameMode === 'drone') return;
+  if (spelVan(G.gameMode)?.kijkVast) return; // dit spel heeft één eigen camera
   if (pl.mode === 'drone') leave(true);
   if (!setView(n)) return;
   if (!EIGEN_KIJK.has(G.gameMode)) {
@@ -720,8 +722,9 @@ function style(n) {
   marks();
   help(9);
 }
+G.kijkVast = () => !!spelVan(G.gameMode)?.kijkVast;
 G.kijkBij = id => {
-  setView(EIGEN_KIJK.has(id) ? '3d' : G.set.view || 'top');
+  setView(EIGEN_KIJK.has(id) || spelVan(id)?.kijkVast ? '3d' : G.set.view || 'top');
   marks();
 };
 /** spellen met een eigen camera beginnen op straat; de rest zoals je het laatst koos */ const EIGEN_KIJK = new Set([

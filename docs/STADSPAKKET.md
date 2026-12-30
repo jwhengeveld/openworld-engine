@@ -122,6 +122,8 @@ haak('bouwLaat', scene => {
 });
 ```
 
+Voor een spel staan er ook bouwstenen in: een eigen voertuig (`eigenVoertuig`, `legeStad`, `omver`, zie [SPELLEN.md](SPELLEN.md#een-eigen-voertuig)), de weg waar je begint (`startWeg`, `beginPlek`), invoer (`input`), rook en vonken (`puff`, `sparks`), een knal (`ontplof`, alleen als `slotOpen()`), hoe ver en van welke kant je iets hoort (`hoor`), en veel dezelfde dingen in één keer tekenen (`Veel`).
+
 De haken staan in [ENGINE.md](ENGINE.md). Voor je eigen pakket krijg je erbij:
 
 | Naam | Doet |

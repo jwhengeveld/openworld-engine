@@ -103,7 +103,7 @@ export default {
   prompt() {},           // tekst onderin als er iets te doen is
   neer(reden) {},        // de speler is uitgeschakeld
   fase() {},             // vrije tekst voor wie wil weten in welk deel je zit
-  // vlaggen: geheim, politie (gezocht worden aan), hp (gezondheidsbalk), vuurknop,
+  // vlaggen: kijkVast (eigen camera, geen andere kijkstanden), geheim, politie (gezocht worden aan), hp (gezondheidsbalk), vuurknop,
   // geenBranden, eigenBord (spel zet zelf het straatnaambord), css (laadt spel.css uit de map)
 };
 ```
@@ -127,6 +127,44 @@ De engine kent je spel niet. Moet ze zich anders gedragen, dan zeg je dat met `r
 ```js
 regels: { autoVast: true, hud: 'race' },
 ```
+
+### Een eigen voertuig
+
+Een tank, een grasmaaier of een hovercraft: jouw spel rekent uit waar hij rijdt en waar de camera hangt, `eigenVoertuig()` regelt de rest (instappen, motorgeluid, kaart, aanraakknoppen, uitstappen). Alles hieronder staat in de vaste ingang, dus een pakket hoeft geen `engineMax` te zetten:
+
+```js
+import { eigenVoertuig, legeStad, omver, input, ground, clamp } from 'openworld';
+
+let wagen, q;
+start() {
+  legeStad();                                  // geen mensen en rijdend verkeer, zolang dit spel loopt
+  q = { x: 0, z: 0, y: 0, h: 0, v: 0, gas: 0 };
+  wagen = eigenVoertuig({
+    x: q.x, z: q.z, h: q.h,
+    motor: 'diesel',                           // of 'zwaar', 'kart'
+    dicht: new Set(['KeyC']),                  // toetsen die nu niets doen
+    aanraak: { vuur: 'Schieten', richt: 'Vizier', extra: 'Wissel' }, // knoppen op een tablet; wat je niet noemt is er niet
+    stap(dt) {
+      q.gas = input.y;
+      q.v += (input.y * 12 - q.v) * dt;
+      q.h -= input.x * dt;
+      q.x += Math.cos(q.h) * q.v * dt;         // vooruit is (cos h, -sin h)
+      q.z -= Math.sin(q.h) * q.v * dt;
+      q.y = ground(q.x, q.z, q.y + 1).h;
+      omver({ ...q, lang: 3, breed: 1.5 });    // palen en bomen om, geparkeerde auto's opzij
+      wagen.zet(q);
+    },
+    camera(dt, cam, zetFov) {
+      cam.position.set(q.x - Math.cos(q.h) * 9, q.y + 4, q.z + Math.sin(q.h) * 9);
+      cam.lookAt(q.x, q.y + 1.5, q.z);
+      zetFov(60);
+    },
+  });
+},
+stop() { wagen?.weg(); wagen = null; },
+```
+
+Zet op het spel zelf `kijkVast: true` als er maar één camera is: het beeld staat dan op straat en de toetsen 1, 2 en 3 doen niets. Een uitgewerkt voorbeeld is het tankspel: [openworld-tanks](https://github.com/jwhengeveld/openworld-tanks).
 
 Tijdens het spelen stel je ze bij met `import { regels } from '../../engine/kern/spelregels.js'`.
 
@@ -198,6 +236,8 @@ Sluit een ronde af met `toonUitslag` uit `uitslag.js`; het logboek haakt daar va
 ```js
 toonUitslag({ kop: 'Gewonnen', baan: 'Tikkertje', rijen: [{ naam: 'Jij', tijd: '1:30', ik: true }], knoppen: [['Nog een keer', opnieuw]], meta: { gewonnen: true } });
 ```
+
+Een spel uit een pakket geeft met `meta: { ervaring: 25 }` op hoeveel ervaring een ronde waard is (5 tot 60, gewoon 10).
 
 Een klus zonder uitslagscherm meldt zich met het venster-event `ng-gedaan`; dat geeft ervaring en de voorbijgangers reageren erop:
 

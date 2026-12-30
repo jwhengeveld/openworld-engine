@@ -40,6 +40,8 @@ Schema: [`../schema/pack-2.schema.json`](../schema/pack-2.schema.json). Field na
 
 Package code may import `three`, its own files by relative path, and `openworld`: the stable entry point, listed in `game/spellen/ingang.js`, which keeps working within a major version. `openworld/engine/…` is allowed but may change with any version. No `fetch`, no `import.meta.url`, no outside addresses; use `bestand()`, `bytes()` or `lees()` for your own files and `tekst()` for translated strings from `teksten/<lang>.json`.
 
+For games the entry point also has building blocks: your own vehicle (`eigenVoertuig` takes care of getting in, engine sound, map, touch buttons and getting out; you write `stap(dt)` for driving and `camera(dt, cam, zetFov)`), an empty city (`legeStad`), knocking over poles and trees and shoving parked cars (`omver`), the road where the player starts (`startWeg`, `beginPlek`), input (`input`), smoke and sparks (`puff`, `sparks`), an explosion (`ontplof`, only when `slotOpen()`), where a sound comes from (`hoor`) and drawing many copies at once (`Veel`). Set `kijkVast: true` on a game with a single camera of its own, and pass `meta: { ervaring: 25 }` to `toonUitslag` for experience points. Worked example: [openworld-tanks](https://github.com/jwhengeveld/openworld-tanks).
+
 A game in a package has the same shape as a folder in `game/spellen/` (see [../SPELLEN.md](../SPELLEN.md), Dutch). Extensions: [EXTENSIONS.md](EXTENSIONS.md).
 
 ## How code runs

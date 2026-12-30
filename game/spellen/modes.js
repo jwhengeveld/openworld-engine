@@ -165,6 +165,8 @@ export function selectMode(id) {
 
 /** het spel dat nu loopt (niets bij een los spelpakket) */
 export const nu = () => SPEL[active];
+/** de beschrijving van een spel, of niets */
+export const spelVan = id => SPEL[id];
 
 export function buildModes(scene) {
   SPELLEN.filter(s => s.volwassen).forEach(bewaakStart);

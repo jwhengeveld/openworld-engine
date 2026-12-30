@@ -27,7 +27,7 @@ export {
   rayWalls,
 } from '../engine/kern/core.js';
 export { opTegel, afTegel } from '../engine/wereld/world.js';
-export { nearest, streetAt, navigate, CARS, FEET } from '../engine/wereld/net.js';
+export { nearest, streetAt, navigate, startWeg, beginPlek, CARS, FEET } from '../engine/wereld/net.js';
 export { setWeather, season } from '../engine/beeld/sky.js';
 /**
  * Roept f(t) aan zodra het stuk kaart rond (x, z) geladen is, en opnieuw als de speler er later terugkomt. Dit is de plek voor muren:
@@ -41,9 +41,16 @@ export { GB, Scatter, propMat } from '../engine/bouw/geo.js';
 export { laadGlb } from '../engine/bouw/glb.js';
 export { bordTex, signMesh, letters } from '../engine/bouw/bordtekst.js';
 export { soort, zetNeer, plaatsPerTegel } from '../engine/leven/spul/spul.js';
+export { Veel, verweef } from '../engine/kern/core.js';
+// ---- een eigen voertuig (docs/SPELLEN.md, "Een eigen voertuig")
+export { eigenVoertuig, legeStad, omver } from '../engine/speler/voertuig.js';
+// ---- rook, vonken, knallen, en hoe hard je iets op een plek hoort
+export { puff, sparks } from '../engine/effect/fx.js';
+export { ontplof, hoor } from '../engine/effect/knal.js';
+export { slotOpen } from '../engine/kern/slot.js';
 // ---- de speler, meldingen en geluid
 export { pl, place } from '../engine/speler/player.js';
-export { on } from '../engine/kern/input.js';
+export { on, input } from '../engine/kern/input.js';
 export { ui } from '../engine/kern/melding.js';
 export { sfx } from '../engine/geluid/audio.js';
 export { laadEigen, speel, lus } from '../engine/geluid/klank.js';

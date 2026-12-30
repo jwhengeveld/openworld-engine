@@ -3,7 +3,7 @@
 const getal = s => +String(s ?? '').replace(/\D/g, '') || 0;
 /**
  * Wat er gebeurde als gegevens, los van de taal. Een spel geeft die zelf mee als meta: { vraag } (geen einde), { record }, { les, ster },
- * { examen, geslaagd, punten }, { alles }, { top }, { landing }, { ringen }, { race }, { landing, totaal }, { punten } of { sterren }.
+ * { examen, geslaagd, punten }, { alles }, { top }, { landing }, { ringen }, { race }, { landing, totaal }, { punten } of { sterren }. Een spel uit een pakket geeft { ervaring } mee: 5 tot 60 punten.
  * Zonder meta lezen we het uit de Nederlandse tekst: dat werkt voor spellen die nog niet vertaald zijn.
  */
 export function gegevens(m, { kop = '', baan = '', rijen = [], tekst = '', meta }, dienstLog) {
@@ -80,5 +80,8 @@ export function telBeurt(m, info, u, { tel, zet, geefXP }) {
     tel('sloop_ronde');
     zet('sloop_punten', u.punten || 0);
     geefXP(Math.min(60, Math.floor((u.punten || 0) / 200)));
+  } else if (m?.includes('/')) {
+    // een spel uit een pakket: het geeft zelf op wat een ronde waard is
+    geefXP(Math.max(5, Math.min(60, Math.round(+u.ervaring) || 10)));
   } else if (m === 'vrij' && u.sterren) tel('sterronde');
 }
