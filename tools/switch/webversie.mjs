@@ -25,14 +25,40 @@ cpSync(path.join(WORTEL, 'game'), doel, {
     return r.startsWith('..') || !r || r.split(path.sep)[0] === stad || !statSync(path.join(steden, r.split(path.sep)[0])).isDirectory(); // prettier-ignore
   },
 });
+/** Op de Switch verandert history.replaceState het adres niet en doen location.reload() en location.href = … niets. Het spel krijgt daarom een eigen
+ *  adres-object (NG_PLEK); naar een ander adres gaan kan daar alleen met een echte tik op een link, dus die komt over het hele scherm.
+ *  import.meta.url en workers zijn er ook niet zeker: het eerste wordt bij het inpakken een vast adres, het tweede gaat uit (kern/platen.js kan zonder). */
 const kop = `<script>
 (() => {
-  const P = new URLSearchParams(location.search);
+  const thuis = new URL('./', document.baseURI || location.href).href,
+    begin = new URL(location.href && location.href !== 'about:blank' ? location.href : thuis + 'index.html'),
+    P = begin.searchParams;
+  globalThis.NG_HIER = thuis;
+  globalThis.NG_SWITCH = true;
+  try { globalThis.Worker = undefined; } catch (e) {}
   if (!P.has('plat')) {
     P.set('plat', '');
-    for (const [k, v] of Object.entries(${JSON.stringify({ ...STAND, stad })})) if (!P.has(k)) P.set(k, v);
-    history.replaceState(null, '', '?' + P);
+    for (const [k, v] of Object.entries(${JSON.stringify(STAND)})) if (!P.has(k)) P.set(k, v);
+    if (!P.has('stad')) P.set('stad', ${JSON.stringify(stad)});
   }
+  let nu = begin;
+  const ga = naar => {
+    const u = new URL(naar, nu.href);
+    for (const k of ['plat', ...Object.keys(${JSON.stringify(STAND)})]) if (!u.searchParams.has(k)) u.searchParams.set(k, P.get(k) || '');
+    const a = document.createElement('a');
+    a.id = 'ng-verder';
+    a.setAttribute('href', u.href);
+    a.textContent = 'Tik op het scherm om verder te gaan';
+    a.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;z-index:99998;background:#16232b;color:#fff;font:26px sans-serif;text-align:center;line-height:100vh;text-decoration:none';
+    document.getElementById('ng-verder')?.remove();
+    document.body.appendChild(a);
+  };
+  const L = { assign: ga, replace: ga, reload: () => ga(nu.href), toString: () => nu.href };
+  for (const k of ['origin', 'protocol', 'host', 'hostname', 'port', 'pathname']) Object.defineProperty(L, k, { get: () => nu[k] });
+  for (const k of ['href', 'search', 'hash']) Object.defineProperty(L, k, { get: () => nu[k], set: v => { const u = new URL(nu.href); if (k === 'href') return ga(v); u[k] = v; ga(u.href); } });
+  globalThis.NG_PLEK = L;
+  const schrijf = (_, __, u) => { if (u != null) nu = new URL(u, nu.href); };
+  try { history.replaceState = schrijf; history.pushState = schrijf; } catch (e) {}
   let n = 0;
   const meld = t => {
     console.error('[openworld] ' + t);
@@ -44,6 +70,17 @@ const kop = `<script>
   };
   addEventListener('error', e => meld(e.message + ' ' + (e.filename || '').split('/').pop() + ':' + e.lineno));
   addEventListener('unhandledrejection', e => meld('' + (e.reason?.stack || e.reason)));
+  // alle modules in een keer klaarzetten: Brewser haalt er zelf hoogstens 512 op en kent geen import() met een naam die pas later bekend is
+  const M = globalThis.nxjsPageModules;
+  if (M && globalThis.Switch) {
+    try {
+      const pad = decodeURIComponent(thuis).replace(/^brewser:\\/\\//i, 'sdmc:/switch/brewser/') + 'modules.json',
+        A = JSON.parse(new TextDecoder().decode(Switch.readFileSync(pad)));
+      for (const k in A) M.setSource(new URL(k, thuis).href, A[k]);
+    } catch (e) {
+      meld('modules klaarzetten: ' + e.message);
+    }
+  }
 })();
 </script>
 `,
@@ -51,6 +88,29 @@ const kop = `<script>
   html = readFileSync(blad, 'utf8');
 if (!html.includes('<script type="importmap">')) throw new Error('index.html heeft geen importmap meer');
 writeFileSync(blad, html.replace('<script type="importmap">', kop + '<script type="importmap">'));
+/** past één module aan op de Switch: vaste adressen in plaats van import.meta.url, en het eigen adres-object in plaats van location */
+export function pasAan(bron, pad) {
+  let t = bron.replaceAll('import.meta.url', `(globalThis.NG_HIER+${JSON.stringify(pad)})`);
+  t = t.replace(/\b(?:globalThis|window)\.location\b/g, 'globalThis.NG_PLEK');
+  return /(?<![.\w'"-])location(?=[.\s);,])/.test(t.replace(/\/\/.*|\/\*[^]*?\*\//g, '')) && !/['"]location['"]/.test(t)
+    ? 'const location = globalThis.NG_PLEK;' + t
+    : t;
+}
+const modules = {};
+(function door(m) {
+  for (const e of readdirSync(m, { withFileTypes: true })) {
+    const p = path.join(m, e.name),
+      r = path.relative(doel, p).split(path.sep).join('/');
+    if (e.isDirectory()) door(p);
+    else if (e.name.endsWith('.js')) {
+      const oud = readFileSync(p, 'utf8'),
+        t = r.startsWith('vendor/') ? oud : pasAan(oud, r);
+      if (t !== oud) writeFileSync(p, t);
+      modules[r] = t;
+    }
+  }
+})(doel);
+writeFileSync(path.join(doel, 'modules.json'), JSON.stringify(modules));
 const { versie } = JSON.parse(readFileSync(path.join(WORTEL, 'game/engine/versie.json'), 'utf8'));
 writeFileSync(
   path.join(doel, 'manifest.json'),

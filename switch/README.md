@@ -204,6 +204,9 @@ Naast deze app is er een tweede vorm: het echte spel uit `game/`, met dezelfde p
 node tools/switch/webversie.mjs --uit <nieuwe map> [--stad nieuwegein]
 ```
 
-Zet de map `switch` uit de uitvoer op de SD-kaart. Het spel start in de stand `zuinig`, zonder neerslag (`?droog`) en met `?plat`: dan vertaalt
+Zet de map `switch` uit de uitvoer op de SD-kaart, naast `brewser.nro`, en open het spel in Brewser. Start het homebrewmenu met R ingedrukt op een gewoon spel: dan is er genoeg geheugen. Het spel start in de stand `zuinig`, zonder neerslag (`?droog`) en met `?plat`: dan vertaalt
 `game/engine/beeld/platgl.js` de uniform-blokken, omdat de videodriver van de Switch daar moeite mee heeft. Een fout komt als rode balk in beeld en in
-`sdmc:/switch/nxjs-debug.log`. Getest in een browser waarin de ontbrekende onderdelen uitstaan, nog niet op een echte Switch.
+`sdmc:/switch/nxjs-debug.log`. Brewser kan het adres van een bladzijde niet zelf veranderen. Kies je iets waarvoor het spel opnieuw moet starten, dan verschijnt een vol scherm waarop je één keer tikt.
+Alle scripts gaan bij de start in één keer mee (`modules.json`). Landen, steden en uitbreidingen ophalen werkt in deze vorm nog niet.
+
+Getest in een browser waarin de ontbrekende onderdelen uitstaan, nog niet op een echte Switch.
