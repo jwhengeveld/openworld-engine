@@ -89,7 +89,7 @@ Tweeëntwintig stappen, in deze volgorde. Wat klaar is wordt de volgende keer ov
 | raster | luchtfoto en hoogtekaart | Beeldmateriaal Nederland, AHN |
 | bgt | grond, water, panden, straatmeubilair | BGT |
 | borden * | echte verkeersborden met plek en richting | NDW |
-| snelweg * | ingemeten strepen, pijlen, vangrails, portalen en matrixborden van de rijkswegen; ligt er geen rijksweg, dan slaat het script dit over | Rijkswaterstaat |
+| snelweg * | ingemeten strepen, pijlen, vangrails, portalen, matrixborden, lichtmasten, hectometerborden en rijstroken van de rijkswegen; ligt er geen rijksweg, dan slaat het script dit over | Rijkswaterstaat |
 | drukte * | inwoners per hectare | CBS |
 | automix * | soorten en kleuren auto's (landelijk) | RDW |
 | kunst * | beelden en monumenten | Wikidata |

@@ -259,6 +259,27 @@ function opKaart({ punten: L, lijn }) {
   }
   return U.filter(l => l.length > 1);
 }
+/** het verkeer rijdt midden op de rijstrook die getekend is: zet per punt van de weg neer hoe ver rechts die ligt */
+function zetStrook(e, rij) {
+  if (!e.o || !rij.length) return;
+  const M = (e.gemeten ||= []);
+  let s = 0,
+    j = 0;
+  e.p.forEach((q, i) => {
+    if (i) s += Math.hypot(q[0] - e.p[i - 1][0], q[2] - e.p[i - 1][2]);
+    while (j < rij.length - 1 && Math.abs(rij[j + 1][0] - s) <= Math.abs(rij[j][0] - s)) j++;
+    if (Math.abs(rij[j][0] - s) < 8) M[i] = rij[j][1];
+  });
+  // waar niets te meten viel (een afslag) de dichtstbijzijnde meting, maar nooit buiten de weg
+  e.strook = e.p.map((q, i) => {
+    if (M[i] !== undefined) return M[i];
+    for (let d = 1; d < e.p.length; d++) {
+      const u = M[i - d] ?? M[i + d];
+      if (u !== undefined) return Math.max(-q[3], Math.min(q[3], u));
+    }
+    return 0;
+  });
+}
 function* bouw(k, v) {
   const strepen = [],
     rails = [],
@@ -285,6 +306,7 @@ function* bouw(k, v) {
       een: !!e.o,
       rechts: ZIJ > 0,
     });
+    zetStrook(e, U.rij);
     for (const s of U.strepen) {
       if (s.deel) {
         // liggen twee wegen op hetzelfde asfalt, dan tekent alleen de eerste de deelstrepen
@@ -343,6 +365,7 @@ export function buildBelijning(s) {
     }),
     {
       key: 'streep',
+      fEmis: 'totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,1.);',
       // van ver wordt een streep nooit smaller dan een beeldpunt, maar wel lichter: dan flikkert hij niet weg
       vHead: 'attribute vec3 aZ; varying vec2 vZ;',
       vBegin: 'float zd=length(position-uCam); float zb=max(aZ.z,zd*uPx.y*.75); vZ=vec2(aZ.z/zb,zd); transformed.xz+=aZ.xy*zb; transformed.y+=zd*.0006;', // prettier-ignore
@@ -352,9 +375,11 @@ export function buildBelijning(s) {
   );
   staal = patch(new T.MeshStandardMaterial({ color: 0x8b9094, roughness: 0.42, metalness: 0.6, side: T.DoubleSide }), {
     key: 'vangrail',
+    fEmis: 'totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,1.);',
   });
   beton = patch(new T.MeshStandardMaterial({ color: 0x9c9a93, roughness: 0.9, side: T.DoubleSide }), {
     key: 'barrier',
+    fEmis: 'totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,1.);',
     fColor: 'diffuseColor.rgb*=.82+.3*vn(vW.xz*.7+vW.y*2.)*(.6+.4*vn(vW.xz*9.));',
   });
 }

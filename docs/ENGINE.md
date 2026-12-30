@@ -212,6 +212,16 @@ Haalt een apparaat het tijdens het spelen niet, dan stapt `zetTrap` in `spel.js`
 | `world.js` | De wereld opbouwen: grond, gebouwen, water en de verre stad, en welke tegel klaarstaat. |
 | `zaak.js` | Winkels in de buurt waar je zo naar binnen loopt. |
 
+#### `wereld/weg/`: de snelweg en andere grote wegen
+
+| bestand | wat het doet |
+|---|---|
+| `snelweg.js` | Haalt `data/snelweg.json` op als de stad die laag heeft. |
+| `gemeten.js` | Rekenwerk op de ingemeten lijnen: strepen, pijlen, rijbanen en een rit over een rijstrook. Zonder beeld, dus los te toetsen. |
+| `rijbaan.js` | Meet een weg zonder gegevens op aan het asfalt: hoeveel stroken, waar de strepen en de vangrails komen, waar het verkeer rijdt. |
+| `belijning.js` | Bouwt strepen, vangrails en barriers per vak, en geeft het verkeer door waar de rijstrook ligt. |
+| `masten.js` | Lichtmasten met hun licht op de weg, en de groene hectometerbordjes. |
+
 #### `wereld/tegel/`: een tegel uitpakken
 
 | Bestand | Wat |
@@ -301,6 +311,7 @@ Haalt een apparaat het tijdens het spelen niet, dan stapt `zetTrap` in `spel.js`
 | `aankleden.js` | Kleding en spullen: een mens aankleden en een bouwpakket tekenen. |
 | `aanvoer.js` | Hoe druk het is: nieuwe auto's, fietsers en mensen net buiten beeld laten beginnen en verre laten verdwijnen. |
 | `actors.js` | Alles wat beweegt in de stad: de lijsten met auto's, fietsers en mensen, en de stap per beeld die ze laat komen, bewegen en verdwijnen. |
+| `snelverkeer.js` | Verkeer op de ingemeten snelweg: afstand houden, inhalen, rechts houden, ritsen bij een oprit, en aan het eind van een afrit verder als stadsverkeer. |
 | `autos.js` | Een auto maken (soort, kleur, bestuurder), en wat er met hem gebeurt als hij geraakt wordt en los uitglijdt. |
 | `bijsturen.js` | Het verkeer bijsturen vanuit een spel: een auto laten vertragen, naar de kant sturen of laten stoppen voor mensen op straat. |
 | `boten.js` | Boten op het water. |

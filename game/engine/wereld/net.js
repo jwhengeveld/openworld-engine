@@ -179,7 +179,8 @@ export class Route {
     for (let i = 0; i < n; i++) {
       const a = P[Math.max(0, i - 1)],
         b = P[Math.min(n - 1, i + 1)],
-        o = clamp(O, -P[i][3], P[i][3]);
+        // is de rijstrook ingemeten (leven/snelverkeer.js) of getekend (weg/belijning.js), dan daarop rijden
+        o = e.strook && dir > 0 ? e.strook[i] : clamp(O, -P[i][3], P[i][3]);
       let dx = b[0] - a[0],
         dz = b[2] - a[2];
       const L = Math.hypot(dx, dz) || 1;

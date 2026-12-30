@@ -7,6 +7,7 @@ import { opTegel, afTegel, opGat } from './world.js';
 import { opVak } from './vakken.js';
 import { LAND } from '../kern/land.js';
 import { lichtmast } from './lichtmast.js';
+import { bouwMasten } from './weg/masten.js';
 export const poles = new Hash(10);
 /** de speelrekken: wat er staat, zodat een spel er een kan overnemen */
 export const speel = { sc: null };
@@ -284,6 +285,7 @@ export async function buildProps(scene, W) {
   naamborden(scene, W.bordnamen);
   spoor(scene, W.rails);
   lampen();
+  bouwMasten(scene, poles, glans);
 }
 /** lichtkaart: een venster van 640 m rond de speler met de gloed van lantaarns en winkels, 1 m per beeldpunt */
 const LN = 640;
@@ -291,6 +293,7 @@ let lc,
   lg,
   lt,
   vlek,
+  mastVlek,
   lx = 1e9,
   lz = 1e9;
 const lcel = new Map(),
@@ -305,7 +308,7 @@ const vlekje = (r, st) => {
   g.fillRect(0, 0, 2 * r, 2 * r);
   return c;
 };
-/** een lichtvlek op de lichtkaart, k = sterkte van een etalage (0 = lantaarn) */
+/** een lichtvlek op de lichtkaart, k = sterkte van een etalage (0 = lantaarn, -1 = hoge mast langs de snelweg) */
 function glans(x, z, k) {
   const e = [x, z, k, 0],
     c = Math.floor(x / LC) * 1000 + Math.floor(z / LC),
@@ -325,6 +328,10 @@ function lampen() {
   vlek = vlekje(
     16,
     Array.from({ length: 9 }, (_, k) => [k / 8, (0.62 / Math.pow(1 + ((k * 2) / 5.2) ** 2, 1.7)) * (1 - (k / 8) ** 3)])
+  );
+  mastVlek = vlekje(
+    30,
+    Array.from({ length: 9 }, (_, k) => [k / 8, 0.3 * Math.cos((k / 8) * 1.57) ** 1.6])
   );
   const w = vlekje(10, [
     [0, 1],
@@ -351,13 +358,14 @@ function lampVenster(x, z) {
   lg.globalCompositeOperation = 'lighter';
   const h = LN / 2,
     q = G.lampVlek;
-  for (let i = Math.floor((lx - h - 16) / LC); i <= Math.floor((lx + h + 16) / LC); i++)
-    for (let j = Math.floor((lz - h - 16) / LC); j <= Math.floor((lz + h + 16) / LC); j++)
+  for (let i = Math.floor((lx - h - 30) / LC); i <= Math.floor((lx + h + 30) / LC); i++)
+    for (let j = Math.floor((lz - h - 30) / LC); j <= Math.floor((lz + h + 30) / LC); j++)
       for (const [a, b, k, uit] of lcel.get(i * 1000 + j) || []) {
         if (uit) continue;
         const u = a - lx + h,
           v = b - lz + h;
-        if (k) {
+        if (k < 0) lg.drawImage(mastVlek, u - 30, v - 30);
+        else if (k) {
           lg.globalAlpha = k * 0.5;
           lg.drawImage(q, u - 10, v - 10);
           lg.globalAlpha = 1;

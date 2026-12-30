@@ -179,3 +179,123 @@ export function volgHoogte(V, op, los = op) {
   for (let i = U.length - 2; i >= 0; i--) if (U[i] === null) vul(i, U[i + 1]);
   return U;
 }
+// ---- rijbanen
+/** de rijbanen uit het bestand: { soort, a, b, p } met p = [{ x, z, n, L }]: om de twintig meter een punt, en de rijstroken als meters rechts ervan */
+export const rijbanen = B =>
+  B.map(r => {
+    const p = [];
+    for (let i = 4, k = 0; k < r[3]; k++) {
+      const n = r[i + 3];
+      p.push({ x: r[i] / 100, z: r[i + 1] / 100, n: r[i + 2], L: r.slice(i + 4, i + 4 + n).map(q => q / 10) });
+      i += 4 + n;
+    }
+    p.forEach((q, i) => {
+      const v = p[Math.max(0, i - 1)],
+        w = p[Math.min(p.length - 1, i + 1)],
+        l = Math.hypot(w.x - v.x, w.z - v.z) || 1;
+      q.dx = (w.x - v.x) / l;
+      q.dz = (w.z - v.z) / l;
+    });
+    return { soort: r[0], a: r[1], b: r[2], p };
+  });
+/** waar rijstrook i van punt q ligt */
+export const strookPunt = (q, i) => ({ x: q.x - q.dz * q.L[i], z: q.z + q.dx * q.L[i] });
+
+/** Een rit over de rijbanen: volgt een rijstrook, kiest op een splitsing een kant die in het verlengde ligt, en is op te vragen per meter.
+ *  uit = knoop -> rijbanen die daar beginnen. at(s) geeft plek en richting; ver geeft aan hoe ver hij vooruit bekend moet zijn */
+export class Baanrit {
+  constructor(uit, baan, k, i, loot = Math.random) {
+    Object.assign(this, { uit, loot, p: [], s: 0, idx: 0, zij: 0, end: false });
+    this.zet(baan, k, i, 0);
+    this.extend();
+    this.s = 0;
+  }
+  zet(b, k, i, s) {
+    const q = b.p[k];
+    this.p.push({ ...strookPunt(q, i), s, b, k, i, dx: q.dx, dz: q.dz });
+  }
+  /** welke rijstrook van punt q ligt het best in het verlengde van punt l: [afstand, nummer] */
+  past(l, q) {
+    const u = (q.x - l.x) * l.dx + (q.z - l.z) * l.dz;
+    let best = [1e9, 0];
+    q.L.forEach((_, i) => {
+      const w = strookPunt(q, i),
+        d = Math.abs((w.x - l.x) * -l.dz + (w.z - l.z) * l.dx - ((q.dx * -l.dz + q.dz * l.dx) * u) / 2);
+      if (d < best[0]) best = [d, i];
+    });
+    return best;
+  }
+  volgende() {
+    const l = this.p.at(-1);
+    let b = l.b,
+      k = l.k + 1;
+    if (k >= b.p.length) {
+      const K = (this.uit.get(b.b) || [])
+        .filter(q => q.p.length > 1)
+        .map(q => [q, ...this.past(l, q.p[1]), Math.abs(q.p[0].dx * l.dx + q.p[0].dz * l.dz)]);
+      let goed = K.filter(q => q[1] < 2.4);
+      if (!goed.length) goed = K.sort((a, c) => a[1] - c[1]).slice(0, 1).filter(q => q[1] < 9); // prettier-ignore
+      if (!goed.length) return false;
+      b = goed[Math.min(goed.length - 1, Math.floor(this.loot() * goed.length))][0];
+      k = 1;
+    }
+    // schuift de strook hier opzij (een splitsing of een nieuwe strook), neem er dan een langer stuk voor
+    const d = this.past(l, b.p[k])[0];
+    if (d > 0.6) k = Math.min(b.p.length - 1, k + (d > 1.8 ? 3 : d > 1.1 ? 2 : 1));
+    const q = b.p[k],
+      i = this.past(l, q)[1],
+      w = strookPunt(q, i);
+    this.zet(b, k, i, l.s + Math.max(0.1, Math.hypot(w.x - l.x, w.z - l.z)));
+    return true;
+  }
+  extend(ver = 160) {
+    while (!this.end && this.p.at(-1).s < this.s + ver) if (!this.volgende()) this.end = true;
+  }
+  trim() {
+    while (this.p.length > 4 && this.p[2].s < this.s - 25) this.p.shift();
+  }
+  /** naar de strook links (-1) of rechts (+1); false als die er niet is */
+  wissel(d) {
+    const j = this.p.findIndex(q => q.s > this.s + 1),
+      q = this.p[j];
+    if (j < 1 || !(q.i + d >= 0 && q.i + d < q.b.p[q.k].L.length)) return false;
+    const v = this.p[j - 1],
+      i0 = v.i + d,
+      was = this.at(this.s);
+    if (i0 >= 0 && i0 < v.b.p[v.k].L.length) Object.assign(v, strookPunt(v.b.p[v.k], i0), { i: i0 });
+    this.p.length = j + 1;
+    Object.assign(q, strookPunt(q.b.p[q.k], q.i + d), { i: q.i + d });
+    this.end = false;
+    this.extend();
+    const nu = this.at(this.s);
+    this.zij += (was.x - nu.x) * -nu.dz + (was.z - nu.z) * nu.dx;
+    return true;
+  }
+  at(s, o = {}) {
+    const P = this.p;
+    let i = Math.max(0, Math.min(P.length - 2, this.idx));
+    while (i > 0 && P[i].s > s) i--;
+    while (i < P.length - 2 && P[i + 1].s < s) i++;
+    this.idx = i;
+    const a = P[i],
+      b = P[Math.min(P.length - 1, i + 1)],
+      l = b.s - a.s || 1,
+      t = (s - a.s) / l,
+      t2 = t * t,
+      t3 = t2 * t,
+      // vloeiend door de punten: de richting in elk punt is die van de weg
+      h0 = 2 * t3 - 3 * t2 + 1,
+      h1 = t3 - 2 * t2 + t,
+      h2 = -2 * t3 + 3 * t2,
+      h3 = t3 - t2,
+      buiten = t < 0 || t > 1;
+    o.x = buiten ? a.x + (b.x - a.x) * t : a.x * h0 + a.dx * l * h1 + b.x * h2 + b.dx * l * h3;
+    o.z = buiten ? a.z + (b.z - a.z) * t : a.z * h0 + a.dz * l * h1 + b.z * h2 + b.dz * l * h3;
+    o.dx = a.dx + (b.dx - a.dx) * Math.max(0, Math.min(1, t));
+    o.dz = a.dz + (b.dz - a.dz) * Math.max(0, Math.min(1, t));
+    o.x -= o.dz * this.zij;
+    o.z += o.dx * this.zij;
+    o.q = b;
+    return o;
+  }
+}

@@ -230,7 +230,7 @@ export function drive(c, dt, i, pl) {
         lv = 0,
         wie = null;
       cars.near(a.x, a.z, 7.5, o => {
-        if (o === c || (o.state === 'park' && o.home)) return;
+        if (o === c || (o.state === 'park' && o.home) || Math.abs(o.y - c.y) > 3) return; // boven of onder ons door
         const dx = o.x - a.x,
           dz = o.z - a.z,
           co = Math.cos(o.h),

@@ -19,6 +19,7 @@ import { CNT, vulAan } from './aanvoer.js';
 import { rebuildPedGrid, walk } from './voetgangers.js';
 import { drive } from './verkeer.js';
 import { ride } from './fietsers.js';
+import { updateSnelweg } from './snelverkeer.js';
 export { maakAgent, makeCar, bump } from './autos.js';
 export { outfit } from './kleding.js';
 export { spoorBij } from './verkeer.js';
@@ -112,6 +113,7 @@ export function updateActors(dt, cam, pl) {
   rebuildPedGrid();
   vulAan(dt, N, cr * (live.aan ? clamp(wegDruk(), 0.12, 1.3) : night), wet);
   for (let i = moving.length - 1; i >= 0; i--) drive(moving[i], dt, i, pl);
+  updateSnelweg(dt, pl);
   for (let i = riders.length - 1; i >= 0; i--) ride(riders[i], dt, i, pl);
   for (let i = people.length - 1; i >= 0; i--) walk(people[i], dt, i, pl);
   for (const c of loose) slide(c, dt);

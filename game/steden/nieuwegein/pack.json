@@ -6,7 +6,7 @@
   "versie": "2.3.2",
   "engineMin": "2.4.1",
   "aantalBestanden": 710,
-  "totaalBytes": 100933355,
+  "totaalBytes": 101054141,
   "bestanden": [
     {
       "pad": "bakens.js",
@@ -170,8 +170,8 @@
     },
     {
       "pad": "data/snelweg.json",
-      "grootte": 374456,
-      "hash": "2d17f5d31ab1b4f3"
+      "grootte": 495242,
+      "hash": "d65a637e30a2a3c8"
     },
     {
       "pad": "data/straatkleur.png",

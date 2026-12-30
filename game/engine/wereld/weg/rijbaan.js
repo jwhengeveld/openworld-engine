@@ -103,10 +103,11 @@ export function stroken(b, snel) {
 }
 /** Strepen en vangrails van een rijbaan.
  *  @param p de aslijn; @param o { isWeg, isBerm, snel, een: eenrichting, rechts: er wordt rechts gereden, van, tot: alleen dit stuk, in meters }
- *  @returns { strepen: [{ breed, punten }], rails: [punten] }, elk punt { x, y, z, nx, nz } */
+ *  @returns { strepen: [{ breed, punten }], rails: [punten], rij: [[s, u]] }, elk punt { x, y, z, nx, nz }; rij = hoe ver rechts van de aslijn het midden van de buitenste rijstrook ligt */
 export function rijbaan(p, { isWeg, isBerm, snel = false, een = true, rechts = true, van = 0, tot = Infinity }) {
   const strepen = [],
-    rails = [];
+    rails = [],
+    rij = [];
   for (const heel of stukken(meet(p, isWeg, van - OVER, tot + OVER))) {
     const S = heel.filter(q => q.s >= van && q.s < tot + STAP);
     if (S.length < 2) continue;
@@ -135,6 +136,7 @@ export function rijbaan(p, { isWeg, isBerm, snel = false, een = true, rechts = t
         b = q.re - INZET - (rechts ? vlucht : 0);
       return a + ((b - a) * i) / n;
     };
+    for (const q of S) rij.push([q.s, plek(q, rechts ? n - 0.5 : 0.5)]);
     for (let i = 1; i < n; i++)
       // drie meter streep, negen meter niets; elke derde meting is een streep
       for (let j = 0; j < S.length - 1; j++)
@@ -150,5 +152,5 @@ export function rijbaan(p, { isWeg, isBerm, snel = false, een = true, rechts = t
         }
     if (vlucht) strepen.push({ breed: 0.2, punten: S.map(q => op(q, plek(q, rechts ? n : 0))) });
   }
-  return { strepen, rails };
+  return { strepen, rails, rij };
 }

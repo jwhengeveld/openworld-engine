@@ -9,6 +9,7 @@ import { makeCar } from './autos.js';
 import { fietsOk } from './fietsers.js';
 import { FEETB } from './voetgangers.js';
 import { wissel, groot } from './verkeer.js';
+import { ruimSnelweg } from './snelverkeer.js';
 
 export const CNT = { laag: [30, 60, 16], middel: [56, 125, 34], hoog: [84, 200, 52], ultra: [110, 260, 68] };
 function spawnRoute(kinds, off, corner, rMin, rMax, weight, opt = {}) {
@@ -53,6 +54,7 @@ export function ruimVerkeer() {
     cars.del(c);
   }
   moving.length = riders.length = people.length = 0;
+  ruimSnelweg();
 }
 let spawnT = 0,
   first = true;

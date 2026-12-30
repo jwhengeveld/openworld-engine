@@ -11,7 +11,7 @@ Kaartgegevens (steden/<id>/data)
 - (c) OpenStreetMap-bijdragers, ODbL (https://opendatacommons.org/licenses/odbl/), via Overture Maps Foundation.
 - Zaken in een stad die automatisch is gemaakt: Overture Maps Places (Meta, Microsoft en anderen, CDLA Permissive 2.0). Adressen: BAG via Overture Maps (CC0).
 - Verkeersborden (borden.json): Nationaal Dataportaal Wegverkeer (NDW), CC0.
-- Strepen, pijlen, vangrails en portalen van de snelweg (snelweg.json): Rijkswaterstaat, Kerngis droog, CC0.
+- Strepen, pijlen, vangrails, portalen, lichtmasten en hectometerborden van de snelweg (snelweg.json): Rijkswaterstaat, Kerngis droog, CC0. De rijbanen in hetzelfde bestand: Rijkswaterstaat, Nationaal Wegenbestand via PDOK, CC0.
 - Drukte per buurt (drukte.png): (c) CBS, vierkantstatistieken 100 m via PDOK, CC BY 4.0, bewerkt tot een raster van inwoners per hectare.
 - Soorten en kleuren auto's: RDW Open Data, Gekentekende voertuigen, CC0 (landelijke cijfers, in de engine verwerkt).
 - Kunstwerken en monumenten (kunst.json): Wikidata, CC0.

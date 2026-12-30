@@ -10,6 +10,8 @@ import {
   poortBij,
   bordenBij,
   volgHoogte,
+  rijbanen,
+  Baanrit,
 } from '../../../game/engine/wereld/weg/gemeten.js';
 
 const vak = (x, z) => Math.floor(x / 125) * 1000 + Math.floor(z / 125),
@@ -67,4 +69,34 @@ test('een lijn die van de grond komt blijft onder het viaduct, een lijn over de 
   assert.deepEqual(volgHoogte(onder, false), [2, 2, 2, 2]);
   assert.deepEqual(volgHoogte(over, false), [8.6, 9, 9.1, 9.2]);
   assert.deepEqual(volgHoogte([{ t: 0, d: 13 }], true), [13]);
+});
+// een rechte baan naar het oosten met twee stroken, die splitst in een vervolg (twee stroken) en een afrit naar rechts (een strook)
+const weg = () => {
+  const recht = (a, b, x0, n, L) => [0, a, b, n, ...Array.from({ length: n }, (_, i) => [(x0 + i * 20) * 100, 0, 0, L.length, ...L]).flat()], // prettier-ignore
+    af = [2, 2, 4, 3, 10000, 500, 0, 1, 0, 12000, 600, 0, 1, 0, 14000, 900, 0, 1, 0],
+    B = rijbanen([recht(1, 2, 0, 6, [-18, 18]), recht(2, 3, 100, 6, [-18, 18]), af]),
+    uit = new Map([[1, [B[0]]], [2, [B[1], B[2]]]]); // prettier-ignore
+  return { B, uit };
+};
+test('een rit blijft op zijn strook en loopt over de knoop door tot het eind', () => {
+  const { B, uit } = weg(),
+    r = new Baanrit(uit, B[0], 0, 0, () => 0);
+  r.extend(1000);
+  assert.ok(r.end);
+  for (let s = 0; s < 200; s += 7) {
+    const q = r.at(s);
+    assert.ok(Math.abs(q.x - s) < 0.3 && Math.abs(q.z + 1.8) < 0.1, `${s}: ${q.x} ${q.z}`);
+  }
+});
+test('van strook wisselen gaat zonder sprong en kan niet van de weg af', () => {
+  const { B, uit } = weg(),
+    r = new Baanrit(uit, B[0], 0, 0, () => 0);
+  r.s = 30;
+  const voor = r.at(30);
+  assert.equal(r.wissel(-1), false);
+  assert.equal(r.wissel(1), true);
+  const na = r.at(30);
+  assert.ok(Math.hypot(voor.x - na.x, voor.z - na.z) < 0.3);
+  r.zij = 0;
+  assert.ok(Math.abs(r.at(80).z - 1.8) < 0.2);
 });
