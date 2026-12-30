@@ -650,7 +650,7 @@ export default {
     'over.bronNl':
       'Kadaster en PDOK: BGT, BAG en 3D Basisvoorziening. Het Waterschapshuis: AHN. Luchtfoto: Beeldmateriaal Nederland via PDOK, CC BY 4.0. <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-bijdragers</a>, ODbL. Zoeken: Locatieserver van PDOK en Nominatim.',
     'over.bronWereld':
-      '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-bijdragers</a>, ODbL, opgehaald via Overpass. Hoogte: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a> van Mapzen en Tilezen, met onder meer SRTM en EU-DEM. Zoeken: Nominatim.',
+      '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-bijdragers</a>, ODbL, opgehaald via Overpass. Hoogte: Mapterhorn, anders <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a> van Mapzen en Tilezen, met onder meer SRTM en EU-DEM. Zoeken: Nominatim.',
     geenBrowser: 'Deze browser kan zelf geen stad maken. Probeer een nieuwere browser.',
     nieuwePlek: 'Een nieuwe plek',
     traag: 'Het duurt iets langer dan anders. De kaart antwoordt traag.',
