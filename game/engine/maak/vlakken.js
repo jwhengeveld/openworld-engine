@@ -2,6 +2,7 @@
 import { opp, strook, doos, zwaar, rechthoek, rang } from './meetkunde.js';
 import { blok, VULLING } from './panden.js';
 import { ringen } from './bronnen.js';
+import { gebouwen, buurthoogte, bekend, meter } from './gebouwen.js';
 import { SOORT } from './inrichting.js';
 
 // ---- Nederland: de BGT
@@ -198,7 +199,8 @@ const BREED = {
 const klinker = t => /paving_stones|sett|cobble|brick/.test(t.surface || '');
 function wegklasse(t) {
   const h = t.highway;
-  if (h === 'cycleway') return klinker(t) ? 4 : 3;
+  // rode fietspaden zijn iets Nederlands: elders alleen waar de kaart rood zegt
+  if (h === 'cycleway') return klinker(t) ? 4 : /red/.test(t['surface:colour'] || '') ? 3 : 6;
   if (h === 'steps') return 21;
   if (h === 'pedestrian') return 14;
   if (h === 'footway')
@@ -356,21 +358,24 @@ const kleur = s => {
 };
 /** opgetrokken uit de plattegrond: hoogte uit de kaart als die er staat, anders naar soort en grootte */
 export function pandenOsm(K, osm, V) {
-  const P = [];
-  for (const e of osm) {
-    const t = e.tags || {};
-    if (!t.building || t.building === 'no' || t.location === 'underground' || +t.layer < 0) continue;
-    for (const R of ringen(e)) {
+  const P = [],
+    L = gebouwen(osm),
+    buurt = buurthoogte(L);
+  for (const q0 of L) {
+    const { e, t, R, van } = q0;
+    {
       const m2 = Math.abs(opp(R[0])),
         c = zwaar(R[0]);
       if (m2 < 5 || c[0] < V.x || c[0] > V.x + V.w || -c[1] < V.z || -c[1] > V.z + V.h) continue;
       const nr = e.id % 1e9,
         h1 = ((nr * 7919) % 997) / 997,
-        s = t.building,
-        klein = /^(shed|garage|garages|carport|hut|greenhouse|kiosk|roof)$/.test(s) || (s === 'yes' && m2 < 38),
-        kerk = /church|chapel|cathedral|mosque/.test(s);
-      let nok = parseFloat(t.height),
-        vh = parseFloat(t['roof:height']);
+        eigen = van ? (t['building:part'] !== 'yes' ? t['building:part'] : van.building) : t.building,
+        klein = /^(shed|garage|garages|carport|hut|greenhouse|kiosk|roof)$/.test(eigen) || (!van && eigen === 'yes' && m2 < 38), // prettier-ignore
+        kerk = /church|chapel|cathedral|mosque/.test(eigen),
+        /* waar een onderdeel begint: een opbouw of een poort */ onder = meter(t.min_height) || (+t['building:min_level'] || 0) * 3 || 0, // prettier-ignore
+        wijk = !klein && !kerk && !van && m2 > 60 && !(bekend(t) > 0) ? buurt(...c) : NaN;
+      let nok = meter(t.height),
+        vh = meter(t['roof:height']);
       const lagen = +t['building:levels'],
         dl = +t['roof:levels'] || 0,
         q = R.length === 1 ? rechthoek(R[0]) : null,
@@ -379,11 +384,13 @@ export function pandenOsm(K, osm, V) {
         schuin = vorm
           ? !/flat/.test(vorm)
           : (!klein &&
+              !van &&
               net &&
               m2 < 420 &&
               !(lagen > 5) &&
-              !/apartments|industrial|office|retail|commercial|supermarket|warehouse/.test(s)) ||
-            (kerk && net);
+              !(wijk > 11) &&
+              !/apartments|industrial|office|retail|commercial|supermarket|warehouse/.test(eigen)) ||
+            (kerk && net && !van);
       if (!(vh > 0)) vh = schuin && q ? Math.min(kerk ? 9 : 5, Math.max(1.4, q.B * 0.38)) : 0;
       if (!(nok > 1))
         nok =
@@ -393,15 +400,20 @@ export function pandenOsm(K, osm, V) {
               ? 2.7
               : kerk
                 ? 15
-                : m2 > 900
-                  ? 9
-                  : m2 > 350
-                    ? 10 + h1 * 3
-                    : 6 + h1 * 1.4 + vh;
-      if (nok > 330) continue;
+                : wijk > 0
+                  ? wijk * (0.85 + h1 * 0.3)
+                  : m2 > 900
+                    ? 9
+                    : m2 > 350
+                      ? 10 + h1 * 3
+                      : 6 + h1 * 1.4 + vh;
+      if (nok > 640 || nok <= onder) continue;
+      // een hoog gebouw zonder soort is in de stad vrijwel altijd een kantoor- of woontoren
+      const s = eigen === 'yes' && nok > 40 ? 'office' : eigen;
       const goot = Math.max(1.8, nok - vh);
       let z = 1e9;
       for (let i = 0; i < R[0].length; i += 2) z = Math.min(z, K.land.op(R[0][i], R[0][i + 1]));
+      const zweef = onder >= 2.5;
       let mid = K.land.op(...c);
       if (mid - z > 3) z = mid - 3;
       const dak = !schuin
@@ -424,13 +436,14 @@ export function pandenOsm(K, osm, V) {
               ]);
       P.push({
         nr,
-        t: blok(R, z, goot, nok, dak),
+        t: blok(R, z + onder, Math.max(zweef ? 0.2 : 1.8, goot - onder), nok - onder, dak),
         jaar,
-        gz: z + (mid - z) * 0.5,
+        gz: zweef ? z + onder : z + (mid - z) * 0.5,
+        zweef,
         soort: t.amenity === 'hospital' ? 'hospital' : s,
         dakkl: kleur(t['roof:colour']) || (schuin ? DAKPAN : PLAT)[nr % (schuin ? 6 : 4)],
       });
-      K.vl.push({ R, k: 18, n: 0, vast: 1 });
+      if (!zweef) K.vl.push({ R, k: 18, n: 0, vast: 1 });
     }
   }
   return P;

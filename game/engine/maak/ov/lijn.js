@@ -71,6 +71,8 @@ const uiteind = (w, c) => {
 /** Zet de wegen van een lijn achter elkaar in de rijrichting. W: [{ id, n: knopen, p: punten, een: 0 | 1 | -1, buiten }] in de volgorde van de bron; `buiten` ligt niet op de kaart.
  *  Een weg die op de verkeerde plek in de rij staat wordt opgezocht, een gat gaat over het wegennet (`net`, zie wegennet) en anders begint een nieuw stuk.
  *  Geeft [{ p, begin, eind, los, gat }]: begin en eind = daar begint of eindigt de lijn echt, los = de rijrichting is niet zeker, gat = zoveel meter overbrugd */
+/** langer dan dit wordt een gat in een lijn niet over het wegennet overbrugd, in meters */
+const MAXGAT = 450;
 export function ordenen(W, net) {
   const over = W.map((w, i) => ({ ...w, i })),
     uit = [];
@@ -146,8 +148,11 @@ export function ordenen(W, net) {
       E = v.p[v.n.indexOf(e)],
       doel = [w.n[0], w.n.at(-1)].filter(n => !w.een || ring(w) || n === (w.een > 0 ? w.n[0] : w.n.at(-1))),
       q = doel.map(n => [ver(E, w.p[w.n.indexOf(n)]), n]).sort((a, b) => a[0] - b[0])[0],
-      pad = q[0] < 15 ? { p: [w.p[w.n.indexOf(q[1])]], n: q[1], l: q[0] } : net?.(e, doel, 60 + q[0] * 2.5);
-    if (!pad || pad.l > 450) {
+      pad =
+        q[0] < 15
+          ? { p: [w.p[w.n.indexOf(q[1])]], n: q[1], l: q[0] }
+          : net?.(e, doel, Math.min(MAXGAT, 60 + q[0] * 2.5));
+    if (!pad || pad.l > MAXGAT) {
       sluit();
       begin(w);
       continue;
@@ -171,28 +176,51 @@ export function wegennet(W) {
       B = new Map();
       for (const w of W) w.n.forEach((n, i) => (B.get(n) || B.set(n, []).get(n)).push([w, i]));
     }
+    // alleen knopen die nog aan de beurt komen staan in de hoop: in een grote stad is zoeken door alle knopen veel te traag
     const D = new Map([[van, [0, null, null]]]),
-      af = new Set(),
+      H = [[0, van]],
       wil = new Set(doel);
-    for (;;) {
-      let k,
-        d = max;
-      for (const [n, q] of D) if (!af.has(n) && q[0] <= d) [k, d] = [n, q[0]];
-      if (k === undefined) return null;
+    while (H.length) {
+      const [d, k] = eraf(H);
+      if (d > D.get(k)[0]) continue; // intussen korter gevonden
       if (wil.has(k)) {
         const p = [];
         for (let n = k; n !== null; n = D.get(n)[1]) if (D.get(n)[2]) p.push(D.get(n)[2]);
         return { p: p.reverse(), n: k, l: d };
       }
-      af.add(k);
       for (const [w, i] of B.get(k) || [])
         for (const j of [i - 1, i + 1]) {
           if (j < 0 || j >= w.n.length || (w.een && (j - i) * w.een < 0)) continue;
           const l = d + ver(w.p[i], w.p[j]);
-          if (!(D.get(w.n[j])?.[0] <= l)) D.set(w.n[j], [l, k, w.p[j]]);
+          if (l <= max && !(D.get(w.n[j])?.[0] <= l)) {
+            D.set(w.n[j], [l, k, w.p[j]]);
+            erbij(H, [l, w.n[j]]);
+          }
         }
     }
+    return null;
   };
+}
+/** een hoop met het kleinste vooraan: [[afstand, knoop]] */
+function erbij(H, q) {
+  let i = H.push(q) - 1;
+  for (; i && H[(i - 1) >> 1][0] > q[0]; i = (i - 1) >> 1) H[i] = H[(i - 1) >> 1];
+  H[i] = q;
+}
+function eraf(H) {
+  const uit = H[0],
+    q = H.pop();
+  if (H.length) {
+    let i = 0;
+    for (let j = 1; j < H.length; j = 2 * i + 1) {
+      if (j + 1 < H.length && H[j + 1][0] < H[j][0]) j++;
+      if (H[j][0] >= q[0]) break;
+      H[i] = H[j];
+      i = j;
+    }
+    H[i] = q;
+  }
+  return uit;
 }
 
 // ---- knippen

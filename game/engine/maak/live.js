@@ -4,7 +4,7 @@ import { cityPackGet } from '../kern/cache.js';
 import { taal } from '../kern/taal/taal.js';
 import { zoek } from './zoeken.js';
 import { t as tekst2 } from '../taal/index.js';
-/** hoger maken als de bouw verandert: dan worden bewaarde plekken bij ?plek= opnieuw gemaakt */ const VERSIE = 11;
+/** hoger maken als de bouw verandert: dan worden bewaarde plekken bij ?plek= opnieuw gemaakt */ const VERSIE = 12;
 const $ = i => document.getElementById(i),
   kap = (v, a, b) => Math.max(a, Math.min(b, v));
 /** ?plek= uit het adres, of null */

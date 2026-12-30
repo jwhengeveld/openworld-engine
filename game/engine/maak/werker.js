@@ -60,13 +60,12 @@ onmessage = async ({ data: o }) => {
       /* kan deze browser vanuit een hulpdraad geen nieuwe starten, dan gaat het hier na elkaar */ vakken:
         typeof Worker === 'undefined'
           ? null
-          : async (L, osmBij, toon) => {
+          : (L, osmBij, toon) => {
               P = ploeg({ klaar, draden, elk, mb: 150 });
-              const uit = await Promise.all(L.map((q, i) => P.maak(q, osmBij(q), (d, wat) => toon(i, d, wat))));
-              P.stop();
-              return uit;
+              return i => P.maak(L[i], osmBij(L[i]), (d, wat) => toon(i, d, wat));
             },
     });
+    P?.stop();
     if (o.vervang && !(await cityPackWissel(klaar, o.id))) throw Error('opslag');
     await cityPackMetaPut(o.id, {
       naam: r.stad.naam,
@@ -135,7 +134,7 @@ async function verder(id, zuinig, t0) {
     tegelijk: P ? draden : 1,
     druk: () => (Date.now() - t0 < BUDGET * 1000 ? draden : rustig),
     hier,
-    meer: stad.bron === 'nl' ? null : details(plaats(...stad.plek, null)),
+    meer: stad.bron === 'nl' ? null : details(plaats(...stad.plek, null), stad.voet),
     lees: p => lees(id, p),
     maak: P
       ? (o, osm) => P.maak(o, osm)

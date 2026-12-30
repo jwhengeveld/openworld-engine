@@ -13,13 +13,11 @@ import { straatErbij, zaken, lijnen, doelSoort } from './aankleding.js';
 import { verdeelTegels, tegelBestand, verte, basisVak, hemelVak, vakBestand } from './bestanden.js';
 import { stroken } from './heel.js';
 const PAD = 20;
-/** wat van de kaart in de buurt van dit vak ligt */
-export function hier(O, V, pad = 60) {
-  const x0 = V.x - pad,
-    x1 = V.x + V.w + pad,
-    y1 = -V.z + pad,
-    y0 = -V.z - V.h - pad,
-    raakt = p => {
+/** de omsluitende rechthoek van een rij punten, één keer uitgerekend: in een grote stad wordt de kaart honderden keren doorzocht */
+const dozen = new WeakMap(),
+  doos = p => {
+    let q = dozen.get(p);
+    if (!q) {
       let a = 1e9,
         b = 1e9,
         c = -1e9,
@@ -30,6 +28,18 @@ export function hier(O, V, pad = 60) {
         if (p[i + 1] < b) b = p[i + 1];
         if (p[i + 1] > d) d = p[i + 1];
       }
+      dozen.set(p, (q = [a, b, c, d]));
+    }
+    return q;
+  };
+/** wat van de kaart in de buurt van dit vak ligt */
+export function hier(O, V, pad = 60) {
+  const x0 = V.x - pad,
+    x1 = V.x + V.w + pad,
+    y1 = -V.z + pad,
+    y0 = -V.z - V.h - pad,
+    raakt = p => {
+      const [a, b, c, d] = doos(p);
       return a < x1 && c > x0 && b < y1 && d > y0;
     };
   return O.filter(e =>
@@ -87,7 +97,7 @@ export async function vak(o, osm, h) {
   // ---- grond
   const nw = V.w + 2 * PAD,
     nh = V.h + 2 * PAD,
-    K = { V, hek: [], basis: o.basis, dsm: !!dsm, naad: o.naad },
+    K = { V, hek: [], geel: /^(US|CA)$/.test(o.land), basis: o.basis, dsm: !!dsm, naad: o.naad },
     D = dtm?.d || new Float32Array(nw * nh),
     S = dsm?.d;
   if (!dtm && (terr || dsm))

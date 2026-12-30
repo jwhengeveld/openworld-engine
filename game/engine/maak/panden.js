@@ -304,7 +304,8 @@ export function panden(K, P) {
       /* laagste dakrand */ m2 += o;
       mx += (o * (t[k] + t[k + 3] + t[k + 6])) / 3;
       my += (o * (t[k + 1] + t[k + 4] + t[k + 7])) / 3;
-      vul(pid, w, h, X0, Y1, 0.5, [[t[k], t[k + 1], t[k + 3], t[k + 4], t[k + 6], t[k + 7]]], i + 1);
+      if (!p.zweef) vul(pid, w, h, X0, Y1, 0.5, [[t[k], t[k + 1], t[k + 3], t[k + 4], t[k + 6], t[k + 7]]], i + 1); // prettier-ignore
+      // onder een zwevend onderdeel (een poort) kun je door
     }
     p.m2 = m2;
     p.c = m2 ? [mx / m2, my / m2] : [(a + c) / 2, (b + d) / 2];

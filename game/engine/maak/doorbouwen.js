@@ -9,13 +9,13 @@ export function samen(O, D) {
   return [...O.filter(e => !er.has(e.type + e.id)), ...D];
 }
 /** Gebouwen en grond buiten Nederland per groep vakken: één vraag tegelijk aan OpenStreetMap, met een pauze ertussen; de laatste vier antwoorden blijven bij de hand */
-export function details(P) {
+export function details(P, voet = false) {
   const M = new Map();
   let rij = Promise.resolve();
   return ({ k, V }) => {
     let q = M.get(k);
     if (!q) {
-      q = rij.then(() => osmVlakken(P, V)).catch(e => (M.delete(k), Promise.reject(e)));
+      q = rij.then(() => osmVlakken(P, V, 60, voet)).catch(e => (M.delete(k), Promise.reject(e)));
       rij = q.then(
         () => wacht(1000),
         () => wacht(4000)
