@@ -1,5 +1,5 @@
 // De beweging van de koerier: lopen, springen, aan de lijn slingeren, tegen gevels op en de lijntrek. Alleen rekenwerk, in vaste stappen.
-// De wereld komt van buiten: { vloer(x,z,y), muur(p,straal,y,hoogte,n), binnen(x,z,y), water(x,z) }. p is {x,z}; n krijgt de normaal van de muur.
+// De wereld komt van buiten: { vloer(x,z,y), dak(x,z), massief(x,z), diep(x,z), muur(p,straal,y,hoogte,n) }. p is {x,z}; n krijgt de normaal van de muur.
 
 export const H = 1 / 120; // vaste stap: 30 en 120 beelden per seconde geven dezelfde baan
 export const G9 = 15; // iets meer dan echt, dat voelt vlotter
@@ -7,6 +7,7 @@ export const HART = 1.1; // hier zit de lijn aan vast, boven de voeten
 export const STRAAL = 0.45;
 export const HOOG = 1.7;
 export const TOP_SNELHEID = 40;
+const OPSTAP = 3; // m: zo ver onder de dakrand stap je er nog op
 
 const n = { x: 0, z: 0 },
   p = { x: 0, z: 0, vx: 0, vz: 0 };
@@ -23,6 +24,7 @@ export function nieuw(x = 0, y = 0, z = 0) {
     t: 0, // tijd in deze fase
     acc: 0,
     vorig: { x, y, z },
+    goed: null, // de laatste plek buiten een huis of op een dak
     anker: { x: 0, y: 0, z: 0, soort: '' },
     L: 0, // lengte van de lijn
     wil: 0, // waar de lijn vanzelf naar inkort
@@ -189,6 +191,82 @@ function sturen(s, inv, kracht, h) {
   }
 }
 
+/** onder de vloer v gezakt? Zit je ver onder een dak, dan is dit geen landing maar een huis: dat lost buitenHuis op */
+const eronder = (s, w, v) => s.y <= v && (v - s.y < 1.2 || !w.massief(s.x, s.z));
+
+function onthoud(s) {
+  const g = (s.goed ||= { x: 0, y: 0, z: 0 });
+  g.x = s.x;
+  g.y = s.y;
+  g.z = s.z;
+}
+/** een huis is dicht. Vlak onder het dak (of boven de goot, waar geen gevel meer is) stap je erop, anders blijf je buiten; (ox, oz) is waar je vandaan komt */
+function buitenHuis(s, w, ox, oz) {
+  if (!w.massief(s.x, s.z)) return onthoud(s);
+  const diep = w.diep(s.x, s.z),
+    dak = w.dak(s.x, s.z),
+    gat = dak - s.y;
+  if (gat <= 0.01) return onthoud(s);
+  if (gat <= OPSTAP) {
+    p.x = s.x;
+    p.z = s.z;
+    p.vx = s.vx;
+    p.vz = s.vz;
+    if (diep || !w.muur(p, STRAAL + 0.3, s.y, HOOG, n)) {
+      if (gat <= 0.6) {
+        s.y = dak;
+        s.vy = Math.max(s.vy, 0);
+        return;
+      }
+      const v = Math.hypot(s.vx, s.vz) || 1;
+      s.nx = -s.vx / v;
+      s.nz = -s.vz / v;
+      klimNaar(s, s.x, dak, s.z);
+      s.klim.x0 = ox;
+      s.klim.z0 = oz;
+      return;
+    }
+  }
+  if (!diep) return;
+  // langs de gevel (of langs een hoger dak ernaast) schuiven als dat kan
+  const vrij = (x, z, op = 0.6) => !w.massief(x, z) || w.dak(x, z) <= s.y + op;
+  if (vrij(s.x, oz)) {
+    s.z = oz;
+    s.vz = 0;
+    onthoud(s);
+  } else if (vrij(ox, s.z)) {
+    s.x = ox;
+    s.vx = 0;
+    onthoud(s);
+  } else {
+    s.vx = s.vz = 0;
+    const g = s.goed;
+    if (g && Math.hypot(g.x - s.x, g.z - s.z) < 4 && (!w.massief(g.x, g.z) || Math.abs(g.y - s.y) < OPSTAP)) {
+      s.x = g.x;
+      s.z = g.z;
+      if (w.massief(g.x, g.z)) s.y = g.y;
+      return;
+    }
+    if (vrij(ox, oz, OPSTAP)) {
+      s.x = ox;
+      s.z = oz;
+      return;
+    }
+    for (let r = 0.5; r <= 3; r += 0.5)
+      for (let i = 0; i < 8; i++) {
+        const x = s.x + r * Math.cos((i * Math.PI) / 4),
+          z = s.z + r * Math.sin((i * Math.PI) / 4);
+        if (!vrij(x, z, OPSTAP) || w.vloer(x, z, s.y) > s.y + OPSTAP) continue;
+        s.x = x;
+        s.z = z;
+        return;
+      }
+    s.y = dak; // midden in een huis (begonnen in een winkel): dan het dak op
+    s.vy = 0;
+    zet(s, 'grond');
+  }
+}
+
 function neer(s, f) {
   const klap = -s.vy;
   s.y = f;
@@ -238,7 +316,9 @@ function kern(s, inv, w, h) {
       s.gebeurd = 'sprong';
     } else if (!(raak && plakken(s, inv, w))) {
       const v = w.vloer(s.x, s.z, s.y);
-      if (v > s.y + 0.6) {
+      if (v > s.y + 0.6 && w.massief(s.x, s.z)) {
+        // een huis of een hoger dak: buitenHuis beslist
+      } else if (v > s.y + 0.6) {
         s.x = ox; // een te hoge stap: blijf staan
         s.z = oz;
         s.vx = s.vz = 0;
@@ -259,7 +339,7 @@ function kern(s, inv, w, h) {
     schuif(s, h);
     if (!(botsen(s, w) && plakken(s, inv, w))) {
       const v = w.vloer(s.x, s.z, s.y);
-      if (s.y <= v && s.vy <= 0) neer(s, v);
+      if (s.vy <= 0 && eronder(s, w, v)) neer(s, v);
     }
   } else if (s.fase === 'lijn') slinger(s, inv, w, h);
   else if (s.fase === 'muur') muur(s, inv, w, h, spring);
@@ -281,10 +361,11 @@ function kern(s, inv, w, h) {
     return; // over de rand heen: hier niet botsen
   } else if (s.fase === 'trek') lijntrek(s, inv, w, h, spring);
 
-  if (w.binnen(s.x, s.z, s.y) && !w.binnen(ox, oz, s.y)) {
-    s.x = ox; // nooit een huis in
-    s.z = oz;
-    s.vx = s.vz = 0;
+  buitenHuis(s, w, ox, oz);
+  if (s.fase === 'lucht' && s.vy <= 0 && !w.massief(s.x, s.z)) {
+    // terug op straat gezet: daar kan de grond hoger liggen dan onder het huis
+    const v = w.vloer(s.x, s.z, s.y);
+    if (s.y < v) neer(s, v);
   }
 }
 
@@ -312,7 +393,7 @@ function slinger(s, inv, w, h) {
   schuif(s, h);
   const raak = botsen(s, w);
   const v = w.vloer(s.x, s.z, s.y);
-  if (s.y < v) {
+  if (eronder(s, w, v)) {
     s.y = v;
     if (s.vy < 0) s.vy = 0;
   }
@@ -381,7 +462,7 @@ function muur(s, inv, w, h, spring) {
   s.nx = nx;
   s.nz = nz;
   const vloer = w.vloer(s.x, s.z, s.y);
-  if (s.vy < 0 && s.y <= vloer) return neer(s, vloer);
+  if (s.vy < 0 && eronder(s, w, vloer)) return neer(s, vloer);
   if (!nog) {
     // de muur is op: over de dakrand klimmen, of hij hield opzij op
     const x = s.x - nx * 1.1,
@@ -432,5 +513,5 @@ function lijntrek(s, inv, w, h, spring) {
     }
   }
   const f = w.vloer(s.x, s.z, s.y);
-  if (s.y < f) s.y = f;
+  if (eronder(s, w, f)) s.y = f;
 }

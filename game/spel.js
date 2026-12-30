@@ -28,6 +28,7 @@ import { warmOp, bouwKlaar } from './engine/beeld/opwarmen.js';
 import { buildRenderer, resize, styleGrade, teken, GR, QUALITY } from './engine/beeld/render.js';
 import { ruimOp, vrij } from './engine/kern/geheugen.js';
 import { haalVooruit } from './engine/kern/vooruit.js';
+import { stap } from './engine/kern/stap.js';
 import {
   view,
   c3,
@@ -351,56 +352,77 @@ async function boot() {
       const key = k.slice(2);
       if (key in G.q) G.q[key] = Number(v);
     }
+  stap('gegevens');
   const [W] = await Promise.all([json('world'), laadNet()]);
+  stap('lucht');
   buildSky(R.scene, R.r);
   buildRain(R.scene);
+  stap('wereld');
   const eerst = Promise.all([buildWorld(R.scene), laadHemel(), laadWaren(), laadDieren()]);
   setTimeout(haalVooruit, 60);
   const [{ uni, basis }] = await eerst;
   await halt(1);
+  stap('natuur');
   await buildNature(R.scene, basis);
   await halt(2);
+  stap('winkels');
   await buildShops(R.scene, uni);
+  stap('winkels van de stad');
   await roepAf('bouwWinkels', R.scene, uni);
   await halt(2, 0.6);
+  stap('zaken');
   await buildZaken(R.scene, uni);
   (G.glow ||= []).push(...lampjes());
   await halt(3);
+  stap('spoor');
   gladSpoor(W);
   houdSpoorVrij([...(W.lijnen || []).flatMap(l => l.r || []), ...(W.rails || [])]);
+  stap('straatmeubels');
   await buildProps(R.scene, W);
   buildNet(W);
   beginpunt();
+  stap('mensen en verkeer');
   await buildActors(R.scene, W, buildLights());
+  stap('trams en treinen');
   buildTrams(R.scene, W);
   buildTreinen(R.scene, W);
+  stap('rommel op straat');
   buildClutter(R.scene, W);
   buildLife(R.scene, W, uni);
+  stap('eigen plekken van de stad');
   await roepAf('bouw', R.scene, W);
   buildFx(R.scene);
   G.vaar = W.vaar;
+  stap('borden');
   buildSigns(R.scene, W);
   await buildKunst(R.scene);
   buildBrugjes(R.scene);
   buildRiet(R.scene);
+  stap('laatste plekken van de stad');
   await roepAf('bouwLaat', R.scene, W);
+  stap('haltes');
   buildBorden(R.scene);
   buildBelijning(R.scene);
+  stap('speler');
   buildPlayer(R.scene);
   initBoot(R.scene);
   buildGame(R.scene, W);
   buildView(R.scene);
   buildContact(R.scene);
   buildSpiegel(R.scene, R.r);
+  stap('omgeving');
   await stroomKlaar(pl.x, pl.z);
   klaarMetLaden();
   await halt(3, 0.6);
+  stap('kramen en binnenruimtes');
   bouwKramen();
   while (werk(40, G.q.simpel ? 90 : 0)) await adem();
+  stap('spelonderdelen');
   buildSloop(R.scene);
   buildKnal(R.scene);
   buildPolitie(R.scene);
   buildRaces(R.scene);
+  stap("extra's van de stad");
   buildStadExtra(R.scene);
   buildMissies();
   buildModes(R.scene);
@@ -410,6 +432,7 @@ async function boot() {
     slowDur = Math.max(0.2, d);
     slowT = slowDur;
   };
+  stap('kaart');
   buildMap(W, basis);
   resize(R);
   addEventListener('resize', () => resize(R, scale));
@@ -656,6 +679,7 @@ async function boot() {
     kartUseItem,
     grantKartItem,
   };
+  stap('eerste beeld');
   window.ready = performance.now() - t0;
   losPak();
   const b = $('play');
@@ -667,6 +691,7 @@ async function boot() {
     requestAnimationFrame(loop);
     if (kapot) kapot();
     else {
+      stap('klaar');
       toonKeuze();
       toonVerder(start);
       naHerstel();

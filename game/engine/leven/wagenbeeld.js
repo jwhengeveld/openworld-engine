@@ -1,7 +1,7 @@
 // Opschriften en plaatjes op vrachtwagens, bussen en busjes.
 import { STAD } from '../kern/stad.js';
 import * as T from 'three';
-import { G } from '../kern/core.js';
+import { G, eenmalig } from '../kern/core.js';
 import { ambulanceBeeld, politieWoord } from './dienstlak.js';
 
 // ---- belettering: verzonnen bedrijven, plus politie en ambulance
@@ -211,7 +211,7 @@ function truckBeeld() {
     f();
     g.restore();
   });
-  return ctex(c);
+  return eenmalig(ctex(c));
 }
 let film = null;
 function busBeeld() {
@@ -334,7 +334,7 @@ function vanBeeld() {
   g.clearRect(0, 0, W, H);
   politieWoord(g, TX);
   g.restore();
-  return ctex(c);
+  return eenmalig(ctex(c));
 }
 let vb;
 export const BEL = {

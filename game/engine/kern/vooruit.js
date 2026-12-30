@@ -10,6 +10,8 @@ const KAAL = new Set(['bus', 'isetta', 'oma']),
   W = [...Object.keys(WAGENS), ...Object.keys(FIETSEN)];
 /** haalt alvast de bestanden op die na de eerste golf nodig zijn */
 export const haalVooruit = () =>
+  // van de SD-kaart is er niets te winnen: dan staat alles alleen maar tegelijk in het geheugen
+  globalThis.NG_SWITCH ||
   vooruit([
     stadsbestand('water.bin'),
     ...['imp', 'imp_n', 'imp_kaal', 'blad', 'bast'].map(t),

@@ -8,6 +8,8 @@ let ac = null,
   cur = -1,
   dj = 0,
   onTxt = () => {};
+/** zoveel seconden muziek staat er klaar: een beeld dat even blijft hangen laat dan geen gat vallen */
+export const VOORUIT = 0.7;
 const N = n => 440 * 2 ** ((n - 69) / 12),
   pick = a => a[(Math.random() * a.length) | 0];
 const R = [
@@ -222,6 +224,7 @@ export function tune(i) {
   st = 0;
   next = 0;
   dj = 6;
+  if (out) out.gain.value = 0; // wat er van de vorige zender nog klaarstaat hoor je zo niet
   onTxt(cur < 0 ? null : R[cur].n, cur < 0 ? '' : pick(R[cur].dj));
   return cur;
 }
@@ -238,7 +241,7 @@ export function playRadio(dt, on) {
     b = 60 / r.bpm / 4,
     n = ac.currentTime;
   if (next < n) next = n + 0.06;
-  while (next < n + 0.22) {
+  while (next < n + VOORUIT) {
     r.f(st++, next, b);
     next += b;
   }

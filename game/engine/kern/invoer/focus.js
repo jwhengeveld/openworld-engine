@@ -568,6 +568,9 @@ export const zetTekenaar = f => (beeld = f);
 
 // ---- controller
 const oud = new Map(); // controller -> knoppen van het vorige beeld
+let bovenNu = null, // wat er bovenop ligt; opnieuw zoeken kost tijd, dus alleen bij een andere knop en verder om de vier beelden
+  bovenBeurt = 0,
+  bovenKnop = '';
 let vast = null, // richting die ingedrukt blijft
   vastT = 0,
   laatsteLaag = null,
@@ -586,7 +589,11 @@ function stapPads(t) {
     menuStand.vol = menuStand.half = menuStand.aan = false;
     return;
   }
-  const b = boven();
+  let knop = '';
+  for (const p of P) for (const k in p.k) if (p.k[k] > 0.5) knop += p.op + k;
+  if (knop !== bovenKnop || ++bovenBeurt % 4 === 0 || (bovenNu && !bovenNu.el.isConnected)) bovenNu = boven();
+  bovenKnop = knop;
+  const b = bovenNu;
   if (b?.el !== laatsteLaag) {
     laatsteLaag = b?.el || null;
     halfAan = false;

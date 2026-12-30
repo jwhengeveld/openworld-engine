@@ -1,7 +1,7 @@
 // Een tekenvel met al het drukwerk van de winkels: etiketten, affiches, menuborden, schermen en naambordjes.
 import { STAD } from '../../kern/stad.js';
 import * as T from 'three';
-import { hash2, G, rng } from '../../kern/core.js';
+import { hash2, G, rng, eenmalig } from '../../kern/core.js';
 import { PI } from './vormen.js';
 
 // ---- etiketten: verzonnen huismerken, een plaat met 48 vakjes
@@ -83,7 +83,7 @@ export function etiketten() {
     g.strokeRect(X + 1, Y + 1, k - 2, k - 2);
     g.restore();
   });
-  const t = new T.CanvasTexture(c);
+  const t = eenmalig(new T.CanvasTexture(c));
   t.colorSpace = T.SRGBColorSpace;
   t.flipY = false;
   t.anisotropy = 8;
@@ -770,7 +770,7 @@ export function drukwerk() {
     rondje(141, 33, 4, '#e11d48');
     tk('u bent hier', 141, 22, 9, 80, '#9f1239', 800);
   });
-  const t = new T.CanvasTexture(c);
+  const t = eenmalig(new T.CanvasTexture(c));
   t.colorSpace = T.SRGBColorSpace;
   t.flipY = false;
   t.anisotropy = 8;

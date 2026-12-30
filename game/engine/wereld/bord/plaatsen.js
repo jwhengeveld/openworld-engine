@@ -1,6 +1,6 @@
 // Kiezen welk bord waar staat: uit de open kaart waar het bekend is, anders zoals het hoort.
 import * as T from 'three';
-import { plekken, kaartKlas, hash2, ground } from '../../kern/core.js';
+import { plekken, kaartKlas, hash2, ground, eenmalig } from '../../kern/core.js';
 import { nearest } from '../net.js';
 import { poles as paalHash } from '../props.js';
 import { Q, draw } from './tekenen.js';
@@ -205,7 +205,7 @@ export function maakBorden(KIND, mat, net_, paal) {
     draw(g, k);
     g.restore();
   });
-  const t = new T.CanvasTexture(c);
+  const t = eenmalig(new T.CanvasTexture(c));
   t.colorSpace = T.SRGBColorSpace;
   t.flipY = false;
   t.anisotropy = 8;

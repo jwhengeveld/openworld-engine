@@ -45,6 +45,21 @@ function split(s) {
   return uit.join(',');
 }
 
+// ---- een element bij zijn naam: hij loopt daarvoor telkens de hele pagina door, en het spel vraagt het bij elk beeld
+{
+  const van = Object.hasOwn(D, 'getElementById') ? D : Object.getPrototypeOf(D),
+    eerst = van.getElementById,
+    bekend = new Map();
+  van.getElementById = function (id) {
+    let e = bekend.get(id);
+    if (e?.isConnected && e.getAttribute('id') === id) return e;
+    e = eerst.call(this, id);
+    if (e?.isConnected) bekend.set(id, e);
+    else bekend.delete(id);
+    return e;
+  };
+}
+
 // ---- aandacht
 let nu = null;
 const meld = (e, soort) => {

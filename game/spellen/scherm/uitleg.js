@@ -191,7 +191,13 @@ export const help = (t = 14) => {
   helpK = helpStand();
   clearTimeout(help.t);
   e.style.opacity = 1;
-  if (G.set.toetsen === false) help.t = setTimeout(() => (e.style.opacity = 0), t * 1000);
+  e.style.display = '';
+  // eerst vervagen, dan echt weg: ook iets onzichtbaars kost op een zwak apparaat tekentijd
+  if (G.set.toetsen === false)
+    help.t = setTimeout(() => {
+      e.style.opacity = 0;
+      help.t = setTimeout(() => (e.style.display = 'none'), 600);
+    }, t * 1000);
 };
 /** de sneltoetsen blijven in beeld en wisselen mee met wat je doet; F1 haalt ze weg */
 let helpK = '';

@@ -11,6 +11,10 @@ export function eenmalig(t) {
     else if (i.close) {
       t.image = { width, height };
       i.close();
+    } else if (i.getContext) {
+      // een zelf getekende plaat: het doek zelf wordt leeg en klein
+      t.image = { width, height };
+      i.width = i.height = 1;
     }
   };
   return t;

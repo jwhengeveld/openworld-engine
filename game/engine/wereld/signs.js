@@ -2,7 +2,7 @@
 // Heeft de stad data/borden.json (tools/bronnen/borden_ndw.py), dan staan de echte borden van het NDW op hun plek en in hun richting.
 import { heeftLaag, STAD } from '../kern/stad.js';
 import * as T from 'three';
-import { json, G, rand, patch, ground, kaartKlas, hash2, collide, tegelOp } from '../kern/core.js';
+import { json, G, rand, patch, ground, kaartKlas, hash2, collide, tegelOp, eenmalig } from '../kern/core.js';
 import { opTegel, afTegel } from './world.js';
 import { GB, Scatter } from '../bouw/geo.js';
 import { net } from './net.js';
@@ -130,7 +130,7 @@ export function buildSigns(scene, W) {
     r.uv = [(i % nc) / nc, ((i / nc) | 0) / nr, ((i % nc) + 1) / nc, (((i / nc) | 0) + 1) / nr];
   });
   G.routeSigns = R;
-  const bt = new T.CanvasTexture(bc);
+  const bt = eenmalig(new T.CanvasTexture(bc));
   bt.colorSpace = T.SRGBColorSpace;
   bt.flipY = false;
   bt.anisotropy = 8;

@@ -110,6 +110,8 @@ De foto op het startscherm maakt `python3 switch/tools/foto.py`.
 - **Terug.** Menu, Instellingen, "Naar het startscherm". Wil het spel een andere stad openen, dan schrijft het `wens.json`; het startscherm opent die dan meteen.
 - **Beeld.** De stand is `zuinig`, zonder neerslag (`?droog`) en met `?plat`: dan vertaalt `game/engine/beeld/platgl.js` wat de videodriver van de Switch niet aankan.
 - **Fouten** staan in `sdmc:/switch/nxjs-debug.log`. Start het spel niet, dan staat de reden ook in een rode balk op het scherm.
+- **Waar het laden stopte.** Bij elk onderdeel schrijft `tools/switch/standboek.js` in `stap.txt` waar het is en hoeveel geheugen er in gebruik is, en ruimt het op. Stopt het spel halverwege, dan leest het startscherm dat de volgende keer voor.
+- **Groepen.** Brewser tekent elk ding uit een groep (bomen, ramen, auto's) apart, omdat één emulator het anders fout doet. `tools/switch/groepen.js` tekent een proefje; klopt dat, dan gaan groepen in één keer. Dat scheelt het meeste rekenwerk per beeld.
 - **Geen taaltabellen.** De V8 in Brewser kent geen `\p{L}` in zoekpatronen en maar een deel van `Intl`. `tools/switch/tekens.js` schrijft die patronen uit bij het inpakken (en bij code uit een pakket), `tools/switch/taal.js` vult `Intl`, `normalize` en `localeCompare` aan.
 
 ```bash

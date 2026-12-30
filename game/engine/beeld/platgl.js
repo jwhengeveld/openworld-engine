@@ -72,6 +72,7 @@ export function platHaal(t) {
 
 /** maakt van een WebGL 2-context er een die geen blokken meer nodig heeft */
 export function maakPlat(gl) {
+  globalThis.NG_VIDEO?.(gl); // een schil mag de verse context eerst zelf klaarzetten (de Switch: tools/switch/groepen.js)
   const UB = gl.UNIFORM_BUFFER,
     echt = {},
     neem = (n, f) => ((echt[n] = gl[n].bind(gl)), (gl[n] = f)),

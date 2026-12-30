@@ -44,7 +44,8 @@ export function krimpPlaten(r, meest, vlak) {
     } finally {
       /* kern/geheugen.js liet hem los: dan ook het grote plaatje zelf */ if (eens && !t.onUpdate) {
         t.image = { width: c.width, height: c.height };
-        im.close?.();
+        if (im.close) im.close();
+        else im.width = im.height = 1;
       } else t.image = im;
       c.width = c.height = 1;
     }

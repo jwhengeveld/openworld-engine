@@ -2,7 +2,7 @@
 // Ze houden rechts, bewaren afstand en gaan pas aan het eind van het kanaal terug naar het begin als er niemand kijkt.
 import { STAD } from '../kern/stad.js';
 import * as T from 'three';
-import { patch, taak, hash2 } from '../kern/core.js';
+import { patch, taak, hash2, eenmalig } from '../kern/core.js';
 import { GB } from '../bouw/geo.js';
 import { inSpiegel, inVerte } from '../beeld/spiegel.js';
 const PI = Math.PI,
@@ -574,7 +574,7 @@ function naamMesh(i, wit) {
       g.font = '600 32px "Helvetica Neue",Arial,sans-serif';
       g.fillText(THUISHAVEN, 512, k * 128 + 108);
     });
-    naamT = new T.CanvasTexture(c);
+    naamT = eenmalig(new T.CanvasTexture(c));
     naamT.colorSpace = T.SRGBColorSpace;
     naamT.anisotropy = 8;
   }

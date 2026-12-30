@@ -3,7 +3,7 @@ import { snelweg } from './weg/snelweg.js';
 import { poortBij, bordenBij } from './weg/gemeten.js';
 import { STAD } from '../kern/stad.js';
 import * as T from 'three';
-import { G, patch, plekken, cls, tegelOp, ground, clamp } from '../kern/core.js';
+import { G, patch, plekken, cls, tegelOp, ground, clamp, eenmalig } from '../kern/core.js';
 import { GB, propMat } from '../bouw/geo.js';
 import { live, vertrek, klok, sec, bijLive } from '../kern/live.js';
 import { perronPlekken } from '../ov/tram.js';
@@ -277,7 +277,7 @@ function matrixVel() {
         g.fill();
       }
   });
-  return verf(c);
+  return eenmalig(verf(c));
 }
 /** hoogte van de ligger */ const HL = 1;
 const cel = c => {

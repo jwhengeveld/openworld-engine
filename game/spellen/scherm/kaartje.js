@@ -153,7 +153,7 @@ function nogNiet(g) {
 /** overzichtskaart: 2 m per beeldpunt; vlakbij de speler ligt er een scherp stuk van een halve meter overheen */
 export function buildMap(W, B) {
   const c = document.createElement('canvas'),
-    f = Math.min(1, 4096 / Math.max(KN, KM)); // de kaart van een heel grote stad past anders niet in het geheugen van een telefoon
+    f = Math.min(1, (G.q.simpel ? 2048 : 4096) / Math.max(KN, KM)); // de kaart van een grote stad past anders niet in het geheugen van een telefoon
   c.width = Math.round(KN * f);
   c.height = Math.round(KM * f);
   const g = c.getContext('2d'),

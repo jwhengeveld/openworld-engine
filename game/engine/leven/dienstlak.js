@@ -1,7 +1,7 @@
 // De strepen en woorden op politiewagens en ambulances, uit de gegevens van het land (docs/LANDEN.md). Een land geeft kleuren en een woord, of tekent
 // zelf: politie.vlak (GLSL) met politie.woord, en ambulance.teken.
 import * as T from 'three';
-import { G } from '../kern/core.js';
+import { G, eenmalig } from '../kern/core.js';
 import { LAND } from '../kern/land.js';
 import { kleurGlsl as kl } from './kenteken.js';
 
@@ -133,7 +133,7 @@ export function ambulanceBeeld() {
       g.restore();
     };
   (A.teken || gewoon)({ g, vlak, tekst: (...a) => tekst(g, ...a), banen: (...a) => banen(g, ...a) });
-  const t = new T.CanvasTexture(c);
+  const t = eenmalig(new T.CanvasTexture(c));
   t.flipY = false;
   t.colorSpace = T.SRGBColorSpace;
   t.anisotropy = G.aniso || 8;

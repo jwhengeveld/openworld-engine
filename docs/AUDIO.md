@@ -14,6 +14,8 @@
 
 **Muzieklagen.** Elk nummer heeft drie even lange lagen die samen lopen. Laag 1 is er altijd, 2 en 3 komen erbij als het spannender wordt. Lengte en tempo staan in `muziek.json`.
 
+**Op telefoon en tablet** staat de muziek standaard uit (`loadSet` in `spellen/scherm/menu.js`); wie de schuif opentrekt hoort hem. Het geluid vraagt daar om een ruime voorraad (`latencyHint`, 85 ms), zodat een haperend beeld het niet laat stotteren.
+
 **Opnieuw maken.** `KENNEY="/pad/naar/Kenney/Audio" python3 tools/klank/effecten.py` en `python3 tools/klank/muziek.py`.
 
 **Een geluid erbij.** Voeg in `effecten.py` een `leg('naam', …)` toe, maak het bestand opnieuw en roep `speel('naam', sterkte)` aan. Leg dezelfde naam meerdere keren vast voor afwisseling. Geef lussen (motor, nitro) altijd een sterkte 0 als ze stoppen.

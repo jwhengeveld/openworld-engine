@@ -89,3 +89,5 @@ html body.pad.treinrit .hendel kbd[data-vorm]::before,html body.pad.treinrit .no
 #kart-hud.twee .kh{width:1280px;height:360px}
 #kart-hud.vier .kh{width:640px;height:360px}
 #kart-hud .vaart{bottom:56px}
+/* de hoeken van het kaartje worden er het ene beeld wel en het andere niet weggeknipt: een recht kaartje staat stil */
+#kaartje{border-radius:0}

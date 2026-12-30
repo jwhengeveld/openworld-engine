@@ -93,7 +93,10 @@ export function initAudio() {
     return;
   }
   try {
-    ac = new (window.AudioContext || window.webkitAudioContext)();
+    /* een telefoon hapert weleens: met een ruimere voorraad geluid hoor je dat niet. Een computer houdt de kortste vertraging */
+    ac = new (window.AudioContext || window.webkitAudioContext)(
+      G.mobile && !globalThis.NG_SWITCH ? { latencyHint: 0.085 } : {}
+    );
   } catch {
     return;
   }

@@ -43,6 +43,8 @@ cpSync(path.join(WORTEL, 'tools/switch/pagina.js'), path.join(doel, 'pagina.js')
 cpSync(path.join(WORTEL, 'tools/switch/css.js'), path.join(doel, 'brewsercss.js'));
 cpSync(path.join(WORTEL, 'tools/switch/tekens.js'), path.join(doel, 'brewsertekens.js'));
 cpSync(path.join(WORTEL, 'tools/switch/taal.js'), path.join(doel, 'brewsertaal.js'));
+cpSync(path.join(WORTEL, 'tools/switch/groepen.js'), path.join(doel, 'brewsergroepen.js'));
+cpSync(path.join(WORTEL, 'tools/switch/standboek.js'), path.join(doel, 'brewserstandboek.js'));
 cpSync(path.join(WORTEL, 'tools/switch/letters'), path.join(doel, 'vendor'), { recursive: true, filter: b => !path.basename(b).startsWith('._') });
 cpSync(path.join(WORTEL, 'tools/switch/opmaak.css'), path.join(doel, 'opmaak.css'));
 // de css: vertaald naar wat Brewser kent (css.js)
@@ -84,6 +86,7 @@ const kop = `<script>
   }
   const map = decodeURIComponent(thuis).replace(/^brewser:\\/\\//i, 'sdmc:/switch/brewser/'),
     lees = p => new TextDecoder().decode(Switch.readFileSync(map + p));
+  globalThis.NG_MAP = map;
   // de letters van het spel, als ttf: woff2 leest Brewser niet, en per letter kent hij maar één dikte
   for (const [naam, b] of [['Overpass', 'overpass'], ['Sofia', 'sofia-900i'], ['Caveat Brush', 'caveatbrush']])
     try {

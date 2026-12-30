@@ -94,7 +94,7 @@ export function updateUI(dt, cam) {
   mt -= dt;
   st -= dt;
   if (mt > 0) return;
-  mt = 1 / 20;
+  mt = globalThis.NG_SWITCH ? 0.1 : 0.05; // de kleine kaart opnieuw tekenen
   helpMee();
   const c = $('mini'),
     g = c.getContext('2d'),

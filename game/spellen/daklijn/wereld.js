@@ -1,32 +1,29 @@
 // De stad zoals de beweging hem ziet: vloeren, daken, muren en water. En de hoge plekken om te beginnen.
-import { collide, cls, ground, terrain, rand, CLS, GEB } from '../../engine/kern/core.js';
-import { top } from '../vleugelpak/hoogte.js';
+import { collide, cls, ground, plafond, terrain, rand, CLS, GEB } from '../../engine/kern/core.js';
+import { STAD } from '../../engine/kern/stad.js';
+import { top, dakGlad } from '../vleugelpak/hoogte.js';
 
 const binnenHuis = (x, z) => cls(x, z) === CLS.building;
+/** een huis of een overdekte straat: in dit spel is dat één dicht blok, je komt er nooit in */
+const massief = (x, z) => binnenHuis(x, z) || (!!STAD.hal?.bereik?.(x, z) && plafond(x, z, terrain(x, z) + 1) !== null);
+const RAND = 0.2; // m: zo ver kan een vakje van de grondkaart buiten de gevel uitsteken
 
 export const wereld = {
-  /** de vloer onder voeten op hoogte y: een dak als je erboven (of vlak eronder) bent, anders de straat of het brugdek */
+  massief,
+  /** echt binnen de gevel, dus niet op straat er vlak tegenaan */
+  diep: (x, z) =>
+    massief(x, z) && massief(x + RAND, z) && massief(x - RAND, z) && massief(x, z + RAND) && massief(x, z - RAND),
+  dak: (x, z) => dakGlad(x, z),
+  /** de vloer onder voeten op hoogte y: binnen de gevel altijd het dak, vlak ertegenaan alleen als je erbovenuit komt, en anders de straat of het brugdek */
   vloer(x, z, y) {
-    const g = ground(x, z, y + 0.6).h;
-    if (!binnenHuis(x, z)) return g;
-    const t = top(x, z);
-    return y >= t - 1.1 ? Math.max(g, t) : g;
+    const g = Math.max(ground(x, z, y + 0.6).h, terrain(x, z)); // een vloer van een kelder of winkel telt hier niet
+    if (!massief(x, z)) return g;
+    const t = dakGlad(x, z);
+    return y >= t - 1.1 || wereld.diep(x, z) ? Math.max(g, t) : g;
   },
   muur: (p, r, y, h, n) => collide(p, r, y, h, n),
-  /** diep in een huis, onder het dak */
-  binnen(x, z, y) {
-    return (
-      binnenHuis(x, z) &&
-      binnenHuis(x + 1.5, z) &&
-      binnenHuis(x - 1.5, z) &&
-      binnenHuis(x, z + 1.5) &&
-      binnenHuis(x, z - 1.5) &&
-      y < top(x, z) - 2 &&
-      y > terrain(x, z) - 0.5
-    );
-  },
   /** zit (x, y, z) in een huis of onder zijn dak? Voor de camera */
-  dicht: (x, y, z) => binnenHuis(x, z) && y < top(x, z) + 0.2,
+  dicht: (x, y, z) => massief(x, z) && y < dakGlad(x, z) + 0.2,
   water: (x, z, y) => cls(x, z) === CLS.water && y < terrain(x, z) + 0.6,
 };
 

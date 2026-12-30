@@ -48,3 +48,5 @@ NetStand web_haal(const WebVraag* v, const char* web_basis, const char* bestand_
 bool web_zet_start(const char* stad, const char* zoek, const char* terug);
 // Leest en wist wat het spel hierna wil openen.
 bool web_wens(char stad[32], char zoek[WEB_ZOEK_MAX]);
+// Leest en wist hoever het laden de vorige keer kwam. true als het halverwege stopte; dan staat in uit waar dat was.
+bool web_gestopt(char* uit, size_t maat);

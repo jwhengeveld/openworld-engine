@@ -206,6 +206,8 @@ void menu_begin(const char* sd, bool kan_openen, bool weinig) {
     menu_tab(TAB_START);
     ververs();
     menu_zoek();
+    char t[sizeof(M.tekst)];
+    if (web_gestopt(t, sizeof(t))) menu_melding("Het spel stopte tijdens het laden", t);
     wens();
 }
 

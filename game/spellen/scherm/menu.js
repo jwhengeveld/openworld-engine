@@ -292,6 +292,14 @@ export const loadSet = () => {
             : 'middel';
     if (G.set.q === oud) G.set.q = 'auto';
   }
+  if (G.set.v < 5) {
+    G.set.v = 5; /* op telefoon en tablet staat de muziek uit tot iemand hem aanzet: dat scheelt geheugen en rekenwerk */
+    if (G.mobile && !globalThis.NG_SWITCH && G.set.muz === 0.6) G.set.muz = 0;
+    /* op de Switch kost de vaste toetsenlijst veel tekentijd: daar gaat hij na een paar tellen weg */ if (
+      globalThis.NG_SWITCH
+    )
+      G.set.toetsen = false;
+  }
   if (!['auto', 'zuinig', 'laag', 'middel', 'hoog', 'ultra'].includes(G.set.q)) G.set.q = 'auto';
 };
 export const saveSet = () => {

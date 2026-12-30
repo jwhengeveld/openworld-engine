@@ -97,6 +97,14 @@ int main(int argc, char** argv) {
     klopt(web_wens(stad, z) && !strcmp(stad, "dorp") && !strcmp(z, "?stad=dorp&mode=tram") && !er("wens.json") && !web_wens(stad, z), "een wens geldt een keer");
     bestand_schrijf(q, "{\"stad\":\"../x\"}");
     klopt(!web_wens(stad, z) && !er("wens.json"), "een foute wens gaat weg");
+    char waar[420];
+    pad("stap.txt", q);
+    bestand_schrijf(q, "winkels\n64%\n210 512 900 2600\n");
+    klopt(web_gestopt(waar, sizeof(waar)) && strstr(waar, "op 64%, bij: winkels. Geheugen: 210 van 512 MB en 900 van 2600 MB.") && !er("stap.txt") && !web_gestopt(waar, sizeof(waar)), "waar het laden stopte, een keer");
+    bestand_schrijf(q, "klaar\n100%\n210 512 900 2600\n");
+    klopt(!web_gestopt(waar, sizeof(waar)) && !er("stap.txt"), "na goed laden geen melding");
+    bestand_schrijf(q, "%s%n\n\n");
+    klopt(!web_gestopt(waar, sizeof(waar)) && !er("stap.txt"), "een half logboek telt niet");
     zoek(argv[2], "web4");
     klopt(web_verwijder("muts") && !er("steden/muts/uitbreiding.js") && !web_verwijder("../x"), "verwijderen, en nooit buiten de map");
     ververs();

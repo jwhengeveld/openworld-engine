@@ -332,3 +332,16 @@ bool web_wens(char stad[32], char zoek[WEB_ZOEK_MAX]) {
     if (!json_tekst(json_veld(t, "zoek"), zoek, WEB_ZOEK_MAX) || !zoek_goed(zoek)) zoek[0] = '\0';
     return true;
 }
+// stap.txt: het onderdeel, het percentage, en vier getallen in MB (tools/switch/standboek.js)
+bool web_gestopt(char* uit, size_t maat) {
+    char p[PAD], t[200], naam[64], pct[8];
+    int js, js_max, rest, rest_max;
+    app_pad("stap.txt", p);
+    if (bestand_maat(p) < 0) return false;
+    const bool ok = bestand_lees(p, t, sizeof(t)) && sscanf(t, "%63[^\n]\n%7[^\n]\n%d %d %d %d", naam, pct, &js, &js_max, &rest, &rest_max) == 6;
+    remove(p);
+    if (!ok || !strcmp(naam, "klaar")) return false;
+    snprintf(uit, maat, "De vorige keer stopte het laden op %s, bij: %s. Geheugen: %d van %d MB en %d van %d MB. "
+        "Probeer het nog eens. Blijft het zo, geef deze regels dan door aan de maker.", pct, naam, js, js_max, rest, rest_max);
+    return true;
+}

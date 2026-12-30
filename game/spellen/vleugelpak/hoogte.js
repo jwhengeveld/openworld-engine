@@ -1,5 +1,5 @@
 // Hoe hoog alles is: de hoogtekaart van de stad (per 2 m het hoogste punt van daken, bruggen en groen) en de echte boomkronen erbovenop.
-import { bytes, terrain, GEB } from '../../engine/kern/core.js';
+import { bytes, clamp, terrain, GEB } from '../../engine/kern/core.js';
 import { dakKaart } from '../../engine/beeld/hemel.js';
 import { stadsbestand } from '../../engine/kern/stad.js';
 import { treeHash, boomHoogte } from '../../engine/wereld/nature.js';
@@ -52,6 +52,26 @@ export function top(x, z) {
     j = Math.floor(((z - GEB.z) / GEB.h) * H);
   if (i < 0 || j < 0 || i >= B || j >= H) return g;
   return Math.max(g, kaart[j * B + i] * 0.3 - 4);
+}
+/** hetzelfde punt, maar vloeiend tussen de vakken: een schuin dak is zo een helling en geen trap. Een buurvak dat meer dan `sprong` scheelt is een ander dak en telt niet mee */
+export function dakGlad(x, z, sprong = 2.4) {
+  if (!kaart) return top(x, z);
+  const c = clamp(((x - GEB.x) / GEB.w) * B - 0.5, 0, B - 1.001),
+    r = clamp(((z - GEB.z) / GEB.h) * H - 0.5, 0, H - 1.001),
+    i = c | 0,
+    j = r | 0,
+    u = c - i,
+    v = r - j,
+    k = j * B + i,
+    hier = kaart[k + (u > 0.5 ? 1 : 0) + (v > 0.5 ? B : 0)] * 0.3 - 4,
+    h = q => {
+      const w = kaart[q] * 0.3 - 4;
+      return Math.abs(w - hier) > sprong ? hier : w;
+    };
+  return Math.max(
+    terrain(x, z),
+    (h(k) * (1 - u) + h(k + 1) * u) * (1 - v) + (h(k + B) * (1 - u) + h(k + B + 1) * u) * v
+  );
 }
 const R = [3, 6, 10, 15],
   K = Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)]);
