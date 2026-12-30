@@ -185,15 +185,19 @@ async function bouw() {
   const terug =
     I && !I.startpagina
       ? ''
-      : `<a id="naar-start" href="../" style="position:fixed;z-index:5;top:max(14px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));display:none;align-items:center;min-height:44px;padding:0 16px;border-radius:6px;background:rgba(6,28,72,.86);color:#fff;font-weight:700;text-decoration:none"><span>${TALEN[0].spel.terug}</span></a>\n<style>body.start #naar-start{display:flex!important}html:not([lang=nl]) #naar-start span{display:none}html:not([lang=nl]) #naar-start::after{content:"${TALEN[1].spel.terug}"}</style>\n`;
+      : `<a id="naar-start" href="../" style="position:fixed;z-index:5;top:max(14px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));display:none;align-items:center;min-height:44px;padding:0 16px;border-radius:6px;background:rgba(6,28,72,.86);color:#fff;font-weight:700;text-decoration:none"><span>${TALEN[0].spel.terug}</span></a>\n<style>body.start #naar-start{display:flex!important}html:not([lang=nl]) #naar-start span{display:none}${TALEN.slice(
+          1
+        )
+          .map(
+            (q, i) => `html${i ? `[lang=${q.taal}]` : ':not([lang=nl])'} #naar-start::after{content:"${q.spel.terug}"}`
+          )
+          .join('')}</style>\n`;
   const { TALEN: ENGINETALEN } = await import(pathToFileURL(join(SITE, 'engine/teksten.mjs')).href);
   // bij de voorpagina van de engine is dat de plek om een andere stad te kiezen: ook het menu in het spel wijst daarheen
   const terugNaar =
     I?.startpagina === 'engine'
-      ? terug
+      ? TALEN.reduce((h, q, i) => h.replace(q.spel.terug, ENGINETALEN[i].terug), terug)
           .replace('href="../"', 'href="../#steden"')
-          .replace(TALEN[0].spel.terug, ENGINETALEN[0].terug)
-          .replace(TALEN[1].spel.terug, ENGINETALEN[1].terug)
           .replace(/^/, '<meta name="stadkeuze" content="../#steden">\n')
       : terug;
   // alle onderdelen van het spel meteen aankondigen: anders ontdekt de browser ze pas laag voor laag, met elke keer een ronde over het net

@@ -1,9 +1,10 @@
-// Alle teksten van de uitlegpagina op GitHub Pages, in het Nederlands en het Engels. Aanpassen doe je hier; pagina.mjs is alleen het sjabloon.
+// Alle teksten van de uitlegpagina op GitHub Pages, in het Nederlands en het Engels; Duits en Frans staan in taal/. Aanpassen doe je hier; pagina.mjs is alleen het sjabloon.
 // Een taal erbij: maak een set met dezelfde sleutels en zet haar in TALEN. Teksten mogen html bevatten (links); `script` gaat naar start.js en downloads.js.
 // De omschrijvingen bij `werk` komen van jwh.app.
 
-const REPO = 'https://github.com/jwhengeveld/openworld-engine',
-  doc = p => `${REPO}/blob/main/${p}`;
+import { REPO, doc } from './adressen.mjs';
+import { de } from './taal/de.mjs';
+import { fr } from './taal/fr.mjs';
 
 const nl = {
   taal: 'nl',
@@ -30,7 +31,7 @@ const nl = {
     voorbeeld: 'Bijvoorbeeld Culemborg',
     zoek: 'Zoek',
     nieuw:
-      'Een plaats die er nog niet is, wordt in ongeveer een minuut bij jou in de browser gemaakt. Niets installeren, geen account.',
+      'Een plaats die er nog niet is, wordt in een paar minuten bij jou in de browser gemaakt. Niets installeren, geen account.',
     programma: 'Liever als programma? <a href="#downloads">Download voor Mac, Windows, Android of Switch</a>',
   },
 
@@ -255,7 +256,7 @@ const en = {
     voorbeeld: 'For example Culemborg',
     zoek: 'Search',
     nieuw:
-      'A place that is not there yet is made in your own browser in about a minute. Nothing to install, no account. The game itself is in Dutch.',
+      'A place that is not there yet is made in your own browser in a few minutes. Nothing to install, no account.',
     programma: 'Rather have an app? <a href="#downloads">Download for Mac, Windows, Android or Switch</a>',
   },
 
@@ -350,7 +351,7 @@ const en = {
 
   bouwen: {
     kop: 'Build your own',
-    lead: 'The engine is open. You may use it, change it and make your own city or game with it, as long as it is not commercial and you credit the source. The documentation is in Dutch.',
+    lead: 'The engine is open. You may use it, change it and make your own city or game with it, as long as it is not commercial and you credit the source. The documentation is in Dutch, with the main parts in English too.',
     links: [
       [REPO, 'The code on GitHub', 'Engine, games, cities and tools. Runs without a build step.'],
       [
@@ -462,4 +463,4 @@ const en = {
 };
 
 /** alle talen van de pagina; de eerste staat op /, de andere op /<taal>/ */
-export const TALEN = [nl, en];
+export const TALEN = [nl, en, de, fr];

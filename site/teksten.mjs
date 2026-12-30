@@ -1,7 +1,10 @@
-// Alle teksten van de stadssites (nieuwegein.jwh.app en ijsselstein.jwh.app), in het Nederlands en het Engels. Aanpassen doe je hier.
+// Alle teksten van de stadssites (nieuwegein.jwh.app en ijsselstein.jwh.app), in het Nederlands en het Engels; Duits en Frans staan in taal/. Aanpassen doe je hier.
 // Een taal erbij: maak een set met dezelfde sleutels, zet haar in TALEN en geef de beelden in tools/beelden.json een onderschrift in die taal.
 // Onder `steden` staat wat per stad anders is; de rest geldt voor elke stad. {start} is een grootte die de bouwstap uitrekent.
 // De teksten over de persoon en de projecten komen van jwh.app, xiwebdesign.nl en doodleportal.com.
+
+import { de } from './taal/de.mjs';
+import { fr } from './taal/fr.mjs';
 
 const nl = {
   taal: 'nl',
@@ -108,7 +111,7 @@ const nl = {
     plaats: {
       titel: 'Elke andere plaats',
       tekst:
-        'Typ de naam van een stad of dorp en het spel bouwt het in ongeveer een minuut in je browser, uit open kaartgegevens. Op dezelfde pagina staan ook steden en spellen die anderen delen.',
+        'Typ de naam van een stad of dorp en het spel bouwt het in een paar minuten in je browser, uit open kaartgegevens. Op dezelfde pagina staan ook steden en spellen die anderen delen.',
       knop: 'Zoek een plaats',
     },
     engine: {
@@ -240,8 +243,7 @@ const en = {
   spel: {
     start: 'Start the game',
     download: 'Download as an app',
-    laadt:
-      'About {start} is loaded when you start. It looks better on a computer than on a phone. The game itself is in Dutch.',
+    laadt: 'About {start} is loaded when you start. It looks better on a computer than on a phone.',
     keuze: 'Pictures from the game',
     pauze: 'Hold the pictures',
     terug: 'About this game and its maker',
@@ -283,7 +285,7 @@ const en = {
     xi: 'Website made by Xi Webdesign',
     klein: [
       'This is an unofficial game. The municipality, Cityplaza, the transport company and the shops are not involved. Brands and logos belong to their owners and are only there to make the city recognisable.',
-      'Made with open data: Kadaster and PDOK (BGT, BAG, 3D Basisvoorziening and aerial photos), AHN, and © OpenStreetMap contributors via Overture Maps. All sources are listed in the game, in the menu under Over.',
+      'Made with open data: Kadaster and PDOK (BGT, BAG, 3D Basisvoorziening and aerial photos), AHN, and © OpenStreetMap contributors via Overture Maps. All sources are listed in the game, in the menu under About.',
     ],
   },
 
@@ -295,7 +297,7 @@ const en = {
     plaats: {
       titel: 'Anywhere else',
       tekst:
-        'Type the name of a town or village and the game builds it in your browser in about a minute, from open map data. The same page lists cities and games shared by other people.',
+        'Type the name of a town or village and the game builds it in your browser in a few minutes, from open map data. The same page lists cities and games shared by other people.',
       knop: 'Find a place',
     },
     engine: {
@@ -373,7 +375,7 @@ const en = {
 };
 
 /** alle talen van de sites; de eerste staat op /, de andere op /<taal>/ */
-export const TALEN = [nl, en];
+export const TALEN = [nl, en, de, fr];
 /** de teksten van een stad in een taal, met de gegevens van die stad erbij onder `stad` */
 export const tekst = (taal, id) => {
   const t = TALEN.find(q => q.taal === taal);
