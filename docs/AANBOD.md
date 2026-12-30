@@ -21,7 +21,7 @@ Pas `aanbod.json` aan, leg vast en push naar `main`. Meer is er niet nodig: geen
       "regio": "Utrecht, NL",
       "beschrijving": "Heel Nieuwegein op ware grootte.",
       "beschrijvingen": { "en": "All of Nieuwegein at full scale." },
-      "pakket": "jwhengeveld/openworld-nieuwegein"
+      "pakket": "jwhengeveld/openworld-nl-nieuwegein"
     }
   ]
 }

@@ -23,8 +23,8 @@ export const BRON = {
   // steden met een eigen repository: een nieuwere pack.json daar werkt de stad bij zonder nieuwe engine
   steden: {
     nieuwegein: [
-      'https://jwhengeveld.github.io/openworld-nieuwegein/',
-      'https://raw.githubusercontent.com/jwhengeveld/openworld-nieuwegein/HEAD/',
+      'https://jwhengeveld.github.io/openworld-nl-nieuwegein/',
+      'https://raw.githubusercontent.com/jwhengeveld/openworld-nl-nieuwegein/HEAD/',
     ],
     ijsselstein: [
       'https://jwhengeveld.github.io/openworld-ijsselstein/',

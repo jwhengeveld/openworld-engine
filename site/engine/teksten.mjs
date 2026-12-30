@@ -74,7 +74,7 @@ const nl = {
         `Een vaste werkwijze om een stad af te maken: bijzondere gebouwen als eigen model, winkels, bezienswaardigheden en teksten. Zo is IJsselstein gemaakt. <a href="${doc('docs/STAD-UITWERKEN.md')}">Draaiboek uitwerken</a>`,
       ],
     ],
-    pakket: `Een afgewerkte stad deel je als los pakket, met eigen code, beelden en spellen erbij. <a href="https://github.com/jwhengeveld/openworld-nieuwegein">Nieuwegein staat zo in een eigen repository</a>; het formaat staat in <a href="${doc('docs/STADSPAKKET.md')}">de beschrijving van de pakketten</a>.`,
+    pakket: `Een afgewerkte stad deel je als los pakket, met eigen code, beelden en spellen erbij. <a href="https://github.com/jwhengeveld/openworld-nl-nieuwegein">Nieuwegein staat zo in een eigen repository</a>; het formaat staat in <a href="${doc('docs/STADSPAKKET.md')}">de beschrijving van de pakketten</a>.`,
   },
 
   spellen: {
@@ -304,7 +304,7 @@ const en = {
         `A set way of working to finish a city: special buildings as models of their own, shops, sights and texts. That is how IJsselstein was made. <a href="${doc('docs/STAD-UITWERKEN.md')}">Guide to finishing a city (in Dutch)</a>`,
       ],
     ],
-    pakket: `You share a finished city as a separate package, with its own code, pictures and games. <a href="https://github.com/jwhengeveld/openworld-nieuwegein">Nieuwegein has its own repository</a> that works this way; the format is explained in <a href="${doc('docs/STADSPAKKET.md')}">the description of the packages</a> (in Dutch).`,
+    pakket: `You share a finished city as a separate package, with its own code, pictures and games. <a href="https://github.com/jwhengeveld/openworld-nl-nieuwegein">Nieuwegein has its own repository</a> that works this way; the format is explained in <a href="${doc('docs/STADSPAKKET.md')}">the description of the packages</a> (in Dutch).`,
   },
 
   spellen: {

@@ -3,10 +3,10 @@
   "naam": "Nieuwegein",
   "regio": "",
   "bron": "nl",
-  "versie": "2.3.0",
+  "versie": "2.3.1",
   "engineMin": "2.4.1",
   "aantalBestanden": 709,
-  "totaalBytes": 100576631,
+  "totaalBytes": 100576647,
   "bestanden": [
     {
       "pad": "bakens.js",
@@ -45,8 +45,8 @@
     },
     {
       "pad": "grappen.js",
-      "grootte": 178150,
-      "hash": "0f2857e6cb5c00aa"
+      "grootte": 178166,
+      "hash": "8ee14aefa1d70176"
     },
     {
       "pad": "grens.json",
@@ -101,7 +101,7 @@
     {
       "pad": "stad.json",
       "grootte": 37467,
-      "hash": "190ec2c6e59939d7"
+      "hash": "2a4e59c0981eacb5"
     },
     {
       "pad": "stadtekst.js",

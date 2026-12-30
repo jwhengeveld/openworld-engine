@@ -74,7 +74,7 @@ export const de = {
         `Ein fester Arbeitsweg für eine fertige Stadt: besondere Gebäude als eigene Modelle, Läden, Sehenswürdigkeiten und Texte. So ist IJsselstein entstanden. <a href="${doc('docs/STAD-UITWERKEN.md')}">Anleitung zum Ausarbeiten (auf Niederländisch)</a>`,
       ],
     ],
-    pakket: `Eine fertige Stadt teilst du als eigenes Paket, mit eigenem Code, eigenen Bildern und Spielen. <a href="https://github.com/jwhengeveld/openworld-nieuwegein">Nieuwegein hat ein eigenes Repository</a>, das so funktioniert; das Format steht in <a href="${doc('docs/en/PACKAGES.md')}">der Beschreibung der Pakete</a> (auf Englisch).`,
+    pakket: `Eine fertige Stadt teilst du als eigenes Paket, mit eigenem Code, eigenen Bildern und Spielen. <a href="https://github.com/jwhengeveld/openworld-nl-nieuwegein">Nieuwegein hat ein eigenes Repository</a>, das so funktioniert; das Format steht in <a href="${doc('docs/en/PACKAGES.md')}">der Beschreibung der Pakete</a> (auf Englisch).`,
   },
 
   spellen: {

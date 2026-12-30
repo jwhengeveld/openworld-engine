@@ -74,7 +74,7 @@ export const fr = {
         `Une méthode de travail pour achever une ville : des modèles pour les bâtiments remarquables, les magasins, les curiosités et les textes. C’est ainsi qu’IJsselstein a été faite. <a href="${doc('docs/STAD-UITWERKEN.md')}">Guide pour achever une ville (en néerlandais)</a>`,
       ],
     ],
-    pakket: `Une ville achevée se partage sous forme de paquet, avec son code, ses images et ses jeux. <a href="https://github.com/jwhengeveld/openworld-nieuwegein">Nieuwegein a son propre dépôt</a> qui fonctionne ainsi ; le format est expliqué dans <a href="${doc('docs/en/PACKAGES.md')}">la description des paquets</a> (en anglais).`,
+    pakket: `Une ville achevée se partage sous forme de paquet, avec son code, ses images et ses jeux. <a href="https://github.com/jwhengeveld/openworld-nl-nieuwegein">Nieuwegein a son propre dépôt</a> qui fonctionne ainsi ; le format est expliqué dans <a href="${doc('docs/en/PACKAGES.md')}">la description des paquets</a> (en anglais).`,
   },
 
   spellen: {
