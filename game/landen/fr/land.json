@@ -1,0 +1,17 @@
+{
+  "naam": "Frankrijk",
+  "regio": "FR",
+  "versie": "1.0.0",
+  "engineMin": "2.6.0",
+  "maker": {
+    "naam": "jwhengeveld"
+  },
+  "repository": "https://github.com/jwhengeveld/openworld-fr",
+  "beschrijving": "Franse borden en kentekens, blauwe straatnaamborden met een groene rand, politie en ambulance.",
+  "beschrijvingen": {
+    "en": "French road signs and number plates, blue street names with a green border, police and ambulance."
+  },
+  "bronvermelding": [
+    "Borden, strepen en kentekens: zelf getekend"
+  ]
+}

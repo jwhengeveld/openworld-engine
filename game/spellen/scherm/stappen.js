@@ -3,9 +3,10 @@
 import { installCityPack, listAvailableCities } from '../../engine/kern/updates.js';
 import { pakketLijst, zetCode, codeBeleid } from '../../engine/kern/bron/pakket.js';
 import { codeAan } from '../../engine/kern/bron/nakijken.js';
-import { haalAanbod } from '../../engine/kern/bron/aanbod.js';
-import { landNaam, regioTekst } from '../../engine/kern/bron/stadlijst.js';
+import { aanbodUit, haalAanbod } from '../../engine/kern/bron/aanbod.js';
+import { LANG, landNaam, pakketVan, past, regioTekst, streekEnLand } from '../../engine/kern/bron/stadlijst.js';
 import { landPakket, landVan } from '../../engine/kern/bron/landkeuze.js';
+import { zoekPakketten } from '../../engine/kern/bron/zoeken.js';
 import { landenKlaar } from '../../engine/kern/bron/landladen.js';
 import { cityPackGet } from '../../engine/kern/cache.js';
 import { taal, taalKlaar } from '../../engine/kern/taal/taal.js';
@@ -21,6 +22,7 @@ let d = null,
   stap = 0,
   bezig = false,
   beurt = 0,
+  vraag = '', // wat er in het zoekveld staat
   spellen = null; // de ingebouwde spellen met hun naam
 /** wat er gekozen is: land = code, of '' voor een land zonder pakket; stad = { id, naam } of { plek, naam } */
 let keus = {};
@@ -109,6 +111,7 @@ const open = i => i === 0 || (keus.land != null && (i === 1 || (!!keus.stad && (
 async function naar(i) {
   if (bezig || !open(i)) return;
   stap = i;
+  vraag = '';
   meld('');
   await teken();
   $('st-vak').scrollTop = 0;
@@ -127,10 +130,11 @@ function verder() {
   location.href = u;
 }
 
-/** één regel om te kiezen */
-function regel(naam, onder, aan, kies) {
+/** één vak om te kiezen: de naam en één korte regel. `zoek` is wat het zoekveld verder nog mag vinden */
+function regel(naam, onder, aan, kies, zoek = '') {
   const b = knop('', kies, { className: 'st-regel' });
-  b.append(el('b', { textContent: naam }), ...onder.filter(Boolean).map(o => el('small', { textContent: o })));
+  b.append(el('b', { textContent: naam }), el('small', { textContent: onder || '' }));
+  b.dataset.zoek = [naam, onder, zoek].join(' ');
   b.setAttribute('role', 'radio');
   b.setAttribute('aria-checked', aan ? 'true' : 'false');
   return b;
@@ -140,6 +144,53 @@ const groep = (naam, L) => {
     g.setAttribute('role', 'radiogroup');
     g.setAttribute('aria-label', naam);
     return g;
+  },
+  /** laat alleen zien wat bij het zoekveld past; een lijst zonder treffers verdwijnt met zijn kop */
+  zeef = () => {
+    for (const g of d.querySelectorAll('.st-lijst')) {
+      let n = 0;
+      for (const r of g.children) if (r.dataset.zoek != null) n += !(r.hidden = !past(r.dataset.zoek, vraag));
+        else n++; // prettier-ignore
+      g.hidden = !n;
+      if (g.previousElementSibling?.matches('h3')) g.previousElementSibling.hidden = !n;
+    }
+  },
+  /** het zoekveld boven een lijst; `altijd` ook als de lijst kort is */
+  zoekveld = (tekst, n, altijd) => {
+    if (n <= LANG && !altijd) return [];
+    const v = el('input', { type: 'search', id: 'st-zoek', autocomplete: 'off', maxLength: 80, value: vraag, placeholder: tekst }); // prettier-ignore
+    v.setAttribute('aria-label', tekst);
+    v.oninput = () => {
+      vraag = v.value;
+      zeef();
+    };
+    return [v];
+  },
+  /** pakketten die anderen op GitHub hebben gezet: vindt ze op onderwerp, en opent bij een keuze eerst het venster met wat het is en van wie */
+  vanAnderen = (soort, aanbod, er) => {
+    const vak = el('div', {});
+    if (aanbodUit() || navigator.onLine === false || new URLSearchParams(location.search).has('offline')) return vak;
+    const bekend = new Set([...aanbod.map(q => q.pakket), ...er.map(m => pakketVan(m.updateUrl))].map(a => a.toLowerCase())); // prettier-ignore
+    zoekPakketten(soort).then(({ lijst }) => {
+      const L = lijst.filter(p => !bekend.has(p.adres.toLowerCase()));
+      if (!L.length) return;
+      vak.append(
+        el('h3', { textContent: t('stappen.anderen') }),
+        groep(
+          t('stappen.anderen'),
+          L.map(
+            p =>
+            regel(p.naam, t('pak.van', { wie: p.maker }), false, async () => {
+              const { toonToevoegen } = await import('./toevoegen.js');
+              await toonToevoegen(p.adres);
+              await teken();
+            }, p.descs?.[taal()] || p.desc) // prettier-ignore
+          )
+        )
+      );
+      zeef();
+    });
+    return vak;
   },
   opNaam = L => L.sort((a, b) => a.naam.localeCompare(b.naam, taal()));
 
@@ -153,7 +204,7 @@ const INHOUD = {
           q: aanbod.landen.find(q => q.id === landPakket(code)),
           er: klaar.includes(code),
         }))
-      );
+      ).sort((a, b) => b.er - a.er); // wat er al is staat vooraan
     if (!L.length && aanbod.fout)
       meld(t(navigator.onLine === false ? 'stadkeuze.geenNet' : 'stadkeuze.geenLijst'), true);
     const kies = async l => {
@@ -161,17 +212,27 @@ const INHOUD = {
       if (keus.land !== l.code) keus = { land: l.code };
       await naar(1);
     };
+    const steden = code => aanbod.steden.filter(s => streekEnLand(s.regio).land.toLowerCase() === code).length,
+      ander = regel(t('stappen.anderLand'), t('stappen.anderLandUitleg'), keus.land === '', () =>
+        kies({ code: '', er: true })
+      );
+    delete ander.dataset.zoek; // staat er altijd
     return [
+      ...zoekveld(t('stappen.zoekLand'), L.length),
       groep(
         t('stappen.land'),
-        L.map(l =>
-          regel(l.naam, [l.q && over(l.q), l.er && t('beheer.opApparaat')], keus.land === l.code, () => kies(l))
-        ).concat(
-          regel(t('stappen.anderLand'), [t('stappen.anderLandUitleg')], keus.land === '', () =>
-            kies({ code: '', er: true })
-          )
-        )
+        L.map(l => {
+          const n = steden(l.code);
+          return regel(
+            l.naam,
+            n ? t(n === 1 ? 'stappen.eenStad' : 'stappen.steden', { n }) : t('stappen.geenStad'),
+            keus.land === l.code,
+            () => kies(l),
+            l.code + ' ' + (l.q ? over(l.q) : '')
+          );
+        }).concat(ander)
       ),
+      vanAnderen('land', aanbod.landen, await pakketLijst().catch(() => [])),
     ];
   },
 
@@ -190,13 +251,7 @@ const INHOUD = {
         keus.spel = null;
         await naar(2);
       },
-      veld = el('input', {
-        type: 'search',
-        id: 'st-zoek',
-        autocomplete: 'off',
-        maxLength: 80,
-        placeholder: t('stappen.zoekPlaats'),
-      }),
+      [veld] = zoekveld(t('stappen.zoekPlaats'), 0, true),
       uit = el('div', {}),
       vorm = el(
         'form',
@@ -204,7 +259,6 @@ const INHOUD = {
         veld,
         el('button', { type: 'submit', textContent: t('stappen.zoek') })
       );
-    veld.setAttribute('aria-label', veld.placeholder);
     vorm.onsubmit = async e => {
       e.preventDefault();
       const v = veld.value.trim(),
@@ -219,7 +273,7 @@ const INHOUD = {
           ? groep(
               t('stappen.zelf'),
               P.map(p =>
-                regel(p.naam, [p.uitleg], false, () => {
+                regel(p.naam, p.uitleg, false, () => {
                   keus.stad = { plek: p.la.toFixed(4) + ',' + p.lo.toFixed(4), naam: p.naam };
                   keus.spel = null;
                   naar(2);
@@ -230,6 +284,9 @@ const INHOUD = {
       );
     };
     return [
+      vorm,
+      uit,
+      el('p', { className: 'st-tip', textContent: t('stappen.zelfUitleg') }),
       ...(L.length
         ? [
             el('h3', { textContent: t('stappen.kant') }),
@@ -238,18 +295,16 @@ const INHOUD = {
               L.map(s =>
                 regel(
                   s.naam,
-                  [regioTekst(s.regio, taal()), over(s), heeft.has(s.id) && t('beheer.opApparaat')],
+                  keus.land ? streekEnLand(s.regio).streek : regioTekst(s.regio, taal()),
                   keus.stad?.id === s.id,
-                  () => kies(s)
+                  () => kies(s),
+                  over(s)
                 )
               )
             ),
           ]
         : []),
-      el('h3', { textContent: t('stappen.zelf') }),
-      el('p', { textContent: t('stappen.zelfUitleg') }),
-      vorm,
-      uit,
+      vanAnderen('stad', aanbod.steden, er),
     ];
   },
 
@@ -286,27 +341,31 @@ const INHOUD = {
     tegels.setAttribute('role', 'radiogroup');
     tegels.setAttribute('aria-label', t('stappen.spel'));
     return [
+      ...zoekveld(t('beheer.zoek'), nieuw.length),
       tegels,
       ...(nieuw.length
         ? [
             el('h3', { textContent: t('stappen.meerSpellen') }),
             groep(
               t('stappen.meerSpellen'),
-              nieuw.map(q => regel(q.naam, [over(q)], false, async () => (await haal(q)) && teken()))
+              nieuw.map(q => regel(q.naam, over(q), false, async () => (await haal(q)) && teken()))
             ),
           ]
         : []),
+      vanAnderen('spel', aanbod.spellen, pakketten),
     ];
   },
 
   async extra(aanbod) {
     const er = (await pakketLijst().catch(() => [])).filter(m => m.soort === 'uitbreiding'),
-      L = opNaam([...er, ...aanbod.uitbreidingen.filter(q => !er.some(m => m.id === q.id))]);
-    if (!L.length) return [el('p', { textContent: t('stappen.geenExtra') })];
+      L = [...opNaam(er), ...opNaam(aanbod.uitbreidingen.filter(q => !er.some(m => m.id === q.id)))]; // wat er al is staat vooraan
+    const ander = vanAnderen('uitbreiding', aanbod.uitbreidingen, er);
+    if (!L.length) return [el('p', { textContent: t('stappen.geenExtra') }), ander];
     return [
+      ...zoekveld(t('beheer.zoek'), L.length),
       el(
         'div',
-        { className: 'st-lijst' },
+        { className: 'st-lijst st-breed' },
         ...L.map(q => {
           const m = er.includes(q) ? q : null,
             v = el('input', { type: 'checkbox', checked: !!m && codeAan(m, codeBeleid()) });
@@ -322,15 +381,18 @@ const INHOUD = {
             await teken();
             if (melding) meld(melding, true);
           };
-          return el(
+          const r = el(
             'label',
             { className: 'st-regel' },
             v,
             el('b', { textContent: q.naam }),
             el('small', { textContent: over(q) || '' })
           );
+          r.dataset.zoek = q.naam + ' ' + (over(q) || '');
+          return r;
         })
       ),
+      ander,
     ];
   },
 };
@@ -370,7 +432,9 @@ async function teken() {
   $('st-verder').textContent = stap < 3 ? t('stappen.volgende') : t('stappen.start', { stad: keus.stad.naam });
   $('st-verder').hidden = !open(Math.min(3, stap + 1));
   const L = await INHOUD[n](await haalAanbod());
-  if (ik === beurt) $('st-inhoud').replaceChildren(...L);
+  if (ik !== beurt) return;
+  $('st-inhoud').replaceChildren(...L);
+  zeef();
 }
 
 /** opent de stappen. Met `eersteKeer` sluit het scherm niet: aan het eind gaat het naar de gekozen stad */
@@ -383,6 +447,7 @@ export async function toonStappen({ eersteKeer = false } = {}) {
   }
   vast = eersteKeer;
   keus = {};
+  vraag = '';
   stap = 0;
   if (!d.open) d.showModal();
   meld('');

@@ -1,4 +1,6 @@
 // Een auto maken (soort, kleur, bestuurder), en wat er met hem gebeurt als hij geraakt wordt en los uitglijdt.
+import * as T from 'three';
+import { LAND } from '../kern/land.js';
 import { ZIJ } from '../kern/stad.js';
 import { glij } from '../speler/botsen.js';
 import { clamp } from '../kern/core.js';
@@ -16,7 +18,7 @@ const KLEUR = {
     [0.05, 0.25, 0.38],
     [0.55, 0.1, 0.04],
   ],
-  ambu: [[0.86, 0.66, 0.012]],
+  ambu: [new T.Color(LAND.ambulance.lak).toArray()],
   t221: [
     [0.03, 0.22, 0.34],
     [0.38, 0.03, 0.03],

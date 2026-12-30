@@ -37,4 +37,4 @@ function woord(g, TX) {
   [...'POLITIE'].forEach((t, i) => TX(g, t, [96, 250, 400, 512, 624, 736, 868][i], 394, 230, k, 800));
 }
 
-export const politie = { vlak, woord };
+export const politie = { vlak, teken: woord };

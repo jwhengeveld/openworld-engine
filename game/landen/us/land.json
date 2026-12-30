@@ -1,0 +1,17 @@
+{
+  "naam": "Verenigde Staten",
+  "regio": "US",
+  "versie": "1.0.0",
+  "engineMin": "2.6.0",
+  "maker": {
+    "naam": "jwhengeveld"
+  },
+  "repository": "https://github.com/jwhengeveld/openworld-us",
+  "beschrijving": "Amerikaanse borden, gele verkeerslichten boven de weg, groene straatnaamborden, politie in zwart-wit en korte kentekens.",
+  "beschrijvingen": {
+    "en": "American road signs, yellow traffic lights above the road, green street names, black-and-white police cars and short number plates."
+  },
+  "bronvermelding": [
+    "Borden, strepen en kentekens: zelf getekend"
+  ]
+}

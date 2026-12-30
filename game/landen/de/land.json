@@ -1,0 +1,17 @@
+{
+  "naam": "Duitsland",
+  "regio": "DE",
+  "versie": "1.0.0",
+  "engineMin": "2.6.0",
+  "maker": {
+    "naam": "jwhengeveld"
+  },
+  "repository": "https://github.com/jwhengeveld/openworld-de",
+  "beschrijving": "Duitse borden en witte kentekens, straatnaamborden in zwart op wit, Polizei en Rettungsdienst.",
+  "beschrijvingen": {
+    "en": "German road signs and white number plates, black-on-white street names, police and ambulance."
+  },
+  "bronvermelding": [
+    "Borden, strepen en kentekens: zelf getekend"
+  ]
+}

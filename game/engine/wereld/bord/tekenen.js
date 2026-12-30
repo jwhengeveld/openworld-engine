@@ -57,12 +57,12 @@ export function draw(g, k) {
       g.stroke();
       g.fill();
     },
-    tx = (t, y, s, c, w = 800) => {
+    tx = (t, y, s, c, w = 800, x = o) => {
       g.fillStyle = c;
       g.font = `${w} ${s}px Overpass, Arial`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText(t, o, y);
+      g.fillText(t, x, y);
     };
   // fiets zoals op de echte borden: twee grote wielen, frame, zadel en stuur
   const pen = (g, w, L) => {
@@ -175,7 +175,17 @@ export function draw(g, k) {
     g.stroke();
     g.restore();
   };
-  if (LAND.borden?.teken?.(g, k, { o, circ, rr, tri, tx, pen, bike, brommer, man, BL, RD })) return;
+  const vlak = (c, ...P) => {
+      g.fillStyle = c;
+      g.beginPath();
+      P.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.closePath();
+      g.fill();
+    },
+    /** een rechte pijl omhoog met de punt op (x, y), lengte h en breedte w van de schacht */
+    pijlop = (c, x, y, h, w) =>
+      vlak(c, [x, y], [x + w * 1.6, y + w * 1.8], [x + w / 2, y + w * 1.8], [x + w / 2, y + h], [x - w / 2, y + h], [x - w / 2, y + w * 1.8], [x - w * 1.6, y + w * 1.8]); // prettier-ignore
+  if (LAND.borden?.teken?.(g, k, { o, circ, rr, tri, tx, pen, bike, brommer, man, vlak, pijlop, BL, RD })) return;
   switch (k) {
     case 'b1':
       g.save();

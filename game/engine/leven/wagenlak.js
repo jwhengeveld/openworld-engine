@@ -4,11 +4,8 @@ import { G, patch, eigenTex, eigenWaarde, variant } from '../kern/core.js';
 import { AS, WIT } from './wagens.js';
 import { LAND } from '../kern/land.js';
 import { kentekenGlsl, VEL } from './kenteken.js';
+import { AMBULANCE, POLITIE } from './dienstlak.js';
 
-/** zonder strepen van het land: een blauwe band met het woord op de deur */
-const POLITIE =
-  LAND.politie?.vlak ||
-  `if(abs(vNo.z)>.42&&vO.y<mix(1.02,1.42,bus)){ pk=1.; pc=mix(pW,vec3(.004,.040,.42),step(mix(.44,.62,bus),vO.y)*step(vO.y,mix(.60,.80,bus))); vec4 B=mix(vec4(-1.17,.64,-.17,.92),vec4(-1.75,.84,.18,1.34),bus); q=(vO.xy-B.xy)/(B.zw-B.xy); if(re<.5)q.x=1.-q.x; q.y=(1.-q.y)*.5; if(q.y>.5)q.x=-1.; }`;
 const VH = `attribute vec4 aC,aK; attribute float iS; attribute vec4 iD; uniform vec4 uA0,uA1,uA2,uA3,uA4,uA5,uA6; uniform vec3 uL; varying vec3 vNo; flat out float vL; varying vec2 vT; varying vec4 vC; varying vec3 vO; varying vec2 vMA; flat out vec2 vK; flat out vec3 vI;
 vec4 asw(int k){ return k<2?uA0:k<3?uA1:k<4?uA2:k<5?uA3:uA4; }
 vec3 draaias(vec3 v,vec3 a,float s){ return v*cos(s)+cross(a,v)*sin(s)+a*dot(a,v)*(1.-cos(s)); }
@@ -33,14 +30,14 @@ const FC = `gE=vec3(0.); gN=vec2(0.); int K=int(vK.x+.5); float fn=vK.y,id=fract
  if(K==10&&tc.a<.42)discard; if(K==1||K==3||K==8||K==10){ gN=tn.xy*2.-1.; gR=tn.z; gM=tn.w; col=tc.rgb; }
  if(K==2||K==3){ float mt=step(.32,fract(id*7.31))*(1.-uNood.w),ms=K==3?tc.a:1.; vec3 lk=lak; vec3 fw=fwidth(vO); float sp=h21(floor(vO.xy*420.)+floor(vO.z*420.)); lk*=1.+mt*(sp-.5)*.22*clamp(1.3-max(fw.x,max(fw.y,fw.z))*420.,0.,1.); float nk=clamp(dot(normalize((vec4(normal,0.)*viewMatrix).xyz),normalize(cameraPosition-vW)),0.,1.); lk*=mix(1.,mix(.62,1.22,nk*nk),mt); col=K==3?mix(tc.rgb,lk,ms):lk; gF=mt*ms; gW=ms; gM=mix(K==3?tn.w:0.,mt*.62,ms); gR=mix(K==3?max(tn.z,.2):.4,mix(.42,.33,mt),ms); gC=ms;
   if(vL>-.5&&abs(vL-9.)>.25&&uBel.z>uBel.x){ vec2 b=(vO.xy-uBel.xy)/(uBel.zw-uBel.xy); if(b.x>0.&&b.y>0.&&b.x<1.&&b.y<1.&&abs(vNo.z)>.4){ if(vO.z<uL.y)b.x=1.-b.x; vec4 bl=texture2D(tL,(vec2(mod(vL,uRas.x),floor(vL/uRas.x))+vec2(b.x,1.-b.y))*uRas.zw); col=mix(col,bl.rgb/max(bl.a,.01),bl.a*ms); gM*=1.-bl.a; } }
-  if(abs(vL-9.)<.25&&uNood.w<.5&&ms>.1){ // politie: de strepen van het land (LAND.politie.vlak): pc = kleur, pk = 1 waar er beplakt is, q = plek in het woordmerk
+  if(abs(vL-9.)<.25&&uNood.w<.5&&ms>.1){ // politie: de strepen van het land (dienstlak.js): pc = kleur, pk = 1 waar er beplakt is, q = plek in het woordmerk
     vec3 pW=vec3(.90,.91,.92),pc=pW; float bus=step(1.8,uL.z),zc=vO.z-uL.y,pk=0.,re=step(0.,zc); vec4 tx=vec4(0.); vec2 q=vec2(-1.);
     ${POLITIE}
     if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.)tx=texture2D(tL,(vec2(mod(vL,uRas.x),floor(vL/uRas.x))+q)*uRas.zw);
     pc=mix(pc,tx.rgb/max(tx.a,.01),tx.a); col=mix(col,pc,pk*ms); gM*=1.-pk; gR=mix(gR,.28,pk*.6*ms); gC=mix(gC,.35,pk*.6*ms); }
-  if(uNood.w>.5&&ms>.1){ // ambulance: de plaat van ambulak.js, weerkaatsend in het donker
+  if(uNood.w>.5&&ms>.1){ // ambulance: de plaat van het land (dienstlak.js), weerkaatsend in het donker
     float zc=vO.z-uL.y; vec2 q=vec2(-1.);
-    ${LAND.ambulance?.vlak || ''}
+    ${AMBULANCE}
     if(q.x>=0.){ vec4 bl=texture2D(tL,q); col=mix(col,bl.rgb/max(bl.a,.01),bl.a*ms); gM*=1.-bl.a; gF*=1.-bl.a; gE+=col*uNight*.05; } }
   float v=smoothstep(.62,.10,vO.y)*(.35+.65*fbm(vec2(vO.x*2.3+id*19.,vO.y*3.+vO.z)))+.10*smoothstep(.55,.8,fbm(vO.xz*1.7+id*7.)); v*=(.18+.55*h11(id*91.3))*(1.+.9*uWet); v=min(v,1.); gF*=1.-v; col=mix(col,vec3(.115,.098,.078),v*.75); gC*=1.-v*.85; gR=mix(gR,.75,v); gM*=1.-v; }
  else if(K==4){ col=vec3(.008,.012,.014); gR=.02; gAl=.55; gW=1.; } else if(K==5){ col=vec3(.009,.011,.012); gR=.025; gAl=.32; gW=1.; }

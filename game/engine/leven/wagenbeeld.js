@@ -2,7 +2,7 @@
 import { STAD } from '../kern/stad.js';
 import * as T from 'three';
 import { G } from '../kern/core.js';
-import { LAND } from '../kern/land.js';
+import { ambulanceBeeld, politieWoord } from './dienstlak.js';
 
 // ---- belettering: verzonnen bedrijven, plus politie en ambulance
 const doek = (w, h) => {
@@ -332,14 +332,13 @@ function vanBeeld() {
   g.save();
   g.translate(W, H * 4);
   g.clearRect(0, 0, W, H);
-  if (LAND.politie?.woord) LAND.politie.woord(g, TX);
-  else for (const [y, h] of [[178, 178], [394, 230]]) TX(g, 'POLICE', 512, y, h, '#0a2a8c', 800, 'center', 900); // prettier-ignore
+  politieWoord(g, TX);
   g.restore();
   return ctex(c);
 }
 let vb;
 export const BEL = {
-  ambu: () => ({ L: LAND.ambulance?.beeld({ T, G }) }),
+  ambu: () => ({ L: ambulanceBeeld() }),
   hgv: () => ({ L: truckBeeld(), ras: [2, 4, 0.5, 0.25] }),
   bus: () => ({ L: busBeeld(), ras: [2, 32, 0.5, 0.0625] }),
   sprinter: () => ({ L: (vb ??= vanBeeld()), ras: [2, 5, 0.5, 0.2], bel: [-2.85, 0.52, 1.7, 1.92] }),

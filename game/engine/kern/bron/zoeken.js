@@ -58,7 +58,7 @@ export async function zoekPakketten(soort = 'stad', opslag = kast) {
   let j;
   try {
     j = await haal(
-      `https://api.github.com/search/repositories?q=${encodeURIComponent(`topic:${ONDERWERP[soort]} archived:false`)}&sort=stars&order=desc&per_page=60`,
+      `https://api.github.com/search/repositories?q=${encodeURIComponent(`topic:${ONDERWERP[soort]} archived:false`)}&sort=stars&order=desc&per_page=100`,
       { headers: { accept: 'application/vnd.github+json' } }
     );
   } catch (e) {

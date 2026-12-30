@@ -1,0 +1,17 @@
+{
+  "naam": "Verenigd Koninkrijk",
+  "regio": "GB",
+  "versie": "1.0.0",
+  "engineMin": "2.6.0",
+  "maker": {
+    "naam": "jwhengeveld"
+  },
+  "repository": "https://github.com/jwhengeveld/openworld-gb",
+  "beschrijving": "Links rijden, Britse borden in mijlen, wit kenteken voor en geel achter, en hulpdiensten met een dambordpatroon.",
+  "beschrijvingen": {
+    "en": "Drive on the left, British signs in miles, white plates in front and yellow at the back, and chequered emergency vehicles."
+  },
+  "bronvermelding": [
+    "Borden, strepen en kentekens: zelf getekend"
+  ]
+}

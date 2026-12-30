@@ -206,10 +206,28 @@ function schakelaar(m) {
   return el('label', {}, v, t(m.soort === 'uitbreiding' ? 'beheer.aan' : 'pak.eigenCode'));
 }
 
-function rij(naam, regels, acties) {
-  const tekst = el('div', {}, el('b', { textContent: naam }));
-  for (const r of regels.filter(Boolean)) tekst.append(el('small', { textContent: r }));
-  return el('li', {}, tekst, el('div', { className: 'bh-acties' }, ...acties));
+/**
+ * Eén ding in de lijst: de naam, één korte regel en de knop die je het meest nodig hebt. De rest staat achter Meer.
+ * meer: gewone regels die daar staan; let: meldingen die altijd in beeld blijven; rest: de overige knoppen
+ */
+function rij(naam, kort, acties, { meer = [], let: let_ = [], rest = [] } = {}) {
+  const klein = r => el('small', { textContent: r }),
+    vak = el('div', { className: 'bh-meer', hidden: true }, ...meer.filter(Boolean).map(klein)),
+    li = el(
+      'li',
+      {},
+      el('div', {}, el('b', { textContent: naam }), klein(kort || ''), ...let_.filter(Boolean).map(klein))
+    );
+  if (rest.length) vak.append(el('div', { className: 'bh-acties' }, ...rest));
+  if (vak.childElementCount) {
+    const b = knop(t('beheer.meer'), () => b.setAttribute('aria-expanded', !(vak.hidden = !vak.hidden)), { className: 'op-rustig' }); // prettier-ignore
+    b.setAttribute('aria-expanded', 'false');
+    b.setAttribute('aria-label', t('beheer.meerOver', { naam }));
+    acties = [...acties, b];
+  }
+  li.append(el('div', { className: 'bh-acties' }, ...acties));
+  if (vak.childElementCount) li.append(vak);
+  return li;
 }
 /** de regel met kleine gegevens van een stad waar de speler op kan zoeken: ook het land, in zijn eigen taal */
 const zoekbaar = (li, s) => {
@@ -263,39 +281,47 @@ function deelKnop(s, o) {
   return [b];
 }
 
+/** de naam zoals de speler hem kent: een land heet zoals in zijn eigen taal */
+const naamVan = q => (q.soort === 'land' ? landNaam(q.id.slice(5).toUpperCase(), taal()) : q.naam);
+
 /** goedgekeurd, of zelf toegevoegd? */
 const isGoed = (m, aanbod) =>
   aanbod.some(q => q.id === m.id && leesAdres(q.pakket).some(basis => basis + 'pack.json' === m.updateUrl));
 /** een rij voor iets dat als pakket op dit apparaat staat */
 function pakketRij(m, aanbod, stand) {
   const st = stand.get(m.id),
-    stad = (m.soort || 'stad') === 'stad';
+    stad = (m.soort || 'stad') === 'stad',
+    eigenCode = m.stempel && m.soort !== 'land';
   return rij(
-    m.naam,
-    [
-      [
-        t('pak.versie', { v: m.versie }),
-        m.bytes && mb(m.bytes + (m.codeBinnen ? m.codeBytes || 0 : 0)),
-        stad && regioTekst(m.regio, taal()),
-        t(isGoed(m, aanbod) ? 'beheer.goedgekeurd' : 'beheer.zelf'),
-        m.maker && t('pak.van', { wie: m.maker }),
-        bronNaam(m.updateUrl),
-      ]
-        .filter(Boolean)
-        .join(', '),
-      over(m),
-      m.spellen?.length && t('pak.spellen', { lijst: m.spellen.map(s => s.naam).join(', ') }),
-      ...Object.entries(st?.nietHier || {}).map(([id, r]) => `${m.spellen.find(s => s.id === id)?.naam || id}: ${r}`),
-      st?.uitgezet && t('pak.overgeslagen'),
-      st?.fout && t('pak.codeFout', { fout: st.fout }),
-    ],
-    [
-      ...(m.stempel && m.soort !== 'land' ? [schakelaar(m)] : []),
-      ...(stad ? [stadKnop(m)] : []),
-      ...deelKnop({ ...m, pakket: pakketVan(m.updateUrl) }, { inAanbod: isGoed(m, aanbod) }),
-      knop(t('pak.bijwerken'), b => bijwerken(m, b)),
-      knop(t('pak.verwijderen'), b => verwijder(m, b)),
-    ]
+    naamVan(m),
+    stad ? regioTekst(m.regio, taal()) : over(m),
+    [...(eigenCode && !stad ? [schakelaar(m)] : []), ...(stad ? [stadKnop(m)] : [])],
+    {
+      meer: [
+        stad && over(m),
+        [
+          t('pak.versie', { v: m.versie }),
+          m.bytes && mb(m.bytes + (m.codeBinnen ? m.codeBytes || 0 : 0)),
+          t(isGoed(m, aanbod) ? 'beheer.goedgekeurd' : 'beheer.zelf'),
+          m.maker && t('pak.van', { wie: m.maker }),
+          bronNaam(m.updateUrl),
+        ]
+          .filter(Boolean)
+          .join(', '),
+        m.spellen?.length && t('pak.spellen', { lijst: m.spellen.map(s => s.naam).join(', ') }),
+      ],
+      let: [
+        ...Object.entries(st?.nietHier || {}).map(([id, r]) => `${m.spellen.find(s => s.id === id)?.naam || id}: ${r}`),
+        st?.uitgezet && t('pak.overgeslagen'),
+        st?.fout && t('pak.codeFout', { fout: st.fout }),
+      ],
+      rest: [
+        ...(eigenCode && stad ? [schakelaar(m)] : []),
+        knop(t('pak.bijwerken'), b => bijwerken(m, b)),
+        ...deelKnop({ ...m, pakket: pakketVan(m.updateUrl) }, { inAanbod: isGoed(m, aanbod) }),
+        knop(t('pak.verwijderen'), b => verwijder(m, b)),
+      ],
+    }
   );
 }
 const stadKnop = s =>
@@ -310,25 +336,25 @@ function aanbodRij(q) {
       if (eerste && q.soort === 'stad') return void haal(q, maat);
       toonToevoegen(q.pakket).then(teken); // eerst zien wat het is en hoe groot
     }),
-    vast = [q.soort !== 'stad' && SOORT[q.soort], regioTekst(q.regio, taal()), t('beheer.goedgekeurd')].filter(Boolean),
-    r = rij(q.naam, [[...vast, t('stadkeuze.maatKomt')].join(', '), over(q)], [k, ...deelKnop(q, { inAanbod: true })]),
+    kort = regioTekst(q.regio, taal()) || over(q),
+    r = rij(naamVan(q), kort, [k], {
+      meer: [q.regio && over(q), `${t('beheer.goedgekeurd')}, ${bronNaam(leesAdres(q.pakket)[0] + 'pack.json')}`],
+      rest: deelKnop(q, { inAanbod: true }),
+    }),
     klein = r.querySelector('small');
   // elk pakket heeft zijn eigen lijst: die halen we pas op als de regel in beeld komt, anders zijn het er bij vijftig steden vijftig tegelijk
   alsInBeeld(r, () =>
     bekijkEens(q.pakket)
-      .then(
-        ({ k: p }) => {
-          if (p.soort !== q.soort || p.stad.id !== q.id) throw new Error(t('stadkeuze.andersDan'));
-          maat = p.totaal + p.codeBestanden.reduce((n, b) => n + b.grootte, 0);
-          klein.textContent = [...vast, mb(maat)].join(', ');
-        },
-        e => {
-          klein.textContent = zonderNet() ? t('stadkeuze.maatOnbekend') : String(e?.message || e);
-          if (!zonderNet()) k.disabled = true;
-        }
-      )
+      .then(({ k: p }) => {
+        if (p.soort !== q.soort || p.stad.id !== q.id) throw new Error(t('stadkeuze.andersDan'));
+        maat = p.totaal + p.codeBestanden.reduce((n, b) => n + b.grootte, 0);
+        if (q.regio) klein.textContent = `${kort}, ${mb(maat)}`;
+        else r.querySelector('.bh-meer').firstChild.textContent += `, ${mb(maat)}`;
+      })
       .catch(e => {
-        klein.textContent = e.message;
+        if (zonderNet()) return;
+        klein.textContent = t('beheer.nuNiet');
+        r.querySelector('.bh-meer').prepend(el('small', { textContent: String(e?.message || e) }));
         k.disabled = true;
       })
   );
@@ -368,24 +394,20 @@ async function modusRijen() {
   const M = await import('../../engine/kern/modi.js'),
     { G } = await import('../../engine/kern/core.js'),
     rijen = M.alleExtraModi().map(m =>
-      rij(
-        m.naam,
-        [[t('pak.versie', { v: m.versie || '1.0.0' }), t('beheer.zelf')].join(', ')],
-        [
-          knop(t('pak.spelen'), async () => {
-            const { ui } = await import('../../engine/kern/melding.js');
-            d.close();
-            G.switchMode?.(m.id);
-            ui.menu?.(false);
-          }),
-          knop(t('pak.verwijderen'), async () => {
-            await M.verwijderModus(m.id);
-            G.verversModi?.();
-            meld(t('pak.modusWeg', { naam: m.naam }));
-            await teken();
-          }),
-        ]
-      )
+      rij(m.naam, [t('pak.versie', { v: m.versie || '1.0.0' }), t('beheer.zelf')].join(', '), [
+        knop(t('pak.spelen'), async () => {
+          const { ui } = await import('../../engine/kern/melding.js');
+          d.close();
+          G.switchMode?.(m.id);
+          ui.menu?.(false);
+        }),
+        knop(t('pak.verwijderen'), async () => {
+          await M.verwijderModus(m.id);
+          G.verversModi?.();
+          meld(t('pak.modusWeg', { naam: m.naam }));
+          await teken();
+        }),
+      ])
     ),
     adres = el('input', { type: 'url', id: 'upd-mode-url', placeholder: t('beheer.jsonAdres') }),
     haalKnop = knop(
@@ -450,16 +472,13 @@ async function teken() {
         zoekbaar(
           m
             ? pakketRij(m, alles, stand)
-            : rij(
-                s.naam || s.id,
-                [
-                  [s.versie && t('pak.versie', { v: s.versie }), regioTekst(s.regio, taal()), t('beheer.ingebouwd')]
-                    .filter(Boolean)
-                    .join(', '),
+            : rij(s.naam || s.id, regioTekst(s.regio, taal()), [stadKnop(s)], {
+                meer: [
                   over(s),
+                  [s.versie && t('pak.versie', { v: s.versie }), t('beheer.ingebouwd')].filter(Boolean).join(', '),
                 ],
-                [stadKnop(s), ...deelKnop(s, { ingebouwd: true, inAanbod: inLijst.has(s.id) })]
-              ),
+                rest: deelKnop(s, { ingebouwd: true, inAanbod: inLijst.has(s.id) }),
+              }),
           m || s
         )
       );
@@ -469,7 +488,7 @@ async function teken() {
   // een land dat bij het spel zelf zit; een opgehaald pakket gaat daarvoor
   const vast = tab === 'landen' ? (await landenHier()).filter(c => !er.some(m => m.id === landPakket(c))) : [];
   if (ik !== beurt) return;
-  for (const c of vast) rijen.push(rij(landNaam(c.toUpperCase(), taal()), [t('beheer.ingebouwd')], []));
+  for (const c of vast) rijen.push(rij(landNaam(c.toUpperCase(), taal()), t('beheer.ingebouwd'), []));
   const heeft = [
     ...vast.map(landPakket),
     ...pakketten.filter(van).map(m => m.id),
@@ -482,7 +501,7 @@ async function teken() {
     if (rijen.length) rijen.unshift(kopje(t('beheer.opApparaat')));
     for (const g of perLand(nieuw, taal()))
       rijen.push(kopje(g.naam || t('beheer.overig')), ...g.steden.map(q => zoekbaar(aanbodRij(q), q)));
-  } else rijen.push(...nieuw.map(aanbodRij));
+  } else rijen.push(...nieuw.sort((a, b) => naamVan(a).localeCompare(naamVan(b), taal())).map(aanbodRij));
   const zoek = $('bh-zoek');
   zoek.hidden = !lang;
   zoek.placeholder = t(tab === 'steden' ? 'beheer.zoekStad' : 'beheer.zoek');
