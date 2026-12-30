@@ -1,8 +1,8 @@
-# Het aanbod: goedgekeurde steden, spellen en uitbreidingen
+# Het aanbod: goedgekeurde landen, steden, spellen en uitbreidingen
 
 Engels: [en/CATALOGUE.md](en/CATALOGUE.md).
 
-`aanbod.json` in de hoofdmap is de lijst van steden en spellen die de maker van het spel heeft goedgekeurd. Het spel haalt die lijst zelf op en laat zien wat er nog niet op het apparaat staat. Kiest de speler iets, dan haalt het spel het pakket op, kijkt het na en bewaart het, precies zoals bij een pakket dat iemand zelf toevoegt ([STADSPAKKET.md](STADSPAKKET.md)).
+`aanbod.json` in de hoofdmap is de lijst van landen, steden, spellen en uitbreidingen die de maker van het spel heeft goedgekeurd. Het spel haalt die lijst zelf op en laat zien wat er nog niet op het apparaat staat. Kiest de speler iets, dan haalt het spel het pakket op, kijkt het na en bewaart het, precies zoals bij een pakket dat iemand zelf toevoegt ([STADSPAKKET.md](STADSPAKKET.md)).
 
 Het aanbod komt náást het vrije toevoegen. "Zelf toevoegen via GitHub" met `eigenaar/naam` blijft werken zoals het was; daar is geen goedkeuring voor nodig.
 
@@ -31,11 +31,12 @@ Pas `aanbod.json` aan, leg vast en push naar `main`. Meer is er niet nodig: geen
 |---|---|
 | `formaat` | `1`. Verplicht |
 | `pakketten` | één lijst, hooguit 400 regels. Bij een korte lijst is dit de volgorde in het spel; vanaf negen steden staan ze per land, op naam, met een zoekveld erboven |
-| `soort` | `stad`, `spel` of `uitbreiding`. Staat er nog geen spel in, dan zie je in het spel ook niets van spellen. Een soort die het spel niet kent slaat het over, de rest blijft werken: zo breekt een oudere app niet als er later een soort bijkomt |
+| `soort` | `land`, `stad`, `spel` of `uitbreiding`. De id van een land is `land-` met de landcode erachter ([LANDEN.md](LANDEN.md)). Staat er nog geen spel in, dan zie je in het spel ook niets van spellen. Een soort die het spel niet kent slaat het over, de rest blijft werken: zo breekt een oudere app niet als er later een soort bijkomt |
 | `id` | dezelfde id als in `pack.json` van het pakket. Staat daar een andere, dan is de regel niet te kiezen |
 | `naam`, `beschrijving` | gewone tekst. Het spel toont ze altijd als tekst, nooit als html; een regel met `<` of `>` valt weg |
 | `regio` | de streek en dan de landcode van twee hoofdletters: `Utrecht, NL`, `Massachusetts, US`, of alleen `DK`. Het spel maakt er de naam van het land van, in de taal van de speler, en zet de steden per land bij elkaar. Zonder landcode komt een stad onder Overig |
 | `beschrijvingen` | de beschrijving in andere talen: `{ "en": "…" }` |
+| `volwassen` | `true` als het voor 18 jaar en ouder is. Zolang het kinderslot erop zit, is de regel nergens te zien. Zet dit gelijk met `leeftijd` in `pack.json` van het pakket |
 | `pakket` | waar het pakket staat: `eigenaar/naam` (een repository op GitHub, met `@v1.2.0` voor een vast label), of het adres met https van een map waar `pack.json` in staat |
 
 De **versie** en de **grootte** staan er met opzet niet in: die leest het spel uit `pack.json` van het pakket zelf. Een nieuwe versie van een stad vraagt dus geen wijziging hier.
@@ -44,11 +45,22 @@ Het schema voor je editor staat in [`schema/aanbod.schema.json`](schema/aanbod.s
 
 ## Wat een speler ziet
 
-- **In het beheerscherm** (Instellingen, of de stadsnaam op het startscherm) staat op de tab Steden, Spellen of Uitbreidingen wat goedgekeurd is en er nog niet is, met de grootte en "Ophalen". Pas na "Toevoegen" wordt er iets opgehaald.
+- **De eerste keer** kiest een speler in vier stappen: een land, een stad, een spel en extra's. Elke stap laat het aanbod zien, en daaronder wat anderen op GitHub hebben gezet. Later staat dit scherm onder Beheer, en op `…/spel/?begin`.
+- **In het beheerscherm** (Instellingen, of de stadsnaam op het startscherm) staat op de tab Landen, Steden, Spellen of Uitbreidingen wat goedgekeurd is en er nog niet is, met de grootte en "Ophalen". Pas na "Toevoegen" wordt er iets opgehaald.
 - **In het venster "Toevoegen via GitHub"** staat het aanbod bovenaan, boven de lijsten van anderen.
 - **In de lichte Android-app** (zonder steden erin, zie [BOUWEN.md](BOUWEN.md)) is de tab Steden van dit scherm het eerste wat je ziet: ophalen begint meteen en daarna start het spel in die stad.
 
-Een stad die al bij het spel hoort (`game/steden/steden.json`) of al is opgehaald, staat niet nog een keer in de lijst. Een opgehaalde stad werkt bij zoals elk pakket: staat er in haar `pack.json` een hoger nummer, dan biedt het spel de nieuwe versie aan.
+Een stad die al bij het spel hoort (`game/steden/steden.json`) of al is opgehaald, staat niet nog een keer in de lijst.
+
+## Bijwerken gaat vanzelf
+
+Wat uit het aanbod komt werkt zichzelf bij. Het spel kijkt hooguit eens per uur, op het beginscherm of in het menu, bij elk pakket op het apparaat of er in `pack.json` een hoger nummer staat. Zo ja, dan haalt het de gewijzigde bestanden op en zet ze klaar. Bij de volgende start doet de nieuwe versie mee; onder een spel dat loopt verandert niets. Dit werkt gelijk op het web, Android, Mac en Windows.
+
+- Wat de speler heeft uitgezet blijft uit.
+- Lukt het ophalen niet, of klopt een bestand niet, dan blijft de oude versie staan.
+- Op een mobiele verbinding of met databesparing haalt het spel vanzelf alleen pakketten tot 5 MB op.
+- Een pakket met eigen code dat niet in het aanbod staat gaat nooit vanzelf mee. Het beheerscherm meldt dan dat er iets nieuws is, en de speler kiest.
+- "Alles bijwerken" in het beheerscherm doet alles meteen.
 
 ## Een stad delen
 

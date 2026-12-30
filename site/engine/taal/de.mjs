@@ -115,7 +115,8 @@ export const de = {
       naam: 'Im Browser',
       knop: 'Jetzt spielen',
       stand: 'nichts herunterzuladen',
-      uitleg: 'Läuft in einem aktuellen Chrome, Edge oder Safari, auch auf Linux, iPhone und iPad.',
+      uitleg:
+        'Wähle ein Land, eine Stadt, ein Spiel und Extras. Läuft in einem aktuellen Chrome, Edge oder Safari, auch auf Linux, iPhone und iPad.',
     },
     ouder: `Ältere Versionen und alle Dateien stehen auf <a href="${REPO}/releases">der Seite mit den Versionen</a>.`,
   },

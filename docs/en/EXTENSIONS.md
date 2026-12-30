@@ -80,4 +80,4 @@ If everything gets 0, normal traffic is used. Buses, lorries and emergency vehic
 
 ## Limits
 
-The game is also for children. The hooks cannot add weapons, violence or games, and the child lock stays as it is. As with every package there is no sandbox: package code can do everything the game can. No brand names, logos or models of others without a free licence.
+The game is also for children. The hooks cannot add weapons, violence or games, and the child lock stays as it is. An extension for adults sets `"leeftijd": { "min": 18 }`; it is hidden and does not load while the lock is on. As with every package there is no sandbox: package code can do everything the game can. No brand names, logos or models of others without a free licence.

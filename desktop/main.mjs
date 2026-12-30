@@ -1,7 +1,7 @@
 // Native desktop launcher voor Nieuwegein (Windows & macOS)
 // Maximale GPU/CPU-benutting (WebGPU, Metal/Vulkan/D3D12, zero-copy) + supersnelle lokale HTTP keep-alive asset server + auto-updater.
 import { createHash } from 'node:crypto';
-import { app, BrowserWindow, ipcMain, Menu, shell, screen } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, session, shell, screen } from 'electron';
 import http from 'node:http';
 import https from 'node:https';
 import fs from 'node:fs';
@@ -18,6 +18,7 @@ const LIVE_API_ORIGIN = 'https://nieuwegein.jwh.app';
 const STATE_FILE = () => path.join(app.getPath('userData'), 'window-state.json');
 const CITIES_DIR = () => path.join(app.getPath('userData'), 'cities');
 const MODES_DIR = () => path.join(app.getPath('userData'), 'modes');
+const POORTEN = [47813, 47814, 47815];
 const validCityId = id => typeof id === 'string' && /^[a-z0-9-]+$/.test(id);
 
 function readJsonSafe(p, fallback = null) {
@@ -424,7 +425,10 @@ function startAssetServer() {
         }
 
         const ext = path.extname(filePath).toLowerCase();
-        const noCache = ext === '.html' || /(?:steden|versie|pack)\.json$/i.test(filePath);
+        const noCache =
+          filePath.startsWith(app.getPath('userData')) /* pakketten kunnen vernieuwen */ ||
+          ext === '.html' ||
+          /(?:steden|versie|pack)\.json$/i.test(filePath);
         const headers = {
           'Content-Type': MIME[ext] || 'application/octet-stream',
           'Cache-Control': noCache ? 'no-store' : 'public, max-age=31536000, immutable',
@@ -460,8 +464,12 @@ function startAssetServer() {
       }
     });
     server.keepAliveTimeout = 60000;
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => resolve(server));
+    // elke keer dezelfde poort: de browser bewaart voortgang en instellingen per adres. Alleen als ze allemaal bezet zijn een willekeurige
+    const poorten = [...POORTEN, 0];
+    const probeer = () => server.listen(poorten.shift(), '127.0.0.1');
+    server.on('listening', () => resolve(server));
+    server.on('error', e => (e.code === 'EADDRINUSE' && poorten.length ? probeer() : reject(e)));
+    probeer();
   });
 }
 
@@ -618,12 +626,11 @@ if (!app.requestSingleInstanceLock()) {
     .then(async () => {
       assetServer = await startAssetServer();
       const { port } = assetServer.address();
-      const win = await createWindow(port);
-      const updater = initUpdater(win, { isDev });
-      buildMenu(updater);
-
-      ipcMain.handle('ng:check-updates', () => updater.check(true));
-      ipcMain.handle('ng:install-update', () => updater.install());
+      await session.defaultSession.clearCache(); // zelfde adres, maar misschien een nieuwe versie van het spel
+      let updater = null;
+      // eerst dit, dan pas het venster: de pagina vraagt er meteen naar
+      ipcMain.handle('ng:check-updates', () => updater?.check(true));
+      ipcMain.handle('ng:install-update', () => updater?.install());
       ipcMain.handle('ng:toggle-fullscreen', () => {
         if (!win.isDestroyed()) win.setFullScreen(!win.isFullScreen());
       });
@@ -644,6 +651,10 @@ if (!app.requestSingleInstanceLock()) {
       ipcMain.handle('ng:delete-mode-pack', (_ev, id) => deleteModePack(id));
       ipcMain.handle('ng:get-engine-info', () => getEngineInfo());
 
+      const win = await createWindow(port);
+      updater = initUpdater(win, { isDev });
+      buildMenu(updater);
+
       app.on('activate', async () => {
         if (BrowserWindow.getAllWindows().length === 0) await createWindow(port);
       });
@@ -654,7 +665,8 @@ if (!app.requestSingleInstanceLock()) {
     });
 
   app.on('window-all-closed', () => {
-    if (assetServer) assetServer.close();
-    if (process.platform !== 'darwin') app.quit();
+    if (process.platform === 'darwin') return; // de app blijft open in het Dock en kan een nieuw venster maken
+    assetServer?.close();
+    app.quit();
   });
 }

@@ -15,7 +15,7 @@ node tools/compileer.mjs uitgeven ../my-game    # refresh file list, checksums, 
 node tools/compileer.mjs nakijken ../my-game    # everything the game checks, plus reminders
 ```
 
-Then push to a public repository, switch on GitHub Pages (`main`, `/ (root)`) and add the topic `openworld-stad`, `openworld-spel` or `openworld-uitbreiding`.
+Then push to a public repository, switch on GitHub Pages (`main`, `/ (root)`) and add the topic `openworld-land`, `openworld-stad`, `openworld-spel` or `openworld-uitbreiding`.
 
 ## pack.json
 
@@ -30,7 +30,7 @@ Schema: [`../schema/pack-2.schema.json`](../schema/pack-2.schema.json). Field na
 | `versie` | version such as `1.2.0`; raise it on every change |
 | `engineMin`, `engineMax` | oldest engine version it works with; newest one you tested; only a newer major version shows a warning |
 | `maker`, `contact`, `repository`, `licentie`, `bronvermelding` | author, where to report bugs, repository, licence, source credits |
-| `talen`, `leeftijd` | languages; age `{ "min": 12, "uitleg": "…" }`. From 18 the games go behind the child lock |
+| `talen`, `leeftijd` | languages; age `{ "min": 12, "uitleg": "…" }`. From 18 the whole package goes behind the child lock: hidden, and its code does not load |
 | `code` | `{ "ingang": ["code/city.js"], "hal": "code/hall.js" }`: modules loaded before the city is built |
 | `spellen` | games in the package: `id`, `naam`, `ingang`, `css`, `beeld` (tile), `volwassen` (18+), `nodig` (what the city must have) |
 | `delen` | bundle only: `[{ "map": "folder", "soort": "spel", "naam": "…" }]` |

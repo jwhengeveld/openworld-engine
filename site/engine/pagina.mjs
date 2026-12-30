@@ -180,7 +180,7 @@ ${[...TALEN.map(q => [q.taal, map(q.taal)]), ['x-default', '']].map(([taal, m]) 
   <ul class="platforms" id="platforms">${PLATFORMS.map(p => platform(d, ...p)).join('')}
     <li data-platform="web">${icoonVan('web')}
       <div><h3>${d.web.naam}</h3>
-        <p><a class="pijl" href="${b}spel/">${d.web.knop}</a> <span class="stand">${d.web.stand}</span></p>
+        <p><a class="pijl" href="${b}spel/?begin">${d.web.knop}</a> <span class="stand">${d.web.stand}</span></p>
         <p>${d.web.uitleg}</p></div>
     </li>
   </ul>

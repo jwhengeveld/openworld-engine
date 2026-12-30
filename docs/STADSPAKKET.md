@@ -78,7 +78,7 @@ Schema's voor je editor en voor `nakijken`: [`schema/pack-2.schema.json`](schema
 | `licentie` | één tekst, of per onderdeel: `gegevens`, `code`, `beelden`, `modellen`, `geluid`, `teksten` |
 | `bronvermelding` | één regel per bron die genoemd moet worden |
 | `talen` | bijvoorbeeld `["nl", "en"]` |
-| `leeftijd` | `{ "min": 12, "uitleg": "…" }`. Vanaf 18 gaan alle spellen in het pakket achter het kinderslot |
+| `leeftijd` | `{ "min": 12, "uitleg": "…" }`. Vanaf 18 zit het hele pakket achter het kinderslot: zolang het slot erop zit is het nergens te zien en laadt de code niet |
 | `afhankelijk` | `[{ "id": "buurstad", "bron": "eigenaar/naam", "waarvoor": "…", "nodig": false }]`. De speler krijgt het te zien en kiest zelf |
 | `code` | `{ "ingang": ["code/stad.js"], "hal": "code/hal.js" }`: modules die geladen worden voordat de stad gebouwd wordt |
 | `spellen` | de eigen spellen, zie hieronder |
@@ -205,7 +205,7 @@ Het spel en de [uitlegpagina](https://jwhengeveld.github.io/openworld-engine/) t
 
 ## Een nieuwe versie
 
-Hoog `versie` op (bij een stad ook in `stad.json`), draai `uitgeven` en push. Een speler krijgt de nieuwe versie aangeboden en haalt alleen op wat veranderd is. Of de eigen code aan of uit stond blijft zoals het was.
+Hoog `versie` op (bij een stad ook in `stad.json`), draai `uitgeven` en push. Staat je pakket in het aanbod, of heeft het geen eigen code, dan haalt het spel de nieuwe versie vanzelf op en doet ze mee vanaf de volgende start ([AANBOD.md](AANBOD.md#bijwerken-gaat-vanzelf)). Anders ziet de speler dat er iets nieuws is en kiest hij zelf. Alleen wat veranderd is wordt opgehaald. Of de eigen code aan of uit stond blijft zoals het was.
 
 Komt je stad uit `game/steden/<id>/`, draai dan `node tools/compileer.mjs uitgeven <id> ../mijn-stad`. De kaart wordt vervangen; code, spellen en velden die je zelf in het pakket zette blijven staan.
 

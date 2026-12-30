@@ -115,7 +115,8 @@ export const fr = {
       naam: 'Dans le navigateur',
       knop: 'Jouer maintenant',
       stand: 'rien à télécharger',
-      uitleg: 'Fonctionne dans une version récente de Chrome, Edge ou Safari, aussi sur Linux, iPhone et iPad.',
+      uitleg:
+        'Choisissez un pays, une ville, un jeu et des extras. Fonctionne dans une version récente de Chrome, Edge ou Safari, aussi sur Linux, iPhone et iPad.',
     },
     ouder: `Les anciennes versions et tous les fichiers se trouvent sur <a href="${REPO}/releases">la page des versions</a>.`,
   },

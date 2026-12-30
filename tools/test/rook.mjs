@@ -496,12 +496,13 @@ async function draai() {
   const overslaan = (spel, reden) => rijen.push(rij(spel, { overgeslagen: true, reden }));
   const plan = [],
     poort = [];
-  for (const id of menu)
-    if (id !== 'zombie') plan.push([id]);
-    else if (O.geboren) poort.push([id, 'poort']);
-    else overslaan(id, 'achter de leeftijdspoort (18+): geef --geboren d-m-jjjj');
+  for (const id of menu) if (id !== 'zombie') plan.push([id]);
+  // met het kinderslot erop staat het zombiespel niet in het menu
+  if (alle.includes('zombie'))
+    if (O.geboren) poort.push(['zombie', 'poort']);
+    else overslaan('zombie', 'achter het kinderslot (18+): geef --geboren d-m-jjjj');
   for (const id of alle)
-    if (!menu.includes(id)) {
+    if (id !== 'zombie' && !menu.includes(id)) {
       if (geheim.includes(id)) O.code ? plan.push([id, 'code']) : overslaan(id, 'geheime modus: geef --code <woord>');
       else if (O.alle) plan.push([id, 'extra']);
       else overslaan(id, 'niet in het menu van deze stad (--alle probeert toch)');

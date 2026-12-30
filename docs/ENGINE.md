@@ -77,6 +77,7 @@ Haalt een apparaat het tijdens het spelen niet, dan stapt `zetTrap` in `spel.js`
 | Bestand | Wat |
 |---|---|
 | `apparaat.js` | Schat in wat dit apparaat aankan en kiest de beeldkwaliteit; onthoudt wat te zwaar bleek. |
+| `beginstad.js` | Een spel zonder steden erin: onthoudt waar de speler het laatst was. |
 | `bewaren.js` | Veilig schrijven en lezen in de opslag van de browser (vol of geweigerd geeft één melding). |
 | `botsing.js` | Botsen met muren, hagen en losse dingen, en kijken of er een muur tussen twee punten staat. |
 | `cache.js` | Bestanden bewaren in de browser, per engine en per stad. |
@@ -95,6 +96,7 @@ Haalt een apparaat het tijdens het spelen niet, dan stapt `zetTrap` in `spel.js`
 | `platen.js` | Plaatjes openen en er texturen van maken; het zware werk gebeurt in hulpdraden (plaatwerk.js). |
 | `praatrij.js` | Een wachtrij voor praatjes: nooit twee tegelijk, wat te oud is vervalt, niets herhaalt zich snel. |
 | `prestatie.js` | Meet de beeldtijden (F3). |
+| `slot.js` | De stand van het kinderslot, en of iets voor 18+ is. |
 | `spelregels.js` | Wat het lopende spel aan de engine opgeeft (`regels`). |
 | `staat.js` | Het gedeelde object `G`, de shaderwaarden `U` en kleine rekenfuncties. |
 | `stad.js` | De gegevens van de gekozen stad (`STAD`). |
@@ -109,7 +111,12 @@ Haalt een apparaat het tijdens het spelen niet, dan stapt `zetTrap` in `spel.js`
 | Bestand | Wat |
 |---|---|
 | `adres.js` | Maakt van `eigenaar/naam@label` of een adres de plekken waar een pakket kan staan. |
+| `aanbod.js` | De goedgekeurde landen, steden, spellen en uitbreidingen (docs/AANBOD.md). |
+| `app.js`, `appversie.js` | De Android-app werkt zichzelf bij. |
 | `begin.js` | Zet de bronnen klaar als de pagina een instelbestand noemt, en laat de starter zonder verbinding beginnen. |
+| `landkeuze.js`, `landladen.js` | Welk land bij een stad hoort, en het landpakket ophalen (docs/LANDEN.md). |
+| `stadlijst.js` | Rekenwerk voor een lange lijst steden: per land, zoeken, deellink. |
+| `vanzelf.js` | Pakketten vanzelf bijwerken: wat mag, hoe vaak, en klaarzetten voor de volgende start. |
 | `bronnen.js` | Haalt een bestand bij de eerste bron die het goede geeft, en bewaart het. |
 | `code.js` | Leest wat code en css invoeren, en maakt van bewaarde code modules met verwijzingen naar elkaar. Werkt ook buiten de browser. |
 | `nakijken.js` | Kijkt een vreemd pakket na: velden, paden, soorten, grootte en controlegetal. Werkt ook buiten de browser. |

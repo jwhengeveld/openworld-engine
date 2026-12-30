@@ -42,13 +42,14 @@ function tekenModiKnoppen() {
       })
     )
   );
-  /* met het kruisje loop je langs deze tegels; de vraag naar je leeftijd komt pas als je bevestigt */
-  if (!poortOpen()) for (const b of wrap.children) if (achterPoort(b.dataset.id)) b.dataset.eerst = '';
   selectMode(chosen);
 }
 
 export function verversModi() {
   herbouwModiLijst();
+  if (!poortOpen())
+    /* kinderslot erop: spellen voor 18+ staan nergens in beeld */
+    for (let i = GAME_MODES.length - 1; i >= 0; i--) if (achterPoort(GAME_MODES[i].id)) GAME_MODES.splice(i, 1);
   if (GEHEIM && poortOpen() && !GAME_MODES.includes(GEHEIM))
     GAME_MODES.push(GEHEIM); /* kinderslot eraf: de geheime modus staat gewoon in het menu */
   tekenModiKnoppen();
@@ -66,7 +67,10 @@ let thuis = null;
 const GEHEIM = SPELLEN.find(s => s.geheim),
   HASH = 2900048465;
 let open = false;
-const bestaat = id => GAME_MODES.some(m => m.id === id) || ((open || poortOpen()) && !!GEHEIM && id === GEHEIM.id);
+const bestaat = id =>
+  GAME_MODES.some(m => m.id === id) ||
+  (achterPoort(id) && !!SPEL[id]) /* niet in beeld, wel achter de poort */ ||
+  ((open || poortOpen()) && !!GEHEIM && id === GEHEIM.id);
 const VOLWASSEN = 'zombie',
   /** spellen achter de leeftijdspoort: het zombiespel, en elk spel uit een stadspakket dat zegt dat het voor volwassenen is */
   achterPoort = id => id === VOLWASSEN || !!SPEL[id]?.volwassen,

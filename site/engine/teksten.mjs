@@ -115,7 +115,8 @@ const nl = {
       naam: 'In de browser',
       knop: 'Speel nu',
       stand: 'niets te downloaden',
-      uitleg: 'Werkt in een recente Chrome, Edge of Safari, ook op Linux, iPhone en iPad.',
+      uitleg:
+        'Kies een land, een stad, een spel en wat extra’s. Werkt in een recente Chrome, Edge of Safari, ook op Linux, iPhone en iPad.',
     },
     ouder: `Oudere versies en alle bestanden staan op <a href="${REPO}/releases">de releasepagina</a>.`,
   },
@@ -344,7 +345,8 @@ const en = {
       naam: 'In the browser',
       knop: 'Play now',
       stand: 'nothing to download',
-      uitleg: 'Works in a recent Chrome, Edge or Safari, also on Linux, iPhone and iPad.',
+      uitleg:
+        'Pick a country, a city, a game and some extras. Works in a recent Chrome, Edge or Safari, also on Linux, iPhone and iPad.',
     },
     ouder: `Older versions and all files are on <a href="${REPO}/releases">the releases page</a>.`,
   },
