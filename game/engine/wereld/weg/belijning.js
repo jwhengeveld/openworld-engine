@@ -1,22 +1,61 @@
-// Strepen en vangrails op de grote wegen, per vak van 125 meter rond de speler. Alles wordt gemeten op het asfalt van de stad zelf, dus elke stad krijgt ze vanzelf.
+// Strepen en vangrails op de grote wegen, per vak van 125 meter rond de speler. Waar Rijkswaterstaat ze heeft ingemeten komen ze uit data/snelweg.json; overal elders worden ze gemeten op het asfalt van de stad zelf, dus elke stad krijgt ze vanzelf.
 import * as T from 'three';
-import { G, patch, cls, clsTop, tegelOp, ground, addSeg, wegSeg, taak } from '../../kern/core.js';
+import { G, TEGEL, tk, patch, cls, clsTop, tegelOp, ground, addSeg, wegSeg, taak } from '../../kern/core.js';
 import { ZIJ } from '../../kern/stad.js';
 import { net } from '../net.js';
 import { rijbaan } from './rijbaan.js';
+import { snelwegKlaar } from './snelweg.js';
+import { punten, verdeeld, perVak, streep, banen, pijl, volgHoogte } from './gemeten.js';
+import { bestaat } from '../world.js';
 
 const VAK = 125,
   /** wegsoorten met belijning: 0 snelweg, 1 hoofdweg */ GROOT = 1,
   GROEN = new Set([8, 10, 11, 12, 23]),
-  /** doorsnede van een vangrail: afstand uit het hart en hoogte */ GOLF = [[0, 0.44], [0.07, 0.5], [0.07, 0.56], [0, 0.6], [0.07, 0.64], [0.07, 0.7], [0, 0.76]]; // prettier-ignore
+  /** doorsnede van een vangrail: afstand uit het hart en hoogte */ GOLF = [[0, 0.44], [0.07, 0.5], [0.07, 0.56], [0, 0.6], [0.07, 0.64], [0.07, 0.7], [0, 0.76]], // prettier-ignore
+  /** en van een betonnen barrier */
+  BETON = [[-0.3, 0], [-0.3, 0.08], [-0.17, 0.35], [-0.1, 0.85], [0.1, 0.85], [0.17, 0.35], [0.3, 0.08], [0.3, 0]]; // prettier-ignore
 let scene = null,
   wit,
   staal,
+  beton,
   klok = 0;
 /** per vak: de wegen die er beginnen of doorheen lopen, en wat er staat */
 const wegen = new Map(),
-  staat = new Map();
-const sleutel = (i, j) => (i + 4000) * 10000 + j + 4000;
+  staat = new Map(),
+  /** per vak wat er is ingemeten */ echt = new Map(),
+  /** vakjes van 12 meter waar ingemeten strepen liggen: daar rekent de computer niets uit */ bekend = new Set();
+const sleutel = (i, j) => (i + 4000) * 10000 + j + 4000,
+  vakVan = (x, z) => sleutel(Math.floor(x / VAK), Math.floor(z / VAK)),
+  klein = (x, z) => Math.floor(x / 12) * 100003 + Math.floor(z / 12),
+  asfalt = c => c === 1 || c === 26;
+/** waar vandaan er naar de vloer gezocht wordt: niveau 1 ligt bovenop een viaduct, niveau 0 eronder, tenzij daar geen weg is */
+const vanaf = (x, z, niveau) => (niveau || (clsTop(x, z) && !asfalt(cls(x, z))) ? 60 : -50);
+
+/** de ingemeten snelweg over de vakken verdelen */
+function neemOp(d) {
+  const erbij = (k, soort, w) => {
+    let l = echt.get(k);
+    if (!l) echt.set(k, (l = { strepen: [], rails: [], barriers: [], vlakken: [] }));
+    l[soort].push(w);
+  };
+  for (const r of d.strepen) {
+    const U = verdeeld(punten(r, 2)),
+      lijn = { U, niveau: r[1] };
+    streep(r, vakVan, (k, s) => erbij(k, 'strepen', { ...s, lijn }), U);
+    for (const q of verdeeld(punten(r, 2), 8)) bekend.add(klein(q.x, q.z));
+  }
+  for (const r of d.rails) {
+    const U = verdeeld(punten(r, 2)),
+      lijn = { U, niveau: r[1], rand: true };
+    perVak(U, vakVan, (k, L) => erbij(k, r[0] ? 'barriers' : 'rails', { punten: L, lijn }));
+  }
+  for (const r of d.vlakken) {
+    const P = punten(r, 2);
+    for (const V of r[0] ? banen(P) : [P]) erbij(vakVan(...V[0]), 'vlakken', { P: V, niveau: r[1] });
+  }
+  for (const r of d.pijlen)
+    for (const V of pijl(r)) erbij(vakVan(r[2] / 100, r[3] / 100), 'vlakken', { P: V, niveau: r[1] });
+}
 
 /** zoekt per vak welk stuk van elke grote weg erin ligt, in meters vanaf het begin van die weg */
 function verdeel() {
@@ -28,7 +67,8 @@ function verdeel() {
       s = 0;
     e.p.forEach((q, i) => {
       if (i) s += Math.hypot(q[0] - e.p[i - 1][0], q[2] - e.p[i - 1][2]);
-      const k = sleutel(Math.floor(q[0] / VAK), Math.floor(q[2] / VAK));
+      if (bekend.has(klein(q[0], q[2]))) return (nu = stuk = null);
+      const k = vakVan(q[0], q[2]);
       if (stuk) stuk.tot = s;
       if (k === nu) return;
       nu = k;
@@ -39,18 +79,46 @@ function verdeel() {
     });
   }
 }
-const streepVorm = L => {
+/** een veelhoek met om de vier meter een punt op de rand, zodat hij de helling volgt */
+const fijner = P =>
+  P.flatMap((q, i) => {
+    const v = P[(i || P.length) - 1],
+      n = Math.ceil(Math.hypot(q[0] - v[0], q[1] - v[1]) / 4);
+    return Array.from({ length: n }, (_, j) => [
+      v[0] + ((q[0] - v[0]) * (j + 1)) / n,
+      v[1] + ((q[1] - v[1]) * (j + 1)) / n,
+    ]);
+  });
+const streepVorm = (L, V = []) => {
   const p = [],
     z = [],
     ix = [];
-  for (const { breed, punten } of L)
+  for (const { breed, tand, punten } of L)
     punten.forEach((q, i) => {
-      const y = ground(q.x, q.z, q.y + 1.5).h + 0.03,
+      const y = (q.h ?? ground(q.x, q.z, q.y + 1.5).h) + 0.03,
         n = p.length / 3;
       p.push(q.x, y, q.z, q.x, y, q.z);
-      z.push(q.nx, q.nz, breed / 2, -q.nx, -q.nz, breed / 2);
+      const b = (tand && i ? 0.04 : breed) / 2;
+      z.push(q.nx, q.nz, b, -q.nx, -q.nz, b);
       if (i) ix.push(n - 2, n, n - 1, n, n + 1, n - 1);
     });
+  for (const { P, niveau } of V) {
+    if (!tegelOp(...P[0])) continue;
+    const F = fijner(P),
+      n = p.length / 3;
+    for (const [x, y] of F) {
+      p.push(x, ground(x, y, vanaf(x, y, niveau)).h + 0.03, y);
+      z.push(0, 0, 1);
+    }
+    for (const [a, b, c] of T.ShapeUtils.triangulateShape(
+      F.map(q => new T.Vector2(...q)),
+      []
+    )) {
+      const [A, B, C] = [F[a], F[b], F[c]],
+        om = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]) > 0;
+      ix.push(n + a, n + (om ? c : b), n + (om ? b : c));
+    }
+  }
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(p, 3));
   g.setAttribute('normal', new T.Float32BufferAttribute(new Float32Array(p.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); // prettier-ignore
@@ -68,7 +136,7 @@ const railVorm = (R, wie) => {
     ix.push(n, n + 1, n + 2, n, n + 2, n + 3);
   };
   for (const L of R) {
-    const H = L.map(q => ground(q.x, q.z, q.y + 1.5).h),
+    const H = L.map(q => q.h ?? ground(q.x, q.z, q.y + 1.5).h),
       kop = i => (i === 0 || i === L.length - 1) && !L[i].door;
     // de golf wijst naar de weg; aan het begin en eind zakt de rail in de grond
     const punt = (i, [u, h]) => {
@@ -115,13 +183,99 @@ const railVorm = (R, wie) => {
   g.computeVertexNormals();
   return g;
 };
+/** de doorsnede van een barrier langs de lijn, met botsing */
+const barrierVorm = (R, wie) => {
+  const p = [],
+    ix = [];
+  for (const L of R) {
+    const H = L.map(q => q.h ?? ground(q.x, q.z, q.y + 1.5).h);
+    L.forEach((q, i) => {
+      const n = p.length / 3;
+      for (const [u, h] of BETON) p.push(q.x + q.nx * u, H[i] + h, q.z + q.nz * u);
+      if (!i) return;
+      const m = BETON.length,
+        v = L[i - 1];
+      for (let j = 0; j < m - 1; j++) ix.push(n - m + j, n - m + j + 1, n + j, n + j, n - m + j + 1, n + j + 1);
+      addSeg([v.x, v.z, q.x, q.z, Math.min(H[i], H[i - 1]) - 0.3, Math.max(H[i], H[i - 1]) + 0.9], wie);
+    });
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(p, 3));
+  g.setIndex(ix);
+  const los = g.toNonIndexed();
+  los.computeVertexNormals();
+  return los;
+};
+/** aan welke kant van een ingemeten rail ligt de weg? De golf wijst ernaartoe; tussen twee rijbanen aan allebei de kanten */
+function kanten(L) {
+  const m = [0, 0];
+  for (const q of L)
+    [1, -1].forEach((k, i) => {
+      for (let u = 0.5; u < 5; u += 0.5) {
+        const x = q.x + q.nx * k * u,
+          z = q.z + q.nz * k * u;
+        if (asfalt(cls(x, z)) || asfalt(clsTop(x, z))) return void (m[i] += 1 / u);
+      }
+    });
+  const K = m[0] && m[1] && Math.min(...m) > Math.max(...m) * 0.4 ? [1, -1] : [m[0] > m[1] ? -1 : 1];
+  return K.map(k => L.map(q => ({ ...q, k })));
+}
+/** hoogte van een ingemeten lijn: volgt over tachtig meter aan weerszijden of hij over het dek loopt of eronderdoor */
+function hoogteLangs({ U, niveau, rand }, s0, s1) {
+  const st = U.at(-1).s / (U.length - 1),
+    a = Math.max(0, Math.floor((s0 - 80) / st)),
+    b = Math.min(U.length - 1, Math.ceil((s1 + 80) / st)),
+    H = volgHoogte(
+      U.slice(a, b + 1).map(q => {
+        // een rail staat op de rand van het dek: ook net ernaast kijken
+        let d = null;
+        for (const u of rand ? [0, 0.7, -0.7, 1.4, -1.4] : [0, 0.4, -0.4]) {
+          const g = ground(q.x + q.nx * u, q.z + q.nz * u, 60);
+          if (g.deck && (d === null || g.h > d)) d = g.h;
+        }
+        return { t: ground(q.x, q.z, -50).h, d };
+      }),
+      !!niveau,
+      !!niveau || !asfalt(cls(U[a].x, U[a].z))
+    ),
+    // het raster van het dek is grof: even gladstrijken
+    G5 = H.map((h, i) => {
+      const L = H.slice(Math.max(0, i - 2), i + 3).filter(q => Math.abs(q - h) < 0.7);
+      return L.reduce((x, y) => x + y, 0) / L.length;
+    });
+  return s => {
+    const f = Math.max(0, Math.min(G5.length - 1.001, s / st - a)),
+      i = Math.floor(f);
+    return G5.length < 2 ? G5[0] : G5[i] + (G5[i + 1] - G5[i]) * (f - i);
+  };
+}
+/** alleen de stukken die op een tegel liggen, met hun hoogte h */
+function opKaart({ punten: L, lijn }) {
+  const h = hoogteLangs(lijn, L[0].s, L.at(-1).s),
+    U = [[]];
+  for (const q of L) {
+    if (tegelOp(q.x, q.z)) U.at(-1).push({ ...q, h: h(q.s) });
+    else if (U.at(-1).length) U.push([]);
+  }
+  return U.filter(l => l.length > 1);
+}
 function* bouw(k, v) {
   const strepen = [],
     rails = [],
     bezet = new Set();
-  for (const { e, van, tot } of wegen.get(k)) {
-    const hoog = e.p.some(q => clsTop(q[0], q[2]) && ground(q[0], q[2], q[1] + 1.5).deck),
-      asfalt = c => c === 1 || c === 26;
+  const M = echt.get(k),
+    barriers = [];
+  if (M) {
+    for (const s of M.strepen) for (const L of opKaart(s)) strepen.push({ ...s, punten: L });
+    yield;
+    if (staat.get(k) !== v) return;
+    for (const s of M.rails) for (const L of opKaart(s)) rails.push(...kanten(L));
+    for (const s of M.barriers) barriers.push(...opKaart(s));
+    yield;
+    if (staat.get(k) !== v) return;
+  }
+  for (const { e, van, tot } of wegen.get(k) || []) {
+    const hoog = e.p.some(q => clsTop(q[0], q[2]) && ground(q[0], q[2], q[1] + 1.5).deck);
     const U = rijbaan(e.p, {
       van,
       tot,
@@ -153,8 +307,11 @@ function* bouw(k, v) {
     scene.add(o);
     v.o.push(o);
   };
-  if (strepen.length) zet(streepVorm(strepen), wit, false);
+  if (strepen.length || M?.vlakken.length) zet(streepVorm(strepen, M?.vlakken), wit, false);
+  yield;
+  if (staat.get(k) !== v) return;
   if (rails.length) zet(railVorm(rails, 'rail' + k), staal, true);
+  if (barriers.length) zet(barrierVorm(barriers, 'rail' + k), beton, true);
 }
 function weg(k) {
   for (const o of staat.get(k).o) {
@@ -168,6 +325,12 @@ function weg(k) {
 export function buildBelijning(s) {
   scene = s;
   verdeel();
+  snelwegKlaar.then(d => {
+    if (!d) return;
+    neemOp(d);
+    for (const k of [...staat.keys()]) weg(k);
+    verdeel();
+  });
   wit = patch(
     new T.MeshStandardMaterial({
       color: 0xd9dad6,
@@ -190,6 +353,10 @@ export function buildBelijning(s) {
   staal = patch(new T.MeshStandardMaterial({ color: 0x8b9094, roughness: 0.42, metalness: 0.6, side: T.DoubleSide }), {
     key: 'vangrail',
   });
+  beton = patch(new T.MeshStandardMaterial({ color: 0x9c9a93, roughness: 0.9, side: T.DoubleSide }), {
+    key: 'barrier',
+    fColor: 'diffuseColor.rgb*=.82+.3*vn(vW.xz*.7+vW.y*2.)*(.6+.4*vn(vW.xz*9.));',
+  });
 }
 /** houdt de vakken rond de speler bij */
 export function updateBelijning(dt, x, z) {
@@ -205,9 +372,11 @@ export function updateBelijning(dt, x, z) {
       const k = sleutel(i, j),
         mx = (i + 0.5) * VAK,
         mz = (j + 0.5) * VAK;
-      if (staat.has(k) || !wegen.has(k) || Math.hypot(mx - x, mz - z) > ver) continue;
+      if (staat.has(k) || !(wegen.has(k) || echt.has(k)) || Math.hypot(mx - x, mz - z) > ver) continue;
       /* pas als ook de randen geladen zijn: een halve weg meet verkeerd */ const r = VAK / 2 + 36;
-      if (![[0, 0], [r, r], [-r, r], [r, -r], [-r, -r]].every(([a, b]) => tegelOp(mx + a, mz + b))) continue; // prettier-ignore
+      const op = ([a, b]) =>
+        tegelOp(mx + a, mz + b) || !bestaat.has(tk(Math.floor((mx + a) / TEGEL), Math.floor(-(mz + b) / TEGEL)));
+      if (![[0, 0], [r, r], [-r, r], [r, -r], [-r, -r]].every(op)) continue; // prettier-ignore
       const v = { x: mx, z: mz, o: [] };
       staat.set(k, v);
       taak(bouw(k, v), null, { x: mx, z: mz });

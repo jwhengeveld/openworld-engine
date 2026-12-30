@@ -111,6 +111,7 @@ STAPPEN = (
     ('raster', 'fetch_raster.py', 'luchtfoto en hoogtekaart ophalen', True),
     ('bgt', 'fetch_bgt.py', 'grond, water, panden en straatmeubilair ophalen', True),
     ('borden', 'bronnen/borden_ndw.py', 'verkeersborden ophalen', 'extra'),
+    ('snelweg', 'bronnen/snelweg_rws.py', 'strepen, vangrails en portalen van de snelweg ophalen', 'extra'),
     ('drukte', 'bronnen/drukte_cbs.py', 'inwoners per hectare ophalen', 'extra'),
     ('automix', 'bronnen/automix_rdw.py', 'soorten en kleuren auto\'s ophalen', 'extra'),
     ('kunst', 'bronnen/kunst_wikidata.py', 'beelden en monumenten ophalen', 'extra'),
@@ -277,7 +278,7 @@ def bouw(sid, args):
         print(f'        klaar in {duur(s)}', flush=True)
     stad = json.load(open(os.path.join(sdir, 'stad.json'), encoding='utf-8'))
     # extra bestanden die een stad mag hebben: het spel haalt alleen op wat hier staat, dus een stad zonder geeft geen fout in de browser
-    lagen = [n for n, f in (('borden', 'borden.json'), ('drukte', 'drukte.png'), ('kleurkaarten', 'gevelkleur.png')) if os.path.exists(os.path.join(sdir, 'data', f))]
+    lagen = [n for n, f in (('borden', 'borden.json'), ('snelweg', 'snelweg.json'), ('drukte', 'drukte.png'), ('kleurkaarten', 'gevelkleur.png')) if os.path.exists(os.path.join(sdir, 'data', f))]
     try:   # beelden en gedenktekens alleen als er echt iets gevonden is: een leeg bestand kost anders bij elke start een verzoek
         with open(os.path.join(sdir, 'data', 'kunst.json'), encoding='utf-8') as f:
             if json.load(f).get('punten'):
@@ -285,7 +286,7 @@ def bouw(sid, args):
     except (OSError, ValueError, AttributeError):
         pass
     # lagen die met de hand zijn toegevoegd (wegdek, spelfoto's) blijven staan: dit script beheert alleen zijn eigen vier
-    lagen += [n for n in stad.get('lagen', []) if n not in ('borden', 'drukte', 'kleurkaarten', 'kunst') and n not in lagen]
+    lagen += [n for n in stad.get('lagen', []) if n not in ('borden', 'snelweg', 'drukte', 'kleurkaarten', 'kunst') and n not in lagen]
     if stad.get('lagen', []) != lagen:
         stad['lagen'] = lagen
         schrijf_stad(os.path.join(sdir, 'stad.json'), stad)

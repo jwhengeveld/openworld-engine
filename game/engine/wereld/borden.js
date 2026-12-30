@@ -1,4 +1,6 @@
 // Borden die nu kloppen: vertrektijden op de perrons en bij de bushokjes, en matrixborden boven de snelweg met de stand van dit moment.
+import { snelweg } from './weg/snelweg.js';
+import { poortBij, bordenBij } from './weg/gemeten.js';
 import { STAD } from '../kern/stad.js';
 import * as T from 'three';
 import { G, patch, plekken, cls, tegelOp, ground, clamp } from '../kern/core.js';
@@ -192,16 +194,16 @@ function schrijf(i, p) {
   g.fillText(klok(G.hour * 3600), BW - 22, y0 + BH - 32);
 }
 // ================= matrixborden
-const CEL = ['', '30', '40', '50', '60', '70', '80', '90', '100', 'x', 'o', 'e', '<', '>', '110', '120'],
-  MK = 4,
-  SG = 1.32;
+const CEL = ['', '30', '40', '50', '60', '70', '80', '90', '100', 'x', 'o', 'e', '<', '>', '110', '120', 'lamp'],
+  MK = 5,
+  SG = 1.5;
 let mt,
   mm,
   poort = [];
 function matrixVel() {
   const [c, g] = doek(1024, 1024),
     px = 1024 / MK;
-  g.fillStyle = '#050505';
+  g.fillStyle = '#000';
   g.fillRect(0, 0, 1024, 1024);
   const [d, k] = doek(48, 48);
   CEL.forEach((t, i) => {
@@ -236,6 +238,11 @@ function matrixVel() {
       k.lineTo(24, 40);
       k.lineTo(37, 26);
       k.stroke();
+    } else if (t === 'lamp') {
+      kl = '#ffb300';
+      k.beginPath();
+      k.arc(24, 24, 22, 0, 7);
+      k.fill();
     } else if (t === 'e') {
       k.lineWidth = 5;
       k.beginPath();
@@ -272,16 +279,18 @@ function matrixVel() {
   });
   return verf(c);
 }
+/** hoogte van de ligger */ const HL = 1;
 const cel = c => {
   const i = CEL.indexOf(String(c || '').replace('!', ''));
   return i < 0 ? 0 : i;
 };
+const mid0 = (a, b) => (a + b) / 2;
 /** portaal over de rijbaan: twee poten, een vakwerkligger en een bord boven elke strook */
 function bouwPoort(p) {
-  const [weg, , X, Yn, bear, eerste, L] = p,
-    x = X,
-    z = -Yn,
-    a = (bear * Math.PI) / 180,
+  const [weg, , X, Yn, bear, eerste, L] = p;
+  let x = X,
+    z = -Yn;
+  const a = (bear * Math.PI) / 180,
     fx = Math.sin(a),
     fz = -Math.cos(a),
     rx = -fz,
@@ -290,39 +299,55 @@ function bouwPoort(p) {
     re = 0;
   for (; li > -24 && cls(x + rx * (li - 0.5), z + rz * (li - 0.5)) === 1; li -= 0.5);
   for (; re < 24 && cls(x + rx * (re + 0.5), z + rz * (re + 0.5)) === 1; re += 0.5);
-  const n = L.length;
+  const n = L.length,
+    echt = snelweg.d && poortBij(snelweg.d.portalen, x, z, rx, rz);
+  let half = false,
+    hangt = null;
+  if (echt) {
+    // ingemeten: de poten en elk bord op hun eigen plek
+    x += fx * echt.vooruit;
+    z += fz * echt.vooruit;
+    li = echt.li + 1.2;
+    re = echt.re - 1.2;
+    half = echt.half;
+    const B = bordenBij(snelweg.d.matrix, x, z, rx, rz, echt.li, echt.re);
+    if (B.length === n) hangt = B;
+  }
   if (re - li < 4) return null;
-  if (re - li > n * 3.6 + 7) {
+  if (!echt && re - li > n * 3.6 + 7) {
     const m = clamp((li + re) / 2, -3, 3),
       h = (n * 3.6 + 5) / 2;
     li = Math.max(li, m - h);
     re = Math.min(re, m + h);
   }
-  const y = ground(x, z, 60).h,
+  // ligt de weg onder een viaduct door, dan staat het portaal eronder
+  const onder = echt && !echt.niveau && cls(x, z) === 1,
+    vloer = e => ground(x + rx * e, z + rz * e, onder ? -50 : 60).h,
+    y = Math.max(vloer(0), vloer(mid0(li, re))),
     h0 = Math.atan2(-rz, rx),
     b = new GB(),
-    lig = y + 6.5,
+    lig = y + 6.2,
     wd = re - li + 2.4,
     mid = (li + re) / 2;
   b.col([0.46, 0.48, 0.5]).mat(0.42, 0.75);
-  for (const e of [li - 1.2, re + 1.2]) {
+  for (const e of half ? [Math.abs(li) > Math.abs(re) ? li - 1.2 : re + 1.2] : [li - 1.2, re + 1.2]) {
     const px = x + rx * e,
       pz = z + rz * e,
-      g = ground(px, pz, y + 3).h;
-    b.at(px, (g + lig + 0.5) / 2, pz, 0, h0, 0).rbox(0.34, lig + 0.5 - g, 0.34, 0.04, 2);
-    b.at(px, g + 0.06, pz, 0, h0, 0).box(0.8, 0.16, 0.8);
+      g = Math.min(y, ground(px, pz, y + 3).h);
+    b.at(px, (g + lig + 0.5) / 2, pz, 0, h0, 0).rbox(0.42, lig + 1.05 - g, 0.42, 0.06, 2);
+    b.at(px, g + 0.1, pz, 0, h0, 0).box(1, 0.3, 1);
   }
   const cx = x + rx * mid,
     cz = z + rz * mid;
   for (const [dy, d] of [
-    [0, -0.35],
-    [0, 0.35],
-    [0.72, -0.35],
-    [0.72, 0.35],
+    [0, -0.45],
+    [0, 0.45],
+    [HL, -0.45],
+    [HL, 0.45],
   ])
-    b.at(cx + fx * d, lig + dy, cz + fz * d, 0, h0, 0).box(wd, 0.1, 0.1);
+    b.at(cx + fx * d, lig + dy, cz + fz * d, 0, h0, 0).box(wd, 0.11, 0.11);
   const k = Math.max(3, Math.round(wd / 1.1));
-  return { x, y, z, fx, fz, rx, rz, b, lig, li, re, n, eerste, h0, wd, k, weg, d: 0 };
+  return { x, y, z, fx, fz, rx, rz, b, lig, li, re, n, eerste, h0, wd, k, weg, hangt, d: 0 };
 }
 function maakPoort(p) {
   const q = bouwPoort(p);
@@ -333,35 +358,31 @@ function maakPoort(p) {
     m0 = clamp((q.li + q.re) / 2, -2.5, 2.5);
   b.at(0, 0, 0);
   for (let i = 0; i < q.k; i++)
-    for (const d of [-0.35, 0.35]) {
+    for (const d of [-0.45, 0.45]) {
       const e0 = q.li - 1.2 + (q.wd * i) / q.k,
         e1 = q.li - 1.2 + (q.wd * (i + 1)) / q.k,
-        A = i % 2 ? 0.72 : 0,
-        B = 0.72 - A;
-      b.col([0.46, 0.48, 0.5])
-        .mat(0.42, 0.75)
-        .bar(
-          q.x + q.rx * e0 + q.fx * d,
-          q.lig + A,
-          q.z + q.rz * e0 + q.fz * d,
-          q.x + q.rx * e1 + q.fx * d,
-          q.lig + B,
-          q.z + q.rz * e1 + q.fz * d,
-          0.035,
-          6
-        );
+        A = i % 2 ? HL : 0,
+        op = (e, h, v = d) => [q.x + q.rx * e + q.fx * v, q.lig + h, q.z + q.rz * e + q.fz * v];
+      b.col([0.5, 0.52, 0.54]).mat(0.42, 0.7);
+      b.bar(...op(e0, A), ...op(e1, HL - A), 0.035, 6);
+      if (d < 0) b.bar(...op(e0, A, -0.45), ...op(e1, A, 0.45), 0.028, 6);
     }
   for (let i = 0; i < q.n; i++) {
-    const e = m0 + (i - (q.n - 1) / 2) * sp,
-      X = q.x + q.rx * e - q.fx * 0.62,
-      Z = q.z + q.rz * e - q.fz * 0.62,
-      y = q.lig + 0.42;
-    b.col([0.02, 0.02, 0.022]).mat(0.5).at(X, y, Z, 0, q.h0, 0).rbox(SG, SG, 0.3, 0.05, 2);
-    b.col([0.35, 0.36, 0.37])
-      .mat(0.5, 0.5)
-      .at(X + q.fx * 0.16, y, Z + q.fz * 0.16, 0, q.h0, 0)
-      .rbox(SG * 0.8, SG * 0.8, 0.1, 0.03, 2);
-    vlak(V, X - q.fx * 0.155, y, Z - q.fz * 0.155, q.rx, q.rz, SG - 0.1, SG - 0.1, 0, 0, 1 / MK, 1 / MK);
+    const e = q.hangt ? q.hangt[i] : m0 + (i - (q.n - 1) / 2) * sp,
+      op = (u, h, v) => [q.x + q.rx * (e + u) - q.fx * v, q.lig + HL / 2 + h, q.z + q.rz * (e + u) - q.fz * v];
+    // kast, rand met zonnekap en twee ophangstrippen
+    b.col([0.018, 0.018, 0.02]).mat(0.85);
+    b.at(...op(0, 0, 0.72), 0, q.h0, 0).rbox(SG, SG, 0.26, 0.04, 2);
+    b.at(...op(0, SG / 2 + 0.01, 0.94), 0, q.h0, 0).box(SG, 0.03, 0.22);
+    for (const k of [-1, 1]) b.at(...op((k * SG) / 2, 0.12, 0.92), 0, q.h0, 0).box(0.025, SG - 0.24, 0.18);
+    b.col([0.45, 0.47, 0.49]).mat(0.5, 0.6);
+    for (const k of [-0.45, 0.45]) b.at(...op(k, 0, 0.55), 0, q.h0, 0).box(0.08, HL + 0.3, 0.1);
+    const zet = (u, h, m, v) => {
+      const [X, Y, Z] = op(u, h, v);
+      vlak(V, X, Y, Z, q.rx, q.rz, m, m, 0, 0, 1 / MK, 1 / MK);
+    };
+    zet(0, 0, SG * 0.8, 0.856);
+    for (const h of [1, -1]) for (const u of [-1, 1]) zet(u * SG * 0.43, h * SG * 0.43, 0.15, 0.858);
   }
   const o = new T.Mesh(b.build(), propMat());
   o.castShadow = true;
@@ -375,24 +396,31 @@ function maakPoort(p) {
   zetCodes(q);
   return q;
 }
+/** zet de beelden van dit portaal goed: het bord zelf en de vier gele lampen op de hoeken, die om en om knipperen */
 function zetCodes(q) {
-  const u = q.w.geometry.attributes.uv;
+  const u = q.w.geometry.attributes.uv,
+    tik = Math.floor(G.time) % 2;
   let ja = false;
-  for (let i = 0; i < q.n; i++) {
-    const c = live.aan ? cel(live.borden[q.eerste + i]) : 0;
-    if (q.c[i] === c) continue;
-    q.c[i] = c;
-    ja = true;
-    const r = 0.012,
+  const zet = (nr, c) => {
+    const r = 0.008,
       x = (c % MK) / MK + r,
       y = ((c / MK) | 0) / MK + r,
       e = 1 / MK - r * 2;
-    /* randje eraf, anders lekt het buurvak door */ [
-      [x, y + e],
-      [x + e, y + e],
-      [x + e, y],
-      [x, y],
-    ].forEach(([a, b], k) => u.setXY(i * 4 + k, a, b));
+    /* randje eraf, anders lekt het buurvak door */
+    u.setXY(nr * 4, x, y + e);
+    u.setXY(nr * 4 + 1, x + e, y + e);
+    u.setXY(nr * 4 + 2, x + e, y);
+    u.setXY(nr * 4 + 3, x, y);
+    ja = true;
+  };
+  for (let i = 0; i < q.n; i++) {
+    const w = live.aan ? String(live.borden[q.eerste + i] || '') : '',
+      c = cel(w),
+      stand = c * 4 + (w.endsWith('!') ? 1 + tik : 0);
+    if (q.c[i] === stand) continue;
+    q.c[i] = stand;
+    zet(i * 5, c);
+    for (let l = 0; l < 4; l++) zet(i * 5 + 1 + l, stand % 4 && l >> 1 === tik ? CEL.length - 1 : 0);
   }
   if (ja) u.needsUpdate = true;
 }
@@ -404,10 +432,10 @@ export function buildBorden(scene) {
   S = scene;
   maakBorden();
   mt = matrixVel();
-  mm = patch(new T.MeshStandardMaterial({ map: mt, roughness: 0.4 }), {
+  mm = patch(new T.MeshStandardMaterial({ map: mt, roughness: 1, envMapIntensity: 0 }), {
     key: 'matrix',
     snow: '0.',
-    fEmis: 'totalEmissiveRadiance+=diffuseColor.rgb*(2.6+uNight*.8);',
+    fEmis: 'totalEmissiveRadiance+=diffuseColor.rgb*(4.2-uNight*2.2);',
   });
   bijLive(() => {
     plek = [];
@@ -455,7 +483,7 @@ export function updateBorden(dt, x, z) {
     ja = true;
   });
   if (ja) bt.needsUpdate = true;
-  if (!live.weg) return;
+  if (!live.weg || snelweg.wacht) return;
   if (!poort.length) poort = live.weg.portalen.map(p => ({ p, q: null }));
   for (const e of poort) {
     const d = Math.hypot(e.p[2] - x, -e.p[3] - z);

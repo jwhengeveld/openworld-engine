@@ -5,8 +5,8 @@
   "bron": "nl",
   "versie": "2.3.2",
   "engineMin": "2.4.1",
-  "aantalBestanden": 709,
-  "totaalBytes": 100576955,
+  "aantalBestanden": 710,
+  "totaalBytes": 100951422,
   "bestanden": [
     {
       "pad": "bakens.js",
@@ -100,8 +100,8 @@
     },
     {
       "pad": "stad.json",
-      "grootte": 37467,
-      "hash": "aaf8cd9455076d4c"
+      "grootte": 37478,
+      "hash": "9b62dc73dd74ae8a"
     },
     {
       "pad": "stadtekst.js",
@@ -167,6 +167,11 @@
       "pad": "data/parked.bin",
       "grootte": 144383,
       "hash": "19c8981b2d723704"
+    },
+    {
+      "pad": "data/snelweg.json",
+      "grootte": 374456,
+      "hash": "2d17f5d31ab1b4f3"
     },
     {
       "pad": "data/straatkleur.png",

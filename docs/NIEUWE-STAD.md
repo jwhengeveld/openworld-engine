@@ -89,6 +89,7 @@ Tweeëntwintig stappen, in deze volgorde. Wat klaar is wordt de volgende keer ov
 | raster | luchtfoto en hoogtekaart | Beeldmateriaal Nederland, AHN |
 | bgt | grond, water, panden, straatmeubilair | BGT |
 | borden * | echte verkeersborden met plek en richting | NDW |
+| snelweg * | ingemeten strepen, pijlen, vangrails, portalen en matrixborden van de rijkswegen; ligt er geen rijksweg, dan slaat het script dit over | Rijkswaterstaat |
 | drukte * | inwoners per hectare | CBS |
 | automix * | soorten en kleuren auto's (landelijk) | RDW |
 | kunst * | beelden en monumenten | Wikidata |
@@ -333,6 +334,7 @@ Wat je daarvan overneemt:
 - `rijdt` (`links` of `rechts`) en `dichtheid` (inwoners per km²) in `stad.json`.
 - `data/drukte.png` maakt het per buurt drukker of rustiger; `data/borden.json` zet de echte verkeersborden neer. Beide komen uit route 1 en staan in `lagen`.
 - Eigen cijfers voor soorten en kleuren auto's: `stad.json` → `automix: {soorten: {hatch, estate, suv, van}, kleuren: [[r, g, b, aandeel]]}`. Zonder gelden de landelijke cijfers van de RDW.
+- Strepen en vangrails: `data/snelweg.json` (laag `snelweg`) komt ook uit route 1. Zonder dat bestand meet het spel ze zelf op het asfalt.
 - Matrixborden: `STAD=<id> python3 tools/weg.py <msi_shapefiles.zip> <meetlocaties.xml.gz>` (opendata.ndw.nu). `pijplijn.json` → `wegvak` zegt welke snelwegen erbij horen.
 - **Tijd:** een uur.
 
