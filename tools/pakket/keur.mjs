@@ -22,8 +22,11 @@ export function kijkCode(tekst, pad, id, wortel) {
     diep = [],
     L = stukjes(tekst),
     let_ = [];
+  // bronnen.js van een landpakket is de lijst met open gegevens: daar horen adressen in, alleen met https
+  const bronnen = /^land-/.test(id) && pad === 'bronnen.js';
   for (const u of new Set(adressen(tekst)))
-    fouten.push(`${pad} bevat een adres van buiten (${u.slice(0, 80)}). Zet wat je nodig hebt in het pakket`);
+    if (!bronnen || !u.startsWith('https://'))
+      fouten.push(`${pad} bevat een adres van buiten (${u.slice(0, 80)}). Zet wat je nodig hebt in het pakket`);
   L.forEach((q, i) => {
     if (q.s !== 'woord' || L[i - 1]?.v === '.') return;
     if (NET.has(q.v) && L[i + 1]?.v === '(')

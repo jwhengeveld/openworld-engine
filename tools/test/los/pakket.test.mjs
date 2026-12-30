@@ -270,6 +270,8 @@ test('nakijken van code: adressen, net en engine buiten de ingang om', () => {
   const k = t => kijkCode(t, 'a.js', 'dorp', WORTEL);
   assert.match(k("const u = 'https://elders.example/x'").fouten[0], /adres van buiten/);
   assert.deepEqual(k('// zie https://elders.example/uitleg').fouten, []);
+  const land = (u, id = 'land-fr', pad = 'bronnen.js') => kijkCode(`const u = '${u}'`, pad, id, WORTEL).fouten.length;
+  assert.deepEqual([land('https://a.example/x'), land('http://a.example/x'), land('https://a.example/x', 'dorp'), land('https://a.example/x', 'land-fr', 'land.js')], [0, 1, 1, 1]); // prettier-ignore
   assert.match(k("fetch('x')").let[0], /fetch/);
   assert.deepEqual(k("import 'openworld/engine/bouw/geo.js'").diep, ['engine/bouw/geo.js']);
   assert.match(k("import 'openworld/engine/bestaat/niet.js'").fouten[0], /niet in deze versie/);
