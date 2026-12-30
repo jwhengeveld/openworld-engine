@@ -514,10 +514,16 @@ const OVER = [
   'https://overpass.private.coffee/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
 ];
-/** eerst de hoofdserver; blijft die stil of is hij te druk, dan komt er steeds een spiegel bij. Wie het eerst antwoordt wint */
+/** servers waar geen verbinding mee te krijgen was, of die om rust vroegen: tot wanneer we ze overslaan */
+const DICHT = new Map();
+/**
+ * Eerst de hoofdserver; blijft die stil of is hij te druk, dan komt er steeds een spiegel bij. Wie het eerst antwoordt wint. Zijn ze allemaal vol, dan met
+ * `nogeens` na een steeds langere pauze opnieuw, tot `sec` om is: een volle server heeft vaak een paar tellen later weer plaats
+ */
 function overpass(q, sec, nogeens) {
   return new Promise((ok, nee) => {
     let k = 0,
+      ronde = 0,
       open = 0,
       klaar = false,
       klok;
@@ -533,26 +539,29 @@ function overpass(q, sec, nogeens) {
         if (k >= OVER.length) {
           if (!open) {
             if (nogeens) {
-              nogeens = false;
               k = 0;
-              klok = setTimeout(volg, 5000);
+              klok = setTimeout(volg, Math.min(12000, 4000 * ++ronde));
               return;
             }
-            /* alles druk: even wachten en één keer opnieuw */ stop();
+            stop();
             nee(Error('OpenStreetMap antwoordt niet'));
           }
           return;
         }
+        const server = OVER[k++];
+        if (DICHT.get(server) > Date.now()) return volg();
         const a = new AbortController();
         af.push(a);
         open++;
-        fetch(OVER[k++], {
+        fetch(server, {
           method: 'POST',
           body: 'data=' + encodeURIComponent(q),
           headers: { 'content-type': 'application/x-www-form-urlencoded' },
           signal: a.signal,
         })
           .then(async r => {
+            // te vaak gevraagd: deze server een tijdje met rust laten
+            if (r.status === 429) DICHT.set(server, Date.now() + 1e3 * Math.min(120, +r.headers.get('retry-after') || 30)); // prettier-ignore
             if (!r.ok) throw Error('bezet');
             // deze server levert: geen spiegel erbij terwijl het antwoord binnenkomt, in een grote stad is dat honderden megabytes
             clearTimeout(klok);
@@ -563,7 +572,8 @@ function overpass(q, sec, nogeens) {
               ok(j.elements);
             }
           })
-          .catch(() => {
+          .catch(e => {
+            if (e instanceof TypeError && !klaar) DICHT.set(server, Date.now() + 120e3); // geen verbinding: iets anders dan vol
             open--;
             volg();
           });
