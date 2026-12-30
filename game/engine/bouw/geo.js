@@ -373,26 +373,16 @@ export const carColors = [
   [0.32, 0.28, 0.22],
   [0.1, 0.22, 0.33],
 ];
-/** kleuren naar hun aandeel op de weg: [r, g, b, aandeel]. Landelijke cijfers van de RDW (Open Data, Gekentekende voertuigen, CC0; tools/bronnen/automix_rdw.py). Een stad mag eigen cijfers geven: stad.json, automix.kleuren */
+/** kleuren naar hun aandeel op de weg: [r, g, b, aandeel]. Het land geeft de cijfers (automix.kleuren), een stad mag eigen cijfers geven in stad.json */
 const AUTOMIX = STAD.automix?.kleuren || [
-    [0.62, 0.63, 0.64, 0.1116],
-    [0.27, 0.28, 0.3, 0.1116],
-    [0.1, 0.105, 0.115, 0.1116],
-    [0.028, 0.03, 0.034, 0.2451],
-    [0.72, 0.72, 0.7, 0.1562],
-    [0.03, 0.07, 0.2, 0.042],
-    [0.035, 0.1, 0.26, 0.042],
-    [0.1, 0.22, 0.33, 0.042],
-    [0.34, 0.02, 0.02, 0.0296],
-    [0.09, 0.02, 0.025, 0.0296],
-    [0.05, 0.11, 0.09, 0.0305],
-    [0.09, 0.05, 0.03, 0.0221],
-    [0.75, 0.5, 0.03, 0.0086],
-    [0.65, 0.18, 0.02, 0.0069],
-    [0.32, 0.28, 0.22, 0.006],
-    [0.08, 0.03, 0.12, 0.0037],
-    [0.62, 0.58, 0.45, 0.0005],
-    [0.6, 0.2, 0.3, 0.0003],
+    [0.62, 0.63, 0.64, 0.15],
+    [0.27, 0.28, 0.3, 0.13],
+    [0.1, 0.105, 0.115, 0.08],
+    [0.028, 0.03, 0.034, 0.24],
+    [0.72, 0.72, 0.7, 0.2],
+    [0.035, 0.1, 0.26, 0.11],
+    [0.34, 0.02, 0.02, 0.06],
+    [0.05, 0.11, 0.09, 0.03],
   ],
   AUTOSOM = AUTOMIX.reduce((a, q) => a + q[3], 0);
 /** kleur van een gewone auto, met r in 0..1 */ export const autoKleur = r => {

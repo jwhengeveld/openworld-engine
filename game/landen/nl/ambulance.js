@@ -1,7 +1,6 @@
 // De kleurstelling van de ambulance: één plaat met beide zijkanten, de achterkant, de neus en het dak, op ware grootte getekend.
-// wagenlak.js legt hem op de lak naar de plek op de wagen (AMBU_VLAK); wat doorzichtig blijft is de gele lak zelf.
-import * as T from 'three';
-import { G } from '../kern/core.js';
+// wagenlak.js legt hem op de lak naar de plek op de wagen (vlak); wat doorzichtig blijft is de gele lak zelf.
+// Geen invoer: three (T) en de stand van het spel (G) krijgt beeld() mee.
 
 const BLAUW = '#0a2a8c',
   ROOD = '#d81e12',
@@ -24,7 +23,7 @@ const plek = (n, p) => {
   return `{ vec2 w=(${p}-vec2(${f(u)},${f(v)}))/vec2(${f(w)},${f(q)}); if(w.x>.004&&w.x<.996&&w.y>.004&&w.y<.996)q=vec2(${f(x)},${f(y)})+w*vec2(${f(b)},${f(h)}); }`;
 };
 /** GLSL: zet q op de plek op de plaat voor dit punt van de lak (zc = afstand tot het midden, vNo = richting van het vlak) */
-export const AMBU_VLAK = `if(abs(vNo.z)>.55){ if(zc>0.)${plek('rechts', 'vec2(vO.x,-vO.y)')} else ${plek('links', 'vec2(-vO.x,-vO.y)')} }
+const vlakken = `if(abs(vNo.z)>.55){ if(zc>0.)${plek('rechts', 'vec2(vO.x,-vO.y)')} else ${plek('links', 'vec2(-vO.x,-vO.y)')} }
   else if(vNo.x<-.45)${plek('achter', 'vec2(zc,-vO.y)')}
   else if(vO.x>2.3&&vO.y<1.6)${plek('kap', 'vec2(-zc,vO.x)')}
   else if(vO.x>1.15&&vNo.x>.12&&vO.y>2.)${plek('hoofd', 'vec2(-zc,-vO.y)')}
@@ -113,7 +112,7 @@ const nummerplaat = (g, x, y, h, b) => {
 };
 
 /** maakt de plaat (op stand laag de helft kleiner) */
-export function ambuBeeld() {
+function beeld({ T, G }) {
   const S = G.q?.simpel || G.qn === 'laag' ? 1024 : 2048,
     c = document.createElement('canvas');
   c.width = c.height = S;
@@ -177,3 +176,5 @@ export function ambuBeeld() {
   t.anisotropy = G.aniso || 8;
   return t;
 }
+
+export const ambulance = { vlak: vlakken, beeld };

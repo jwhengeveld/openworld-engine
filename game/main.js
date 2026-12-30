@@ -77,6 +77,16 @@ async function haalStadJson(stadId) {
   throw new Error('deze stad is er niet: ' + stadId);
 }
 
+/** het land van de stad: een deel ervan gaat de shaders in, dus het moet er zijn voor het spel laadt. Zonder land werkt alles ook, met neutrale borden */
+async function haalLand(stad) {
+  try {
+    const { laadLand } = await import('./engine/kern/bron/landladen.js');
+    globalThis.LAND = await laadLand(stad);
+  } catch (e) {
+    console.error('het landpakket is niet geladen:', e);
+  }
+}
+
 /** een andere stad dan Nieuwegein: de omschrijving en het trammetje van het laadscherm (de rest doet scherm/start.js) */
 function anderePagina(stad) {
   document
@@ -88,6 +98,7 @@ function anderePagina(stad) {
 try {
   const [stad] = await Promise.all([haalStadJson(id), laadEngineInfo()]);
   globalThis.STAD = stad;
+  await haalLand(stad);
   if (stadUrl) for (const k of ['code', 'hal', 'spellen', 'teksten']) delete stad[k]; // via ?stadUrl=: alleen gegevens, nooit code
   if (stad.id !== 'nieuwegein') {
     document.title = stad.naam;

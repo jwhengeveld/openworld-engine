@@ -1,0 +1,9 @@
+// Het land waar de stad ligt: borden, kentekens, verkeerslichten, naamborden, politie en ambulance (docs/LANDEN.md). main.js haalt het landpakket op vóór het
+// spel geladen wordt, want een deel ervan wordt in de shaders gebakken. Zonder pakket gelden hier onder neutrale waarden: de engine kent zelf geen land.
+const BASIS = {
+  id: '',
+  kenteken: { vlak: '#e6e7e4', letter: '#0c0c0e', patronen: ['LL DDD LL'] },
+  lichten: { paal: '#94979a', kast: '#222325' },
+  naambord: { vlak: '#0b3a8c', letter: '#ffffff', rand: '#ffffff' },
+};
+export const LAND = { ...BASIS, ...(globalThis.LAND || {}) };

@@ -45,8 +45,8 @@ export const WAGENS = {
   cola: { n: 'colatruck', k: 'big', big: 1, deel: 0, oog: [1.2, 2.0, -0.55] },
 };
 export const FIETSEN = { oma: 1, cross: 1, race: 1, vespa: 1 };
-/** aandeel per soort op de weg: landelijke cijfers van de RDW (Open Data, Gekentekende voertuigen, CC0; tools/bronnen/automix_rdw.py). De RDW kent geen SUV: daar tellen de MPV's. Een stad mag eigen cijfers geven: stad.json, automix.soorten */
-const MIX = STAD.automix?.soorten || { hatch: 0.364, estate: 0.336, suv: 0.198, van: 0.102 };
+/** aandeel per soort op de weg: het land geeft de cijfers (automix.soorten), een stad mag eigen cijfers geven in stad.json */
+const MIX = STAD.automix?.soorten || { hatch: 0.35, estate: 0.32, suv: 0.22, van: 0.11 };
 const KANS = Object.entries(WAGENS)
   .filter(q => q[1].deel)
   .map(([n, w]) => [n, w.deel]);
