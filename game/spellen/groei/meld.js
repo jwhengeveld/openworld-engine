@@ -3,6 +3,7 @@ import { G } from '../../engine/kern/core.js';
 import { STAD } from '../../engine/kern/stad.js';
 import { haak } from '../../engine/kern/haken.js';
 import { ui } from '../../engine/kern/melding.js';
+import { rustig } from '../../engine/kern/rustig.js';
 import { sfx } from '../../engine/geluid/audio.js';
 import { sluitUitslag } from '../uitslag.js';
 import { menu } from '../ui.js';
@@ -83,6 +84,7 @@ function volgende() {
   }, 4200);
 }
 function kaartje(...k) {
+  if (rustig()) return; // staat al in het logboek en onder de uitslag
   rij.push(k);
   setTimeout(volgende, 0);
 }

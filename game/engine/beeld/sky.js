@@ -287,6 +287,7 @@ export function buildSky(scene, renderer) {
     0x8a6f52,
     0
   );
+  G.nachtLicht = nacht;
   scene.add(nacht); // stadsgloed: ook buiten de lantaarns blijft de nacht leesbaar
 }
 /** losse vlakjes die naar de camera kijken (sterren, sneeuw, lampjes): P = gegevens per stuk, k getallen elk */

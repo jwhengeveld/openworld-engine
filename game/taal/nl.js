@@ -95,6 +95,7 @@ export default {
   bovenaf: 'Bovenaf',
   miniatuur: 'Miniatuur',
   ultraDesk: 'Ultra (Desktop)',
+  kalm: 'Rustig beeld: alleen meldingen die je nodig hebt',
   aankleding: 'Aankleding van de stad',
   aanAlles: 'Alles',
   aanMinder: 'Minder, loopt vlotter',

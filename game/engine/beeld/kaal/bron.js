@@ -10,7 +10,7 @@ vec3 agx_(vec3 c){ c=mat3(.6274,.0691,.0164,.3293,.9195,.0880,.0433,.0113,.8956)
 vec3 beeld_(vec3 c){ vec3 v=pow(agx_(c),vec3(.4545)),o=1.-v; v-=v*o*o*.2*uKrom_; v-=smoothstep(.72,1.,v)*.025*uKrom_; v=max(mix(vec3(dot(v,vec3(.2126,.7152,.0722))),v,1.+uKrom_*.06),0.); return mix(v,v*v*(3.-2.*v),.28); }
 `,
   EIGEN =
-    'uniform float uLicht_,uKrom_,uSterk_,uEnv_,uAlfa_,uDek_; uniform vec3 uKleur_,uGloei_,uZon_,uZonK_; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; uniform vec3 cameraPosition;';
+    'uniform float uLicht_,uKrom_,uSterk_,uEnv_,uAlfa_,uDek_; uniform vec3 uKleur_,uGloei_,uZon_,uZonK_,uBoven_,uOnder_; uniform mat4 modelMatrix,viewMatrix,projectionMatrix; uniform vec3 cameraPosition;';
 
 /** haalt alle uniform-regels eruit en geeft { tekst, U: Map(naam -> soort) } */
 function uniforms(t) {
@@ -101,7 +101,8 @@ const attr = t => {
 /** zet alles in elkaar tot een hoekpunt- en een kleurdeel */
 function bouw({ kopV, kopF, mainV, mainF, A, V, bol }) {
   const maak = (kop, main, in_) => {
-    if (bol) [kop, main] = [plat(kop, 'uRef'), plat(main, 'uRef')];
+    if (bol) [kop, main] = [plat(kop, 'uRef', 'bolPlek_'), plat(main, 'uRef', 'bolPlek_')];
+    [kop, main] = [plat(kop, 'uZonH', 'om_'), plat(main, 'uZonH', 'om_')];
     const u = uniforms(kop + '\n' + EIGEN + HULP),
       t = schud(u.tekst, main);
     const alles = t + main;
@@ -135,7 +136,7 @@ function bouw({ kopV, kopF, mainV, mainF, A, V, bol }) {
   return { vs, fs };
 }
 /** textureLod(uRef, richting, trap) uit een platte plaat lezen in plaats van uit een kubus */
-function plat(t, naam) {
+function plat(t, naam, som) {
   const r = new RegExp(`textureLod\\(\\s*${naam}\\s*,`, 'g');
   let uit = '',
     van = 0;
@@ -147,12 +148,13 @@ function plat(t, naam) {
       else if (t[i] === ')') d--;
       i++;
     }
-    uit += `${t.slice(van, m.index)}textureLod(${naam},bolPlek_(${t.slice(r.lastIndex, i)})`;
+    uit += `${t.slice(van, m.index)}textureLod(${naam},${som}(${t.slice(r.lastIndex, i)})`;
     van = r.lastIndex = i;
   }
   return uit + t.slice(van);
 }
-const BOL = /* glsl */ `vec2 bolPlek_(vec3 r){ vec3 n=normalize(r); return vec2(atan(n.z,n.x)/6.2831853+.5,.5-asin(clamp(n.y,-1.,1.))/3.14159265); }\n`;
+/* een plaat die three zelf tekende staat voor de videokaart op zijn kop: three draait dat stilletjes om, wij doen het in de som (vandaar + en geen -) */
+const BOL = /* glsl */ `vec2 bolPlek_(vec3 r){ vec3 n=normalize(r); return vec2(atan(n.z,n.x)/6.2831853+.5,.5+asin(clamp(n.y,-1.,1.))/3.14159265); }\nvec2 om_(vec2 u){ return vec2(u.x,1.-u.y); }\n`;
 
 /** programma voor een materiaal uit patch(); w = { inst, kleurI, kleurV, uv, normal, plaat, grens }: wat het model meebrengt */
 export function maakPatch(h, w, C) {
@@ -186,8 +188,8 @@ export function maakPatch(h, w, C) {
       ? `{ vec3 V_=normalize(vW-cameraPosition); float f_=1.-clamp(dot(nw_,-V_),0.,1.); f_*=f_; totalEmissiveRadiance+=textureLod(uRef,reflect(V_,nw_),2.).rgb*(f_*f_*.6+.05)*clamp(${h.refl},0.,1.)*uEnv_*vD_; }`
       : '',
     mainF = `void main(){ vec4 vColor=vec4(uKleur_*vK_.rgb,1.),diffuseColor=vec4(vColor.rgb,uAlfa_); float roughnessFactor=.8,metalnessFactor=0.,ka_=gl_FrontFacing?1.:-1.; vec3 totalEmissiveRadiance=uGloei_,nw_=normalize(vN_)*ka_,normal=mat3(viewMatrix)*nw_; vNormal=normal; float vD_=clamp(vI_.g*2.,.25,1.); vec2 vMapUv=vUv;
- ${h.cut ? C.cut : ''} ${nieuw(h.fColor)} if(diffuseColor.a<uDek_)discard; ${nieuw(h.fRough)} ${h.snow === '0.' ? '' : nieuw(C.snow(h.snow))} ${nieuw(h.fEmis)} ${glans}
- vec3 outgoingLight=diffuseColor.rgb*.31831*(vI_*uEnv_+uZonK_*max(0.,vZ_*ka_))+totalEmissiveRadiance; ${nieuw(h.fEnd)}
+ ${w.plaat ? 'diffuseColor*=texture(map,vUv);' : ''} ${h.cut ? C.cut : ''} ${nieuw(h.fColor)} if(diffuseColor.a<uDek_)discard; ${nieuw(h.fRough)} ${h.snow === '0.' ? '' : nieuw(C.snow(h.snow))} ${nieuw(h.fEmis)} ${glans}
+ vec3 outgoingLight=diffuseColor.rgb*.31831*(vI_*uEnv_+mix(uOnder_,uBoven_,nw_.y*.5+.5)+uZonK_*max(0.,vZ_*ka_))+totalEmissiveRadiance; ${nieuw(h.fEnd)}
  uit_=vec4(beeld_(outgoingLight),${h.door ? 'diffuseColor.a' : '1.'}); }`;
   // waarden die in three als knoop meekomen: de plek gezien vanuit de camera, en kleuren per voorwerp
   const X = (h.extra || []).map(n => (n === 'vPV' ? 'vec3 vPV;' : `uniform vec3 ${n};`)).join('');

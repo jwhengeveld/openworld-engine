@@ -8,6 +8,20 @@ import { voorBrewser } from './brewsercss.js';
 import { zonderTabellen } from './brewsertekens.js';
 import { heleGroepen } from './brewsergroepen.js';
 
+// Eigen bestanden leest het spel zelf van de kaart. De fetch van Brewser vindt geen bestand waarvan de naam met een min begint, en zo heten alle tegels ten
+// westen van het nulpunt van een stad (data/t/-1_0.bin). Zelf lezen slaat ook een paar tussenstappen over.
+if (globalThis.Switch?.readFileSync) {
+  const net = globalThis.fetch;
+  globalThis.fetch = async function (u, o) {
+    const vol = typeof u === 'string' ? u : u?.href || '',
+      pad = (vol.startsWith(globalThis.NG_HIER) ? vol.slice(globalThis.NG_HIER.length) : vol).replace(/[?#].*/, '').replace(/^\.?\//, '');
+    if (pad && !/^[a-z][\w+.-]*:/i.test(pad) && !pad.split('/').includes('..') && (!o?.method || o.method === 'GET')) {
+      const b = Switch.readFileSync(globalThis.NG_MAP + decodeURI(pad));
+      if (b) return new Response(b, { status: 200, headers: { 'content-type': pad.endsWith('.json') ? 'application/json' : 'application/octet-stream' } });
+    }
+    return net.call(this, u, o);
+  };
+}
 const S = globalThis.NG_START,
   EN = !/^nl/i.test(navigator.language || 'nl'),
   hier = p => fetch(globalThis.NG_HIER + p, { cache: 'no-store' }),

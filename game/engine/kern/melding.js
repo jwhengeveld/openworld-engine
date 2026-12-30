@@ -1,7 +1,10 @@
 // Korte meldingen en het geldbedrag. Iedereen mag melden; wat er verder op het scherm staat vult ui.js hier aan.
 import { geld } from './taal/taal.js';
+import { mag } from './rustig.js';
 const $ = i => document.getElementById(i);
 let tt,
+  straks,
+  geldT,
   last = {},
   eurCur = 0,
   eurRaf = 0;
@@ -9,6 +12,11 @@ export const ui = {
   toast(t, k) {
     const n = performance.now();
     if (last[k || t] && n - last[k || t] < 4500) return;
+    const m = mag(k);
+    if (!m) return;
+    clearTimeout(straks);
+    /* er stond net al iets: even wachten, en alleen de nieuwste blijft over */ if (m > 1)
+      return void (straks = setTimeout(() => ui.toast(t, k), m));
     last[k || t] = n;
     const e = $('toast');
     e.textContent = t;
@@ -29,6 +37,9 @@ export const ui = {
       t0 = performance.now(),
       dur = 360;
     eurCur = v;
+    /* in het rustige beeld staat het bedrag er alleen even als het verandert */ e.classList.add('even');
+    clearTimeout(geldT);
+    geldT = setTimeout(() => e.classList.remove('even'), 3200);
     const tick = now => {
       const p = Math.min(1, (now - t0) / dur),
         ez = 1 - Math.pow(1 - p, 3);

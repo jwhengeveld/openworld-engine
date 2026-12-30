@@ -114,6 +114,7 @@ const plek = p => {
     s: f ? tekst2('kaart.plek') : tekst2('kaart.onontdektSub'),
     x: p[2],
     z: p[3],
+    verhaal: f ? p[5] : '',
     geheim: !f,
   };
 };
@@ -568,6 +569,7 @@ function kaartjeZet() {
     ),
     rij
   );
+  if (o.verhaal) kaartje.append(el('p', o.verhaal));
   if (reden) kaartje.append(el('p', reden, 'ks-reden'));
   if (game.job) kaartje.append(el('p', tekst2('kaart.doelBlijft'), 'ks-reden'));
 }

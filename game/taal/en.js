@@ -94,6 +94,7 @@ export default {
   bovenaf: 'From above',
   miniatuur: 'Miniature',
   ultraDesk: 'Ultra (desktop)',
+  kalm: 'Calm screen: only messages you need',
   aankleding: 'City detail',
   aanAlles: 'Everything',
   aanMinder: 'Less, runs smoother',

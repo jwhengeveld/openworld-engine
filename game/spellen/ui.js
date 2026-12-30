@@ -3,6 +3,7 @@ import { uitlegToets } from '../engine/kern/toetsen.js';
 import { STAD, wijkvak, eigenSleutel } from '../engine/kern/stad.js';
 import { ui } from '../engine/kern/melding.js';
 import { roep } from '../engine/kern/haken.js';
+import { rustig } from '../engine/kern/rustig.js';
 import { G, clamp, lerp } from '../engine/kern/core.js';
 import { regels } from '../engine/kern/spelregels.js';
 import { pl, nearThing } from '../engine/speler/player.js';
@@ -26,6 +27,8 @@ export { tekenKaartje, buildMap } from './scherm/kaartje.js';
 export { updateBubbles } from './scherm/wolkjes.js';
 export { help, helpWissel } from './scherm/uitleg.js';
 export { menu, loadSet, saveSet, initUI } from './scherm/menu.js';
+/** voor het rustige beeld (kern/rustig.js): bij een spel of opdracht horen meldingen, bij vrij rondlopen meestal niet */
+G.bezigMet = () => (G.gameMode && G.gameMode !== 'vrij') || $('job')?.hidden === false;
 let ct;
 Object.defineProperties(
   ui,
@@ -42,6 +45,7 @@ Object.defineProperties(
     },
     dest() {},
     card(p, n) {
+      if (rustig()) return void (G.bezigMet() || ui.toast(p[1], 'reis-' + p[0])); // het verhaal erbij staat op de kaart
       if (G.gameMode && G.gameMode !== 'vrij') {
         if (!['vliegen', 'race', 'kart', 'drone', 'split'].includes(G.gameMode))
           ui.toast(tekst('ontdekt.kort', { plek: p[1] }));

@@ -2,6 +2,7 @@
 import { uitlegToets } from '../kern/toetsen.js';
 import { G, clamp } from '../kern/core.js';
 import { haak } from '../kern/haken.js';
+import { rustig, bezig } from '../kern/rustig.js';
 import { KMU } from '../kern/taal/taal.js';
 import { t as tekst } from '../taal/index.js';
 const $ = id => document.getElementById(id),
@@ -194,13 +195,25 @@ export function ovBalk(h) {
 }
 
 // ---- de stand van de modus, linksboven
-let stand = '';
+let stand = '',
+  telling = '',
+  totT = 0;
+/** vrij rondlopen in het rustige beeld: de stand staat er alleen even als hij verandert */
+function even(i) {
+  const s = `${i.groot}|${(i.rij || []).map(q => q[1]).join()}`,
+    t = performance.now();
+  if (s !== telling) {
+    telling = s;
+    totT = t + 5000;
+  }
+  return t < totT;
+}
 /** i: { soort, groot, eenheid, t, s, rij: [[naam, waarde]], balk: { p, naam, kl }, toets: [toets, tekst, kan], rechts: { groot, s } } */
 export function toonStand(i) {
   const e = $('mode-hud'),
     r = $('mode-rechts');
   if (!e) return;
-  const leeg = !i;
+  const leeg = !i || (rustig() && !bezig() && !even(i));
   show(e, !leeg);
   show(r, !!i?.rechts);
   if (leeg) {

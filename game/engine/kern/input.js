@@ -5,6 +5,7 @@ import { steerCurve } from './invoer/gevoelig.js';
 import { rol } from './toetsen.js';
 import { eerste } from './haken.js';
 import { regels } from './spelregels.js';
+import { daad } from './rustig.js';
 import { PK, laatLos, stapPad } from './invoer/acties.js';
 import { vanSpeler } from './invoer/pad.js';
 import { opSplit } from './invoer/samen.js';
@@ -22,6 +23,10 @@ export const on = (k, f) => (taps[k] ||= []).push(f);
 export const fire = k => {
   if (regels.besturing?.dicht?.has(k) || G.toetsVoor(k)) return;
   (taps[k] || []).forEach(f => f());
+};
+const vuurPad = k => {
+  if (!/^(Space|Shift)/.test(k)) daad();
+  fire(k);
 };
 /** geeft aan of toets k nu ingedrukt is */
 export const ingedrukt = k => !!(K[k] || PK[k]);
@@ -62,7 +67,7 @@ export const input = {
       t = performance.now(),
       dt = Math.min(0.1, (t - vorige) / 1000);
     vorige = t;
-    const p = stapPad(dt, fire, { snel: G.pl?.v || 0, richt: this.aim });
+    const p = stapPad(dt, vuurPad, { snel: G.pl?.v || 0, richt: this.aim });
     if (p.knop) G.wekGeluid?.();
     this.padKijkt = !!(p.kx || p.ky);
     if (this.enabled) {

@@ -300,6 +300,10 @@ export const loadSet = () => {
     )
       G.set.toetsen = false;
   }
+  if (G.set.v < 6) {
+    G.set.v = 6; /* rustig beeld: de toetsenlijst staat er even en gaat dan weg */
+    G.set.toetsen = false;
+  }
   if (!['auto', 'zuinig', 'laag', 'middel', 'hoog', 'ultra'].includes(G.set.q)) G.set.q = 'auto';
 };
 export const saveSet = () => {
@@ -484,6 +488,10 @@ export function initUI(onQ, W0) {
   $('s-kleed-rij').hidden = !G.q?.snel;
   bind('s-aankleding', 'kleed', () => location.reload());
   bind('s-dyn', 'dyn');
+  const kalm = v => document.body.classList.toggle('rustig', v);
+  if (s.kalm === undefined) s.kalm = true;
+  bind('s-kalm', 'kalm', kalm);
+  kalm(s.kalm);
   bind('s-perf', 'perf', v => {
     const pe = $('perf');
     if (pe) pe.hidden = !v;

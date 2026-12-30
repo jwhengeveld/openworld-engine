@@ -1,6 +1,7 @@
 // De uitlegkaart met toetsen: wat je nu kunt doen, voor toetsenbord, controller of aanraakscherm.
 import { uitlegToets } from '../../engine/kern/toetsen.js';
 import { G } from '../../engine/kern/core.js';
+import { rustig } from '../../engine/kern/rustig.js';
 import { pl } from '../../engine/speler/player.js';
 import { $, el } from './basis.js';
 import { saveSet } from './menu.js';
@@ -219,8 +220,16 @@ const helpStand = () =>
     pl.car?.bel,
     pl.car?.kit,
   ].join();
+const gezien = new Set();
 export const helpMee = () => {
-  if (helpK !== helpStand()) help(8);
+  if (helpK === helpStand()) return;
+  /* rustig beeld: de toetsen van elk vervoermiddel één keer per spel; daarna op F1 en in het menu */ const k = `${G.gameMode}|${pl.mode}`;
+  if (rustig() && G.set.toetsen === false && gezien.has(k)) {
+    helpK = helpStand();
+    return;
+  }
+  gezien.add(k);
+  help(8);
 };
 export const helpWissel = () => {
   G.set.toetsen = G.set.toetsen === false;

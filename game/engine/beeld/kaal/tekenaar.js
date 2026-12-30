@@ -23,7 +23,9 @@ const HEEL = /INT|BOOL/,
   FR = new T.Frustum(),
   BOL = new T.Sphere(),
   EEN = new T.Vector3(),
-  ZON = new T.Vector3();
+  ZON = new T.Vector3(),
+  BOVEN = new T.Color(),
+  ONDER = new T.Color();
 
 export class Tekenaar {
   constructor(r, stukken) {
@@ -160,6 +162,7 @@ export class Tekenaar {
         uv: true,
         inst: !!f(A.position) && !(m.bron && !A.iM0 && !o.isInstancedMesh),
         kleurI: !!f(A.position) && !m.bron ? true : !!(A.iKl || o.instanceColor),
+        /* een patch met een plaat: three neemt die altijd mee in de kleur */ plaat: !!(m.ng && m.map),
         kleurV: m.bron ? f(A.color) : f(A.position) ? 3 : 0,
       },
       vorm = JSON.stringify(w);
@@ -427,6 +430,7 @@ export class Tekenaar {
   }
   teken(scene, cam) {
     const t0 = performance.now();
+    this.scene = scene;
     this.beeld(scene, cam);
     for (let i = 0; i < 3 && this.wacht.size; i++) {
       this.laadPlaten();
@@ -502,11 +506,14 @@ export class Tekenaar {
   watVeranderde(cam) {
     const D = (this.gedeeld ||= new Map());
     if (!D.size) {
-      const zelf = { projectionMatrix: () => cam.projectionMatrix, viewMatrix: () => cam.matrixWorldInverse, cameraPosition: () => this.oog, uZon_: () => ZON, uZonK_: () => G.zon.kleur, uSterk_: () => G.kA, uKrom_: () => this.krom.value, uLicht_: () => this.r.toneMappingExposure }; // prettier-ignore
+      const zelf = { projectionMatrix: () => cam.projectionMatrix, viewMatrix: () => cam.matrixWorldInverse, cameraPosition: () => this.oog, uZon_: () => ZON, uZonK_: () => G.zon.kleur, uSterk_: () => G.kA, uKrom_: () => this.krom.value, uLicht_: () => this.r.toneMappingExposure, uEnv_: () => this.scene.environmentIntensity, uBoven_: () => BOVEN, uOnder_: () => ONDER }; // prettier-ignore
       for (const n in U) D.set(n, { lees: () => U[n].value, v: 1, oud: [] });
       for (const n in zelf) D.set(n, { lees: zelf[n], v: 1, oud: [] });
     }
     ZON.copy(G.zon.licht.position).normalize();
+    /* het zachte licht van stad en schemering, naar boven en naar beneden gekeerd */ const n = G.nachtLicht;
+    BOVEN.copy(n.color).multiplyScalar(n.intensity);
+    ONDER.copy(n.groundColor).multiplyScalar(n.intensity);
     for (const q of D.values()) {
       const w = (q.w = q.lees()),
         o = q.oud;
@@ -534,7 +541,7 @@ export class Tekenaar {
     p.beeld = this.nr;
     p.deler.nu = p;
     if (!p.vast) {
-      const stof = { uKleur_: m => m.color || (this.wit ||= new T.Color(1, 1, 1)), uGloei_: m => (m.emissive && m.emissiveIntensity ? (this.gloei ||= new T.Color()).copy(m.emissive).multiplyScalar(m.emissiveIntensity) : (this.zwart ||= new T.Color(0, 0, 0))), uEnv_: m => m.envMapIntensity ?? 1, uAlfa_: m => m.opacity, uDek_: m => m.alphaTest || 0, map: m => m.map || this.leegPlaat(), }; // prettier-ignore
+      const stof = { uKleur_: m => m.color || (this.wit ||= new T.Color(1, 1, 1)), uGloei_: m => (m.emissive && m.emissiveIntensity ? (this.gloei ||= new T.Color()).copy(m.emissive).multiplyScalar(m.emissiveIntensity) : (this.zwart ||= new T.Color(0, 0, 0))), uAlfa_: m => m.opacity, uDek_: m => m.alphaTest || 0, map: m => m.map || this.leegPlaat(), }; // prettier-ignore
       p.vast = [];
       p.perStof = [];
       p.perDing = [];

@@ -19,6 +19,7 @@ import { lights, phase, buildLights } from '../wereld/net.js';
 import { opVak } from '../wereld/vakken.js';
 import { cars, people, riders, cx, cz, fx, fz } from './actors.js';
 import { meest } from '../beeld/schraal.js';
+import { magPraten, rustig } from '../kern/rustig.js';
 import { maakAgent, maakBestuurder, loose } from './autos.js';
 
 const M = new T.Matrix4(),
@@ -313,14 +314,14 @@ const LICHT = [
 export const bubbles = [];
 /** tekstballon boven iemand (h heeft x, y, z) */
 export function say(h, t, s) {
-  if (G.geenBurgers && h !== G.pl) return;
+  if ((G.geenBurgers && h !== G.pl) || !magPraten(h)) return;
   const b = bubbles.find(q => q.h === h);
   if (b) {
     b.t = t;
     b.s = s || 2.2 + t.length * 0.06;
     return;
   }
-  if (bubbles.length > 5) bubbles.shift();
+  if (bubbles.length > (rustig() ? 1 : 5)) bubbles.shift();
   bubbles.push({ h, t, s: s || 2.2 + t.length * 0.06 });
 }
 /** wie met zijn hoofd in de camera zit (volle tram, drukke winkel) wordt even niet getekend */

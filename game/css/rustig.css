@@ -1,0 +1,10 @@
+/* Rustig beeld (body.rustig, engine/kern/rustig.js): kaartje, straatnaam en de meter staan er; de rest komt alleen even als je er iets aan hebt. */
+.rustig :is(#news,#wijk,#combo,#gr-kaart,#gr-pil,#tijd,#big-txt.nat){display:none}
+.rustig #eur:not(.even){display:none}
+.rustig[data-hud=bord]:not(.rijdt) #rechts{min-width:0;padding:0;background:none}
+.rustig[data-hud=bord]:not(.rijdt) :is(#eur.even,#mode-rechts:not([hidden])){padding:9px 14px 6px;background:var(--plaat);border-radius:var(--rond)}
+.rustig #toast{top:26px;padding:8px 16px 6px;font-size:18px}
+.rustig.rijdt #toast{top:122px}
+.rustig #big-txt{background:none;place-content:start center;padding-top:15vh}.rustig #big-txt b{-webkit-text-stroke-width:8px;font-size:min(9vw,76px)}.rustig #big-txt span{font-size:18px}
+.rustig #egg{bottom:auto;top:26px;padding:8px 16px 6px;background:var(--inkt);color:#fff;box-shadow:none}.rustig #egg small{display:none}.rustig #egg b{font-size:18px}
+.rustig[data-hud=race] #toast{font-size:23px}
