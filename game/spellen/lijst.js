@@ -17,6 +17,7 @@ import sloop from './sloop/spel.js';
 import zombie from './zombie/spel.js';
 import gta from './gta/spel.js';
 import vleugelpak from './vleugelpak/spel.js';
+import daklijn from './daklijn/spel.js';
 import rijles from './rijles/spel.js';
 import bezorgen from './bezorgen/spel.js';
 import voorbeeld from './voorbeeld/spel.js';
@@ -41,6 +42,7 @@ export const SPELLEN = [
     vliegen,
     drone,
     vleugelpak,
+    daklijn,
     sloop,
     zombie,
     gta,

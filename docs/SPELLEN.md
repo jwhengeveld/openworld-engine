@@ -59,6 +59,7 @@ Zet het onderwerp `openworld-spel` op je repository en het staat in de lijst "Sp
 | `vliegen/` | Vliegen | `vliegtuig.js`, `toestel.js`, `cockpit.js` |
 | `drone/` | Fotodrone | `drone.js` |
 | `vleugelpak/` | Vleugelpak | `vlucht.js`, `hoogte.js`, `model.js` |
+| `daklijn/` | Spinnenmodus (in het Engels Spider Mode): slingeren, gevels op, pakjes van dak naar dak | `beweging.js`, `ankers.js`, `kies.js`, `route.js`, `wereld.js`, `figuur.js`, `camera.js`, `scherm.js` |
 | `sloop/` | Slopen | `derby.js` |
 | `zombie/` | Zombies | `zombies.js` |
 | `gta/` | Geheime modus | wapens en gezocht-systeem in `actie/` |

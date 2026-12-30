@@ -242,7 +242,7 @@ export function buildModes(scene) {
 }
 
 /** opruimen gaat in een vaste volgorde: eerst wat de speler zelf uit zijn toestel haalt, dan uitstappen, dan de rest. Elk spel ruimt zijn eigen spullen op, ook als het niet liep */
-const EERST = ['zombie', 'vliegen', 'drone', 'vleugelpak'],
+const EERST = ['zombie', 'vliegen', 'drone', 'vleugelpak', 'daklijn'],
   DAN = ['buiten', 'politie', 'sloop', 'ov', 'race', 'brandweer', 'ambulance', 'vrij', 'kart', 'split', 'rijles'];
 function stopAlles() {
   for (const k of EERST) SPEL[k]?.stop?.();
