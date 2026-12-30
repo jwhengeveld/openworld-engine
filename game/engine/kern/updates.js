@@ -29,7 +29,7 @@ if (globalThis.Capacitor?.isNativePlatform?.()) (await import('./bron/app.js')).
 export const ENGINE_INFO = {
   engine: 'open-city-engine',
   naam: 'Openworld Engine',
-  versie: '2.6.0',
+  versie: '2.6.1',
   apiVersie: 2,
   minStadVersie: 1,
   tegelVersie: 1,
