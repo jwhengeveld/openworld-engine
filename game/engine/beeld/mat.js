@@ -16,10 +16,10 @@ vec3 omg(vec3 w,vec3 R,float ru){ vec3 d=w-uRefP.xyz; float l=length(d.xz),rb=ma
 float rooster(vec2 p){ return fract(52.9829189*fract(dot(floor(p)+@@TIJD@@,vec2(.06711056,.00583715)))); }
 float zicht(vec3 w,vec3 n){ vec2 u=@@VAK(w.xz+n.xz*1.8)@@; if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return 1.; vec4 q=textureLod(uHemel,u,0.); float h=w.y+n.y*.6-q.a*25.5+4.; return mix(mix(q.r,q.b,clamp(h*.1,0.,1.)),1.,smoothstep(10.,48.,h))*mix(q.g,1.,smoothstep(2.,9.,h)); }
 float zonver(vec3 w,float d){ float k=smoothstep(uZonV.w*.80,uZonV.w*.98,d); if(k<.01)return 1.; float h=textureLod(uZonH,@@VAK(w.xz+uZonV.xy*3.)@@,0.).r; return 1.-k*smoothstep(-.5,1.5,h-w.y-3.*uZonV.z); }
-float zonvrij(vec3 w){ float h=textureLod(uZonH,@@VAK(w.xz)@@,0.).r; return (1.-smoothstep(-.3,1.2,h-w.y))*(1.-uShade*smoothstep(.50,.64,fbm(w.xz*.0045-vec2(uTime*.011,uTime*.006)))); }
+float zonvrij(vec3 w){ float h=textureLod(uZonH,@@VAK(w.xz)@@,0.).r; return (1.-smoothstep(-.3,1.2,h-w.y))*(1.-uShade*smoothstep(.54,.68,fbm(w.xz*.0045-vec2(uTime*.011,uTime*.006)))); }
 float vak(vec2 p,vec3 n,vec2 a,vec2 b){ vec2 u=normalize(a-p),v=normalize(b-p),d=vec2(u.y-v.y,v.x-u.x); return .5*max(0.,dot(d*sign(dot(d,a+b-p*2.)+.00001),n.xy))+n.z*acos(clamp(dot(u,v),-1.,1.))*.159; }
 ${STAD.hal?.glsl || 'float hal(vec3 w){ return 0.; }\nvec3 halLicht(vec3 w,vec3 n){ return vec3(0.); }'}
-float wolk(vec3 w){ return 1.-uShade*smoothstep(.50,.64,fbm(w.xz*.0045-vec2(uTime*.011,uTime*.006))); }
+float wolk(vec3 w){ return 1.-uShade*smoothstep(.54,.68,fbm(w.xz*.0045-vec2(uTime*.011,uTime*.006))); }
 `;
 // doorkijkgat: wat tussen de camera en de speler staat, lost op. Vlak voor de camera (voorbij uKap) wordt het gat snel wijder,
 // anders vult een dak op vijf meter van de lens het halve beeld. Wat achter de speler staat blijft heel, ook als het hoog is

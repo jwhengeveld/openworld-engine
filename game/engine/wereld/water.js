@@ -1,5 +1,13 @@
 // Het water en de oevers.
 import * as T from 'three';
+import {
+  viewportSharedTexture,
+  viewportDepthTexture,
+  cameraProjectionMatrix,
+  cameraNear,
+  cameraFar,
+  screenSize,
+} from 'three/tsl';
 import { G, GEB, TNX, TNY, TEGEL, pak, patch } from '../kern/core.js';
 import { vlak16, rij } from './tegel.js';
 import { scene, masker } from './world.js';
@@ -7,21 +15,53 @@ import { gf } from './grond.js';
 import { opVak, inVakken } from './vakken.js';
 import { lapPlaat } from '../beeld/lap.js';
 
+/** Spiegeling uit het beeld zelf: vanaf het water langs de weerkaatste straal lopen tot er iets in de weg staat, en daar de kleur nemen. Wat buiten beeld ligt komt uit de spiegelkubus. */
+// diepte per beeldpunt lezen (texelFetch met de maat erbij): textureLod op een dieptebeeld laat three in een eigen functie de maat van het beeld weg
+const SPIEGEL = /* glsl */ `uniform sampler2D tBeeld,tDiepte;
+ float diepOp(vec2 u){ return nabij_*ver_/(ver_-texelFetch(tDiepte,ivec2(clamp(u*maat_,vec2(0.),maat_-1.)),0).x*(ver_-nabij_)); }
+ vec3 opScherm(vec3 q){ vec4 c=lens_*vec4(q,1.); return vec3(c.x/c.w*.5+.5,.5-c.y/c.w*.5,-q.z); }
+ vec3 spiegelW(vec3 w,vec3 R,float ru){
+  vec3 kubus=omg(w,R,ru), P=(viewMatrix*vec4(w,1.)).xyz, D=(viewMatrix*vec4(R,0.)).xyz; float t=.35*(1.+.24*h21(floor(w.xz*60.)+fract(uTime)*17.)), raak=0., stop=0.; vec3 u=vec3(0.);
+  for(int i=0;i<28;i++){ if(raak<.5&&stop<.5){ t*=1.24; u=opScherm(P+D*t);
+   if(u.x<0.||u.x>1.||u.y<0.||u.y>1.||u.z<nabij_)stop=1.; else { float d=u.z-diepOp(u.xy); if(d>0.&&d<t*.6+2.)raak=1.; } } }
+  if(raak<.5)return kubus;
+  float a=t/1.24,b=t; for(int i=0;i<5;i++){ float m=(a+b)*.5; vec3 v=opScherm(P+D*m); if(v.z>diepOp(v.xy)){ b=m; u=v; } else a=m; }
+  vec2 r=smoothstep(vec2(0.),vec2(.10,.30),u.xy)*smoothstep(vec2(0.),vec2(.10,.02),1.-u.xy);
+  return mix(kubus,min(textureLod(tBeeld,u.xy,0.).rgb,vec3(6.)),r.x*r.y); }`;
 // ================= WATER
 /** laadt de watervlakken, maakt het watermateriaal en de oeverkaart */
 export async function water() {
   const p = await pak('water');
   const oever = { value: null };
+  const echt = !G.q.simpel,
+    beeld = echt && viewportSharedTexture();
+  if (beeld) beeld.value.minFilter = beeld.value.magFilter = T.LinearFilter;
   const m = patch(
-    new T.MeshPhysicalMaterial({ color: 0x16242a, roughness: 0.045, metalness: 0, ior: 1.33, envMapIntensity: 1.15 }),
+    new T.MeshPhysicalMaterial({
+      color: 0x16242a,
+      roughness: 0.045,
+      metalness: 0,
+      ior: 1.33,
+      envMapIntensity: 1.15,
+      /* na al het dichte getekend, zodat het beeld eronder al klaar is om uit te spiegelen */ transparent: echt,
+      blending: echt ? T.NoBlending : T.NormalBlending,
+    }),
     {
       key: 'water',
+      ...(echt && {
+        omgf: 'spiegelW(vW,R_,r_)',
+        extra: { lens_: cameraProjectionMatrix, nabij_: cameraNear, ver_: cameraFar, maat_: screenSize },
+      }),
       snow: '0.',
       envK: '.95',
       refl: '1.',
-      uniforms: { uOever: oever, uMask: { value: masker } },
+      uniforms: {
+        uOever: oever,
+        uMask: { value: masker },
+        ...(echt && { tBeeld: beeld, tDiepte: viewportDepthTexture() }),
+      },
       // uOever: r = water binnen 8 m (0,5 op de waterlijn, 1 midden op breed water), g = water binnen 24 m (laag = sloot)
-      fHead: /* glsl */ `uniform sampler2D uOever; uniform sampler2D uMask; float gRuw,gKroos;
+      fHead: /* glsl */ `${echt ? SPIEGEL : ''} uniform sampler2D uOever; uniform sampler2D uMask; float gRuw,gKroos;
  vec3 vnd(vec2 p){ vec2 i=floor(p),f=fract(p); vec2 u=f*f*(3.-2.*f),du=6.*f*(1.-f); float a=h21(i),b=h21(i+vec2(1.,0.)),c=h21(i+vec2(0.,1.)),d=h21(i+vec2(1.,1.)); float k=a-b-c+d; return vec3(a+(b-a)*u.x+(c-a)*u.y+k*u.x*u.y, du*(vec2(b-a,c-a)+k*u.yx)); }
  vec2 golf(vec2 p,vec2 r,float L,float snel,float h,float fw){ vec2 s=vec2(-r.y,r.x); vec3 n=vnd(vec2((dot(p,r)-uTime*snel)/L,dot(p,s)/(L*2.1))); return (r*n.y+s*(n.z*.48))*h*smoothstep(L*.8,L*.2,fw); }
  float vlg(vec2 p){ return smoothstep(.32,.72,vn(p*.028-vec2(uTime*.055,uTime*.032))*.65+vn(p*.093-vec2(uTime*.12,uTime*.07))*.35); }
@@ -119,7 +159,11 @@ function zetWater(p, m) {
     const w = new T.Mesh(g, m);
     w.receiveShadow = true;
     w.matrixAutoUpdate = false;
-    w.layers.enable(1);
+    w.renderOrder = -5;
+    /* in de spiegelkubus zou dit water voor elke kant een eigen kopie van het beeld maken: te duur voor wat je ervan ziet */ if (
+      G.q.simpel
+    )
+      w.layers.enable(1);
     scene.add(w);
     G.waters.push(w);
     uit.push(w);

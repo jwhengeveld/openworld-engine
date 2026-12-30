@@ -360,7 +360,7 @@ export function updateSky(dt, scene, cam, renderer) {
   G.snow = U.uSnow.value;
   U.uWet.value = W.wet * (1 - 0.75 * G.snow);
   U.uWind.value = W.wind;
-  U.uShade.value = 0.62 * smooth(0.12, 0.32, W.clouds) * (1 - smooth(0.7, 0.92, W.clouds)) * (1 - G.night);
+  U.uShade.value = 0.5 * smooth(0.12, 0.32, W.clouds) * (1 - smooth(0.7, 0.92, W.clouds)) * (1 - G.night);
   if (Math.abs(G.hour - uurOud) > 0.3) G.spNu = 1;
   uurOud = G.hour;
   sunDir(G.hour, S);
@@ -383,7 +383,7 @@ export function updateSky(dt, scene, cam, renderer) {
   sky.position.copy(cam.position);
   // zonlicht: kleur en kracht naar hoogte en bewolking; 's nachts maanlicht van de andere kant
   const moon = e < -0.03,
-    I = moon ? 0.34 * smooth(-0.03, -0.14, e) : 4.3 * smooth(-0.03, 0.22, e) * lerp(1, 0.13, over);
+    I = moon ? 0.34 * smooth(-0.03, -0.14, e) : 7.2 * smooth(-0.03, 0.22, e) * lerp(1, 0.078, over);
   C.setRGB(1, lerp(0.5, 0.955, smooth(0, 0.42, e)), lerp(0.22, 0.885, smooth(0, 0.5, e)));
   if (moon) C.setRGB(0.55, 0.68, 1);
   const D = moon ? new T.Vector3(-S.x, Math.max(0.35, -S.y), -S.z).normalize() : S;
@@ -497,7 +497,7 @@ export function updateSky(dt, scene, cam, renderer) {
     if (G.bouwt) omgeving.stand = -9; /* er liep nog iets: straks nog een keer */
   }
   scene.environmentIntensity =
-    lerp(1.0, lerp(0.4, 2.6, day), over) * // een dicht wolkendek strooit het licht: de zon valt weg, het licht van de hemel hoort dat overdag op te vangen, anders is een bewolkte winterdag bijna nacht
+    lerp(lerp(1, 0.72, day), lerp(0.4, 2.6, day), over) * // een dicht wolkendek strooit het licht: de zon valt weg, het licht van de hemel hoort dat overdag op te vangen, anders is een bewolkte winterdag bijna nacht
     lerp(3.2, 1.28, day) *
     (1 +
       (2.1 * WK.wkK.value) /

@@ -11,7 +11,7 @@ export const STUK = 120,
   RAND = 1.62,
   PERRON = 6;
 const trap = u => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
-const BALLAST = [0.2, 0.185, 0.17],
+const BALLAST = [0.128, 0.112, 0.096],
   GRAS = [0.072, 0.098, 0.036],
   ROEST = [0.115, 0.06, 0.036],
   STAAL = [0.5, 0.5, 0.5],

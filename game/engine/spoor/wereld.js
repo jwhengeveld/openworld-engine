@@ -11,6 +11,7 @@ import { Sporen, STUK, dwars, wanden } from './strook.js';
 import { spoorStof, vorm } from './stof.js';
 import { Stellen } from './stel.js';
 import { Dingen } from './dingen.js';
+import { Bielzen } from './bielzen.js';
 import { Borden } from './borden.js';
 import { stationsoort, spoornummer } from './stationsoort.js';
 import { gebouwplek } from './stationsbouw.js';
@@ -35,6 +36,7 @@ export class RitWereld {
     this.stof = spoorStof();
     this.stellen = new Stellen(this.groep);
     this.dingen = new Dingen(this.groep);
+    this.bielzen = new Bielzen(this.groep);
     this.borden = new Borden();
     // het verre weiland, ook onder de vakken die nog niet binnen zijn
     this.ver = new T.Mesh(vlakte(), this.stof);
@@ -198,6 +200,7 @@ export class RitWereld {
     this.stukken.clear();
     this.wacht.clear();
     this.dingen.zet([], HOOG);
+    this.bielzen.weg();
     this.stellen.begin();
     this.stellen.klaar();
     this.stellen.binnen.visible = this.stellen.cabine.visible = false;
@@ -416,6 +419,7 @@ export class RitWereld {
     for (const v of this.stukken.values()) if (v.ms) this.legStuk(v);
     this.dingVuil = true;
     this.boomT = 0;
+    this.schoof = true;
     this.verWas = '';
     this.verschoven = (this.verschoven || 0) + 1;
   }
@@ -435,6 +439,14 @@ export class RitWereld {
       this.dingen.zet([...this.vakken.values()].filter(q => q.ms), HOOG); // prettier-ignore
     }
     this.dingen.stap(G.time);
+    this.bielzen.stap(
+      s,
+      this.sporen,
+      (q, uit, k) => this.plek(q, uit, k),
+      q => this.baan.op(q),
+      this.schoof
+    );
+    this.schoof = false;
     const X = Math.round((p.x - this.midden[0]) / 1000) * 1000,
       Z = Math.round((this.midden[1] - p.y) / 1000) * 1000;
     if (this.verWas !== X + ',' + Z) {

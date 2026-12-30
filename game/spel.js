@@ -43,6 +43,7 @@ import {
 } from './engine/beeld/view.js';
 import { live, zetLive, updateLive } from './engine/kern/live.js';
 import { buildBorden, updateBorden, bordInfo } from './engine/wereld/borden.js';
+import { buildBelijning, updateBelijning } from './engine/wereld/weg/belijning.js';
 import { buildWorld, stroom, stroomKlaar, verreStad } from './engine/wereld/world.js';
 import { buildNature, updateNature } from './engine/wereld/nature.js';
 import {
@@ -383,6 +384,7 @@ async function boot() {
   buildRiet(R.scene);
   await roepAf('bouwLaat', R.scene, W);
   buildBorden(R.scene);
+  buildBelijning(R.scene);
   buildPlayer(R.scene);
   initBoot(R.scene);
   buildGame(R.scene, W);
@@ -1127,6 +1129,7 @@ export function frame(dt) {
   updateSky(dt, R.scene, R.cam, R.r);
   updateHemel(R.r);
   updateBorden(dt, c.x, c.z);
+  updateBelijning(dt, c.x, c.z);
   clutterSeason();
   if (playing && !G.spNu) {
     const sc = G.scatters,

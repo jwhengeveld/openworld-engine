@@ -270,7 +270,7 @@ vec3 afw(vec2 u,vec2 fc){ vec2 px=1./rs; vec3 c=T(u);
  c=g; c*=1.-v*(1.-wI*.8)*smoothstep(.25,.95,dot(d,d)*2.2); c+=(hh(fc+fract(t)*91.)-.5)*.011*(1.-wT); c=mix(c,vec3(.4,.02,.0),hit*dot(d,d)*1.4); return c; }`;
 export const GR = {
   t: { value: 0 },
-  v: { value: 0.2 },
+  v: { value: 0.07 },
   hit: { value: 0 },
   wT: { value: 0 },
   wI: { value: 0 },
@@ -309,7 +309,7 @@ function simpelPost(R) {
       const v = S.pow(filmisch(c.rgb), S.vec3(1 / 2.2)).toVar(),
         d = S.uv().sub(0.5);
       v.assign(S.mix(v, v.mul(v).mul(S.vec3(3).sub(v.mul(2))), 0.28));
-      v.mulAssign(S.float(1).sub(S.smoothstep(0.25, 0.95, S.dot(d, d).mul(2.2)).mul(0.2)));
+      v.mulAssign(S.float(1).sub(S.smoothstep(0.25, 0.95, S.dot(d, d).mul(2.2)).mul(0.07)));
       return S.vec4(S.mix(v, S.vec3(0.4, 0.02, 0), h.mul(S.dot(d, d)).mul(1.4)), 1);
     })()
   );
