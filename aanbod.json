@@ -85,6 +85,28 @@
       "pakket": "jwhengeveld/openworld-ijsselstein"
     },
     {
+      "soort": "stad",
+      "id": "utrecht",
+      "naam": "Utrecht",
+      "regio": "Utrecht, NL",
+      "beschrijving": "De binnenstad van Utrecht op ware grootte, met de Domtoren, de Oudegracht en haar werven, het station, trams, treinen en bussen.",
+      "beschrijvingen": {
+        "en": "The old city of Utrecht at full scale, with the Dom Tower, the Oudegracht and its wharves, the station, trams, trains and buses."
+      },
+      "pakket": "jwhengeveld/openworld-nl-utrecht"
+    },
+    {
+      "soort": "stad",
+      "id": "ede",
+      "naam": "Ede",
+      "regio": "Gelderland, NL",
+      "beschrijving": "Ede op ware grootte, van Kernhem tot het ENKA-terrein, met 144 nagebouwde gebouwen en monumenten uit Ede in 3D van Roland Smeenk, twee molens, het station en de Eder Kuil.",
+      "beschrijvingen": {
+        "en": "Ede at full scale, from Kernhem to the ENKA site, with 144 modelled buildings and monuments from Ede in 3D by Roland Smeenk, two windmills, the station and the Eder Kuil."
+      },
+      "pakket": "jwhengeveld/openworld-nl-ede"
+    },
+    {
       "soort": "uitbreiding",
       "id": "kabouters",
       "naam": "Kabouters",
