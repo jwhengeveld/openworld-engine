@@ -12,6 +12,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { zonderSteden } from '../../android/licht.mjs';
 import { voorBrewser } from './css.js';
+import { maakTabellen } from './taal.js';
+import { reeksen, soortenIn, zonderTabellen } from './tekens.js';
 
 const WORTEL = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..'),
   A = process.argv.slice(2),
@@ -39,6 +41,8 @@ writeFileSync(steden, JSON.stringify({ ...zonderSteden(JSON.parse(readFileSync(s
 cpSync(path.join(WORTEL, 'tools/switch/sd.js'), path.join(doel, 'sd.js'));
 cpSync(path.join(WORTEL, 'tools/switch/pagina.js'), path.join(doel, 'pagina.js'));
 cpSync(path.join(WORTEL, 'tools/switch/css.js'), path.join(doel, 'brewsercss.js'));
+cpSync(path.join(WORTEL, 'tools/switch/tekens.js'), path.join(doel, 'brewsertekens.js'));
+cpSync(path.join(WORTEL, 'tools/switch/taal.js'), path.join(doel, 'brewsertaal.js'));
 cpSync(path.join(WORTEL, 'tools/switch/letters'), path.join(doel, 'vendor'), { recursive: true, filter: b => !path.basename(b).startsWith('._') });
 cpSync(path.join(WORTEL, 'tools/switch/opmaak.css'), path.join(doel, 'opmaak.css'));
 // de css: vertaald naar wat Brewser kent (css.js)
@@ -95,6 +99,11 @@ const kop = `<script>
     P.set('plat', '');
     for (const [k, v] of Object.entries(${JSON.stringify(STAND)})) if (!P.has(k)) P.set(k, v);
   }
+  // tijdens het laden staat meteen de gekozen stad op het bord, niet die uit de pagina
+  try {
+    const naam = JSON.parse(lees('steden/' + P.get('stad').replace(/[^a-z0-9-]/g, '') + '/stad.json')).naam;
+    if (naam) for (const e of document.querySelectorAll('#laden h1, #kies .plaats')) e.textContent = naam;
+  } catch (e) { console.error('[openworld] naam van de stad: ' + e.message); }
   let nu = begin;
   // Terug naar het startscherm; met u om daarna meteen dat te openen. Even wachten: het spel bewaart vlak ervoor nog van alles.
   const naarStart = u => {
@@ -145,16 +154,33 @@ const kop = `<script>
   };
   addEventListener('error', e => meld(e.message + ' ' + (e.filename || '').split('/').pop() + ':' + e.lineno));
   addEventListener('unhandledrejection', e => meld('' + (e.reason?.stack || e.reason)));
-  // alle modules in een keer klaarzetten: Brewser haalt er zelf hoogstens 512 op en kent geen import() met een naam die pas later bekend is
+  // een module die niet laadt meldt Brewser alleen in een debugregel; dan bleef het scherm leeg zonder uitleg
   const M = globalThis.nxjsPageModules;
+  if (!M) meld('Deze versie van Brewser kan het spel niet laden. Werk Brewser bij via het startscherm.');
+  else
+    try {
+      const eerst = M.run;
+      M.run = async function (...a) {
+        try {
+          return await eerst.apply(this, a);
+        } catch (e) {
+          meld('Het spel start niet: ' + (e?.stack || e));
+          throw e;
+        }
+      };
+    } catch (e) { console.error('[openworld] run: ' + e.message); }
+  // alle modules in een keer klaarzetten: Brewser haalt er zelf hoogstens 512 op en kent geen import() met een naam die pas later bekend is
   if (M && globalThis.Switch) {
     try {
       const A = JSON.parse(lees('modules.json'));
+      const { tekens, landen, accenten } = A._tabellen;
+      Object.assign(globalThis, { NG_TEKENS: tekens, NG_LANDEN: landen, NG_ACCENTEN: accenten });
+      delete A._tabellen;
       for (const k in A) M.setSource(new URL(k, thuis).href, A[k]);
       let n = 0;
       globalThis.NG_MODULE = t => {
         const u = new URL('pakketcode/' + n++ + '.js', thuis).href;
-        M.setSource(u, t);
+        M.setSource(u, globalThis.NG_SCHOON ? globalThis.NG_SCHOON(t) : t);
         return u;
       };
     } catch (e) {
@@ -176,15 +202,21 @@ export function pasAan(bron, pad) {
     ? 'const location = globalThis.NG_PLEK;' + t
     : t;
 }
-const modules = {};
+const modules = {},
+  tabel = {}; // de soorten tekens voor \p{…}: die uit het spel, en de gewone voor code uit een pakket
+for (const s of ['L', 'Lu', 'Ll', 'M', 'N', 'Nd', 'P', 'S', 'Z', 'C']) tabel[s] = reeksen(s);
 (function door(m) {
   for (const e of readdirSync(m, { withFileTypes: true })) {
     const p = path.join(m, e.name),
       r = path.relative(doel, p).split(path.sep).join('/');
     if (e.isDirectory()) door(p);
     else if (e.name.endsWith('.js')) {
-      const oud = readFileSync(p, 'utf8'),
-        t = r.startsWith('vendor/') ? oud : pasAan(oud, r);
+      let oud = readFileSync(p, 'utf8');
+      if (r !== 'brewsertekens.js') {
+        for (const s of soortenIn(oud)) tabel[s] ||= reeksen(s);
+        oud = zonderTabellen(oud, tabel);
+      }
+      const t = r.startsWith('vendor/') ? oud : pasAan(oud, r);
       modules[r] = r === 'main.js' ? "import './sd.js';\n" + t : t;
       // op de kaart staat alleen het begin als los bestand; de rest komt uit modules.json
       if (r === 'main.js') writeFileSync(p, modules[r]);
@@ -192,7 +224,7 @@ const modules = {};
     }
   }
 })(doel);
-writeFileSync(path.join(doel, 'modules.json'), JSON.stringify(modules));
+writeFileSync(path.join(doel, 'modules.json'), JSON.stringify({ ...modules, _tabellen: { tekens: tabel, ...maakTabellen() } }));
 writeFileSync(
   path.join(doel, 'manifest.json'),
   JSON.stringify(

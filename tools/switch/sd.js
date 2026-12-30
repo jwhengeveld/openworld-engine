@@ -1,8 +1,10 @@
 // Pakketten van de SD-kaart, voor het spel op de Switch (tools/switch/webversie.mjs zet dit bestand ernaast en voert het als eerste in). Het startscherm
 // (switch/source/web.c) haalt de pakketten op, kijkt ze na en zet ze in steden/<id>/; start.json noemt welke er aan staan. Het spel vindt ze langs
 // dezelfde weg als in de app voor Mac en Windows (NG_DESKTOP). Erbij zetten, weghalen en bijwerken gebeurt niet hier maar in het startscherm.
+import './brewsertaal.js';
 import './pagina.js';
 import { voorBrewser } from './brewsercss.js';
+import { zonderTabellen } from './brewsertekens.js';
 
 const S = globalThis.NG_START,
   EN = !/^nl/i.test(navigator.language || 'nl'),
@@ -30,6 +32,8 @@ async function lees(id) {
   if (s.fouten.length) throw new Error(s.fouten[0]);
   return { meta, stad: { ...s.stad, versie: meta.versie, _extern: true } };
 }
+/** code uit een pakket, voor hij als module geladen wordt */
+globalThis.NG_SCHOON = t => zonderTabellen(t, globalThis.NG_TEKENS || {});
 const klaar = new Map(),
   pak = id => klaar.get(id) || klaar.set(id, lees(id)).get(id);
 let lijst;

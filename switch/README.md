@@ -109,7 +109,8 @@ De foto op het startscherm maakt `python3 switch/tools/foto.py`.
 - **Openen.** Het startscherm opent Brewser met `--fwd=1 --app=com.jwh.openworld`; je ziet dan geen menu van Brewser.
 - **Terug.** Menu, Instellingen, "Naar het startscherm". Wil het spel een andere stad openen, dan schrijft het `wens.json`; het startscherm opent die dan meteen.
 - **Beeld.** De stand is `zuinig`, zonder neerslag (`?droog`) en met `?plat`: dan vertaalt `game/engine/beeld/platgl.js` wat de videodriver van de Switch niet aankan.
-- **Fouten** staan in `sdmc:/switch/nxjs-debug.log`.
+- **Fouten** staan in `sdmc:/switch/nxjs-debug.log`. Start het spel niet, dan staat de reden ook in een rode balk op het scherm.
+- **Geen taaltabellen.** De V8 in Brewser kent geen `\p{L}` in zoekpatronen en maar een deel van `Intl`. `tools/switch/tekens.js` schrijft die patronen uit bij het inpakken (en bij code uit een pakket), `tools/switch/taal.js` vult `Intl`, `normalize` en `localeCompare` aan.
 
 ```bash
 node tools/switch/webversie.mjs --uit <nieuwe map> --met nieuwegein,land-nl   # klaar voor de SD-kaart
