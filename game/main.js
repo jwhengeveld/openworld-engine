@@ -154,6 +154,9 @@ async function biedAan(stadId) {
     q = (await haalAanbod()).steden.find(s => s.id === stadId);
   if (!q) return false;
   window.ready = 'keuze';
+  document.title = q.naam;
+  for (const e of document.querySelectorAll('h1, .plaats'))
+    if (e.textContent.trim() === 'Nieuwegein') e.textContent = q.naam;
   const { toonToevoegen } = await import('./spellen/scherm/toevoegen.js');
   await taalKlaar();
   await toonToevoegen(q.pakket, { alleenDeze: true });

@@ -1,162 +1,171 @@
 # Openworld Engine
 
-Een engine voor open-wereldspellen in de browser die zich afspelen in een echte stad op ware grootte. De engine kent geen stad en geen spel: een stad is een map met gegevens, een spel is een map met code. Nieuwegein is de eerste stad en het voorbeeld; je speelt het op [nieuwegein.jwh.app](https://nieuwegein.jwh.app).
+An engine for open-world games in the browser, set in a real city at full scale. The engine knows no city and no game: a city is a folder of data, a game is a folder of code. Drop in another city and every game works there too.
 
-Bouw erop door: zet je eigen stad erin, maak een spel dat in elke stad werkt, of verbeter de engine zelf.
+**[Play it and read more on the project page](https://jwhengeveld.github.io/openworld-engine/)**
 
-## In English
+You can walk, cycle, drive, sail, swim and fly through a city built from open map data, with traffic, buses, trams, trains, pedestrians, animals and boats. Any place that does not exist yet can be built in your own browser in a few minutes.
 
-Openworld Engine is an engine for open-world browser games set in a real city at full scale. Cities, games and extensions can live in your own repository and are added by players with `owner/name`. The code and most documentation are in Dutch. Start with [docs/en/AGENTS.md](docs/en/AGENTS.md), [docs/en/PACKAGES.md](docs/en/PACKAGES.md), [docs/en/EXTENSIONS.md](docs/en/EXTENSIONS.md) and [docs/en/CATALOGUE.md](docs/en/CATALOGUE.md).
+## Cities
 
-## Wat je krijgt
+| City | What is in it | Original maker |
+| --- | --- | --- |
+| [Nieuwegein](https://jwhengeveld.github.io/openworld-engine/spel/?stad=nieuwegein) | the whole town, Cityplaza inside and out, trams 20 and 21, live data | Openworld Engine |
+| [IJsselstein](https://jwhengeveld.github.io/openworld-engine/spel/?stad=ijsselstein) | the old centre, two churches, a windmill, tram 21 | Openworld Engine |
+| [Utrecht](https://jwhengeveld.github.io/openworld-engine/spel/?stad=utrecht) | the old city with the Dom Tower and the Oudegracht | [bertt](https://github.com/bertt), with [slop-utrecht](https://github.com/bertt/slop-utrecht) |
+| [Ede](https://jwhengeveld.github.io/openworld-engine/spel/?stad=ede) | 144 modelled buildings and monuments, two windmills | [Roland Smeenk](https://github.com/rolandsmeenk), with [Ede in 3D](https://github.com/rolandsmeenk/ede-in-3d) |
+| Anywhere else | type a place name on the [project page](https://jwhengeveld.github.io/openworld-engine/) | your browser |
 
-- Een hele stad uit open data: wegen, stoepen, water, groen, gebouwen met hun echte vorm, hoogte en bouwjaar, bomen, lantaarns, borden en straatnamen. De stad wordt onderweg geladen in vakken van 250 meter; in de verte staat een vereenvoudigde versie.
-- Lopen, fietsen, autorijden, varen, zwemmen en vliegen, met verkeer, bussen, trams, voetgangers, dieren en boten.
-- Seizoenen, weer, dag en nacht, en een stand waarin klok, weer en openbaar vervoer de werkelijkheid volgen.
-- Ruim tien spellen die in elke stad werken: straatrace, karten, samen op één scherm, tram en bus besturen, politie, brandweer, ambulance, vliegen, drone, slopen en meer.
-- three.js met WebGPU, en WebGL 2 als de browser dat niet kan. Geen bouwstap: gewone modules.
-- Versies voor de browser, Mac, Windows en Android uit dezelfde bestanden, en een eenvoudiger versie voor de Switch.
+More cities, games and extensions are listed inside the game and in [`aanbod.json`](aanbod.json).
 
-## Nodig
+## What you get
 
-- Node.js 22 of nieuwer, voor de kleine server, de site en de versies voor Mac en Windows. Er is geen bouwstap en niets te installeren om te spelen.
-- Een browser met WebGPU of WebGL 2.
-- Om te spelen of aan een spel te bouwen heb je geen Python nodig. Python 3 gebruik je voor de controles vóór een pull request (zonder extra pakketten) en voor de pijplijn die een stad maakt.
-- Voor de controle `namen.sh`: TypeScript (`npm install -g typescript`).
-- Voor de pijplijn: `python3 -m pip install -r tools/requirements.txt`. Het script haalt zelf `meshoptimizer` op voor de 3D-gebouwen. Modellen en geluiden opnieuw maken vraagt daarnaast Blender als Python-module (`bpy`) en `ffmpeg`.
+- **A whole city from open data**: roads, pavements, water, greenery, trees, street lamps, signs, street names, and buildings with their real shape, height and year of construction.
+- **More than ten games that work in every city**: street race, karting, split screen, driving the tram, bus and train, police, fire brigade, ambulance, deliveries, flying, drone, demolition and more.
+- **Seasons, weather, day and night**, and a mode in which the clock, the weather and public transport follow the real world.
+- **three.js on WebGPU**, falling back to WebGL 2. No build step: plain ES modules.
+- **One set of files for every platform**: browser, Mac, Windows, Android, and an experimental homebrew version for the Switch.
 
-## Proberen
+## Quick start
+
+You need [Node.js](https://nodejs.org) 22 or newer and a browser with WebGPU or WebGL 2. There is nothing to install.
 
 ```
+git clone https://github.com/jwhengeveld/openworld-engine.git
+cd openworld-engine
 node tools/serve.mjs 8080
 ```
 
-Open daarna `http://localhost:8080`. Met `?stad=<id>` kies je een stad, met `?gl` dwing je WebGL af. Online zetten is de map `game` op een webserver plaatsen (https is nodig voor WebGPU).
+Open `http://localhost:8080`. Add `?stad=<id>` to pick a city or `?gl` to force WebGL. To put it online, copy the `game` folder to any web server (WebGPU needs https).
 
-## Hoe het in elkaar zit
+## How it works
 
-Drie lagen. Een laag kijkt alleen naar beneden.
+### Three layers
 
-| Laag | Map | Inhoud |
+A layer only ever looks down. The engine never imports a game or a city.
+
+| Layer | Folder | What it holds |
 | --- | --- | --- |
-| Stad | `game/steden/<id>/` | alles wat alleen die stad is: kaart, plekken, nagebouwde gebouwen |
-| Spellen | `game/spellen/<id>/` | elk spel in een eigen map, met eigen geluid en beeld |
-| Engine | `game/engine/` | tekenen, rijden, lopen, verkeer, geluid. Kent geen spel en geen stad |
+| City | `game/steden/<id>/` | everything that belongs to one city: map, places, hand-made buildings |
+| Games | `game/spellen/<id>/` | one folder per game, with its own sound and graphics |
+| Engine | `game/engine/` | drawing, driving, walking, traffic, public transport, sound |
 
-Daarnaast: `game/data` en `game/tex` (gedeelde voertuigen, mensen, bewegingen en texturen), `game/vendor` (three.js en andere bibliotheken) en `tools` (de scripts die open data omzetten naar een stad, en een kleine server).
+Next to these, `game/landen/<code>/` holds what differs per country (road signs, number plates, traffic lights, police cars). `game/data` and `game/tex` hold shared vehicles, people, animations and textures, and `game/vendor` holds three.js and other libraries.
 
-| Wil je | Lees |
-| --- | --- |
-| de engine begrijpen | [docs/ENGINE.md](docs/ENGINE.md) |
-| een stad toevoegen | [docs/NIEUWE-STAD.md](docs/NIEUWE-STAD.md) |
-| een spel maken of verbeteren | [docs/SPELLEN.md](docs/SPELLEN.md) |
-| geluid en muziek | [docs/AUDIO.md](docs/AUDIO.md) |
-| weten wat we van andere projecten leerden | [docs/studie](docs/studie) |
+### From the address to a running city
 
-## Een eigen stad
+1. `game/main.js` reads which city is asked for and loads its `stad.json`: name, position, borders and places.
+2. The country pack is loaded, because signs, plates and road markings end up in the shaders.
+3. The city's own code and games are registered, and the engine starts.
+4. The city streams in tiles of 250 metres around the player. Background workers unpack and build them, so driving stays smooth. Far away, a simplified version stands in.
+5. Each frame the engine moves the player, the traffic and the people, and then gives the active game its turn.
 
-Een stad is een map `game/steden/<id>/` met een `stad.json` (naam, plek, venster, speelplekken) en de kaartbestanden uit de pijplijn. Er zijn drie routes; ze staan stap voor stap in [docs/NIEUWE-STAD.md](docs/NIEUWE-STAD.md).
+### Games
 
-**Live.** Bestaat een stad nog niet, dan maakt het spel hem zelf in de browser: kies in de stadskiezer "Een andere plek…" en typ een plaats of adres, of open `?plek=<breedte>,<lengte>`. Binnen een minuut loop je er rond, ook buiten Nederland, en de stad blijft op het apparaat bewaard. Zo'n stad heeft straten, gebouwen met daken, water, bomen en bijna alle spellen, maar geen openbaar vervoer of winkels.
+A game is a folder with a `spel.js` that exports a few functions: `start`, `stop`, `stap` (every frame), `stand` (what to show on screen) and `keuzes` (its options). A game asks the city for what it needs, such as a circuit, tram stops or a hospital, and so runs in every city that has it. A small game can also be a single JSON file without code.
 
-**Met het script.** Eén commando maakt uit open data een stad waarin je meteen kunt spelen:
+### Packages
+
+Countries, cities, games and extensions can live in their own GitHub repository. A player adds one with `owner/name`; the maker needs no approval.
+
+- `pack.json` lists every file with its size and SHA-256 checksum. The game downloads the list first, then only the files it does not have yet, and checks each one.
+- Files are stored on the player's device, so a package also works offline.
+- A higher `versie` in `pack.json` is all it takes to update every player. Only changed files are downloaded again.
+- Packages may contain code. Players see that before they add one, and can switch package code off.
 
 ```
-python3 -m pip install -r tools/requirements.txt
-python3 tools/maak_stad.py direct ijsselstein --naam "IJsselstein" --plek 52.0200,5.0428 --km 2
-node tools/serve.mjs          # daarna http://localhost:8080/?stad=ijsselstein
+node tools/compileer.mjs nieuw-pakket <folder> --soort spel   # start a package
+node tools/compileer.mjs proef <folder>                       # try it in the game
+node tools/compileer.mjs uitgeven <folder>                    # write the checksums
+node tools/compileer.mjs nakijken <folder>                    # check it
 ```
 
-Voor twee bij twee kilometer duurde dat hier krap vier minuten. `game/steden/ijsselstein/` is zo gemaakt, zonder handwerk. Je krijgt straten, water, gebouwen, bomen, winkels aan de gevels, de echte verkeersborden en tien spellen. Rijdend openbaar vervoer en binnenruimtes krijg je niet.
+### Building a city
 
-**Volledig.** Daarna vul je laag voor laag aan wat de kaart niet weet: wijken, winkels die kloppen, een winkelcentrum vanbinnen, herkenbare gebouwen in `stad.js`, eigen plekken en opdrachten. Daar is een vast draaiboek voor in dertien fasen, geschreven om door een mens of een agent gevolgd te worden: [docs/STAD-UITWERKEN.md](docs/STAD-UITWERKEN.md) en [docs/STAD-AGENT.md](docs/STAD-AGENT.md). Zo is Nieuwegein gemaakt: zie `game/steden/nieuwegein/`.
+There are three ways, from quick to thorough:
 
-De pijplijn gebruikt Nederlandse open data (BGT, BAG, AHN, 3D Basisvoorziening, luchtfoto's, NDW, CBS) en OpenStreetMap via Overture. Buiten Nederland ontbreken de BGT en de 3D Basisvoorziening; in `tools/bronnen/` staan losse hulpstukken voor andere bronnen, maar een stad buiten Nederland bouwen kan nog niet. `game/steden/kaal/` is de kleinste stad die werkt; ze leent de kaart van Nieuwegein.
+1. **In the browser.** Type a place name, or open `?plek=<latitude>,<longitude>`. You get streets, buildings with roofs, water, trees and almost all games, but no public transport or shops.
+2. **With the script.** One command builds a Dutch city from open data, including shops and the real road signs:
 
-**Van een ander.** Een stad kan in een eigen repository staan. Vul bij Instellingen, "Steden, spellen en uitbreidingen beheren", "Zelf toevoegen via GitHub" het adres in (`eigenaar/naam`), of kies er een uit de lijst. Zo'n stad mag eigen code, beelden en spellen hebben. Zelf een stad uitgeven kan iedereen, zonder goedkeuring: [docs/STADSPAKKET.md](docs/STADSPAKKET.md). Steden en spellen die wij hebben nagekeken staan in [`aanbod.json`](aanbod.json); het spel laat ze zelf zien: [docs/AANBOD.md](docs/AANBOD.md). Een stad laten maken door een ander of een agent: vul [docs/STAD-SPECIFICATIE.md](docs/STAD-SPECIFICATIE.md) in.
+   ```
+   python3 -m pip install -r tools/requirements.txt
+   python3 tools/maak_stad.py direct culemborg --naam "Culemborg" --plek 51.9550,5.2270 --km 2
+   ```
 
-## Een eigen spel
+3. **By hand on top of that.** Add what the map does not know: neighbourhoods, interiors, landmarks, jobs to do. [docs/STAD-UITWERKEN.md](docs/STAD-UITWERKEN.md) describes it in thirteen phases, for a person or a coding agent.
 
-Een spel is een map `game/spellen/<id>/` met een `spel.js` die `start`, `stop`, `stap`, `stand` en `keuzes` uitvoert, plus één regel in `game/spellen/lijst.js`. Een spel vraagt de stad om wat het nodig heeft (een circuit, haltes, een ziekenhuis) en werkt daardoor in elke stad die dat heeft. Een klein spel kan ook één json-bestand zijn, zonder code. Uitleg en voorbeelden: [docs/SPELLEN.md](docs/SPELLEN.md).
+The script uses Dutch open data (BGT, BAG, AHN, 3D Basisvoorziening, aerial photos, NDW, CBS) and OpenStreetMap via Overture, so it only works in the Netherlands. The browser route works anywhere.
 
-Je spel hoeft niet in deze repository. Als los pakket staat het in elke stad, ook in die van een ander: `node tools/compileer.mjs nieuw-pakket <map> --soort spel`. Zie [docs/STADSPAKKET.md](docs/STADSPAKKET.md). Werk je met een agent, laat die dan beginnen bij [AGENTS.md](AGENTS.md).
+## Documentation
 
-## Een eigen uitbreiding
+Names and comments in the code are in Dutch, and so is most of the documentation.
 
-Een uitbreiding verandert iets in elk spel en elke stad, zoals kabouters in plaats van mensen. Zie [docs/UITBREIDINGEN.md](docs/UITBREIDINGEN.md) en de voorbeelden in `voorbeelden/`.
+| I want to | In English | In Dutch |
+| --- | --- | --- |
+| get started, or point a coding agent at it | [docs/en/AGENTS.md](docs/en/AGENTS.md) | [AGENTS.md](AGENTS.md) |
+| understand the engine | | [docs/ENGINE.md](docs/ENGINE.md) |
+| publish a city or a game | [docs/en/PACKAGES.md](docs/en/PACKAGES.md) | [docs/STADSPAKKET.md](docs/STADSPAKKET.md) |
+| make a game | | [docs/SPELLEN.md](docs/SPELLEN.md) |
+| add a city | | [docs/NIEUWE-STAD.md](docs/NIEUWE-STAD.md) |
+| add a country | [docs/en/COUNTRIES.md](docs/en/COUNTRIES.md) | [docs/LANDEN.md](docs/LANDEN.md) |
+| make an extension | [docs/en/EXTENSIONS.md](docs/en/EXTENSIONS.md) | [docs/UITBREIDINGEN.md](docs/UITBREIDINGEN.md) |
+| get into the list of reviewed packages | [docs/en/CATALOGUE.md](docs/en/CATALOGUE.md) | [docs/AANBOD.md](docs/AANBOD.md) |
+| build apps or a release of my own | | [docs/BOUWEN.md](docs/BOUWEN.md) |
+| work with sound and music | | [docs/AUDIO.md](docs/AUDIO.md) |
 
-## Meebouwen
+`node tools/compileer.mjs <browser|mac|win|android|switch>` builds a version; `node tools/compileer.mjs status` shows what your computer can build.
 
-Forks, suggesties en wijzigingen zijn welkom. Een idee of een fout meld je als issue, een wijziging stuur je als pull request. Hoe dat gaat staat in [CONTRIBUTING.md](CONTRIBUTING.md).
+## Contributing
 
-Ideeën waar hulp welkom is:
+Forks, ideas and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Good places to help: new cities and countries, new games, speed on tablets and phones, and facades, roofs and greenery that look more like the real place.
 
-- een tweede stad, in Nederland of daarbuiten;
-- de pijplijn aansluiten op OpenStreetMap, zodat elke stad ter wereld kan;
-- nieuwe spellen, of bestaande spellen beter maken;
-- snelheid op tablets en telefoons;
-- gevels, daken en groen die meer op de echte stad lijken.
-
-Afspraken: Nederlandse namen en commentaar, kleine bestanden met één onderwerp, geen bouwstap; de opmaak doet `prettier`. Een stad of spel mag de engine gebruiken, de engine nooit een stad of spel. Draai vóór elke commit:
+Keep files small and about one subject, use Dutch names and comments, and let `prettier` do the formatting. Run these before every commit (they need Python 3 and TypeScript, `npm install -g typescript`):
 
 ```
 python3 tools/test/imports.py && python3 tools/test/lagen.py && bash tools/test/namen.sh
 node tools/compileer.mjs doctor
 ```
 
-Code of modellen van anderen neem je alleen over met een vrije licentie (MIT, Apache, CC0 of CC BY) en met bronvermelding in `game/licenties.txt`.
+Only use code or models by others under a free licence (MIT, Apache, CC0 or CC BY), and credit them in `game/licenties.txt`.
 
-## Versies bouwen
+## What is real and what is not
 
-`node tools/compileer.mjs <browser|mac|win|android|switch>` maakt een versie; `status` laat zien wat er op deze computer kan.
+In Nieuwegein, the first city, these come from real data: roads, water, greenery, the shape, height and year of buildings, differences in height, street names, railways, which shop is where (December 2026), and the position of trees, lamps, bollards, signs, benches and bicycle racks.
 
-Een eigen release met alleen de steden en spellen die jij kiest maak je met `node tools/bouwer/start.mjs`; zie [docs/BOUWEN.md](docs/BOUWEN.md).
+Cityplaza and the shop fronts were modelled from photos; details differ, and prices, posters and staff are made up. Facades, windows, gardens, traffic, people and the colours of trams and buses are a best guess. In the live mode the clock, sun, weather, trams, buses, departure boards and motorway signs are real. Traffic lights are not, because their state is not public.
 
-## Goedkoop online zetten
+## Licence
 
-`node tools/site.mjs --licht <naam>` bouwt een lichte starter: jouw host levert alleen de code, de rest haalt elke speler zelf bij openbare bronnen zoals GitHub Pages. Zie [docs/ENGINE.md](docs/ENGINE.md), "De lichte starter".
+The engine, games and tools are open under the [licence](LICENSE) of this project: the terms of MIT, but **not for commercial use**. You may use, change and share the code for free, for yourself, for school, research or a hobby project, as long as you keep the copyright line and the licence text. Making money with it (selling, paid access, advertising) needs written permission from the maker. Earlier versions released under MIT stay available under MIT. If you make something with it, please mention the Openworld Engine and link to this repository.
 
-## Nieuwegein: wat echt is en wat niet
+**Not covered by this licence:**
 
-Uit echte data: wegen, stoepen, water, groen, vorm, hoogte en bouwjaar van gebouwen, hoogteverschillen, straatnamen, spoor, welke winkel waar zit (stand december 2026) en de plek van bomen, lantaarns, paaltjes, borden, bankjes en fietsenrekken.
+- map data, models, sounds and fonts by others, which keep the licence of their source;
+- names and logos of shops, which are trademarks of their owners, shown only to make the city recognisable, and removed on request;
+- `game/engine/ov/cabine.js`, `cabinebouw.js`, `tramtafel.js`, `meters.js`, `railklank.js` and `rijmodel.js`, adapted from [ratikka](https://github.com/emiliarepo/ratikka) by Emilia and used with the maker's consent; the rights remain with Emilia;
+- the libraries in `game/vendor/`, each under its own licence.
 
-Nagebouwd aan de hand van foto's: Cityplaza vanbinnen, en de puien en inrichting van winkels, met hun eigen naam, logo en kleuren. Details wijken af; prijzen, posters en personeel zijn verzonnen.
+The same exceptions are in [NOTICE](NOTICE). If you reuse the city of Nieuwegein, keep its credits too.
 
-Naar beste inzicht ingevuld: gevels en ramen, wat er op borden staat, auto's, mensen, verkeer, de afstelling van verkeerslichten, tuinen, dakinstallaties, de markt, boten, dieren en de kleuren van tram en bus. In de stand Nu zijn klok, zon, weer, trams, bussen, vertrekborden, snelwegdrukte en matrixborden echt; de stand van verkeerslichten is dat niet, want die is niet openbaar. Winkelgegevens kunnen verouderd zijn. Enkele panden zonder 3D-model ontbreken.
+## Sources and credits
 
-## Licentie
+The full list with licence texts is in [game/licenties.txt](game/licenties.txt).
 
-De eigen code van de engine, de spellen en de hulpmiddelen is open onder de [licentie](LICENSE) van dit project: de voorwaarden van MIT, maar **niet voor commercieel gebruik**. Je mag de code gratis gebruiken, aanpassen en verspreiden, voor jezelf, voor school, onderzoek of een hobbyproject, zolang je de copyrightregel en de licentietekst erbij laat staan. Er geld mee verdienen (verkopen, toegang tegen betaling, advertenties) mag alleen met schriftelijke toestemming van de maker. Eerdere versies die onder MIT zijn uitgebracht, blijven onder MIT beschikbaar. Daarnaast een verzoek: maak je er iets mee, noem dan de Openworld Engine en zet er een link naar deze repository bij.
+- **Maps and buildings**: Kadaster and PDOK (BGT, BAG, 3D Basisvoorziening, municipal borders), Het Waterschapshuis (AHN). © OpenStreetMap contributors, ODbL, via Overture Maps Foundation. Places in automatically built cities: Overture Maps Places, CDLA Permissive 2.0.
+- **Aerial photo**: Beeldmateriaal Nederland via PDOK, CC BY 4.0.
+- **Road signs, matrix signs and traffic**: Nationaal Dataportaal Wegverkeer (NDW), CC0. **Population**: © CBS via PDOK, CC BY 4.0. **Car types and colours**: RDW Open Data, CC0. **Public art**: Wikidata, CC0.
+- **Live public transport**: OVapi and Stichting OpenGeo (open data; this game does not speak for the operators). **Weather**: [Buienradar.nl](https://www.buienradar.nl).
+- **Colour and material per neighbourhood in Nieuwegein**: four small maps with averages per street, derived from Google Street View. The images themselves are not in this repository. Do not copy these maps for another city or make new ones this way; use your own photos or a free source.
+- **Vehicles and trees**: adapted from CARLA, CC BY 4.0, CARLA team. **People and animations**: Microsoft Rocketbox, MIT, © 2020 Microsoft.
+- **Goods in markets and shops**: own models, and scans from the YCB Object and Model Set (CC BY 4.0) and Google Scanned Objects (Google Research, CC BY 4.0, via mujoco_scanned_objects).
+- **Shops and where they are**: [Cityplaza](https://www.cityplaza.nl/nl/winkels), [openingstijden.nl](https://www.openingstijden.nl/Nieuwegein/) and Overture Maps.
+- **Logos**: Wikimedia Commons (public domain, except Jumbo, Sports Direct and Xenos: CC BY-SA 4.0, Bruna and Pearle: CC BY-SA 3.0, Bram Ladage: CC BY 4.0), Simple Icons (CC0) and the websites of the shops.
+- **Tram controls, handling and rail sound**: adapted from [ratikka](https://github.com/emiliarepo/ratikka) by Emilia (emiliarepo).
+- **Flying, collisions and explosions**: after tailfin, OpenSkyFlight, slop-singapore, Leonida, Midnight Grid and slop-newyork (MIT).
+- **Libraries**: three.js and meshoptimizer (MIT), Trystero (MIT) with MQTT.js (MIT) and ieee754 (BSD-3-Clause).
+- **Fonts**: Overpass, Caveat Brush, Sofia Sans Extra Condensed, Archivo and Newsreader (SIL OFL); lettering on shop fronts from Google Fonts (SIL OFL and Apache 2.0).
+- **Sound**: recordings by [Kenney](https://kenney.nl) (CC0) with our own layers; the music is our own.
+- **Spare models and textures for your own cities** (`game/data/bibliotheek`, `game/tex/bibliotheek`): MIT or CC0, listed per file in `manifest.json`.
+- **Method**: [Pocket City](https://april-zhu.com/pocketcity) by April Zhu (PolyForm Noncommercial). None of its code is in this game.
 
-**Niet onder deze licentie** vallen:
-
-- kaartgegevens, modellen, geluiden en lettertypen van anderen: die houden de licentie van hun bron;
-- namen en logo's van winkels: merken van hun eigenaars, alleen gebruikt om de stad herkenbaar te maken. Op verzoek worden ze verwijderd;
-- `game/engine/ov/cabine.js`, `cabinebouw.js`, `tramtafel.js`, `meters.js`, `railklank.js` en `rijmodel.js`: bewerkt naar [ratikka](https://github.com/emiliarepo/ratikka) van Emilia, gebruikt met instemming van de maker. De rechten blijven bij haar;
-- meegeleverde bibliotheken in `game/vendor/`: elk onder zijn eigen licentie.
-
-Dezelfde uitzonderingen staan in het Engels in [NOTICE](NOTICE). Wat waar vandaan komt staat hieronder en, met de licentieteksten, in [game/licenties.txt](game/licenties.txt). Neem je de stad Nieuwegein over, dan neem je ook die bronvermeldingen over.
-
-## Bronnen en licenties
-
-- Kadaster en PDOK: BGT, BAG, 3D Basisvoorziening, gemeentegrens (Bestuurlijke gebieden). Het Waterschapshuis: AHN.
-- Verkeersborden: Nationaal Dataportaal Wegverkeer (NDW), CC0. Inwoners per hectare: © CBS, vierkantstatistieken via PDOK, CC BY 4.0. Soorten en kleuren auto's: RDW Open Data, CC0. Kunstwerken: Wikidata, CC0. Zaken in automatisch gemaakte steden: Overture Maps Places, CDLA Permissive 2.0.
-- Luchtfoto: Beeldmateriaal Nederland via PDOK, CC BY 4.0.
-- Kleur en materiaal per buurt in Nieuwegein: vier kleine kaarten met gemiddelden per straat, afgeleid uit straatbeelden van Google Street View. De beelden zelf zitten niet in de repository. Neem deze kaarten niet over voor een andere stad en maak ze niet zo na; gebruik eigen foto's of een vrije bron.
-- © OpenStreetMap-bijdragers, ODbL, via Overture Maps Foundation.
-- Live: dienstregeling en actuele reisinformatie via OVapi en Stichting OpenGeo (open data; dit spel spreekt niet namens de vervoerders), matrixborden en metingen van het Nationaal Dataportaal Wegverkeer (NDW, CC0) en weergegevens van [Buienradar.nl](https://www.buienradar.nl).
-- Voertuigen en bomen: bewerkt naar modellen van CARLA, CC BY 4.0, CARLA-team.
-- Mensen en bewegingen: Microsoft Rocketbox, MIT, © 2020 Microsoft.
-- Waren op de markt en in winkels: eigen modellen en scans uit de YCB Object and Model Set (CC BY 4.0) en Google Scanned Objects (Google Research, CC BY 4.0, via mujoco_scanned_objects).
-- Winkels en hun plek: winkellijst en plattegrond van [Cityplaza](https://www.cityplaza.nl/nl/winkels), [openingstijden.nl](https://www.openingstijden.nl/Nieuwegein/) en Overture Maps.
-- Logo's: Wikimedia Commons (publiek domein, behalve Jumbo, Sports Direct en Xenos: CC BY-SA 4.0, Bruna en Pearle: CC BY-SA 3.0, Bram Ladage: CC BY 4.0), Simple Icons (CC0) en de websites van de winkels.
-- Trambediening, rijgedrag en railgeluid: bewerkt naar [ratikka](https://github.com/emiliarepo/ratikka) van Emilia (emiliarepo).
-- Vliegen, botsingen en ontploffingen: naar tailfin, OpenSkyFlight, slop-singapore, Leonida, Midnight Grid en slop-newyork (MIT), zie `game/licenties.txt`.
-- three.js, meshoptimizer (MIT), lettertypen Overpass, Caveat Brush en Sofia Sans Extra Condensed (SIL OFL); letters op puien uit lettertypen van Google Fonts (SIL OFL en Apache 2.0).
-- Korte geluiden: opnames van [Kenney](https://kenney.nl) (CC0) met eigen lagen; de muziek is zelf gemaakt.
-- Losse modellen en texturen voor eigen steden (`game/data/bibliotheek`, `game/tex/bibliotheek`): MIT of CC0, per bestand in `manifest.json`.
-- Samen spelen: Trystero (MIT), met daarin onder meer MQTT.js (MIT) en ieee754 (BSD-3-Clause).
-- Lettertypen van de site: Archivo en Newsreader (SIL OFL, teksten in `site/letters/`).
-- Methode: [Pocket City](https://april-zhu.com/pocketcity) van April Zhu (PolyForm Noncommercial). Er zit geen code van in het spel.
-
-Namen en logo's van winkels zijn merken van hun eigenaars en staan er alleen om de stad herkenbaar te maken. De winkels, Cityplaza en de gemeente Nieuwegein zijn niet bij dit spel betrokken.
+The shops, Cityplaza and the municipality of Nieuwegein are not involved in this game.

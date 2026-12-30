@@ -37,14 +37,21 @@ const nl = {
 
   steden: {
     kop: 'Uitgewerkte steden',
-    lead: 'Deze steden zijn vooraf gebouwd en met de hand afgewerkt, met eigen gebouwen, winkels, lijnen en opdrachten. Ze starten het snelst.',
+    lead: 'Deze steden zijn vooraf gebouwd en met de hand afgewerkt, met eigen gebouwen, winkels, lijnen en opdrachten. Nieuwegein en IJsselstein starten meteen; Utrecht en Ede haalt het spel eerst op.',
     beeld: '{stad} in het spel, van boven gezien',
     speel: 'Speel {stad}',
+    /** wie de stad als eerste maakte, en waarmee */
+    maker: 'Oorspronkelijke maker: {wie}, met {werk}.',
+    eerst: 'Haalt eerst {mb} MB op.',
     meer: 'Meer steden om op te halen',
     zoek: 'Zoek een stad of land',
     niets: 'Die stad staat er niet bij. Bovenaan kun je haar zelf laten maken.',
     /** per stad een eigen omschrijving; zonder komt die uit steden.json (in het Nederlands) */
-    over: {},
+    over: {
+      utrecht:
+        'De binnenstad van Utrecht op ware grootte, met de Domtoren, de Oudegracht en haar werven, het station, trams, treinen en bussen.',
+      ede: 'Ede op ware grootte, van Kernhem tot het ENKA-terrein, met 144 nagebouwde gebouwen en monumenten, twee molens, het station en de Eder Kuil.',
+    },
   },
 
   anderen: {
@@ -263,9 +270,12 @@ const en = {
 
   steden: {
     kop: 'Finished cities',
-    lead: 'These cities were built in advance and finished by hand, with their own buildings, shops, tram and bus lines, and jobs to do. They start the fastest.',
+    lead: 'These cities were built in advance and finished by hand, with their own buildings, shops, tram and bus lines, and jobs to do. Nieuwegein and IJsselstein start right away; Utrecht and Ede are downloaded first.',
     beeld: '{stad} in the game, seen from above',
     speel: 'Play {stad}',
+    /** wie de stad als eerste maakte, en waarmee */
+    maker: 'Original maker: {wie}, with {werk}.',
+    eerst: 'Downloads {mb} MB first.',
     meer: 'More cities to download',
     zoek: 'Search for a city or country',
     niets: 'That city is not on the list. At the top of the page you can have it built.',
@@ -274,6 +284,9 @@ const en = {
         'All of Nieuwegein at full scale, with Cityplaza, Fort Jutphaas, Vreeswijk, trams 20 and 21, and live data.',
       ijsselstein:
         'All of IJsselstein, with the old town centre, the two churches of Saint Nicholas, windmill De Windotter, tram 21 and the tall transmitter mast.',
+      utrecht:
+        'The old city of Utrecht at full scale, with the Dom Tower, the Oudegracht and its wharves, the station, trams, trains and buses.',
+      ede: 'Ede at full scale, from Kernhem to the ENKA site, with 144 modelled buildings and monuments, two windmills, the station and the Eder Kuil.',
     },
   },
 

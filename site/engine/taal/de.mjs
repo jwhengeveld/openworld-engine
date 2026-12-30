@@ -33,9 +33,12 @@ export const de = {
 
   steden: {
     kop: 'Fertige Städte',
-    lead: 'Diese Städte sind im Voraus gebaut und von Hand ausgearbeitet, mit eigenen Gebäuden, Läden, Linien und Aufträgen. Sie starten am schnellsten.',
+    lead: 'Diese Städte sind im Voraus gebaut und von Hand ausgearbeitet, mit eigenen Gebäuden, Läden, Linien und Aufträgen. Nieuwegein und IJsselstein starten sofort; Utrecht und Ede lädt das Spiel zuerst herunter.',
     beeld: '{stad} im Spiel, von oben gesehen',
     speel: '{stad} spielen',
+    /** wie de stad als eerste maakte, en waarmee */
+    maker: 'Ursprünglich gemacht von {wie}, mit {werk}.',
+    eerst: 'Lädt zuerst {mb} MB herunter.',
     meer: 'Weitere Städte zum Herunterladen',
     zoek: 'Stadt oder Land suchen',
     niets: 'Diese Stadt ist nicht dabei. Oben auf der Seite kannst du sie bauen lassen.',
@@ -44,6 +47,9 @@ export const de = {
         'Ganz Nieuwegein in Originalgröße, mit Cityplaza, Fort Jutphaas, Vreeswijk, den Straßenbahnlinien 20 und 21 und Live-Daten.',
       ijsselstein:
         'Ganz IJsselstein, mit der Altstadt, den beiden Nikolauskirchen, der Windmühle De Windotter, der Straßenbahnlinie 21 und dem hohen Sendemast.',
+      utrecht:
+        'Die Altstadt von Utrecht in Originalgröße, mit dem Domturm, der Oudegracht und ihren Kais, dem Bahnhof, Straßenbahnen, Zügen und Bussen.',
+      ede: 'Ede in Originalgröße, von Kernhem bis zum ENKA-Gelände, mit 144 nachgebauten Gebäuden und Denkmälern, zwei Windmühlen, dem Bahnhof und der Eder Kuil.',
     },
   },
 

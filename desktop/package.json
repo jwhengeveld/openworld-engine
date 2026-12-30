@@ -4,7 +4,7 @@
   "version": "2.7.0",
   "description": "Heel Nieuwegein op ware grootte als native desktopgame (WebGPU, multi-core, automatische updates).",
   "author": "Jan Willem Hengeveld <https://jwh.app>",
-  "homepage": "https://nieuwegein.jwh.app",
+  "homepage": "https://jwhengeveld.github.io/openworld-engine/",
   "type": "module",
   "main": "main.mjs",
   "scripts": {

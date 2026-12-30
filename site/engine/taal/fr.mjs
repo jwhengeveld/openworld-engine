@@ -33,9 +33,12 @@ export const fr = {
 
   steden: {
     kop: 'Villes achevées',
-    lead: 'Ces villes ont été construites à l’avance et finies à la main, avec leurs bâtiments, leurs magasins, leurs lignes et leurs missions. Ce sont elles qui démarrent le plus vite.',
+    lead: 'Ces villes ont été construites à l’avance et finies à la main, avec leurs bâtiments, leurs magasins, leurs lignes et leurs missions. Nieuwegein et IJsselstein démarrent tout de suite ; Utrecht et Ede sont d’abord téléchargées.',
     beeld: '{stad} dans le jeu, vue d’en haut',
     speel: 'Jouer à {stad}',
+    /** wie de stad als eerste maakte, en waarmee */
+    maker: 'Auteur d’origine : {wie}, avec {werk}.',
+    eerst: 'Télécharge d’abord {mb} Mo.',
     meer: 'D’autres villes à télécharger',
     zoek: 'Chercher une ville ou un pays',
     niets: 'Cette ville n’est pas dans la liste. En haut de la page, vous pouvez la faire construire.',
@@ -44,6 +47,9 @@ export const fr = {
         'Tout Nieuwegein à taille réelle, avec Cityplaza, Fort Jutphaas, Vreeswijk, les trams 20 et 21 et des données en direct.',
       ijsselstein:
         'Tout IJsselstein, avec la vieille ville, les deux églises Saint-Nicolas, le moulin De Windotter, le tram 21 et le grand pylône émetteur.',
+      utrecht:
+        'Le centre d’Utrecht à taille réelle, avec la tour du Dom, l’Oudegracht et ses quais, la gare, des trams, des trains et des bus.',
+      ede: 'Ede à taille réelle, de Kernhem au site ENKA, avec 144 bâtiments et monuments reproduits, deux moulins, la gare et l’Eder Kuil.',
     },
   },
 

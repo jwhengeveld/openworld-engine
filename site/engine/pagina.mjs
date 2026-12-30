@@ -15,6 +15,12 @@ const map = taal => (taal === TALEN[0].taal ? '' : taal + '/'),
 /** de spellen die op de pagina een beeld krijgen; hun namen staan in teksten.mjs */
 const SPELLEN = ['vrij', 'ov', 'trein', 'brandweer', 'race', 'kart', 'vliegen', 'bezorgen'];
 
+/** uitgewerkte steden met een eigen repository: het spel haalt ze op zodra je erop klikt. `naar` is het werk waar ze op voortbouwen, en van wie dat is */
+const OP_TE_HALEN = [
+  { id: 'utrecht', naam: 'Utrecht', mb: 69, naar: ['bertt', 'slop-utrecht', 'https://github.com/bertt/slop-utrecht'] },
+  { id: 'ede', naam: 'Ede', mb: 56, naar: ['Roland Smeenk', 'Ede in 3D', 'https://github.com/rolandsmeenk/ede-in-3d'] },
+];
+
 /** de bestanden die naast index.html in start/ komen te staan */
 export const BIJLAGEN = [
   'stijl.css',
@@ -24,6 +30,7 @@ export const BIJLAGEN = [
   'nieuwegein-800.webp',
   'ijsselstein.webp',
   'ijsselstein-800.webp',
+  ...['utrecht', 'ede'].flatMap(id => [`${id}.webp`, `${id}-800.webp`]),
   ...TALEN[0].werk.stukken.map(([beeld]) => `werk/${beeld}.webp`),
 ];
 
@@ -77,15 +84,17 @@ export function pagina({ steden, versie }, t = TALEN[0]) {
       t.taal === 'nl' || t.steden.over[s.id]
         ? `<p>${x(t.steden.over[s.id] || s.beschrijving)}</p>`
         : `<p lang="nl">${x(s.beschrijving)}</p>`,
-    klaar = steden.filter(s => !s.proef),
+    klaar = [...steden.filter(s => !s.proef), ...OP_TE_HALEN],
+    maker = ([wie, werk, adres]) =>
+      vul(vul(t.steden.maker, 'wie', x(wie)), 'werk', `<a href="${adres}">${x(werk)}</a>`),
     stad = s => `
       <li class="stad">
         <a href="${b}spel/?stad=${x(s.id)}">
           <img src="${b}start/${x(s.id)}-800.webp" srcset="${b}start/${x(s.id)}-800.webp 800w, ${b}start/${x(s.id)}.webp 1600w" sizes="(min-width: 60rem) 34rem, 92vw" width="800" height="450" alt="${x(vul(t.steden.beeld, 'stad', s.naam))}" loading="lazy" decoding="async">
           <span class="bord">${x(s.naam)}</span>
         </a>
-        ${over(s)}
-        <a class="pijl" href="${b}spel/?stad=${x(s.id)}">${x(vul(t.steden.speel, 'stad', s.naam))}</a>
+        ${over(s)}${s.naar ? `\n        <p class="maker">${maker(s.naar)}</p>` : ''}
+        <a class="pijl" href="${b}spel/?stad=${x(s.id)}">${x(vul(t.steden.speel, 'stad', s.naam))}</a>${s.mb ? ` <span class="stand">${vul(t.steden.eerst, 'mb', s.mb)}</span>` : ''}
       </li>`;
   return `<!DOCTYPE html>
 <html lang="${t.taal}">
