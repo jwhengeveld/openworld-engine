@@ -44,6 +44,7 @@ async function lijstVan(adres) {
       const { naam, versie, beschrijving, beschrijvingen, maker } = k.stad;
       return {
         volwassen: !!k.volwassen,
+        regio: k.stad.regio || '',
         naam,
         versie,
         desc: beschrijving,
@@ -60,7 +61,7 @@ async function lijstVan(adres) {
  * net of GitHub nu niet meewerkt, `druk` dat GitHub even geen vragen meer aanneemt.
  */
 export async function zoekPakketten(soort = 'stad', opslag = kast) {
-  const k = 'opencity-zoek2-' + soort,
+  const k = 'opencity-zoek3-' + soort,
     oud = opslag.lees(k);
   if (oud && Array.isArray(oud.lijst) && Date.now() - oud.t < VERS) return { lijst: oud.lijst };
   let j;
@@ -88,6 +89,7 @@ export async function zoekPakketten(soort = 'stad', opslag = kast) {
       lijst.push({
         ...r,
         volwassen: !!m.volwassen,
+        regio: kort(m.regio, 80),
         naam: m.naam || r.naam,
         versie: m.versie || '',
         desc: m.desc || r.desc,

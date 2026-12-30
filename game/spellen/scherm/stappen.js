@@ -170,12 +170,12 @@ const groep = (naam, L) => {
     return [v];
   },
   /** pakketten die anderen op GitHub hebben gezet: vindt ze op onderwerp, en opent bij een keuze eerst het venster met wat het is en van wie */
-  vanAnderen = (soort, aanbod, er) => {
+  vanAnderen = (soort, aanbod, er, hoort = () => true) => {
     const vak = el('div', {});
     if (aanbodUit() || navigator.onLine === false || new URLSearchParams(location.search).has('offline')) return vak;
     const bekend = new Set([...aanbod.map(q => q.pakket), ...er.map(m => pakketVan(m.updateUrl))].map(a => a.toLowerCase())); // prettier-ignore
     zoekPakketten(soort).then(({ lijst }) => {
-      const L = lijst.filter(p => magZien(p) && !bekend.has(p.adres.toLowerCase()));
+      const L = lijst.filter(p => magZien(p) && hoort(p) && !bekend.has(p.adres.toLowerCase()));
       if (!L.length) return;
       vak.append(
         el('h3', { textContent: t('stappen.anderen') }),
@@ -307,7 +307,7 @@ const INHOUD = {
             ),
           ]
         : []),
-      vanAnderen('stad', aanbod.steden, er),
+      vanAnderen('stad', aanbod.steden, er, hoort),
     ];
   },
 
