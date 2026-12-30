@@ -4,7 +4,7 @@ import { cityPackGet } from '../kern/cache.js';
 import { taal } from '../kern/taal/taal.js';
 import { zoek } from './zoeken.js';
 import { t as tekst2 } from '../taal/index.js';
-/** hoger maken als de bouw verandert: dan worden bewaarde plekken bij ?plek= opnieuw gemaakt */ const VERSIE = 12;
+/** hoger maken als de bouw verandert: dan worden bewaarde plekken bij ?plek= opnieuw gemaakt */ const VERSIE = 13;
 const $ = i => document.getElementById(i),
   kap = (v, a, b) => Math.max(a, Math.min(b, v));
 /** ?plek= uit het adres, of null */
@@ -183,7 +183,8 @@ export function bronnen(stad) {
   if (b)
     b.innerHTML =
       tekst2(nl ? 'bouw.over.bronNl' : 'bouw.over.bronWereld') +
-      (stad.ovTijden && stad.ovTijden !== 'geschat' ? ' ' + tekst2('bouw.over.tijden') : '');
+      (stad.ovTijden && stad.ovTijden !== 'geschat' ? ' ' + tekst2('bouw.over.tijden') : '') +
+      (stad.bronnen || []).map(q => ' ' + String(q.licentie).replace(/[<>&"]/g, '') + '.').join('');
 }
 /** venster om een andere plek te kiezen */
 export function kiesPlek() {

@@ -1,7 +1,8 @@
 // Eén vak van een stad, hooguit 1250 bij 1250 m: ophalen, bouwen en de tegels wegschrijven. Vakken weten niets van elkaar en kunnen dus tegelijk gemaakt worden (vakken.js);
 // elk vak rekent met een strook van de buren mee, zodat er op de naad niets verspringt. Wat de hele stad nodig heeft (bouw.js) gaat als klein pakket terug.
-import { plaats, bgt, ahn, luchtfoto, gebouwen3d, gebruik, terrarium } from './bronnen.js';
+import { plaats, hoeken, bgt, ahn, luchtfoto, gebouwen3d, gebruik, terrarium } from './bronnen.js';
 import { t as tekst } from '../taal/index.js';
+import { hulpbronnen } from './hulpbronnen.js';
 import { toeval, rang, Raster } from './meetkunde.js';
 import { klassen, hoogtes, kleurVlakken, grondTegel } from './grond.js';
 import { vanBgt, vanOsm, pandenNl, pandenOsm, zee } from './vlakken.js';
@@ -74,6 +75,8 @@ export async function vak(o, osm, h) {
         }
       ),
     twee = f => f().catch(() => f()); // één keer opnieuw, anders houdt de stad hier een gat
+  // buiten Nederland naast de kaart ook andere bronnen voor hoogtes en daken
+  const hulp = rd ? null : hulpbronnen(hoeken(P, V));
   let [B, G3, dtm, dsm, foto, O, terr, doel] = rd
     ? await Promise.all([
         bron(
@@ -91,6 +94,7 @@ export async function vak(o, osm, h) {
         gebruik(rd, V).catch(() => null),
       ])
     : [null, null, null, null, null, await osm, await bron('hoogte', terrarium(P, V), 0.2, tekst('bouw.stap.hoogte'))];
+  const extra = await hulp;
   if (rd && !B && !o.laatste) throw Error('de kaart van PDOK antwoordt niet');
   O = hier(O, V);
   meet('ophalen');
@@ -135,7 +139,7 @@ export async function vak(o, osm, h) {
       K.zee = true;
     }
     K.land = new Raster(D, nw, nh, V.x - PAD, -V.z + PAD, 1);
-    if (!G3) PD = pandenOsm(K, O, V);
+    if (!G3) PD = pandenOsm(K, O, V, extra?.gebouwen, P.naar);
   }
   klassen(K);
   const nieuweStraten = B ? straatErbij(K, O) : [];
@@ -209,6 +213,7 @@ export async function vak(o, osm, h) {
     V,
     mist: [...new Set(mist)],
     zee: !!K.zee,
+    bronnen: [...(extra?.bronnen || []), ...(terr?.bron ? [terr.bron] : [])],
     ver,
     water: T.map(([x, y]) => {
       const w = TG.get(x + '_' + y).W;
@@ -222,6 +227,7 @@ export async function vak(o, osm, h) {
     puien,
     aantal: {
       panden: PD.filter(p => p.s !== undefined && in_(...p.c)).length,
+      /* met een hoogte uit een bron, niet geschat */ echt: PD.filter(p => p.echt && p.s !== undefined && in_(...p.c)).length, // prettier-ignore
       struiken: K.struik.filter(b => in_(b[0], b[1])).length,
       bomen: K.boom.length,
       autos: K.auto.length,

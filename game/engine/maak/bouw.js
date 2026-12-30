@@ -454,6 +454,8 @@ export async function bouw({ id, la, lo, m, max = MEEST, naam, regio, px, zuinig
       ...(nul ? { nul } : {}),
       ...(groot ? { voet: true } : {}),
       mist: [...mist],
+      // wat er naast OpenStreetMap gebruikt is, voor de bronvermelding in de stad
+      ...(rd ? {} : { bronnen: [...new Map([...L.flatMap(q => q.bronnen), ...(grofT?.bron ? [grofT.bron] : [])].map(b => [b.id, b])).values()] }), // prettier-ignore
       straten: { gebied: straten.gebied, bron: straten.bron, stad: straten.stad, mist: straten.mist },
       km2: TL.length / 16,
     };
@@ -473,6 +475,7 @@ export async function bouw({ id, la, lo, m, max = MEEST, naam, regio, px, zuinig
       eerst: vast.length,
       tegels: TL.length,
       panden: aantal,
+      echt: L.reduce((s, q) => s + q.aantal.echt, 0),
       bomen: K.boom.length,
       wegen: K.edges.length,
       autos: K.auto.length,

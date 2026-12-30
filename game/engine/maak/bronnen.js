@@ -770,8 +770,20 @@ export function ringen(e) {
     G = los(true);
   return B.length ? [[...B, ...G]] : [];
 }
-/** hoogte buiten Nederland: Terrain Tiles (o.a. SRTM, open data), ongeveer 5 m per punt en grof gemeten. Geeft een functie (x, y) -> meters */
+/** hoogte buiten Nederland: Mapterhorn (tegels van 512 punten, vaak fijner gemeten), anders Terrain Tiles van AWS (o.a. SRTM).
+ *  Allebei open data in terrarium-codering. Geeft een functie (x, y) -> meters, met .bron als Mapterhorn geleverd heeft */
 export async function terrarium(P, V, z = 14) {
+  // een tegel van 512 op z - 1 is even fijn als een van 256 op z; buiten de gebieden met fijne metingen houdt Mapterhorn op bij 12
+  for (const n of new Set([z - 1, Math.min(z - 1, 12)]))
+    try {
+      const f = await tegels(P, V, n, 512, (x, y) => `https://tiles.mapterhorn.com/${n}/${x}/${y}.webp`);
+      f.bron = { id: 'mapterhorn', naam: 'Mapterhorn', licentie: '© Mapterhorn (mapterhorn.com/attribution)' };
+      return f;
+    } catch {}
+  return tegels(P, V, z, 256, (x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`);
+}
+/** de hoogtetegels van gebied V op niveau z, van `px` punten breed */
+async function tegels(P, V, z, px, adres) {
   const n = 2 ** z,
     [s, w, no, e] = hoeken(P, V, 60),
     X = lo => ((lo + 180) / 360) * n,
@@ -780,29 +792,29 @@ export async function terrarium(P, V, z = 14) {
     x1 = Math.floor(X(e)),
     y0 = Math.floor(Y(no)),
     y1 = Math.floor(Y(s)),
-    W = (x1 - x0 + 1) * 256,
-    H = (y1 - y0 + 1) * 256,
+    W = (x1 - x0 + 1) * px,
+    H = (y1 - y0 + 1) * px,
     A = new Float32Array(W * H),
     L = [];
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) L.push([x, y]);
   await rij(L, 6, async ([x, y]) => {
-    const im = await createImageBitmap(
-        new Blob([await haal(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`)]),
-        { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }
-      ),
-      c = new OffscreenCanvas(256, 256).getContext('2d', { willReadFrequently: true });
+    const im = await createImageBitmap(new Blob([await haal(adres(x, y))]), {
+        colorSpaceConversion: 'none',
+        premultiplyAlpha: 'none',
+      }),
+      c = new OffscreenCanvas(px, px).getContext('2d', { willReadFrequently: true });
     c.drawImage(im, 0, 0);
-    const d = c.getImageData(0, 0, 256, 256).data;
-    for (let r = 0; r < 256; r++)
-      for (let k = 0; k < 256; k++) {
-        const o = (r * 256 + k) * 4;
-        A[((y - y0) * 256 + r) * W + (x - x0) * 256 + k] = d[o] * 256 + d[o + 1] + d[o + 2] / 256 - 32768;
+    const d = c.getImageData(0, 0, px, px).data;
+    for (let r = 0; r < px; r++)
+      for (let k = 0; k < px; k++) {
+        const o = (r * px + k) * 4;
+        A[((y - y0) * px + r) * W + (x - x0) * px + k] = d[o] * 256 + d[o + 1] + d[o + 2] / 256 - 32768;
       }
   });
   return (x, y) => {
     const [la, lo] = P.van(x, y),
-      u = Math.max(0, Math.min(W - 1.001, (X(lo) - x0) * 256 - 0.5)),
-      v = Math.max(0, Math.min(H - 1.001, (Y(la) - y0) * 256 - 0.5)),
+      u = Math.max(0, Math.min(W - 1.001, (X(lo) - x0) * px - 0.5)),
+      v = Math.max(0, Math.min(H - 1.001, (Y(la) - y0) * px - 0.5)),
       i = u | 0,
       j = v | 0,
       p = u - i,

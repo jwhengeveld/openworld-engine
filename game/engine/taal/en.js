@@ -652,7 +652,7 @@ export default {
     'over.bronNl':
       'Kadaster and PDOK: BGT, BAG and 3D Basisvoorziening. Het Waterschapshuis: AHN. Aerial photo: Beeldmateriaal Nederland via PDOK, CC BY 4.0. <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>, ODbL. Search: PDOK Locatieserver and Nominatim.',
     'over.bronWereld':
-      '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>, ODbL, fetched via Overpass. Height: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a> by Mapzen and Tilezen, including SRTM and EU-DEM. Search: Nominatim.',
+      '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>, ODbL, fetched via Overpass. Height: Mapterhorn, otherwise <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a> by Mapzen and Tilezen, including SRTM and EU-DEM. Search: Nominatim.',
     geenBrowser: 'This browser can’t make a city itself. Try a newer browser.',
     nieuwePlek: 'A new place',
     traag: 'This is taking a little longer than usual. The map is slow to respond.',

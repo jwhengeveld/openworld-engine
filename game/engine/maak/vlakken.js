@@ -3,6 +3,7 @@ import { opp, strook, doos, zwaar, rechthoek, rang } from './meetkunde.js';
 import { blok, VULLING } from './panden.js';
 import { ringen } from './bronnen.js';
 import { gebouwen, buurthoogte, bekend, meter } from './gebouwen.js';
+import { aanvullen } from './aanvullen.js';
 import { SOORT } from './inrichting.js';
 
 // ---- Nederland: de BGT
@@ -357,9 +358,10 @@ const kleur = s => {
   return /^[0-9a-f]{6}$/i.test(s) ? [0, 2, 4].map(i => parseInt(s.slice(i, i + 2), 16)) : null;
 };
 /** opgetrokken uit de plattegrond: hoogte uit de kaart als die er staat, anders naar soort en grootte */
-export function pandenOsm(K, osm, V) {
+export function pandenOsm(K, osm, V, extra = [], naar) {
   const P = [],
-    L = gebouwen(osm),
+    // de bronnen staan in volgorde: wat de eerste invult blijft staan
+    L = extra.reduce((L, G) => aanvullen(L, G, naar), gebouwen(osm)),
     buurt = buurthoogte(L);
   for (const q0 of L) {
     const { e, t, R, van } = q0;
@@ -440,6 +442,7 @@ export function pandenOsm(K, osm, V) {
         jaar,
         gz: zweef ? z + onder : z + (mid - z) * 0.5,
         zweef,
+        echt: bekend(t) > 0,
         soort: t.amenity === 'hospital' ? 'hospital' : s,
         dakkl: kleur(t['roof:colour']) || (schuin ? DAKPAN : PLAT)[nr % (schuin ? 6 : 4)],
       });
