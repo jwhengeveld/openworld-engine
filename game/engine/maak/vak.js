@@ -76,7 +76,7 @@ export async function vak(o, osm, h) {
       ),
     twee = f => f().catch(() => f()); // één keer opnieuw, anders houdt de stad hier een gat
   // buiten Nederland naast de kaart ook andere bronnen voor hoogtes en daken
-  const hulp = rd ? null : hulpbronnen(hoeken(P, V));
+  const hulp = rd ? null : hulpbronnen(hoeken(P, V), o.landUrl);
   let [B, G3, dtm, dsm, foto, O, terr, doel] = rd
     ? await Promise.all([
         bron(
@@ -97,6 +97,15 @@ export async function vak(o, osm, h) {
   const extra = await hulp;
   if (rd && !B && !o.laatste) throw Error('de kaart van PDOK antwoordt niet');
   O = hier(O, V);
+  // bomen uit een landelijke of stedelijke bron tellen als bomen op de kaart; een boom die er al staat komt er niet dubbel
+  if (extra?.bomen.length)
+    O = O.concat(
+      extra.bomen.map(b => ({
+        type: 'node',
+        tags: { natural: 'tree', ...(b.hoogte ? { height: String(b.hoogte) } : {}) },
+        xy: P.naar(b.lat, b.lon),
+      }))
+    );
   meet('ophalen');
   // ---- grond
   const nw = V.w + 2 * PAD,

@@ -140,7 +140,7 @@ const lijstUit = (O, R) => {
 };
 /** o: { id, la, lo, m: zijde in meters, of 0 voor de hele plaats, naam, zuinig: tablet of telefoon } ;
  *  h: { stap(tekst, deel 0..1), foto(stukken) -> { w, h, d }, fotoJpeg(stukken), jpeg(w, h, rgba), schrijf(pad, bytes) -> aantal bytes, vakken(opdrachten, osm(opdracht), stap) } -> { stad, tijd, mist, straten, later: opdrachten die nog moeten } */
-export async function bouw({ id, la, lo, m, max = MEEST, naam, regio, px, zuinig, versie = 1 }, h) {
+export async function bouw({ id, la, lo, m, max = MEEST, naam, regio, px, zuinig, versie = 1, landUrl }, h) {
   const T0 = Date.now(),
     tijd = {},
     mist = new Set();
@@ -212,6 +212,8 @@ export async function bouw({ id, la, lo, m, max = MEEST, naam, regio, px, zuinig
   if (G && lijst.plaats) naam = lijst.plaats; // wie een straat zoekt, krijgt de hele plaats waar die straat ligt
   // het land bepaalt borden, kentekens en strepen
   const land = rd ? 'NL' : grens?.land || (await welkLand(la, lo).catch(() => undefined));
+  // het landpakket met eigen bronnen; is er geen, dan gaat het zonder
+  if (land && !rd) landUrl ??= new URL(`../../landen/${land.toLowerCase()}/bronnen.js`, import.meta.url).href;
   meet('gebied');
   // ---- ophalen wat de hele stad nodig heeft; de vakken halen intussen hun eigen stuk
   h.stap(tekst('bouw.stap.straten'), 0.04);
@@ -286,6 +288,7 @@ export async function bouw({ id, la, lo, m, max = MEEST, naam, regio, px, zuinig
       la,
       lo,
       land,
+      landUrl,
       basis: nul,
       zaad: zaad + i * 7919,
       licht: Math.min(8, lichtStap),
