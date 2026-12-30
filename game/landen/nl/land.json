@@ -1,0 +1,18 @@
+{
+  "naam": "Nederland",
+  "regio": "NL",
+  "versie": "1.0.0",
+  "engineMin": "2.6.0",
+  "maker": {
+    "naam": "jwhengeveld"
+  },
+  "repository": "https://github.com/jwhengeveld/openworld-nl",
+  "beschrijving": "Nederlandse borden, gele kentekens, verkeerslichten, politie en ambulance, en de open gegevens om er zelf een stad te bouwen.",
+  "beschrijvingen": {
+    "en": "Dutch road signs, yellow number plates, traffic lights, police and ambulance, and the open data to build a city yourself."
+  },
+  "bronvermelding": [
+    "Verkeersborden: RVV 1990 en NDW, open data",
+    "Automix: RDW Open Data, Gekentekende voertuigen (CC0)"
+  ]
+}

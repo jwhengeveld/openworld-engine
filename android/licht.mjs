@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Maakt van een kopie van game/ de inhoud van de lichte app: alles blijft, behalve de steden. Een proefstad (steden.json, "proef") is klein en
+// Maakt van een kopie van game/ de inhoud van de lichte app: alles blijft, behalve de steden en landen. Een proefstad (steden.json, "proef") is klein en
 // blijft erin. De speler kiest bij de eerste start een stad uit het aanbod (aanbod.json), die het spel dan zelf ophaalt en bewaart.
 // node android/licht.mjs <map>    de map is een kopie; game/ zelf verandert nooit
 import { readFile, rm, writeFile } from 'node:fs/promises';
@@ -26,6 +26,7 @@ export async function maakLicht(map) {
     await rm(join(map, 'steden', id), { recursive: true, force: true });
   }
   await writeFile(p, JSON.stringify(lijst, null, 2) + '\n');
+  await rm(join(map, 'landen'), { recursive: true, force: true });
   return weg;
 }
 

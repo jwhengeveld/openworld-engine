@@ -5,8 +5,9 @@
 //   node tools/compileer.mjs doctor
 //   node tools/compileer.mjs test [stad] [--gl] [--tablet] [--alle] [--beeld <map>] [--json]   (statische controles en de rooktest)
 //   node tools/compileer.mjs pack <stad>
-//   node tools/compileer.mjs nieuw-pakket <map> [--soort stad|spel|uitbreiding|bundel] [--stad <id> [--als <nieuwe-id>]] [--maker <naam>]   (een eigen repository beginnen, zie docs/STADSPAKKET.md)
+//   node tools/compileer.mjs nieuw-pakket <map> [--soort land|stad|spel|uitbreiding|bundel] [--stad <id> [--als <nieuwe-id>]] [--maker <naam>]   (een eigen repository beginnen, zie docs/STADSPAKKET.md)
 //   node tools/compileer.mjs uitgeven <stad> <map> [--zonder-code] [--als <id>]   (een stad uit game/steden als pakket, in een nieuwe of bestaande map)
+//   node tools/compileer.mjs uitgeven land-<code> <map>   (een land uit game/landen als pakket)
 //   node tools/compileer.mjs uitgeven <pakketmap>   (lijst en controlegetallen bijwerken na een wijziging)
 //   node tools/compileer.mjs nakijken <pakketmap>   (schema, lijst, controlegetallen, code, licentie en bronnen)
 //   node tools/compileer.mjs proef <pakketmap> [--poort 8090]   (het pakket in het spel proberen, zonder iets online te zetten)

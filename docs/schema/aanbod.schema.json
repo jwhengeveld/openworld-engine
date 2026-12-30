@@ -38,6 +38,7 @@
       "properties": {
         "soort": {
           "enum": [
+            "land",
             "stad",
             "spel",
             "uitbreiding"

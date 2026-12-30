@@ -406,6 +406,10 @@ export default {
   },
   kijk: {
     dezeUitbreiding: 'this extension',
+    ditLand: 'this country pack',
+    landId: 'a country pack is called land- followed by the country code, such as land-nl',
+    landCode: 'a country pack lists land.js first in "code", followed by at most bronnen.js',
+    landSpel: 'a country pack contains no games; make a separate pack for those',
     uitbreidingCode: 'an extension lists at least one file in "code"',
     uitbreidingSpel: 'an extension has no games of its own; make a game package for those',
     geenVolHash: '{wat} has no full checksum',

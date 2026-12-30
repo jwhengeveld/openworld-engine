@@ -157,7 +157,7 @@ test('ophalen: eerste adres dat werkt, bewaren, en zonder net het vorige antwoor
     goed = JSON.stringify(aanbod());
   // zonder net en zonder iets bewaards: leeg, met `fout`, en geen uitzondering
   let r = await haalAanbod({ adressen, opslag, haal: haal([new Error('weg'), new Error('weg')]), nu: 1e6 });
-  assert.deepEqual(r, { steden: [], spellen: [], uitbreidingen: [], fout: true });
+  assert.deepEqual(r, { landen: [], steden: [], spellen: [], uitbreidingen: [], fout: true });
   // het eerste adres is kapot (geen JSON), het tweede goed
   r = await haalAanbod({ adressen, opslag, haal: haal(['<html>', goed]), nu: 1e6 });
   assert.equal(r.steden[0].id, 'dorp');

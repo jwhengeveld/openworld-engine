@@ -1,4 +1,4 @@
-// Het beheerscherm: steden, spellen en uitbreidingen op één schermvullend venster. Wisselen, ophalen, bijwerken, aan en uit, weghalen en erbij
+// Het beheerscherm: landen, steden, spellen en uitbreidingen op één schermvullend venster. Wisselen, ophalen, bijwerken, aan en uit, weghalen en erbij
 // zetten. Werkt ook voordat er een stad geladen is (de lichte app, scherm/kiesstad.js): daarom voert het niets in dat een stad nodig heeft.
 import {
   bekijkPakket,
@@ -10,7 +10,7 @@ import {
 import { pakketLijst, zetCode, codeBeleid } from '../../engine/kern/bron/pakket.js';
 import { codeAan } from '../../engine/kern/bron/nakijken.js';
 import { haalAanbod, nogNiet, aanbodUit } from '../../engine/kern/bron/aanbod.js';
-import { LANG, deelLink, pakketVan, past, perLand, regioTekst } from '../../engine/kern/bron/stadlijst.js';
+import { LANG, deelLink, landNaam, pakketVan, past, perLand, regioTekst } from '../../engine/kern/bron/stadlijst.js';
 import { leesAdres } from '../../engine/kern/bron/adres.js';
 import { opslagStand, wisOpgehaald } from '../../engine/kern/cache.js';
 import { vergeetBegin } from '../../engine/kern/beginstad.js';
@@ -18,11 +18,13 @@ import { taal } from '../../engine/kern/taal/taal.js';
 import { toonTaalkeuze } from '../../engine/scherm/taalkeuze.js';
 import { toonToevoegen, bronNaam, naarStad, mb, SOORT } from './toevoegen.js';
 import { over } from './aanbod.js';
+import { landenHier } from '../../engine/kern/bron/landladen.js';
+import { landPakket } from '../../engine/kern/bron/landkeuze.js';
 import { $, el } from './basis.js';
 import { t } from '../taal/index.js';
 
-const TABS = ['steden', 'spellen', 'uitbreidingen'],
-  SOORT_VAN = { steden: 'stad', spellen: 'spel', uitbreidingen: 'uitbreiding' };
+const TABS = ['landen', 'steden', 'spellen', 'uitbreidingen'],
+  SOORT_VAN = { landen: 'land', steden: 'stad', spellen: 'spel', uitbreidingen: 'uitbreiding' };
 let d = null,
   tab = 'steden',
   eerste = false, // de eerste start zonder stad: het scherm sluit niet
@@ -35,7 +37,7 @@ const zonderNet = () => globalThis.navigator?.onLine === false,
 
 /** wat alleen na opnieuw laden verandert: de spellen en uitbreidingen met hun versie en of ze aanstaan */
 const stempel = L =>
-  L.filter(m => m.soort === 'spel' || m.soort === 'uitbreiding')
+  L.filter(m => ['land', 'spel', 'uitbreiding'].includes(m.soort))
     .map(m => `${m.id}@${m.versie}:${codeAan(m, codeBeleid())}`)
     .sort()
     .join();
@@ -288,7 +290,7 @@ function pakketRij(m, aanbod, stand) {
       st?.fout && t('pak.codeFout', { fout: st.fout }),
     ],
     [
-      ...(m.stempel ? [schakelaar(m)] : []),
+      ...(m.stempel && m.soort !== 'land' ? [schakelaar(m)] : []),
       ...(stad ? [stadKnop(m)] : []),
       ...deelKnop({ ...m, pakket: pakketVan(m.updateUrl) }, { inAanbod: isGoed(m, aanbod) }),
       knop(t('pak.bijwerken'), b => bijwerken(m, b)),
@@ -434,7 +436,7 @@ async function teken() {
     opslagStand().catch(() => null),
   ]);
   if (ik !== beurt) return;
-  const alles = [...aanbod.steden, ...aanbod.spellen, ...aanbod.uitbreidingen],
+  const alles = [...aanbod.landen, ...aanbod.steden, ...aanbod.spellen, ...aanbod.uitbreidingen],
     van = m => (m.soort || 'stad') === soort,
     er = pakketten.filter(van),
     rijen = [],
@@ -464,7 +466,15 @@ async function teken() {
     }
     for (const m of opId.values()) rijen.push(zoekbaar(pakketRij(m, alles, stand), m));
   } else rijen.push(...er.map(m => pakketRij(m, alles, stand)), ...modi.rijen);
-  const heeft = [...pakketten.filter(van).map(m => m.id), ...(tab === 'steden' ? steden.map(s => s.id) : [])];
+  // een land dat bij het spel zelf zit; een opgehaald pakket gaat daarvoor
+  const vast = tab === 'landen' ? (await landenHier()).filter(c => !er.some(m => m.id === landPakket(c))) : [];
+  if (ik !== beurt) return;
+  for (const c of vast) rijen.push(rij(landNaam(c.toUpperCase(), taal()), [t('beheer.ingebouwd')], []));
+  const heeft = [
+    ...vast.map(landPakket),
+    ...pakketten.filter(van).map(m => m.id),
+    ...(tab === 'steden' ? steden.map(s => s.id) : []),
+  ];
   const nieuw = nogNiet(aanbod[tab], heeft),
     lang = rijen.length + nieuw.length > LANG;
   if (tab === 'steden' && lang) {
@@ -482,7 +492,12 @@ async function teken() {
   $('bh-lijst').replaceChildren(...rijen);
   filter();
 
-  const onder = [knop(t('beheer.github'), () => toonToevoegen().then(teken), { id: 'bh-github' })];
+  const onder = [
+    ...(['landen', 'steden'].includes(tab)
+      ? [knop(t('stappen.openen'), () => import('./stappen.js').then(m => m.toonStappen()), { id: 'bh-stappen' })]
+      : []),
+    knop(t('beheer.github'), () => toonToevoegen().then(teken), { id: 'bh-github' }),
+  ];
   if (tab === 'steden')
     onder.push(knop(t('stadkeuze.eigenPlek'), () => import('../../engine/maak/live.js').then(m => m.kiesPlek()), { id: 'sk-plek' })); // prettier-ignore
   onder.push(...modi.onder);
@@ -521,7 +536,7 @@ async function teken() {
   }
 }
 
-/** opent het scherm op een tab ('steden', 'spellen', 'uitbreidingen'). Met `eerste` sluit het niet: kiezen gaat naar een ander adres */
+/** opent het scherm op een tab ('landen', 'steden', 'spellen', 'uitbreidingen'). Met `eerste` sluit het niet: kiezen gaat naar een ander adres */
 export async function toonBeheer({ kies = 'steden', eersteKeer = false } = {}) {
   if (!d) bouw();
   eerste = eersteKeer;

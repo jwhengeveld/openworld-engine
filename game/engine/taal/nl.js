@@ -408,6 +408,10 @@ export default {
   },
   kijk: {
     dezeUitbreiding: 'deze uitbreiding',
+    ditLand: 'dit landpakket',
+    landId: 'een landpakket heet land- met de landcode erachter, zoals land-nl',
+    landCode: 'een landpakket noemt in "code" eerst land.js, en daarna hooguit bronnen.js',
+    landSpel: 'een landpakket bevat geen spellen; maak daar een eigen pakket van',
     uitbreidingCode: 'een uitbreiding noemt in "code" minstens één bestand',
     uitbreidingSpel: 'een uitbreiding heeft geen eigen spellen; maak daar een spelpakket van',
     geenVolHash: '{wat} heeft geen volledig controlegetal',

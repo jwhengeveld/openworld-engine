@@ -25,6 +25,9 @@ export function bronNaam(url) {
   return u.host + u.pathname.replace(/[^/]*$/, '').replace(/\/$/, '');
 }
 export const SOORT = {
+  get land() {
+    return tekst('pak.soort.land');
+  },
   get stad() {
     return tekst('pak.soort.stad');
   },
@@ -222,7 +225,7 @@ async function vulLijsten() {
   // eerst wat de maker van het spel heeft goedgekeurd en hier nog niet staat; elke keer opnieuw, want er kan net iets bijgekomen zijn
   const open = openAanbod();
   open.then(a => {
-    const L = [...a.steden, ...a.spellen, ...a.uitbreidingen],
+    const L = [...a.landen, ...a.steden, ...a.spellen, ...a.uitbreidingen],
       rij = el('ul', { className: 'pk-rij' });
     for (const q of L)
       rij.append(
@@ -235,6 +238,7 @@ async function vulLijsten() {
   if (zoekenUit() || gezocht) return;
   gezocht = true;
   for (const [soort, kop] of [
+    ['land', tekst('beheer.landen')],
     ['stad', tekst('pak.steden')],
     ['spel', tekst('pak.spellenAnder')],
     ['uitbreiding', tekst('pak.uitbreidingenAnder')],
@@ -245,7 +249,7 @@ async function vulLijsten() {
     zoekPakketten(soort).then(async r => {
       // wat goedgekeurd is staat hierboven al
       const a = await open,
-        goed = new Set([...a.steden, ...a.spellen, ...a.uitbreidingen].map(q => q.pakket.toLowerCase()));
+        goed = new Set([...a.landen, ...a.steden, ...a.spellen, ...a.uitbreidingen].map(q => q.pakket.toLowerCase()));
       r.lijst = r.lijst.filter(p => !goed.has(p.adres.toLowerCase()));
       uit.textContent = r.lijst.length
         ? r.oud

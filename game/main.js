@@ -35,6 +35,13 @@ if (P.has('pakket')) {
   u.searchParams.delete('pakket');
   history.replaceState(null, '', u);
 }
+// ?begin: in vier stappen naar een land, een stad, een spel en extra's, ook als er al een stad is
+if (P.has('begin')) {
+  window.ready = 'keuze';
+  const keuze = await import('./spellen/scherm/kiesstad.js');
+  await taalKlaar();
+  await keuze.toonStadkeuze();
+}
 const id = plek?.id || [vraag, opAdres, vast].find(s => s && kaal.test(s)) || 'nieuwegein';
 
 async function haalStadJson(stadId) {

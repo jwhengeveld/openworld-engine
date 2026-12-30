@@ -1,0 +1,21 @@
+{
+  "formaat": 2,
+  "soort": "land",
+  "id": "{{ID}}",
+  "naam": "{{NAAM}}",
+  "regio": "VUL IN: de landcode in twee hoofdletters",
+  "beschrijving": "VUL IN: twee zinnen over wat dit land meebrengt.",
+  "beschrijvingen": { "en": "VUL IN: two sentences about what this country brings." },
+  "versie": "0.1.0",
+  "engineMin": "{{ENGINE}}",
+  "engineMax": "{{ENGINE}}",
+  "maker": { "naam": "{{MAKER}}" },
+  "contact": "https://github.com/{{REPO}}/issues",
+  "repository": "https://github.com/{{REPO}}",
+  "licentie": { "code": "MIT" },
+  "bronvermelding": [],
+  "leeftijd": { "min": 0 },
+  "afhankelijk": [],
+  "code": { "ingang": ["land.js"] },
+  "extra": { "{{MAKER}}": {} }
+}

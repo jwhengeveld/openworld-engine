@@ -11,15 +11,15 @@ const json = async u => {
   },
   LS = 'https://api.pdok.nl/bzk/locatieserver/search/v3_1/',
   NO = 'https://nominatim.openstreetmap.org/';
-/** [{ naam, uitleg, la, lo }], de beste eerst */
-export async function zoek(vraag) {
+/** [{ naam, uitleg, la, lo }], de beste eerst. Met `land` (een landcode) alleen plaatsen in dat land */
+export async function zoek(vraag, land = '') {
   const q = encodeURIComponent(vraag.trim()),
     [N, P] = await Promise.all([
-      json(`${NO}search?format=jsonv2&limit=12&dedupe=0&addressdetails=1&accept-language=${taal()}&q=${q}`).catch(
-        () => null
-      ),
       json(
-        `${LS}free?rows=4&fq=type:(woonplaats%20OR%20weg%20OR%20adres%20OR%20postcode)&fl=weergavenaam,woonplaatsnaam,type,centroide_ll&q=${q}`
+        `${NO}search?format=jsonv2&limit=12&dedupe=0&addressdetails=1&accept-language=${taal()}${land ? `&countrycodes=${land}` : ''}&q=${q}`
+      ).catch(() => null),
+      (!land || land === 'nl' ? json : async () => null)(
+        `${LS}free?rows=4&fq=type:(woonplaats%20OR%20weg${/\d/.test(vraag) ? '%20OR%20adres%20OR%20postcode' : ''})&fl=weergavenaam,woonplaatsnaam,type,centroide_ll&q=${q}`
       ).catch(() => null),
     ]);
   if (!N && !P) throw Error('zoeken lukt nu niet');
