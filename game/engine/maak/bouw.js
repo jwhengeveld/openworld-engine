@@ -12,6 +12,7 @@ import {
   osm,
   ovKaart,
   plaatsgrens,
+  land as welkLand,
   terrarium,
   vertrektijden,
 } from './bronnen.js';
@@ -29,6 +30,7 @@ import { ringen } from './bronnen.js';
 import { geheel } from './heel.js';
 import { vak, hier } from './vak.js';
 import { details, samen } from './doorbouwen.js';
+import { opTijd } from './optijd.js';
 import { t as tekst } from '../taal/index.js';
 const T = 250,
   VAK = 5, // tegels per vak: even groot als de bestanden met de verre stad, dan hoort elk bestand bij één vak
@@ -36,6 +38,7 @@ const T = 250,
   /** zo ver om het beginpunt staat alles er al voordat het spel begint, in meters: gewoon en op een tablet of telefoon */ EERST =
     [1300, 350],
   /** buiten Nederland: hooguit zo ver van het beginpunt af, ook als de gemeente groter is */ VERSTE = 12000,
+  /** buiten Nederland: boven zoveel vierkante meter komen de voetpaden niet voor de hele plaats tegelijk */ GROOT = 1e8,
   /** 300 km²: de hele plaats van bijna elke stad; meer straten kan het wegennet van het spel niet aan */ MEEST = 4800;
 const json = o => new TextEncoder().encode(JSON.stringify(o));
 /** het vierkant van m bij m om het beginpunt, in tegels */
@@ -170,7 +173,8 @@ export async function bouw({ id, la, lo, m, max = MEEST, naam, regio, px, zuinig
       return O;
     };
   let grens = null,
-    eerder = null;
+    eerder = null,
+    /* een wereldstad: de losse voetpaden komen dan per stuk in plaats van allemaal tegelijk */ groot = false;
   if (!rd && !m) {
     // buiten Nederland zegt OpenStreetMap waar de plaats ophoudt; de straten met een naam daarbinnen zijn de lijst
     h.stap(tekst('bouw.stap.grens'), 0.02);
@@ -183,7 +187,8 @@ export async function bouw({ id, la, lo, m, max = MEEST, naam, regio, px, zuinig
     if (!(c - a > 500 && d - b > 500)) [a, b, c, d] = [-2500, -2500, 2500, 2500];
     h.stap(tekst('bouw.stap.straten'), 0.03);
     const Vg = { x: a, z: -d, w: c - a, h: d - b };
-    eerder = netjes(await klok('wegen', osm(P, Vg, om, 100)));
+    groot = Vg.w * Vg.h > GROOT;
+    eerder = netjes(await klok('wegen', osm(P, Vg, om, 150, !groot)));
     if (!eerder.some(e => e.tags?.highway)) throw Error('hier zijn geen straten');
     const L = lijstUit(eerder, grens?.R);
     L.bron = 'OpenStreetMap';
@@ -198,12 +203,15 @@ export async function bouw({ id, la, lo, m, max = MEEST, naam, regio, px, zuinig
     IN = new Set(TL.map(t => t.join('_'))),
     in_ = (x, y) => IN.has(Math.floor(x / T) + '_' + Math.floor(y / T)),
     // wat er staat voordat het spel begint; blijft er daarna bijna niets over, dan gaat dat mee
-    ruim = VK.filter(q => m || q.ver < EERST[zuinig ? 1 : 0]).length,
-    eerst = VK.length - ruim <= (zuinig ? 0 : 2) ? VK.length : Math.max(1, ruim),
+    // in een wereldstad is elk stuk zwaar: daar alleen wat vlak om de speler ligt
+    ruim = VK.filter(q => m || q.ver < EERST[zuinig || groot ? 1 : 0]).length,
+    eerst = VK.length - ruim <= (zuinig || groot ? 0 : 2) ? VK.length : Math.max(1, ruim),
     // meters per punt van de grove kaart en van de kaart met hemellicht
     kaartStap = V.w * V.h > (zuinig ? 70e6 : 200e6) ? 4 : 2,
     lichtStap = 2 * Math.max(1, Math.ceil(Math.max(V.w, V.h) / (zuinig ? 2048 : 4096) / 2 - 0.5));
   if (G && lijst.plaats) naam = lijst.plaats; // wie een straat zoekt, krijgt de hele plaats waar die straat ligt
+  // het land bepaalt borden, kentekens en strepen
+  const land = rd ? 'NL' : grens?.land || (await welkLand(la, lo).catch(() => undefined));
   meet('gebied');
   // ---- ophalen wat de hele stad nodig heeft; de vakken halen intussen hun eigen stuk
   h.stap(tekst('bouw.stap.straten'), 0.04);
@@ -259,9 +267,11 @@ export async function bouw({ id, la, lo, m, max = MEEST, naam, regio, px, zuinig
         ? (x, y) => grofT(x, y) - nul
         : () => 0;
   // ---- de vakken
+  let begonnen = false;
   const N = eerst,
     staat = new Array(N).fill(0),
     toon = (i, d, wat) => {
+      if (begonnen) return; // een vak dat te laat is rekent nog even door
       staat[i] = Math.min(1, d);
       const som = staat.reduce((a, b) => a + b, 0) / N,
         af = staat.filter(v => v >= 0.99).length;
@@ -275,6 +285,7 @@ export async function bouw({ id, la, lo, m, max = MEEST, naam, regio, px, zuinig
       rd,
       la,
       lo,
+      land,
       basis: nul,
       zaad: zaad + i * 7919,
       licht: Math.min(8, lichtStap),
@@ -292,26 +303,35 @@ export async function bouw({ id, la, lo, m, max = MEEST, naam, regio, px, zuinig
     if (kust.length)
       for (const q of opdracht) if (!hier(kust.map(p => ({ p })), q.V, 0).length) q.zee = inZee(kust, q.C.x + q.C.w / 2, -q.C.z - q.C.h / 2); // prettier-ignore
   }
-  const meer = details(P),
+  const meer = details(P, groot),
     /** de kaart rond een vak: wat over de hele plaats opgehaald is, en buiten Nederland de gebouwen en de grond erbij */ osmBij =
       async q => {
         const [O, D] = await Promise.all([kaartOsm, q.groep ? meer(q.groep) : null]);
         return samen(hier(O, q.V), D && hier(D, q.V));
       };
-  let L;
-  if (h.vakken) L = await h.vakken(opdracht.slice(0, eerst), osmBij, toon);
-  else {
-    L = [];
-    for (const [i, o] of opdracht.slice(0, eerst).entries())
-      L.push(await vak(o, osmBij(o), { foto: h.foto, schrijf: h.schrijf, stap: (d, wat) => toon(i, d, wat) }));
-  }
+  let rij = Promise.resolve();
+  const maak = h.vakken
+      ? h.vakken(opdracht.slice(0, eerst), osmBij, toon)
+      : i =>
+          // zonder hulpdraden na elkaar
+          (rij = rij
+            .catch(() => {})
+            .then(() => {
+              if (begonnen) throw Error('later');
+              const o = opdracht[i];
+              return vak(o, osmBij(o), { foto: h.foto, schrijf: h.schrijf, stap: (d, wat) => toon(i, d, wat) });
+            })),
+    uit = await opTijd(eerst, maak, { t0: T0, meld: h.meld }),
+    L = uit.filter(Boolean),
+    vast = opdracht.filter((q, i) => uit[i]);
+  begonnen = true;
   for (const q of L) for (const n of q.mist) mist.add(n);
   const O = await kaartOsm;
   meet('vakken');
   for (const q of L) for (const n in q.tijd) tijd['vak ' + n] = (tijd['vak ' + n] || 0) + q.tijd[n];
   // ---- wat over de naden heen gaat
   h.stap(tekst('bouw.stap.verbind'), 0.86);
-  const later = opdracht.slice(eerst),
+  const later = opdracht.filter(q => !vast.includes(q)),
     K = geheel(V, L, grof, IN, later.length ? schetsVan(O, V) : null),
     r = toeval(zaad);
   wegen(K, O);
@@ -414,6 +434,7 @@ export async function bouw({ id, la, lo, m, max = MEEST, naam, regio, px, zuinig
       naam,
       regio,
       bron: rd ? 'nl' : 'osm',
+      ...(land ? { land } : {}),
       live: versie,
       versie: `${versie}.0.${Math.floor(T0 / 1000)}`,
       engineMin: '2.0.0',
@@ -425,14 +446,13 @@ export async function bouw({ id, la, lo, m, max = MEEST, naam, regio, px, zuinig
       dichtheid: Math.round(aantal / (L.reduce((s, q) => s + q.T.length, 0) / 16)),
       lagen: [],
       ...(kaartStap > 2 ? { kaartStap } : {}),
-      ...(later.length
-        ? { vakken: { alle: VK.map(q => [q.a, q.b]), vast: VK.slice(0, eerst).map(q => [q.a, q.b]) } }
-        : {}),
+      ...(later.length ? { vakken: { alle: VK.map(q => [q.a, q.b]), vast: vast.map(q => [q.a, q.b]) } } : {}),
       ...(ov?.ov
         ? { ov: true, ovTijden: ov.ov.geschat ? (ov.verslag.echteTijden ? 'deels' : 'geschat') : 'echt' }
         : {}),
       ...(ov?.bussen.length ? { bussen: ov.bussen } : {}),
       ...(nul ? { nul } : {}),
+      ...(groot ? { voet: true } : {}),
       mist: [...mist],
       straten: { gebied: straten.gebied, bron: straten.bron, stad: straten.stad, mist: straten.mist },
       km2: TL.length / 16,
@@ -450,7 +470,7 @@ export async function bouw({ id, la, lo, m, max = MEEST, naam, regio, px, zuinig
     aantal: {
       km2: TL.length / 16,
       vakken: VK.length,
-      eerst: N,
+      eerst: vast.length,
       tegels: TL.length,
       panden: aantal,
       bomen: K.boom.length,

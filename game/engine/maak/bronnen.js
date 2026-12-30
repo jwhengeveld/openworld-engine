@@ -554,6 +554,8 @@ function overpass(q, sec, nogeens) {
         })
           .then(async r => {
             if (!r.ok) throw Error('bezet');
+            // deze server levert: geen spiegel erbij terwijl het antwoord binnenkomt, in een grote stad is dat honderden megabytes
+            clearTimeout(klok);
             const j = await r.json();
             if (!j.elements || (!j.elements.length && /error|timed out/i.test(j.remark || ''))) throw Error('leeg');
             if (!klaar) {
@@ -565,7 +567,8 @@ function overpass(q, sec, nogeens) {
             open--;
             volg();
           });
-        klok = setTimeout(volg, 7000);
+        // een grote vraag rekent lang voor het antwoord begint: dan niet al na 7 tellen drie servers tegelijk aan het werk zetten
+        klok = setTimeout(volg, Math.max(7000, (sec * 1000) / 4));
       };
     setTimeout(() => {
       if (!klaar) {
@@ -594,26 +597,41 @@ const vak_ = (P, V, pad) =>
     .join(',');
 /** Alles wat over de hele plaats gaat, in één vraag: wegen, sporen, water en bos in grote lijnen, winkels en losse dingen. Adressen alleen rond het begin (S); een hele stad heeft er te veel.
  *  Met `bomen` ook losse bomen (in Nederland komen die uit de hoogtekaart) */
-export async function osm(P, V, S, sec = 60) {
+export async function osm(P, V, S, sec = 60, stoep = true) {
+  // in een wereldstad zijn de losse voetpaden een derde van het antwoord: dan alleen rond het begin, verder weg per stuk (osmVlakken)
+  const wegen = stoep ? 'way[highway];' : `(way[highway][highway!~"^(${VOET})$"];way[highway~"^(${VOET})$"](${vak_(P, S, 200)}););`; // prettier-ignore
   const L = await overpass(
-    `[out:json][timeout:${sec - 5}][bbox:${vak_(P, V, 20)}];way[highway];out body geom qt;(way[railway~"^(rail|tram|light_rail)$"];way[waterway~"^(river|canal|stream|ditch)$"];way[barrier~"^(hedge|fence|wall)$"];way[natural=coastline];way[leisure=pitch][sport];);out tags geom qt;(way[natural~"^(water|wood)$"];relation[natural~"^(water|wood)$"][type=multipolygon];way[landuse~"^(forest|residential|industrial|commercial|retail)$"];);out tags geom qt;(node[highway~"^(traffic_signals|crossing|street_lamp|bus_stop)$"];node[amenity~"^(bench|waste_basket|recycling|bicycle_parking|post_box)$"];node[barrier=bollard];node[tourism=artwork];node[playground];);out tags qt;(nwr[shop][name];nwr[amenity~"^(${HORECA})$"][name];nwr[amenity=hospital];);out tags center qt;nwr["addr:housenumber"]["addr:street"](${vak_(P, S, 0)});out tags center ${Math.round(Math.min(6000, Math.max(900, S.w * S.h * 2e-4)))};`,
+    `[out:json][timeout:${sec - 5}][bbox:${vak_(P, V, 20)}];${wegen}out body geom qt;(way[railway~"^(rail|tram|light_rail)$"];way[waterway~"^(river|canal|stream|ditch)$"];way[barrier~"^(hedge|fence|wall)$"];way[natural=coastline];way[leisure=pitch][sport];);out tags geom qt;(way[natural~"^(water|wood)$"];relation[natural~"^(water|wood)$"][type=multipolygon];way[landuse~"^(forest|residential|industrial|commercial|retail)$"];);out tags geom qt;(node[highway~"^(traffic_signals|crossing|street_lamp|bus_stop)$"];node[amenity~"^(bench|waste_basket|recycling|bicycle_parking|post_box)$"];node[barrier=bollard];node[tourism=artwork];node[playground];);out tags qt;(nwr[shop][name];nwr[amenity~"^(${HORECA})$"][name];nwr[amenity=hospital];);out tags center qt;nwr["addr:housenumber"]["addr:street"](${vak_(P, S, 0)});out tags center ${Math.round(Math.min(6000, Math.max(900, S.w * S.h * 2e-4)))};`,
     sec,
     true
   );
   return klaarzetten(P, L);
 }
+const VOET = 'footway|path|steps';
 const HORECA = 'restaurant|cafe|pub|bar|fast_food|ice_cream|pharmacy|bank|cinema|theatre|library|post_office|dentist|doctors|clinic|kindergarten|driving_school'; // prettier-ignore
 /** buiten Nederland: gebouwen, grond, water en groen van een stuk van de plaats */
-export async function osmVlakken(P, V, sec = 60) {
+export async function osmVlakken(P, V, sec = 60, voet = false) {
   return klaarzetten(
     P,
     await overpass(
-      `[out:json][timeout:${sec - 5}][bbox:${vak_(P, V, 70)}];(way[building];relation[building];way["building:part"];way[natural~"^(water|wood|scrub|grassland|heath|sand|beach|bare_rock|wetland|glacier)$"];relation[natural~"^(water|wood|scrub|grassland|sand|beach)$"];way[landuse];relation[landuse~"^(forest|grass|meadow|reservoir|basin)$"];way[leisure~"^(park|garden|pitch|playground|golf_course|track|swimming_pool)$"];relation[leisure=park];way[amenity=parking];way["area:highway"];way[waterway=riverbank];relation[waterway=riverbank];way[place=square];way[man_made=pier];);out body geom qt;node[natural=tree];out tags qt;`,
+      `[out:json][timeout:${sec - 5}][bbox:${vak_(P, V, 70)}];${voet ? `way[highway~"^(${VOET})$"];out body geom qt;` : ''}(way[building];relation[building];way["building:part"];way[natural~"^(water|wood|scrub|grassland|heath|sand|beach|bare_rock|wetland|glacier)$"];relation[natural~"^(water|wood|scrub|grassland|sand|beach)$"];way[landuse];relation[landuse~"^(forest|grass|meadow|reservoir|basin)$"];way[leisure~"^(park|garden|pitch|playground|golf_course|track|swimming_pool)$"];relation[leisure=park];way[amenity=parking];way["area:highway"];way[waterway=riverbank];relation[waterway=riverbank];way[place=square];way[man_made=pier];);out body geom qt;node[natural=tree];out tags qt;`,
       sec,
       true
     )
   );
 }
+/** de landcode (ISO 3166-1, twee hoofdletters) uit een antwoord van Nominatim, of undefined */
+export const landCode = j => /^[a-z]{2}$/i.exec(j?.address?.country_code || '')?.[0].toUpperCase();
+/** in welk land ligt dit punt? Voor als er geen plaatsgrens gevraagd is */
+export const land = async (la, lo) =>
+  landCode(
+    JSON.parse(
+      await tekst(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=3&lat=${la}&lon=${lo}`, {
+        keer: 2,
+        sec: 8,
+      })
+    )
+  );
 /** De grens van een plaats buiten Nederland volgens OpenStreetMap: { naam, R: [[x, y, ...] per stuk] } in meters, of null. Eén vraag, alleen bij het maken */
 export async function plaatsgrens(P, la, lo) {
   const j = JSON.parse(
@@ -623,8 +641,9 @@ export async function plaatsgrens(P, la, lo) {
     )
   );
   const g = j.geojson;
-  if (!g || !/Polygon$/.test(g.type)) return null;
+  if (!g || !/Polygon$/.test(g.type)) return { R: null, land: landCode(j) };
   return {
+    land: landCode(j),
     naam: String(j.name || '').replace(/[<>&"]/g, ''),
     R: (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).map(q => q[0].flatMap(([o, a]) => P.naar(a, o))),
   };

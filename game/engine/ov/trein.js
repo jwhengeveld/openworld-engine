@@ -186,12 +186,13 @@ function borden(scene) {
   if (!namen.length) return;
   const cv = document.createElement('canvas');
   cv.width = 1024;
-  cv.height = 128 * namen.length;
+  cv.height = Math.min(8192, 128 * namen.length); // groter kan de videokaart niet aan (een wereldstad heeft honderden namen)
   const g = cv.getContext('2d'),
     tx = new T.CanvasTexture(cv);
   tx.colorSpace = T.SRGBColorSpace;
   tx.flipY = false;
   tx.anisotropy = 8;
+  g.scale(1, cv.height / (128 * namen.length));
   const teken = () => {
     namen.forEach((n, i) => {
       g.fillStyle = '#0a2a63';

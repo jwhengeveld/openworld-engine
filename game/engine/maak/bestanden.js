@@ -279,22 +279,31 @@ export function basis(K, L, tegels, land, s = 2) {
   }
   // hoe ver je nog kunt lopen: tot 100 m voorbij de laatste tegel, ook waar het gebied geen rechthoek is
   const er_ = new Set(tegels.map(t => t.join('_'))),
+    /* per tegel de buren die anders zijn dan hijzelf: in een grote stad zijn er een miljoen punten */ rond = new Map(),
+    anders = (ix, iy) => {
+      const k = ix + '_' + iy;
+      let q = rond.get(k);
+      if (!q) {
+        q = { in_: er_.has(k), L: [] };
+        for (let i = -3; i <= 3; i++)
+          for (let j = -3; j <= 3; j++) if (er_.has(ix + i + '_' + (iy + j)) !== q.in_) q.L.push([(ix + i) * 250, (iy + j) * 250]); // prettier-ignore
+        rond.set(k, q);
+      }
+      return q;
+    },
     R = [];
   for (let r = 0; r < V.h / 25; r++)
     for (let c = 0; c < V.w / 25; c++) {
       const x = V.x + 12.5 + c * 25,
         y = -V.z - 12.5 - r * 25,
-        ix = Math.floor(x / 250),
-        iy = Math.floor(y / 250),
-        in_ = er_.has(ix + '_' + iy);
+        { in_, L: buur } = anders(Math.floor(x / 250), Math.floor(y / 250));
       let d = 750;
-      for (let i = -3; i <= 3; i++)
-        for (let j = -3; j <= 3; j++)
-          if (er_.has(ix + i + '_' + (iy + j)) !== in_) {
-            const dx = Math.max((ix + i) * 250 - x, 0, x - (ix + i + 1) * 250),
-              dy = Math.max((iy + j) * 250 - y, 0, y - (iy + j + 1) * 250);
-            d = Math.min(d, Math.hypot(dx, dy));
-          }
+      for (const [bx, by] of buur) {
+        const dx = Math.max(bx - x, 0, x - bx - 250),
+          dy = Math.max(by - y, 0, y - by - 250),
+          e = Math.sqrt(dx * dx + dy * dy);
+        if (e < d) d = e;
+      }
       R.push(Math.round(100 + (in_ ? d : -d)));
     }
   const G = [

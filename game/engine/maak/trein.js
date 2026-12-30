@@ -241,32 +241,44 @@ const binnen = (p, x, y) => {
   return in_;
 };
 /** waar een straat het spoor op gelijke hoogte kruist: [x, y, hoogte, richting weg, halve breedte, halve lengte, slagboom] */
-function overwegen(K, treinen) {
+export function overwegen(K, treinen) {
+  // de stukken spoor in vakjes van 60 m: in een grote stad is elk stuk weg tegen elk stuk spoor leggen veel te traag
+  const M = new Map(),
+    cel = v => Math.floor(v / 60);
+  let nr = 0;
+  for (const t of treinen)
+    for (let j = 0; j + 5 < t.r.length; j += 3) {
+      const [ax, ay, ah, bx, by] = t.r.slice(j, j + 5),
+        k = cel(ax) + ',' + cel(ay);
+      (M.get(k) || M.set(k, []).get(k)).push({ ax, ay, ah, bx, by, nr: nr++ });
+    }
   const Q = [];
   for (const e of K.edges) {
     if (e.k > 10) continue;
     const p = e.p,
-      n = p.length / 3;
-    for (const t of treinen)
-      for (let j = 0; j + 5 < t.r.length; j += 3) {
-        const [ax, ay, ah, bx, by] = t.r.slice(j, j + 5);
-        for (let i = 0; i < n - 1; i++) {
-          const cx = p[i * 3],
-            cy = p[i * 3 + 1];
-          if (Math.abs(cx - ax) > 60 || Math.abs(cy - ay) > 60) continue;
-          const dx = p[i * 3 + 3] - cx,
-            dy = p[i * 3 + 4] - cy,
-            N = (bx - ax) * dy - (by - ay) * dx;
-          if (Math.abs(N) < 1e-6) continue;
-          const u = ((cx - ax) * dy - (cy - ay) * dx) / N,
-            v = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / N;
-          if (u < 0 || u >= 1 || v < 0 || v >= 1) continue;
-          const wh = p[i * 3 + 2] + (p[i * 3 + 5] - p[i * 3 + 2]) * v,
-            l = Math.hypot(dx, dy) || 1;
-          if (Math.abs(wh - ah) > 1.1 || Math.abs(N) / l / (Math.hypot(bx - ax, by - ay) || 1) < 0.35) continue;
-          Q.push({ x: ax + (bx - ax) * u, y: ay + (by - ay) * u, h: ah, dx: dx / l, dy: dy / l, k: e.k });
-        }
-      }
+      n = p.length / 3,
+      hier = [];
+    for (let i = 0; i < n - 1; i++) {
+      const cx = p[i * 3],
+        cy = p[i * 3 + 1],
+        dx = p[i * 3 + 3] - cx,
+        dy = p[i * 3 + 4] - cy;
+      for (let x = cel(cx) - 1; x <= cel(cx) + 1; x++)
+        for (let y = cel(cy) - 1; y <= cel(cy) + 1; y++)
+          for (const { ax, ay, ah, bx, by, nr } of M.get(x + ',' + y) || []) {
+            if (Math.abs(cx - ax) > 60 || Math.abs(cy - ay) > 60) continue;
+            const N = (bx - ax) * dy - (by - ay) * dx;
+            if (Math.abs(N) < 1e-6) continue;
+            const u = ((cx - ax) * dy - (cy - ay) * dx) / N,
+              v = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / N;
+            if (u < 0 || u >= 1 || v < 0 || v >= 1) continue;
+            const wh = p[i * 3 + 2] + (p[i * 3 + 5] - p[i * 3 + 2]) * v,
+              l = Math.hypot(dx, dy) || 1;
+            if (Math.abs(wh - ah) > 1.1 || Math.abs(N) / l / (Math.hypot(bx - ax, by - ay) || 1) < 0.35) continue;
+            hier.push({ x: ax + (bx - ax) * u, y: ay + (by - ay) * u, h: ah, dx: dx / l, dy: dy / l, k: e.k, o: nr * n + i }); // prettier-ignore
+          }
+    }
+    Q.push(...hier.sort((a, b) => a.o - b.o));
   }
   Q.sort((a, b) => a.k - b.k);
   const uit = [];

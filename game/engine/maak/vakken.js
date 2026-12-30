@@ -95,6 +95,7 @@ export function ploeg({ klaar, draden, elk, mb }) {
         volg();
       }),
     stop() {
+      R.length = 0;
       for (const d of W) d.w.terminate();
     },
   };

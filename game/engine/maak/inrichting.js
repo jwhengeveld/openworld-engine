@@ -272,7 +272,8 @@ export function strepen(K, T) {
     if (e.k > 4 || e.o) continue;
     const q = verdeel(e.q, 1.5),
       st = e.k === 4 ? 4 : 6;
-    for (let i = 4; i + 7 < q.length; i += st * 2) {
+    // in de VS en Canada scheidt een dubbele gele doorgetrokken streep de twee richtingen
+    for (let i = 4; i + 7 < q.length; i += K.geel ? 4 : st * 2) {
       const a = [q[i], q[i + 1]],
         b = [q[i + 4], q[i + 5]],
         dx = b[0] - a[0],
@@ -285,7 +286,10 @@ export function strepen(K, T) {
       for (const p of [a, b]) for (const s of [-2.6, 0, 2.6]) if (!asf(e, p[0] + nx * s, p[1] + ny * s)) ok = false;
       if (ok) {
         const t = T(a[0], a[1]);
-        if (t) streep(K, t, a, b, 0.1, e.brug);
+        if (t && !K.geel) streep(K, t, a, b, 0.1, e.brug);
+        else if (t)
+          for (const s of [-0.12, 0.12])
+            streep(K, t, [a[0] + nx * s, a[1] + ny * s], [b[0] + nx * s, b[1] + ny * s], 0.11, e.brug, [222, 166, 40]);
       }
     }
   }
