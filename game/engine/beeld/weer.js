@@ -11,6 +11,8 @@ const TARGET = {
   regen: { clouds: 1, dens: 0.95, wind: 1, rain: 1, fog: 0.55 },
   mist: { clouds: 0.75, dens: 0.5, wind: 0.08, rain: 0, fog: 13 },
 };
+/** ?droog: nooit neerslag, voor apparaten waar regen en sneeuw te veel kosten (de Switch) */
+const DROOG = new URLSearchParams(globalThis.location?.search || '').has('droog');
 export const WEATHERS = Object.keys(TARGET);
 export let tgt = TARGET.helder;
 export const SEASONS = {
@@ -38,6 +40,7 @@ export const setSeason = (n, now) => {
 };
 /** n = naam van een weersoort, of een gemeten stand met dezelfde velden */
 export const setWeather = (n, now) => {
+  if (DROOG) n = n === 'regen' ? 'bewolkt' : n.rain ? { ...n, rain: 0, name: 'bewolkt' } : n;
   tgt = n.name ? n : TARGET[n] || TARGET.helder;
   W.name = n.name || n;
   if (now) {

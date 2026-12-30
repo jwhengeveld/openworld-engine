@@ -14,6 +14,7 @@ let HULP = null,
   hulpNr = 0;
 const wacht = new Map();
 function opMaat(b, o) {
+  if (typeof Worker === 'undefined') return createImageBitmap(new Blob([b]), o); // geen hulpdraden (de Switch): dan hier
   HULP ||= [0, 1, 2].map(() => {
     const w = new Worker(new URL('./plaatwerk.js', import.meta.url));
     w.onmessage = ({ data: d }) => {

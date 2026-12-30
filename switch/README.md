@@ -194,3 +194,16 @@ Doel: 60 beelden per seconde, en nooit minder dan 40 (25 ms per beeld).
 - Het **meetscherm** laat per onderdeel zien wat het kost. De **meetrit** (tabblad Toestel) rijdt anderhalve minuut vanzelf, met één en met vier spelers, en zet de uitslag in `sdmc:/switch/opencity/meting.txt`.
 
 Gebruikte bibliotheken: [libnx](https://github.com/switchbrew/libnx) (ISC), [curl](https://curl.se) (curl-licentie), [zlib](https://zlib.net) (zlib) en [Mesa](https://mesa3d.org) (MIT), zoals devkitPro ze levert.
+
+## De WebGL-versie (proef)
+
+Naast deze app is er een tweede vorm: het echte spel uit `game/`, met dezelfde pakketten als op Android en de website. Het draait in
+[Brewser](https://github.com/natureglass/Brewser), een los programma dat webapps op de Switch uitvoert; dat installeer je zelf. Er zit geen code van Brewser in dit project.
+
+```bash
+node tools/switch/webversie.mjs --uit <nieuwe map> [--stad nieuwegein]
+```
+
+Zet de map `switch` uit de uitvoer op de SD-kaart. Het spel start in de stand `zuinig`, zonder neerslag (`?droog`) en met `?plat`: dan vertaalt
+`game/engine/beeld/platgl.js` de uniform-blokken, omdat de videodriver van de Switch daar moeite mee heeft. Een fout komt als rode balk in beeld en in
+`sdmc:/switch/nxjs-debug.log`. Getest in een browser waarin de ontbrekende onderdelen uitstaan, nog niet op een echte Switch.
