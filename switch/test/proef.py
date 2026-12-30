@@ -90,7 +90,15 @@ def zet_aanbod(adres):
           {'soort': 'stad', 'id': 'elders', 'naam': 'Elders', 'pakket': 'https://voorbeeld.nl/stad/'},
           {'soort': 'stad', 'id': '../x', 'naam': 'Fout', 'pakket': 'iemand/x'}, 7]
     BESTANDEN['/aanbod.json'] = json.dumps({'formaat': 1, 'pakketten': L}).encode()
-    BESTANDEN['/menu/aanbod.json'] = json.dumps({'formaat': 1, 'pakketten': aanbod(adres, ['zonder'])}).encode()
+    extra = []
+    for soort, id_, naam, doet in (
+            ('land', 'land-nl', 'Nederland', {'rijdt': 'rechts', 'kenteken': [239, 196, 39], 'politie': [244, 245, 246], 'streep': [11, 63, 158]}),
+            ('land', 'land-jp', 'Japan', {'rijdt': 'links', 'kenteken': [241, 241, 238], 'politie': [244, 245, 246], 'streep': [18, 19, 22]}),
+            ('uitbreiding', 'kabouters', 'Kabouters', {'muts': [196, 30, 24]}), ('uitbreiding', 'sportwagens', 'Sportwagens', {'wagen': 'sport'}),
+            ('uitbreiding', 'kapot', 'Kapot', None)):
+        extra.append({'soort': soort, 'id': id_, 'naam': naam, 'beschrijving': 'Een proefpakket.', 'pakket': f'{adres}/pakket/{id_}/'})
+        BESTANDEN[f'/pakket/{id_}/switch/lijst.json'] = json.dumps({'formaat': 1, 'id': id_, 'versie': '1.0.0', 'doet': doet}).encode()
+    BESTANDEN['/menu/aanbod.json'] = json.dumps({'formaat': 1, 'pakketten': aanbod(adres, ['zonder']) + extra}).encode()
 
 
 def nro(versie):
@@ -182,7 +190,7 @@ def bouw(uit, *bestanden, vlaggen=()):
                     '-I', os.path.join(HIER, 'nep'), *vlaggen, *bestanden, '-o', uit, '-lcurl', '-lm', '-lpthread'], check=True)
 
 
-RIJDEN = ('spel', 'tekenen', 'letters', 'hud', 'kwaliteit', 'verkeersnet', 'spelgegevens', 'wereld', 'steden', 'bestand', 'json', 'sha256', 'overzicht')
+RIJDEN = ('spel', 'tekenen', 'letters', 'hud', 'kwaliteit', 'verkeersnet', 'spelgegevens', 'wereld', 'steden', 'bestand', 'json', 'sha256', 'overzicht', 'extras', 'aanbod')
 
 
 def rijden(werk, meten):
@@ -199,7 +207,7 @@ def main():
         with tempfile.TemporaryDirectory() as werk:
             sys.exit(rijden(werk, True))
     beelden = sys.argv[sys.argv.index('--beelden') + 1] if '--beelden' in sys.argv else None
-    los = [os.path.join(BRON, n + '.c') for n in ('steden', 'aanbod', 'net', 'json', 'sha256', 'wereld', 'bestand', 'overzicht', 'spelgegevens', 'starter')]
+    los = [os.path.join(BRON, n + '.c') for n in ('steden', 'aanbod', 'extras', 'net', 'json', 'sha256', 'wereld', 'bestand', 'overzicht', 'spelgegevens', 'starter')]
     spel = [os.path.join(BRON, n + '.c') for n in ('app', 'menu', 'spel', 'tekenen', 'letters', 'bijwerken', 'hud', 'keuze', 'kwaliteit', 'stadkaart', 'verkeersnet')]
     bij = [os.path.join(BRON, n + '.c') for n in ('bijwerken', 'keuze')]
     with tempfile.TemporaryDirectory() as werk:

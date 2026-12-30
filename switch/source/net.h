@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "extras.h"
 #include "overzicht.h"
 #include "steden.h"
 
@@ -42,5 +43,7 @@ const char* net_fout(void);
 const char* net_lijst(void);
 // Pas geldig na NET_KLAAR van TAAK_LIJST: de steden uit het aanbod, of -1 als het niet te halen was.
 int net_aanbod(const StadInfo** uit);
+// En de landen en uitbreidingen daarbij, met hun lijstjes; -1 als het niet te halen was.
+int net_extras(const Extra** uit);
 // Rondt een afgelopen taak af; daarna is er weer plek voor een nieuwe.
 void net_weg(void);

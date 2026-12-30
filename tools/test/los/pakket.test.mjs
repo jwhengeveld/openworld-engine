@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +18,7 @@ import { codeFouten, invoer, maakModules, stijlInvoer, stijlMet, wijst } from '.
 import { zoekPakketten } from '../../../game/engine/kern/bron/zoeken.js';
 import { nietHier } from '../../../game/spellen/nodig.js';
 import { kijkSchema, leesSchema } from '../../pakket/schema.mjs';
-import { keurPakket, kijkCode } from '../../pakket/keur.mjs';
+import { keurPakket, kijkCode, kring } from '../../pakket/keur.mjs';
 import { maakPakket } from '../../pakket/nieuw.mjs';
 import { inPakket } from '../../pakket/inpakken.mjs';
 import { werkBij, zetSwitch } from '../../uitgeven.mjs';
@@ -382,4 +382,34 @@ test('de kaart voor de Switch staat met een eigen lijstje naast het pakket', t =
   assert.ok(existsSync(join(uit, 'switch/lijst.json')));
   writeFileSync(join(uit, 'pack.json'), '{}');
   assert.deepEqual(inPakket(uit), []);
+});
+
+test('de eigen code van de meegeleverde steden is als pakket te laden: geen bestanden die elkaar invoeren', () => {
+  assert.deepEqual(
+    kring(
+      new Map([
+        ['a', ['b']],
+        ['b', ['c']],
+        ['c', ['b']],
+      ])
+    ),
+    ['b', 'c', 'b']
+  );
+  assert.equal(
+    kring(
+      new Map([
+        ['a', ['b', 'c']],
+        ['b', ['c']],
+        ['c', []],
+      ])
+    ),
+    null
+  );
+  for (const id of ['nieuwegein', 'ijsselstein']) {
+    const map = join(WORTEL, 'game/steden', id),
+      js = readdirSync(map, { recursive: true }).map(String).filter(p => p.endsWith('.js') && !p.includes('._')); // prettier-ignore
+    const kaart = new Map(js.map(p => [p, invoer(readFileSync(join(map, p), 'utf8')).uit.map(q => wijst(q.naam, p, id).pakket).filter(Boolean)])); // prettier-ignore
+    assert.ok(kaart.size && [...kaart.values()].some(L => L.length));
+    assert.equal(kring(kaart), null, id);
+  }
 });

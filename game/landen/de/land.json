@@ -1,7 +1,7 @@
 {
   "naam": "Duitsland",
   "regio": "DE",
-  "versie": "1.0.0",
+  "versie": "1.0.1",
   "engineMin": "2.6.0",
   "maker": {
     "naam": "jwhengeveld"
@@ -13,5 +13,11 @@
   },
   "bronvermelding": [
     "Borden, strepen en kentekens: zelf getekend"
-  ]
+  ],
+  "switch": {
+    "rijdt": "rechts",
+    "kenteken": [243, 243, 240],
+    "politie": [211, 215, 218],
+    "streep": [11, 63, 158]
+  }
 }

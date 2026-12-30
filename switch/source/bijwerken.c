@@ -67,6 +67,9 @@ BijMelding bijwerken_stap(bool vanzelf) {
             const int n = st == NET_KLAAR ? net_aanbod(&aanbod) : -1;
             // lukte het niet, dan blijft het vorige aanbod staan
             if (n >= 0) steden_aanbod(aanbod, n);
+            const Extra* extras = NULL;
+            const int m = st == NET_KLAAR ? net_extras(&extras) : -1;
+            if (m >= 0) extras_aanbod(extras, m, vanzelf);
             s_gelukt = lijst || n >= 0;
             net_weg();
             if (s_gelukt) { steden_zoek(); maak_lijst(); }

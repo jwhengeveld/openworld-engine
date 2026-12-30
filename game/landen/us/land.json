@@ -1,7 +1,7 @@
 {
   "naam": "Verenigde Staten",
   "regio": "US",
-  "versie": "1.0.0",
+  "versie": "1.0.1",
   "engineMin": "2.6.0",
   "maker": {
     "naam": "jwhengeveld"
@@ -13,5 +13,11 @@
   },
   "bronvermelding": [
     "Borden, strepen en kentekens: zelf getekend"
-  ]
+  ],
+  "switch": {
+    "rijdt": "rechts",
+    "kenteken": [241, 241, 238],
+    "politie": [18, 19, 22],
+    "streep": [244, 245, 246]
+  }
 }

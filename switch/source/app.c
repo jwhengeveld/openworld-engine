@@ -93,6 +93,7 @@ static bool laad_spel(void) {
         menu_melding("Nog geen stad", "Haal eerst een stad op. Daarvoor is internet nodig.");
         return false;
     }
+    extras_pas(g_steden[i].regio);
     vnet_bouw(&g_wereld);
     int banen[SG_BANEN_LIJST];
     const int n = banen_van(g_keuze.stad, banen);

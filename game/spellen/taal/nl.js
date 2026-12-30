@@ -635,6 +635,7 @@ export default {
       'In deze app zit nog geen stad. Kies er een: die wordt één keer opgehaald en blijft daarna op dit apparaat staan.',
     andersDan: 'Op dit adres staat iets anders dan in de lijst.',
     begint: '{naam} ophalen…',
+    eenKeer: 'Dit hoeft maar één keer. Daarna staat de stad op dit apparaat.',
     bezig: '{naam} ophalen: {a} van {b} bestanden',
     klaar: '{naam} is binnen. Het spel begint.',
     teVol: 'Er is te weinig ruimte op dit apparaat. Maak ongeveer {maat} vrij en probeer het opnieuw.',

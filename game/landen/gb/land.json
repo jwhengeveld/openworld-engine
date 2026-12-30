@@ -1,7 +1,7 @@
 {
   "naam": "Verenigd Koninkrijk",
   "regio": "GB",
-  "versie": "1.0.0",
+  "versie": "1.0.1",
   "engineMin": "2.6.0",
   "maker": {
     "naam": "jwhengeveld"
@@ -13,5 +13,11 @@
   },
   "bronvermelding": [
     "Borden, strepen en kentekens: zelf getekend"
-  ]
+  ],
+  "switch": {
+    "rijdt": "links",
+    "kenteken": [242, 194, 28],
+    "politie": [244, 245, 246],
+    "streep": [11, 63, 160]
+  }
 }

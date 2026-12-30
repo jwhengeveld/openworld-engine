@@ -1,7 +1,7 @@
 {
   "naam": "Nederland",
   "regio": "NL",
-  "versie": "1.0.0",
+  "versie": "1.0.1",
   "engineMin": "2.6.0",
   "maker": {
     "naam": "jwhengeveld"
@@ -14,5 +14,11 @@
   "bronvermelding": [
     "Verkeersborden: RVV 1990 en NDW, open data",
     "Automix: RDW Open Data, Gekentekende voertuigen (CC0)"
-  ]
+  ],
+  "switch": {
+    "rijdt": "rechts",
+    "kenteken": [239, 196, 39],
+    "politie": [244, 245, 246],
+    "streep": [11, 63, 158]
+  }
 }

@@ -87,7 +87,7 @@ Een starter met `"pakketlijst": "uit"` (`site/bronnen/<naam>.json`) toont ook he
 
 ## Op de Switch
 
-De [Switch-versie](../switch/README.md) leest hetzelfde aanbod, maar neemt alleen `soort: "stad"`. Een stad is er te kiezen als in haar repository `switch/lijst.json` en `switch/world.bin` staan; `node tools/compileer.mjs uitgeven <stad> <map>` zet die erbij. Ze horen niet in `pack.json`. Het pakket moet voor de Switch als `eigenaar/naam` of op `raw.githubusercontent.com` of `github.io` staan.
+De [Switch-versie](../switch/README.md) leest hetzelfde aanbod, maar neemt alleen `soort: "stad"`, `"land"` en `"uitbreiding"`. Bij een land en een uitbreiding leest ze `switch/lijst.json` met kleuren en keuzes, geen code (zie de README van de Switch-versie). Een stad is er te kiezen als in haar repository `switch/lijst.json` en `switch/world.bin` staan; `node tools/compileer.mjs uitgeven <stad> <map>` zet die erbij. Ze horen niet in `pack.json`. Het pakket moet voor de Switch als `eigenaar/naam` of op `raw.githubusercontent.com` of `github.io` staan.
 
 ## Proberen zonder te pushen
 

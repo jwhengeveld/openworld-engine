@@ -631,6 +631,7 @@ export default {
     uitleg: 'This app does not have a city in it yet. Choose one: it is downloaded once and then stays on this device.',
     andersDan: 'This address holds something other than the list says.',
     begint: 'Downloading {naam}…',
+    eenKeer: 'This only happens once. After that the city stays on this device.',
     bezig: 'Downloading {naam}: {a} of {b} files',
     klaar: '{naam} is in. The game is starting.',
     teVol: 'There is not enough space on this device. Free up about {maat} and try again.',

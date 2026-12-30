@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "bijwerken.h"
+#include "extras.h"
 #include "hud.h"
 #include "net.h"
 #include "spel.h"
@@ -30,7 +31,7 @@
 #define VLAK_H (RIJEN * RIJ_STAP - 8.0f)
 #define VOET_Y 668.0f
 
-static const char* const TABS[TAB_AANTAL] = {"Stad", "Spel", "Spelers", "Baan", "Start", "Toestel"};
+static const char* const TABS[TAB_AANTAL] = {"Stad", "Spel", "Spelers", "Baan", "Start", "Extra's", "Toestel"};
 enum { P_VERDER, P_TERUG, P_OPNIEUW, P_SPEL, P_STAD, P_STOP, PAUZE_AANTAL };
 static const char* const PAUZE[] = {"Verder", "Terug op de weg", "Opnieuw", "Ander spel", "Andere stad", "Afsluiten"};
 
@@ -76,6 +77,7 @@ static int toestel_rijen(ToestelRij uit[T_AANTAL]) {
     if (s_mag_meten) { uit[n++] = T_METEN; uit[n++] = T_RIT; }
     return n;
 }
+static Extra* extra_op(void) { return s_rij < g_n_extras ? &g_extras[s_rij] : NULL; }
 static int banen_hier(int uit[SG_BANEN_LIJST]) { return banen_van(g_keuze.stad, uit); }
 
 static int rijen(void) {
@@ -84,6 +86,7 @@ static int rijen(void) {
         case TAB_SPEL: return g_sg.n_spellen;
         case TAB_SPELERS: return SPELERS_RIJEN;  // na de spelers: koppelen en trillen
         case TAB_BAAN: { int b[SG_BANEN_LIJST]; return is_race() ? banen_hier(b) : 0; }
+        case TAB_EXTRA: return g_n_extras ? g_n_extras : 1;
         case TAB_TOESTEL: { ToestelRij t[T_AANTAL]; return toestel_rijen(t); }
         default: return TAB_START + 1;  // vier keuzes en de startknop
     }
@@ -134,6 +137,7 @@ void menu_begin(const char* sd, const char* rom, bool weinig_geheugen) {
     snprintf(s_sd, sizeof(s_sd), "%s", sd);
     snprintf(s_rom, sizeof(s_rom), "%s", rom);
     s_weinig = weinig_geheugen;
+    extras_begin(sd);
     ververs();
     menu_zoek();
 }
@@ -186,6 +190,8 @@ static void volg_net(void) {
             bijwerken_zocht(&gelukt);
             if (gelukt) {
                 ververs();
+                { const Stad* g = gekozen(); extras_pas(g ? g->regio : ""); }
+                if (s_tab == TAB_EXTRA && !s_pauze) zet_rij(s_rij);
                 int nieuw = 0;
                 for (int i = 0; i < g_n_steden; i++) nieuw += steden_stand(&g_steden[i]) == STAND_OP_TE_HALEN;
                 if (bijwerken_aantal()) snprintf(s_bericht, sizeof(s_bericht), "Er %s %d %s.", bijwerken_aantal() == 1 ? "is" : "zijn", bijwerken_aantal(), bijwerken_aantal() == 1 ? "update" : "updates");
@@ -271,6 +277,18 @@ static MenuActie kies(void) {
             if (s_rij == RIJ_TRIL) { g_keuze.trillen = !g_keuze.trillen; if (g_keuze.trillen) invoer_tril(0, 0.8f); return MENU_NIETS; }
             g_keuze.spelers = s_rij + 1; naar_tab(is_race() ? TAB_BAAN : TAB_START); return MENU_NIETS;
         case TAB_BAAN: if (is_race()) g_keuze.baan = s_rij; naar_tab(TAB_START); return MENU_NIETS;
+        case TAB_EXTRA: {
+            Extra* e = extra_op();
+            if (!e) menu_zoek();
+            else if (e->niet && !e->hier[0]) menu_melding("Niet voor de Switch", "Dit pakket werkt alleen in de andere versies van het spel.");
+            else if (!e->hier[0] && !e->nieuw[0]) menu_melding("Nu niet te bereiken", "Dit pakket is nu niet op te halen. Zoek later nog eens.");
+            else if (!extras_zet(e, !e->aan)) menu_melding("Bewaren is niet gelukt", "De SD-kaart laat zich niet beschrijven.");
+            else {
+                const Stad* g = gekozen();
+                extras_pas(g ? g->regio : "");  // ook als er een spel op pauze staat
+            }
+            return MENU_NIETS;
+        }
         case TAB_TOESTEL: {
             ToestelRij t[T_AANTAL];
             const int n = toestel_rijen(t);
@@ -554,6 +572,35 @@ static void tab_stad(void) {
     }
     paneel_stad();
 }
+static void tab_extra(void) {
+    const float x = PANEEL_X + 24, b = PANEEL_B - 48;
+    if (!g_n_extras) {
+        rij(0, 0, false, "Zoeken", "Kijk welke pakketten er zijn", net_stand() == NET_BEZIG ? "Bezig" : "");
+        ui_tekst(x, TOP_Y + 28, 3, WIT, "Extra's");
+        ui_blok(x, TOP_Y + 72, b, 2, ZACHT, "Pakketten die iets veranderen in elk spel en elke stad. Ophalen kan alleen met internet.");
+        return;
+    }
+    const Stad* g = gekozen();
+    const Extra* land = g ? extras_land(g->regio) : NULL;
+    for (int p = 0; p < RIJEN && s_boven + p < g_n_extras; p++) {
+        const Extra* e = &g_extras[s_boven + p];
+        rij(s_boven + p, p, e->aan && (!e->land || e == land), e->naam, e == land ? "Land van je stad" : e->land ? "Land" : "Uitbreiding",
+            e->hier[0] ? e->aan ? "Aan" : "Uit" : e->nieuw[0] ? "Ophalen" : e->niet ? "Niet voor de Switch" : "Nu niet te bereiken");
+    }
+    if (g_n_extras > RIJEN) {
+        ui_rect(LINKS_X + LIJST_B + 8, TOP_Y, 6, VLAK_H, VLAK);
+        ui_rect(LINKS_X + LIJST_B + 8, TOP_Y + VLAK_H * s_boven / g_n_extras, 6, VLAK_H * RIJEN / g_n_extras, ZACHT);
+    }
+    const Extra* e = extra_op();
+    if (!e) return;
+    char t[64];
+    ui_tekst_in(x, TOP_Y + 28, b, 3, WIT, e->naam);
+    float y = ui_blok(x, TOP_Y + 72, b, 2, ZACHT, e->uitleg);
+    if (e->hier[0]) snprintf(t, sizeof(t), "Versie %s, op de SD-kaart", e->hier); else snprintf(t, sizeof(t), "Nog niet op dit toestel");
+    ui_tekst(x, y + 16, 2, WIT, t);
+    y = ui_blok(x, y + 48, b, 2, ZACHT, e->land ? "Komt vanzelf mee met een stad uit dit land en geldt alleen daar. Op de Switch zie je het aan de politie en de kentekens, en aan welke kant de anderen rijden."
+                                              : "Geldt in elke stad en elk spel, tot je het uitzet. Op de Switch zie je het aan de karts en wie erin zitten.");
+}
 static void tab_toestel(void) {
     const float x = PANEEL_X + 24, b = PANEEL_B - 48;
     char t[200], m[24];
@@ -600,6 +647,7 @@ static void tab_inhoud(void) {
     const float x = PANEEL_X + 24, b = PANEEL_B - 48;
     char t[96];
     if (s_tab == TAB_STAD) { tab_stad(); return; }
+    if (s_tab == TAB_EXTRA) { tab_extra(); return; }
     if (s_tab == TAB_TOESTEL) { tab_toestel(); return; }
     if (s_tab == TAB_SPEL) {
         for (int i = 0; i < g_sg.n_spellen; i++) rij(i, i, i == g_keuze.spel, g_sg.spellen[i].naam, g_sg.spellen[i].kort, "");
@@ -695,6 +743,10 @@ static void teken_startscherm(void) {
     float v = LINKS_X;
     const Stad* s = s_tab == TAB_STAD ? stad_op(s_rij) : NULL;
     if (s_tab == TAB_STAD) v = hulp(v, "A", !s ? "Zoeken" : s->plek != PLEK_GEEN ? "Kiezen" : s->in_lijst ? "Ophalen" : "Uitleg", K_A);
+    else if (s_tab == TAB_EXTRA) {
+        const Extra* e = extra_op();
+        v = hulp(v, "A", !e ? "Zoeken" : e->hier[0] ? e->aan ? "Uitzetten" : "Aanzetten" : e->nieuw[0] ? "Ophalen" : "Uitleg", K_A);
+    }
     else if (s_tab == TAB_TOESTEL) {
         ToestelRij t[T_AANTAL];
         const int n = toestel_rijen(t);

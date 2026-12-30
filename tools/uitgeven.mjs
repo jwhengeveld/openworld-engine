@@ -78,7 +78,16 @@ function geefLandUit({ id, naar, wortel }) {
     mkdirSync(dirname(join(uit, p)), { recursive: true });
     copyFileSync(join(van, p), join(uit, p));
   }
-  const info = lees(join(wortel, 'game/engine/versie.json'));
+  const info = lees(join(wortel, 'game/engine/versie.json')),
+    { switch: doet, ...over } = lees(join(van, 'land.json'));
+  // de Switch draait geen code uit een pakket: die leest alleen deze kleuren en keuzes (switch/README.md)
+  if (doet) {
+    mkdirSync(join(uit, 'switch'), { recursive: true });
+    writeFileSync(
+      join(uit, 'switch/lijst.json'),
+      JSON.stringify({ formaat: 1, id, versie: over.versie, doet }, null, 2) + '\n'
+    );
+  }
   writeFileSync(
     join(uit, 'pack.json'),
     alsJson(
@@ -88,7 +97,7 @@ function geefLandUit({ id, naar, wortel }) {
         repository: `https://github.com/jouw-naam/${id}`,
         extra: {},
         ...vorig,
-        ...lees(join(van, 'land.json')),
+        ...over,
         engineMax: info.versie,
         $schema: SCHEMA,
         formaat: 2,

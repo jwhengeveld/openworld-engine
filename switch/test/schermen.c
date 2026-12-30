@@ -6,6 +6,7 @@
 #include <string.h>
 #include <unistd.h>
 #include "../source/app.h"
+#include "../source/extras.h"
 #include "../source/geluid.h"
 #include "../source/menu.h"
 #include "../source/net.h"
@@ -147,7 +148,22 @@ int main(int argc, char** argv) {
     druk(K_B); druk(K_PLUS); druk(K_NEER); druk(K_NEER); druk(K_NEER); druk(K_A); druk(K_A); druk(K_OP); druk(K_A); druk(K_A); laad(); beelden(60); foto("22-drie-spelers");
     klopt(g_players == 3, "drie spelers");
     druk(K_PLUS); druk(K_NEER); druk(K_NEER); druk(K_NEER); druk(K_NEER); druk(K_A);
+    // extra's: ophalen, aan en uit
     for (int i = 0; i < 5; i++) druk(K_R);
+    foto("23a-extras");
+    klopt(g_n_extras == 5 && !strcmp(g_extras[0].id, "kabouters") && !strcmp(g_extras[1].id, "kapot"), "landen en uitbreidingen uit het aanbod");
+    { const Extra* nl = extras_land("Utrecht, NL"); klopt(nl && nl->hier[0] && nl->aan && g_uiterlijk.plaat && !g_uiterlijk.links, "het land komt vanzelf mee met de stad"); }
+    druk(K_A); klopt(g_extras[0].aan && g_uiterlijk.muts, "kabouters opgehaald en aan"); foto("23b-kabouters");
+    druk(K_NEER); druk(K_A); foto("23c-niet-voor-switch"); klopt(!g_extras[1].hier[0], "een pakket zonder deel voor de Switch doet niets"); druk(K_A);
+    druk(K_NEER); druk(K_A); klopt(g_uiterlijk.sport, "sportwagens aan");
+    druk(K_NEER); druk(K_NEER); druk(K_NEER); extras_begin(argv[1]);
+    klopt(g_n_extras == 3 && g_extras[0].aan && g_extras[1].aan && !strcmp(g_extras[2].naam, "Nederland"), "na opnieuw openen staat alles er nog, zonder internet");
+    extras_pas("Utrecht, NL");
+    druk(K_B); druk(K_B); druk(K_B); druk(K_B); druk(K_B); druk(K_B); beelden(2);
+    if (menu_is_pauze()) druk(K_B);
+    beelden(60); foto("23d-extras-in-het-spel");
+    druk(K_PLUS); druk(K_NEER); druk(K_NEER); druk(K_NEER); druk(K_NEER); druk(K_A);
+    for (int i = 0; i < 6; i++) druk(K_R);
     foto("23-toestel");
     druk(K_NEER); druk(K_A); klopt(!g_keuze.vanzelf, "vanzelf bijwerken uit"); druk(K_A);
     druk(K_NEER); druk(K_A); foto("24-bron"); druk(K_A); klopt(s_laatst == APP_TYP, "bron opent het toetsenbord");
@@ -159,7 +175,7 @@ int main(int argc, char** argv) {
     beelden(400); foto("27-meetrit-4"); klopt(g_players == 4, "daarna met vier spelers");
     for (int i = 0; i < 3000 && g_zelf; i++) beelden(1);
     beelden(1); foto("28-meetrit-klaar"); klopt(!g_zelf && !menu_is_pauze(), "en komt terug met de uitslag"); druk(K_A);
-    for (int i = 0; i < 6; i++) druk(K_L);
+    for (int i = 0; i < 7; i++) druk(K_L);
     druk(K_B);
     foto("22-afsluiten");
     // aanraken: het venster heeft alleen de knoppen onderin

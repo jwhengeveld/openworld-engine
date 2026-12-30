@@ -19,6 +19,7 @@ import { BELEID } from '../game/engine/kern/bron/nakijken.js';
 import { onlineVersie } from '../android/lijst.mjs';
 import { klein } from './licht/klein.mjs';
 import { leesInstelling, maakLicht, maakSw, stadVanBuiten } from './licht.mjs';
+import { zonderSteden } from '../android/licht.mjs';
 
 const WORTEL = join(dirname(fileURLToPath(import.meta.url)), '..'),
   SPEL = join(WORTEL, 'game'),
@@ -226,10 +227,21 @@ async function bouw() {
       .flat(2)
       .map(p => `steden/${STAD}/${p}`);
   for (const p of ['main.js', 'spel.js', ...stadsCode]) volg(p);
+  // zonder steden en landen erin: main.js haalt de stad van het adres dan als pakket op (kern/bron/eigenstad.js)
+  if (I?.zonderSteden) {
+    const index = spel.find(s => s.pad === 'steden/steden.json'),
+      { lijst: over, weg } = zonderSteden(JSON.parse(index.data)),
+      uit = [...weg.map(id => `steden/${id}/`), 'landen/'];
+    index.data = Buffer.from(JSON.stringify(over, null, 2));
+    for (let i = spel.length; i--;) if (uit.some(m => spel[i].pad.startsWith(m))) spel.splice(i, 1);
+    for (const p of delen) if (uit.some(m => p.startsWith(m))) delen.delete(p);
+  }
   const licht = I && maakLicht(spel, I, VERSIE, STAD),
-    gegevens = licht
-      ? `<link rel="preload" as="fetch" crossorigin href="steden/${STAD}/stad.json">\n`
-      : `<link rel="preload" as="fetch" crossorigin href="steden/${STAD}/stad.json">\n<link rel="preload" as="fetch" crossorigin href="${stad.data || `steden/${STAD}/data/`}world.json">\n`;
+    gegevens = I?.zonderSteden
+      ? ''
+      : licht
+        ? `<link rel="preload" as="fetch" crossorigin href="steden/${STAD}/stad.json">\n`
+        : `<link rel="preload" as="fetch" crossorigin href="steden/${STAD}/stad.json">\n<link rel="preload" as="fetch" crossorigin href="${stad.data || `steden/${STAD}/data/`}world.json">\n`;
   const vooraf =
     (licht?.vooraf || '') +
     (STAD === 'nieuwegein' ? '' : `<meta name="stad" content="${STAD}">\n`) +

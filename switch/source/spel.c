@@ -1,4 +1,5 @@
 #include "spel.h"
+#include "extras.h"
 #include <stdlib.h>
 #include <string.h>
 #include "geluid.h"
@@ -155,7 +156,9 @@ static void stuur_race(Kart* k, float* sturen, float* gas) {
     const int nu = ((k->ri % r->n) + r->n) % r->n;
     const int ver = nu + 2 + (int)((3.0f + fabsf(k->v) * 0.42f) / ROUTE_STAP);
     const float h = route_richting(ver), ruim = fmaxf(r->half[ver % r->n] - 1.6f, 0.0f);
-    const float kant = (r->tegen[ver % r->n] ? 0.75f + 0.25f * k->lijn : k->lijn) * ruim;  // komt er verkeer tegemoet, dan rechts houden
+    // komt er verkeer tegemoet, dan rechts houden, of links in een land waar dat hoort
+    const float zij = g_uiterlijk.links ? -1.0f : 1.0f;
+    const float kant = (r->tegen[ver % r->n] ? zij * (0.75f + 0.25f * k->lijn * zij) : k->lijn) * ruim;
     const float dx = r->p[ver % r->n].x - cosf(h) * kant - k->x, dz = r->p[ver % r->n].z + sinf(h) * kant - k->z;
     const float hoek = ang_diff(k->h, atan2f(dx, dz));
     *sturen = clampf(hoek * 2.6f, -1.0f, 1.0f);

@@ -1,7 +1,7 @@
 {
   "name": "nieuwegein-desktop",
   "productName": "Nieuwegein",
-  "version": "2.6.1",
+  "version": "2.6.2",
   "description": "Heel Nieuwegein op ware grootte als native desktopgame (WebGPU, multi-core, automatische updates).",
   "author": "Jan Willem Hengeveld <https://jwh.app>",
   "homepage": "https://nieuwegein.jwh.app",

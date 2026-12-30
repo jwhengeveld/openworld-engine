@@ -37,6 +37,8 @@ static char s_lijst[LIJST_MAX + 1];
 static char s_tekst[AANBOD_MAX_BYTES + 1];  // het aanbod en de lijstjes
 static StadInfo s_aanbod[MAX_STEDEN];
 static int s_n_aanbod = -1;
+static Extra s_extras[MAX_EXTRAS];
+static int s_n_extras = -1;
 static char s_fout[96];
 static long s_code;  // antwoord van de server op de laatste vraag
 
@@ -212,8 +214,9 @@ static bool haal_tekst(const char* basis, const char* pad, size_t max, bool volg
 static void werk_aanbod(void) {
     bool ok = haal_tekst(s_eigen ? s_bron : AANBOD_BRON, "aanbod.json", AANBOD_MAX_BYTES, false);
     int n = ok ? aanbod_lees(s_tekst, s_aanbod, MAX_STEDEN) : -1;
+    if (n >= 0) s_n_extras = extras_lees(s_tekst, s_extras, MAX_EXTRAS);
     if (n < 0 && !s_eigen && !atomic_load(&s_stop) && haal_tekst(AANBOD_UITWIJK, "aanbod.json", AANBOD_MAX_BYTES, false))
-        n = aanbod_lees(s_tekst, s_aanbod, MAX_STEDEN);
+        if ((n = aanbod_lees(s_tekst, s_aanbod, MAX_STEDEN)) >= 0) s_n_extras = extras_lees(s_tekst, s_extras, MAX_EXTRAS);
     bool stil = false;  // geen antwoord meer: dan niet bij elke stad opnieuw wachten
     for (int i = 0; i < n && !stil && !atomic_load(&s_stop); i++) {
         StadInfo* s = &s_aanbod[i];
@@ -222,11 +225,16 @@ static void werk_aanbod(void) {
         else if (s_code == 404) s->sw = SW_NEE;
         else stil = !s_code;
     }
+    for (int i = 0; i < s_n_extras && !stil && !atomic_load(&s_stop); i++) {
+        if (haal_tekst(s_extras[i].basis, "lijst.json", EXTRA_MAX_BYTES, false)) extras_lijstje(s_tekst, &s_extras[i]);
+        else if (s_code == 404) s_extras[i].niet = true;
+        else stil = !s_code;
+    }
     s_n_aanbod = n;
 }
 static NetStand werk_lijst(void) {
     Tekst t = {s_lijst, 0, LIJST_MAX};
-    s_n_aanbod = -1;
+    s_n_aanbod = s_n_extras = -1;
     bool ok = haal(s_release, "overzicht.json", vang_lijst, &t, true);
     if (!ok && s_code >= 400) {
         t.n = 0;
@@ -284,6 +292,7 @@ void net_voortgang(uint32_t* nu, uint32_t* totaal) { *nu = atomic_load(&s_nu); *
 const char* net_fout(void) { return s_fout; }
 const char* net_lijst(void) { return s_lijst; }
 int net_aanbod(const StadInfo** uit) { *uit = s_aanbod; return s_n_aanbod; }
+int net_extras(const Extra** uit) { *uit = s_extras; return s_n_extras; }
 void net_weg(void) {
     if (net_stand() == NET_VRIJ) return;
     pthread_join(s_draad, NULL);

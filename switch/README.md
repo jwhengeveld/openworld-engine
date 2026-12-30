@@ -52,7 +52,25 @@ Per stad leest het programma `switch/lijst.json` en `switch/world.bin` uit de re
 { "formaat": 1, "id": "ijsselstein", "versie": "1.3.0", "grootte": 246840, "sha256": "ffc4c423…" }
 ```
 
-Regels: alleen `eigenaar/naam` (met `@label`) of een https-adres op `raw.githubusercontent.com` of `github.io`; geen doorverwijzingen; `lijst.json` hooguit 4 kB en `aanbod.json` 64 kB; het bestand heet altijd `world.bin`. Staat er geen `switch/` bij, dan toont het menu "Niet voor de Switch". Andere soorten dan `stad` slaat de Switch over.
+Regels: alleen `eigenaar/naam` (met `@label`) of een https-adres op `raw.githubusercontent.com` of `github.io`; geen doorverwijzingen; `lijst.json` hooguit 4 kB en `aanbod.json` 64 kB; het bestand heet altijd `world.bin`. Staat er geen `switch/` bij, dan toont het menu "Niet voor de Switch". Landen en uitbreidingen staan op het tabblad Extra's (zie hieronder); spellen slaat de Switch over.
+
+### Landen en uitbreidingen
+
+De webversie draait de code van een pakket. Dit programma niet: het leest alleen `switch/lijst.json` van het pakket, hooguit 1 kB. Zonder dat bestand staat er "Niet voor de Switch". Op de SD-kaart komt het in `extras/<id>.json`.
+
+```json
+{ "formaat": 1, "id": "land-jp", "versie": "1.0.1", "doet": { "rijdt": "links", "kenteken": [241, 241, 238], "politie": [244, 245, 246], "streep": [18, 19, 22] } }
+{ "formaat": 1, "id": "kabouters", "versie": "1.0.1", "doet": { "muts": [196, 30, 24] } }
+```
+
+| Soort | In `doet` | Wat je ziet |
+|---|---|---|
+| land | `rijdt`: `links` of `rechts` | aan welke kant de anderen rijden als er verkeer tegemoet komt |
+| land | `kenteken`, `politie`, `streep`: `[r, g, b]` van 0 tot 255 | kleur van kentekens, politiewagens en hun streep |
+| uitbreiding | `muts`: `[r, g, b]` | een kabouter met puntmuts achter het stuur |
+| uitbreiding | `wagen`: `"sport"` | lage sportwagens in plaats van karts |
+
+Een land komt vanzelf mee met een stad uit dat land. Voor een land uit `game/landen` maakt `uitgeven land-<code> <map>` het bestand uit `"switch"` in `land.json`; bij een uitbreiding zet je het er zelf bij, met dezelfde versie als `pack.json`.
 
 Staat dezelfde stad ook in `overzicht.json` (de steden in deze map), dan telt de hoogste versie, en bij gelijke versie het pakket. Zonder `switch/` in het pakket blijft de stad uit `overzicht.json` op te halen. Wil je alleen nog pakketten, maak dan `steden` in `cities.json` leeg.
 
@@ -79,6 +97,7 @@ Alles gaat over https en er wordt niets verstuurd. Een bestand komt binnen onder
 sdmc:/switch/opencity/programma/      spel.nro (in gebruik), vorige.nro (reserve), nieuw.nro (klaar voor de volgende start)
 sdmc:/switch/opencity/spel/spel.json
 sdmc:/switch/opencity/cities/<id>/world.bin
+sdmc:/switch/opencity/extras/<id>.json     landen en uitbreidingen
 sdmc:/switch/opencity/keuze.json      je laatste keuzes
 ```
 

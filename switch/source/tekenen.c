@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "extras.h"
 #include "kwaliteit.h"
 #include "letters.h"
 #include "spel.h"
@@ -493,6 +494,20 @@ static const float KART_COLS[MAX_KARTS][3] = {
     {0.92f, 0.14f, 0.14f}, {0.16f, 0.44f, 0.96f}, {0.14f, 0.80f, 0.28f}, {0.96f, 0.80f, 0.10f},
     {0.94f, 0.42f, 0.08f}, {0.68f, 0.22f, 0.90f}, {0.10f, 0.78f, 0.82f}, {0.93f, 0.93f, 0.95f},
 };
+// Wie er achter het stuur zit als de kabouters aan staan: een hoofd met een baard en een puntmuts
+static void kabouter(Bak* b, float x, float y, float z, float h, float sc) {
+    const float* m = g_uiterlijk.muts_k;
+    const float fx = sinf(h), fz = cosf(h);
+    blok(b, x, y + 0.24f * sc, z, 0.30f * sc, 0.26f * sc, 0.28f * sc, h, 0.90f, 0.68f, 0.52f);
+    blok(b, x + fx * 0.26f * sc, y + 0.12f * sc, z + fz * 0.26f * sc, 0.24f * sc, 0.18f * sc, 0.08f * sc, h, 0.94f, 0.94f, 0.92f);
+    blok(b, x, y + 0.54f * sc, z, 0.40f * sc, 0.06f * sc, 0.40f * sc, h, m[0] * 0.8f, m[1] * 0.8f, m[2] * 0.8f);
+    const float top[3] = {x - fx * 0.12f * sc, y + 1.55f * sc, z - fz * 0.12f * sc};
+    for (int i = 0; i < 6; i++) {
+        const float a = h + i * PI_F / 3.0f, c = a + PI_F / 3.0f, l = 0.75f + 0.25f * (float)(i % 2), s = 0.34f * sc;
+        const uint8_t k[4] = {kb(m[0] * l), kb(m[1] * l), kb(m[2] * l), 255};
+        driehoek(b, (float[]){x + sinf(a) * s, y + 0.60f * sc, z + cosf(a) * s}, (float[]){x + sinf(c) * s, y + 0.60f * sc, z + cosf(c) * s}, top, k);
+    }
+}
 Kleur kart_kleur(int i) { return (Kleur){KART_COLS[i][0], KART_COLS[i][1], KART_COLS[i][2], 1.0f}; }
 static int maak_dyn(void) {
     Bak d = {s_dyn, 0, MAX_DYN};
@@ -502,15 +517,32 @@ static int maak_dyn(void) {
         float r = KART_COLS[i][0], g = KART_COLS[i][1], b = KART_COLS[i][2];
         const bool agent = g_mode == MODE_POLICE && !k->is_human;
         if (k->star_t > 0.0f) { r = 0.5f + 0.5f * sinf(g_time * 12.0f); g = 0.5f + 0.5f * sinf(g_time * 12.0f + 2.1f); b = 0.5f + 0.5f * sinf(g_time * 12.0f + 4.2f); }
+        else if (agent && g_uiterlijk.politie) { r = g_uiterlijk.lak[0]; g = g_uiterlijk.lak[1]; b = g_uiterlijk.lak[2]; }
         else if (agent) { r = 0.92f; g = 0.93f; b = 0.95f; }
+        const bool sport = g_uiterlijk.sport && !agent;  // de politie houdt haar eigen wagen
         const float fx = sinf(h), fz = cosf(h), rx = cosf(h), rz = -sinf(h);
         // schaduw, romp, kuip, vleugel, wielen en lampen
         #define HOEK(a, c) (float[]){x + rx * (a) * sc + fx * (c) * sc, 0.05f, z + rz * (a) * sc + fz * (c) * sc}
         vlak4(&d, HOEK(-1.4f, 2.3f), HOEK(-1.4f, -2.3f), HOEK(1.4f, -2.3f), HOEK(1.4f, 2.3f), 0.09f, 0.10f, 0.11f);
         #undef HOEK
-        blok(&d, x, 0.72f * sc, z, 1.15f * sc, 0.42f * sc, 2.05f * sc, h, r, g, b);
-        blok(&d, x - fx * 0.25f * sc, 1.32f * sc, z - fz * 0.25f * sc, 0.85f * sc, 0.34f * sc, 0.98f * sc, h, 0.14f, 0.18f, 0.24f);
-        blok(&d, x - fx * 1.85f * sc, 1.35f * sc, z - fz * 1.85f * sc, 1.18f * sc, 0.10f * sc, 0.28f * sc, h, r * 0.85f, g * 0.85f, b * 0.85f);
+        if (sport) {
+            // laag en breed: een vlakke neus, een kleine kuip naar achteren, twee strepen en een hoge vleugel op steunen
+            blok(&d, x + fx * 1.10f * sc, 0.56f * sc, z + fz * 1.10f * sc, 1.18f * sc, 0.22f * sc, 1.15f * sc, h, r, g, b);
+            blok(&d, x - fx * 0.95f * sc, 0.68f * sc, z - fz * 0.95f * sc, 1.24f * sc, 0.34f * sc, 1.20f * sc, h, r, g, b);
+            blok(&d, x - fx * 0.45f * sc, 1.18f * sc, z - fz * 0.45f * sc, 0.80f * sc, 0.20f * sc, 0.82f * sc, h, 0.08f, 0.10f, 0.13f);
+            for (int s = -1; s <= 1; s += 2) {
+                blok(&d, x + (rx * s * 0.30f + fx * 1.25f) * sc, 0.79f * sc, z + (rz * s * 0.30f + fz * 1.25f) * sc, 0.14f * sc, 0.02f * sc, 0.98f * sc, h, 0.96f, 0.96f, 0.96f);
+                blok(&d, x + (rx * s * 0.80f - fx * 1.95f) * sc, 1.22f * sc, z + (rz * s * 0.80f - fz * 1.95f) * sc, 0.06f * sc, 0.22f * sc, 0.12f * sc, h, 0.10f, 0.10f, 0.12f);
+            }
+            blok(&d, x - fx * 1.98f * sc, 1.48f * sc, z - fz * 1.98f * sc, 1.24f * sc, 0.05f * sc, 0.30f * sc, h, r * 0.85f, g * 0.85f, b * 0.85f);
+        } else {
+            blok(&d, x, 0.72f * sc, z, 1.15f * sc, 0.42f * sc, 2.05f * sc, h, r, g, b);
+            blok(&d, x - fx * 0.25f * sc, 1.32f * sc, z - fz * 0.25f * sc, 0.85f * sc, 0.34f * sc, 0.98f * sc, h, 0.14f, 0.18f, 0.24f);
+            blok(&d, x - fx * 1.85f * sc, 1.35f * sc, z - fz * 1.85f * sc, 1.18f * sc, 0.10f * sc, 0.28f * sc, h, r * 0.85f, g * 0.85f, b * 0.85f);
+        }
+        if (agent && g_uiterlijk.politie) blok(&d, x, 0.80f * sc, z, 1.17f * sc, 0.13f * sc, 1.70f * sc, h, g_uiterlijk.streep[0], g_uiterlijk.streep[1], g_uiterlijk.streep[2]);
+        if (g_uiterlijk.plaat) blok(&d, x - fx * 2.10f * sc, 0.44f * sc, z - fz * 2.10f * sc, 0.42f * sc, 0.11f * sc, 0.06f * sc, h, g_uiterlijk.plaat_k[0], g_uiterlijk.plaat_k[1], g_uiterlijk.plaat_k[2]);
+        if (g_uiterlijk.muts) kabouter(&d, x - fx * 0.55f * sc, (sport ? 1.30f : 1.60f) * sc, z - fz * 0.55f * sc, h, sc);
         for (int wx = -1; wx <= 1; wx += 2) for (int wz = -1; wz <= 1; wz += 2)
             blok(&d, x + (rx * wx * 1.12f + fx * wz * 1.28f) * sc, 0.40f * sc, z + (rz * wx * 1.12f + fz * wz * 1.28f) * sc,
                  0.26f * sc, 0.38f * sc, 0.40f * sc, h + (wz > 0 ? k->draai * 0.35f : 0.0f), 0.10f, 0.10f, 0.12f);

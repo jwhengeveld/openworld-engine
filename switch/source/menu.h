@@ -4,7 +4,7 @@
 #include "invoer.h"
 #include "keuze.h"
 
-typedef enum { TAB_STAD = 0, TAB_SPEL, TAB_SPELERS, TAB_BAAN, TAB_START, TAB_TOESTEL, TAB_AANTAL } Tab;
+typedef enum { TAB_STAD = 0, TAB_SPEL, TAB_SPELERS, TAB_BAAN, TAB_START, TAB_EXTRA, TAB_TOESTEL, TAB_AANTAL } Tab;
 typedef enum {
     MENU_NIETS = 0,
     MENU_START,      // begin met de keuze in g_keuze

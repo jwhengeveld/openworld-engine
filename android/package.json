@@ -1,6 +1,6 @@
 {
   "name": "opencity-android",
-  "version": "2.6.1",
+  "version": "2.6.2",
   "private": true,
   "description": "Android wrapper voor de Openworld Engine via Capacitor (WebGPU/WebGL2 + losse stadspakketten in IndexedDB).",
   "scripts": {

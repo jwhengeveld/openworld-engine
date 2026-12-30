@@ -20,6 +20,7 @@ const lees = p => JSON.parse(readFileSync(p, 'utf8')),
 export function kijkCode(tekst, pad, id, wortel) {
   const fouten = [],
     diep = [],
+    eigen = [],
     L = stukjes(tekst),
     let_ = [];
   // bronnen.js van een landpakket is de lijst met open gegevens: daar horen adressen in, alleen met https
@@ -37,12 +38,35 @@ export function kijkCode(tekst, pad, id, wortel) {
   });
   for (const { naam } of invoer(tekst).uit) {
     const w = wijst(naam, pad, id);
-    if (!w.spel) continue;
+    if (!w.spel) {
+      if (w.pakket) eigen.push(w.pakket);
+      continue;
+    }
     diep.push(w.spel);
     if (!existsSync(join(wortel, 'game', w.spel)))
       fouten.push(`${pad} vraagt ${w.spel}, en dat bestand is er niet in deze versie van de engine`);
   }
-  return { fouten, let: [...new Set(let_)], diep };
+  return { fouten, let: [...new Set(let_)], diep, eigen };
+}
+
+/** de eerste kring in `kaart` (bestand -> wat het invoert), of null. De code van een pakket draait uit het geheugen; bestanden die elkaar invoeren laden dan niet */
+export function kring(kaart) {
+  const klaar = new Set();
+  const loop = (p, pad) => {
+    if (pad.includes(p)) return [...pad.slice(pad.indexOf(p)), p];
+    if (klaar.has(p)) return null;
+    for (const n of kaart.get(p) || []) {
+      const k = loop(n, [...pad, p]);
+      if (k) return k;
+    }
+    klaar.add(p);
+    return null;
+  };
+  for (const p of kaart.keys()) {
+    const k = loop(p, []);
+    if (k) return k;
+  }
+  return null;
 }
 
 /** Geeft { fouten, let, k }: `k` is wat kijkLijst van het pakket maakt. `wortel` is de map van de engine */
@@ -88,7 +112,8 @@ export async function keurPakket(map, { wortel, engine } = {}) {
   }
 
   const paden = new Set([...k.bestanden, ...k.codeBestanden].map(b => b.pad)),
-    diep = new Set();
+    diep = new Set(),
+    kaart = new Map();
   for (const b of [...k.bestanden, ...k.codeBestanden, ...k.nabouw]) {
     const p = join(map, b.pad);
     if (!existsSync(p)) {
@@ -108,7 +133,10 @@ export async function keurPakket(map, { wortel, engine } = {}) {
     fouten.push(...c.fouten);
     let_.push(...c.let);
     c.diep.forEach(n => diep.add(n));
+    kaart.set(b.pad, c.eigen);
   }
+  const rond = kring(kaart);
+  if (rond) fouten.push(`${rond.join(' -> ')}: deze bestanden voeren elkaar in; haal het gedeelde deel eruit`);
   if (fouten.some(t => /controlegetal|zo groot als/.test(t)))
     let_.push(`er is na het inpakken iets veranderd; draai opnieuw: node tools/compileer.mjs uitgeven ${map}`);
   if (diep.size)

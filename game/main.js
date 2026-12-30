@@ -83,6 +83,12 @@ async function haalStadJson(stadId) {
   if (r?.ok) return { ...(await r.json()), id: stadId };
   const raw = await cityPackGet(stadId, 'stad.json');
   if (raw) return { ...JSON.parse(new TextDecoder().decode(raw)), id: stadId, _uitPakket: true };
+  // een stad van deze site die er niet in zit (nieuwegein.jwh.app): ophalen als pakket, met de voortgang op het laadscherm
+  if ((meta('steden') || '').split(',').includes(stadId)) {
+    const { haalEigenStad } = await import('./spellen/scherm/eigenstad.js');
+    const s = await haalEigenStad(stadId);
+    if (s) return { ...s, id: stadId, _uitPakket: true };
+  }
   throw new Error('deze stad is er niet: ' + stadId);
 }
 
