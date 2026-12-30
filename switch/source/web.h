@@ -1,0 +1,40 @@
+// Het echte spel (de webversie met alle spellen) op de Switch. Brewser (https://github.com/natureglass/Brewser, MPL-2.0) draait het; dit programma is
+// de voordeur: het haalt op wat er nog niet is, houdt het bij, en opent het spel. Alles staat op de SD-kaart:
+//
+//   <kaart>/brewser.nro                                   Brewser zelf, ongewijzigd
+//   <kaart>/brewser/apps/com.jwh.openworld/               het spel, met web-lijst.json (elk bestand met grootte en controlegetal)
+//   <kaart>/brewser/apps/com.jwh.openworld/steden/<id>    een stad, land of uitbreiding, met haar pack.json en bron.txt
+//   …/start.json                                          wat er moet openen; gemaakt vlak voor het openen
+//   …/wens.json                                           wat het spel hierna wil openen; gemaakt door het spel zelf
+#pragma once
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include "extras.h"
+#include "net.h"
+#include "overzicht.h"
+
+#define WEB_LIJST_MAX (2u * 1024 * 1024)
+#define WEB_BESTAND_MAX (64u * 1024 * 1024)
+#define WEB_ZOEK_MAX 400
+
+// Wat er opgehaald moet worden. spel en brewser tellen alleen mee als er is waar is.
+typedef struct WebVraag {
+    Deel spel, brewser;
+    int n;
+    struct { char id[32], naam[48], basis[200]; } pak[MAX_EXTRAS + 1];
+} WebVraag;
+
+void web_begin(const char* kaart);
+// De versie die er staat, van het spel (id "") of van een pakket. false als het er niet (heel) staat.
+bool web_versie(const char* id, char uit[16]);
+bool web_brewser(char pad[320]);
+// Vult de vraag: wat er ontbreekt voor deze stad met alles wat aan staat, en met nieuwer ook wat er bijgewerkt kan worden.
+// false als er iets ontbreekt dat nu niet op te halen is; waarom staat dan in uitleg.
+bool web_nodig(const Stad* stad, bool nieuwer, WebVraag* v, const char** uitleg);
+bool web_leeg(const WebVraag* v);
+// Het werk zelf, in de draad van net.c.
+NetStand web_haal(const WebVraag* v, const char* web_basis, const char* bestand_basis, const char* brewser_basis, bool volg);
+bool web_zet_start(const char* stad, const char* zoek, const char* terug);
+// Leest en wist wat het spel hierna wil openen.
+bool web_wens(char stad[32], char zoek[WEB_ZOEK_MAX]);

@@ -12,13 +12,14 @@
 #include "starter.h"
 #include "steden.h"
 #include "tekenen.h"
+#include "web.h"
 #include "wiskunde.h"
 
 static bool s_in_menu = true;
 static int s_laden = 0;        // eerst een beeld met 'even geduld', dan pas laden
 static bool s_net_geladen = false, s_mat = false;
 static float s_speelt = 0.0f;  // seconden sinds het begin; de lange uitleg staat er alleen in het begin
-static char s_sd[200];
+static char s_sd[200], s_starter[512];
 static bool s_aan[MAX_SPELERS];
 static int s_hoog = SCREEN_H;
 // meetrit: eerst één speler, dan vier
@@ -49,6 +50,9 @@ bool app_begin(const char* sd, const char* rom, AppToestel t) {
     net_map(sd);
     const bool goed = !t.netwerk || net_begin(bron);
     if (!tekenen_begin()) return false;
+    web_begin(t.kaart ? t.kaart : sd);
+    snprintf(s_starter, sizeof(s_starter), "%s", t.starter ? t.starter : "");
+    menu_web_mag(s_starter[0] != '\0');
     menu_begin(sd, rom, t.weinig_geheugen);
     menu_startscherm(TAB_START);
     if (!goed) menu_melding("bron.txt klopt niet", "Er hoort een adres in te staan dat met https:// begint. De gewone bron wordt gebruikt.");
@@ -206,6 +210,11 @@ AppVraag app_beeld(const Invoer in[MAX_SPELERS], const Raak* raak, float dt) {
             case MENU_HERSTART: vraag = APP_HERSTART; break;
             case MENU_KOPPEL: vraag = APP_KOPPEL; break;
             case MENU_TYP: vraag = APP_TYP; break;
+            case MENU_WEB:
+                keuze_bewaar();
+                if (web_zet_start(g_keuze.stad, menu_zoekvraag(), s_starter)) vraag = APP_WEB;
+                else menu_melding("Openen is niet gelukt", "De SD-kaart laat zich niet beschrijven.");
+                break;
             case MENU_START: bewaar_meting(); bijwerken_wijk(); keuze_bewaar(); s_laden = 1; break;
             case MENU_MEETRIT: bijwerken_wijk(); begin_rit(1); break;
             case MENU_OPNIEUW: case MENU_VERDER: {
@@ -223,7 +232,7 @@ AppVraag app_beeld(const Invoer in[MAX_SPELERS], const Raak* raak, float dt) {
         speel(in, raak, dt);
         s_net_geladen = false;
     }
-    if (vraag == APP_STOP || vraag == APP_HERSTART) return vraag;
+    if (vraag == APP_STOP || vraag == APP_HERSTART || vraag == APP_WEB) return vraag;
     const double t1 = tijd_ms();
     if (s_laden || (s_in_menu && !menu_is_pauze())) tekenen_leeg(RGB(0x071D47));
     else { tekenen_spel(); hud_teken(!s_in_menu); }

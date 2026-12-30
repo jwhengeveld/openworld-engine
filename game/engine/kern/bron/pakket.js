@@ -88,7 +88,8 @@ export async function zetCode(id, aan, voortgang) {
   return cityPackMetaPut(id, { ...meta, ...erbij, codeBinnen: meta.codeBinnen || !!uit.length });
 }
 
-const js = t => URL.createObjectURL(new Blob([t], { type: 'text/javascript' }));
+// op de Switch bestaan modules met een blob-adres niet; daar geeft NG_MODULE een adres (tools/switch/webversie.mjs)
+const js = t => globalThis.NG_MODULE?.(t) ?? URL.createObjectURL(new Blob([t], { type: 'text/javascript' }));
 /**
  * Maakt van de bewaarde code modules die in te voeren zijn. Geeft null als de code niet aanstaat, en anders { meta, adres(pad), stijl(pad) }.
  * Alles wordt opnieuw nagekeken: klopt één bestand niet meer, dan gaat er niets aan. `ingang(map van het spel)` geeft de tekst van de module

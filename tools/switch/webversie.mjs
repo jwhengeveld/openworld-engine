@@ -1,32 +1,44 @@
-// Pakt het echte spel in als app voor Brewser, een programma dat webapps op de Switch draait (https://github.com/natureglass/Brewser, los te installeren).
-// node tools/switch/webversie.mjs --uit <nieuwe map> [--stad nieuwegein]
-// Zet daarna de map `switch` uit de uitvoer op de SD-kaart. Het spel zelf blijft gelijk; alleen index.html krijgt een kop die de lichte stand kiest,
-// de videodriver ontziet (?plat, zie game/engine/beeld/platgl.js) en een fout op het scherm zet, want op de Switch is geen console te zien.
-import { cpSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+// Pakt het echte spel in als app voor Brewser, een programma dat webapps op de Switch draait (https://github.com/natureglass/Brewser, MPL-2.0).
+// node tools/switch/webversie.mjs --uit <nieuwe map> [--met nieuwegein,land-nl]   alles voor de SD-kaart; met de pakketten er al bij
+// node tools/switch/webversie.mjs --uit <nieuwe map> --lijst                      alleen wat er bij de release komt: web-lijst.json en de losse bestanden
+// Het spel zelf blijft gelijk; alleen index.html krijgt een kop die de lichte stand kiest, de videodriver ontziet (?plat, zie game/engine/beeld/platgl.js)
+// en een fout op het scherm zet, want op de Switch is geen console te zien. Steden en landen zitten er niet in: die komen uit hun eigen pakket.
+// Het startscherm (switch/source/web.c) haalt met web-lijst.json op wat er nieuw is: gewone bestanden uit de repository, en wat hier gemaakt is (los)
+// bij de release.
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { zonderSteden } from '../../android/licht.mjs';
 
 const WORTEL = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..'),
   A = process.argv.slice(2),
   arg = (n, d) => (A.includes(n) ? A[A.indexOf(n) + 1] : d),
   uit = arg('--uit'),
-  stad = arg('--stad', 'nieuwegein'),
+  met = arg('--met', '').split(',').filter(Boolean),
   ID = 'com.jwh.openworld',
-  STAND = { q: 'zuinig', droog: '' };
+  LIJST = 'web-lijst.json',
+  STAND = { q: 'zuinig', droog: '' },
+  // de versie van de Switch-uitgave: zo komt ook een verandering in de kop of in sd.js bij de spelers aan
+  versie = readFileSync(path.join(WORTEL, 'switch/VERSIE'), 'utf8').trim();
 if (!uit || existsSync(uit)) throw new Error('geef met --uit een map die nog niet bestaat');
-if (!existsSync(path.join(WORTEL, 'game/steden', stad))) throw new Error(`de stad ${stad} staat niet in game/steden`);
 const doel = path.join(uit, 'switch/brewser/apps', ID),
-  steden = path.join(WORTEL, 'game/steden');
-cpSync(path.join(WORTEL, 'game'), doel, {
+  bron = path.join(WORTEL, 'game');
+cpSync(bron, doel, {
   recursive: true,
   filter: p => {
     if (/^(\._|\.DS_Store)/.test(path.basename(p))) return false;
-    const r = path.relative(steden, p); // van de steden gaat alleen de gekozen mee
-    return r.startsWith('..') || !r || r.split(path.sep)[0] === stad || !statSync(path.join(steden, r.split(path.sep)[0])).isDirectory(); // prettier-ignore
+    const r = path.relative(bron, p).split(path.sep);
+    return r[0] !== 'landen' && (r[0] !== 'steden' || r.length < 3) && !(r[0] === 'steden' && r[1] && r[1] !== 'steden.json');
   },
 });
+const steden = path.join(doel, 'steden/steden.json');
+writeFileSync(steden, JSON.stringify({ ...zonderSteden(JSON.parse(readFileSync(steden, 'utf8'))).lijst, steden: [] }) + '\n');
+cpSync(path.join(WORTEL, 'tools/switch/sd.js'), path.join(doel, 'sd.js'));
 /** Op de Switch verandert history.replaceState het adres niet en doen location.reload() en location.href = … niets. Het spel krijgt daarom een eigen
- *  adres-object (NG_PLEK); naar een ander adres gaan kan daar alleen met een echte tik op een link, dus die komt over het hele scherm.
+ *  adres-object (NG_PLEK). Naar een ander adres gaan loopt via het startscherm: het spel schrijft in wens.json wat het wil openen, start het
+ *  startscherm, en dat opent het spel meteen opnieuw. Lukt dat niet, dan komt er een link over het hele scherm; een tik daarop werkt altijd.
  *  import.meta.url en workers zijn er ook niet zeker: het eerste wordt bij het inpakken een vast adres, het tweede gaat uit (kern/platen.js kan zonder). */
 const kop = `<script>
 (() => {
@@ -36,14 +48,41 @@ const kop = `<script>
   globalThis.NG_HIER = thuis;
   globalThis.NG_SWITCH = true;
   try { globalThis.Worker = undefined; } catch (e) {}
+  const map = decodeURIComponent(thuis).replace(/^brewser:\\/\\//i, 'sdmc:/switch/brewser/'),
+    lees = p => new TextDecoder().decode(Switch.readFileSync(map + p));
+  let start = {};
+  try { start = JSON.parse(lees('start.json')); } catch (e) {}
+  globalThis.NG_START = { pakketten: [], ...start, versie: ${JSON.stringify(versie)} };
   if (!P.has('plat')) {
+    if (start.stad) P.set('stad', start.stad);
+    for (const [k, v] of new URLSearchParams(start.zoek || '')) P.set(k, v);
     P.set('plat', '');
     for (const [k, v] of Object.entries(${JSON.stringify(STAND)})) if (!P.has(k)) P.set(k, v);
-    if (!P.has('stad')) P.set('stad', ${JSON.stringify(stad)});
   }
   let nu = begin;
+  // Terug naar het startscherm; met u om daarna meteen dat te openen. Even wachten: het spel bewaart vlak ervoor nog van alles.
+  const naarStart = u => {
+    if (!start.terug || !globalThis.Switch?.Application) return false;
+    try {
+      if (u) {
+        const Q = new URLSearchParams(u.search);
+        for (const k of ['plat', 'stad', ...Object.keys(${JSON.stringify(STAND)})]) Q.delete(k);
+        const zoek = Q.size || [...Q].length ? '?' + Q : '';
+        Switch.writeFileSync(map + 'wens.json', JSON.stringify({ stad: u.searchParams.get('stad') || start.stad, zoek }));
+      }
+      const app = new Switch.Application(start.terug);
+      setTimeout(() => { try { app.launch(); } catch (e) { meld('' + e.message); } }, 500);
+      return true;
+    } catch (e) {
+      console.error('[openworld] startscherm: ' + e.message);
+      return false;
+    }
+  };
+  globalThis.NG_NAAR_START = () => naarStart() || globalThis.Switch?.exit?.();
   const ga = naar => {
     const u = new URL(naar, nu.href);
+    // een andere stad of een ander pakket kiezen doe je in het startscherm zelf
+    if (naarStart(u.searchParams.has('begin') || u.searchParams.has('pakket') || u.searchParams.has('plek') ? null : u)) return;
     for (const k of ['plat', ...Object.keys(${JSON.stringify(STAND)})]) if (!u.searchParams.has(k)) u.searchParams.set(k, P.get(k) || '');
     const a = document.createElement('a');
     a.id = 'ng-verder';
@@ -74,9 +113,14 @@ const kop = `<script>
   const M = globalThis.nxjsPageModules;
   if (M && globalThis.Switch) {
     try {
-      const pad = decodeURIComponent(thuis).replace(/^brewser:\\/\\//i, 'sdmc:/switch/brewser/') + 'modules.json',
-        A = JSON.parse(new TextDecoder().decode(Switch.readFileSync(pad)));
+      const A = JSON.parse(lees('modules.json'));
       for (const k in A) M.setSource(new URL(k, thuis).href, A[k]);
+      let n = 0;
+      globalThis.NG_MODULE = t => {
+        const u = new URL('pakketcode/' + n++ + '.js', thuis).href;
+        M.setSource(u, t);
+        return u;
+      };
     } catch (e) {
       meld('modules klaarzetten: ' + e.message);
     }
@@ -105,13 +149,14 @@ const modules = {};
     else if (e.name.endsWith('.js')) {
       const oud = readFileSync(p, 'utf8'),
         t = r.startsWith('vendor/') ? oud : pasAan(oud, r);
-      if (t !== oud) writeFileSync(p, t);
-      modules[r] = t;
+      modules[r] = r === 'main.js' ? "import './sd.js';\n" + t : t;
+      // op de kaart staat alleen het begin als los bestand; de rest komt uit modules.json
+      if (r === 'main.js') writeFileSync(p, modules[r]);
+      else rmSync(p);
     }
   }
 })(doel);
 writeFileSync(path.join(doel, 'modules.json'), JSON.stringify(modules));
-const { versie } = JSON.parse(readFileSync(path.join(WORTEL, 'game/engine/versie.json'), 'utf8'));
 writeFileSync(
   path.join(doel, 'manifest.json'),
   JSON.stringify(
@@ -123,10 +168,11 @@ writeFileSync(
       description: '<p>Een echte stad om in rond te lopen, te rijden en te spelen.</p>',
       entry: 'index.html',
       categories: ['Games'],
-      permissions: [],
+      permissions: ['network', 'storage', 'device_info'], // device_info: ons eigen startscherm weer openen
       compatibility: ['switch', 'web'],
       allowed_origins: ['https://jwhengeveld.github.io', 'https://raw.githubusercontent.com'],
-      exitGame: 'PLUS',
+      // + is in het spel het menu, en de andere knoppen horen ook bij het spel
+      buttonMapping: Object.fromEntries(['back', 'forward', 'reload', 'addressBar', 'home', 'bookmark'].map(k => [k, ''])),
       fullscreen: true,
       hideMouseDocked: true,
       hideMouseUndocked: true,
@@ -135,13 +181,49 @@ writeFileSync(
     2
   ) + '\n'
 );
-let bytes = 0,
-  aantal = 0;
-const tel = m => {
-  for (const e of readdirSync(m, { withFileTypes: true })) {
-    if (e.isDirectory()) tel(path.join(m, e.name));
-    else ((bytes += statSync(path.join(m, e.name)).size), aantal++);
+// ---- de lijst voor het startscherm
+const bestanden = [],
+  los = path.join(uit, 'release'),
+  sha = b => createHash('sha256').update(b).digest('hex');
+if (A.includes('--lijst')) mkdirSync(los, { recursive: true });
+(function door(m) {
+  for (const e of readdirSync(m, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+    const p = path.join(m, e.name),
+      pad = path.relative(doel, p).split(path.sep).join('/');
+    if (e.isDirectory()) {
+      if (readdirSync(p).length) door(p);
+      else rmSync(p, { recursive: true });
+      continue;
+    }
+    const b = readFileSync(p),
+      o = path.join(bron, pad),
+      zelfde = existsSync(o) && readFileSync(o).equals(b),
+      naam = 'web-' + pad.replaceAll('/', '-');
+    if (!/^[\w./-]+$/.test(pad) || pad.length > 150) throw new Error(`deze naam kan het startscherm niet aan: ${pad}`);
+    bestanden.push({ pad, grootte: b.length, hash: sha(b), ...(!zelfde && { los: naam }) });
+    if (!zelfde && A.includes('--lijst')) writeFileSync(path.join(los, naam), b);
   }
-};
-tel(doel);
-console.log(`${ID} ${versie} met ${stad}: ${aantal} bestanden, ${(bytes / 1e6).toFixed(0)} MB in ${doel}`);
+})(doel);
+const lijst = JSON.stringify({ formaat: 1, id: 'webspel', versie, bestanden }) + '\n';
+writeFileSync(path.join(A.includes('--lijst') ? los : doel, LIJST), lijst);
+if (A.includes('--lijst')) rmSync(path.join(uit, 'switch'), { recursive: true });
+// ---- pakketten die er al bij zitten, zoals het startscherm ze neerzet
+for (const id of met) {
+  if (!/^[a-z0-9-]+$/.test(id)) throw new Error(`vreemde id: ${id}`);
+  const m = path.join(doel, 'steden', id),
+    aanbod = JSON.parse(readFileSync(path.join(WORTEL, 'aanbod.json'), 'utf8')).pakketten.find(p => p.id === id);
+  if (!aanbod) throw new Error(`${id} staat niet in aanbod.json`);
+  execFileSync(process.execPath, [path.join(WORTEL, 'tools/compileer.mjs'), 'uitgeven', id, m], { stdio: ['ignore', 'ignore', 'inherit'] });
+  const P = JSON.parse(readFileSync(path.join(m, 'pack.json'), 'utf8')),
+    er = new Set([...P.bestanden.map(b => b.pad), 'pack.json']);
+  (function schoon(n) {
+    for (const e of readdirSync(n, { withFileTypes: true })) {
+      const p = path.join(n, e.name);
+      if (e.isDirectory()) schoon(p);
+      else if (!er.has(path.relative(m, p).split(path.sep).join('/'))) rmSync(p);
+    }
+  })(m);
+  writeFileSync(path.join(m, 'bron.txt'), `https://raw.githubusercontent.com/${aanbod.pakket}/HEAD/`);
+}
+const bytes = bestanden.reduce((n, b) => n + b.grootte, 0);
+console.log(`${ID} ${versie}: ${bestanden.length} bestanden, ${(bytes / 1e6).toFixed(0)} MB, waarvan ${bestanden.filter(b => b.los).length} los${met.length ? ', met ' + met.join(' en ') : ''}`);

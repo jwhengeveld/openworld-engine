@@ -743,6 +743,7 @@ export default {
     'app.ophalen': 'Downloading update: {p}%',
     'app.klaar': 'Version {v} ready to install',
     'app.herstart': 'Restart & install',
+    'app.startscherm': 'To the start screen',
     'app.nieuwste': 'You’re playing the latest version (v{v})',
     'app.fout': 'Can’t check for updates right now',
     schermUit: 'Exit full screen',

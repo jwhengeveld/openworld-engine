@@ -197,7 +197,7 @@ static void proef_keuze(void) {
     g_keuze.spelers = 3; g_keuze.vanzelf = false; g_keuze.trillen = false; g_keuze.baan = 2;
     snprintf(g_keuze.stad, sizeof(g_keuze.stad), "ijsselstein"); snprintf(g_keuze.spel_id, sizeof(g_keuze.spel_id), "politie");
     keuze_bewaar();
-    g_keuze = (Keuze){"x", "", 0, 0, 1, true, true};
+    g_keuze = (Keuze){"x", "", 0, 0, 1, true, true, false};
     keuze_lees(s_sd);
     klopt(g_keuze.spelers == 3 && !g_keuze.vanzelf && !g_keuze.trillen && g_keuze.baan == 2 && !strcmp(g_keuze.stad, "ijsselstein") && g_sg.spellen[g_keuze.spel].soort == MODE_POLICE, "keuzes blijven bewaard");
 }

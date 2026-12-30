@@ -32,6 +32,7 @@ typedef struct {
     StadInfo hier;      // wat er op het toestel staat; lege versie als dat onbekend is
     bool in_lijst;
     StadInfo daar;      // wat de lijst of het pakket zegt; zonder in_lijst alleen naam en regio
+    char web[200], web_versie[16];  // de map switch/ van het pakket, ook als de gewone lijst voorgaat; voor het echte spel (web.h)
 } Stad;
 
 extern Stad g_steden[MAX_STEDEN];

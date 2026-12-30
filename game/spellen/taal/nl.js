@@ -747,6 +747,7 @@ export default {
     'app.ophalen': 'Update downloaden: {p}%',
     'app.klaar': 'Versie {v} klaar om te installeren',
     'app.herstart': 'Herstart & installeer',
+    'app.startscherm': 'Naar het startscherm',
     'app.nieuwste': 'Je speelt de nieuwste versie (v{v})',
     'app.fout': 'Kan nu niet op updates controleren',
     schermUit: 'Volledig scherm sluiten',

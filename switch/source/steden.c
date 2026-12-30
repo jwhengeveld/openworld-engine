@@ -169,6 +169,8 @@ void steden_zoek(void) {
         const int k = regel_voor(a->id);
         if (k < 0) continue;
         Stad* s = &g_steden[k];
+        snprintf(s->web, sizeof(s->web), "%s", a->basis);
+        snprintf(s->web_versie, sizeof(s->web_versie), "%s", a->versie);
         // het pakket gaat voor, tenzij de gewone lijst een hogere versie heeft
         if (a->sw == SW_JA && (!s->in_lijst || versie_vergelijk(a->versie, s->daar.versie) >= 0)) {
             s->in_lijst = true;

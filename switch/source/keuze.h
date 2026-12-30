@@ -7,6 +7,7 @@ typedef struct {
     int spel;                 // nummer in g_sg.spellen, hoort bij spel_id
     int baan, spelers;        // baan = nummer in de lijst van de stad
     bool trillen, vanzelf;    // vanzelf bijwerken
+    bool echt;                // het echte spel in plaats van een spel uit dit programma (web.h)
 } Keuze;
 extern Keuze g_keuze;
 

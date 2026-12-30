@@ -865,3 +865,12 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+------------------------------------------
+
+Brewser (alleen op de Switch: het programma waarin het spel draait. Ongewijzigd bijgevoegd, geen onderdeel van de code van dit spel)
+https://github.com/natureglass/Brewser
+
+Brewser is van natureglass en valt onder de Mozilla Public License 2.0: https://mozilla.org/MPL/2.0/
+Broncode van de bijgevoegde versie: https://github.com/natureglass/Brewser/tree/v0.1.1.31

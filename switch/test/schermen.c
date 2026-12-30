@@ -51,7 +51,7 @@ int main(int argc, char** argv) {
     s_in[0].aan = true;
     setvbuf(stdout, NULL, _IOLBF, 0);
     g_verf = false;
-    klopt(app_begin(argv[1], argv[2], (AppToestel){.netwerk = true, .zelf_bijwerken = true}), "begint");
+    klopt(app_begin(argv[1], argv[2], (AppToestel){.netwerk = true, .zelf_bijwerken = true, .starter = "sdmc:/switch/n.nro"}), "begint");
     beelden(2);
     klopt(!menu_is_pauze(), "opent op Start");
     for (int i = 0; i < 4; i++) druk(K_L);
@@ -175,6 +175,26 @@ int main(int argc, char** argv) {
     beelden(400); foto("27-meetrit-4"); klopt(g_players == 4, "daarna met vier spelers");
     for (int i = 0; i < 3000 && g_zelf; i++) beelden(1);
     beelden(1); foto("28-meetrit-klaar"); klopt(!g_zelf && !menu_is_pauze(), "en komt terug met de uitslag"); druk(K_A);
+    // het echte spel: kiezen, een keer ophalen, en daarna meteen openen
+    for (int i = 0; i < 7; i++) druk(K_L);
+    { const int d = steden_index("nieuwegein"), nu = steden_index(g_keuze.stad), m = g_n_steden + 1;
+      klopt(d >= 0, "de stad met een pakket");
+      for (int i = 0; i < (d - nu + m) % m; i++) druk(K_NEER);
+      druk(K_A); wacht_net();
+      klopt(!strcmp(g_keuze.stad, "nieuwegein"), "gekozen"); }
+    for (int i = 0; i < 7; i++) druk(K_L);
+    druk(K_R);
+    for (int i = 0; i < 12 && !menu_op_web(); i++) druk(K_OP);
+    foto("40-echt-spel");
+    druk(K_A); foto("41-echt-start"); klopt(g_keuze.echt, "het echte spel gekozen");
+    druk(K_L); foto("42-echt-terug"); druk(K_R);
+    druk(K_PLUS); beelden(3); foto("43-echt-vraag"); klopt(s_laatst != APP_WEB, "vraagt eerst");
+    druk(K_A); foto("44-echt-ophalen");
+    for (int i = 0; i < 900 && s_laatst != APP_WEB; i++) { usleep(10000); beelden(1); }
+    klopt(s_laatst == APP_WEB, "opgehaald en open");
+    druk(K_PLUS); for (int i = 0; i < 20 && s_laatst != APP_WEB; i++) beelden(1);
+    klopt(s_laatst == APP_WEB, "de tweede keer opent het meteen");
+    beelden(2);
     for (int i = 0; i < 7; i++) druk(K_L);
     druk(K_B);
     foto("22-afsluiten");

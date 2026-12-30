@@ -243,7 +243,7 @@ const nuUit = () => {
 };
 export const loadSet = () => {
   const desk = typeof window !== 'undefined' && window.NG_DESKTOP;
-  G.desktop = !!desk;
+  G.desktop = !!desk && !globalThis.NG_SWITCH;
   G.set = {
     vol: 0.7,
     muz: 0.6,
@@ -334,6 +334,10 @@ function initDesktop() {
       });
     };
     quit.onclick = () => D.quit?.();
+    if (globalThis.NG_SWITCH) {
+      chk.hidden = true;
+      quit.textContent = tekst('doen.app.startscherm');
+    }
     D.onUpdate?.(ev => {
       if (ev.status === 'available') {
         ban.hidden = false;

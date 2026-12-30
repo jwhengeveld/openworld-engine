@@ -11,6 +11,7 @@ typedef struct {
 } Deel;
 typedef struct {
     Deel programma, spel;
+    Deel web, brewser;             // het echte spel (de lijst met zijn bestanden) en wat het draait, zie web.h
     char vast[41];                 // de vastgezette stand van de repository waar de gegevens bij horen, of leeg
 } Overzicht;
 

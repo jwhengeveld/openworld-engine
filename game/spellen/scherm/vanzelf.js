@@ -14,7 +14,7 @@ const inMenu = () => document.body.classList.contains('start') || !$('menu')?.hi
 
 /** `mag` kan het tegenhouden of zuinig maken: de Android-app kent de keuze voor wifi */
 export function begin({ mag = async () => ({}) } = {}) {
-  if (new URLSearchParams(location.search).has('offline')) return;
+  if (globalThis.NG_SWITCH || new URLSearchParams(location.search).has('offline')) return; // op de Switch doet het startscherm dit
   let bezig = false;
   const kijk = async () => {
     if (bezig || !window.ready || document.hidden || navigator.onLine === false || !inMenu()) return;

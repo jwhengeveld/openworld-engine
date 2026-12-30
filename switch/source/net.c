@@ -11,6 +11,7 @@
 #include "sha256.h"
 #include "spelgegevens.h"
 #include "starter.h"
+#include "web.h"
 
 #define LIJST_MAX (256 * 1024)
 #define RUIMTE_OVER (4 * 1024 * 1024)
@@ -33,6 +34,8 @@ static atomic_uint s_nu = 0, s_totaal = 0;
 static NetTaak s_taak;
 static StadInfo s_stad;
 static Deel s_deel;
+static WebVraag s_web;
+static uint32_t s_voor = 0;  // bytes van eerdere bestanden in dezelfde taak
 static char s_lijst[LIJST_MAX + 1];
 static char s_tekst[AANBOD_MAX_BYTES + 1];  // het aanbod en de lijstjes
 static StadInfo s_aanbod[MAX_STEDEN];
@@ -100,7 +103,7 @@ static size_t vang_bestand(char* p, size_t een, size_t n, void* u) {
     if (fwrite(p, 1, n, v->f) != n) { v->schijf = true; return 0; }
     sha256_voeg(&v->sha, p, n);
     v->n += (uint32_t)n;
-    atomic_store(&s_nu, v->n);
+    atomic_store(&s_nu, s_voor + v->n);
     return n;
 }
 static int kijk(void* u, curl_off_t a, curl_off_t b, curl_off_t c, curl_off_t d) {
@@ -156,8 +159,7 @@ static bool haal(const char* basis, const char* pad, curl_write_callback vang, v
     return false;
 }
 
-// Haalt één bestand naar half en kijkt grootte en controlegetal na. Bij alles wat misgaat verdwijnt half weer.
-static NetStand haal_bestand(const char* basis, const char* pad, const char* half, uint32_t grootte, const char* sha256, bool volg) {
+NetStand net_bestand(const char* basis, const char* pad, const char* half, uint32_t grootte, const char* sha256, bool volg) {
     remove(half);
     // er moet meer over blijven dan alleen dit bestand: de oude versie staat er nog naast
     const long long vrij = ruimte_vrij(s_sd);
@@ -186,29 +188,45 @@ static NetStand werk_stad(void) {
     char half[320];
     if (!steden_klaar_voor(&s_stad, half, sizeof(half))) { fout("De stad heeft geen geldige naam."); return NET_MIS; }
     const bool pakket = s_stad.basis[0] != '\0';
-    const NetStand st = haal_bestand(pakket ? s_stad.basis : s_bron, s_stad.pad, half, s_stad.grootte, s_stad.sha256, !pakket);
+    const NetStand st = net_bestand(pakket ? s_stad.basis : s_bron, s_stad.pad, half, s_stad.grootte, s_stad.sha256, !pakket);
     if (st == NET_KLAAR && !steden_zet(&s_stad)) { fout("Dit is geen goede stad voor dit spel."); return NET_MIS; }
     return st;
 }
 static NetStand werk_spel(void) {
     char half[320];
     spelgegevens_klaar_voor(s_sd, half, sizeof(half));
-    const NetStand st = haal_bestand(s_bron, s_deel.pad, half, s_deel.grootte, s_deel.sha256, true);
+    const NetStand st = net_bestand(s_bron, s_deel.pad, half, s_deel.grootte, s_deel.sha256, true);
     if (st == NET_KLAAR && !spelgegevens_zet(s_sd)) { fout("De spelgegevens passen niet bij dit programma."); return NET_MIS; }
     return st;
 }
 static NetStand werk_programma(void) {
     char half[320];
     starter_klaar_voor(s_sd, half, sizeof(half));
-    const NetStand st = haal_bestand(s_release, s_deel.pad, half, s_deel.grootte, s_deel.sha256, true);
+    const NetStand st = net_bestand(s_release, s_deel.pad, half, s_deel.grootte, s_deel.sha256, true);
     if (st == NET_KLAAR && !starter_zet_klaar(s_sd, s_deel.versie, s_deel.sha256)) { fout("Dit is geen goed programma voor dit toestel."); return NET_MIS; }
     return st;
 }
-static bool haal_tekst(const char* basis, const char* pad, size_t max, bool volg) {
-    Tekst t = {s_tekst, 0, max};
+bool net_tekst(const char* basis, const char* pad, char* uit, size_t max, bool volg) {
+    Tekst t = {uit, 0, max};
     const bool ok = haal(basis, pad, vang_lijst, &t, volg);
-    s_tekst[ok ? t.n : 0] = '\0';
+    uit[ok ? t.n : 0] = '\0';
     return ok;
+}
+static bool haal_tekst(const char* basis, const char* pad, size_t max, bool volg) { return net_tekst(basis, pad, s_tekst, max, volg); }
+void net_tel(uint32_t voor, uint32_t totaal) { s_voor = voor; atomic_store(&s_nu, voor); atomic_store(&s_totaal, totaal); }
+bool net_gestopt(void) { return atomic_load(&s_stop); }
+void net_zeg(const char* t) { fout(t); }
+// de lijst en wat er alleen voor de Switch gemaakt is staan bij de release, de rest in de repository op dezelfde stand
+static NetStand werk_web(void) {
+    char bestanden[256], brewser[256];
+    if (s_eigen) {
+        snprintf(bestanden, sizeof(bestanden), "%.240sgame/", s_bron);
+        snprintf(brewser, sizeof(brewser), "%s", s_bron);
+    } else {
+        snprintf(bestanden, sizeof(bestanden), NET_REPO "%s/game/", g_overzicht.vast[0] ? g_overzicht.vast : "main");
+        snprintf(brewser, sizeof(brewser), NET_BREWSER "%s/", s_web.brewser.versie);
+    }
+    return web_haal(&s_web, s_release, bestanden, brewser, true);
 }
 // aanbod.json en per stad switch/lijst.json. Een eigen bron mag een eigen aanbod.json hebben.
 static void werk_aanbod(void) {
@@ -249,12 +267,13 @@ static NetStand werk_lijst(void) {
 }
 static void* werk(void* u) {
     (void)u;
-    const NetStand uit = s_taak == TAAK_LIJST ? werk_lijst() : s_taak == TAAK_STAD ? werk_stad() : s_taak == TAAK_SPEL ? werk_spel() : werk_programma();
+    const NetStand uit = s_taak == TAAK_LIJST ? werk_lijst() : s_taak == TAAK_STAD ? werk_stad() : s_taak == TAAK_SPEL ? werk_spel() : s_taak == TAAK_WEB ? werk_web() : werk_programma();
     atomic_store(&s_stand, uit);
     return NULL;
 }
 static bool start(NetTaak t, uint32_t totaal) {
     s_taak = t;
+    s_voor = 0;
     s_fout[0] = '\0';
     atomic_store(&s_stop, false);
     atomic_store(&s_nu, 0);
@@ -278,6 +297,12 @@ bool net_haal_stad(const StadInfo* s) {
     zet_stand();
     s_stad = *s;
     return start(TAAK_STAD, s->grootte);
+}
+bool net_haal_web(const WebVraag* v) {
+    if (!s_curl || net_stand() != NET_VRIJ || web_leeg(v)) return false;
+    s_web = *v;
+    zet_stand();
+    return start(TAAK_WEB, 0);
 }
 bool net_haal_deel(NetTaak taak, const Deel* d) {
     if (!s_curl || net_stand() != NET_VRIJ || !d->er || (taak != TAAK_SPEL && taak != TAAK_PROGRAMMA)) return false;

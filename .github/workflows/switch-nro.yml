@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'switch/**'
+      - 'tools/switch/**'
+      - 'game/engine/versie.json'
       - '.github/workflows/switch-nro.yml'
   workflow_dispatch:
 
@@ -35,8 +37,30 @@ jobs:
           sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
           python3 switch/test/proef.py
 
-  build-switch:
+  # het echte spel uit game/, voor Brewser: een keer als losse bestanden voor het bijwerken, een keer compleet voor de SD-kaart
+  webspel:
     needs: proeven
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: pip install numpy Pillow
+      - run: |
+          node tools/switch/webversie.mjs --uit web-los --lijst
+          node tools/switch/webversie.mjs --uit web-kaart --met nieuwegein,land-nl
+          cmp web-los/release/web-lijst.json web-kaart/switch/brewser/apps/com.jwh.openworld/web-lijst.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webspel
+          path: |
+            web-los/release
+            web-kaart
+          retention-days: 3
+
+  build-switch:
+    needs: [proeven, webspel]
     runs-on: ubuntu-latest
     container:
       image: devkitpro/devkita64:latest
@@ -86,8 +110,20 @@ jobs:
           EOF
 
       # hierin lezen de toestellen of er iets nieuws is; het hoort bij precies deze .nro en deze commit
+      - uses: actions/download-artifact@v4
+        with:
+          name: webspel
+          path: webspel
+
       - name: Overzicht voor het bijwerken
-        run: python3 switch/tools/overzicht.py switch/nieuwegein.nro --vast "${{ github.sha }}" --uit switch/overzicht.json
+        run: python3 switch/tools/overzicht.py switch/nieuwegein.nro --vast "${{ github.sha }}" --uit switch/overzicht.json --web webspel/web-los/release/web-lijst.json
+
+      # Brewser (MPL-2.0) gaat ongewijzigd mee; sdkaart.py kijkt het controlegetal na
+      - name: Zip voor de SD-kaart
+        run: |
+          v=$(python3 -c "import json;print(json.load(open('switch/brewser/versie.json'))['versie'])")
+          curl -fsSL --retry 3 -o /tmp/brewser.nro "https://github.com/natureglass/Brewser/releases/download/v$v/brewser.nro"
+          python3 switch/tools/sdkaart.py --web webspel/web-kaart --nro switch/nieuwegein.nro --brewser /tmp/brewser.nro --uit switch/openworld-switch-compleet.zip
 
       - name: Package nieuwegein-switch-nsp-kit.zip
         run: |
@@ -114,13 +150,21 @@ jobs:
           make_latest: false
           name: Nieuwegein 3D — Switch (homebrew, .nro + .nsp Kit)
           body: |
-            De eigen, eenvoudiger Switch-versie (homebrew) van de Openworld Engine, met een startscherm: kies een stad, een spel, het aantal spelers en een baan. Er zitten geen steden in: je kiest er een uit de goedgekeurde lijst en het startscherm haalt hem op naar de SD-kaart. Daarna speel je ook zonder internet.
+            **Experimenteel.** De Openworld Engine voor de Switch (homebrew), met een startscherm: kies een stad, een spel en extra's.
+
+            - **Het echte spel**: hetzelfde spel als op de computer en de telefoon. Dit deel is nog niet op een echte Switch getest; laat het weten als het bij jou wel of niet werkt.
+            - **Lichte spellen**: Kart GP, Tijdrit, Vrij rondrijden en Politiejacht, voor 1 tot 4 spelers.
 
             Je installeert hem één keer. Daarna haalt het programma zelf updates op: van zichzelf, van de spellen en banen en van je steden. Dat kun je uitzetten op het tabblad Toestel. Had je versie 1, zet deze dan nog één keer met de hand op de kaart.
 
-            - **Optie 1 (`nieuwegein.nro`)**: zet hem in `sdmc:/switch/nieuwegein/nieuwegein.nro` (geen `prod.keys` nodig).
-            - **Optie 2 (`nieuwegein-switch-nsp-kit.zip`)**: bevat `ExeFS` (`NSO0` + `NPDM`), `RomFS`, `Control` (`control.nacp` + icoon) en `build_nsp.sh`/`build_nsp.bat` om met je eigen `prod.keys` en `hacbrewpack` een `.nsp` te bouwen. Een tegel werkt het programma zelf niet bij, wel de spellen, banen en steden.
+            - **Alles in één (`openworld-switch-compleet.zip`)**: zet de map `switch` op je SD-kaart. Nieuwegein en Nederland zitten erin. Open het Homebrew Menu met R ingedrukt op een gewoon spel, dan is er genoeg geheugen.
+            - **Klein (`nieuwegein.nro`)**: zet hem in `sdmc:/switch/nieuwegein/nieuwegein.nro`. Steden en het echte spel haalt hij op als je ze kiest.
+            - **Als tegel (lichte spellen) (`nieuwegein-switch-nsp-kit.zip`)**: bevat `ExeFS` (`NSO0` + `NPDM`), `RomFS`, `Control` (`control.nacp` + icoon) en `build_nsp.sh`/`build_nsp.bat` om met je eigen `prod.keys` en `hacbrewpack` een `.nsp` te bouwen. Een tegel werkt het programma zelf niet bij, wel de spellen, banen en steden.
+
+            Het echte spel draait in [Brewser](https://github.com/natureglass/Brewser) van natureglass. Dat zit ongewijzigd in de zip, onder de Mozilla Public License 2.0; de broncode staat [hier](https://github.com/natureglass/Brewser/tree/v0.1.1.31). Dit project hoort niet bij de makers van Brewser en niet bij Nintendo.
           files: |
             switch/nieuwegein.nro
             switch/nieuwegein-switch-nsp-kit.zip
             switch/overzicht.json
+            switch/openworld-switch-compleet.zip
+            webspel/web-los/release/*

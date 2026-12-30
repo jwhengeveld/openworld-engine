@@ -26,6 +26,8 @@ int overzicht_lees(const char* json) {
     memset(&g_overzicht, 0, sizeof(g_overzicht));
     lees_deel(json_veld(json, "programma"), &g_overzicht.programma, NRO_MAX_BYTES);
     lees_deel(json_veld(json, "spel"), &g_overzicht.spel, SG_MAX_BYTES - 1);
+    lees_deel(json_veld(json, "web"), &g_overzicht.web, 2 * 1024 * 1024);
+    lees_deel(json_veld(json, "brewser"), &g_overzicht.brewser, 150 * 1000 * 1000);
     char v[41];
     if (json_tekst(json_veld(json, "vast"), v, sizeof(v)) && strlen(v) == 40 && strspn(v, "0123456789abcdef") == 40) memcpy(g_overzicht.vast, v, 41);
     return n;

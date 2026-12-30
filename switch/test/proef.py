@@ -98,7 +98,7 @@ def zet_aanbod(adres):
             ('uitbreiding', 'kapot', 'Kapot', None)):
         extra.append({'soort': soort, 'id': id_, 'naam': naam, 'beschrijving': 'Een proefpakket.', 'pakket': f'{adres}/pakket/{id_}/'})
         BESTANDEN[f'/pakket/{id_}/switch/lijst.json'] = json.dumps({'formaat': 1, 'id': id_, 'versie': '1.0.0', 'doet': doet}).encode()
-    BESTANDEN['/menu/aanbod.json'] = json.dumps({'formaat': 1, 'pakketten': aanbod(adres, ['zonder']) + extra}).encode()
+    BESTANDEN['/menu/aanbod.json'] = json.dumps({'formaat': 1, 'pakketten': aanbod(adres, ['zonder']) + [{'soort': 'stad', 'id': 'nieuwegein', 'naam': 'Nieuwegein', 'regio': 'Utrecht, NL', 'pakket': f'{adres}/pakweb/nieuwegein/'}] + extra}).encode()
 
 
 def nro(versie):
@@ -149,6 +149,49 @@ def overzichten():
         assert geweigerd
     for naam, o in (('bij', bij), ('groot', groot), ('fout', fout)):
         BESTANDEN[f'/{naam}/overzicht.json'] = json.dumps(o).encode()
+
+
+def web(adres):
+    """het echte spel in vijf standen, met een stad, een land en een uitbreiding die eigen pakketten zijn"""
+    def regel(pad, data, **anders):
+        return {'pad': pad, 'grootte': len(data), 'hash': hashlib.sha256(data).hexdigest(), **anders}
+
+    for id_, soort, bestanden in (('dorp', 'stad', {'stad.json': b'{}', 'data/net.bin': b'net 1'}), ('land-nl', 'land', {'land.js': b'land'}),
+                                  ('muts', 'uitbreiding', {'uitbreiding.js': b'muts'})):
+        L = [regel(p, d) for p, d in bestanden.items()]
+        for p, d in bestanden.items():
+            BESTANDEN[f'/pakweb/{id_}/{p}'] = d
+        BESTANDEN[f'/pakweb/{id_}/pack.json'] = json.dumps({'formaat': 2, 'soort': soort, 'id': id_, 'versie': '1.0.0', 'bestanden': L}).encode()
+        sw = {'formaat': 1, 'id': id_, 'versie': '1.0.0', 'grootte': len(GOED), 'sha256': hashlib.sha256(GOED).hexdigest(), 'doet': {}}
+        BESTANDEN[f'/pakweb/{id_}/switch/lijst.json'] = json.dumps(sw).encode()
+    # in het nagespeelde menu: een stad die in de gewone lijst staat en waarvan het pakket geen deel voor de lichte versie heeft
+    for id_, soort, weg in (('nieuwegein', 'stad', 'pakweb'), ('land-nl', 'land', 'pakket'), ('kabouters', 'uitbreiding', 'pakket'), ('sportwagens', 'uitbreiding', 'pakket')):
+        BESTANDEN[f'/{weg}/{id_}/a.txt'] = id_.encode()
+        BESTANDEN[f'/{weg}/{id_}/pack.json'] = json.dumps({'formaat': 2, 'soort': soort, 'id': id_, 'versie': '1.0.0', 'bestanden': [regel('a.txt', id_.encode())]}).encode()
+    pakketten = [{'soort': s, 'id': i, 'naam': i, 'regio': 'Utrecht, NL', 'pakket': f'{adres}/pakweb/{i}/'} for s, i in
+                 (('stad', 'dorp'), ('land', 'land-nl'), ('uitbreiding', 'muts'))]
+    brewser = b'B' * 1_100_000
+
+    def stand(map_, versie, main, los, server=None, extra=()):
+        L = [regel('main.js', main, los='web-main.js'), *(regel(p, d) for p, d in los.items()), *extra]
+        BESTANDEN[f'/{map_}/web-main.js'] = main
+        for p, d in {**los, **(server or {})}.items():
+            BESTANDEN[f'/{map_}/game/{p}'] = d
+        lijst_ = json.dumps({'formaat': 1, 'id': 'webspel', 'versie': versie, 'bestanden': L}).encode()
+        BESTANDEN[f'/{map_}/overzicht.json'] = json.dumps({'formaat': 1, 'steden': [], 'web': deel(map_, 'web-lijst.json', versie, lijst_),
+                                                           'brewser': deel(map_, 'brewser.nro', '0.1.1.31', brewser)}).encode()
+        BESTANDEN[f'/{map_}/aanbod.json'] = json.dumps({'formaat': 1, 'pakketten': pakketten}).encode()
+
+    stand('web1', '1.0.0', b'een', {'tex/a.txt': b'aa', 'oud.txt': b'weg straks'})
+    stand('web2', '2.0.0', b'twee', {'tex/a.txt': b'aa'}, {'tex/a.txt': b'xx'})
+    stand('web3', '3.0.0', b'drie', {'tex/b.txt': b'bb', 'tex/c.txt': b'cc'}, {'tex/c.txt': b'xx'})
+    stand('web4', '3.0.0', b'drie', {'tex/b.txt': b'bb', 'tex/c.txt': b'cc'}, {'tex/b.txt': b'xx'})
+    stand('web5', '4.0.0', b'vier', {}, extra=[regel('../../../geheim', b'x')])
+    BESTANDEN['/menu/overzicht.json'] = json.dumps({'formaat': 1, 'steden': json.loads(BESTANDEN['/menu/cities.json'])['steden'],
+                                                    'web': json.loads(BESTANDEN['/web1/overzicht.json'])['web'],
+                                                    'brewser': deel('menu', 'brewser.nro', '0.1.1.31', brewser)}).encode()
+    for p in ('web-lijst.json', 'web-main.js', 'game/tex/a.txt', 'game/oud.txt'):
+        BESTANDEN[f'/menu/{p}'] = BESTANDEN[f'/web1/{p}']
 
 
 class Bron(http.server.BaseHTTPRequestHandler):
@@ -207,7 +250,7 @@ def main():
         with tempfile.TemporaryDirectory() as werk:
             sys.exit(rijden(werk, True))
     beelden = sys.argv[sys.argv.index('--beelden') + 1] if '--beelden' in sys.argv else None
-    los = [os.path.join(BRON, n + '.c') for n in ('steden', 'aanbod', 'extras', 'net', 'json', 'sha256', 'wereld', 'bestand', 'overzicht', 'spelgegevens', 'starter')]
+    los = [os.path.join(BRON, n + '.c') for n in ('steden', 'aanbod', 'extras', 'net', 'json', 'sha256', 'wereld', 'bestand', 'overzicht', 'spelgegevens', 'starter', 'web')]
     spel = [os.path.join(BRON, n + '.c') for n in ('app', 'menu', 'spel', 'tekenen', 'letters', 'bijwerken', 'hud', 'keuze', 'kwaliteit', 'stadkaart', 'verkeersnet')]
     bij = [os.path.join(BRON, n + '.c') for n in ('bijwerken', 'keuze')]
     with tempfile.TemporaryDirectory() as werk:
@@ -226,9 +269,16 @@ def main():
             shutil.copytree(os.path.join(CITIES, n), os.path.join(werk, 'rom', 'cities', n))
         shutil.copy(os.path.join(SWITCH, 'romfs', 'spel.json'), os.path.join(werk, 'rom'))
         overzichten()
+        web(adres)
         proef = os.path.join(werk, 'ophalen')
         bouw(proef, os.path.join(HIER, 'ophalen.c'), *los, vlaggen=['-DNET_PROEF'])
         uit = subprocess.run([proef, werk, adres]).returncode
+
+        proef = os.path.join(werk, 'web')
+        kaart = os.path.join(werk, 'kaart')
+        os.makedirs(kaart)
+        bouw(proef, os.path.join(HIER, 'web.c'), *los, vlaggen=['-DNET_PROEF'])
+        uit |= subprocess.run([proef, kaart, adres]).returncode
 
         # de kaart valt stil als de stroom uitvalt: rename en remove lopen langs een teller
         proef = os.path.join(werk, 'bijwerken')

@@ -75,6 +75,7 @@ async function haalStadJson(stadId) {
       updateUrl: j.updateUrl || stadUrl,
     };
   }
+  if (globalThis.NG_SWITCH) return globalThis.NG_DESKTOP.stad(stadId); // op de Switch: van de SD-kaart (tools/switch/sd.js)
   // een stad die bij het spel hoort komt van de server; staat hij daar niet (of is er geen verbinding), dan uit de los geïnstalleerde pakketten
   let r = null;
   try {

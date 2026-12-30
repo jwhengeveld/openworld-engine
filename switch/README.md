@@ -1,6 +1,9 @@
 # Openworld Engine voor Switch (homebrew)
 
-Een eigen, eenvoudiger versie van het spel in C, met libnx en OpenGL ES 2.0. De webversie (Three.js en WebGPU) draait niet op het toestel; deze versie heeft daarom eigen beelden, eigen spelregels en een eigen, klein stadsformaat (`NGW1`).
+Eén startscherm (in C, met libnx en OpenGL ES 2.0) met twee soorten spel erachter:
+
+- **Het echte spel** (experimenteel): de webversie uit `game/`, met dezelfde steden, landen en uitbreidingen als op de computer en de telefoon. Het draait in [Brewser](https://github.com/natureglass/Brewser). Zie [Het echte spel](#het-echte-spel).
+- **Lichte spellen**: eigen beelden, eigen spelregels en een eigen, klein stadsformaat (`NGW1`), voor 1 tot 4 spelers.
 
 - **Startscherm**: kies een stad, een spel, het aantal spelers en een baan.
 - **Geen steden in het programma**: je kiest er een uit de goedgekeurde lijst en hij wordt opgehaald naar de SD-kaart. De modellen en geluiden maakt het programma zelf.
@@ -10,7 +13,9 @@ Een eigen, eenvoudiger versie van het spel in C, met libnx en OpenGL ES 2.0. De 
 
 ## Op het toestel zetten
 
-**Als `.nro`** (geen `prod.keys` nodig): kopieer `nieuwegein.nro` naar `sdmc:/switch/nieuwegein/nieuwegein.nro` en start hem via het Homebrew Menu. Houd bij het openen van een spel `R` ingedrukt, dan krijgt het programma al het geheugen. Open je het via het album, dan is er minder geheugen; het programma zegt dat.
+**Alles in één**: pak `openworld-switch-compleet.zip` uit en zet de map `switch` op de SD-kaart. Nieuwegein, Nederland, het echte spel en Brewser zitten erin.
+
+**Klein, als `.nro`** (geen `prod.keys` nodig): kopieer `nieuwegein.nro` naar `sdmc:/switch/nieuwegein/nieuwegein.nro` en start hem via het Homebrew Menu. Houd bij het openen van een spel `R` ingedrukt, dan krijgt het programma al het geheugen. Open je het via het album, dan is er minder geheugen; het programma zegt dat.
 
 **Als tegel op het thuisscherm** (`.nsp`): pak `nieuwegein-switch-nsp-kit.zip` uit, zorg dat `hacbrewpack` in je `PATH` staat en draai `./build_nsp.sh /pad/naar/prod.keys` (Windows: `build_nsp.bat`). Een `.nsp` wordt versleuteld met de sleutels van je eigen toestel; die leveren wij niet mee. Een tegel haalt wel steden, spellen en banen op, maar vervangt het programma zelf niet: dat laat het systeem niet toe.
 
@@ -171,6 +176,7 @@ docker run --rm -v "$PWD:/werk" -w /werk devkitpro/devkita64:latest make -C swit
 | `app.c`, `menu.c`, `keuze.c` | wisselen tussen startscherm, spel en pauze; de schermen; je laatste keuzes |
 | `starter.c`, `bijwerken.c`, `overzicht.c` | welke versie er start, en wat er nieuw is |
 | `aanbod.c` | het aanbod en de lijstjes per stad nakijken |
+| `web.c` | het echte spel: ophalen, bijhouden en openen |
 | `net.c`, `bestand.c`, `json.c`, `sha256.c` | ophalen, veilig wegschrijven, lezen en het controlegetal |
 | `spel.c`, `spelgegevens.c`, `verkeersnet.c` | spelregels, spellen en banen, het net van straten met de routes |
 | `tekenen.c`, `hud.c`, `letters.c`, `kwaliteit.c` | de wereld, wat je tijdens het rijden ziet, de letters, meten en bijstellen |
@@ -195,18 +201,34 @@ Doel: 60 beelden per seconde, en nooit minder dan 40 (25 ms per beeld).
 
 Gebruikte bibliotheken: [libnx](https://github.com/switchbrew/libnx) (ISC), [curl](https://curl.se) (curl-licentie), [zlib](https://zlib.net) (zlib) en [Mesa](https://mesa3d.org) (MIT), zoals devkitPro ze levert.
 
-## De WebGL-versie (proef)
+## Het echte spel
 
-Naast deze app is er een tweede vorm: het echte spel uit `game/`, met dezelfde pakketten als op Android en de website. Het draait in
-[Brewser](https://github.com/natureglass/Brewser), een los programma dat webapps op de Switch uitvoert; dat installeer je zelf. Er zit geen code van Brewser in dit project.
+Op het tabblad Spel staat bovenaan "Het echte spel". Stad en extra's kies je zoals bij de lichte spellen; welk spel je doet kies je in het spel zelf. De eerste keer haalt het startscherm op wat er nog niet is (samen ongeveer 250 MB), daarna alleen wat er anders is. Start het Homebrew Menu met `R` ingedrukt op een gewoon spel: dan is er genoeg geheugen. Een tegel (`.nsp`) kan geen ander programma openen en heeft dit spel dus niet.
 
-```bash
-node tools/switch/webversie.mjs --uit <nieuwe map> [--stad nieuwegein]
+**Getest in een browser waarin de ontbrekende onderdelen uitstaan, nog niet op een echte Switch.**
+
+```text
+sdmc:/switch/brewser.nro                              Brewser, ongewijzigd; staat er al een, dan blijft die staan
+sdmc:/switch/brewser/apps/com.jwh.openworld/          het spel, met web-lijst.json
+    steden/<id>/                                      een stad, land of uitbreiding, met pack.json
+    start.json                                        wat er moet openen; gemaakt bij Start
+    wens.json                                         wat het spel hierna wil openen
 ```
 
-Zet de map `switch` uit de uitvoer op de SD-kaart, naast `brewser.nro`, en open het spel in Brewser. Start het homebrewmenu met R ingedrukt op een gewoon spel: dan is er genoeg geheugen. Het spel start in de stand `zuinig`, zonder neerslag (`?droog`) en met `?plat`: dan vertaalt
-`game/engine/beeld/platgl.js` de uniform-blokken, omdat de videodriver van de Switch daar moeite mee heeft. Een fout komt als rode balk in beeld en in
-`sdmc:/switch/nxjs-debug.log`. Brewser kan het adres van een bladzijde niet zelf veranderen. Kies je iets waarvoor het spel opnieuw moet starten, dan verschijnt een vol scherm waarop je één keer tikt.
-Alle scripts gaan bij de start in één keer mee (`modules.json`). Landen, steden en uitbreidingen ophalen werkt in deze vorm nog niet.
+- **Ophalen.** `overzicht.json` noemt `web-lijst.json`, met van elk bestand de grootte en het controlegetal. Gewone bestanden komen uit de repository, uit precies die commit; wat voor de Switch gemaakt is (`los`) staat bij de release. Pakketten komen uit hun eigen repository, met hun `pack.json`. Alles komt eerst in `nieuw~` en gaat pas op zijn plek als het compleet is. Breekt het af, dan gaat het de volgende keer verder waar het was.
+- **Openen.** Het startscherm opent Brewser met `--fwd=1 --app=com.jwh.openworld`; je ziet dan geen menu van Brewser.
+- **Terug.** Instellingen, "Naar het startscherm". Moet het spel opnieuw starten, bijvoorbeeld voor een andere stad, dan schrijft het `wens.json` en opent het startscherm, dat het spel meteen weer opent. Lukt dat niet, dan verschijnt een vol scherm waarop je één keer tikt.
+- **Beeld.** De stand is `zuinig`, zonder neerslag (`?droog`) en met `?plat`: dan vertaalt `game/engine/beeld/platgl.js` de uniform-blokken, omdat de videodriver van de Switch daar moeite mee heeft.
+- **Fouten** komen als rode balk in beeld en in `sdmc:/switch/nxjs-debug.log`.
 
-Getest in een browser waarin de ontbrekende onderdelen uitstaan, nog niet op een echte Switch.
+```bash
+node tools/switch/webversie.mjs --uit <nieuwe map> --met nieuwegein,land-nl   # klaar voor de SD-kaart
+node tools/switch/webversie.mjs --uit <nieuwe map> --lijst                    # wat er bij de release komt
+python3 switch/tools/sdkaart.py --web <map> --nro switch/nieuwegein.nro --brewser <brewser.nro> --uit <zip>
+```
+
+Een verandering in `game/` bereikt de Switch als `switch/VERSIE` omhooggaat en de actie "Switch homebrew" gedraaid heeft.
+
+### Brewser
+
+Brewser is gemaakt door [natureglass](https://github.com/natureglass/Brewser) en valt onder de [Mozilla Public License 2.0](brewser/LICENSE). Wij leveren het ongewijzigd mee; de versie en het controlegetal staan in [`brewser/versie.json`](brewser/versie.json), de broncode staat bij [v0.1.1.31](https://github.com/natureglass/Brewser/tree/v0.1.1.31). Er zit geen code van Brewser in dit project, en dit project hoort niet bij de makers ervan.

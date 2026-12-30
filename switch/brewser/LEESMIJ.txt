@@ -1,0 +1,28 @@
+OPENWORLD ENGINE OP DE SWITCH (experimenteel, homebrew)
+
+Installeren
+1. Kopieer de map "switch" uit deze zip naar je SD-kaart. Bestaande mappen worden samengevoegd.
+2. Open het Homebrew Menu met R ingedrukt terwijl je een gewoon spel start. Dan is er genoeg geheugen.
+3. Kies Nieuwegein 3D. Op het tabblad Spel staat bovenaan "Het echte spel", daaronder de lichte spellen voor 1 tot 4 spelers.
+
+Nieuwegein en het landpakket van Nederland zitten erin. Andere steden, landen en uitbreidingen haalt het startscherm op.
+Bijwerken gaat vanzelf; je hoeft deze zip maar een keer te gebruiken.
+
+Gaat er iets mis in het echte spel, kijk dan in sdmc:/switch/nxjs-debug.log en meld het op
+https://github.com/jwhengeveld/openworld-engine/issues
+
+
+INSTALL (English)
+Copy the "switch" folder to your SD card, open the Homebrew Menu while holding R when starting a regular game, and choose
+Nieuwegein 3D. "Het echte spel" on the second tab is the full game; the entries below it are the light games for 1 to 4 players.
+
+
+BREWSER
+Het echte spel draait in Brewser 0.1.1.31 (switch/brewser.nro), gemaakt door natureglass en hier ongewijzigd bijgevoegd.
+Brewser valt onder de Mozilla Public License 2.0; de tekst staat in brewser-LICENSE.txt.
+De broncode staat op https://github.com/natureglass/Brewser/tree/v0.1.1.31
+Brewser gebruikt nx.js (MIT): https://github.com/TooTallNate/nx.js
+Wij horen niet bij de makers van Brewser. Een probleem met dit spel meld je bij ons, niet bij hen.
+
+Brewser is included unmodified under the Mozilla Public License 2.0. Source code: see the link above.
+Dit project hoort niet bij Nintendo.

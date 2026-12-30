@@ -9,12 +9,15 @@ typedef enum {
     APP_KOPPEL,     // open het systeemscherm voor controllers
     APP_TYP,        // open het toetsenbord met app_tekst erin; geef het antwoord aan app_getypt
     APP_HERSTART,   // sluit af en open de starter opnieuw
+    APP_WEB,        // sluit af en open het echte spel (web.h)
 } AppVraag;
 
 typedef struct {
     bool netwerk;
     bool zelf_bijwerken;   // een nieuwere versie van het programma kan hier geopend worden
     bool weinig_geheugen;  // geopend vanuit het album
+    const char* kaart;     // de map met alle homebrew, waar het echte spel in staat
+    const char* starter;   // het bestand van dit programma, om naar terug te keren; NULL als er niets anders te openen is
     const char* oude_steden;  // steden uit het geïnstalleerde programma van vóór 2.1; anders NULL
 } AppToestel;
 

@@ -14,10 +14,12 @@
 // Een regel in bron.txt gaat hiervoor; dan komt alles uit die ene map.
 #define NET_RELEASE "https://github.com/jwhengeveld/openworld-engine/releases/download/switch-latest/"
 #define NET_REPO "https://raw.githubusercontent.com/jwhengeveld/openworld-engine/"
+// Brewser komt rechtstreeks van zijn eigen makers
+#define NET_BREWSER "https://github.com/natureglass/Brewser/releases/download/v"
 #define NET_BRON NET_REPO "main/switch/"
 
 typedef enum { NET_VRIJ = 0, NET_BEZIG, NET_KLAAR, NET_MIS, NET_GESTOPT } NetStand;
-typedef enum { TAAK_LIJST, TAAK_STAD, TAAK_SPEL, TAAK_PROGRAMMA } NetTaak;
+typedef enum { TAAK_LIJST, TAAK_STAD, TAAK_SPEL, TAAK_PROGRAMMA, TAAK_WEB } NetTaak;
 
 // Kiest de bron. Geeft false als bron_bestand er is maar geen bruikbaar https-adres bevat; dan geldt NET_BRON.
 bool net_begin(const char* bron_bestand);
@@ -32,6 +34,8 @@ void net_map(const char* sd);
 bool net_haal_lijst(void);
 bool net_haal_deel(NetTaak taak, const Deel* d);
 bool net_haal_stad(const StadInfo* s);
+struct WebVraag;
+bool net_haal_web(const struct WebVraag* v);  // het echte spel, zie web.h
 void net_stop(void);
 
 NetStand net_stand(void);
@@ -47,3 +51,11 @@ int net_aanbod(const StadInfo** uit);
 int net_extras(const Extra** uit);
 // Rondt een afgelopen taak af; daarna is er weer plek voor een nieuwe.
 void net_weg(void);
+
+// ---- alleen voor web.c, vanuit de draad die ophaalt ----
+// Haalt één bestand naar half en kijkt grootte en controlegetal na. Bij alles wat misgaat verdwijnt half weer.
+NetStand net_bestand(const char* basis, const char* pad, const char* half, uint32_t grootte, const char* sha256, bool volg);
+bool net_tekst(const char* basis, const char* pad, char* uit, size_t max, bool volg);
+void net_tel(uint32_t voor, uint32_t totaal);  // wat er al binnen is voor het volgende bestand
+bool net_gestopt(void);
+void net_zeg(const char* fout);

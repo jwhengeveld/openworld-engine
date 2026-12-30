@@ -10,8 +10,10 @@
 #include "invoer.h"
 #include "kwaliteit.h"
 #include "starter.h"
+#include "web.h"
 
-#define SD "sdmc:/switch/opencity"
+#define KAART "sdmc:/switch"
+#define SD KAART "/opencity"
 #define VENSTER_B 1920
 #define VENSTER_H 1080
 
@@ -109,11 +111,13 @@ int main(int argc, char* argv[]) {
     const AppToestel toestel = {
         .oude_steden = oude ? "oud:" : NULL,
         .netwerk = net,
+        .kaart = KAART,
+        .starter = kan_openen && s_starter[0] ? s_starter : NULL,
         .zelf_bijwerken = ZELF && kan_openen && s_starter[0],
         .weinig_geheugen = soort != AppletType_Application && soort != AppletType_SystemApplication,
     };
 
-    bool opnieuw = false;
+    bool opnieuw = false, web = false;
     if (beeld_begin() && app_begin(SD, "romfs:", toestel)) {
         Invoer in[MAX_SPELERS];
         Raak raak = {0};
@@ -131,6 +135,7 @@ int main(int argc, char* argv[]) {
             const AppVraag v = app_beeld(in, &raak, dt);
             if (v == APP_STOP) break;
             if (v == APP_HERSTART) { opnieuw = true; break; }
+            if (v == APP_WEB) { web = true; break; }
             const double t = tijd_ms();
             eglSwapBuffers(s_disp, s_surf);
             kwaliteit_deel(DEEL_WISSELEN, (float)(tijd_ms() - t));
@@ -153,6 +158,13 @@ int main(int argc, char* argv[]) {
         char a[520];
         snprintf(a, sizeof(a), "\"%s\"", s_starter);
         envSetNextLoad(s_starter, a);
+    }
+    // Brewser opent zo meteen het spel, zonder zijn eigen menu's; het spel zelf leest start.json
+    char brewser[320];
+    if (web && web_brewser(brewser)) {
+        char a[420];
+        snprintf(a, sizeof(a), "\"%s\" --fwd=1 --app=com.jwh.openworld", brewser);
+        envSetNextLoad(brewser, a);
     }
     appletUnlockExit();
     return 0;

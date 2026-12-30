@@ -14,6 +14,7 @@ typedef enum {
     MENU_TYP,        // vraag het adres van een eigen bron
     MENU_MEETRIT,
     MENU_HERSTART,   // de nieuwe versie openen
+    MENU_WEB,        // het echte spel openen; alles staat klaar
     MENU_AFSLUITEN,
 } MenuActie;
 
@@ -28,6 +29,9 @@ void menu_spel_weg(void);                      // er loopt geen spel meer om naa
 void menu_rust(void);                          // wacht tot de kaart in de achtergrond klaar is
 MenuActie menu_stap(const Invoer in[MAX_SPELERS], const Raak* raak, float dt);
 bool menu_wil_opnieuw(void);
+bool menu_op_web(void);                        // staat de aanwijzer op het echte spel?
+void menu_web_mag(bool kan_openen);             // kan dit programma een ander programma openen?
+const char* menu_zoekvraag(void);              // waarmee het echte spel opent
 void menu_teken(void);
 bool menu_is_pauze(void);
 void menu_laden(bool meetrit);
