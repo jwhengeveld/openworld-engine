@@ -147,7 +147,12 @@ static int regel_voor(const char* id) {
     snprintf(g_steden[k].id, sizeof(g_steden[k].id), "%.31s", id);
     return k;
 }
-static int op_naam(const void* a, const void* b) { return strcasecmp(((const Stad*)a)->naam, ((const Stad*)b)->naam); }
+// Eerst wat al op het toestel staat, daarna op naam: zo blijft de eigen stad bovenaan een lange lijst.
+static int op_naam(const void* a, const void* b) {
+    const Stad *p = a, *q = b;
+    const int d = (p->plek == PLEK_GEEN) - (q->plek == PLEK_GEEN);
+    return d ? d : strcasecmp(p->naam, q->naam);
+}
 void steden_zoek(void) {
     g_n_steden = 0;
     zoek_in(s_sd, PLEK_SD, false);

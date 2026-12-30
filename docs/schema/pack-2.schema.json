@@ -20,13 +20,14 @@
     },
     "soort": {
       "enum": [
+        "land",
         "stad",
         "spel",
         "uitbreiding",
         "bundel"
       ],
       "default": "stad",
-      "description": "stad: een plaats met kaart. spel: spellen voor elke stad. bundel: meer pakketten in een repository"
+      "description": "land: borden, kentekens en bronnen van een land. stad: een plaats met kaart. spel: spellen voor elke stad. bundel: meer pakketten in een repository"
     },
     "id": {
       "type": "string",
@@ -279,6 +280,7 @@
           },
           "soort": {
             "enum": [
+              "land",
               "stad",
               "spel",
               "uitbreiding"
@@ -393,6 +395,28 @@
         "required": [
           "code"
         ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "soort": {
+            "const": "land"
+          }
+        },
+        "required": [
+          "soort"
+        ]
+      },
+      "then": {
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "id": {
+            "pattern": "^land-[a-z]{2}$"
+          }
+        }
       }
     }
   ],

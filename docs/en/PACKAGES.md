@@ -28,7 +28,7 @@ Schema: [`../schema/pack-2.schema.json`](../schema/pack-2.schema.json). Field na
 | `id` | lower case letters, digits, dashes, max 31. Never change it: progress and updates depend on it |
 | `naam`, `regio`, `beschrijving`, `beschrijvingen` | name, region, description, description per language `{ "en": "…" }` |
 | `versie` | version such as `1.2.0`; raise it on every change |
-| `engineMin`, `engineMax` | oldest engine version it works with; newest one you tested |
+| `engineMin`, `engineMax` | oldest engine version it works with; newest one you tested; only a newer major version shows a warning |
 | `maker`, `contact`, `repository`, `licentie`, `bronvermelding` | author, where to report bugs, repository, licence, source credits |
 | `talen`, `leeftijd` | languages; age `{ "min": 12, "uitleg": "…" }`. From 18 the games go behind the child lock |
 | `code` | `{ "ingang": ["code/city.js"], "hal": "code/hall.js" }`: modules loaded before the city is built |

@@ -3,7 +3,8 @@ import * as T from 'three';
 import { plekken, kaartKlas, hash2, ground } from '../../kern/core.js';
 import { nearest } from '../net.js';
 import { poles as paalHash } from '../props.js';
-import { ONDER, maat, kanBord, Q, draw } from './tekenen.js';
+import { Q, draw } from './tekenen.js';
+import { LAND } from '../../kern/land.js';
 
 /** zonder bordenbestand: op elke bordpaal van de kaart een bord dat bij de plek past */
 export function kiesBorden(B_ = plekken('bord'), zaad = 0) {
@@ -147,7 +148,7 @@ export function echteBorden(D) {
     const rijen = [];
     for (let i = 2; i < q.length; i += 2) {
       const k = D.soorten[q[i + 1]];
-      if (!kanBord(k)) continue;
+      if (!LAND.borden.lijst.kan(k)) continue;
       let R = rijen.find(R => Math.abs(((R.b - q[i] + 540) % 360) - 180) < 45);
       if (!R) {
         // de richting in het bestand is grof (meestal een kwartslag): loopt de weg ongeveer zo, dan telt de weg
@@ -173,11 +174,11 @@ export function echteBorden(D) {
     const platen = [];
     for (const R of rijen) {
       // onder elkaar; een onderbord zonder bord erboven blijft weg
-      if (R.k.every(k => ONDER.test(k))) continue;
+      if (R.k.every(LAND.borden.lijst.onder)) continue;
       let yy = 2.45,
         vorige = 0;
       for (const k of R.k.slice(0, 4)) {
-        const [s, h] = maat(k);
+        const [s, h] = LAND.borden.lijst.maat(k);
         if (vorige) yy -= (vorige + h) / 2 + 0.015;
         if (yy - h / 2 < 0.7) break;
         vorige = h;

@@ -19,7 +19,7 @@
     "pakketten": {
       "type": "array",
       "description": "De goedgekeurde steden en spellen. De volgorde is de volgorde in het spel",
-      "maxItems": 120,
+      "maxItems": 400,
       "items": {
         "$ref": "#/$defs/ding"
       }
@@ -38,6 +38,7 @@
       "properties": {
         "soort": {
           "enum": [
+            "land",
             "stad",
             "spel",
             "uitbreiding"
@@ -57,7 +58,7 @@
         },
         "regio": {
           "type": "string",
-          "description": "Bijvoorbeeld: Utrecht, NL",
+          "description": "Streek en dan de landcode van twee hoofdletters: Utrecht, NL of Massachusetts, US. Het spel zet de steden per land bij elkaar",
           "maxLength": 60,
           "pattern": "^[^<>]*$"
         },

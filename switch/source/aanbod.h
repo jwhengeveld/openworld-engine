@@ -7,7 +7,7 @@
 
 #define AANBOD_BRON "https://raw.githubusercontent.com/jwhengeveld/openworld-engine/main/"
 #define AANBOD_UITWIJK "https://jwhengeveld.github.io/openworld-engine/"
-#define AANBOD_MAX_BYTES (64 * 1024)
+#define AANBOD_MAX_BYTES (256 * 1024)
 #define LIJSTJE_MAX_BYTES 4096
 #define LIJSTJE_FORMAAT 1
 

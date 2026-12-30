@@ -2,6 +2,8 @@
 import { haalAanbod, nogNiet } from '../../engine/kern/bron/aanbod.js';
 import { listAvailableCities } from '../../engine/kern/updates.js';
 import { pakketLijst } from '../../engine/kern/bron/pakket.js';
+import { landenHier } from '../../engine/kern/bron/landladen.js';
+import { landPakket } from '../../engine/kern/bron/landkeuze.js';
 import { taal } from '../../engine/kern/taal/taal.js';
 
 /** de beschrijving in de taal van de speler */
@@ -17,6 +19,7 @@ export async function openAanbod() {
   const ids = pakketten.map(p => p.id);
   return {
     ...a,
+    landen: nogNiet(a.landen, [...ids, ...(await landenHier()).map(landPakket)]),
     steden: nogNiet(
       a.steden,
       steden.map(s => s.id)

@@ -70,6 +70,55 @@ f?.addEventListener('submit', async e => {
   }
 });
 
+// ---- de rest van de goedgekeurde steden (aanbod.json), per land; bij een lange lijst met een zoekveld erboven
+const meer = document.getElementById('meer-steden');
+async function meerSteden() {
+  const [{ haalAanbod, nogNiet }, L] = await Promise.all([
+      import('../spel/engine/kern/bron/aanbod.js'),
+      import('../spel/engine/kern/bron/stadlijst.js'),
+    ]),
+    steden = nogNiet((await haalAanbod()).steden, meer.dataset.er.split(' ')),
+    maak = (soort, p, ...kind) => {
+      const e = Object.assign(document.createElement(soort), p);
+      e.append(...kind);
+      return e;
+    };
+  if (!steden.length) return;
+  const vak = document.getElementById('per-land'),
+    veld = document.getElementById('stad-zoek');
+  for (const g of L.perLand(steden, TAAL))
+    vak.append(
+      maak(
+        'section',
+        {},
+        maak('h4', { textContent: g.naam || T.overig }),
+        maak(
+          'ul',
+          {},
+          ...g.steden.map(s => {
+            const li = maak('li', {}, maak('a', { href: `${SPEL}?stad=${s.id}`, textContent: s.naam })),
+              over = s.beschrijvingen[TAAL] || s.beschrijving;
+            li.dataset.zoek = [s.naam, L.regioTekst(s.regio, TAAL), over].join(' ');
+            return li;
+          })
+        )
+      )
+    );
+  veld.hidden = steden.length <= L.LANG;
+  veld.oninput = () => {
+    let n = 0;
+    for (const s of vak.children) {
+      let hier = 0;
+      for (const li of s.querySelectorAll('li')) hier += !(li.hidden = !L.past(li.dataset.zoek, veld.value));
+      s.hidden = !hier;
+      n += hier;
+    }
+    document.getElementById('stad-niets').hidden = n > 0;
+  };
+  meer.hidden = false;
+}
+if (meer) meerSteden().catch(() => {});
+
 // ---- steden en spellen van anderen: dezelfde zoeker als in het spel, pas als dit stuk van de pagina in beeld komt
 const deel = document.getElementById('anderen');
 async function anderen() {

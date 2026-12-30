@@ -72,7 +72,7 @@ Schema's voor je editor en voor `nakijken`: [`schema/pack-2.schema.json`](schema
 | `beschrijvingen` | dezelfde beschrijving in andere talen: `{ "en": "…" }`. Ontbreekt de taal van de speler, dan zien ze `beschrijving` |
 | `versie` | bijvoorbeeld `1.2.0`. Verplicht; hoog hem op bij elke wijziging |
 | `engineMin` | de laagste versie van de engine waar het mee werkt. Een ouder spel weigert het pakket |
-| `engineMax` | de hoogste versie waarmee jij het geprobeerd hebt. Een nieuwer spel geeft alleen een melding |
+| `engineMax` | de hoogste versie waarmee jij het geprobeerd hebt. Een nieuwere hoofdversie van het spel (3.x bij 2.x) geeft een melding; ophalen kan dan nog wel |
 | `maker` | je naam, of `{ "naam": "…", "adres": "…" }` |
 | `contact`, `repository` | waar iemand een fout meldt, en waar het pakket staat |
 | `licentie` | één tekst, of per onderdeel: `gegevens`, `code`, `beelden`, `modellen`, `geluid`, `teksten` |

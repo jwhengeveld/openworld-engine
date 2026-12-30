@@ -63,6 +63,11 @@ input{flex:1;min-width:0;font:inherit;padding:.7rem .9rem;border:2px solid #fff;
 .spellen img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:5px;background:var(--lijn)}
 .spellen span{display:block;margin-top:.4rem;font-weight:700}
 
+#meer-steden{margin-top:2.6rem}#meer-steden h3{margin:0 0 1rem;font-size:1.3rem}
+#stad-zoek{width:100%;max-width:26rem;margin-bottom:1.4rem;padding:.7rem .9rem;border:2px solid currentColor;border-radius:5px;background:#fff;color:inherit;font:inherit}
+#per-land{columns:12rem;column-gap:2.4rem}#per-land section{break-inside:avoid;margin-bottom:1.4rem}#per-land h4{margin:0 0 .3rem;padding-bottom:.3rem;border-bottom:1px solid var(--lijn);font-size:1rem}
+#per-land ul{list-style:none;margin:0;padding:0}#per-land a{display:block;padding:.35rem 0;font-weight:700}#meer-steden [hidden]{display:none}
+
 .links{list-style:none;padding:0;margin-top:1.8rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:0 3rem}
 .links li{padding:1rem 0;border-top:1px solid var(--lijn)}
 .donker .links li{border-top-color:#33487a}
@@ -101,3 +106,5 @@ input{flex:1;min-width:0;font:inherit;padding:.7rem .9rem;border:2px solid #fff;
   .wegen>div{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+/* smalle telefoon: vier talen naast de naam; downloaden staat ook in het blauwe bord */
+@media (max-width:30rem){.kop nav a[href="#downloads"]{display:none}}

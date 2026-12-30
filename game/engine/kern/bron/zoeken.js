@@ -3,7 +3,12 @@
 import { leesAdres } from './adres.js';
 import { kijkLijst } from './nakijken.js';
 
-export const ONDERWERP = { stad: 'openworld-stad', spel: 'openworld-spel', uitbreiding: 'openworld-uitbreiding' };
+export const ONDERWERP = {
+  land: 'openworld-land',
+  stad: 'openworld-stad',
+  spel: 'openworld-spel',
+  uitbreiding: 'openworld-uitbreiding',
+};
 const VERS = 12 * 3600e3,
   MET_LIJST = 24, // van zoveel treffers halen we ook pack.json op, voor de echte naam en versie
   kast = {

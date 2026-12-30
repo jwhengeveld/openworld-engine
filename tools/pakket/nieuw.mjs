@@ -1,4 +1,4 @@
-// Maakt een nieuwe pakketmap uit tools/sjabloon/pakket/: node tools/compileer.mjs nieuw-pakket <map> [--soort stad|spel|uitbreiding|bundel] [--stad <id> [--als <nieuwe-id>]]
+// Maakt een nieuwe pakketmap uit tools/sjabloon/pakket/: node tools/compileer.mjs nieuw-pakket <map> [--soort land|stad|spel|uitbreiding|bundel] [--stad <id> [--als <nieuwe-id>]]
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { geldigId } from '../../game/engine/kern/bron/nakijken.js';
@@ -14,16 +14,18 @@ const alles = (map, voor = '') =>
 export function maakPakket({ naar, soort = 'stad', stad = '', als = '', naam = '', maker = 'jouw-naam', wortel }) {
   if (!naar)
     throw new Error(
-      'geef de map op: node tools/compileer.mjs nieuw-pakket <map> [--soort stad|spel|uitbreiding|bundel] [--stad <id> [--als <nieuwe-id>]]'
+      'geef de map op: node tools/compileer.mjs nieuw-pakket <map> [--soort land|stad|spel|uitbreiding|bundel] [--stad <id> [--als <nieuwe-id>]]'
     );
-  if (!['stad', 'spel', 'uitbreiding', 'bundel'].includes(soort))
-    throw new Error('--soort is stad, spel, uitbreiding of bundel');
+  if (!['land', 'stad', 'spel', 'uitbreiding', 'bundel'].includes(soort))
+    throw new Error('--soort is land, stad, spel, uitbreiding of bundel');
   if (stad && soort !== 'stad') throw new Error('--stad hoort bij --soort stad');
   const uit = resolve(naar),
     id = als || stad || basename(uit).toLowerCase();
   if (uit.startsWith(resolve(wortel, 'game'))) throw new Error('kies een map buiten game/');
   if (!geldigId(id))
     throw new Error(`"${id}" kan geen id zijn: gebruik voor de map kleine letters, cijfers en streepjes`);
+  if (soort === 'land' && !/^land-[a-z]{2}$/.test(id))
+    throw new Error('noem de map van een landpakket land- met de landcode erachter, zoals land-be');
   if (existsSync(uit) && readdirSync(uit).some(n => !n.startsWith('.'))) throw new Error(`${uit} is niet leeg`);
   // een deel van een bundel krijgt geen eigen werkstroom en licentie: die staan al in de hoofdmap
   const boven = existsSync(join(uit, '../pack.json'))

@@ -9,6 +9,7 @@ const ENGINE = 'https://github.com/jwhengeveld/openworld-engine',
   FORMAAT = `${ENGINE}/blob/main/docs/STADSPAKKET.md`,
   SPEL = 'https://jwhengeveld.github.io/openworld-engine/spel/',
   SOORT = {
+    land: { een: 'een landpakket', de: 'het landpakket', kop: 'Gebruik dit land', onderwerp: 'openworld-land' },
     stad: { een: 'een stad', de: 'de stad', kop: 'Speel deze stad', onderwerp: 'openworld-stad' },
     spel: { een: 'een spel', de: 'het spel', kop: 'Speel dit spel', onderwerp: 'openworld-spel' },
     uitbreiding: {
@@ -50,6 +51,7 @@ const werking = (p, repo) => {
   ];
 };
 const EN = {
+  land: { a: 'a country pack', the: 'the country pack', topic: '`openworld-land`' },
   stad: { a: 'a city', the: 'the city', topic: '`openworld-stad`' },
   spel: { a: 'a game', the: 'the game', topic: '`openworld-spel`' },
   uitbreiding: { a: 'an extension', the: 'the extension', topic: '`openworld-uitbreiding`' },

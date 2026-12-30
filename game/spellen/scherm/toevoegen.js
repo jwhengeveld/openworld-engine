@@ -25,6 +25,9 @@ export function bronNaam(url) {
   return u.host + u.pathname.replace(/[^/]*$/, '').replace(/\/$/, '');
 }
 export const SOORT = {
+  get land() {
+    return tekst('pak.soort.land');
+  },
   get stad() {
     return tekst('pak.soort.stad');
   },
@@ -49,6 +52,7 @@ const zoekenUit = () => document.querySelector('meta[name=pakketlijst]')?.conten
 
 let d = null,
   gezocht = false,
+  meteen = false, // via een gedeelde link naar een stad uit het aanbod: alleen die stad, en na het ophalen begint het spel
   klaar = null, // na het sluiten
   beurt = 0;
 const meld = (t, fout) => {
@@ -161,7 +165,7 @@ async function bekijk(adres) {
         ? tekst('pak.weerOphalen')
         : al
           ? tekst('pak.bijNaar', { v: s.versie })
-          : tekst('pak.toevoegen'),
+          : tekst(meteen ? 'pak.ophaalSpeel' : 'pak.toevoegen'),
     }),
     balk = el('u', { className: 'op-balk', hidden: true }, el('s'));
   if (zelfde) meld(tekst('pak.alHier', { naam: s.naam }));
@@ -176,6 +180,7 @@ async function bekijk(adres) {
         meld(tekst('pak.ophalen', { a, b }));
       });
       if (ik !== beurt) return;
+      if (meteen && k.soort === 'stad') return naarStad(k.stad.id);
       meld(
         k.soort === 'stad'
           ? tekst('pak.inLijst', { naam: u.meta?.naam || s.naam })
@@ -220,7 +225,7 @@ async function vulLijsten() {
   // eerst wat de maker van het spel heeft goedgekeurd en hier nog niet staat; elke keer opnieuw, want er kan net iets bijgekomen zijn
   const open = openAanbod();
   open.then(a => {
-    const L = [...a.steden, ...a.spellen, ...a.uitbreidingen],
+    const L = [...a.landen, ...a.steden, ...a.spellen, ...a.uitbreidingen],
       rij = el('ul', { className: 'pk-rij' });
     for (const q of L)
       rij.append(
@@ -233,6 +238,7 @@ async function vulLijsten() {
   if (zoekenUit() || gezocht) return;
   gezocht = true;
   for (const [soort, kop] of [
+    ['land', tekst('beheer.landen')],
     ['stad', tekst('pak.steden')],
     ['spel', tekst('pak.spellenAnder')],
     ['uitbreiding', tekst('pak.uitbreidingenAnder')],
@@ -243,7 +249,7 @@ async function vulLijsten() {
     zoekPakketten(soort).then(async r => {
       // wat goedgekeurd is staat hierboven al
       const a = await open,
-        goed = new Set([...a.steden, ...a.spellen, ...a.uitbreidingen].map(q => q.pakket.toLowerCase()));
+        goed = new Set([...a.landen, ...a.steden, ...a.spellen, ...a.uitbreidingen].map(q => q.pakket.toLowerCase()));
       r.lijst = r.lijst.filter(p => !goed.has(p.adres.toLowerCase()));
       uit.textContent = r.lijst.length
         ? r.oud
@@ -273,13 +279,16 @@ async function vulLijsten() {
 }
 
 /** opent het venster; met een adres erbij staat dat pakket er meteen, maar toevoegen doet de speler zelf */
-export function toonToevoegen(adres = '') {
+export function toonToevoegen(adres = '', { alleenDeze = false } = {}) {
   if (!d) bouw();
+  meteen = alleenDeze;
+  d.classList.toggle('pk-een', meteen);
+  $('pk-kop').textContent = tekst(meteen ? 'pak.deelKop' : 'pak.kop');
   if (!d.open) d.showModal();
   $('pk-uit').replaceChildren();
   meld('');
   $('pk-adres').value = adres;
-  vulLijsten();
+  if (!meteen) vulLijsten();
   if (adres) bekijk(adres);
   else $('pk-adres').focus();
   return new Promise(r => (klaar = r));

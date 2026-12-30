@@ -1,5 +1,6 @@
 // Maakt een pakket klaar om te delen, formaat 2 (docs/STADSPAKKET.md).
 // node tools/compileer.mjs uitgeven <pakketmap>                         werkt lijst, leesmij en bladzijde van een pakketmap bij
+// node tools/compileer.mjs uitgeven land-<code> <map>                   zet een land uit game/landen/ in een pakketmap
 // node tools/compileer.mjs uitgeven <stad> <map> [--zonder-code] [--als <id>]   zet een stad uit game/steden/ in een pakketmap, nieuw of bestaand;
 //                                                                     met --als onder een andere id, zodat ze naast de stad van het spel kan staan
 import { spawnSync } from 'node:child_process';
@@ -59,8 +60,57 @@ export function zetSwitch({ wortel, bronId, uit, id, versie, maak = maakKaart })
   }
 }
 
+/** zet een land uit game/landen/<code>/ in een pakketmap. Naam, versie en licentie staan in land.json; wat de maker in pack.json zette blijft staan */
+function geefLandUit({ id, naar, wortel }) {
+  const van = join(wortel, 'game/landen', id.slice(5)),
+    uit = resolve(naar || '');
+  if (!existsSync(join(van, 'land.json'))) throw new Error(`geen land "${id}" in game/landen`);
+  if (!naar) throw new Error('geef de map op: node tools/compileer.mjs uitgeven land-<code> <map>');
+  if (uit.startsWith(resolve(wortel, 'game'))) throw new Error('kies een map buiten game/');
+  const vorig = existsSync(join(uit, 'pack.json')) ? lees(join(uit, 'pack.json')) : null;
+  if (existsSync(uit) && readdirSync(uit).some(n => !n.startsWith('.')) && vorig?.id !== id)
+    throw new Error(`${uit} is niet leeg en bevat niet dit land`);
+  const L = onder(van).filter(p => p !== 'land.json');
+  // alles van het land komt uit game/landen: wat daar verdwenen is hoort hier ook weg
+  for (const b of vorig?.bestanden || [])
+    if (!L.includes(b.pad) && /\.js$|^data\//.test(b.pad)) rmSync(join(uit, b.pad), { force: true });
+  for (const p of L) {
+    mkdirSync(dirname(join(uit, p)), { recursive: true });
+    copyFileSync(join(van, p), join(uit, p));
+  }
+  const info = lees(join(wortel, 'game/engine/versie.json'));
+  writeFileSync(
+    join(uit, 'pack.json'),
+    alsJson(
+      opVolgorde({
+        licentie: { gegevens: 'zie bronvermelding', code: 'zie LICENSE', beelden: 'zie LICENSE' },
+        maker: { naam: 'jouw-naam' },
+        repository: `https://github.com/jouw-naam/${id}`,
+        extra: {},
+        ...vorig,
+        ...lees(join(van, 'land.json')),
+        engineMax: info.versie,
+        $schema: SCHEMA,
+        formaat: 2,
+        soort: 'land',
+        id,
+        code: { ingang: ['land.js', 'bronnen.js'].filter(p => L.includes(p)) },
+        bestanden: [],
+      })
+    )
+  );
+  for (const [naam, bron] of [
+    ['LICENSE', 'LICENSE'],
+    ['NOTICE', 'NOTICE'],
+    ['licenties.txt', 'game/licenties.txt'],
+  ])
+    if (!existsSync(join(uit, naam))) copyFileSync(join(wortel, bron), join(uit, naam));
+  return { ...werkBij(uit), let: [] };
+}
+
 /** zet een stad uit game/steden/ in een pakketmap. Wat de maker daar zelf bij zette (code, spellen, velden in pack.json) blijft staan */
 export function geefUit({ id: bronId, naar, wortel, code = true, als = '', kaart }) {
+  if (/^land-[a-z]{2}$/.test(bronId || '')) return geefLandUit({ id: bronId, naar, wortel });
   const id = als || bronId;
   if (!geldigId(id)) throw new Error(`"${id}" kan geen id zijn: kleine letters, cijfers en streepjes`);
   const van = join(wortel, 'game/steden', bronId || '-');
@@ -115,8 +165,8 @@ export function geefUit({ id: bronId, naar, wortel, code = true, als = '', kaart
       maker: stad.maker || { naam: 'jouw-naam' },
       repository: `https://github.com/jouw-naam/${id}`,
       extra: {},
-      engineMax: info.versie,
       ...vorig,
+      engineMax: info.versie, // met deze versie is de stad net uitgegeven
       $schema: SCHEMA,
       formaat: 2,
       soort: 'stad',

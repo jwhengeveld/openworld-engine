@@ -2,7 +2,7 @@
 import { STAD } from '../kern/stad.js';
 import * as T from 'three';
 import { G } from '../kern/core.js';
-import { ambuBeeld } from './ambulak.js';
+import { LAND } from '../kern/land.js';
 
 // ---- belettering: verzonnen bedrijven, plus politie en ambulance
 const doek = (w, h) => {
@@ -328,43 +328,18 @@ function vanBeeld() {
   st(0, 330, W, 150, ['#0033a0', '#e4002b']);
   TX(g, 'AMBULANCE', 512, 190, 168, '#0033a0', 900, 'center', 940);
   g.restore();
-  // politie: bovenste helft het woordmerk met de vlam boven de o voor de zijkant, onderste helft kale letters voor motorkap en achterklep
+  // politie: bovenste helft het woordmerk voor de zijkant, onderste helft kale letters voor motorkap en achterklep
   g.save();
   g.translate(W, H * 4);
   g.clearRect(0, 0, W, H);
-  {
-    const k = '#0a2a8c',
-      L = [
-        ['P', 88],
-        ['L', 418],
-        ['I', 535],
-        ['T', 652],
-        ['I', 770],
-        ['E', 890],
-      ];
-    for (const [t, x] of L) TX(g, t, x, 178, 178, k, 800);
-    g.strokeStyle = k;
-    g.lineWidth = 27;
-    g.beginPath();
-    g.arc(252, 196, 46, 0, 7);
-    g.stroke();
-    g.fillStyle = '#c9952b';
-    g.beginPath();
-    g.moveTo(262, 4);
-    g.quadraticCurveTo(316, 66, 292, 118);
-    g.quadraticCurveTo(276, 146, 246, 142);
-    g.quadraticCurveTo(204, 132, 214, 88);
-    g.quadraticCurveTo(224, 98, 234, 96);
-    g.quadraticCurveTo(226, 44, 262, 4);
-    g.fill();
-    [...'POLITIE'].forEach((t, i) => TX(g, t, [96, 250, 400, 512, 624, 736, 868][i], 394, 230, k, 800));
-  }
+  if (LAND.politie?.woord) LAND.politie.woord(g, TX);
+  else for (const [y, h] of [[178, 178], [394, 230]]) TX(g, 'POLICE', 512, y, h, '#0a2a8c', 800, 'center', 900); // prettier-ignore
   g.restore();
   return ctex(c);
 }
 let vb;
 export const BEL = {
-  ambu: () => ({ L: ambuBeeld() }),
+  ambu: () => ({ L: LAND.ambulance?.beeld({ T, G }) }),
   hgv: () => ({ L: truckBeeld(), ras: [2, 4, 0.5, 0.25] }),
   bus: () => ({ L: busBeeld(), ras: [2, 32, 0.5, 0.0625] }),
   sprinter: () => ({ L: (vb ??= vanBeeld()), ras: [2, 5, 0.5, 0.2], bel: [-2.85, 0.52, 1.7, 1.92] }),

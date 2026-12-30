@@ -1,4 +1,4 @@
-// Het aanbod: de steden en spellen die de maker van het spel heeft goedgekeurd. Eén klein bestand in de repository (aanbod.json), dat het spel
+// Het aanbod: de landen, steden, spellen en uitbreidingen die de maker van het spel heeft goedgekeurd. Eén klein bestand in de repository (aanbod.json), dat het spel
 // zelf ophaalt: een commit daar werkt zonder nieuwe versie van het spel. Het zegt alleen wat er is en waar het pakket staat; ophalen, nakijken en
 // bewaren doet het gewone pakketwerk (updates.js), en de versie komt uit het pakket zelf. Wat hier binnenkomt is tekst van buiten: nooit html.
 import { leesAdres } from './adres.js';
@@ -9,11 +9,12 @@ export const AANBOD = [
   'https://raw.githubusercontent.com/jwhengeveld/openworld-engine/main/aanbod.json',
   'https://jwhengeveld.github.io/openworld-engine/aanbod.json',
 ];
-export const AANBODGRENS = { bytes: 65536, aantal: 120 };
+export const AANBODGRENS = { bytes: 262144, aantal: 400 };
 const SLEUTEL = 'opencity-aanbod',
   VERS = 10 * 60e3, // zo lang vragen we het niet opnieuw
   /** de soorten die deze versie kent, met de lijst waar ze in komen */
-  SOORTEN = { stad: 'steden', spel: 'spellen', uitbreiding: 'uitbreidingen' };
+  SOORTEN = { land: 'landen', stad: 'steden', spel: 'spellen', uitbreiding: 'uitbreidingen' };
+const leeg = () => Object.fromEntries(Object.values(SOORTEN).map(l => [l, []]));
 
 const kort = (t, n) => (typeof t === 'string' ? t.replace(/\p{C}/gu, '').trim().slice(0, n) : ''),
   perTaal = o =>
@@ -36,13 +37,13 @@ function pakketAdres(v) {
 }
 
 /**
- * Kijkt het ingelezen aanbod na. Geeft { steden, spellen, uitbreidingen, fouten, overgeslagen }; elk ding is { id, soort, naam, regio, beschrijving,
+ * Kijkt het ingelezen aanbod na. Geeft { landen, steden, spellen, uitbreidingen, fouten, overgeslagen }; elk ding is { id, soort, naam, regio, beschrijving,
  * beschrijvingen, pakket }. Een regel die niet deugt valt weg (met een reden in `fouten`), de rest blijft bruikbaar. Een regel van een soort
  * die deze versie niet kent wordt overgeslagen zonder fout: zo breekt een ouder spel niet als er later een soort bijkomt. Deugt het geheel
  * niet, dan zijn beide lijsten leeg.
  */
 export function kijkAanbod(j) {
-  const uit = { steden: [], spellen: [], uitbreidingen: [], fouten: [], overgeslagen: 0 };
+  const uit = { ...leeg(), fouten: [], overgeslagen: 0 };
   if (!j || typeof j !== 'object' || Array.isArray(j) || j.formaat !== 1) return (uit.fouten.push('formaat'), uit);
   const L = j.pakketten ?? [],
     gezien = new Set();
@@ -140,7 +141,7 @@ async function haalTekst(adres) {
 }
 
 /**
- * Het aanbod van nu: { steden, spellen, uitbreidingen, oud, fout }. Lukt ophalen niet (geen net, een kapot bestand), dan komt het vorige antwoord terug met
+ * Het aanbod van nu: { landen, steden, spellen, uitbreidingen, oud, fout }. Lukt ophalen niet (geen net, een kapot bestand), dan komt het vorige antwoord terug met
  * `oud`, en is dat er niet, dan lege lijsten met `fout`. Gooit nooit: zonder aanbod werkt alles gewoon door.
  */
 export async function haalAanbod({
@@ -149,12 +150,12 @@ export async function haalAanbod({
   haal = haalTekst,
   nu = Date.now(),
 } = {}) {
-  const leeg = { steden: [], spellen: [], uitbreidingen: [] },
-    uit = v => ({ steden: v.steden, spellen: v.spellen, uitbreidingen: v.uitbreidingen || [] });
-  if (aanbodUit()) return leeg;
+  const uit = v => Object.fromEntries(Object.values(SOORTEN).map(l => [l, v[l] || []]));
+  if (aanbodUit()) return leeg();
   const oud = opslag.lees(),
     past = oud?.adres === adressen[0] && Array.isArray(oud.steden) && Array.isArray(oud.spellen);
-  if (past && nu - oud.t < VERS && nu >= oud.t) return uit(oud);
+  // een antwoord van een vorige versie kent de landen nog niet: dan opnieuw vragen
+  if (past && oud.landen && nu - oud.t < VERS && nu >= oud.t) return uit(oud);
   // ?offline (toetsen): niets van het net, alleen wat er al bewaard was
   if (new URLSearchParams(globalThis.location?.search || '').has('offline')) adressen = [];
   for (const adres of adressen)
@@ -167,5 +168,5 @@ export async function haalAanbod({
     } catch (e) {
       console.warn('[aanbod]', adres, e?.message || e);
     }
-  return past ? { ...uit(oud), oud: true } : { ...leeg, fout: true };
+  return past ? { ...uit(oud), oud: true } : { ...leeg(), fout: true };
 }

@@ -123,7 +123,8 @@ function kijkManifest(lijst, uit, engine, fout) {
     };
   if (uit.soort === 'stad' && lijst.stad != null && lijst.stad !== 'stad.json') fout(tekst('kijk.stadJson'));
   s.engineMax = kort(lijst.engineMax, 20);
-  if (s.engineMax && engine && vergelijk(engine, s.engineMax) > 0)
+  // binnen dezelfde hoofdversie blijft een pakket werken: pas bij een nieuwe hoofdversie waarschuwen
+  if (s.engineMax && engine && parseInt(engine, 10) > parseInt(s.engineMax, 10))
     uit.let.push(tekst('kijk.engineMax', { v: s.engineMax, nu: engine }));
   const code = isDing(lijst.code) ? lijst.code : { ingang: lijstVan(lijst.code) };
   uit.ingang = lijstVan(code.ingang);
@@ -163,6 +164,11 @@ function kijkManifest(lijst, uit, engine, fout) {
     if (!uit.ingang.length) fout(tekst('kijk.uitbreidingCode'));
     if (uit.spellen.length) fout(tekst('kijk.uitbreidingSpel'));
   }
+  if (uit.soort === 'land') {
+    if (!/^land-[a-z]{2}$/.test(s.id)) fout(tekst('kijk.landId'));
+    if (uit.ingang[0] !== 'land.js' || uit.ingang.slice(1).some(p => p !== 'bronnen.js')) fout(tekst('kijk.landCode'));
+    if (uit.spellen.length) fout(tekst('kijk.landSpel'));
+  }
   uit.beelden = {};
   for (const [k, p] of Object.entries(isDing(lijst.beelden) ? lijst.beelden : {}))
     if (typeof p === 'string') {
@@ -194,8 +200,8 @@ function kijkManifest(lijst, uit, engine, fout) {
   uit.manifest = rest;
 }
 
-/** wat een pakket kan zijn: een stad, spellen voor elke stad, een uitbreiding (verandert iets in elk spel en elke stad), of een bundel van zulke pakketten in één repository */
-export const SOORTEN_PAKKET = ['stad', 'spel', 'uitbreiding', 'bundel'];
+/** wat een pakket kan zijn: een land (borden, kentekens, bronnen: docs/LANDEN.md), een stad, spellen voor elke stad, een uitbreiding (verandert iets in elk spel en elke stad), of een bundel van zulke pakketten in één repository */
+export const SOORTEN_PAKKET = ['land', 'stad', 'spel', 'uitbreiding', 'bundel'];
 
 /** een bundel heeft zelf geen bestanden maar noemt mappen met elk een eigen pack.json */
 function kijkBundel(lijst, uit, fout) {
@@ -209,7 +215,7 @@ function kijkBundel(lijst, uit, fout) {
       f = padFout(map, GRENZEN2);
     if (f) fout(f);
     else if (gezien.has(map)) fout(tekst('kijk.dubbel', { wat: map }));
-    else if (!['stad', 'spel', 'uitbreiding'].includes(d.soort)) fout(tekst('kijk.geenSoort', { wat: map }));
+    else if (!SOORTEN_PAKKET.includes(d.soort) || d.soort === 'bundel') fout(tekst('kijk.geenSoort', { wat: map }));
     else if (!kort(d.naam) || /[<>]/.test(d.naam + (d.desc || ''))) fout(tekst('kijk.slechteNaam', { wat: map }));
     else uit.delen.push({ map: map + '/', soort: d.soort, naam: kort(d.naam), desc: kort(d.desc, 200) });
     gezien.add(map);
@@ -247,7 +253,9 @@ export function kijkLijst(lijst, { engine = '', bezet = [] } = {}) {
         ? tekst('kijk.ditSpel')
         : soort === 'uitbreiding'
           ? tekst('kijk.dezeUitbreiding')
-          : tekst('kijk.dezeStad');
+          : soort === 'land'
+            ? tekst('kijk.ditLand')
+            : tekst('kijk.dezeStad');
   if (!SOORTEN_PAKKET.includes(soort)) return (fout(tekst('kijk.soortOnbekend')), uit);
   if (!geldigId(s.id) || s.id !== lijst.id) fout(tekst('kijk.id'));
   else if (bezet.includes(s.id)) fout(tekst('kijk.bezet', { id: s.id }));

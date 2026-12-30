@@ -8,6 +8,7 @@ import { GB, Scatter } from '../bouw/geo.js';
 import { net } from './net.js';
 import { BL, KIND } from './bord/tekenen.js';
 import { opVak } from './vakken.js';
+import { LAND } from '../kern/land.js';
 import { kiesBorden, echteBorden, maakBorden } from './bord/plaatsen.js';
 
 const BORDEN = heeftLaag('borden') ? json('borden').catch(() => null) : Promise.resolve(null); // al tijdens het laden ophalen; zonder bestand kiest de engine zelf
@@ -169,7 +170,7 @@ export function buildSigns(scene, W) {
   const pp = paal(0.05, 3.8, { R: 260, cap: 80 }),
     staat = new Map();
   BORDEN.then(D => {
-    const echt = D?.borden?.length ? echteBorden(D) : null;
+    const echt = D?.borden?.length && LAND.borden?.lijst ? echteBorden(D) : null;
     const zet = maakBorden(echt ? [...new Set(echt.flatMap(r => r.platen.map(p => p.k)))] : KIND, mat, net_, paal);
     zet(echt || kiesBorden());
     if (!echt)

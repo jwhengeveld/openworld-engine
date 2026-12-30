@@ -1,4 +1,6 @@
 // Verkeer, fietsers en mensen elk beeld in de tekenlijsten zetten, met lampen, schaduwvlekken en tekstwolkjes.
+import { LAND } from '../kern/land.js';
+import { koppen, LAMP_Y } from '../wereld/lichtmast.js';
 import { roep } from '../kern/haken.js';
 import * as T from 'three';
 import { Veel, G, clamp, collide, ground } from '../kern/core.js';
@@ -275,17 +277,23 @@ export function drawActors(pl) {
     const c = lights.cl[(l.k ??= lights.cl.findIndex(q => q.i === l.c))],
       p = c ? phase(c, l.g) : G.time % 1.4 < 0.7 ? 1 : 3;
     if (p > 2) continue;
-    const y = l.y + [3.22, 2.95, 2.68][p],
-      K = LICHT[p],
-      i = put(bulbs, l.x + Math.cos(l.h) * 0.19, y, l.z - Math.sin(l.h) * 0.19, l.h) * 3;
-    bulbs.K[i] = K[0];
-    bulbs.K[i + 1] = K[1];
-    bulbs.K[i + 2] = K[2];
+    const K = LICHT[p],
+      c_ = Math.cos(l.h),
+      s_ = Math.sin(l.h);
+    for (const [z, y, x] of KOPPEN) {
+      if (bulbs.n >= 200) break;
+      const i =
+        put(bulbs, l.x + c_ * (x + 0.19) + s_ * z, l.y + y + LAMP_Y[p], l.z - s_ * (x + 0.19) + c_ * z, l.h) * 3;
+      bulbs.K[i] = K[0];
+      bulbs.K[i + 1] = K[1];
+      bulbs.K[i + 2] = K[2];
+    }
   }
   bulbs.klaar(bulbs.n);
   fietslicht.klaar(fietslicht.n);
 }
 const NEVEL = [0.95, 0.98, 1.02]; // water dat achter de banden van het andere verkeer opspat
+const KOPPEN = koppen(LAND.lichten);
 const LICHT = [
   [6, 0.15, 0.08],
   [5, 2.2, 0.1],

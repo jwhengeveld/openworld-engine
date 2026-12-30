@@ -5,6 +5,8 @@ import { G, U, patch, Hash, hash2, cls, ground, elk, elkOok, plekkenBij, bordNr,
 import { GB, Scatter, propMat, bikeGeo } from '../bouw/geo.js';
 import { opTegel, afTegel, opGat } from './world.js';
 import { opVak } from './vakken.js';
+import { LAND } from '../kern/land.js';
+import { lichtmast } from './lichtmast.js';
 export const poles = new Hash(10);
 /** de speelrekken: wat er staat, zodat een spel er een kan overnemen */
 export const speel = { sc: null };
@@ -117,32 +119,7 @@ export async function buildProps(scene, W) {
   b = new GB().col([0.62, 0.63, 0.64]).mat(0.4, 0.5);
   b.at(0, 4, 0).cyl(0.03, 0.055, 8, 8);
   put('vlag', b.build(), { R: 250, cap: 70 });
-  b = new GB().col([0.3, 0.31, 0.32]).mat(0.45, 0.5);
-  b.at(0, 1.75, 0).cyl(0.055, 0.065, 3.5, 12);
-  b.at(0, 0.12, 0).cyl(0.12, 0.13, 0.24, 12);
-  b.col([0.7, 0.7, 0.68]).mat(0.5);
-  b.at(0.02, 2.95, 0).box(0.012, 1.16, 0.54);
-  b.col([0.012, 0.012, 0.013]).mat(0.6);
-  b.at(0.03, 2.95, 0).box(0.012, 1.1, 0.48);
-  b.at(0.1, 2.95, 0).box(0.15, 0.94, 0.3);
-  for (const y of [3.22, 2.95, 2.68]) {
-    b.col([0.015, 0.015, 0.016]).mat(0.5);
-    b.at(0.27, y, 0, 0, 0, Math.PI / 2 - 0.12).add(
-      new T.CylinderGeometry(0.125, 0.125, 0.22, 18, 1, true, -0.4 - Math.PI / 2 - Math.PI / 2, Math.PI + 0.8)
-    );
-  }
-  [
-    [[0.1, 0.008, 0.006], 3.22],
-    [[0.1, 0.055, 0.004], 2.95],
-    [[0.006, 0.07, 0.025], 2.68],
-  ].forEach(([c, y]) => {
-    b.col(c).mat(0.18, 0, 0);
-    b.at(0.178, y, 0, 0, 0, -Math.PI / 2).cyl(0.112, 0.112, 0.012, 20);
-  });
-  b.col([0.75, 0.52, 0.02]).mat(0.4);
-  b.at(0.08, 1.08, 0).box(0.07, 0.17, 0.1);
-  b.col([0.02, 0.02, 0.02]);
-  b.at(0.12, 1.08, 0, 0, 0, Math.PI / 2).cyl(0.028, 0.028, 0.012, 12);
+  b = lichtmast(LAND.lichten);
   {
     const sc = new Scatter(scene, b.build(), [], { R: 200, cap: 90 });
     elkOok('verkeerslicht', (x, y, z, h) => wegBreek(breek(sc, 'verkeerslicht', [x, y, z, h, 1], 0.1)));
@@ -451,7 +428,7 @@ function hekken(scene) {
     }
   });
 }
-// ---- blauwe straatnaamborden met de echte namen: 64 vakken op een vel, steeds voor de dichtstbijzijnde straten
+// ---- straatnaamborden met de echte namen: 64 vakken op een vel, steeds voor de dichtstbijzijnde straten
 /** openingen in schuttingen en hekken, uit stad.json: [x0, x1, z0, z1, hoogte] */ const HEKGAT = (
   STAD.gaten?.hekopening || []
 )
@@ -460,6 +437,7 @@ function hekken(scene) {
       `if(vW.x>float(${g[0]})&&vW.x<float(${g[1]})&&vW.z>float(${g[2]})&&vW.z<float(${g[3]})&&vW.y<float(${g[4]}))discard;`
   )
   .join('');
+/** kleur en maat van de straatnaamborden, van het land */ const NB = LAND.naambord;
 const VK = 64,
   BW = 512,
   BH = 64;
@@ -502,7 +480,7 @@ function naamborden(scene, namen) {
       [1, 1, 1, 0],
       [-1, 1, 0, 0],
     ]) {
-      p.push(0.034 * s, 2.35 + b * 0.058, -a * 0.46 * s);
+      p.push(0.034 * s, 2.35 + b * 0.058 * (NB.groot || 1), -a * 0.46 * (NB.groot || 1) * s);
       n.push(s, 0, 0);
       u.push(c, d);
     }
@@ -599,14 +577,16 @@ function bordVenster(x, z) {
     const X = (k % 4) * BW,
       Y = ((k / 4) | 0) * BH,
       g = bg,
-      t = bnam[n];
-    g.fillStyle = '#0b3a8c';
+      t = NB.kapitaal ? bnam[n].toUpperCase() : bnam[n];
+    g.fillStyle = NB.vlak;
     g.fillRect(X, Y, BW, BH);
-    g.strokeStyle = '#fff';
-    g.lineWidth = 3;
-    g.strokeRect(X + 5, Y + 5, BW - 10, BH - 10);
-    g.fillStyle = '#fff';
-    let s = 38;
+    if (NB.rand) {
+      g.strokeStyle = NB.rand;
+      g.lineWidth = NB.randDikte || 3;
+      g.strokeRect(X + 5, Y + 5, BW - 10, BH - 10);
+    }
+    g.fillStyle = NB.letter;
+    let s = NB.maat || 38;
     do {
       g.font = `600 ${s}px Overpass, "Arial Narrow", Arial, sans-serif`;
       s -= 2;
