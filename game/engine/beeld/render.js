@@ -93,11 +93,23 @@ export async function buildRenderer(canvas, qn, gl, licht = G.mobile) {
   if (!(await kanTekenen(gl))) throw new Error('geen WebGPU of WebGL 2');
   const wens = new URLSearchParams(location.search).get('q.simpel'),
     q = qn === 'laag' && (wens === null ? licht : +wens) ? SIMPEL : QUALITY[qn] || QUALITY.middel,
+    plat = new URLSearchParams(location.search).has('plat'), // een driver zonder uniform-blokken, zoals op de Switch: zie platgl.js
     r = new T.WebGPURenderer({
       canvas,
+      ...(plat && {
+        context: (await import('./platgl.js')).maakPlat(
+          canvas.getContext('webgl2', {
+            alpha: true,
+            antialias: false,
+            depth: true,
+            stencil: false,
+            powerPreference: 'high-performance',
+          })
+        ),
+      }),
       antialias: false,
       powerPreference: 'high-performance',
-      forceWebGL: !!gl,
+      forceWebGL: !!gl || plat,
       stencil: false,
     });
   {

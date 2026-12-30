@@ -5,8 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 
 const slaap = ms => new Promise(r => setTimeout(r, ms));
-/** start Chrome (CHROME wijst het programma aan) en geeft { doe(code), stop() } op het adres */
-export async function openSpel(adres) {
+/** start Chrome (CHROME wijst het programma aan) en geeft { doe(code), stop() } op het adres; `vooraf` draait in elke bladzijde vóór de code van het spel */
+export async function openSpel(adres, vooraf) {
   const prog = process.env.CHROME;
   if (!prog || !fs.existsSync(prog)) throw new Error('zet CHROME op het programma van Chrome of Chromium');
   const map = fs.mkdtempSync(path.join(os.tmpdir(), 'switch-')),
@@ -34,6 +34,10 @@ export async function openSpel(adres) {
     if (error || r.exceptionDetails) throw new Error(error?.message || r.exceptionDetails.exception?.description || r.exceptionDetails.text); // prettier-ignore
     return r.result.value;
   };
+  if (vooraf) {
+    await stuur('Page.enable');
+    await stuur('Page.addScriptToEvaluateOnNewDocument', { source: vooraf });
+  }
   await stuur('Page.navigate', { url: adres });
   return {
     doe,
