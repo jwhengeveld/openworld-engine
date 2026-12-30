@@ -3,10 +3,21 @@
 import { cityPackGet } from '../kern/cache.js';
 import { taal } from '../kern/taal/taal.js';
 import { zoek } from './zoeken.js';
+import { haalLandErbij, landAdres } from '../kern/bron/landladen.js';
+import { inNederland, land as welkLand } from './bronnen.js';
 import { t as tekst2 } from '../taal/index.js';
 /** hoger maken als de bouw verandert: dan worden bewaarde plekken bij ?plek= opnieuw gemaakt */ const VERSIE = 13;
 const $ = i => document.getElementById(i),
   kap = (v, a, b) => Math.max(a, Math.min(b, v));
+/** buiten Nederland: het landpakket ophalen als dat in het aanbod staat, en aan de bouwer zeggen waar de bronnen van het land staan. Lukt dat niet, dan zonder */
+async function metLand(o) {
+  if (inNederland(o.la, o.lo)) return o;
+  const land = await welkLand(o.la, o.lo).catch(() => undefined);
+  if (!land) return o;
+  await haalLandErbij(land).catch(e => console.warn('[land]', e?.message || e));
+  const landUrl = await landAdres(land, 'bronnen.js').catch(() => null);
+  return { ...o, land, landUrl: landUrl || undefined };
+}
 /** ?plek= uit het adres, of null */
 export function leesPlek(P) {
   const m = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/.exec(P.get('plek') || '');
@@ -72,35 +83,36 @@ export async function maakPlek(o) {
     };
   toon(tekst2('bouw.kaartOphalen'), 0);
   let w = null;
-  const r = await new Promise((ok, nee) => {
-    w = new Worker(new URL('./werker.js', import.meta.url), { type: 'module', name: taal() });
-    const stop = setTimeout(() => {
-        w.terminate();
-        nee(Error('traag'));
-      }, 600e3),
-      uit = f => {
-        clearTimeout(stop);
-        f();
-      };
-    w.onmessage = ({ data: d }) => {
-      if (d.naam) {
-        if (kop) kop.textContent = d.naam;
-      } else if (d.klaar)
-        uit(() => ok(d.klaar)); // bij een grotere plaats bouwt hij hierna door (koppel)
-      else if (d.fout)
-        uit(() => {
+  const metBron = await metLand(o),
+    r = await new Promise((ok, nee) => {
+      w = new Worker(new URL('./werker.js', import.meta.url), { type: 'module', name: taal() });
+      const stop = setTimeout(() => {
           w.terminate();
-          console.warn(d.spoor);
-          nee(Error(d.fout));
-        });
-      else toon(d.tekst, d.deel);
-    };
-    w.onerror = e => uit(() => nee(Error(e.message || 'de bouwer start niet')));
-    w.postMessage({ ...o, vervang: !!oud, versie: VERSIE });
-  }).catch(e => {
-    if (!af || o.opnieuw) throw e;
-    return null;
-  });
+          nee(Error('traag'));
+        }, 600e3),
+        uit = f => {
+          clearTimeout(stop);
+          f();
+        };
+      w.onmessage = ({ data: d }) => {
+        if (d.naam) {
+          if (kop) kop.textContent = d.naam;
+        } else if (d.klaar)
+          uit(() => ok(d.klaar)); // bij een grotere plaats bouwt hij hierna door (koppel)
+        else if (d.fout)
+          uit(() => {
+            w.terminate();
+            console.warn(d.spoor);
+            nee(Error(d.fout));
+          });
+        else toon(d.tekst, d.deel);
+      };
+      w.onerror = e => uit(() => nee(Error(e.message || 'de bouwer start niet')));
+      w.postMessage({ ...metBron, vervang: !!oud, versie: VERSIE });
+    }).catch(e => {
+      if (!af || o.opnieuw) throw e;
+      return null;
+    });
   if (!r) return door(af);
   if (kop) kop.textContent = r.stad.naam;
   window.ngLive = { ...r, stad: undefined, wacht: Date.now() - t0 };
@@ -240,6 +252,7 @@ export async function bouwStil(o) {
   try {
     if (await cityPackGet(o.id, 'stad.json')) return true;
   } catch {}
+  const metBron = await metLand(o);
   return new Promise(ok => {
     const w = new Worker(new URL('./werker.js', import.meta.url), { type: 'module', name: taal() }),
       uit = v => {
@@ -250,6 +263,6 @@ export async function bouwStil(o) {
       t = setTimeout(() => uit(false), 480e3);
     w.onmessage = ({ data: d }) => (d.klaar || d.fout) && uit(!!d.klaar);
     w.onerror = () => uit(false);
-    w.postMessage({ ...o, stil: true, versie: VERSIE });
+    w.postMessage({ ...metBron, stil: true, versie: VERSIE });
   });
 }
