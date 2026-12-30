@@ -451,49 +451,57 @@ export function pandenOsm(K, osm, V, extra = [], naar) {
   }
   return P;
 }
-/** zee: vanaf de kustlijn (het water ligt rechts) volgieten tot de volgende kust */
+/**
+ * Zee in een vak. De kustlijn deelt het vak in stukken; van elk stuk telt hoeveel kust er het water (rechts van de lijn) heeft en hoeveel het land.
+ * De meeste stemmen gelden, zodat een smalle steiger of een foutje in de lijn niet een hele wijk onder water zet.
+ */
 export function zee(K, kust) {
   if (!kust.length) return null;
   const { V } = K,
     w = V.w,
     h = V.h,
-    A = new Uint8Array(w * h),
+    A = new Int32Array(w * h), // 0 nog niets, 1 kustlijn, vanaf 2 het nummer van een stuk
+    stem = [0, 0],
     q = [],
-    zet = (x, y, v) => {
+    vak = (x, y) => {
       const c = Math.floor(x - V.x),
         r = Math.floor(-V.z - y);
-      if (c < 0 || r < 0 || c >= w || r >= h) return;
-      const i = r * w + c;
-      if (v === 1) A[i] = 1;
-      else if (!A[i]) {
-        A[i] = 2;
-        q.push(i);
-      }
-    };
-  for (const ronde of [1, 2])
-    for (const p of kust)
-      for (let i = 0; i + 3 < p.length; i += 2) {
-        const dx = p[i + 2] - p[i],
-          dy = p[i + 3] - p[i + 1],
-          l = Math.hypot(dx, dy) || 1;
-        for (let s = 0; s <= l; s += ronde === 1 ? 0.4 : 3) {
-          const x = p[i] + (dx * s) / l,
-            y = p[i + 1] + (dy * s) / l;
-          if (ronde === 1) {
-            zet(x, y, 1);
-            zet(x + 0.5, y, 1);
-          } else zet(x + (dy / l) * 2.5, y - (dx / l) * 2.5, 2);
+      return c < 0 || r < 0 || c >= w || r >= h ? -1 : r * w + c;
+    },
+    langs = (stap, f) => {
+      for (const p of kust)
+        for (let i = 0; i + 3 < p.length; i += 2) {
+          const dx = p[i + 2] - p[i],
+            dy = p[i + 3] - p[i + 1],
+            l = Math.hypot(dx, dy) || 1;
+          for (let s = 0; s <= l; s += stap) f(p[i] + (dx * s) / l, p[i + 1] + (dy * s) / l, dx / l, dy / l);
         }
-      }
-  while (q.length) {
-    const i = q.pop(),
-      x = i % w;
-    for (const j of [x ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w])
-      if (j >= 0 && j < A.length && !A[j]) {
-        A[j] = 2;
-        q.push(j);
-      }
+    };
+  langs(0.4, (x, y) => {
+    for (const i of [vak(x, y), vak(x + 0.5, y)]) if (i >= 0) A[i] = 1;
+  });
+  for (let b = 0; b < A.length; b++) {
+    if (A[b]) continue;
+    const nr = stem.push(0) - 1;
+    A[b] = nr;
+    q.push(b);
+    while (q.length) {
+      const i = q.pop(),
+        x = i % w;
+      for (const j of [x ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w])
+        if (j >= 0 && j < A.length && !A[j]) {
+          A[j] = nr;
+          q.push(j);
+        }
+    }
   }
+  langs(2, (x, y, dx, dy) => {
+    for (const k of [1, -1]) {
+      const i = vak(x + dy * 2 * k, y - dx * 2 * k);
+      if (i >= 0 && A[i] > 1) stem[A[i]] += k;
+    }
+  });
+  for (let i = 0; i < A.length; i++) if (A[i] > 1) A[i] = stem[A[i]] > 0 ? 2 : 0;
   // als stroken van een meter hoog: dat zijn gewone vlakken, de kustlijn zelf trekt de rand glad
   const R = [];
   for (let r = 0; r < h; r += 1) {

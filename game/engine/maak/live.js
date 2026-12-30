@@ -6,7 +6,7 @@ import { zoek } from './zoeken.js';
 import { haalLandErbij, landAdres } from '../kern/bron/landladen.js';
 import { inNederland, land as welkLand } from './bronnen.js';
 import { t as tekst2 } from '../taal/index.js';
-/** hoger maken als de bouw verandert: dan worden bewaarde plekken bij ?plek= opnieuw gemaakt */ const VERSIE = 13;
+/** hoger maken als de bouw verandert: dan worden bewaarde plekken bij ?plek= opnieuw gemaakt */ const VERSIE = 14;
 const $ = i => document.getElementById(i),
   kap = (v, a, b) => Math.max(a, Math.min(b, v));
 /** buiten Nederland: het landpakket ophalen als dat in het aanbod staat, en aan de bouwer zeggen waar de bronnen van het land staan. Lukt dat niet, dan zonder */

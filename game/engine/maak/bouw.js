@@ -110,22 +110,28 @@ function schetsVan(O, V) {
   };
 }
 /** ligt (x, y) in zee? Van een kustlijn ligt het water rechts; zonder kust in de buurt: nee */
-function inZee(kust, x, y) {
+export function inZee(kust, x, y) {
   let m = 1e18,
+    schuin = 0,
     zee = false;
   for (const p of kust)
     for (let i = 0; i + 3 < p.length; i += 2) {
       const dx = p[i + 2] - p[i],
         dy = p[i + 3] - p[i + 1],
         t = Math.max(0, Math.min(1, ((x - p[i]) * dx + (y - p[i + 1]) * dy) / (dx * dx + dy * dy || 1))),
-        d = (p[i] + dx * t - x) ** 2 + (p[i + 1] + dy * t - y) ** 2;
-      if (d < m) {
-        m = d;
-        zee = dx * (y - p[i + 1]) - dy * (x - p[i]) < 0;
+        d = Math.hypot(p[i] + dx * t - x, p[i + 1] + dy * t - y),
+        kant = (dx * (y - p[i + 1]) - dy * (x - p[i])) / (Math.hypot(dx, dy) || 1);
+      // is een hoekpunt het dichtst bij, dan zijn twee stukken even ver: het stuk dat er het meest naar toe gekeerd ligt weet de goede kant
+      if (d < m - 1e-6 || (d < m + 1e-6 && Math.abs(kant) > schuin)) {
+        m = Math.min(m, d);
+        schuin = Math.abs(kant);
+        zee = kant < 0;
       }
     }
   return zee;
 }
+/** loopt er gewone weg door dit vak? Dan is het geen zee, wat de kustlijn ook zegt */
+const heeftWeg = (O, V) => hier(O.filter(e => e.p && e.tags?.highway && !e.tags.bridge && !e.tags.tunnel), V, 0).length > 2; // prettier-ignore
 /** de plaats buiten Nederland: de straten met een naam binnen de grens uit OpenStreetMap, in dezelfde vorm als de lijst van de BAG */
 const lijstUit = (O, R) => {
   const M = new Map();
@@ -303,9 +309,10 @@ export async function bouw(
       (M.get(k) || M.set(k, []).get(k)).push(q);
     }
     for (const [k, l] of M) for (const q of l) q.groep = { k, V: venster(l.flatMap(q => q.T)) };
-    const kust = (await kaartOsm).filter(e => e.tags?.natural === 'coastline' && e.p).map(e => e.p);
+    const O = await kaartOsm,
+      kust = O.filter(e => e.tags?.natural === 'coastline' && e.p).map(e => e.p);
     if (kust.length)
-      for (const q of opdracht) if (!hier(kust.map(p => ({ p })), q.V, 0).length) q.zee = inZee(kust, q.C.x + q.C.w / 2, -q.C.z - q.C.h / 2); // prettier-ignore
+      for (const q of opdracht) if (!hier(kust.map(p => ({ p })), q.V, 0).length) q.zee = inZee(kust, q.C.x + q.C.w / 2, -q.C.z - q.C.h / 2) && !heeftWeg(O, q.V); // prettier-ignore
   }
   const meer = details(P, groot),
     /** de kaart rond een vak: wat over de hele plaats opgehaald is, en buiten Nederland de gebouwen en de grond erbij */ osmBij =
