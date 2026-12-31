@@ -135,7 +135,7 @@ static void meters(void) {
         ui_tekst(1176, 656, 2, (Kleur){ 1, 1, 1, 0.75f }, "km/u");
     }
     if (g_ik.water && g_ik.stand == S_AUTO) regel(620, "Je ligt in het water. B zet je terug op de weg");
-    else if (s_uitleg > 0) regel(620, g_ik.stand == S_AUTO ? "ZR gas   ZL rem   B handrem   Y uitstappen   + menu" : "B rennen   A springen   Y instappen   + menu");
+    else if (s_uitleg > 0) regel(32, g_ik.stand == S_AUTO ? "ZR gas   ZL rem   B handrem   Y uitstappen   + menu" : "B rennen   A springen   Y instappen   + menu");
     else if (speler_instap()) regel(620, "Y instappen");
 }
 static const char* MENU[] = { "Verder", "Terug op de weg", "Andere auto", "Stoppen" };
@@ -222,8 +222,9 @@ SpelVraag stadspel_beeld(const Invoer in[MAX_SPELERS], float echt) {
             .rem_hand = k->vast & (k->los ? K_SR : K_B), .ren = k->vast & (K_B | K_LS), .spring = k->nieuw & K_A, .stap = k->nieuw & K_Y,
             .wissel_oog = k->nieuw & K_RS, .achter = rijdt && (k->vast & K_L) };
         if (rijdt && g_ik.water && (k->nieuw & K_B)) speler_op_weg();
-        // in vaste stapjes, dan rijdt hij bij 30 beelden net zo als bij 60
-        for (float t = dt; t > 1e-4f; t -= 1 / 60.0f) { speler_stap(&s, fminf(t, 1 / 60.0f)); s.stap = s.spring = s.wissel_oog = false; }
+        // in gelijke stapjes van ongeveer een zestigste, dan rijdt hij bij 30 beelden net zo als bij 60. Nooit een heel klein stapje: dat telt als botsen
+        const int stapjes = (int)ceilf(dt * 60 - 0.25f) > 1 ? (int)ceilf(dt * 60 - 0.25f) : 1;
+        for (int i = 0; i < stapjes; i++) { speler_stap(&s, dt / (float)stapjes); s.stap = s.spring = s.wissel_oog = false; }
         kwaliteit(dt);
         s_beelden++; s_som += echt;
         if (echt > s_hoogst && s_beelden > 30) s_hoogst = echt;

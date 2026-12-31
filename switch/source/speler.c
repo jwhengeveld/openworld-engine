@@ -263,7 +263,7 @@ void speler_kijk(Kijk* k, float dt) {
         const float wil = p->h - glij - PI / 2 + (p->v < -1.5f ? PI : 0);
         p->kijk += hoekverschil(p->kijk, wil) * (p->rust > 8 ? 1 : 1 - expf(-dt * (1.2f + fminf(3, fabsf(p->v) * 0.25f))));
         if (p->rust > 8) p->rust = 1.2f;
-        p->neer = naar(p->neer, p->ogen ? -0.06f : -0.155f, 1 - expf(-dt * 1.5f));
+        p->neer = naar(p->neer, p->ogen ? -0.06f : -0.225f, 1 - expf(-dt * 1.5f));
     }
     p->schud = fmaxf(0, p->schud - dt * 1.8f);
     const float sh = p->schud * p->schud * 0.12f, jx = sinf(k->tijd * 61) * sh, jy = sinf(k->tijd * 71 + 2) * sh;
@@ -285,7 +285,7 @@ void speler_kijk(Kijk* k, float dt) {
         hoek = rijdt ? 68 + fminf(4, p->tempo * 0.1f) : 68;
     } else {
         const bool groot = rijdt && g_wagen[p->soort].groot, van = rijdt && !strcmp(g_wagen[p->soort].soort, "van");
-        const float D = rijdt ? 5.6f + p->tempo * 0.055f + (van ? 1.3f : groot ? 6.5f : 0) : 3.3f, hy = groot ? 3 : rijdt ? 1.6f : 1.55f, zij = rijdt ? 0 : 0.42f;
+        const float D = rijdt ? 6.4f + p->tempo * 0.055f + (van ? 1.3f : groot ? 6.5f : 0) : 3.3f, hy = groot ? 3 : rijdt ? 1.9f : 1.55f, zij = rijdt ? 0 : 0.42f;
         p->vooruit = naar(p->vooruit, rijdt ? klem(-p->draai * 0.28f, -0.28f, 0.28f) : 0, 1 - expf(-dt * 4.5f));
         const float tx = p->x + c * (zij + p->vooruit * 1.4f), tz = p->z - s * (zij + p->vooruit * 1.4f), ty = p->y + hy;
         const float px = tx - kant.x * D, py = ty - kant.y * D, pz = tz - kant.z * D;

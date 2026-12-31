@@ -52,6 +52,8 @@ static uint32_t knoppen(const char* s) {
     for (char* t = strtok(b, "+"); t; t = strtok(NULL, "+")) for (size_t i = 0; i < sizeof(K) / sizeof(K[0]); i++) if (!strcmp(t, K[i].n)) u |= K[i].k;
     return u;
 }
+// Op een toestel duurt geen beeld precies even lang; met een vaste maat bleef een fout in de laatste kleine tijdstap onzichtbaar.
+static float maat(void) { static uint32_t z = 7; z = z * 1103515245 + 12345; const float r = (float)((z >> 16) & 1023) / 1023; return (r < 0.6f ? 1 : 2) / 60.0f + (r - 0.3f) * 0.0011f; }
 int main(int argc, char** argv) {
     if (argc < 4 || !begin()) { fprintf(stderr, "geen beeld of te weinig gegevens\n"); return 2; }
     if (!tekenen_begin("romfs")) return 1;
@@ -70,11 +72,12 @@ int main(int argc, char** argv) {
         float tel = 1, x = 0, y = 0, kx = 0, ky = 0; char k[64] = "";
         if (sscanf(argv[i], "%f:%63[^:]:%f:%f:%f:%f", &tel, k, &x, &y, &kx, &ky) < 1) return 2;
         const uint32_t v = knoppen(k);
-        double meest = 0, som = 0; const int beelden = (int)(tel * 30 + 0.5f);
-        for (int b = 0; b < beelden; b++) {
+        double meest = 0, som = 0; int beelden = 0;
+        for (float dt; tel > 0; tel -= dt, beelden++) {
+            dt = maat();
             in[0].nieuw = v & ~in[0].vast; in[0].vast = v; in[0].x = x; in[0].y = y; in[0].kx = kx; in[0].ky = ky;
             const double a = nu();
-            if (stadspel_beeld(in, 1 / 30.0f) == SPEL_STOP) uit = 1;
+            if (stadspel_beeld(in, dt) == SPEL_STOP) uit = 1;
             glFinish();
             const double d = nu() - a;
             som += d; if (d > meest) meest = d;
