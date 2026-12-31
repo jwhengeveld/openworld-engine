@@ -112,8 +112,15 @@ def web(adres):
             BESTANDEN[f'/pakweb/{id_}/{p}'] = d
         BESTANDEN[f'/pakweb/{id_}/pack.json'] = json.dumps({'formaat': 2, 'soort': soort, 'id': id_, 'versie': '1.0.0', 'bestanden': L}).encode()
         BESTANDEN[f'/pakweb/{id_}/switch/lijst.json'] = als_json({'formaat': 1, 'id': id_, 'versie': '1.0.0'})
+    # een stad die ook zonder Brewser kan, met haar bestanden in eigen/
+    eigen = {'inhoud.bin': b'inhoud', 'd0.bin': b'd' * 5000}
+    for p, d in eigen.items():
+        BESTANDEN[f'/pakweb/echt/eigen/{p}'] = d
+    BESTANDEN['/pakweb/echt/eigen/pack.json'] = json.dumps({'formaat': 1, 'soort': 'stad', 'id': 'echt', 'naam': 'Echt', 'regio': 'Limburg, NL', 'versie': '1.2.0',
+                                                           'bestanden': [regel(p, d) for p, d in eigen.items()]}).encode()
+    BESTANDEN['/pakweb/echt/switch/lijst.json'] = als_json({'formaat': 1, 'id': 'echt', 'versie': '1.0.0', 'eigen': {'versie': '1.2.0', 'grootte': 5006}})
     pakketten = [{'soort': s, 'id': i, 'naam': i, 'regio': 'Utrecht, NL', 'pakket': f'{adres}/pakweb/{i}/'} for s, i in
-                 (('stad', 'dorp'), ('land', 'land-nl'), ('uitbreiding', 'muts'), ('spel', 'potje'))]
+                 (('stad', 'dorp'), ('stad', 'echt'), ('land', 'land-nl'), ('uitbreiding', 'muts'), ('spel', 'potje'))]
     pakketten.append({'soort': 'stad', 'id': 'weg', 'naam': 'Weggehaald', 'regio': 'Aanbod', 'pakket': f'{adres}/pakweb/weg/'})
     brewser = b'B' * 1_100_000
 

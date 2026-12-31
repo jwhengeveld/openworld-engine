@@ -5,6 +5,7 @@
 typedef struct {
     char stad[32];
     bool vanzelf;    // vanzelf bijwerken
+    bool brewser;    // altijd via Brewser spelen, met alle spellen
 } Keuze;
 extern Keuze g_keuze;
 

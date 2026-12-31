@@ -21,8 +21,10 @@ static char s_kaart[96] = ".";
 void web_begin(const char* kaart) { snprintf(s_kaart, sizeof(s_kaart), "%s", kaart); }
 static void app_pad(const char* naam, char uit[PAD]) { snprintf(uit, PAD, "%s/" APP "/%.120s", s_kaart, naam); }
 // de map van het spel (id "") of van een pakket, zonder streep erachter
-static void map_van(const char* id, char uit[PAD]) {
-    if (id[0]) snprintf(uit, PAD, "%s/" APP "/steden/%.31s", s_kaart, id);
+void web_eigen_map(const char* id, char uit[PAD]) { snprintf(uit, PAD, "%s/opencity/eigen/%.31s", s_kaart, id); }
+static void map_van(const char* id, bool eigen, char uit[PAD]) {
+    if (eigen) web_eigen_map(id, uit);
+    else if (id[0]) snprintf(uit, PAD, "%s/" APP "/steden/%.31s", s_kaart, id);
     else snprintf(uit, PAD, "%s/" APP, s_kaart);
 }
 static const char* lijst_naam(const char* id) { return id[0] ? LIJST_PAK : LIJST_SPEL; }
@@ -31,9 +33,9 @@ bool web_brewser(char pad[320]) {
     return bestand_maat(pad) > 1000000;
 }
 // een nagekeken lijst van de kaart, of NULL; de aanroeper geeft hem weer vrij
-static char* lees_lijst(const char* id) {
+static char* lees_lijst(const char* id, bool eigen) {
     char m[PAD], p[PAD + 20];
-    map_van(id, m);
+    map_van(id, eigen, m);
     snprintf(p, sizeof(p), "%s/%s", m, lijst_naam(id));
     const long n = bestand_maat(p);
     if (n < 2 || n > (long)WEB_LIJST_MAX) return NULL;
@@ -42,40 +44,51 @@ static char* lees_lijst(const char* id) {
     return t;
 }
 bool web_versie(const char* id, char uit[16]) {
-    char* t = lees_lijst(id);
+    char* t = lees_lijst(id, false);
     const bool ok = t && json_tekst(json_veld(t, "versie"), uit, 16) && versie_goed(uit);
     free(t);
     if (!ok) uit[0] = '\0';
     return ok;
 }
 static WebPak s_pak[MAX_STEDEN + MAX_EXTRAS];
-static int s_n_pak = -1;
-void web_vergeet(void) { s_n_pak = -1; }
-int web_pakketten(const WebPak** uit) {
-    char p[PAD];
-    *uit = s_pak;
-    if (s_n_pak >= 0) return s_n_pak;
-    s_n_pak = 0;
-    app_pad("steden", p);
+static WebPak s_eigen[MAX_STEDEN];
+static int s_n_pak = -1, s_n_eigen = -1;
+void web_vergeet(void) { s_n_pak = s_n_eigen = -1; }
+static int lees_map(const char* p, bool eigen, WebPak* L, int max) {
+    int n = 0;
     DIR* d = opendir(p);
     if (!d) return 0;
-    for (struct dirent* b; (b = readdir(d)) != NULL && s_n_pak < MAX_STEDEN + MAX_EXTRAS;) {
+    for (struct dirent* b; (b = readdir(d)) != NULL && n < max;) {
         if (!steden_id_goed(b->d_name)) continue;
-        WebPak* w = &s_pak[s_n_pak];
+        WebPak* w = &L[n];
         memset(w, 0, sizeof(*w));
         snprintf(w->id, sizeof(w->id), "%.31s", b->d_name);
-        char* t = lees_lijst(w->id);
+        char* t = lees_lijst(w->id, eigen);
         if (!t) continue;
         const char* land = json_veld(t, "land");
         if (json_tekst(json_veld(t, "versie"), w->versie, sizeof(w->versie)) && versie_goed(w->versie) && json_tekst(json_veld(t, "soort"), w->soort, sizeof(w->soort))) {
             if (!aanbod_tekst(json_veld(t, "naam"), w->naam, sizeof(w->naam)) || !w->naam[0]) snprintf(w->naam, sizeof(w->naam), "%s", w->id);
             if (!aanbod_tekst(json_veld(t, "regio"), w->regio, sizeof(w->regio)) || !w->regio[0]) aanbod_tekst(land, w->regio, sizeof(w->regio));
-            s_n_pak++;
+            n++;
         }
         free(t);
     }
     closedir(d);
+    return n;
+}
+int web_pakketten(const WebPak** uit) {
+    char p[PAD];
+    app_pad("steden", p);
+    if (s_n_pak < 0) s_n_pak = lees_map(p, false, s_pak, MAX_STEDEN + MAX_EXTRAS);
+    *uit = s_pak;
     return s_n_pak;
+}
+int web_eigen(const WebPak** uit) {
+    char p[PAD];
+    snprintf(p, sizeof(p), "%s/opencity/eigen", s_kaart);
+    if (s_n_eigen < 0) s_n_eigen = lees_map(p, true, s_eigen, MAX_STEDEN);
+    *uit = s_eigen;
+    return s_n_eigen;
 }
 
 // ---- wat is er nodig ----
@@ -98,10 +111,20 @@ static bool pak_erbij(WebVraag* v, const char* id, const char* naam, const char*
     v->n++;
     return true;
 }
+// Een stad voor ons eigen programma: één pakket, en verder niets.
+static bool eigen_erbij(WebVraag* v, const Stad* s, bool nieuwer) {
+    if (s->hier[0] && !(nieuwer && steden_nieuwer(s))) return true;
+    if (v->n > MAX_EXTRAS || !s->daar[0] || !aanbod_eigen_basis(s->basis, s->daar, v->pak[v->n].basis, sizeof(v->pak[0].basis))) return s->hier[0];
+    snprintf(v->pak[v->n].id, sizeof(v->pak[0].id), "%s", s->id);
+    snprintf(v->pak[v->n].naam, sizeof(v->pak[0].naam), "%s", s->naam);
+    v->pak[v->n++].eigen = true;
+    return true;
+}
 bool web_nodig(const Stad* stad, bool nieuwer, WebVraag* v, const char** uitleg) {
     char p[320], hier[16];
     memset(v, 0, sizeof(*v));
     *uitleg = "Hiervoor is een keer internet nodig. Zoek opnieuw als er verbinding is.";
+    if (stad->eigen) return eigen_erbij(v, stad, nieuwer);
     if (!web_brewser(p)) {
         if (!g_overzicht.brewser.er) return false;
         v->brewser = g_overzicht.brewser;
@@ -127,7 +150,7 @@ int web_nieuwer(WebVraag* v) {
     if (web_versie("", hier) && w->er && overzicht_past(w->vraagt) && versie_vergelijk(w->versie, hier) > 0) v->spel = *w;
     for (int i = 0; i < g_n_steden && v->n <= MAX_EXTRAS; i++) {
         const Stad* s = &g_steden[i];
-        if (s->hier[0]) pak_erbij(v, s->id, s->naam, s->basis, s->daar, true);
+        if (s->hier[0]) { if (s->eigen) eigen_erbij(v, s, true); else pak_erbij(v, s->id, s->naam, s->basis, s->daar, true); }
     }
     for (int i = 0; i < g_n_extras && v->n <= MAX_EXTRAS; i++) {
         const Extra* e = &g_extras[i];
@@ -147,7 +170,7 @@ bool web_leeg(const WebVraag* v) { return !v->n && !v->spel.er && !v->brewser.er
 
 // ---- ophalen ----
 typedef struct { char pad[160], los[64], hash[65]; uint32_t grootte; } Regel;
-typedef struct { char id[32]; char* json; Regel* r; int n; uint32_t samen; const char *basis, *los; bool volg; } Lijst;
+typedef struct { char id[32]; char* json; Regel* r; int n; uint32_t samen; const char *basis, *los; bool volg, eigen; } Lijst;
 
 static void vrij(Lijst* l) { free(l->json); free(l->r); l->json = NULL; l->r = NULL; }
 static bool lees_regels(Lijst* l) {
@@ -204,10 +227,10 @@ static void wis_map(const char* pad, int diep) {
     closedir(d);
     rmdir(pad);
 }
-bool web_verwijder(const char* id) {
+bool web_verwijder(const char* id, bool eigen) {
     char m[PAD], p[PAD + 20];
     if (!steden_id_goed(id)) return false;
-    map_van(id, m);
+    map_van(id, eigen, m);
     // zonder lijst telt het pakket niet meer, ook als het wissen halverwege stopt
     snprintf(p, sizeof(p), "%s/" LIJST_PAK, m);
     remove(p);
@@ -220,7 +243,7 @@ static int op_pad(const void* a, const void* b) { return strcmp(((const Regel*)a
 // een map niet. Valt de stroom ertussen uit, dan staat elk bestand op een van de twee plekken en gaat het de volgende keer verder waar het was.
 static NetStand haal_bestanden(Lijst* l, uint32_t* voor, uint32_t totaal) {
     char m[PAD], doel[PAD * 2], half[PAD * 2], deel[PAD * 2 + 8];
-    map_van(l->id, m);
+    map_van(l->id, l->eigen, m);
     for (int i = 0; i < l->n; i++) {
         const Regel* r = &l->r[i];
         if (net_gestopt()) return NET_GESTOPT;
@@ -241,7 +264,7 @@ static NetStand haal_bestanden(Lijst* l, uint32_t* voor, uint32_t totaal) {
         *voor += r->grootte;
     }
     // vanaf hier niet meer stoppen
-    char* oud = lees_lijst(l->id);
+    char* oud = lees_lijst(l->id, l->eigen);
     snprintf(doel, sizeof(doel), "%s/%s", m, lijst_naam(l->id));
     remove(doel);
     for (int i = 0; i < l->n; i++) {
@@ -285,7 +308,7 @@ NetStand web_haal(const WebVraag* v, const char* web_basis, const char* bestand_
         if (!haal_lijst(&L[n++], web_basis, v->spel.pad, v->spel.sha256, v->spel.grootte)) st = NET_MIS;
     }
     for (int i = 0; i < v->n && st == NET_KLAAR; i++) {
-        L[n] = (Lijst){.basis = v->pak[i].basis};
+        L[n] = (Lijst){.basis = v->pak[i].basis, .volg = v->pak[i].eigen, .eigen = v->pak[i].eigen};
         snprintf(L[n].id, sizeof(L[n].id), "%s", v->pak[i].id);
         if (!haal_lijst(&L[n++], v->pak[i].basis, LIJST_PAK, NULL, 0)) st = NET_MIS;
     }

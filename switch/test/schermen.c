@@ -76,6 +76,15 @@ int main(int argc, char** argv) {
     { FILE* f = fopen(p, "rb"); const size_t n = f ? fread(z, 1, sizeof(z) - 1, f) : 0; z[n] = 0; if (f) fclose(f); }
     klopt(strstr(z, "\"stad\":\"dorp\"") && strstr(z, "\"land-nl\"") && strstr(z, "openworld.nro"), "met de stad, haar land en de weg terug");
 
+    // een stad die zonder Brewser kan
+    beelden(2); druk(K_L); naar("echt"); foto("07b-stad-eigen"); druk(K_A); wacht(); beelden(2);
+    if (g_menu.vraag == VRAAG_EERSTE) { foto("07c-eigen-eerste-keer"); druk(K_A); wacht(); beelden(2); }
+    klopt(!strcmp(g_keuze.stad, "echt") && menu_stad()->eigen && menu_stad()->hier[0], "een eigen stad opgehaald"); foto("07d-start-eigen");
+    druk(K_A); wacht();
+    klopt(s_laatst == APP_EIGEN && strstr(app_eigen_map(), "/opencity/eigen/echt"), "en Start opent ons eigen programma");
+    app_terug("proef: niet genoeg geheugen"); beelden(2); klopt(g_menu.kop[0], "gaat het mis, dan staat er waarom"); foto("07e-eigen-mis"); druk(K_A);
+    beelden(1); druk(K_L); naar("dorp"); druk(K_A); wacht(); beelden(2);
+
     beelden(2); druk(K_R); foto("08-extras");
     klopt(g_menu.tab == TAB_EXTRA && g_n_extras == 3, "extra's uit het aanbod");
     naar("muts"); druk(K_A); wacht(); beelden(1);
@@ -88,6 +97,7 @@ int main(int argc, char** argv) {
     naar("potje"); druk(K_A); wacht();
 
     druk(K_R); foto("13-toestel");
+    rij(T_BREWSER); druk(K_A); klopt(g_keuze.brewser, "alles via Brewser"); druk(K_A); klopt(!g_keuze.brewser, "en weer terug");
     rij(T_VANZELF); druk(K_A); klopt(!g_keuze.vanzelf, "vanzelf bijwerken uit"); druk(K_A);
     rij(T_BRON); druk(K_A); foto("14-bron"); druk(K_A); klopt(s_laatst == APP_TYP, "bron opent het toetsenbord");
     app_getypt("http://fout.nl/"); beelden(1); foto("15-bron-fout"); druk(K_A);

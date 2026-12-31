@@ -99,6 +99,7 @@ static void tab_stad(void) {
     ui_tekst(TEKST_X, y += 48, 2, WIT, waar(s->hier, s->basis));
     if (s->hier[0]) { snprintf(t, sizeof(t), "Versie %s", s->hier); ui_tekst(TEKST_X, y += 26, 2, ZACHT, t); }
     if (steden_nieuwer(s)) { snprintf(t, sizeof(t), "Versie %s staat klaar", s->daar); ui_tekst(TEKST_X, y += 26, 2, GEEL, t); }
+    if (s->eigen) { ui_blok(TEKST_X, y + 48, TEKST_B, 2, ZACHT, "Speelt in ons eigen programma, zonder Brewser. Vrij rijden en lopen; de andere spellen volgen."); return; }
     const Extra* land = extras_land(s->regio);
     if (land) { snprintf(t, sizeof(t), "Hoort bij %s. Dat land komt vanzelf mee.", land->naam); ui_blok(TEKST_X, y + 48, TEKST_B, 2, ZACHT, t); }
 }
@@ -134,6 +135,7 @@ static void tab_toestel(void) {
         case T_BIJ: snprintf(t, sizeof(t), "%d", M.nieuw + (b == BIJ_WACHT || b == BIJ_MIS)); rij(i, false, "Alles bijwerken", "Het spel, je steden en je extra's", t); break;
         case T_HERSTART: snprintf(t, sizeof(t), "Versie %s staat klaar", bijwerken_klaar_programma()); rij(i, false, "Opnieuw starten", t, ""); break;
         case T_VANZELF: rij(i, false, "Vanzelf bijwerken", "Haalt nieuwe versies op als je speelt", g_keuze.vanzelf ? "Aan" : "Uit"); break;
+        case T_BREWSER: rij(i, false, "Spelen met", g_keuze.brewser ? "Brewser: alle spellen, maar het kan vastlopen" : "Eigen programma: snel, nog niet alle spellen", g_keuze.brewser ? "Brewser" : "Eigen"); break;
         case T_METING: rij(i, false, "Hoe liep het spel", "Laadtijd en beelden per seconde, voor de maker", ""); break;
         case T_TEGEL: rij(i, false, "Als game op je beginscherm", "Een eigen tegel tussen je andere spellen", ""); break;
         case T_BRON: rij(i, false, "Bron", "Waar steden en updates vandaan komen", net_eigen_bron() ? "Eigen" : "Gewoon"); break;
@@ -152,8 +154,8 @@ static void tab_toestel(void) {
         ui_tekst_in(TEKST_X, y += 26, TEKST_B, 2, GEEL, m);
     } else if (b == BIJ_MIS) y = ui_blok(TEKST_X, y + 26, TEKST_B, 2, GEEL, bijwerken_fout()[0] ? bijwerken_fout() : "Het startscherm bijwerken is niet gelukt.");
     ui_blok(TEKST_X, y + 48, TEKST_B, 2, ZACHT, M.bericht);
-    ui_tekst(TEKST_X, TOP_Y + VLAK_H - 62, 2, ZACHT, "Het spel draait op Brewser");
-    ui_tekst_in(TEKST_X, TOP_Y + VLAK_H - 38, TEKST_B, 2, ZACHT, "github.com/natureglass/Brewser");
+    ui_tekst(TEKST_X, TOP_Y + VLAK_H - 62, 2, ZACHT, g_keuze.brewser ? "Het spel draait op Brewser" : "");
+    if (g_keuze.brewser) ui_tekst_in(TEKST_X, TOP_Y + VLAK_H - 38, TEKST_B, 2, ZACHT, "github.com/natureglass/Brewser");
 }
 static void tab_start(void) {
     const Stad* s = menu_stad();
@@ -180,8 +182,8 @@ static void tab_start(void) {
         ui_rect(TEKST_X + TEKST_B, TOP_Y + 24, 24, foto, BLAUW);
         ui_rect(PANEEL_X, TOP_Y + 24 + foto, PANEEL_B, VLAK_H - 24 - foto, BLAUW);
     } else ui_rect(PANEEL_X, TOP_Y, PANEEL_B, VLAK_H, BLAUW);
-    ui_blok(TEKST_X, TOP_Y + 48 + (er ? foto : 0), TEKST_B, 2, WIT, "Een open wereld in een echte stad. Loop rond, rijd de tram of de trein, blus een brand of race door de straten.");
-    ui_blok(TEKST_X, TOP_Y + 132 + (er ? foto : 0), TEKST_B, 2, ZACHT, "Welk spel je doet, kies je straks. Dit is nieuw op de Switch en kan haperen.");
+    ui_blok(TEKST_X, TOP_Y + 48 + (er ? foto : 0), TEKST_B, 2, WIT, s && s->eigen ? "Een open wereld in een echte stad. Stap in een auto of loop rond." : "Een open wereld in een echte stad. Loop rond, rijd de tram of de trein, blus een brand of race door de straten.");
+    ui_blok(TEKST_X, TOP_Y + 132 + (er ? foto : 0), TEKST_B, 2, ZACHT, s && s->eigen ? "Helemaal nieuw voor de Switch gemaakt. Loopt er iets vast, laat het weten." : "Welk spel je doet, kies je straks. Dit is nieuw op de Switch en kan haperen.");
 }
 static void startscherm(void) {
     ui_tekst(LINKS_X, 36, 4, WIT, "Openworld");
@@ -300,6 +302,9 @@ static void vensters(void) {
     else if (M.vraag == VRAAG_HERSTART) {
         snprintf(t, sizeof(t), "Versie %s staat klaar. Openworld sluit en gaat meteen weer open. Doe je het niet, dan gaat hij in bij de volgende start.", bijwerken_klaar_programma());
         vraag("Nu opnieuw starten?", 220, t, "Opnieuw starten", "Later");
+    } else if (M.vraag == VRAAG_EERSTE && menu_stad_doel() && menu_stad_doel()->eigen) {
+        snprintf(t, sizeof(t), "Deze stad is ongeveer %d MB. Je haalt hem één keer op; daarna speel je zonder internet. Houd het toestel aan de lader.", menu_stad_doel()->eigen_mb);
+        vraag("De stad ophalen?", 230, t, "Ophalen", "Niet nu");
     } else if (M.vraag == VRAAG_EERSTE) vraag("Het spel ophalen?", 270, "De eerste keer is dat ongeveer 250 MB: het spel, je stad en Brewser, het programma waarin het draait. Daarna komen alleen nieuwe stukken binnen. Houd het toestel aan de lader.", "Ophalen", "Niet nu");
     else if (M.vraag == VRAAG_BRON) vraag("Eigen bron", 270, "Vul het https-adres in van een map met een eigen overzicht. Leeg laten geeft de gewone bron. Van een bron komen steden en ook nieuwe versies van het programma, dus kies er alleen een die je vertrouwt.", "Adres typen", "Terug");
     else if (M.vraag == VRAAG_AFSLUITEN) vraag("Afsluiten?", 180, "Je gaat terug naar het toestel.", "Afsluiten", "Terug");

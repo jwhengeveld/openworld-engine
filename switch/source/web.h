@@ -4,6 +4,7 @@
 //   <kaart>/brewser.nro                                   Brewser zelf, ongewijzigd
 //   <kaart>/brewser/apps/com.jwh.openworld/               het spel, met web-lijst.json (elk bestand met grootte en controlegetal)
 //   <kaart>/brewser/apps/com.jwh.openworld/steden/<id>    een stad, land of uitbreiding, met haar pack.json en bron.txt
+//   <kaart>/opencity/eigen/<id>                           een stad voor ons eigen programma (stadspel.h), met pack.json
 //   …/start.json                                          wat er moet openen; gemaakt vlak voor het openen
 //   …/wens.json                                           wat het spel hierna wil openen; gemaakt door het spel zelf
 #pragma once
@@ -24,7 +25,7 @@ typedef struct { char id[32], soort[16], naam[48], regio[48], versie[16]; } WebP
 typedef struct WebVraag {
     Deel spel, brewser;
     int n;
-    struct { char id[32], naam[48], basis[200]; } pak[MAX_EXTRAS + 1];
+    struct { char id[32], naam[48], basis[200]; bool eigen; } pak[MAX_EXTRAS + 1];
 } WebVraag;
 
 void web_begin(const char* kaart);
@@ -33,8 +34,11 @@ bool web_versie(const char* id, char uit[16]);
 bool web_brewser(char pad[320]);
 // Alle pakketten op de kaart. Leest de kaart alleen opnieuw na web_vergeet, want sommige lijsten zijn groot.
 int web_pakketten(const WebPak** uit);
+// En de steden voor ons eigen programma.
+int web_eigen(const WebPak** uit);
+void web_eigen_map(const char* id, char uit[330]);
 void web_vergeet(void);
-bool web_verwijder(const char* id);
+bool web_verwijder(const char* id, bool eigen);
 // Vult de vraag: wat er ontbreekt voor deze stad met alles wat aan staat, en met nieuwer ook wat er bijgewerkt kan worden.
 // false als er iets ontbreekt dat nu niet op te halen is; waarom staat dan in uitleg.
 bool web_nodig(const Stad* stad, bool nieuwer, WebVraag* v, const char** uitleg);

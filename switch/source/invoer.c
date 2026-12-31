@@ -51,6 +51,7 @@ void invoer_lees(Invoer in[MAX_SPELERS], Raak* raak) {
         k->aan = padIsConnected(&s_pads[i]);
         k->los = !heel && (stijl & (HidNpadStyleTag_NpadJoyLeft | HidNpadStyleTag_NpadJoyRight));
         float x, y;
+        k->kx = k->ky = 0;
         if (k->los && (stijl & HidNpadStyleTag_NpadJoyLeft)) {
             HidAnalogStickState s = padGetStickPos(&s_pads[i], 0);
             k->vast = VERTAAL(b, LOS_LINKS); x = -s.y; y = s.x;
@@ -60,6 +61,9 @@ void invoer_lees(Invoer in[MAX_SPELERS], Raak* raak) {
         } else {
             HidAnalogStickState s = padGetStickPos(&s_pads[i], 0);
             k->vast = VERTAAL(b, GEWOON); x = s.x; y = s.y;
+            const HidAnalogStickState r = padGetStickPos(&s_pads[i], 1);
+            k->kx = clampf(r.x / 32767.0f, -1.0f, 1.0f); k->ky = clampf(r.y / 32767.0f, -1.0f, 1.0f);
+            stick_zone(&k->kx, &k->ky);
         }
         k->x = clampf(x / 32767.0f, -1.0f, 1.0f);
         k->y = clampf(y / 32767.0f, -1.0f, 1.0f);

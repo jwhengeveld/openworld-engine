@@ -228,7 +228,9 @@ static void werk_aanbod(void) {
     for (int i = 0; i < n + s_n_extras && n >= 0 && !stil && !atomic_load(&s_stop); i++) {
         const bool stad = i < n;
         const char *basis = stad ? s_aanbod[i].basis : s_extras[i - n].basis, *id = stad ? s_aanbod[i].id : s_extras[i - n].id;
-        if (haal_tekst(basis, "lijst.json", LIJSTJE_MAX_BYTES, false)) aanbod_versie(s_tekst, id, stad ? s_aanbod[i].daar : s_extras[i - n].daar);
+        if (haal_tekst(basis, "lijst.json", LIJSTJE_MAX_BYTES, false)) {
+            if (aanbod_versie(s_tekst, id, stad ? s_aanbod[i].daar : s_extras[i - n].daar) && stad) aanbod_eigen(s_tekst, &s_aanbod[i]);
+        }
         else stil = !s_code;
     }
     s_n_aanbod = n;

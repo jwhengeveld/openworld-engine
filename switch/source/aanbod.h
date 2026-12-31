@@ -17,6 +17,8 @@ bool aanbod_basis(const char* pakket, char* uit, size_t maat);
 // De steden uit aanbod.json; andere soorten en regels die niet deugen vallen weg. Geeft het aantal, of -1.
 int aanbod_lees(const char* json, Stad* uit, int max);
 // De versie uit switch/lijst.json van een pakket. Zonder zo'n lijstje is het pakket te gebruiken, maar niet vanzelf bij te werken.
+void aanbod_eigen(const char* json, Stad* s);
+bool aanbod_eigen_basis(const char* sw, const char* versie, char* uit, size_t maat);
 bool aanbod_versie(const char* json, const char* id, char uit[16]);
 // Tekst van buiten, afgekapt op een heel teken; met opmaak (< of >) telt hij niet.
 bool aanbod_tekst(const char* waarde, char* uit, size_t maat);

@@ -179,14 +179,18 @@ bool tekenen_begin(const char* rom) {
     return true;
 }
 void tekenen_maat(int b, int h, int onder) { s_b = b; s_h = h; s_y = onder; }
-void tekenen_leeg(Kleur k) {
+void tekenen_maten(int* b, int* h, int* onder) { *b = s_b; *h = s_h; *onder = s_y; }
+void tekenen_erover(void) {
     s_ronde = (s_ronde + 1) % RONDES;
+    s_ui_n = 0;
+    s_plek.op = false;
+}
+void tekenen_leeg(Kleur k) {
+    tekenen_erover();
     glDisable(GL_SCISSOR_TEST);
     glViewport(0, s_y, s_b, s_h);
     glClearColor(k.r, k.g, k.b, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
-    s_ui_n = 0;
-    s_plek.op = false;
 }
 bool ui_foto(float x, float y, float b, float h) {
     if (!s_foto) return false;

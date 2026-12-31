@@ -106,10 +106,26 @@ int main(int argc, char** argv) {
     bestand_schrijf(q, "%s%n\n\n");
     klopt(!web_gestopt(waar, sizeof(waar)) && !er("stap.txt"), "een half logboek telt niet");
     zoek(argv[2], "web4");
-    klopt(web_verwijder("muts") && !er("steden/muts/uitbreiding.js") && !web_verwijder("../x"), "verwijderen, en nooit buiten de map");
+    klopt(web_verwijder("muts", false) && !er("steden/muts/uitbreiding.js") && !web_verwijder("../x", false) && !web_verwijder("../x", true), "verwijderen, en nooit buiten de map");
     ververs();
     klopt(!extra("muts")->hier[0] && dorp()->hier[0], "daarna staat het er niet meer");
     klopt(web_los("muts", "Muts", extra("muts")->basis, &w) && net_haal_web(&w) && af() == NET_KLAAR && is("steden/muts/uitbreiding.js", "muts"), "een los pakket ophalen");
+
+    // een stad voor ons eigen programma: dan is er geen Brewser of los spel nodig
+    const Stad* echt = &g_steden[steden_index("echt")];
+    klopt(echt->eigen && !strcmp(echt->eigen_daar, "1.2.0") && echt->eigen_mb == 1, "de stad zegt zelf dat het zonder Brewser kan");
+    klopt(web_nodig(echt, false, &w, &uitleg) && w.n == 1 && w.pak[0].eigen && !w.spel.er && !w.brewser.er, "alleen die stad is nodig");
+    klopt(net_haal_web(&w) && af() == NET_KLAAR, "opgehaald");
+    ververs();
+    echt = &g_steden[steden_index("echt")];
+    web_eigen_map("echt", q);
+    snprintf(sd, sizeof(sd), "%s/inhoud.bin", q);
+    klopt(!strcmp(echt->eigen_hier, "1.2.0") && !strcmp(echt->hier, "1.2.0") && bestand_maat(sd) == 6, "en hij staat in zijn eigen map");
+    klopt(!web_nodig(echt, false, &w, &uitleg) || w.n == 0, "daarna is er niets meer nodig");
+    klopt(web_verwijder("echt", true) && bestand_maat(sd) < 0, "en weer weg te halen");
+    steden_brewser(true); ververs();
+    klopt(!g_steden[steden_index("echt")].eigen, "wie Brewser kiest krijgt Brewser");
+    steden_brewser(false); ververs();
 
     // de tegel: Sphaira komt uit een zip
     klopt(!tegel_er(p) && g_overzicht.sphaira.er, "Sphaira staat in het overzicht en nog niet op de kaart");

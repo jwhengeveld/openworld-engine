@@ -10,6 +10,9 @@ Stad g_steden[MAX_STEDEN];
 int g_n_steden = 0;
 static Stad s_aanbod[MAX_STEDEN];
 static int s_n_aanbod = 0;
+static bool s_brewser = false;
+
+void steden_brewser(bool altijd) { s_brewser = altijd; }
 
 bool steden_id_goed(const char* id) {
     const size_t n = strlen(id);
@@ -50,6 +53,17 @@ static int op_naam(const void* a, const void* b) {
     const int d = !p->hier[0] - !q->hier[0];
     return d ? d : strcasecmp(p->naam, q->naam);
 }
+// De plek in de lijst van een stad die op de kaart staat; een nieuwe komt erbij. -1 als de lijst vol is.
+static int van_kaart(const WebPak* p) {
+    const int k = steden_index(p->id);
+    if (k >= 0 || g_n_steden >= MAX_STEDEN) return k;
+    Stad* s = &g_steden[g_n_steden];
+    memset(s, 0, sizeof(*s));
+    memcpy(s->id, p->id, sizeof(p->id));
+    memcpy(s->naam, p->naam, sizeof(p->naam));
+    memcpy(s->regio, p->regio, sizeof(p->regio));
+    return g_n_steden++;
+}
 void steden_zoek(void) {
     g_n_steden = s_n_aanbod;
     memcpy(g_steden, s_aanbod, (size_t)s_n_aanbod * sizeof(Stad));
@@ -57,15 +71,20 @@ void steden_zoek(void) {
     const int n = web_pakketten(&p);
     for (int i = 0; i < n; i++) {
         if (strcmp(p[i].soort, "stad")) continue;
-        int k = steden_index(p[i].id);
-        if (k < 0) {
-            if (g_n_steden >= MAX_STEDEN) break;
-            memset(&g_steden[k = g_n_steden++], 0, sizeof(Stad));
-            memcpy(g_steden[k].id, p[i].id, sizeof(p[i].id));
-            memcpy(g_steden[k].naam, p[i].naam, sizeof(p[i].naam));
-            memcpy(g_steden[k].regio, p[i].regio, sizeof(p[i].regio));
-        }
-        memcpy(g_steden[k].hier, p[i].versie, sizeof(p[i].versie));
+        const int k = van_kaart(&p[i]);
+        if (k >= 0) memcpy(g_steden[k].hier, p[i].versie, sizeof(p[i].versie));
+    }
+    const int m = web_eigen(&p);
+    for (int i = 0; i < m; i++) {
+        const int k = van_kaart(&p[i]);
+        if (k >= 0) memcpy(g_steden[k].eigen_hier, p[i].versie, sizeof(p[i].versie));
+    }
+    for (int i = 0; i < g_n_steden; i++) {
+        Stad* s = &g_steden[i];
+        s->eigen = !s_brewser && (s->eigen_hier[0] || s->eigen_daar[0]);
+        if (!s->eigen) continue;
+        memcpy(s->hier, s->eigen_hier, sizeof(s->hier));
+        memcpy(s->daar, s->eigen_daar, sizeof(s->daar));
     }
     qsort(g_steden, (size_t)g_n_steden, sizeof(Stad), op_naam);
 }

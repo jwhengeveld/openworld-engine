@@ -20,6 +20,7 @@ static float s_herhaal = 0.0f;
 Stad* menu_stad_op(int i) { return i >= 0 && i < g_n_steden ? &g_steden[i] : NULL; }
 Extra* menu_extra_op(int i) { return i >= 0 && i < g_n_extras ? &g_extras[i] : NULL; }
 Stad* menu_stad(void) { return menu_stad_op(steden_index(g_keuze.stad)); }
+Stad* menu_stad_doel(void) { return menu_stad_op(steden_index(s_doel_id)); }
 const char* menu_zoekvraag(void) { return s_zoekvraag; }
 int menu_extras_aan(void) {
     int n = 0;
@@ -34,6 +35,7 @@ int menu_toestel(ToestelRij uit[T_AANTAL]) {
     if (M.nieuw || b == BIJ_WACHT || b == BIJ_MIS) uit[n++] = T_BIJ;
     if (bijwerken_klaar_programma()[0] && s_kan_openen) uit[n++] = T_HERSTART;
     uit[n++] = T_VANZELF;
+    uit[n++] = T_BREWSER;
     if (s_meting[0]) uit[n++] = T_METING;
     if (s_kan_openen) uit[n++] = T_TEGEL;
     uit[n++] = T_BRON;
@@ -66,7 +68,7 @@ static void kijk_start(void) {
     if (!s) snprintf(M.start, sizeof(M.start), "Kies eerst een stad.");
     else if (M.weinig) snprintf(M.start, sizeof(M.start), "Vanuit het album is er te weinig geheugen om te spelen. Houd R ingedrukt terwijl je een gewoon spel opent, en kies daar Openworld.");
     else if (!web_nodig(s, false, &v, &uitleg)) snprintf(M.start, sizeof(M.start), "%s", uitleg);
-    else if (web_leeg(&v)) snprintf(M.start, sizeof(M.start), "Alles staat klaar.");
+    else if (web_leeg(&v)) snprintf(M.start, sizeof(M.start), s->eigen ? "Alles staat klaar. Je rijdt en loopt vrij rond; de andere spellen komen er één voor één bij." : "Alles staat klaar.");
     else snprintf(M.start, sizeof(M.start), "Wat er nog mist wordt opgehaald als je op Start drukt.");
 }
 void menu_tab(Tab t) {
@@ -91,6 +93,7 @@ static void ververs(void) {
     zet_rij(r);
     kijk_start();
 }
+void menu_ververs(void) { ververs(); }
 void menu_melding(const char* kop, const char* tekst) {
     snprintf(M.kop, sizeof(M.kop), "%s", kop);
     snprintf(M.tekst, sizeof(M.tekst), "%s", tekst);
@@ -114,14 +117,14 @@ static void begin_spel(void) {
     const Stad* s = menu_stad();
     s_zoekvraag[0] = '\0';
     if (!s) { menu_tab(TAB_STAD); menu_melding("Nog geen stad", "Kies eerst een stad. De eerste keer is daar internet voor nodig."); }
-    else if (!s_kan_openen) menu_melding("Dat kan hier niet", "Dit programma kan hier geen ander programma openen. Start het via het Homebrew Menu.");
+    else if (!s->eigen && !s_kan_openen) menu_melding("Dat kan hier niet", "Dit programma kan hier geen ander programma openen. Start het via het Homebrew Menu.");
     else if (M.weinig) menu_melding("Er is te weinig geheugen", M.start);
     else haal(D_OPENEN, s->id, s->naam);
 }
 static MenuActie open_spel(void) {
     snprintf(g_keuze.stad, sizeof(g_keuze.stad), "%s", s_doel_id);
     klaar();
-    return MENU_WEB;
+    return menu_stad() && menu_stad()->eigen ? MENU_EIGEN : MENU_WEB;
 }
 // Het spel wil iets anders openen, bijvoorbeeld de buurstad: dan niet eerst het startscherm laten zien.
 static void wens(void) {
@@ -160,7 +163,7 @@ static MenuActie stap_kijkt(void) {
     bool kan = true, eerste = false;
     if (M.doel == D_OPENEN || M.doel == D_STAD) {
         char pad[320], v[16];
-        eerste = !web_brewser(pad) || !web_versie("", v);
+        eerste = s && s->eigen ? !s->hier[0] : !web_brewser(pad) || !web_versie("", v);
         kan = s && web_nodig(s, M.doel == D_STAD || (g_keuze.vanzelf && !s_zonder), &s_web, &uitleg);
         if (kan && web_leeg(&s_web)) {
             if (M.doel == D_OPENEN) return open_spel();
@@ -205,6 +208,7 @@ void menu_begin(const char* sd, bool kan_openen, bool weinig) {
     s_kan_openen = kan_openen;
     M.weinig = weinig;
     extras_begin(sd);
+    steden_brewser(g_keuze.brewser);
     menu_tab(TAB_START);
     ververs();
     menu_zoek();
@@ -255,6 +259,7 @@ static void kies_toestel(void) {
         case T_BIJ: bijwerken_nu(); if (M.nieuw) haal(D_BIJ, "", "Updates"); break;
         case T_HERSTART: M.vraag = VRAAG_HERSTART; break;
         case T_VANZELF: g_keuze.vanzelf = !g_keuze.vanzelf; keuze_bewaar(); break;
+        case T_BREWSER: g_keuze.brewser = !g_keuze.brewser; keuze_bewaar(); steden_brewser(g_keuze.brewser); ververs(); break;
         case T_METING: menu_melding("Hoe het spel de laatste keer liep", s_meting); break;
         case T_TEGEL:
             if (tegel_er(pad) || g_overzicht.sphaira.er) M.vraag = VRAAG_TEGEL;
@@ -306,7 +311,8 @@ static MenuActie antwoord(uint32_t k) {
             snprintf(M.bericht, sizeof(M.bericht), "%s is van de SD-kaart gehaald.", naam);
             Extra* e = M.tab == TAB_EXTRA ? menu_extra_op(M.rij) : NULL;
             if (e && e->aan) extras_zet(e, false);
-            if (!web_verwijder(s_op)) menu_melding("Verwijderen is niet gelukt", "De SD-kaart laat zich niet beschrijven.");
+            const Stad* s = M.tab == TAB_STAD ? menu_stad_op(M.rij) : NULL;
+            if (!web_verwijder(s_op, s && s->eigen)) menu_melding("Verwijderen is niet gelukt", "De SD-kaart laat zich niet beschrijven.");
             ververs();
             return MENU_NIETS;
         }

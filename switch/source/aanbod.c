@@ -81,6 +81,23 @@ int aanbod_lees(const char* json, Stad* uit, int max) {
     }
     return n;
 }
+// Is er ook een stad voor ons eigen programma, dan staat dat in hetzelfde lijstje.
+void aanbod_eigen(const char* json, Stad* s) {
+    const char* e = json_veld(json, "eigen");
+    const long long g = json_getal(json_veld(e, "grootte"));
+    if (!json_tekst(json_veld(e, "versie"), s->eigen_daar, sizeof(s->eigen_daar)) || !versie_goed(s->eigen_daar) || g < 1 || g > 1500000000) { s->eigen_daar[0] = '\0'; return; }
+    s->eigen_mb = (uint16_t)((g + 999999) / 1000000);
+}
+// De bijlagen van een vaste release in de repository van het pakket. Staat het pakket ergens anders, dan in de map eigen/ ernaast.
+bool aanbod_eigen_basis(const char* sw, const char* versie, char* uit, size_t maat) {
+    static const char RAW[] = "https://raw.githubusercontent.com/";
+    const size_t n = strlen(sw);
+    if (!strncmp(sw, RAW, sizeof(RAW) - 1)) {
+        const char *p = sw + sizeof(RAW) - 1, *naam = strchr(p, '/'), *eind = naam ? strchr(naam + 1, '/') : NULL;
+        return eind && (size_t)snprintf(uit, maat, "https://github.com/%.*s/releases/download/switch-%s/", (int)(eind - p), p, versie) < maat;
+    }
+    return n > 7 && !strcmp(sw + n - 7, "switch/") && (size_t)snprintf(uit, maat, "%.*seigen/", (int)(n - 7), sw) < maat;
+}
 bool aanbod_versie(const char* json, const char* id, char uit[16]) {
     char wie[32];
     if (json_goed(json) && json_getal(json_veld(json, "formaat")) == LIJSTJE_FORMAAT && json_tekst(json_veld(json, "id"), wie, sizeof(wie)) && !strcmp(wie, id) &&

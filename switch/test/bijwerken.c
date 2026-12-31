@@ -168,7 +168,7 @@ static void proef_keuze(void) {
     g_keuze.vanzelf = false;
     snprintf(g_keuze.stad, sizeof(g_keuze.stad), "ijsselstein");
     keuze_bewaar();
-    g_keuze = (Keuze){"x", true};
+    g_keuze = (Keuze){.stad = "x", .vanzelf = true};
     keuze_lees(s_sd);
     klopt(!g_keuze.vanzelf && !strcmp(g_keuze.stad, "ijsselstein"), "keuzes blijven bewaard");
     snprintf(p, sizeof(p), "%s/keuze.json", s_sd);

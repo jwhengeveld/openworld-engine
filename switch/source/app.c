@@ -36,6 +36,7 @@ AppVraag app_beeld(const Invoer in[MAX_SPELERS], const Raak* raak, float dt) {
         case MENU_AFSLUITEN: return APP_STOP;
         case MENU_HERSTART: return APP_HERSTART;
         case MENU_TEGEL: return APP_TEGEL;
+        case MENU_EIGEN: keuze_bewaar(); return APP_EIGEN;
         case MENU_WEB:
             keuze_bewaar();
             if (web_zet_start(g_keuze.stad, menu_zoekvraag(), s_starter)) return APP_WEB;
@@ -48,6 +49,15 @@ AppVraag app_beeld(const Invoer in[MAX_SPELERS], const Raak* raak, float dt) {
     menu_teken();
     tekenen_klaar();
     return vraag;
+}
+const char* app_eigen_map(void) {
+    static char p[330];
+    web_eigen_map(g_keuze.stad, p);
+    return p;
+}
+void app_terug(const char* fout) {
+    menu_ververs();
+    if (fout) menu_melding("De stad ging niet open", fout);
 }
 const char* app_tekst(void) { return net_eigen_bron() ? net_bron() : ""; }
 void app_getypt(const char* tekst) {

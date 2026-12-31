@@ -14,6 +14,7 @@ enum {
 typedef struct {
     uint32_t vast, nieuw;  // ingedrukt, en net dit beeld ingedrukt
     float x, y;            // stick, -1 tot 1; y omhoog
+    float kx, ky;          // de rechterstick; een losse Joy-Con heeft die niet
     bool aan;              // er is een controller
     bool los;              // een losse Joy-Con zijwaarts
 } Invoer;

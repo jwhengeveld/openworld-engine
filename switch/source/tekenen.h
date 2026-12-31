@@ -17,6 +17,9 @@ bool tekenen_begin(const char* rom);
 void tekenen_maat(int b, int h, int onder);
 // Begint een beeld in één kleur.
 void tekenen_leeg(Kleur k);
+// Begint een beeld bovenop wat er al getekend is.
+void tekenen_erover(void);
+void tekenen_maten(int* b, int* h, int* onder);
 // Zet alles op het scherm. Eén keer per beeld, als laatste.
 void tekenen_klaar(void);
 

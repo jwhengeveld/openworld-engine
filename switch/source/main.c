@@ -1,13 +1,16 @@
-// Openworld voor Switch (homebrew): het startscherm, met libnx en OpenGL ES 2.0.
-// Hier staat alleen wat het toestel zelf vraagt; de rest begint in app.c.
+// Openworld voor Switch (homebrew), met libnx en OpenGL ES 3.
+// Hier staat alleen wat het toestel zelf vraagt. Het startscherm begint in app.c, de stad zelf in stadspel.c.
 #include <switch.h>
 #include <EGL/egl.h>
+#include <EGL/eglext.h>
+#include <GLES3/gl3.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
 
 #include "app.h"
 #include "invoer.h"
+#include "stadspel.h"
 #include "starter.h"
 #include "tegel.h"
 #include "tekenen.h"
@@ -33,14 +36,14 @@ static bool beeld_begin(void) {
     eglInitialize(s_disp, NULL, NULL);
     eglBindAPI(EGL_OPENGL_ES_API);
     const EGLint cfgAttr[] = {
-        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
+        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT_KHR,
         EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
         EGL_DEPTH_SIZE, 24, EGL_NONE
     };
     EGLConfig cfg; EGLint ncfg = 0;
     eglChooseConfig(s_disp, cfgAttr, &cfg, 1, &ncfg);
     if (!ncfg) return false;
-    const EGLint ctxAttr[] = { EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE };
+    const EGLint ctxAttr[] = { EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE };
     s_ctx = eglCreateContext(s_disp, cfg, EGL_NO_CONTEXT, ctxAttr);
     s_surf = eglCreateWindowSurface(s_disp, cfg, win, NULL);
     if (!s_ctx || !s_surf || !eglMakeCurrent(s_disp, s_surf, s_surf, s_ctx)) return false;
@@ -77,6 +80,39 @@ static void vraag_tekst(void) {
     const Result r = swkbdShow(&k, uit, sizeof(uit));
     swkbdClose(&k);
     if (R_SUCCEEDED(r)) app_getypt(uit);
+}
+// Speelt de stad tot de speler stopt. false als het toestel wil afsluiten.
+static bool speel(void) {
+    Invoer in[MAX_SPELERS];
+    Raak raak = {0};
+    bool door = true;
+    // wat er misgaat komt in een los bestand, zodat een speler het kan doorgeven
+    freopen(SD "/verslag.txt", "w", stderr);
+    setvbuf(stderr, NULL, _IONBF, 0);
+    fprintf(stderr, "Openworld %s, %s\n%s\n%s\n", VERSIE, app_eigen_map(), (const char*)glGetString(GL_RENDERER), (const char*)glGetString(GL_VERSION));
+    appletSetCpuBoostMode(ApmCpuBoostMode_FastLoad);   // sneller uitpakken zolang er niets te spelen valt
+    bool snel = true;
+    const char* fout = NULL;
+    if (stadspel_begin(app_eigen_map())) {
+        double vorige = tijd_ms();
+        for (;;) {
+            if (!(door = appletMainLoop())) break;
+            beeld_maat();
+            invoer_lees(in, &raak);
+            const double nu = tijd_ms();
+            const float dt = (float)((nu - vorige) * 0.001);
+            vorige = nu;
+            if (stadspel_beeld(in, dt) == SPEL_STOP) break;
+            if (snel && stadspel_speelt()) { snel = false; appletSetCpuBoostMode(ApmCpuBoostMode_Normal); }
+            eglSwapBuffers(s_disp, s_surf);
+        }
+        fout = stadspel_fout();
+    } else fout = "De bestanden van deze stad zijn niet te lezen. Verwijder de stad en haal hem opnieuw op.";
+    stadspel_einde();
+    if (snel) appletSetCpuBoostMode(ApmCpuBoostMode_Normal);
+    fflush(stderr);
+    app_terug(fout);
+    return door;
 }
 static bool open_hierna(const char* pad) {
     char argv[1100];
@@ -126,6 +162,7 @@ int main(int argc, char* argv[]) {
             if (v == APP_STOP) break;
             if (v == APP_HERSTART) { opnieuw = true; break; }
             if (v == APP_WEB) { web = true; break; }
+            if (v == APP_EIGEN) { if (!speel()) break; vorige = tijd_ms(); continue; }
             if (v == APP_TEGEL) { tegel = true; break; }
             eglSwapBuffers(s_disp, s_surf);
             if (v == APP_TYP) vraag_tekst();

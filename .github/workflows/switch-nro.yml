@@ -114,7 +114,9 @@ jobs:
             switch/openworld.nro
             switch/overzicht.json
 
+      # op een andere tak alleen kijken of het bouwt
       - name: Publish switch-latest GitHub Release
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: switch-latest
@@ -142,6 +144,7 @@ jobs:
   # en overzicht.json als laatste: pas dan zien toestellen de nieuwe versie
   bestanden:
     needs: build-switch
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
