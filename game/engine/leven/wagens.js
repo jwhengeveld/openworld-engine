@@ -5,6 +5,7 @@ import { px, ngm, maps } from '../bouw/modellen.js';
 import { inSpiegel } from '../beeld/spiegel.js';
 import { mats } from './wagenlak.js';
 import { merkStuur } from './stuurwiel.js';
+import { binnenkant } from './binnenkant.js';
 import { BEL } from './wagenbeeld.js';
 import { WAGENS, FIETSEN } from './wagenlijst.js';
 export { WAGENS, FIETSEN, kies, rijdtMee } from './wagenlijst.js';
@@ -103,7 +104,8 @@ class Laag {
     for (const m of this.L) m.klaar(this.n);
   }
 }
-const vloot = {};
+const vloot = {},
+  binnen = {}; // per model: hoe de binnenkant gemaakt wordt, en daarna de tekenlaag zelf
 let KM = 900;
 /** laadt alle modellen; caps: [dichtbij, midden, ver] */
 export async function laadVloot(scene, TYPES, caps) {
@@ -124,6 +126,8 @@ export async function laadVloot(scene, TYPES, caps) {
       ];
       if (!f) {
         const t = WAGENS[n];
+        if (t.stuur)
+          binnen[n] = { maak: y => new Laag(scene, w, binnenkant(g[0], y), 1, null, null, false, false), o: {} };
         TYPES[n] = {
           L: h.hi[0] - h.lo[0],
           w: Math.min(1.28, (h.hi[2] - h.lo[2]) / 2 - 0.1),
@@ -144,6 +148,7 @@ export async function laadVloot(scene, TYPES, caps) {
 export function beginVloot() {
   beeldNr++;
   for (const n in vloot) for (const l of vloot[n]) l.n = 0;
+  for (const n in binnen) if (binnen[n].laag) binnen[n].laag.n = 0;
   const c = G.R.cam;
   KM = (innerHeight * 0.5) / Math.tan((c.fov * Math.PI) / 360) / (c.zoom || 1);
 }
@@ -172,7 +177,15 @@ export function zetWagen(n, M, col, dist, id, st, fl = 0, L = -1, ref = 4.3, o =
   }
   return -1;
 }
+/** de binnenkant van je eigen auto (dak, raamlijsten), alleen voor wie uit eigen ogen kijkt; gemaakt zodra je hem nodig hebt */
+export function zetBinnenkant(n, M, col, dist, id, oogH) {
+  const b = binnen[n];
+  if (!b) return;
+  b.laag ??= b.maak(oogH - 0.2);
+  if (!b.laag.n) b.laag.put(M, col, dist, id, 0, 0, -1, b.o);
+}
 /** rondt het tekenen van alle voertuigen van dit beeld af */
 export function eindVloot() {
   for (const n in vloot) for (const l of vloot[n]) l.end();
+  for (const n in binnen) binnen[n].laag?.end();
 }

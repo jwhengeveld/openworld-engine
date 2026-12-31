@@ -52,6 +52,7 @@ const FC = `gE=vec3(0.); gN=vec2(0.); int K=int(vK.x+.5); float fn=vK.y,id=fract
    if(fn<8.5){ float g=mod(fn-.5,4.),t=fract(uTime*1.7+id+(fn>4.5?.5:0.)+(g>1.&&g<2.?.5:0.)+(g>2.?.25:0.)); gE=vec3(.03,.15,1.)*step(7.5,fl)*(step(t,.10)+step(.17,t)*step(t,.27))*(9.+6.*(1.-uNight)); }
    else if(fn<12.5)gE=col*aan*(.3+2.6*uNight); else if(fn<13.5)gE=col*(open*(1.+1.2*uNight)+.5*uNight*aan); else if(fn<14.5)gE=vec3(1.,.96,.88)*open*(.6+4.*uNight); else gE=vec3(1.,.02,.01)*rem*6.; }
  else if(K==9){ float s=step(.5,fract(uTime*2.1))*step(.3,fract(uTime*8.4)); float z=vO.z>uL.y?s:step(.5,fract(uTime*2.1+.5))*step(.3,fract(uTime*8.4)); col=vec3(.005,.02,.25); gR=.08; gE=vec3(.02,.10,1.)*step(7.5,fl)*z*9.; }
+ else if(K==13)gE=col*mix(.34,.03,uNight); // bekleding van binnen (binnenkant.js)
  else if(K==11){ vec4 bl=texture2D(tL,(vec2(mod(vL,uRas.x),floor(vL/uRas.x))+vT)*uRas.zw); col=bl.rgb; gR=.42; gM=0.; float v=smoothstep(2.2,1.5,vO.y)*fbm(vO.xy*1.6+id*9.)*.35; col=mix(col,vec3(.13,.11,.09),v); }
  else if(K==12){ vec2 q=vec2(vT.x,vT.y); float i=floor(id*uRas.y); vec4 bl=texture2D(tL,vec2(q.x*.5+mod(i,2.)*.5,(floor(i/2.)+q.y)/(uRas.y*.5))); col=vec3(.004); gR=.25; gE=vec3(1.,.42,.02)*bl.r*(1.2+1.4*uNight); }
  if(K==8){ float lm=dot(tc.rgb,vec3(.3,.6,.1)); gR=.06; gM=0.; gC=1.; if(fn>3.5)gE=vec3(1.,.93,.80)*nacht*6.*smoothstep(.30,.85,lm); else { float rd=smoothstep(.02,.25,tc.r-tc.g); gE=vec3(1.,.015,.006)*rd*max(nacht*2.,rem*6.); if(rd<.2)gE+=vec3(1.,.27,.01)*kn*(1.+4.*lm); } if(fn>3.5&&tc.b>tc.r*.45)col=vec3(lm); }

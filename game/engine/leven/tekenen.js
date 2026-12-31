@@ -8,7 +8,7 @@ import { TYPES } from '../bouw/geo.js';
 import { beginContact, contact, eindContact } from '../beeld/contact.js';
 import { season, droogte } from '../beeld/sky.js';
 import { beginMensen, zetMens, eindMensen } from './mensen.js';
-import { WAGENS, beginVloot, zetWagen, eindVloot } from './wagens.js';
+import { WAGENS, beginVloot, zetWagen, zetBinnenkant, eindVloot } from './wagens.js';
 import { bouwZwaailicht, beginZwaai, telZwaai, eindZwaai } from './zwaailicht.js';
 import { puff } from '../effect/fx.js';
 import { inside } from '../wereld/shops.js';
@@ -207,6 +207,7 @@ export function drawActors(pl) {
       if (c.driven) {
         // uit eigen ogen zie je je armen aan het stuur, als het model een stuur heeft
         if (pl && (!pl.fp || t.stuur)) drvCars.push({ c, t, d: pl });
+        if (pl?.fp) zetBinnenkant(c.type, M, c.col, c.dist, c.id, t.oog[1]);
       } else if (c.state === 'ai' || c.state === 'cop' || c.state === 'racer') {
         c.drv ||= maakBestuurder(c);
         if (c.state === 'cop' && !c.pax) c.pax = maakAgent();
