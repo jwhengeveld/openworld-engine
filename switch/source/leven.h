@@ -22,7 +22,7 @@ bool leven_kaart(void);                    // op de tekendraad: hooguit één mo
 
 // Tussen schilder_beeld en schilder_af.
 void leven_leeg(const Kijk* k);
-typedef struct { float x, y, z, h, op, rol, kleur[3], weg, id, stuur, licht; } WagenStand;  // op: neus omhoog; licht: 0 niets, 1 links, 2 rechts
+typedef struct { float x, y, z, h, op, rol, kleur[3], weg, id, stuur, licht; bool dienst; } WagenStand;  // op: neus omhoog; licht: 0 niets, 1 links, 2 rechts, 8 zwaailicht; dienst: politiestrepen
 void leven_wagen(int nr, const WagenStand* w, bool dichtbij);
 // Eén mens; fase 0..1 is waar hij in de beweging is. jas en broek: kleur, of NULL voor zijn eigen kleren.
 typedef struct { float x, y, z, h, maat, op, rol, oog; const float *jas, *broek; } MensStand;

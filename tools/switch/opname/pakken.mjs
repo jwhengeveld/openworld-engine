@@ -8,6 +8,7 @@ import { promisify } from 'node:util';
 import { deflate, inflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { Schrijf } from './schrijf.mjs';
+import { schrijfSpel } from './spel.mjs';
 
 const STEDEN = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../game/steden'),
   A = process.argv.slice(2),
@@ -395,6 +396,8 @@ for (const [nr, id] of plaatNr.rij().entries()) {
   await rust(6);
 }
 await rust(0);
+// de kaart, de straten en waar de spellen beginnen
+if (O.stad) console.log(schrijfSpel(UIT, JSON.parse(fs.readFileSync(path.join(IN, 'net.json'), 'utf8')), O.stad));
 maat.sort((a, b) => b[0].n - a[0].n);
 console.log(`${plekken} plekken, ${D.size} dingen, ${vakken.size} vakken, ${platen.length} platen, ${progNr.rij().length} programma's, ${stofNr.rij().length} stoffen, samen ${(tot / 1e6).toFixed(1)} MB (platen ${(platen.reduce((a, p) => a + p[0].n, 0) / 1e6).toFixed(1)})`);
 console.log(maat.slice(0, 8).map(q => `${q[1]} ${(q[0].n / 1e6).toFixed(2)} MB (${q[2]})`).join(', '));

@@ -117,6 +117,8 @@ static int s_ronde = 0;
 static int s_y = 0;                              // onderste beeldregel die gebruikt wordt, zie tekenen_maat
 static int s_b = SCREEN_W, s_h = SCREEN_H;       // echte beeldpunten van het scherm nu
 static struct { bool op; float x, y, b, h; } s_plek;
+static struct { GLuint g; float x, y, b, h, u[4]; } s_plaat[2]; static int s_platen;
+static GLuint s_progplaat; static GLint s_uStuk;
 
 static GLuint maak_prog(const char* vs, const char* fs, const char* a0, const char* a1) {
     const GLuint p = glCreateProgram();
@@ -169,6 +171,12 @@ bool tekenen_begin(const char* rom) {
         glBindBuffer(GL_ARRAY_BUFFER, s_vbo[i]);
         glBufferData(GL_ARRAY_BUFFER, sizeof(s_ui), NULL, GL_STREAM_DRAW);
     }
+    s_progplaat = maak_prog(
+        "attribute vec2 aPos; uniform vec4 uStuk; varying vec2 vPlek;"
+        "void main(){ gl_Position = vec4(aPos * 2.0 - 1.0, 0.0, 1.0); vPlek = mix(uStuk.xy, uStuk.zw, vec2(aPos.x, 1.0 - aPos.y)); }",
+        "precision mediump float; varying highp vec2 vPlek; uniform sampler2D uBeeld;"
+        "void main(){ vec2 r = step(vec2(0.0), vPlek) * step(vPlek, vec2(1.0)); gl_FragColor = vec4(mix(vec3(0.867, 0.886, 0.839), texture2D(uBeeld, vPlek).rgb, r.x * r.y), 1.0); }", "aPos", NULL);
+    if (s_progplaat) s_uStuk = glGetUniformLocation(s_progplaat, "uStuk");
     if (!s_progfoto) return true;
     static const float HEEL[12] = {0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1};
     s_uDeel = glGetUniformLocation(s_progfoto, "uDeel");
@@ -183,7 +191,7 @@ void tekenen_maten(int* b, int* h, int* onder) { *b = s_b; *h = s_h; *onder = s_
 void tekenen_erover(void) {
     s_ronde = (s_ronde + 1) % RONDES;
     s_ui_n = 0;
-    s_plek.op = false;
+    s_plek.op = false; s_platen = 0;
 }
 void tekenen_leeg(Kleur k) {
     tekenen_erover();
@@ -191,6 +199,12 @@ void tekenen_leeg(Kleur k) {
     glViewport(0, s_y, s_b, s_h);
     glClearColor(k.r, k.g, k.b, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
+}
+void ui_plaat(unsigned plaat, float x, float y, float b, float h, float u0, float v0, float u1, float v1) {
+    if (s_platen == 2 || !plaat || !s_progplaat) return;
+    s_plaat[s_platen].g = plaat; s_plaat[s_platen].x = x; s_plaat[s_platen].y = y; s_plaat[s_platen].b = b; s_plaat[s_platen].h = h;
+    const float u[4] = { u0, v0, u1, v1 };
+    memcpy(s_plaat[s_platen++].u, u, sizeof(u));
 }
 bool ui_foto(float x, float y, float b, float h) {
     if (!s_foto) return false;
@@ -208,6 +222,16 @@ void tekenen_klaar(void) {
         glUseProgram(s_progfoto);
         glUniform2f(s_uDeel, vorm < foto ? vorm / foto : 1.0f, vorm < foto ? 1.0f : foto / vorm);
         glBindTexture(GL_TEXTURE_2D, s_foto);
+        glBindBuffer(GL_ARRAY_BUFFER, s_vbo_foto);
+        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 8, (void*)0);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+    }
+    for (int i = 0; i < s_platen; i++) {
+        glViewport((int)(s_plaat[i].x * px), s_y + (int)((SCREEN_H - s_plaat[i].y - s_plaat[i].h) * py), (int)(s_plaat[i].b * px), (int)(s_plaat[i].h * py));
+        glDisableVertexAttribArray(1);
+        glUseProgram(s_progplaat);
+        glUniform4f(s_uStuk, s_plaat[i].u[0], s_plaat[i].u[1], s_plaat[i].u[2], s_plaat[i].u[3]);
+        glBindTexture(GL_TEXTURE_2D, s_plaat[i].g);
         glBindBuffer(GL_ARRAY_BUFFER, s_vbo_foto);
         glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 8, (void*)0);
         glDrawArrays(GL_TRIANGLES, 0, 6);

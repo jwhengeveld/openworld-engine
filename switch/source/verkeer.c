@@ -15,7 +15,7 @@ const float KLEREN[18][3] = {
 static const float LAK[12][3] = { { .02f, .02f, .024f }, { .30f, .31f, .33f }, { .55f, .56f, .57f }, { .74f, .75f, .76f }, { .06f, .07f, .085f }, { .015f, .04f, .13f },
     { .03f, .10f, .24f }, { .32f, .015f, .015f }, { .12f, .12f, .125f }, { .20f, .17f, .13f }, { .03f, .08f, .05f }, { .45f, .20f, .03f } };
 
-typedef struct { VAuto u; Route r; float kijk, gat, lv, rood, wacht, vrij, tempo, ruim, vast, vx, vz, dr, los; bool eigen; } Auto;
+typedef struct { VAuto u; Route r; float kijk, gat, lv, rood, wacht, vrij, tempo, ruim, vast, vx, vz, dr, los, zij; bool eigen; } Auto;
 typedef struct { VFiets u; Route r; float tempo; } Fiets;
 typedef struct { VMens u; Route r; float tempo, dx, dz, schrik; } Mens;
 static Auto s_a[MAX_AUTO]; static int s_na;
@@ -27,7 +27,7 @@ static float s_tijd, s_nieuw; static int s_id = 1; static bool s_eerst;
 static Drukte s_stand[3]; static atomic_int s_af; static int s_lees, s_schrijf;
 static Draad* s_draad; static atomic_bool s_stop, s_vraag; static VSpeler s_sp; static float s_dt;
 typedef struct { int soort, id; float a, b, c; VAuto v; } Bericht;
-static Bericht s_post[16]; static int s_posts;    // alleen aankomen als s_vraag uit staat
+static Bericht s_post[32]; static int s_posts;    // alleen aankomen als s_vraag uit staat
 
 static float klem(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
 static float hoekverschil(float a, float b) { return remainderf(b - a, 6.2831853f); }
@@ -198,6 +198,11 @@ static bool rijd(Auto* c, float dt, const VSpeler* s) {   // false: mag weg
     route_op(&c->r, c->r.s, &q); route_op(&c->r, c->r.s + 6 + c->u.v * 0.9f, &w);
     float vt = fminf(q.v * c->tempo, w.v * c->tempo + 1.5f);
     if ((c->kijk -= dt) < 0) { c->kijk = 0.1f; kijk(c, s, &q); }
+    // hoort hij een sirene achter zich of van voren, dan gaat hij rustig aan de kant
+    const float fx = cosf(c->u.h), fz = -sinf(c->u.h), sx = c->u.x - s->x, sz = c->u.z - s->z;
+    const bool kant = s->sirene && ver < 75 && sx * cosf(s->h) - sz * sinf(s->h) > -6 && fabsf(fx * cosf(s->h) - fz * sinf(s->h)) > 0.7f;
+    if (kant) vt = fminf(vt, ver < 40 ? 2.2f : 5);
+    c->zij = naar(c->zij, kant ? 1.5f : 0, 1 - expf(-dt * 1.4f));
     float rem = 0;
     if (c->gat < 90) { c->gat = fmaxf(0, c->gat - (c->u.v - c->lv) * dt); rem = rem_voor(c->u.v, c->gat, c->lv, c->ruim, 2); }
     if (c->rood < 90) { c->rood = fmaxf(0, c->rood - c->u.v * dt); rem = fmaxf(rem, rem_voor(c->u.v, c->rood + 1, 0, 0.5f, 1)); }
@@ -213,7 +218,7 @@ static bool rijd(Auto* c, float dt, const VSpeler* s) {   // false: mag weg
     c->u.stuur = naar(c->u.stuur, klem(dh * 6 / fmaxf(1, c->u.v * dt * 20), -0.5f, 0.5f), 0.15f);
     c->u.h += dh * fminf(1, dt * 12);
     // na een duw glijdt hij rustig terug naar zijn baan
-    const float tx = (q.x + w.x) / 2, tz = (q.z + w.z) / 2, d = hypotf(tx - c->u.x, tz - c->u.z), k = d > 0.6f + c->u.v * dt * 2 ? fminf(1, dt * (1 + c->u.v)) : 1;
+    const float tx = (q.x + w.x) / 2 - q.dz * c->zij, tz = (q.z + w.z) / 2 + q.dx * c->zij, d = hypotf(tx - c->u.x, tz - c->u.z), k = d > 0.6f + c->u.v * dt * 2 ? fminf(1, dt * (1 + c->u.v)) : 1;
     c->u.x = naar(c->u.x, tx, k); c->u.z = naar(c->u.z, tz, k);
     const float g1 = hoogte(q.x, q.z, q.y), g2 = hoogte(w.x, w.z, w.y), y = (g1 + g2) / 2;
     c->u.y = fabsf(c->u.y - y) > 1 ? y : naar(c->u.y, y, fminf(1, dt * 14));
@@ -287,6 +292,14 @@ static void stap(float dt, const VSpeler* s) {
     for (int i = 0; i < s_posts; i++) {
         const Bericht* b = &s_post[i];
         if (b->soort == 3) { if (s_na == MAX_AUTO) s_na--; Auto* c = &s_a[s_na++]; memset(c, 0, sizeof(*c)); c->u = b->v; c->u.staat = c->eigen = true; c->u.v = 0; continue; }
+        if (b->soort == 4) {
+            int k = 0;
+            while (k < s_na && s_a[k].u.id != b->id) k++;
+            if (k == MAX_AUTO) continue;
+            if (k == s_na) memset(&s_a[s_na++], 0, sizeof(Auto));
+            s_a[k].u = b->v; s_a[k].eigen = true;
+            continue;
+        }
         for (int k = 0; k < s_na; k++) if (s_a[k].u.id == b->id) {
             if (b->soort == 1) { Auto* c = &s_a[k]; if (!c->eigen) c->los = 1.6f; c->vx = b->a; c->vz = b->b; c->dr = b->c; }
             else s_a[k] = s_a[--s_na];
@@ -327,7 +340,7 @@ void verkeer_begin(void) {
 }
 void verkeer_einde(void) { atomic_store(&s_stop, true); draad_wacht(s_draad); s_draad = NULL; }
 static float s_over;
-static Bericht s_wacht[16]; static int s_wachtend;
+static Bericht s_wacht[32]; static int s_wachtend;
 void verkeer_stap(float dt, const VSpeler* s) {
     s_over = fminf(s_over + dt, 0.2f);
     if (atomic_load(&s_vraag)) return;   // nog bezig met de vorige: dan de volgende keer een grotere stap
@@ -341,7 +354,7 @@ const Drukte* verkeer(void) {
     if (atomic_load(&s_af) & 4) s_lees = atomic_exchange(&s_af, s_lees) & 3;
     return &s_stand[s_lees];
 }
-static void post(Bericht b) { if (s_wachtend < 16) s_wacht[s_wachtend++] = b; }
+static void post(Bericht b) { if (s_wachtend < 32) s_wacht[s_wachtend++] = b; }
 void verkeer_duw(int id, float vx, float vz, float draai) { post((Bericht){ .soort = 1, .id = id, .a = vx, .b = vz, .c = draai }); }
 int verkeer_neem(int id, VAuto* a) {
     const Drukte* d = verkeer();
@@ -349,3 +362,12 @@ int verkeer_neem(int id, VAuto* a) {
     return 0;
 }
 void verkeer_zet(const VAuto* a) { post((Bericht){ .soort = 3, .id = a->id, .v = *a }); }
+void verkeer_volg(const VAuto* a) {
+    for (int i = 0; i < s_wachtend; i++) if (s_wacht[i].soort == 4 && s_wacht[i].id == a->id) { s_wacht[i].v = *a; return; }
+    post((Bericht){ .soort = 4, .id = a->id, .v = *a });
+}
+void verkeer_haal(int id) {
+    const Drukte* d = verkeer();
+    for (int i = 0; i < s_wachtend; i++) if (s_wacht[i].soort == 4 && s_wacht[i].id == id) s_wacht[i--] = s_wacht[--s_wachtend];
+    for (int i = 0; i < d->na; i++) if (d->a[i].id == id) { post((Bericht){ .soort = 2, .id = id }); return; }
+}

@@ -5,7 +5,7 @@
 
 typedef struct {
     float vaart, gas, slip;   // m/s, 0..1 en 0..1
-    bool rijdt, groot, water, stil;
+    bool rijdt, groot, water, stil, sirene;
 } Klank;
 void geluid_begin(void);
 void geluid_einde(void);

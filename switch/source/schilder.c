@@ -29,7 +29,7 @@ typedef struct {
     uint32_t prog, kant, meng, diep, schrijf; int32_t orde; float off[2];
     SWaarde w[12]; uint32_t nw;
     struct { char naam[20]; int plaat; } p[8]; uint32_t np;
-    int vak[PLAATS]; bool klaar;
+    int vak[PLAATS]; bool klaar, gaten;
 } Stof;
 
 Stad g_stad;
@@ -175,10 +175,35 @@ static GLuint vertaal(const char* vs, const char* fs, const Prog* g) {
     if (!ok) { glDeleteProgram(p); return 0; }
     return p;
 }
+// Een shader die beeldpunten weggooit en daarna pas een plaat leest, krijgt op sommige videokaarten de grofste maat van die plaat: de
+// buurpunten waar de kaart de maat uit afleidt zijn er dan niet meer. Bladeren worden daarvan dichte vlakken. Dus: onthouden, en pas aan het
+// eind weggooien.
+static char* laat_weg(const char* fs) {
+    static const char UIT[] = "out vec4 uit_;", WEG[] = "discard", ZET[] = "weg_=true";
+    const char *kop = strstr(fs, UIT), *slot = kop ? strstr(kop + sizeof(UIT), "uit_=") : NULL;
+    if (!slot || !strstr(kop, WEG)) return NULL;
+    size_t n = strlen(fs) + 64;
+    for (const char* q = kop; (q = strstr(q, WEG)); q++) n += 4;
+    char *b = malloc(n), *u = b;
+    if (!b) return NULL;
+    kop += sizeof(UIT) - 1;
+    memcpy(u, fs, (size_t)(kop - fs)); u += kop - fs;
+    static const char BEGIN[] = "\nbool weg_=false;", EIND[] = "if(weg_)discard; ";
+    memcpy(u, BEGIN, sizeof(BEGIN) - 1); u += sizeof(BEGIN) - 1;
+    for (const char* q = kop; *q;) {
+        if (q == slot) { memcpy(u, EIND, sizeof(EIND) - 1); u += sizeof(EIND) - 1; }
+        if (q < slot && !strncmp(q, WEG, sizeof(WEG) - 1)) { memcpy(u, ZET, sizeof(ZET) - 1); u += sizeof(ZET) - 1; q += sizeof(WEG) - 1; }
+        else *u++ = *q++;
+    }
+    *u = 0;
+    return b;
+}
 static void maak(Prog* g) {
     const double t = draad_ms();
     fprintf(stderr, "shader %s", g->sleutel);   // de naam eerst: loopt het toestel hier vast, dan weten we waar
-    g->p = vertaal(g->vs, g->fs, g);
+    char* fs = laat_weg(g->fs);
+    g->p = vertaal(g->vs, fs ? fs : g->fs, g);
+    free(fs);
     fprintf(stderr, " %.0f ms\n", draad_ms() - t);
     free(g->vs); free(g->fs); g->vs = g->fs = NULL;
     if (!g->p) { g->stuk = true; return; }
@@ -242,8 +267,9 @@ static void masker_kaart(void) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 }
+static float s_vp[16];      // van de wereld naar het scherm, van dit beeld
 void schilder_beeld(const Kijk* k, int b, int h, int onder, float schaal) {
-    float V[16], P[16], VP[16];
+    float V[16], P[16]; float* const VP = s_vp;
     s_k = *k; s_b = b; s_h = h; s_onder = onder; s_schaal = schaal; s_n = 0;
     m4_kijk(V, k->oog, k->doel);
     m4_lens(P, k->hoek * 0.0174532925f, (float)b / (float)h, 0.12f, 6500);
@@ -258,7 +284,18 @@ void schilder_beeld(const Kijk* k, int b, int h, int onder, float schaal) {
     schilder_waarde("uTime", 1, &k->tijd);
     schilder_waarde("uTop", 1, &nul); schilder_waarde("uCut", 1, &nul); schilder_waarde("uKap", 1, &nul);
 }
+bool schilder_plek(float x, float y, float z, float* sx, float* sy) {
+    const float *m = s_vp, w = m[3] * x + m[7] * y + m[11] * z + m[15];
+    if (w < 0.5f) return false;
+    *sx = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / w * 0.5f + 0.5f) * 1280; *sy = (0.5f - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * 0.5f) * 720;
+    return true;
+}
 bool schilder_te_zien(float x, float y, float z, float r) { return kader_bol(&s_kader, x, y, z, r); }
+bool schilder_platen(uint32_t stof) {
+    bool alle = true;
+    for (uint32_t k = 0; k < s_stof[stof].np; k++) if (s_stof[stof].p[k].plaat >= 0) { plaat(s_stof[stof].p[k].plaat, 1, false); alle &= plaat_er(s_stof[stof].p[k].plaat); }
+    return alle;
+}
 void schilder_ding(const Ding* d) {
     const float *w = d->wereld, dx = w[0] - s_k.oog.x, dy = w[1] - s_k.oog.y, dz = w[2] - s_k.oog.z;
     if (!d->v.vao || s_n == MAX_LIJST) return;
@@ -292,7 +329,7 @@ bool schilder_stof(uint32_t nr) {
     if (!g->p) { if (g->stuk) return false; maak(g); s_nu = ~0u; if (!g->p) return false; }
     if (!s->klaar) {
         s->klaar = true;
-        for (uint32_t i = 0; i < s->nw; i++) s->w[i].loc = glGetUniformLocation(g->p, s->w[i].naam);
+        for (uint32_t i = 0; i < s->nw; i++) { s->w[i].loc = glGetUniformLocation(g->p, s->w[i].naam); if (!strcmp(s->w[i].naam, "uDek_") && s->w[i].v[0] > 0) s->gaten = true; }
         for (int i = 0; i < g->vakken; i++) {
             s->vak[i] = -2;
             for (uint32_t k = 0; k < s->np; k++) if (!strcmp(s->p[k].naam, g->vak[i].naam)) s->vak[i] = s->p[k].plaat;
@@ -310,7 +347,7 @@ bool schilder_stof(uint32_t nr) {
     for (uint32_t i = 0; i < s->nw; i++) zet(s->w[i].loc, s->w[i].n, s->w[i].v);
     for (int i = 0; i < g->vakken; i++) {
         const Vak* v = &g->vak[i];
-        const GLuint t = v->gedeeld == -2 ? s_masker : plaat(v->gedeeld >= 0 && s->vak[i] < 0 ? s_gp[v->gedeeld].plaat : s->vak[i], v->soort);
+        const GLuint t = v->gedeeld == -2 ? s_masker : plaat(v->gedeeld >= 0 && s->vak[i] < 0 ? s_gp[v->gedeeld].plaat : s->vak[i], v->soort, s->gaten);
         if (s_vast[i] == t) continue;
         s_vast[i] = t;
         glActiveTexture(GL_TEXTURE0 + (GLenum)i);

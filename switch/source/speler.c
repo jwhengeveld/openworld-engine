@@ -121,7 +121,7 @@ static void rijden(const Sturing* in, float dt) {
                     p->vx += ux * J / ma; p->vz += uz * J / ma;
                     const float arm = (c[e][1] - o->z) * ux - (c[e][0] - o->x) * uz;
                     verkeer_duw(o->id, cosf(o->h) * ov - ux * J / mo, -sinf(o->h) * ov - uz * J / mo, klem(arm * J / (mo * 3), -3, 3));
-                    klap(-rn);
+                    klap(-rn); p->raak = o->id;
                 }
             }
         }
@@ -306,7 +306,7 @@ void speler_teken(void) {
     const Speler* p = &g_ik;
     if (p->stand == S_AUTO) {
         const WagenSoort* t = &g_wagen[p->soort];
-        const WagenStand w = { p->x, p->y + p->veer * 0.45f, p->z, p->h, p->op, p->rol, { p->kleur[0], p->kleur[1], p->kleur[2] }, p->weg, 0.501f, klem(p->stuur, -0.7f, 0.7f) + (p->rem ? 10 : 0), 0 };
+        const WagenStand w = { p->x, p->y + p->veer * 0.45f, p->z, p->h, p->op, p->rol, { p->kleur[0], p->kleur[1], p->kleur[2] }, p->weg, 0.501f, klem(p->stuur, -0.7f, 0.7f) + (p->rem ? 10 : 0), p->licht, p->dienst };
         leven_wagen(p->soort, &w, true);
         leven_schaduw(p->x, p->y, p->z, p->h, tanf(p->op), t->L / 2 - 0.06f, t->half + 0.02f, 0.8f);
         if (!p->ogen) {
@@ -323,5 +323,5 @@ void speler_teken(void) {
 }
 void speler_vraag(VSpeler* v) {
     const Speler* p = &g_ik;
-    *v = (VSpeler){ p->x, p->z, p->y, p->vx, p->vz, p->h, -sinf(p->kijk), -cosf(p->kijk), p->stand == S_AUTO, p->soort, 1 };
+    *v = (VSpeler){ p->x, p->z, p->y, p->vx, p->vz, p->h, -sinf(p->kijk), -cosf(p->kijk), p->stand == S_AUTO, p->soort, 1, false };
 }

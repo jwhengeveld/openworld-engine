@@ -93,6 +93,22 @@ static const char KAAL[] =
     "AaAaAaCcCcCcCcDd" "DdEeEeEeEeEeGgGg" "GgGgHhHhIiIiIiIi" "IiIiJjKkkLlLlLlL"
     "lLlNnNnNnnNnOoOo" "OoOoRrRrRrSsSsSs" "SsTtTtTtUuUuUuUu" "UuUuWwYyYZzZzZzs";
 
+// Een kleine klinker met accent: de gewone letter met iets in de twee rijen erboven.
+static const Letter* accent(uint32_t c) {
+    static const char SOORT[] = "`/^~:   `/^:`/^:  `/^~:  `/^:   ";   // U+00E0 tot en met U+00FF
+    static const uint8_t RIJ[4][2] = { { 0x08, 0x04 }, { 0x02, 0x04 }, { 0x04, 0x0A }, { 0x0A, 0x00 } };
+    static Letter s_l[32];
+    static const char S[] = "`/^:";
+    const char kaal = KAAL[c - 0xC0], soort = SOORT[c - 0xE0];
+    int i = 0;
+    while (i < 4 && S[i] != soort) i++;
+    if (i == 4 || (kaal != 'a' && kaal != 'e' && kaal != 'i' && kaal != 'o' && kaal != 'u')) return 0;
+    Letter* l = &s_l[c - 0xE0];
+    *l = LETTERS[kaal - 32];
+    if (kaal == 'i') { for (int r = 0; r < 9; r++) l->rij[r] = l->rij[r] ? 0x08 : 0; l->breed = 3; l->rij[0] = (uint8_t)(RIJ[i][0] << 1); l->rij[1] = 0; }
+    else { l->rij[0] = RIJ[i][0]; l->rij[1] = RIJ[i][1]; }
+    return l;
+}
 const Letter* letter_volgende(const char** s) {
     const unsigned char* p = (const unsigned char*)*s;
     uint32_t c = *p++;
@@ -100,6 +116,7 @@ const Letter* letter_volgende(const char** s) {
     if (meer) c &= 0x3Fu >> meer;
     while (meer-- > 0 && (*p & 0xC0) == 0x80) c = c << 6 | (*p++ & 0x3F);
     *s = (const char*)p;
+    if (c >= 0xE0 && c < 0x100) { const Letter* l = accent(c); if (l) return l; }
     if (c >= 0xC0 && c < 0x180) c = (unsigned char)KAAL[c - 0xC0];
     else if (c == 0x2013 || c == 0x2014) c = '-';
     else if (c == 0x2018 || c == 0x2019) c = '\'';

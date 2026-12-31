@@ -15,6 +15,7 @@
 #include "tegel.h"
 #include "tekenen.h"
 #include "web.h"
+#include "toetsenbord.h"
 
 #define KAART "sdmc:/switch"
 #define SD KAART "/opencity"
@@ -68,18 +69,8 @@ static void beeld_maat(void) {
     tekenen_maat(b, h, VENSTER_H - h);
 }
 static void vraag_tekst(void) {
-    SwkbdConfig k;
-    char uit[256] = "";
-    if (R_FAILED(swkbdCreate(&k, 0))) return;
-    swkbdConfigMakePresetDefault(&k);
-    swkbdConfigSetHeaderText(&k, "Eigen bron");
-    swkbdConfigSetSubText(&k, "Begint met https:// en eindigt op de map. Leeg is de gewone bron.");
-    swkbdConfigSetGuideText(&k, "https://");
-    swkbdConfigSetInitialText(&k, app_tekst());
-    swkbdConfigSetStringLenMax(&k, 180);
-    const Result r = swkbdShow(&k, uit, sizeof(uit));
-    swkbdClose(&k);
-    if (R_SUCCEEDED(r)) app_getypt(uit);
+    char uit[256];
+    if (toetsenbord("Eigen bron", "Begint met https:// en eindigt op de map. Leeg is de gewone bron.", "https://", app_tekst(), uit, sizeof(uit))) app_getypt(uit);
 }
 // Speelt de stad tot de speler stopt. false als het toestel wil afsluiten.
 static bool speel(void) {

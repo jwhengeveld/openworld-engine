@@ -33,6 +33,7 @@ void glGetProgramiv(GLuint p, GLenum w, GLint* uit) { (void)p; (void)w; *uit = 1
 GLint glGetUniformLocation(GLuint p, const GLchar* n) { (void)p; return !strcmp(n, "uDeel"); }
 void glUseProgram(GLuint p) { s_prog = p; }
 void glUniform2f(GLint l, GLfloat a, GLfloat b) { float* u = l ? s_deel : s_scherm; u[0] = a; u[1] = b; }
+void glUniform4f(GLint l, GLfloat a, GLfloat b, GLfloat c, GLfloat d) { (void)l; (void)a; (void)b; (void)c; (void)d; }   // alleen voor de stadskaart, en die staat niet in de menu's
 void glGenTextures(GLsizei n, GLuint* t) { while (n--) t[n] = 1; }
 void glBindTexture(GLenum d, GLuint t) { (void)d; (void)t; }
 void glTexParameteri(GLenum d, GLenum w, GLint v) { (void)d; (void)w; (void)v; }

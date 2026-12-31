@@ -3,10 +3,10 @@
 Dezelfde steden als op de computer en de telefoon. Er zijn drie delen:
 
 - **Het startscherm** (`source/`, in C met libnx en OpenGL ES 3.0). Je kiest er een stad en extra's; het haalt alles op, houdt het bij en opent het spel.
-- **Het eigen programma** (ook in `source/`). Het tekent een stad die vooraf op een computer is opgenomen, met dezelfde huizen, bomen, auto's en mensen. Er zit geen browser of JavaScript tussen, dus het is veel lichter. Je kunt er vrij rijden en lopen; de andere spellen komen er één voor één bij.
+- **Het eigen programma** (ook in `source/`). Het tekent een stad die vooraf op een computer is opgenomen, met dezelfde huizen, bomen, auto's en mensen. Er zit geen browser of JavaScript tussen, dus het is veel lichter. Je kunt er vrij rijden en lopen, een race rijden, een buslijn doen en dienst draaien op de ambulance of bij de politie; de andere spellen komen er één voor één bij.
 - **Het hele spel** uit `game/`, in [Brewser](https://github.com/natureglass/Brewser), een programma dat webapps op de Switch draait. Daarmee spelen steden die nog niet zijn opgenomen, en wie op het tabblad Toestel bij "Spelen met" voor Brewser kiest.
 
-Het eigen programma is nagespeeld op een computer. Op een echte Switch is het nog niet bevestigd; laat het weten als het werkt of vastloopt.
+Laden en lopen in het eigen programma zijn bevestigd op een echte Switch. De rest is nagespeeld op een computer; laat het weten als er iets vastloopt.
 
 ## Op het toestel zetten
 
@@ -43,7 +43,12 @@ De tabbladen: **Stad** (kiezen en ophalen), **Start**, **Extra's** (spellen en u
 | Uit- en instappen, ook in de auto van een ander | `Y` | `Y` |
 | Achteruitkijken | `L` | |
 | Over de motorkap / door eigen ogen | rechter stick indrukken | rechter stick indrukken |
-| Menu: terug op de weg, andere auto, stoppen | `+` | `+` |
+| Kaart en straten | `-` | `-` |
+| Menu: spellen, terug op de weg, andere auto, stoppen | `+` | `+` |
+
+**De kaart.** Schuif met de stick, `ZL` en `ZR` zoomen. `A` brengt je meteen naar het kruisje, `Y` zet er een route heen. `X` opent de lijst met straten en plekken: `L` en `R` bladeren per pagina, links en rechts per letter, en nog een keer `X` opent het toetsenbord om te zoeken.
+
+**De spellen** staan in het menu. In de bus open en sluit je de deuren met `A`; bij de ambulance en de politie zet `X` de sirene aan en uit; in de race zet `X` je terug op de baan. Tram, karten en trein komen nog.
 
 Wordt het beeld te zwaar, dan tekent het programma vanzelf iets minder scherp en laat het klein spul ver weg eerder weg. In het menu staat onderin hoe snel het gaat. Loopt het vast, stuur dan `sdmc:/switch/opencity/verslag.txt` mee: daarin staat waar het bleef en hoe snel het was.
 

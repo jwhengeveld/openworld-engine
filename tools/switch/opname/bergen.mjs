@@ -26,6 +26,9 @@ const namen = fs
   .map(String)
   .filter(n => n.endsWith('.bin') && !path.basename(n).startsWith('._'))
   .sort((a, b) => (a < b ? -1 : 1));
+// de kaart en de spellen veranderen vaker dan de stad: in een eigen stuk hoeft een speler dan maar een klein bestand opnieuw te halen
+const LOS = 'spel.bin';
+if (namen.includes(LOS)) namen.push(...namen.splice(namen.indexOf(LOS), 1));
 if (!namen.includes('basis.bin') || !namen.includes('leven.bin')) throw new Error('basis.bin of leven.bin ontbreekt: eerst pakken.mjs met --los');
 fs.rmSync(uit, { recursive: true, force: true });
 fs.mkdirSync(uit, { recursive: true });
@@ -43,7 +46,7 @@ let deel = 0,
   vol = 0;
 for (const n of namen) {
   const b = fs.readFileSync(path.join(van, n));
-  if (vol && vol + b.length > GROOT) {
+  if (vol && (vol + b.length > GROOT || n === LOS)) {
     zet(`d${deel++}.bin`, stapel);
     stapel = [];
     vol = 0;

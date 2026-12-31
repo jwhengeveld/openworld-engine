@@ -9,13 +9,13 @@
 typedef struct { uint32_t w, h, d, vorm, min, mag, s, t, mip; void* b; GLuint g; atomic_int stand; } Plaat;
 enum { NIETS, GEVRAAGD, GELEZEN, KLAAR, STUK };
 static Plaat s_p[PLATEN];
-static GLuint s_grijs[4];
+static GLuint s_grijs[6];
 static char s_map[512];
 
 void platen_begin(const char* map) { snprintf(s_map, sizeof(s_map), "%s", map); memset(s_p, 0, sizeof(s_p)); }
 void platen_einde(void) {
     for (int i = 0; i < PLATEN; i++) { free(s_p[i].b); if (s_p[i].g) glDeleteTextures(1, &s_p[i].g); }
-    for (int i = 0; i < 4; i++) if (s_grijs[i]) glDeleteTextures(1, &s_grijs[i]);
+    for (int i = 0; i < 6; i++) if (s_grijs[i]) glDeleteTextures(1, &s_grijs[i]);
     memset(s_p, 0, sizeof(s_p)); memset(s_grijs, 0, sizeof(s_grijs));
 }
 static void lees(int nr) {
@@ -55,24 +55,32 @@ static void kaart(Plaat* q) {
     free(q->b); q->b = NULL;
     atomic_store(&q->stand, KLAAR);
 }
+// 0 wit, 1 grijs, 2 grijs met lagen; 4 en 5 hetzelfde als 1 en 2, maar doorzichtig
 static GLuint grijs(int soort) {
     if (s_grijs[soort]) return s_grijs[soort];
-    const GLenum doel = soort == 2 ? GL_TEXTURE_2D_ARRAY : GL_TEXTURE_2D;
-    static const uint8_t G[4] = { 170, 168, 162, 255 }, W[4] = { 255, 255, 255, 255 };
+    const GLenum doel = soort == 2 || soort == 5 ? GL_TEXTURE_2D_ARRAY : GL_TEXTURE_2D;
+    static const uint8_t N[4] = { 170, 168, 162, 255 }, L[4] = { 90, 100, 60, 0 }, W[4] = { 255, 255, 255, 255 };
+    const uint8_t* G = soort > 3 ? L : N;
     glGenTextures(1, &s_grijs[soort]);
     glActiveTexture(GL_TEXTURE0 + 15); glBindTexture(doel, s_grijs[soort]);
-    if (soort == 2) glTexImage3D(doel, 0, GL_RGBA8, 1, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, G);
+    if (soort == 2 || soort == 5) glTexImage3D(doel, 0, GL_RGBA8, 1, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, G);
     else glTexImage2D(doel, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, soort ? G : W);
     glTexParameteri(doel, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     return s_grijs[soort];
 }
-GLuint plaat(int nr, int soort) {
+GLuint plaat(int nr, int soort, bool gaten) {
     if (nr < 0 || nr >= PLATEN) return grijs(soort == 2 ? 2 : 0);
     Plaat* q = &s_p[nr];
     int n = NIETS;
     if (atomic_load(&q->stand) == KLAAR) return q->g;
     atomic_compare_exchange_strong(&q->stand, &n, GEVRAAGD);
-    return grijs(soort == 2 ? 2 : 1);
+    return grijs((soort == 2 ? 2 : 1) + (gaten ? 3 : 0));
+}
+bool plaat_er(int nr) { const int s = nr < 0 || nr >= PLATEN ? STUK : atomic_load(&s_p[nr].stand); return s == KLAAR || s == STUK; }
+int platen_nog(void) {
+    int n = 0;
+    for (int i = 0; i < PLATEN; i++) { const int s = atomic_load(&s_p[i].stand); n += s == GEVRAAGD || s == GELEZEN; }
+    return n;
 }
 void plaat_nu(int nr) {
     if (nr < 0 || nr >= PLATEN) return;

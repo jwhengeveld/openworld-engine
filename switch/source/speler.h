@@ -13,6 +13,8 @@ typedef struct {
     float kijk, neer, rust, ver, vooruit, tempo, hoek, schud;   // camera
     bool ogen, water, rem, los;         // ogen: door zijn eigen ogen; los: niet meer in het beeld hoeven tekenen
     float klap;                         // hoe hard de laatste botsing was; de aanroeper zet hem op 0
+    int raak;                           // nummer van de auto die je het laatst raakte; idem
+    float licht; bool dienst;           // zwaailicht (8) en politiestrepen
     int gewisseld;                      // 1 = net ingestapt, 2 = net uitgestapt; idem
 } Speler;
 extern Speler g_ik;

@@ -68,7 +68,7 @@ static void kijk_start(void) {
     if (!s) snprintf(M.start, sizeof(M.start), "Kies eerst een stad.");
     else if (M.weinig) snprintf(M.start, sizeof(M.start), "Vanuit het album is er te weinig geheugen om te spelen. Houd R ingedrukt terwijl je een gewoon spel opent, en kies daar Openworld.");
     else if (!web_nodig(s, false, &v, &uitleg)) snprintf(M.start, sizeof(M.start), "%s", uitleg);
-    else if (web_leeg(&v)) snprintf(M.start, sizeof(M.start), s->eigen ? "Alles staat klaar. Je rijdt en loopt vrij rond; de andere spellen komen er één voor één bij." : "Alles staat klaar.");
+    else if (web_leeg(&v)) snprintf(M.start, sizeof(M.start), s->eigen ? "Alles staat klaar. Rijden, lopen, race, bus, ambulance en politie; de andere spellen komen er één voor één bij." : "Alles staat klaar.");
     else snprintf(M.start, sizeof(M.start), "Wat er nog mist wordt opgehaald als je op Start drukt.");
 }
 void menu_tab(Tab t) {

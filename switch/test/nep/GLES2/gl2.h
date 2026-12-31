@@ -25,6 +25,7 @@ void glGetProgramiv(GLuint p, GLenum w, GLint* uit);
 GLint glGetUniformLocation(GLuint p, const GLchar* n);
 void glUseProgram(GLuint p);
 void glUniform2f(GLint l, GLfloat a, GLfloat b);
+void glUniform4f(GLint l, GLfloat a, GLfloat b, GLfloat c, GLfloat d);
 void glGenTextures(GLsizei n, GLuint* t);
 void glBindTexture(GLenum d, GLuint t);
 void glTexImage2D(GLenum d, GLint l, GLint f, GLsizei b, GLsizei h, GLint r, GLenum g, GLenum t, const void* p);

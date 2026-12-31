@@ -7,18 +7,18 @@
 #include <string.h>
 
 #define HZ 48000.0f
-static _Atomic float s_vaart, s_gas, s_slip, s_hard; static atomic_int s_soort, s_stappen;   // soort: 1 rijdt, 2 groot, 4 water, 8 stil
+static _Atomic float s_vaart, s_gas, s_slip, s_hard; static atomic_int s_soort, s_stappen;   // soort: 1 rijdt, 2 groot, 4 water, 8 stil, 16 sirene
 
 void geluid_zet(const Klank* k) {
     atomic_store(&s_vaart, fabsf(k->vaart)); atomic_store(&s_gas, k->gas); atomic_store(&s_slip, k->slip);
-    atomic_store(&s_soort, k->rijdt | k->groot << 1 | k->water << 2 | k->stil << 3);
+    atomic_store(&s_soort, k->rijdt | k->groot << 1 | k->water << 2 | k->stil << 3 | k->sirene << 4);
 }
 void geluid_klap(float hard) { atomic_store(&s_hard, clampf(hard, 0, 1)); }
 void geluid_stap(void) { atomic_fetch_add(&s_stappen, 1); }
 
 static float ruis(void) { static uint32_t z = 22222; z ^= z << 13; z ^= z >> 17; z ^= z << 5; return (float)(int32_t)z / 2147483648.0f; }
 void geluid_maak(int16_t* uit, int n) {
-    static float toer = 14, fase, laag, laag2, wind, band, piep, klap, plof, tik, hard, sterk, rijdt;
+    static float toer = 14, fase, laag, laag2, wind, band, piep, klap, plof, tik, hard, sterk, rijdt, loei, beurt, toon;
     static float vogel, vtoon, vfase, wacht = 2; static int gedaan;
     const float v = atomic_load(&s_vaart), gas = atomic_load(&s_gas), slip = atomic_load(&s_slip);
     const int soort = atomic_load(&s_soort);
@@ -49,6 +49,9 @@ void geluid_maak(int16_t* uit, int n) {
         s += (wind * 0.9f + band * 0.10f) * clampf(v / 38, 0, 1) * 0.42f * rijdt;
         piep += (720 + 60 * sinf(fase * 6)) * t; if (piep > 1) piep -= 1;
         s += (sinf(piep * 2 * PI_F) * 0.05f + band * 0.16f) * slip * rijdt;
+        // twee tonen om de beurt, met wat boventonen zoals een hoorn
+        loei += ((soort & 24) == 16 ? 1.0f - loei : -loei) * t * 12;
+        if (loei > 0.01f) { beurt += t; if (beurt > 1.1f) beurt -= 1.1f; toon += (beurt < 0.55f ? 440 : 587) * t; if (toon > 1) toon -= 1; const float o = toon * 2 * PI_F; s += (sinf(o) + 0.5f * sinf(o * 2) + 0.35f * sinf(o * 3) + 0.2f * sinf(o * 5)) * 0.055f * loei; }
         if (klap > 0) { klap -= t * 3.2f; plof += (r - plof) * 0.09f; s += (plof * 1.3f + band * 0.25f) * klap * klap * (0.25f + 0.6f * hard); }
         if (tik <= 0 && gedaan != atomic_load(&s_stappen)) { gedaan = atomic_load(&s_stappen); tik = 1; }
         if (tik > 0) { tik -= t * 13; s += band * tik * tik * 0.20f; }

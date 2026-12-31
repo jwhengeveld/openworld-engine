@@ -24,5 +24,8 @@ void route_verder(Route* r);       // zorgt dat er altijd 70 m vooruit ligt
 void route_op(Route* r, float s, RoutePunt* uit);
 // dichtstbijzijnde rijweg; geeft false als er binnen r niets is
 bool weg_bij(float x, float z, float r, WegVoor voor, uint32_t* e, uint32_t* k, float* px, float* py, float* pz, float* h);
+// De kortste rit over de weg van (x0, z0) naar (x1, z1): zet de punten in uit en geeft hoeveel, of 0 als er geen weg is. De snelste
+// straten tellen lichter, en eenrichting telt mee.
+int weg_zoek(float x0, float z0, float x1, float z1, float (*uit)[2], int max);
 // een eigen dobbelsteen per draad
 float kans(void);

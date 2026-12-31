@@ -1,15 +1,19 @@
 // Speelt het spel na op een computer, met ANGLE in plaats van de videokaart van de Switch, en bewaart beelden als PPM.
 //   stad <map van de stad> <uit> <stap> ...
 // Een stap is tellen:knoppen:x:y:kx:ky (- als er geen knop bij is), bijvoorbeeld 3:ZR:0.2 (drie tellen gas en een beetje naar rechts) of 1:Y (instappen of uitstappen).
+// Met de knop ROBOT rijdt de proef zelf over de route naar het doel, remt voor anderen, en drukt op A als hij stilstaat.
 // Na elke stap komt er een beeld bij en een regel met waar de speler is.
 #include "draad.h"
 #include "gl3.h"
+#include "kaart.h"
 #include "schilder.h"
 #include "speler.h"
 #include "stadspel.h"
+#include "taak.h"
 #include "tekenen.h"
 #include "vakken.h"
 #include "verkeer.h"
+#include "wiskunde.h"
 #include <EGL/egl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -45,7 +49,7 @@ static void bewaar(const char* pad) {
 }
 static uint32_t knoppen(const char* s) {
     static const struct { const char* n; uint32_t k; } K[] = { { "A", K_A }, { "B", K_B }, { "X", K_X }, { "Y", K_Y }, { "ZR", K_ZR }, { "ZL", K_ZL }, { "L", K_L }, { "R", K_R },
-        { "PLUS", K_PLUS }, { "MIN", K_MIN }, { "RS", K_RS }, { "LS", K_LS }, { "OP", K_OP }, { "NEER", K_NEER } };
+        { "PLUS", K_PLUS }, { "MIN", K_MIN }, { "RS", K_RS }, { "LS", K_LS }, { "OP", K_OP }, { "NEER", K_NEER }, { "LINKS", K_LINKS }, { "RECHTS", K_RECHTS }, { "ROBOT", 1u << 31 } };
     uint32_t u = 0;
     char b[64];
     snprintf(b, sizeof(b), "%s", s);
@@ -54,6 +58,29 @@ static uint32_t knoppen(const char* s) {
 }
 // Op een toestel duurt geen beeld precies even lang; met een vaste maat bleef een fout in de laatste kleine tijdstap onzichtbaar.
 static float maat(void) { static uint32_t z = 7; z = z * 1103515245 + 12345; const float r = (float)((z >> 16) & 1023) / 1023; return (r < 0.6f ? 1 : 2) / 60.0f + (r - 0.3f) * 0.0011f; }
+static void robot(Invoer* k, float dt) {
+    const float TOP = g_taak == T_RACE ? 24 : 15;
+    static float stil, terug; static int om;
+    float x, z, x2, z2;
+    k->vast = 0; k->x = 0;
+    stil = fabsf(g_ik.v) < 0.5f ? stil + dt : 0;
+    if (stil > 1.2f && ((om = (om + 1) % 40) == 0)) k->nieuw = K_A;
+    if (!doel_punt(5 + fabsf(g_ik.v) * 0.5f, &x, &z) || !doel_punt(12 + fabsf(g_ik.v) * 1.5f, &x2, &z2)) { k->vast = g_ik.v > 0.3f ? K_ZL : 0; return; }
+    // klem tegen iets aan: even achteruit
+    if (stil > 5 && doel_ver() > 25) { terug = 1.6f; stil = 0; }
+    if ((terug -= dt) > 0) { k->vast = K_ZL; k->x = 0.5f; return; }
+    const float d = remainderf(atan2f(-(z - g_ik.z), x - g_ik.x) - g_ik.h, 2 * PI_F), d2 = remainderf(atan2f(-(z2 - g_ik.z), x2 - g_ik.x) - g_ik.h, 2 * PI_F);
+    k->x = clampf(-d * 2.2f, -1, 1);
+    float wil = clampf(TOP - fabsf(d2) * TOP, 3.5f, TOP);
+    if (doel_ver() < 60 && g_taak != T_RACE) wil = fminf(wil, sqrtf(fmaxf(0, 2 * 2.5f * (fmaxf(doel_ver(), 0) - 2))));
+    const Drukte* a = verkeer();
+    for (int i = 0; i < a->na + a->nf; i++) {
+        const float ax = (i < a->na ? a->a[i].x : a->f[i - a->na].x) - g_ik.x, az = (i < a->na ? a->a[i].z : a->f[i - a->na].z) - g_ik.z;
+        const float voor = ax * cosf(g_ik.h) - az * sinf(g_ik.h), zij = ax * sinf(g_ik.h) + az * cosf(g_ik.h);
+        if (voor > 3 && voor < 9 + g_ik.v * 1.6f && fabsf(zij) < 1.7f && stil < 6) wil = fminf(wil, fmaxf(0, (voor - 9) * 0.5f));
+    }
+    if (g_ik.v < wil - 0.3f) k->vast |= K_ZR; else if (g_ik.v > wil + 0.8f) k->vast |= g_ik.v > 0.5f ? K_ZL : 0;
+}
 int main(int argc, char** argv) {
     if (argc < 4 || !begin()) { fprintf(stderr, "geen beeld of te weinig gegevens\n"); return 2; }
     if (!tekenen_begin("romfs")) return 1;
@@ -76,12 +103,13 @@ int main(int argc, char** argv) {
         for (float dt; tel > 0; tel -= dt, beelden++) {
             dt = maat();
             in[0].nieuw = v & ~in[0].vast; in[0].vast = v; in[0].x = x; in[0].y = y; in[0].kx = kx; in[0].ky = ky;
+            if (v >> 31) { in[0].nieuw = 0; robot(&in[0], dt); }
             const double a = nu();
             if (stadspel_beeld(in, dt) == SPEL_STOP) uit = 1;
             glFinish();
             const double d = nu() - a;
             som += d; if (d > meest) meest = d;
-            draad_slaap(6);
+            draad_slaap(v >> 31 ? 1 : 6);
         }
         in[0].vast = 0;
         const Drukte* d = verkeer();

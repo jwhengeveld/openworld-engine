@@ -106,7 +106,7 @@ int vakken_kaart(uint32_t bytes) {
         if (st == GEVRAAGD) nog++;
         if (st != GELEZEN) continue;
         while (b->op_kaart < b->n && op < bytes) { op += b->d[b->op_kaart].v.bytes; vorm_kaart(&b->d[b->op_kaart++].v); }
-        if (b->op_kaart == b->n) { atomic_store(&b->stand, STAAT); masker(b); } else nog++;
+        if (b->op_kaart == b->n) { atomic_store(&b->stand, STAAT); masker(b); for (uint32_t k = 0; k < b->n; k++) schilder_platen(b->d[k].stof); } else nog++;
         if (op >= bytes) break;
     }
     if (op < bytes && !leven_kaart()) platen_kaart();

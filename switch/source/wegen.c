@@ -186,3 +186,86 @@ bool weg_bij(float x, float z, float r, WegVoor voor, uint32_t* e, uint32_t* k, 
     }
     return er;
 }
+
+// ---- de kortste rit: Dijkstra met een hoop. De tijd per weg is de lengte gedeeld door hoe hard je er mag.
+typedef struct { float d; uint32_t k; } Hoop;
+static int hoop_erbij(Hoop* h, int n, Hoop q) {
+    int i = n;
+    for (; i > 0 && h[(i - 1) / 2].d > q.d; i = (i - 1) / 2) h[i] = h[(i - 1) / 2];
+    h[i] = q;
+    return n + 1;
+}
+static Hoop hoop_eraf(Hoop* h, int* n) {
+    const Hoop uit = h[0], q = h[--*n];
+    int i = 0;
+    for (int j; (j = i * 2 + 1) < *n; i = j) { if (j + 1 < *n && h[j + 1].d < h[j].d) j++; if (h[j].d >= q.d) break; h[i] = h[j]; }
+    h[i] = q;
+    return uit;
+}
+int weg_zoek(float x0, float z0, float x1, float z1, float (*uit)[2], int max) {
+    uint32_t ea, qa, eb, qb; float ax, ay, az, bx, by, bz, h;
+    if (max < 8 || !weg_bij(x0, z0, 300, W_AUTO, &ea, &qa, &ax, &ay, &az, &h) || !weg_bij(x1, z1, 300, W_AUTO, &eb, &qb, &bx, &by, &bz, &h)) return 0;
+    if (ea == eb && (qa <= qb || !g_weg[ea].een)) {      // allebei aan dezelfde weg
+        int n = 0;
+        uit[n][0] = ax; uit[n++][1] = az;
+        for (int i = (int)qa + (qb >= qa ? 1 : 0); qb >= qa ? i <= (int)qb : i > (int)qb; i += qb >= qa ? 1 : -1) if (n < max - 1) { uit[n][0] = g_weg[ea].p[i].x; uit[n++][1] = g_weg[ea].p[i].z; }
+        uit[n][0] = bx; uit[n++][1] = bz;
+        return n;
+    }
+    float* d = malloc(s_knopen * sizeof(float));
+    uint32_t* via = malloc(s_knopen * 4);                // langs welke weg je hier kwam: nummer * 2 + (kant < 0)
+    Hoop* hoop = malloc((size_t)(g_wegen * 2 + 8) * sizeof(Hoop));
+    int n = 0, uitn = 0;
+    if (!d || !via || !hoop) { free(d); free(via); free(hoop); return 0; }
+    for (uint32_t i = 0; i < s_knopen; i++) { d[i] = 1e18f; via[i] = UINT32_MAX; }
+#define KOST(e) ((e)->L / tempo((e)->k))
+    float la = 0, lb = 0;
+    const Weg *A = &g_weg[ea], *B = &g_weg[eb];
+    for (uint32_t i = 1; i <= qa; i++) la += hypotf(A->p[i].x - A->p[i - 1].x, A->p[i].z - A->p[i - 1].z);
+    la += hypotf(ax - A->p[qa].x, az - A->p[qa].z);
+    for (uint32_t i = 1; i <= qb; i++) lb += hypotf(B->p[i].x - B->p[i - 1].x, B->p[i].z - B->p[i - 1].z);
+    lb += hypotf(bx - B->p[qb].x, bz - B->p[qb].z);
+    d[A->b] = (A->L - la) / tempo(A->k); n = hoop_erbij(hoop, n, (Hoop){ d[A->b], A->b });
+    if (!A->een) { d[A->a] = fminf(d[A->a], la / tempo(A->k)); n = hoop_erbij(hoop, n, (Hoop){ d[A->a], A->a }); }
+    while (n && (d[B->a] > hoop[0].d || (!B->een && d[B->b] > hoop[0].d))) {
+        const Hoop q = hoop_eraf(hoop, &n);
+        if (q.d > d[q.k]) continue;
+        for (uint32_t i = s_begin[q.k]; i < s_begin[q.k + 1]; i++) {
+            const Weg* w = &g_weg[s_uit[i] >> 1];
+            const bool terug = s_uit[i] & 1;
+            if (!weg_mag(w, W_AUTO) || (w->een && terug)) continue;
+            const uint32_t naar = terug ? w->a : w->b;
+            const float nd = q.d + KOST(w);
+            if (nd >= d[naar] || n >= (int)(g_wegen * 2 + 7)) continue;
+            d[naar] = nd; via[naar] = s_uit[i];
+            n = hoop_erbij(hoop, n, (Hoop){ nd, naar });
+        }
+    }
+#undef KOST
+    const float da = d[B->a] + lb / tempo(B->k), db = B->een ? 1e18f : d[B->b] + (B->L - lb) / tempo(B->k);
+    if (fminf(da, db) < 1e17f) {
+        // van achter naar voren opschrijven en dan omdraaien
+        uint32_t k = da <= db ? B->a : B->b, stap = 0;
+        uit[uitn][0] = bx; uit[uitn++][1] = bz;
+        if (da <= db) for (int i = (int)qb; i >= 0 && uitn < max; i--) { uit[uitn][0] = B->p[i].x; uit[uitn++][1] = B->p[i].z; }
+        else for (uint32_t i = qb + 1; i < B->n && uitn < max; i++) { uit[uitn][0] = B->p[i].x; uit[uitn++][1] = B->p[i].z; }
+        while (via[k] != UINT32_MAX && uitn < max - 1 && stap++ < s_knopen) {
+            const Weg* w = &g_weg[via[k] >> 1];
+            const bool terug = via[k] & 1;
+            for (uint32_t i = 1; i < w->n && uitn < max; i++) {
+                const WegPunt p = w->p[terug ? i : w->n - 1 - i], v = { uit[uitn - 1][0], 0, uit[uitn - 1][1], 0 };
+                if (i + 1 < w->n && hypotf(p.x - v.x, p.z - v.z) < 6) continue;   // een bocht hoeft niet op de centimeter
+                uit[uitn][0] = p.x; uit[uitn++][1] = p.z;
+            }
+            k = terug ? w->b : w->a;
+        }
+        if (uitn < max) {
+            const bool voor = k == A->b;
+            for (int i = voor ? (int)A->n - 1 : 0; voor ? i > (int)qa : i <= (int)qa; i += voor ? -1 : 1) if (uitn < max - 1) { uit[uitn][0] = A->p[i].x; uit[uitn++][1] = A->p[i].z; }
+            uit[uitn][0] = ax; uit[uitn++][1] = az;
+        }
+        for (int i = 0, j = uitn - 1; i < j; i++, j--) { const float a = uit[i][0], b = uit[i][1]; uit[i][0] = uit[j][0]; uit[i][1] = uit[j][1]; uit[j][0] = a; uit[j][1] = b; }
+    }
+    free(d); free(via); free(hoop);
+    return uitn;
+}

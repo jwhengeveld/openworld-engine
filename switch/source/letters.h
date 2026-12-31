@@ -4,5 +4,5 @@
 
 typedef struct { uint8_t rij[9]; uint8_t links, breed; } Letter;
 
-// Leest één teken uit UTF-8 en geeft de vorm. Letters met accent krijgen de gewone letter.
+// Leest één teken uit UTF-8 en geeft de vorm. Kleine klinkers houden hun accent of trema, andere letters met accent krijgen de gewone letter.
 const Letter* letter_volgende(const char** s);

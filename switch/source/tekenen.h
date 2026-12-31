@@ -36,4 +36,6 @@ float ui_blok(float x, float y, float breed, int maat, Kleur k, const char* s);
 // Als ui_tekst, maar kort in met puntjes als het niet past.
 void ui_tekst_in(float x, float y, float breed, int maat, Kleur k, const char* s);
 // De foto in dit vlak, onder al het andere. false als hij er niet is.
+// Een stuk (u0, v0) tot (u1, v1) van een plaat uit de videokaart, onder al het andere. Hooguit twee per beeld.
+void ui_plaat(unsigned plaat, float x, float y, float b, float h, float u0, float v0, float u1, float v1);
 bool ui_foto(float x, float y, float b, float h);

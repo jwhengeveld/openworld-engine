@@ -19,7 +19,7 @@ typedef struct {
     atomic_int stand;
     Laag l[3][2]; uint32_t lagen[3];
     float* rij[3]; int n[3];
-} Model;
+bool aan; } Model;
 static Model s_w[WAGENS], s_m[FIGUREN];
 static int s_van[FIGUREN][HOUDINGEN], s_stuur[FIGUREN][WAGENS], s_aantal[HOUDINGEN];
 static float s_pas[FIGUREN][HOUDINGEN];
@@ -159,7 +159,7 @@ void leven_wagen(int nr, const WagenStand* w, bool dichtbij) {
     if (!r) return;
     zet(r, w->x, w->y, w->z, w->h, w->op, w->rol, 1);
     memcpy(r + 16, w->kleur, 12);
-    r[19] = w->weg; r[20] = w->id; r[21] = w->stuur; r[22] = w->licht; r[23] = -1;
+    r[19] = w->weg; r[20] = w->id; r[21] = w->stuur; r[22] = w->licht; r[23] = w->dienst ? 9 : -1;
 }
 static float pak_kleur(const float* c) {
     float u = 0;
@@ -187,6 +187,14 @@ void leven_schaduw(float x, float y, float z, float h, float helling, float L, f
     const float v[8] = { x, y, z, h, helling, L, B, sterk };
     memcpy(s_vl + 8 * s_vn++, v, sizeof(v));
 }
+// Iemand van wie de kleren nog geladen worden blijft weg, anders loopt er een losse tas over straat.
+static bool aangekleed(Model* m) {
+    if (atomic_load(&m->stand) != KLAAR) return false;
+    if (m->aan) return true;
+    bool alle = true;
+    for (int k = 0; k < 3; k++) for (uint32_t i = 0; i < m->lagen[k]; i++) alle &= schilder_platen(m->l[k][i].stof);
+    return m->aan = alle;
+}
 static void lagen(Model* m, bool glas) {
     if (atomic_load(&m->stand) != KLAAR) return;
     static const float EEN[16] = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
@@ -209,7 +217,7 @@ static void ding(Ding* d, uint32_t stuks) {
     g_telling.keer++;
 }
 void leven_teken(int keer, const Kijk* k) {
-    if (keer == 0) { for (int i = 0; i < g_wagens; i++) lagen(&s_w[i], false); for (int i = 0; i < g_figuren; i++) lagen(&s_m[i], false); }
+    if (keer == 0) { for (int i = 0; i < g_wagens; i++) lagen(&s_w[i], false); for (int i = 0; i < g_figuren; i++) if (aangekleed(&s_m[i])) lagen(&s_m[i], false); }
     else if (keer == 1) { s_lucht.M[12] = k->oog.x; s_lucht.M[13] = k->oog.y; s_lucht.M[14] = k->oog.z; ding(&s_lucht, 0); }
     else if (keer == 2 && s_vn && s_vlek.v.vao) {
         if (!s_vbuf) {
