@@ -561,6 +561,14 @@ function poseer(h, st, A, pose, v, dt, x, y, z, a, o, px) {
     pal[k++] = c2;
     pal[k++] = PO[b * 3 + 2] - c0 * h0 - c1 * h1 - c2 * h2;
   }
+  if (o?.auto?.kaal) zonderHoofd(st);
+}
+/** uit eigen ogen in de auto: hoofd en nek krimpen tot een punt, anders kijk je tegen de binnenkant van je gezicht aan */
+function zonderHoofd(st) {
+  for (const b of [BOT.nek, BOT.hoofd]) {
+    const k = st.rij * NB * 12 + b * 12;
+    for (let i = 0; i < 12; i++) pal[k + i] = i % 4 === 3 ? PO[BOT.nek * 3 + (i >> 2)] : 0;
+  }
 }
 const v3 = b => v(PO, b),
   BM = new T.Matrix4();

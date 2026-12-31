@@ -13,6 +13,7 @@ vec3 rol(vec3 q,float a){ float c=cos(a),s=sin(a); return vec3(c*q.x-s*q.y,s*q.x
 vec3 wiel(vec3 p,float pl,int k,float iS_,float st,float wl){ float l=st>5.?10.:st<-5.?-10.:0.,s=st-l,vw=0.; vec3 q=p; if(k<8){ vec4 x=asw(k); vw=step(x.w,0.); float r=abs(x.w); q=rol(q-x.xyz*pl,-iS_/r); if(vw>.5&&uA6.w<.5)q=vec3(q.x*cos(s)+q.z*sin(s),q.y,q.z*cos(s)-q.x*sin(s)); q+=x.xyz*pl; }
  else if(k==21){ q=rol(q-uA5.xyz*pl,-iS_/uA5.w)+uA5.xyz*pl; }
  if(k==22||k==23){ float kz=k==22?-1.:1.,h=kz*2.05*min(1.,fract(wl)/.9); vec3 o=vec3(uA5.x,0.,uA5.z*kz)*pl; q-=o; q=vec3(q.x*cos(h)+q.z*sin(h),q.y,q.z*cos(h)-q.x*sin(h))+o; } else if(k==24&&wl>9.95)q=vec3(-1.,1.,0.)*pl; // achterdeuren van de ambulance; de brancard is weg als hij buiten staat
+ if(k==25){ float h=-1.-uA6.w; q=draaias(q-uA6.xyz*pl,vec3(-cos(h),sin(h),0.),s*2.2)+uA6.xyz*pl; }
  if(uA6.w>.5&&(k==20||vw>.5)){ q=draaias(q-uA6.xyz*pl,vec3(-.32,.9474,0.),s)+uA6.xyz*pl; } return q; }`;
 // blikschade: vier getallen van 0 tot 15 (voor, achter, rechts, links) meegepakt boven op de knipperlichtstand
 const DK = `vec4 schade(float f){ float q=floor((f+.5)/16.); return vec4(mod(q,16.),mod(floor(q/16.),16.),mod(floor(q/256.),16.),floor(q/4096.))/15.; }
@@ -170,7 +171,7 @@ function basisM() {
   );
 }
 /** maakt de lak- en glasmaterialen voor een voertuig met zijn wielen, lampen en zwaailicht */
-export function mats(h, t, nood) {
+export function mats(h, t, nood, stuur) {
   if (!lakM) basisM();
   const p = {
     tC: t.C,
@@ -193,5 +194,6 @@ export function mats(h, t, nood) {
   }
   if (h.trap) p.uA5.set(...h.trap, 0.345 * 2.3);
   if (h.stuur) p.uA6.set(...h.stuur, 1);
+  else if (stuur) p.uA6.set(stuur[0], stuur[1], stuur[2], -1 - stuur[4]); // onder nul: het stuur van een auto, met zijn helling
   return { a: variant(lakM, p), g: variant(glasM, p) };
 }

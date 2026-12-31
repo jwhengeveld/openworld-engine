@@ -117,6 +117,7 @@ De engine kent je spel niet. Moet ze zich anders gedragen, dan zeg je dat met `r
 | Regel | Wat |
 |---|---|
 | `autoVast` | je blijft in je auto: E laat je niet uitstappen |
+| `snelbeeld` | voor races: de camera lager en dichter op de auto, vervagende zijkanten bij snelheid en warmer licht |
 | `nitroTempo`, `nitroVol` | hoe snel de nitro zich vult; of hij nooit opraakt |
 | `hud` | `'bord'` (verkeersborden) of `'race'` (schuine letters) |
 | `droneVast`, `cabineKnop`, `ritOpnieuw` | voor drone- en tramspellen |

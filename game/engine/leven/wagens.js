@@ -4,6 +4,7 @@ import { Veel, verweef, G } from '../kern/core.js';
 import { px, ngm, maps } from '../bouw/modellen.js';
 import { inSpiegel } from '../beeld/spiegel.js';
 import { mats } from './wagenlak.js';
+import { merkStuur } from './stuurwiel.js';
 import { BEL } from './wagenbeeld.js';
 import { WAGENS, FIETSEN } from './wagenlijst.js';
 export { WAGENS, FIETSEN, kies, rijdtMee } from './wagenlijst.js';
@@ -23,7 +24,9 @@ export async function wagen(n) {
       ? { ...(await platen(WAGENS[n]?.tex || n, h.tex)) }
       : { C: px(255, 255, 255, 255, true), N: px(128, 128, 128, 0) };
   Object.assign(t, BEL[n]?.());
-  return { h, geo: m, ...mats(h, t, !heeftLampen(m[0])) };
+  const stuur = WAGENS[n]?.stuur;
+  if (stuur) merkStuur(m[0], stuur);
+  return { h, geo: m, ...mats(h, t, !heeftLampen(m[0]), stuur) };
 }
 /** heeft het model eigen achter- of koplampen? (een paar oude modellen niet) */
 function heeftLampen(g) {
@@ -131,6 +134,7 @@ export async function laadVloot(scene, TYPES, caps) {
           big: t.big,
           n: t.n,
           oog: t.oog || [ax(1) - 1.36, Math.min(h.hi[1] - 0.3, 1.95), -0.36],
+          stuur: t.stuur,
         };
       }
     })

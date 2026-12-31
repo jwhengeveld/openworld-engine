@@ -15,6 +15,7 @@ import { buildOog, updateOog } from './oog.js';
 import { PLAT } from './bollucht.js';
 import { zeef } from './schraal.js';
 import { Tekenaar } from './kaal/tekenaar.js';
+import { regels } from '../kern/spelregels.js';
 export const QUALITY = {
   laag: { px: 0.75, sh: 1024, cas: 2, far: 140, ao: 0, bloom: 0, taa: 0, near: 28, grass: 0, nabij: 300 },
   middel: { px: 1, sh: 2048, cas: 3, far: 260, ao: 1, bloom: 1, taa: 1, near: 45, grass: 1, nabij: 330 },
@@ -257,7 +258,7 @@ export async function buildRenderer(canvas, qn, gl, licht = G.mobile) {
   return { r, scene, cam };
 }
 // ---- afwerking: zonnestralen, scherpte, kleur, en de twee andere beeldstijlen
-const kop = /* glsl */ `uniform sampler2D tK,tD; uniform float t,v,hit,wT,wI,day,sp,spd,sch,sc,sa; uniform vec4 mi; uniform vec2 nf,rs; uniform vec3 sun,ray;
+const kop = /* glsl */ `uniform sampler2D tK,tD; uniform float t,v,hit,wT,wI,day,sp,spd,wr,sch,sc,sa; uniform vec4 mi; uniform vec2 nf,rs; uniform vec3 sun,ray;
 float hh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float dz(vec2 p){float z=textureLod(tD,p,0.).x;return nf.x*nf.y/(nf.y-z*(nf.y-nf.x));}
 vec3 T(vec2 p){return textureLod(tK,p,0.).rgb;}
@@ -266,9 +267,10 @@ vec3 kuw(vec2 p,vec2 e){ vec4 a=kw(p,e),b=kw(p,vec2(-e.x,e.y)),c=kw(p,vec2(e.x,-
 vec3 afw(vec2 u,vec2 fc){ vec2 px=1./rs; vec3 c=T(u);
  if(wI>.01){ float e=rs.y/900.; c=mix(c,kuw(u,px*max(1.,e)),smoothstep(0.,.6,wI)); float tb=smoothstep(.26,.56,abs(.53-u.y))*wI; if(tb>.02){vec3 a=c;float n=1.;for(int i=0;i<10;i++){float r=sqrt((float(i)+.5)/10.)*tb*rs.y*.0085,an=float(i)*2.4;a+=T(u+vec2(cos(an),sin(an))*r*px);n+=1.;}c=mix(c,a/n,min(1.,tb*2.));} }
  else { vec3 n1=T(u+vec2(px.x,0.)),n2=T(u-vec2(px.x,0.)),n3=T(u+vec2(0.,px.y)),n4=T(u-vec2(0.,px.y)); vec3 lo=min(c,min(min(n1,n2),min(n3,n4))),hi=max(c,max(max(n1,n2),max(n3,n4))); vec3 am=sqrt(clamp(min(lo,1.-hi)/max(hi,vec3(.001)),0.,1.)); float w=-mix(.13,.21,sch)*am.g; c=clamp((c+(n1+n2+n3+n4)*w)/(1.+4.*w),0.,1.); }
- if(spd>.01){ vec2 dv=(u-vec2(.5,.48)); float k=smoothstep(.34,.76,length(dv))*spd; if(k>.02){ vec3 a=c; for(int i=1;i<8;i++){a+=T(u-dv*k*float(i)*.0065);} c=a/8.; } }
+ if(spd>.01&&wr<.5){ vec2 dv=(u-vec2(.5,.48)); float k=smoothstep(.34,.76,length(dv))*spd; if(k>.02){ vec3 a=c; for(int i=1;i<8;i++){a+=T(u-dv*k*float(i)*.0065);} c=a/8.; } }
+ if(spd>.01&&wr>.5){ vec2 dv=(u-vec2(.5,.47)); vec2 de=dv*vec2(1.,u.y<.47?1.:1.25); float k=smoothstep(.2,.62,length(de))*spd*max(smoothstep(.13,.42,abs(dv.x)),smoothstep(.0,.12,-dv.y)); if(k>.02){ vec3 a=c; float j=hh(fc+fract(t)*37.); for(int i=0;i<13;i++){a+=T(u-dv*k*(float(i)+j)*.0105);} c=a/14.; } }
  if(sun.z>.01){ vec2 st=(sun.xy-u)/22.; float acc=0.,wg=1.; vec2 q=u+st*hh(fc+fract(t)*37.); for(int i=0;i<22;i++){ if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){vec2 dq=(q-sun.xy)*vec2(rs.x/rs.y,1.);acc+=step(.99999,textureLod(tD,q,0.).x)*wg*exp(-5.*dot(dq,dq));} wg*=.955; q+=st; } acc/=14.2; float fo=exp(-2.2*length((sun.xy-u)*vec2(rs.x/rs.y,1.))); vec3 rl=ray*acc*fo*sun.z*.6; c=1.-(1.-c)*(1.-min(rl,vec3(.85))); }
- vec2 d=u-.5; float l=dot(c,vec3(.2126,.7152,.0722)); vec3 g=max(vec3(0.),mix(vec3(l),c,sa+.22*smoothstep(.05,.45,l))); g=mix(g,g*g*(3.-2.*g),sc); g*=vec3(1.02,1.,.975);
+ vec2 d=u-.5; float l=dot(c,vec3(.2126,.7152,.0722)); vec3 g=max(vec3(0.),mix(vec3(l),c,sa+.22*smoothstep(.05,.45,l))); g=mix(g,g*g*(3.-2.*g),sc); if(wr>.5){ float lw=dot(g,vec3(.2126,.7152,.0722)); g=mix(vec3(lw),g,1.12); g*=mix(vec3(.97,.985,1.06),vec3(1.10,1.01,.86),smoothstep(.12,.6,lw)); } else g*=vec3(1.02,1.,.975);
  if(wT>.001){ // bovenaf: filmische stadslook met diepe schaduwen en neon
   vec3 a=mix(vec3(l),c,mix(1.06,1.32,day)); a=max(a,vec3(0.)); a=mix(a,a*a*(3.-2.*min(a,vec3(1.))),.62); float la=dot(a,vec3(.2126,.7152,.0722)); a*=mix(vec3(.86,.98,1.14),vec3(1.09,1.01,.88),smoothstep(.05,.55,la)); a=mix(a,a*a*1.35+a*.12,.18*day); a=mix(a*1.18+.010,a,day); float ed=smoothstep(.30,.56,abs(.54-u.y)); if(ed>.01){ vec3 b2=vec3(0.); for(int i=0;i<8;i++){float r=sqrt((float(i)+.5)/8.)*ed*rs.y*.0042,an=float(i)*2.4;b2+=T(u+vec2(cos(an),sin(an))*r*px);} b2/=8.; a+=(b2-c)*min(1.,ed*1.6); } g=mix(g,a,wT); }
  if(wI>.001){ // miniatuur: papierwarm licht, lila schaduw, inktlijnen
@@ -295,6 +297,7 @@ export const GR = {
   sun: { value: new T.Vector3(0, 0, 0) },
   ray: { value: new T.Color(0, 0, 0) },
   spd: { value: 0 },
+  wr: { value: 0 },
 };
 /** sterkte van het eigen contrast boven op AgX; 's nachts minder, anders lopen de schaduwen dicht */ const KROM =
   S.uniform(1);
@@ -428,7 +431,8 @@ export function styleGrade(R) {
   );
   u.ray.value.copy(U.uSunCol.value).multiplyScalar(0.16);
   const sp = G.pl?.mode === 'car' ? Math.max(0, Math.abs(G.pl.v) - 20) / 24 : 0;
-  u.spd.value = G.qn === 'laag' ? 0 : Math.min(1, sp) * G.w3;
+  u.spd.value = G.qn === 'laag' || G.set?.rust ? 0 : Math.min(1, sp) * G.w3;
+  u.wr.value = regels.snelbeeld ? G.w3 : 0;
   u.sp.value = 0.25 + (G.vr || 40) * 0.012;
 }
 /** met de kleine tekenaar is er geen naverwerking: het lichtbeeld gaat meteen in schermkleuren */

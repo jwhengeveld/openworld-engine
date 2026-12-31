@@ -7,6 +7,7 @@ import { startWeg } from '../../engine/wereld/net.js';
 import { setWeather, setSeason } from '../../engine/beeld/sky.js';
 import { zetLive } from '../../engine/kern/live.js';
 import { ui } from '../../engine/kern/melding.js';
+import { rustig } from '../../engine/kern/rustig.js';
 import { startStreetRace, stopStreetRace, streetRaces, switchRaceCar, activeRace, raceHud, opAanraak } from './race.js';
 import { autoHerstel } from '../stadextra.js';
 import { klok, LAAG, politieKeus } from '../deel.js';
@@ -28,7 +29,7 @@ const AUTOS = [
 
 export default {
   reizen: () => tekst('reizen'), // op de kaart niet meteen ergens heen
-  regels: { autoVast: true, nitroTempo: 0.12, hud: 'race', deuren: false, spul: false },
+  regels: { autoVast: true, nitroTempo: 0.12, hud: 'race', snelbeeld: true, deuren: false, spul: false },
   tekening: 'M6 21V3M6 4h13l-3 4 3 4H6',
   id: 'race',
   heeft: 'races',
@@ -69,7 +70,7 @@ export default {
   start(w = {}) {
     zetLive(false);
     if (w.politie) setPolitieEnabled(w.politie === 'aan');
-    G.hour = 19.6;
+    G.hour = 20.1; // de zon staat laag
     setWeather('helder', true);
     setSeason('zomer', true);
     applyHandlingPreset('supercar');
@@ -112,7 +113,8 @@ export default {
             ? tekst('klaar')
             : a.r.rondes > 1
               ? tekst('rondeVan', { nr: a.lap + 1, tot: a.r.rondes })
-              : tekst('puntVanMeter', {
+              : !rustig() &&
+                tekst('puntVanMeter', {
                   nr: a.cp + 1,
                   tot: a.r.C.length,
                   m: h.m > 100 ? Math.round(h.m / 50) * 50 : Math.round(h.m / 10) * 10,

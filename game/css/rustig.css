@@ -8,3 +8,4 @@
 .rustig #big-txt{background:none;place-content:start center;padding-top:15vh}.rustig #big-txt b{-webkit-text-stroke-width:8px;font-size:min(9vw,76px)}.rustig #big-txt span{font-size:18px}
 .rustig #egg{bottom:auto;top:26px;padding:8px 16px 6px;background:var(--inkt);color:#fff;box-shadow:none}.rustig #egg small{display:none}.rustig #egg b{font-size:18px}
 .rustig[data-hud=race] #toast{font-size:23px}
+/* op je baan heb je aan het kaartje genoeg */.rustig[data-mode=race] #sign{display:none}

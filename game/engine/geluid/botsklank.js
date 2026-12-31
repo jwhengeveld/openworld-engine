@@ -53,12 +53,19 @@ export function botsTeVoet(wat, dx, dz, pl) {
   if (!nieuw || d < 1e-4) return;
   botsGeluid(botsStof(wat), -(pl.vx * dx + pl.vz * dz) / d, 'voet');
 }
-/** met de auto of fiets een stoeprand op; per beeld vanuit audio.js */
+/** met de auto of fiets een stoeprand op of af: je hoort het, en het beeld en de controller geven een tik; per beeld vanuit audio.js */
 export function stoeprand(pl) {
   if ((pl.mode !== 'car' && pl.mode !== 'bike') || pl.fly) return (hoogte = null);
   const g = ground(pl.x, pl.z, pl.y + 0.5),
     nu = g.deck ? null : g.h - terrain(pl.x, pl.z),
     stap = nu === null || hoogte === null ? 0 : nu - hoogte;
   hoogte = nu;
-  if (stap > 0.055 && stap < 0.3) botsGeluid('stoep', Math.abs(pl.v) * 0.45);
+  const hard = Math.abs(stap);
+  if (hard < 0.055 || hard > 0.3) return;
+  const v = Math.abs(pl.v),
+    k = Math.min(1, v / 22) * (stap > 0 ? 1 : 0.6); // eraf is zachter dan erop
+  if (stap > 0) botsGeluid('stoep', v * 0.45);
+  if (v < 2) return;
+  G.rumble?.(0.25 + 0.4 * k, 0.2 + 0.25 * k, 90);
+  G.shake?.(0.2 + 0.25 * k);
 }

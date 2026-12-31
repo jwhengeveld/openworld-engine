@@ -3,7 +3,7 @@ import { STAD } from '../kern/stad.js';
 import { vouw, heeftHaak } from '../kern/haken.js';
 import { t } from '../taal/index.js';
 
-// deel = kans in het verkeer; k = soort voor de spelregels; sport = een sportieve wagen; oog = plek van de chauffeursogen
+// deel = kans in het verkeer; k = soort voor de spelregels; sport = een sportieve wagen; oog = plek van de chauffeursogen; stuur = zie STUUR
 export const WAGENS = {
   c3: { n: 'Citroën C3', k: 'hatch', deel: 13 },
   micra: { n: 'Nissan Micra', k: 'hatch', deel: 11 },
@@ -44,6 +44,28 @@ export const WAGENS = {
   brand: { n: 'brandweerwagen', k: 'big', big: 1, deel: 0, oog: [2.75, 2.62, -0.62] },
   cola: { n: 'colatruck', k: 'big', big: 1, deel: 0, oog: [1.2, 2.0, -0.55] },
 };
+/** waar het stuur in het model zit: midden x, y, z, straal en hoe ver de bovenkant naar voren helt (radialen). Dan draait het mee en liggen de handen erop */
+const STUUR = {
+  c3: [0.519, 1.064, -0.393, 0.119, 0.26],
+  micra: [0.568, 1.008, -0.367, 0.103, 0.2],
+  leon: [0.782, 0.993, -0.348, 0.127, 0.35],
+  a2: [0.734, 0.968, -0.399, 0.156, 0.2],
+  mini: [0.398, 1.03, -0.458, 0.129, 0.4],
+  mini21: [0.327, 1.007, -0.406, 0.184, 0.31],
+  gran: [0.659, 1.124, -0.461, 0.171, 0.25],
+  prius: [0.851, 0.955, -0.417, 0.163, 0.24],
+  tesla: [0.811, 0.848, -0.399, 0.234, 0.26],
+  merc: [0.436, 0.926, -0.372, 0.167, 0.33],
+  etron: [0.984, 1.011, -0.395, 0.147, 0.44],
+  tt: [0.524, 0.949, -0.44, 0.117, 0.2],
+  sprinter: [1.364, 1.406, -0.531, 0.209, 0.49],
+  ambu: [1.844, 1.405, -0.531, 0.209, 0.49],
+  t221: [1.504, 1.309, -0.451, 0.203, 1.09],
+  isetta: [0.5, 0.881, -0.254, 0.139, 0.19],
+  mustang: [0.294, 0.822, -0.428, 0.238, 0.32],
+  cola: [1.869, 1.516, -0.439, 0.2, 0.2],
+};
+for (const n in STUUR) WAGENS[n].stuur = STUUR[n];
 export const FIETSEN = { oma: 1, cross: 1, race: 1, vespa: 1 };
 /** aandeel per soort op de weg: het land geeft de cijfers (automix.soorten), een stad mag eigen cijfers geven in stad.json */
 const MIX = STAD.automix?.soorten || { hatch: 0.35, estate: 0.32, suv: 0.22, van: 0.11 };

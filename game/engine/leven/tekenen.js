@@ -205,7 +205,8 @@ export function drawActors(pl) {
     }
     if (lod === 0 && !diep) {
       if (c.driven) {
-        if (pl && !pl.fp) drvCars.push({ c, t, d: pl });
+        // uit eigen ogen zie je je armen aan het stuur, als het model een stuur heeft
+        if (pl && (!pl.fp || t.stuur)) drvCars.push({ c, t, d: pl });
       } else if (c.state === 'ai' || c.state === 'cop' || c.state === 'racer') {
         c.drv ||= maakBestuurder(c);
         if (c.state === 'cop' && !c.pax) c.pax = maakAgent();
@@ -230,7 +231,11 @@ export function drawActors(pl) {
     const oog = t.oog;
     P.set(oog[0], oog[1], oog[2]).applyQuaternion(Q);
     zetMens(d, c.x + P.x, c.y + P.y, c.z + P.z, c.h, 3, 0, Sh.x, {
-      auto: { oog: true },
+      auto: {
+        oog: true,
+        stuur: t.stuur && (t.stuurOog ??= t.stuur.map((v, i) => (i < 3 ? v - oog[i] : v))),
+        kaal: d === pl && pl.fp,
+      },
       stuur: c.steer || 0,
       helling: c.roll || 0,
       pitch: c.pitch || 0,

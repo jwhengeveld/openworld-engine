@@ -11,6 +11,8 @@ const GEWOON = {
   nitroVol: false,
   /** hoe de meters eruitzien: 'bord' (verkeersborden) of 'race' (schuine letters) */
   hud: 'bord',
+  /** hard rijden voelt ook hard: de camera zit lager en dichter op de auto, de zijkanten vervagen en het licht is warmer */
+  snelbeeld: false,
   /** de drone is het spel zelf: P haalt hem niet terug */
   droneVast: false,
   /** staat in de cabine van de tram een knop "Cabine verlaten" in beeld? Uit als het spel dat in zijn eigen menu heeft */

@@ -334,11 +334,13 @@ export function opStoel(a, st, stuur, o) {
       buig(a, s ? 14 : 7, [hx + 0.24, hy + 0.04, zt * 0.17], [-0.25, -1, zt * 0.5], AF);
       grijp(a, s, nrm([0.8, -0.2, -zt * 0.2]), [0, 1, 0], 0.35);
     } else {
-      const hk = stuur * 2.2 + (s ? 0.35 : PI - 0.35),
-        R = o.r ?? 0.17,
-        X = hx + (o.sx ?? 0.44) - Math.sin(hk) * R * 0.32,
-        Y = hy + (o.sy ?? 0.34) + Math.sin(hk) * R,
-        Z = Math.cos(hk) * R;
+      // w = plek van het stuur ten opzichte van de ogen, straal en helling; zonder w een stuur op de gewone plek
+      const w = o.stuur,
+        hk = stuur * 2.2 + (s ? 0.35 : PI - 0.35),
+        R = w ? w[3] + 0.012 : (o.r ?? 0.17),
+        X = w ? w[0] + Math.sin(hk) * R * Math.sin(w[4]) : hx + (o.sx ?? 0.44) - Math.sin(hk) * R * 0.32,
+        Y = w ? w[1] + Math.sin(hk) * R * Math.cos(w[4]) : hy + (o.sy ?? 0.34) + Math.sin(hk) * R,
+        Z = (w ? w[2] : 0) + Math.cos(hk) * R;
       buig(a, s ? 14 : 7, [X - 0.06, Y - 0.02, Z], [-0.2, -1, zt * 0.6], AF);
       grijp(a, s, nrm([0.75, 0.45, -zt * 0.35]), [-0.2, 0.8, -zt * 0.3], 0.8);
     }

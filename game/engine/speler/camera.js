@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { eerste } from '../kern/haken.js';
 import { plafond, lerp, G, clamp, ground, rayWalls, smooth, angDiff } from '../kern/core.js';
+import { regels } from '../kern/spelregels.js';
 import { TYPES } from '../bouw/geo.js';
 import { tramCam, tramNaloop } from '../ov/tram.js';
 import { input } from '../kern/input.js';
@@ -30,6 +31,13 @@ function onderPlafond(ty, px, py, pz, f) {
     }
   return f;
 }
+/** achter de auto: afstand en hoogte van de camera, hoe ver hij omlaag kijkt en de kijkhoek; `…v` = erbij per m/s. Het tweede is voor een race (spelregel snelbeeld) */
+const ACHTER = [
+  { ver: 5.6, verv: 0.055, hoog: 1.6, neer: -0.155, hoek: 62, hoekv: 0.22, hoekmax: 9 },
+  { ver: 4.55, verv: 0.018, hoog: 1.55, neer: -0.15, hoek: 64, hoekv: 0.3, hoekmax: 14 },
+];
+/** hoeveel de camera boven de ogen van het poppetje moet om over de bovenrand van het stuur heen te kijken */
+const overStuur = (oog, st) => (st ? clamp(st[1] + st[3] * Math.cos(st[4]) + 0.09 - oog[1], 0, 0.12) : 0);
 let oogH = 1.64,
   tempo = 0,
   onder = 0,
@@ -60,13 +68,14 @@ export function camera(dt, cam) {
   }
   const veh = pl.mode === 'car' || pl.mode === 'bike';
   const co = Math.cos(pl.h),
-    si = -Math.sin(pl.h);
+    si = -Math.sin(pl.h),
+    A = ACHTER[+(regels.snelbeeld && pl.mode === 'car')];
   if (veh && (idle > 1.1 || !camInit) && !input.mouseHeld) {
     /* in een slip kijkt de camera voor 65% mee naar de snelheidsvector (palermo-drive) */ const glij =
         pl.mode === 'car' && pl.v > 6 ? clamp(Math.atan2(pl.vz * co - pl.vx * si, pl.v), -0.65, 0.65) * 0.65 : 0,
       want = pl.h - glij - Math.PI / 2 + (pl.v < -1.5 ? Math.PI : 0);
     pl.yaw += angDiff(pl.yaw, want) * (camInit ? 1 - Math.exp(-dt * (1.2 + Math.min(3, Math.abs(pl.v) * 0.25))) : 1);
-    pl.pitch = lerp(pl.pitch, pl.fp ? -0.04 : -0.13, 1 - Math.exp(-dt * 1.5));
+    pl.pitch = lerp(pl.pitch, pl.fp ? -0.06 : A.neer, 1 - Math.exp(-dt * 1.5));
   }
   if (pl.mode === 'tram') {
     tramCam(dt, cam, setFov);
@@ -119,7 +128,7 @@ export function camera(dt, cam) {
       const o = TYPES[pl.car.type].oog;
       hx = pl.x + co * o[0] - si * o[2];
       hz = pl.z + si * o[0] + co * o[2];
-      hy = pl.y + o[1];
+      hy = pl.y + o[1] + overStuur(o, TYPES[pl.car.type].stuur);
     } else if (pl.mode === 'bike') {
       hx = pl.x - co * 0.05;
       hz = pl.z - si * 0.05;
@@ -155,11 +164,11 @@ export function camera(dt, cam) {
   const v = veh ? tempo : Math.abs(pl.v),
     D =
       pl.mode === 'car'
-        ? 5.6 + v * 0.055 + (TYPES[pl.car.type].k === 'van' ? 1.3 : TYPES[pl.car.type].big ? 6.5 : 0)
+        ? A.ver + v * A.verv + (TYPES[pl.car.type].k === 'van' ? 1.3 : TYPES[pl.car.type].big ? 6.5 : 0)
         : pl.mode === 'bike'
           ? 4.1
           : lerp(dicht ? 1.9 : lerp(3.3, 2.75, onder), dicht ? 1.5 : 1.85, mz),
-    hy = pl.mode === 'car' ? (TYPES[pl.car.type].big ? 3 : 1.35) : pl.mode === 'bike' ? 1.55 : 1.55,
+    hy = pl.mode === 'car' ? (TYPES[pl.car.type].big ? 3 : A.hoog) : pl.mode === 'bike' ? 1.55 : 1.55,
     side = pl.mode === 'walk' ? lerp(dicht ? 0.55 : 0.42, 0.66, mz) : 0;
   camLead = lerp(
     camLead,
@@ -205,7 +214,7 @@ export function camera(dt, cam) {
   if (y0 < g) cam.rotation.x = Math.max(pl.pitch - Math.atan2(g - y0, Math.max(0.6, camD * D)) * (1 - mz), -1.35);
   /* tegen een helling op: over het hoofd heen omlaag kijken, zodat je jezelf blijft zien */ setFov(
     cam,
-    lerp(62 + Math.min(9, v * 0.22) + (pl.mode === 'car' ? smooth(12, 42, v) * 4 : 0), 48, mz),
+    lerp(A.hoek + Math.min(A.hoekmax, v * A.hoekv) + (pl.mode === 'car' ? smooth(12, 42, v) * 4 : 0), 48, mz),
     mz > 0.02 ? dt * 4 : dt * 0.7
   );
   camInit = true;
