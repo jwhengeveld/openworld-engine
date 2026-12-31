@@ -110,10 +110,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: openworld-switch-nro
-          path: switch/openworld.nro
+          path: |
+            switch/openworld.nro
+            switch/overzicht.json
 
       - name: Publish switch-latest GitHub Release
-        continue-on-error: true # er gaan ruim 170 bestanden heen en dat struikelt soms; de volgende taak vult aan en keurt
         uses: softprops/action-gh-release@v2
         with:
           tag_name: switch-latest
@@ -135,41 +136,24 @@ jobs:
             Het spel draait in [Brewser](https://github.com/natureglass/Brewser) van natureglass. Dat zit ongewijzigd in de zip, onder de Mozilla Public License 2.0; de broncode staat [hier](https://github.com/natureglass/Brewser/tree/v0.1.1.31). Dit project hoort niet bij de makers van Brewser en niet bij Nintendo.
           files: |
             switch/openworld.nro
-            switch/overzicht.json
             switch/openworld-switch-compleet.zip
-            webspel/web-los/release/*
 
-  # een toestel dat bijwerkt wil elk bestand uit web-lijst.json: wat bij het uploaden wegviel gaat er alsnog heen
-  nakijken:
+  # een toestel dat bijwerkt wil elk bestand uit web-lijst.json. Alleen wat veranderd is gaat erheen (alles tegelijk weigert GitHub),
+  # en overzicht.json als laatste: pas dan zien toestellen de nieuwe versie
+  bestanden:
     needs: build-switch
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: webspel
           path: webspel
-      - name: Staat elk bestand in de release?
-        run: |
-          cd webspel/web-los/release
-          for keer in 1 2 3 4; do
-            gh release view switch-latest --json assets -q '.assets[]|"\(.name) \(.size)"' | sort > /tmp/er
-            stat -c '%n %s' * | sort > /tmp/hoort
-            comm -13 /tmp/er /tmp/hoort | cut -d' ' -f1 > /tmp/mist
-            [ -s /tmp/mist ] || break
-            echo "ronde $keer, ontbreekt:"; cat /tmp/mist
-            xargs -n 10 gh release upload switch-latest --clobber < /tmp/mist || sleep 15
-          done
-          [ ! -s /tmp/mist ]
-          for f in openworld.nro overzicht.json openworld-switch-compleet.zip; do grep -q "^$f " /tmp/er; done
-          gh release download switch-latest -p overzicht.json -p openworld.nro -p web-lijst.json -D /tmp/nu
-          python3 - <<'EOF'
-          import hashlib, json
-          o = json.load(open('/tmp/nu/overzicht.json'))
-          for k in ('programma', 'web'):
-              h = hashlib.sha256(open('/tmp/nu/' + o[k]['pad'], 'rb').read()).hexdigest()
-              assert h == o[k]['sha256'], o[k]['pad'] + ' hoort niet bij overzicht.json'
-          print('de release is compleet:', o['programma']['versie'])
-          EOF
+      - uses: actions/download-artifact@v4
+        with:
+          name: openworld-switch-nro
+          path: programma
+      - run: python3 switch/tools/uitgeven.py webspel/web-los/release programma
