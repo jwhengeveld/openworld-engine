@@ -24,6 +24,8 @@ ONDER, BOVEN = -.2, 2.2    # zo ver mag een dak onder of boven de rails liggen o
 DIEP = .3                 # zover komt het onder de rails
 RAND = -.6                # het spel legt nog een dakrand op een muur, dus ook een muur die net onder de rails eindigt steekt erdoor
 DIEPST = .6               # dieper onder de grond is een tunnel
+GATEN = (26, .5), (80, 1.7)   # een gat in het spoor is korter dan het eerste en dieper dan het tweede getal; een echte helling is dat nooit
+STRAATRAIL = .06          # zoveel ligt een rail onder het wegdek (maak/ov.js), de kop komt er dan net bovenuit
 OPZIJ = 26.               # verder van het spoor blijft een dak liggen
 
 
@@ -208,7 +210,7 @@ class Grond:
         return s.t[ix, iy]
 
     def tekort(s, p):
-        """zoveel meter ligt de rail hier onder de grond, of 0"""
+        """zoveel meter ligt de rail hier te diep, of 0; in de straat hoort hij STRAATRAIL onder het wegdek, dan komt de kop er net bovenuit"""
         g = s.tegel(math.floor(p[0] / CH), math.floor(p[1] / CH))
         if not g:
             return 0
@@ -218,8 +220,8 @@ class Grond:
         u = ((b[:, 1] - c[:, 1]) * (p[0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (p[1] - c[:, 1])) / d
         w = ((c[:, 1] - a[:, 1]) * (p[0] - c[:, 0]) + (a[:, 0] - c[:, 0]) * (p[1] - c[:, 1])) / d
         h = (u * a[:, 2] + w * b[:, 2] + (1 - u - w) * c[:, 2])[(u >= 0) & (w >= 0) & (u + w <= 1)] - p[2]
-        h = h[(h > .02) & (h < DIEPST)]
-        return h.max() if len(h) else 0
+        h = h[(h > STRAATRAIL + .02) & (h < DIEPST)]
+        return h.max() - STRAATRAIL if len(h) else 0
 
 
 def omhoog(r, G):
@@ -232,19 +234,48 @@ def omhoog(r, G):
             t[i:i + 2] = np.maximum(t[i:i + 2], m)
     if not t.any():
         return 0
-    P[t > 0, 2] += t[t > 0] + .02
+    P[t > 0, 2] += t[t > 0]
     r[:] = [round(float(q), 2) for q in P.ravel()]
     return int((t > 0).sum())
+
+
+def gat_dicht(r):
+    """een rail die over een paar meter door een dek zakt (of eruit springt) en daarna op de oude hoogte verdergaat, loopt recht door; geeft het aantal punten"""
+    P = np.array(r, float).reshape(-1, 3)
+    if len(P) < 3:
+        return 0
+    m, n = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(P[:, :2], axis=0).T))]), 0
+    for lengte, diep in GATEN:
+        a, b = np.searchsorted(m, m - lengte / 2), np.searchsorted(m, m + lengte / 2, 'right')
+        for t in (1, -1):   # eerst wat te laag ligt, dan wat te hoog ligt
+            z = t * P[:, 2]
+            op = np.array([z[i:j].max() for i, j in zip(a, b)])
+            fout = np.array([op[i:j].min() for i, j in zip(a, b)]) - z > diep
+            fout[[0, -1]] = False
+            P[fout, 2] = np.interp(m[fout], m[~fout], P[~fout, 2])
+            n += int(fout.sum())
+    if n:
+        r[:] = [round(float(q), 2) for q in P.ravel()]
+    return n
 
 
 def rails_omhoog():
     pad = os.path.join(DATA, 'world.json')
     W, G = json.load(open(pad, encoding='utf-8')), Grond()
+    rij = [r for l in W.get('lijnen', []) for r in l['r']] + [t['r'] for t in W.get('treinen', [])]
+    g = [sum(map(gat_dicht, L)) for L in (W['rails'], rij)]
+    H = {(r[i], r[i + 1]): r[i + 2] for r in rij for i in range(0, len(r), 3)}
+    for r in W['rails']:   # waar een trein of tram over rijdt ligt de rail op zijn hoogte, ook aan de uiteinden van een stuk
+        for i in range(0, len(r), 3):
+            h = H.get((r[i], r[i + 1]), r[i + 2])
+            if abs(h - r[i + 2]) > GATEN[0][1]:
+                r[i + 2] = h
+                g[0] += 1
     n = sum(omhoog(r, G) for r in W['rails'])
-    for r in [r for l in W.get('lijnen', []) for r in l['r']] + [t['r'] for t in W.get('treinen', [])]:
+    for r in rij:
         omhoog(r, G)
-    print('rails uit de grond', n)
-    if n and not DROOG:
+    print('gaten in rails en rijlijnen', *g, 'rails uit de grond', n)
+    if n + sum(g) and not DROOG:
         json.dump(W, open(pad, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 
 

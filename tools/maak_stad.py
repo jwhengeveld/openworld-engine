@@ -130,7 +130,7 @@ STAPPEN = (
     ('tegels', 'tegels.py', 'alles in tegels van 250 m', False),
     ('muren', 'dichtmuren.py', 'open gevels dichtzetten', False),
     ('dekken', 'dekrecht.py', 'brede viaducten rechttrekken', False),
-    ('spoordak', 'spoordak.py', 'daken van viaducten onder de rails', False),
+    ('spoordak', 'spoordak.py', 'daken onder de rails, rails boven de straat en geen gaten in het spoor', False),
     ('hemel', 'hemel.py', 'licht en schaduw', False),
     ('plekken', 'spelplekken.py', 'speelplekken kiezen', False),
 )
