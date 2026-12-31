@@ -408,7 +408,7 @@ function facade(b, w) {
         cx = marg + (ci + 0.5) * cw;
       if (bijDeur(fi, cx)) continue;
       // in een doorgang (stad.json gaten.pand) is de muur weg, dus ook wat eraan hangt
-      if (PANDGAT.length && inRuimte(w.x + w.tx * cx, w.z + w.tz * cx, w.y + (fi + 0.5) * fh)) continue;
+      if (PANDGAT.length && inRuimte(w.x + w.tx * cx, w.z + w.tz * cx, w.y + fi * fh + 0.3)) continue;
       if (s === 6 || s === 11) ww = cw - (s === 11 ? 0.12 : 0.08);
       if (s === 1) {
         if (side > 1 && fi < 1) {
