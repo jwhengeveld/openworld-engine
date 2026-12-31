@@ -156,7 +156,8 @@ Een spel heeft dezelfde vorm als een map in `game/spellen/`: zie [SPELLEN.md](SP
 ```
 
 - **In een stad** hoort het spel bij die stad. **In een spelpakket** staat het in elke stad: in die van het spel zelf, in die van een ander en in een plaats die net in de browser gemaakt is.
-- **Naam.** Intern heet het spel `<pakket>/<id>`. Voortgang en instellingen staan daaronder. Een pakket kan dus geen spel van een ander vervangen, en ook geen spel van het spel zelf.
+- **Naam.** Intern heet het spel `<pakket>/<id>`. Voortgang en instellingen staan daaronder. Een pakket kan dus geen spel van een ander vervangen, en ook geen spel van het spel zelf overschrijven.
+- **Een nieuwe versie van een ingebouwd spel?** Zet `"vervangt": "daklijn"` erbij, met het id van dat spel. Het oude staat dan niet in het menu zolang jouw pakket aan is. Zet de speler het pakket uit, dan komt het terug.
 - **`nodig`** zegt wat de stad moet hebben: `water` (vaarwater), `spoor`, `trein`, `ov`, `oppervlak` (km²), `lagen` (namen uit `lagen` in `stad.json`) en `stad` (velden van `stad.json` die gevuld moeten zijn, zoals `"ziekenhuis"`). Ontbreekt er iets, dan is er geen tegel en staat de reden bij Instellingen.
 - **18+.** Komen er wapens in voor of is het griezelig, zet dan `"volwassen": true` (of `"geheim": true`, hetzelfde). Het spel valt dan onder het kinderslot.
 

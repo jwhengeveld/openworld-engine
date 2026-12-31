@@ -156,6 +156,8 @@ function kijkManifest(lijst, uit, engine, fout) {
       beeld: q.beeld || null,
       beeldGroot: q.beeldGroot || null,
       nodig: nodigVan(q.nodig),
+      // de nieuwe versie van een ingebouwd spel: dat staat niet in het menu zolang dit pakket aan is
+      vervangt: /^[a-z0-9-]{1,40}$/.test(q.vervangt || '') ? q.vervangt : null,
       volwassen: !!q.volwassen || !!q.geheim || !!lijst.volwassen || Number(lijst.leeftijd?.min) >= 18,
     });
   }

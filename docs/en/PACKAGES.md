@@ -32,7 +32,7 @@ Schema: [`../schema/pack-2.schema.json`](../schema/pack-2.schema.json). Field na
 | `maker`, `contact`, `repository`, `licentie`, `bronvermelding` | author, where to report bugs, repository, licence, source credits |
 | `talen`, `leeftijd` | languages; age `{ "min": 12, "uitleg": "…" }`. From 18 the whole package goes behind the child lock: hidden, and its code does not load |
 | `code` | `{ "ingang": ["code/city.js"], "hal": "code/hall.js" }`: modules loaded before the city is built |
-| `spellen` | games in the package: `id`, `naam`, `ingang`, `css`, `beeld` (tile), `volwassen` (18+), `nodig` (what the city must have) |
+| `spellen` | games in the package: `id`, `naam`, `ingang`, `css`, `beeld` (tile), `volwassen` (18+), `nodig` (what the city must have), `vervangt` (id of a built-in game this is a new version of; that game is hidden from the menu while the package is on) |
 | `delen` | bundle only: `[{ "map": "folder", "soort": "spel", "naam": "…" }]` |
 | `bestanden` | per file `pad` (path), `grootte` (size), `hash` (SHA-256). Filled in by `uitgeven` |
 

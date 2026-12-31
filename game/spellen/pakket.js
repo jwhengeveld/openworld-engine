@@ -109,6 +109,7 @@ export async function code() {
           // wat het pakket of het spel zelf 18+ of geheim noemt gaat achter het kinderslot
           volwassen: !!(q.volwassen || q.geheim || geheim || s.volwassen),
           css: css[0],
+          vervangt: q.vervangt || null,
           pakket,
           uitPakket: naam,
         });

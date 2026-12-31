@@ -493,6 +493,11 @@
           "type": "boolean",
           "description": "Hetzelfde als volwassen"
         },
+        "vervangt": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$",
+          "description": "Id van een ingebouwd spel waar dit een nieuwe versie van is. Dat spel staat niet in het menu zolang dit pakket aan is"
+        },
         "nodig": {
           "type": "object",
           "description": "Wat de stad moet hebben; anders verschijnt het spel niet en staat de reden bij Instellingen",

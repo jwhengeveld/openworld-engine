@@ -61,6 +61,13 @@ test('een spel moet naar een bestand uit het pakket wijzen', () => {
   assert.notEqual(fouten(spelpak({ spellen: [{ id: '../x', naam: 'X', ingang: 'spellen/vlaggen/spel.js' }] })), '');
 });
 
+test('een spel mag zeggen welk ingebouwd spel het vervangt', () => {
+  const spel = v => kijkLijst(spelpak({ spellen: [{ ...spelpak().spellen[0], vervangt: v }] })).spellen[0].vervangt;
+  assert.equal(spel('daklijn'), 'daklijn');
+  assert.equal(spel('../daklijn'), null);
+  assert.equal(spel(undefined), null);
+});
+
 test('een bundel noemt zijn delen', () => {
   const b = delen => ({ formaat: 2, soort: 'bundel', id: 'b', naam: 'B', versie: '1.0.0', delen });
   const k = kijkLijst(b([{ map: 'een', soort: 'spel', naam: 'Een' }]));

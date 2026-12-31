@@ -117,6 +117,16 @@
       "pakket": "jwhengeveld/openworld-tanks"
     },
     {
+      "soort": "spel",
+      "id": "spinnenmodus",
+      "naam": "Spinnenmodus",
+      "beschrijving": "Slinger aan een draad door de straten van je eigen stad, ren tegen gevels op en bezorg pakjes van dak tot dak.",
+      "beschrijvingen": {
+        "en": "Swing on a line through the streets of your own city, run up walls and deliver parcels from roof to roof."
+      },
+      "pakket": "jwhengeveld/openworld-spinnenmodus"
+    },
+    {
       "soort": "uitbreiding",
       "id": "kabouters",
       "naam": "Kabouters",

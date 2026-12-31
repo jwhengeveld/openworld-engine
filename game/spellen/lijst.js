@@ -53,8 +53,12 @@ export const SPELLEN = [
 const ALLE = SPELLEN.filter(s => !s.geheim);
 export const GAME_MODES = [];
 
+/** het ingebouwde spel waar een pakket een nieuwe versie van heeft staat niet in het menu zolang dat pakket aan is; vrij rondlopen blijft altijd */
+const vervangen = m => m.id !== 'vrij' && !m.pakket && ALLE.some(s => s.pakket && s.vervangt === m.id);
 function basisModi() {
-  return ALLE.filter(m => !m.heeft || (Array.isArray(STAD[m.heeft]) ? STAD[m.heeft].length : STAD[m.heeft]));
+  return ALLE.filter(m => !vervangen(m)).filter(
+    m => !m.heeft || (Array.isArray(STAD[m.heeft]) ? STAD[m.heeft].length : STAD[m.heeft])
+  );
 }
 
 /** een spel uit een pakket heet hier <pakket>/<spel>: zo kan het nooit een spel van het spel zelf of van een ander pakket vervangen */
