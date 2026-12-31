@@ -4,7 +4,7 @@
 #include "schilder.h"
 #include "verkeer.h"
 
-typedef enum { S_LOPEN, S_AUTO } SpelerStand;
+typedef enum { S_LOPEN, S_AUTO, S_ANDERS } SpelerStand;    // S_ANDERS: een spel beweegt je, zoals in de tram of de kart
 typedef struct {
     SpelerStand stand;
     float x, y, z, h, vx, vz, vy, v;    // h: neus van auto of mens; v: vooruit
@@ -15,6 +15,7 @@ typedef struct {
     float klap;                         // hoe hard de laatste botsing was; de aanroeper zet hem op 0
     int raak;                           // nummer van de auto die je het laatst raakte; idem
     float licht; bool dienst;           // zwaailicht (8) en politiestrepen
+    float cam[4];                       // bij S_ANDERS: hoe ver en hoe hoog de camera erachter staat, en hoe hoog en ver naar voren de ogen
     int gewisseld;                      // 1 = net ingestapt, 2 = net uitgestapt; idem
 } Speler;
 extern Speler g_ik;
@@ -22,6 +23,8 @@ extern Speler g_ik;
 typedef struct { float stuur, gas, lx, ly, kx, ky; bool rem_hand, ren, spring, stap, wissel_oog, achter; } Sturing;  // gas: -1 remmen .. 1
 void speler_begin(float x, float z, float h, int figuur);
 void speler_auto(int soort, const float kleur[3]);      // zet hem meteen achter het stuur
+void speler_ander(const char* lijkt_op, float ver, float hoog, float oog, float voor);   // lijkt_op: de auto waar het verkeer hem voor aanziet
+void speler_uit_ander(void);          // terug in een gewone auto
 void speler_stap(const Sturing* s, float dt);
 void speler_kijk(Kijk* k, float dt);
 void speler_teken(void);

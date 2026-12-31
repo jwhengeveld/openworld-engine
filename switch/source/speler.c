@@ -26,6 +26,21 @@ void speler_auto(int soort, const float kleur[3]) {
     memcpy(g_ik.kleur, kleur, 12);
     g_ik.kijk = g_ik.h - PI / 2; g_ik.rust = 9;
 }
+void speler_ander(const char* lijkt_op, float ver, float hoog, float oog, float voor) {
+    const int nr = wagen_nr(lijkt_op);
+    g_ik.stand = S_ANDERS; g_ik.soort = nr < 0 ? 0 : nr; g_ik.id = -1; g_ik.rust = 9; g_ik.water = g_ik.rem = false;
+    g_ik.veer = g_ik.veerV = g_ik.rol = g_ik.op = g_ik.lucht = g_ik.draai = 0;
+    const float c[4] = { ver, hoog, oog, voor };
+    memcpy(g_ik.cam, c, 16);
+}
+void speler_uit_ander(void) {
+    if (g_ik.stand != S_ANDERS) return;
+    static const float ROOD[3] = { 0.32f, 0.015f, 0.015f };
+    const int nr = wagen_nr("mini21");
+    speler_auto(nr < 0 ? 0 : nr, ROOD);
+    g_ik.op = g_ik.rol = g_ik.slip = g_ik.gas = 0;
+    speler_op_weg();
+}
 void speler_op_weg(void) {
     float x, y, z, h;
     if (!weg_bij(g_ik.x, g_ik.z, 300, W_AUTO, NULL, NULL, &x, &y, &z, &h)) return;
@@ -242,12 +257,12 @@ static void wissel(void) {
 }
 void speler_stap(const Sturing* in, float dt) {
     Speler* p = &g_ik;
-    if (in->stap) wissel();
+    if (in->stap && p->stand != S_ANDERS) wissel();
     if (in->wissel_oog) p->ogen = !p->ogen;
     if (in->kx || in->ky) p->rust = 0; else p->rust += dt;
     p->kijk -= in->kx * dt * 2.6f;
     p->neer = klem(p->neer + in->ky * dt * 1.8f, -1.35f, 1.2f);
-    if (p->stand == S_AUTO) rijden(in, dt); else lopen(in, dt);
+    if (p->stand == S_AUTO) rijden(in, dt); else if (p->stand == S_LOPEN) lopen(in, dt);
     if (p->stand == S_LOPEN) {
         const Houding h = p->v < 0.2f ? H_STA : p->v < 2.85f ? H_LOOP : p->v < 4.9f ? H_REN : H_SPRINT;
         p->fase += h == H_STA ? dt / leven_pas(p->figuur, h) : p->v * dt / leven_pas(p->figuur, h);
@@ -256,7 +271,7 @@ void speler_stap(const Sturing* in, float dt) {
 }
 void speler_kijk(Kijk* k, float dt) {
     Speler* p = &g_ik;
-    const bool rijdt = p->stand == S_AUTO;
+    const bool rijdt = p->stand != S_LOPEN, ander = p->stand == S_ANDERS;
     const float co = cosf(p->h), si = -sinf(p->h);
     if (rijdt && p->rust > 1.1f) {
         const float glij = p->v > 6 ? klem(atan2f(p->vz * co - p->vx * si, p->v), -0.65f, 0.65f) * 0.65f : 0;
@@ -276,7 +291,8 @@ void speler_kijk(Kijk* k, float dt) {
     k->speler = (Plek){ p->x, p->y, p->z }; k->auto_ = rijdt;
     if (p->ogen) {
         Plek o = { p->x, p->y + (p->water ? 1.5f : 1.64f), p->z };
-        if (rijdt) {   // over de motorkap, net voor de voorruit: de auto's hebben hier geen binnenkant die van dichtbij mooi is
+        if (ander) o = (Plek){ p->x + co * p->cam[3], p->y + p->cam[2], p->z + si * p->cam[3] };
+        else if (rijdt) {   // over de motorkap, net voor de voorruit: de auto's hebben hier geen binnenkant die van dichtbij mooi is
             const WagenSoort* t = &g_wagen[p->soort];
             const float v = p->los ? -t->L / 2 - 0.1f : fminf(t->oog[0] + 0.85f, t->L / 2 - 0.15f);
             o = (Plek){ p->x + co * v, p->y + t->oog[1] + 0.10f + sinf(p->op) * v + p->veer * 0.45f, p->z + si * v };
@@ -285,7 +301,7 @@ void speler_kijk(Kijk* k, float dt) {
         hoek = rijdt ? 68 + fminf(4, p->tempo * 0.1f) : 68;
     } else {
         const bool groot = rijdt && g_wagen[p->soort].groot, van = rijdt && !strcmp(g_wagen[p->soort].soort, "van");
-        const float D = rijdt ? 6.4f + p->tempo * 0.055f + (van ? 1.3f : groot ? 6.5f : 0) : 3.3f, hy = groot ? 3 : rijdt ? 1.9f : 1.55f, zij = rijdt ? 0 : 0.42f;
+        const float D = ander ? p->cam[0] + p->tempo * 0.04f : rijdt ? 6.4f + p->tempo * 0.055f + (van ? 1.3f : groot ? 6.5f : 0) : 3.3f, hy = ander ? p->cam[1] : groot ? 3 : rijdt ? 1.9f : 1.55f, zij = rijdt ? 0 : 0.42f;
         p->vooruit = naar(p->vooruit, rijdt ? klem(-p->draai * 0.28f, -0.28f, 0.28f) : 0, 1 - expf(-dt * 4.5f));
         const float tx = p->x + c * (zij + p->vooruit * 1.4f), tz = p->z - s * (zij + p->vooruit * 1.4f), ty = p->y + hy;
         const float px = tx - kant.x * D, py = ty - kant.y * D, pz = tz - kant.z * D;
@@ -304,6 +320,7 @@ void speler_kijk(Kijk* k, float dt) {
 }
 void speler_teken(void) {
     const Speler* p = &g_ik;
+    if (p->stand == S_ANDERS) return;
     if (p->stand == S_AUTO) {
         const WagenSoort* t = &g_wagen[p->soort];
         const WagenStand w = { p->x, p->y + p->veer * 0.45f, p->z, p->h, p->op, p->rol, { p->kleur[0], p->kleur[1], p->kleur[2] }, p->weg, 0.501f, klem(p->stuur, -0.7f, 0.7f) + (p->rem ? 10 : 0), p->licht, p->dienst };
@@ -323,5 +340,5 @@ void speler_teken(void) {
 }
 void speler_vraag(VSpeler* v) {
     const Speler* p = &g_ik;
-    *v = (VSpeler){ p->x, p->z, p->y, p->vx, p->vz, p->h, -sinf(p->kijk), -cosf(p->kijk), p->stand == S_AUTO, p->soort, 1, false };
+    *v = (VSpeler){ p->x, p->z, p->y, p->vx, p->vz, p->h, -sinf(p->kijk), -cosf(p->kijk), p->stand != S_LOPEN, p->soort, 1, false, { { 0 } }, 0 };
 }

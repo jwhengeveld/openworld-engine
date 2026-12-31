@@ -471,3 +471,100 @@ export async function mensen(Me, F, W, TY) {
   await klaar();
   return { rijen: R.length, bot: rij / 4, uit };
 }
+
+// ---- trams en karts
+const beelden = n => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
+/** De drie soorten trambakken, elk met zijn buitenkant, glas en binnenkant, en de sporen met hun haltes. Elke richting krijgt een eigen regel op het bord. */
+export async function trams(TR, V, R) {
+  if (!R.tracks.length) return null;
+  const spoor = R.tracks.map((t, k) => ({
+    nr: R.NR[k],
+    naar: R.DEST[k],
+    p: t.p.map(q => [q.x, q.y, q.z, q.s]),
+    st: t.st.map(q => [q.n, q.s, q.a, q.b, q.kant, q.w0, q.w1, +!!q.eind]),
+  }));
+  TR.trams.forEach((t, i) => i < spoor.length && Object.assign(t, { k: i, dest: R.DEST[i], sign: null, leeg: 0 }));
+  V.label();
+  await beelden(4);
+  const soorten = [[], [], []];
+  let nr = 0;
+  // de bakken staan in de scene op volgorde: per soort buiten, glas, binnen
+  for (const o of NG.G.R.scene.children) {
+    const s = o.isVeel ? S().programma(o, o.material)?.sleutel || '' : '';
+    if (/^tram[xgi]/.test(s)) soorten[(nr++ / 3) | 0]?.push({ glas: s[4] === 'g' ? 1 : s[4] === 'i' ? 2 : 0, d: ding(o, o.material, null, false) });
+  }
+  await klaar();
+  return { spoor, soorten };
+}
+/** De tafel van de trambestuurder, met de neus op z = 0: alles wat vastzit in één vorm, en apart de hendel, de ruitenwissers en de (donkere) schermen. */
+export async function cabine(C, T3) {
+  const B = C.tramTafel(),
+    sc = NG.G.R.scene,
+    V = [B.vast, ...[...B.D].filter(([n]) => n !== 'hendel').map(([, b]) => b)],
+    een = new C.Bak(),
+    c = B.scherm.mesh.material.map.image.getContext('2d');
+  for (const b of V) {
+    const o = een.p.length / 3;
+    for (const n of 'pncr') een[n] = een[n].concat(b[n]);
+    een.i = een.i.concat(b.i.map(j => j + o));
+  }
+  c.fillStyle = '#101a24';
+  c.fillRect(0, 0, 1200, 224);
+  B.scherm.mesh.material.map.needsUpdate = true;
+  B.wis(0.01, false, false);
+  const wis = B.groep.children.find(o => o.frustumCulled === false),
+    D = [een.mesh(), B.knop.get('hendel'), wis, B.scherm.mesh],
+    G = new T3.Group();
+  for (const o of D) ((o.frustumCulled = false), G.add(o));
+  sc.add(G);
+  await beelden(8);
+  const uit = D.map(o => ding(o, o.material, null));
+  await klaar();
+  sc.remove(G);
+  return uit;
+}
+/** de karts met hun losse delen, en elke baan met zijn wegdek, borden en banden */
+export async function karts(KM, KB, core) {
+  if (!KB.BANEN.length) return null;
+  const sc = NG.G.R.scene,
+    een = (o, per) => ding(o, o.material, null, per);
+  KM.bouwKarts(sc);
+  const K = sc.children.find(o => o.isGroup && o.children.filter(q => q.isVeel).length === 4 + KM.SOORTEN.length),
+    romp = K.children.filter(o => o.isMesh && !o.isVeel),
+    V = K.children.filter(o => o.isVeel);
+  for (const r of romp) (r.matrix.identity(), (r.visible = true), (r.matrixWorldNeedsUpdate = true));
+  for (const v of V) (v.zet(0, 0, 0, 0, 0), v.klaar(1));
+  await beelden(6);
+  const uit = { romp: romp.map(r => [een(r), ...r.children.map(c => een(c))]), los: V.slice(0, 4).map(v => een(v, false)), banen: [] };
+  K.visible = false;
+  for (const def of KB.BANEN) {
+    const P = def.p.split(' ').map(q => q.split(',').map(v => v / 10)),
+      m = [0, 1].map(j => (Math.min(...P.map(p => p[j])) + Math.max(...P.map(p => p[j]))) / 2);
+    NG.G.nabij = Math.max(...P.map(p => Math.hypot(p[0] - m[0], p[1] - m[1]))) + 260;
+    NG.place(m[0], m[1], 0);
+    await NG.stroomKlaar(m[0], m[1]);
+    await beelden(30);
+    const eerst = new Set(sc.children);
+    KB.bouwBaan(def, sc);
+    const B = KB.baan,
+      G = sc.children.find(o => o.isGroup && !eerst.has(o));
+    for (let i = 0; i < 240 && !B.P.every(p => core.tegelOp(p.x, p.z)); i++) await beelden(15);
+    for (let i = 0; i < 4; i++) (KB.herstelDek(B.N), await beelden(2));
+    KB.stapBaan(0.016);
+    await beelden(6);
+    const dek = G.children[0],
+      H = dek.geometry.attributes.position.array,
+      kol = H.length / 3 / (B.N + 1),
+      D = [];
+    G.traverse(o => { if (o.isMesh && o !== B.vK && o !== B.vM && !B.lampen.includes(o)) D.push(een(o)); });
+    uit.banen.push({
+      naam: def.naam, L: B.L, mist: B.P.filter(p => !core.tegelOp(p.x, p.z)).length,
+      rij: B.P.map(p => [p.x, p.y, p.z, p.w, p.h, p.k, p.wal, ...Array.from({ length: kol }, (_, j) => H[(p.i * kol + j) * 3 + 1])]),
+      munt: B.munten.map(q => [q.x, q.y, q.z]), kist: B.kisten.map(q => [q.x, q.y, q.z]), plaat: B.platen.map(q => [q.x, q.y, q.z, q.h]), schans: B.schansen.map(q => [q.x, q.y, q.z, q.h]),
+      dingen: D, vMunt: B.vM && een(B.vM, false), vKist: B.vK && een(B.vK, false),
+    });
+    await klaar();
+  }
+  KB.ruimBaan();
+  return uit;
+}

@@ -1,5 +1,6 @@
 // Zie leven.h.
 #include "leven.h"
+#include "rijtuig.h"
 #include "stukken.h"
 #include <stdatomic.h>
 #include <stdio.h>
@@ -141,23 +142,13 @@ static float* plek(Model* m, int k) {
     if (atomic_load(&m->stand) != KLAAR) { atomic_compare_exchange_strong(&m->stand, &n, GEVRAAGD); return NULL; }
     return m->n[k] < TEGELIJK ? m->rij[k] + PER * m->n[k]++ : NULL;
 }
-// gedraaid om de as omhoog (h), dan neus omhoog (op), dan rollen; net als Euler 'YZX' in de engine
-static void zet(float* m, float x, float y, float z, float h, float op, float rol, float maat) {
-    const float ch = cosf(h), sh = sinf(h), cz = cosf(op), sz = sinf(op), cx = cosf(rol), sx = sinf(rol);
-    const float u[16] = {
-        ch * cz * maat, sz * maat, -sh * cz * maat, 0,
-        (sh * sx - ch * cx * sz) * maat, cx * cz * maat, (sh * cx * sz + ch * sx) * maat, 0,
-        (sh * cx + ch * sz * sx) * maat, -cz * sx * maat, (ch * cx - sh * sz * sx) * maat, 0,
-        x, y, z, 1 };
-    memcpy(m, u, sizeof(u));
-}
 static float afstand(float x, float y, float z) { const float a = x - s_oog.x, b = y - s_oog.y, c = z - s_oog.z; return sqrtf(a * a + b * b + c * c); }
 void leven_wagen(int nr, const WagenStand* w, bool dichtbij) {
     if (nr < 0 || nr >= g_wagens || !schilder_te_zien(w->x, w->y + 1, w->z, g_wagen[nr].L)) return;
     const float d = afstand(w->x, w->y, w->z) * sqrtf(g_grof) * 4.3f / fmaxf(4.3f, g_wagen[nr].L);
     float* r = plek(&s_w[nr], dichtbij ? 0 : d < 38 ? 1 : 2);
     if (!r) return;
-    zet(r, w->x, w->y, w->z, w->h, w->op, w->rol, 1);
+    m4_draai(r, w->x, w->y, w->z, w->h, w->op, w->rol, 1);
     memcpy(r + 16, w->kleur, 12);
     r[19] = w->weg; r[20] = w->id; r[21] = w->stuur; r[22] = w->licht; r[23] = w->dienst ? 9 : -1;
 }
@@ -171,7 +162,7 @@ static void mens(int nr, int rij, const MensStand* m) {
     const float d = afstand(m->x, m->y, m->z) * sqrtf(g_grof);
     float* r = plek(&s_m[nr], d < 5 ? 0 : d < 20 ? 1 : 2);
     if (!r) return;
-    zet(r, m->x, m->y, m->z, m->h, m->op, m->rol, m->maat);
+    m4_draai(r, m->x, m->y, m->z, m->h, m->op, m->rol, m->maat);
     r[16] = (float)rij; r[17] = m->oog; r[18] = 0; r[19] = 0;
     r[20] = m->jas ? pak_kleur(m->jas) : 0; r[21] = m->jas ? 0.93f : 0;
     r[22] = m->broek ? pak_kleur(m->broek) : 0; r[23] = m->broek ? 0.92f : 0;
@@ -217,6 +208,7 @@ static void ding(Ding* d, uint32_t stuks) {
     g_telling.keer++;
 }
 void leven_teken(int keer, const Kijk* k) {
+    rijtuig_teken(keer);
     if (keer == 0) { for (int i = 0; i < g_wagens; i++) lagen(&s_w[i], false); for (int i = 0; i < g_figuren; i++) if (aangekleed(&s_m[i])) lagen(&s_m[i], false); }
     else if (keer == 1) { s_lucht.M[12] = k->oog.x; s_lucht.M[13] = k->oog.y; s_lucht.M[14] = k->oog.z; ding(&s_lucht, 0); }
     else if (keer == 2 && s_vn && s_vlek.v.vao) {

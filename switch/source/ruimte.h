@@ -2,6 +2,7 @@
 #pragma once
 #include <math.h>
 #include <stdbool.h>
+#include <string.h>
 
 typedef struct { float x, y, z; } Plek;
 static inline float clampf01(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
@@ -30,6 +31,16 @@ static inline void m4_zet(float* m, float x, float y, float z, float h, float ma
     const float c = cosf(h) * maat, s = sinf(h) * maat;
     const float u[16] = { c, 0, -s, 0, 0, maat, 0, 0, s, 0, c, 0, x, y, z, 1 };
     for (int i = 0; i < 16; i++) m[i] = u[i];
+}
+// gedraaid om de as omhoog (h), dan neus omhoog (op), dan rollen; net als Euler 'YZX' in de engine
+static inline void m4_draai(float* m, float x, float y, float z, float h, float op, float rol, float maat) {
+    const float ch = cosf(h), sh = sinf(h), cz = cosf(op), sz = sinf(op), cx = cosf(rol), sx = sinf(rol);
+    const float u[16] = {
+        ch * cz * maat, sz * maat, -sh * cz * maat, 0,
+        (sh * sx - ch * cx * sz) * maat, cx * cz * maat, (sh * cx * sz + ch * sx) * maat, 0,
+        (sh * cx + ch * sz * sx) * maat, -cz * sx * maat, (ch * cx - sh * sz * sx) * maat, 0,
+        x, y, z, 1 };
+    memcpy(m, u, sizeof(u));
 }
 typedef struct { float v[6][4]; } Kader;  // zes vlakken; binnen is positief
 static inline void kader_van(Kader* k, const float* vp) {

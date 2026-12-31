@@ -3,6 +3,7 @@
 #include "grond.h"
 #include "kaart.h"
 #include "leven.h"
+#include "rijtuig.h"
 #include "schilder.h"
 #include "speler.h"
 #include "tekenen.h"
@@ -16,8 +17,8 @@
 #define DONKER ((Kleur){ 0.03f, 0.06f, 0.12f, 0.80f })
 #define GEEL RGB(0xffc83d)
 TaakSoort g_taak;
-static const Spel* const SPEL[TAKEN] = { NULL, &SPEL_RACE, &SPEL_BUS, &SPEL_AMBULANCE, &SPEL_POLITIE };
-static const char* const NAAM[TAKEN] = { "Vrij rondrijden", "Race", "Bus rijden", "Ambulance", "Politie" };
+static const Spel* const SPEL[TAKEN] = { NULL, &SPEL_RACE, &SPEL_BUS, &SPEL_TRAM, &SPEL_AMBULANCE, &SPEL_POLITIE, &SPEL_KART };
+static const char* const NAAM[TAKEN] = { "Vrij rondrijden", "Race", "Bus rijden", "Tram rijden", "Ambulance", "Politie", "Karten" };
 static TaakSoort s_straks; static int s_keuze;
 static char s_kop[96], s_onder[128], s_zeg[128], s_titel[64], s_uit[400], s_groot[8]; static float s_zegt, s_balk = -1;
 static bool s_vast, s_klaar, s_sirene;
@@ -28,12 +29,16 @@ int taak_keuzes(TaakSoort s) {
     if (s == T_GEEN) return 1;
     if (!kaart_er()) return 0;
     if (s == T_RACE) return g_kaart.races;
+    if (s == T_TRAM) return g_sporen;
+    if (s == T_KART) return g_kaart.karts;
     if (s == T_BUS) { int n = 0; for (int i = 0; i < g_kaart.lijnen; i++) n += g_kaart.lijn[i].soort == 0; return wagen_nr("bus") < 0 ? 0 : n; }
     if (s == T_AMBULANCE) return wagen_nr("ambu") >= 0;
     return wagen_nr("gran") >= 0;
 }
 void taak_keus(TaakSoort s, int i, char* uit, size_t n) {
     if (s == T_RACE) snprintf(uit, n, "%s", g_kaart.race[i].naam);
+    else if (s == T_KART) snprintf(uit, n, "%s", g_kaart.kart[i].naam);
+    else if (s == T_TRAM) snprintf(uit, n, "%s  %s", g_spoor[i].nr, g_spoor[i].naar);
     else if (s == T_BUS) { const Lijn* l = &g_kaart.lijn[lijn_nr(i)]; snprintf(uit, n, "%s  %s", l->nr, l->naar); }
     else snprintf(uit, n, "%s", NAAM[s]);
 }
@@ -69,7 +74,7 @@ void taak_stap(const Invoer* k, float dt) {
 bool taak_houdt(void) { return g_taak != T_GEEN && (s_vast || s_klaar); }
 bool taak_klaar(void) { return g_taak != T_GEEN && s_klaar; }
 bool taak_sirene(void) { return g_taak != T_GEEN && s_sirene && !s_klaar && g_ik.stand == S_AUTO; }
-float taak_druk(void) { return g_taak == T_RACE ? 0.25f : g_taak == T_POLITIE ? 0.6f : g_taak == T_BUS ? 0.7f : 1; }
+float taak_druk(void) { return g_taak == T_RACE ? 0.25f : g_taak == T_POLITIE ? 0.6f : g_taak == T_BUS ? 0.7f : g_taak == T_KART ? 0 : 1; }
 void taak_teken(void) { if (g_taak != T_GEEN && SPEL[g_taak]->teken) SPEL[g_taak]->teken(); }
 
 // ---- teksten

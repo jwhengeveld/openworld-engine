@@ -137,6 +137,12 @@ static bool in_de_weg(const Auto* c, const VSpeler* s, float x, float z, float d
             if (fabsf(sx * co + sz * si) < hl + 0.7f && fabsf(-sx * si + sz * co) < 1.75f) { *lv = fmaxf(0, s->vx * dx + s->vz * dz); return true; }
         } else if (sx * sx + sz * sz < 3.6f) return true;
     }
+    for (int i = 0; i < s->trams; i++) {
+        const float *t = s->tram[i], co = cosf(t[2]), si = -sinf(t[2]), ax = x - t[0], az = z - t[1];
+        if (fabsf(ax * co + az * si) > t[3] || fabsf(-ax * si + az * co) > 2.1f) continue;
+        const float bx = c->u.x - t[0], bz = c->u.z - t[1];      // wie al op het spoor staat rijdt door
+        if (fabsf(bx * co + bz * si) > t[3] + 2 || fabsf(-bx * si + bz * co) > 2.4f) return true;
+    }
     for (int i = 0; i < s_nm; i++) if (fabsf(s_m[i].u.x - x) < 1.6f && fabsf(s_m[i].u.z - z) < 1.6f) return true;
     for (int i = 0; i < s_nf; i++) if (fabsf(s_f[i].u.x - x) < 1.7f && fabsf(s_f[i].u.z - z) < 1.7f) return true;
     return false;

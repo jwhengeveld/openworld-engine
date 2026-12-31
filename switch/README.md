@@ -3,7 +3,7 @@
 Dezelfde steden als op de computer en de telefoon. Er zijn drie delen:
 
 - **Het startscherm** (`source/`, in C met libnx en OpenGL ES 3.0). Je kiest er een stad en extra's; het haalt alles op, houdt het bij en opent het spel.
-- **Het eigen programma** (ook in `source/`). Het tekent een stad die vooraf op een computer is opgenomen, met dezelfde huizen, bomen, auto's en mensen. Er zit geen browser of JavaScript tussen, dus het is veel lichter. Je kunt er vrij rijden en lopen, een race rijden, een buslijn doen en dienst draaien op de ambulance of bij de politie; de andere spellen komen er één voor één bij.
+- **Het eigen programma** (ook in `source/`). Het tekent een stad die vooraf op een computer is opgenomen, met dezelfde huizen, bomen, auto's en mensen. Er zit geen browser of JavaScript tussen, dus het is veel lichter. Je kunt er vrij rijden en lopen, een race rijden, een bus- of tramlijn doen, karten en dienst draaien op de ambulance of bij de politie; de andere spellen komen er één voor één bij.
 - **Het hele spel** uit `game/`, in [Brewser](https://github.com/natureglass/Brewser), een programma dat webapps op de Switch draait. Daarmee spelen steden die nog niet zijn opgenomen, en wie op het tabblad Toestel bij "Spelen met" voor Brewser kiest.
 
 Laden en lopen in het eigen programma zijn bevestigd op een echte Switch. De rest is nagespeeld op een computer; laat het weten als er iets vastloopt.
@@ -48,7 +48,12 @@ De tabbladen: **Stad** (kiezen en ophalen), **Start**, **Extra's** (spellen en u
 
 **De kaart.** Schuif met de stick, `ZL` en `ZR` zoomen. `A` brengt je meteen naar het kruisje, `Y` zet er een route heen. `X` opent de lijst met straten en plekken: `L` en `R` bladeren per pagina, links en rechts per letter, en nog een keer `X` opent het toetsenbord om te zoeken.
 
-**De spellen** staan in het menu. In de bus open en sluit je de deuren met `A`; bij de ambulance en de politie zet `X` de sirene aan en uit; in de race zet `X` je terug op de baan. Tram, karten en trein komen nog.
+**De spellen** staan in het menu. In de bus open en sluit je de deuren met `A`; bij de ambulance en de politie zet `X` de sirene aan en uit; in de race zet `X` je terug op de baan.
+
+- **Tram**: je zit in de cabine; de rechter stick indrukken laat de tram van buiten zien. `ZR` is rijden, `ZL` remmen, `B` de noodrem en `A` de deuren. Stop zo dat de voorkant aan het eind van het perron staat. Ook als je iets anders doet rijden de trams gewoon hun lijn, en wacht het verkeer bij de overwegen.
+- **Karten**: `ZR` gas en `ZL` remmen. Houd `B` vast terwijl je stuurt om te driften; laat je los, dan krijg je een zet. Uit de blauwe kisten komt een turbo voor `A`. `X` zet je terug op de baan.
+
+Een trein komt later: die kan alleen in steden waar het spoor door de stad loopt.
 
 Wordt het beeld te zwaar, dan tekent het programma vanzelf iets minder scherp en laat het klein spul ver weg eerder weg. In het menu staat onderin hoe snel het gaat. Loopt het vast, stuur dan `sdmc:/switch/opencity/verslag.txt` mee: daarin staat waar het bleef en hoe snel het was.
 
@@ -89,11 +94,14 @@ Zo speelt een stad zonder Brewser. Het werkt met elke stad uit `game/steden/` en
 ```bash
 node tools/switch/opname/opnemen.mjs <stad> --uit <opname>               # rijdt door de stad en bewaart wat er getekend wordt
 node tools/switch/opname/opnemen.mjs <stad> --uit <los> --los ja         # lucht, voertuigen en mensen
+node tools/switch/opname/opnemen.mjs <stad> --uit <opname> --rij ja      # trams, sporen, karts en kartbanen, bij de opname van de stad
 node tools/switch/opname/pakken.mjs <opname> --uit <ingepakt> --naam <Naam> --stad <stad> --los <los>
 node tools/switch/opname/bergen.mjs <ingepakt> --uit <bundel> --stad <stad> --pakket <pakketmap>
 ```
 
 Zet daarna alles uit `<bundel>` als bijlagen bij een release `switch-<versie>` in de repository van de stad, en push `switch/lijst.json` van het pakket. Daarin staat dan `"eigen": { "versie": "1.3.2", "grootte": 281000000 }`. De versie is die van de stad op het moment van opnemen.
+
+Verandert er later iets, geef `bergen.mjs` dan met `--vorige` de map van de vorige bundel mee. Wat gelijk bleef houdt zijn plek, en wie de stad al heeft haalt alleen het nieuwe op.
 
 ### Een eigen bron
 

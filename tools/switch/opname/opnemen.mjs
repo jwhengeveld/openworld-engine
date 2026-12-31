@@ -2,6 +2,7 @@
 // Neemt een stad op voor de lichte stand van de Switch: loopt de stad af in de kleine tekenaar en schrijft weg wat er staat.
 //   node tools/switch/opname/opnemen.mjs <stad> --uit <map> [--stap 125] [--vak x0,z0,x1,z1] [--sec 0]
 // Met --los ja alleen de losse dingen (lucht, voertuigen); die hoeven maar één keer.
+// Met --rij ja de sporen, trams, karts en kartbanen van deze stad, in dezelfde map als de stad zelf.
 // Een map die er al is wordt aangevuld: na een onderbreking gaat het verder waar het was. Daarna: pakken.mjs.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -81,7 +82,7 @@ try {
    globalThis.OC=C;globalThis.ON=N;return {geb:C.GEB,zelfde:C.U===NG.U,mod:!!P}})()`);
   if (!inf.zelfde) throw new Error('andere kopie van de engine geladen');
   const code = fs.readFileSync(path.join(HIER, 'pagina.js'), 'utf8').replace(/^export /gm, '');
-  await sp.doe(`globalThis.OP=(()=>{${code}\nreturn {plek,strooi,veelAf,bomen,tegels,gedeeld,klaar,ding,plaatVan,lucht,wagens,mensen}})(),0`);
+  await sp.doe(`globalThis.OP=(()=>{${code}\nreturn {plek,strooi,veelAf,bomen,tegels,gedeeld,klaar,ding,plaatVan,lucht,wagens,mensen,trams,cabine,karts}})(),0`);
   if (O.los) {
     await new Promise(r => setTimeout(r, 5000));
     const u = await sp.doe(`(async()=>{const l=await OP.lucht(),[W,T3,Me,F,Geo]=await Promise.all(['./engine/leven/wagens.js','three','./engine/leven/mensen.js','./engine/leven/mens/figuren.js','./engine/bouw/geo.js'].map(n=>import(n[0]=='.'?new URL(n,location.href):n)));
@@ -90,6 +91,17 @@ try {
     console.log('lucht', u.lucht.map(q => [q.sleutel, q.naam, q.volgt, q.n, q.meng, q.orde]).join(' | '));
     console.log(u.wagens.map(q => `${q.n}:${q.K.map(k => k.k + '/' + k.L.length).join(',')}`).join(' '));
     console.log(u.mensen.rijen, 'houdingen', u.mensen.uit.map(f => `${f.n} ${f.L.map(l => l?.n)} ${Object.values(f.pas).map(v => v.toFixed(2))}`).join(' | '));
+    await stop(0);
+  }
+  if (O.rij) {
+    const u = await sp.doe(`(async()=>{const [TR,V,R,C]=await Promise.all(['ov/tram','ov/tramvorm','ov/rijlijn','kern/core'].map(n=>import(new URL('./engine/'+n+'.js',location.href))));
+      const s=R.tracks[0]?.st[1]||R.tracks[0]?.st[0];if(s){const q=R.tp(R.tracks[0],s.s-20);NG.place(q[0]+8,q[2],0);await NG.stroomKlaar(q[0],q[2]);await new Promise(r=>setTimeout(r,4000));}
+      const tram=await OP.trams(TR,V,R);if(tram)tram.cabine=await OP.cabine(await import(new URL('./engine/ov/cabine.js',location.href)),await import('three'));const [KM,KB]=await Promise.all(['kartmodel','kartbaan'].map(n=>import(new URL('./spellen/kart/'+n+'.js',location.href))));
+      return {tram,kart:await OP.karts(KM,KB,C)}})()`);
+    fs.writeFileSync(path.join(UIT, 'rij.json'), JSON.stringify(u));
+    console.log('trams', u.tram?.spoor.map(t => `${t.nr} ${t.naar} ${t.st.length}`).join(' | '), u.tram?.soorten.map(l => l.map(q => `${q.glas}:${q.d?.n}`).join()).join(' / '));
+    console.log('cabine', u.tram?.cabine?.map(d => d?.n).join());
+    console.log('karts', u.kart?.romp.map(l => l.map(d => d?.n).join('+')).join(' '), u.kart?.los.map(d => d?.n).join(), u.kart?.banen.map(b => `${b.naam} ${Math.round(b.L)} m, mist ${b.mist}, ${b.dingen.length} dingen, ${b.munt.length} munten`).join(' | '));
     await stop(0);
   }
   const g = inf.geb,

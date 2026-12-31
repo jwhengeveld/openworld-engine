@@ -1,5 +1,5 @@
 // Bundelt een ingepakte stad (pakken.mjs) tot een paar grote bestanden met een inhoudsopgave, klaar om als bijlagen bij een release te zetten.
-//   node tools/switch/opname/bergen.mjs <ingepakt> --uit <map> --stad ijsselstein [--versie 1.3.2] [--pakket <pakketmap>]
+//   node tools/switch/opname/bergen.mjs <ingepakt> --uit <map> --stad ijsselstein [--versie 1.3.2] [--pakket <pakketmap>] [--vorige <gebundelde map>]
 // Met --pakket komt de versie in switch/lijst.json van dat pakket; de bestanden zelf horen bij de release switch-<versie> van die repository.
 // Een SD-kaart leest tien grote bestanden veel sneller dan duizend kleine, en bij een release passen er maar duizend.
 import { createHash } from 'node:crypto';
@@ -26,9 +26,24 @@ const namen = fs
   .map(String)
   .filter(n => n.endsWith('.bin') && !path.basename(n).startsWith('._'))
   .sort((a, b) => (a < b ? -1 : 1));
-// de kaart en de spellen veranderen vaker dan de stad: in een eigen stuk hoeft een speler dan maar een klein bestand opnieuw te halen
-const LOS = 'spel.bin';
-if (namen.includes(LOS)) namen.push(...namen.splice(namen.indexOf(LOS), 1));
+// De kaart en de spellen veranderen vaker dan de stad, en staan daarom apart. Met --vorige blijft verder alles liggen waar het lag en komt wat
+// nieuw is erachter: wie de stad al heeft haalt dan alleen op wat anders is.
+const LOS = n => n === 'spel.bin' || n.startsWith('rij'),
+  vorige = optie('--vorige'),
+  plaats = new Map();
+if (vorige) {
+  const b = zlib.inflateSync(fs.readFileSync(path.join(vorige, 'inhoud.bin')).subarray(8));
+  let o = 4;
+  for (let k = b.readUInt32LE(0); k--; ) {
+    const n = b.readUInt32LE(o),
+      naam = b.toString('utf8', o + 4, o + 4 + n);
+    o += 4 + ((n + 4) & ~3); // met een nul erachter, op een veelvoud van vier
+    plaats.set(naam, b.readUInt32LE(o));
+    o += 8;
+  }
+}
+const deelVan = n => (LOS(n) ? 1e6 : (plaats.get(n) ?? (vorige ? 1e5 : 0)));
+namen.sort((a, b) => deelVan(a) - deelVan(b)); // bij gelijke stand blijft de volgorde op naam
 if (!namen.includes('basis.bin') || !namen.includes('leven.bin')) throw new Error('basis.bin of leven.bin ontbreekt: eerst pakken.mjs met --los');
 fs.rmSync(uit, { recursive: true, force: true });
 fs.mkdirSync(uit, { recursive: true });
@@ -43,14 +58,17 @@ const w = new Schrijf();
 w.u32(namen.length);
 let deel = 0,
   stapel = [],
-  vol = 0;
+  vol = 0,
+  eerder = 0;
 for (const n of namen) {
   const b = fs.readFileSync(path.join(van, n));
-  if (vol && (vol + b.length > GROOT || n === LOS)) {
+  // een nieuw deel als het vol is, en waar het de vorige keer ook begon
+  if (vol && (plaats.has(n) && !LOS(n) ? deelVan(n) !== eerder : vol + b.length > GROOT || deelVan(n) !== eerder)) {
     zet(`d${deel++}.bin`, stapel);
     stapel = [];
     vol = 0;
   }
+  eerder = deelVan(n);
   w.tekst(n.split(path.sep).join('/'));
   w.u32(deel, vol);
   stapel.push(b);

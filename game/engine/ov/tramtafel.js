@@ -304,7 +304,7 @@ export function eend(b, x, y, z, m = 1) {
 /** twee ruitenwissers die over de schuine voorruit gaan */
 function wissers(groep) {
   const g = new T.BufferGeometry(),
-    N = 88,
+    N = 104, // per kant twee armen van 14 punten, een houder van 8 en een blad van 16
     P = new T.BufferAttribute(new Float32Array(N * 3), 3);
   P.setUsage(T.DynamicDrawUsage);
   g.setAttribute('position', P);

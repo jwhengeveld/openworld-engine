@@ -8,7 +8,8 @@ import { promisify } from 'node:util';
 import { deflate, inflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { Schrijf } from './schrijf.mjs';
-import { schrijfSpel } from './spel.mjs';
+import { schrijfRij } from './rij.mjs';
+import { borden, schrijfSpel } from './spel.mjs';
 
 const STEDEN = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../game/steden'),
   A = process.argv.slice(2),
@@ -31,6 +32,7 @@ for (const map of [LOS, DAG, IN].filter(Boolean)) {
   const berg = fs.openSync(path.join(map, 'berg.bin'));
   for (const q of regels('berg.jsonl', map)) waar.set(q.s + '/' + q.id, { ...q, berg });
 }
+const RIJ = fs.existsSync(path.join(IN, 'rij.json')) && JSON.parse(fs.readFileSync(path.join(IN, 'rij.json'), 'utf8'));
 const haal = (s, id) => {
     const q = waar.get(s + '/' + id);
     if (!q) return null;
@@ -39,7 +41,7 @@ const haal = (s, id) => {
     return inflateSync(b);
   },
   alle = s => [...waar.values()].filter(q => q.s === s);
-for (const m of ['', 'vak', 'plaat', 'grond', ...(LOS ? ['wagen', 'mens'] : [])]) fs.mkdirSync(path.join(UIT, m), { recursive: true });
+for (const m of ['', 'vak', 'plaat', 'grond', 'rij', ...(LOS ? ['wagen', 'mens'] : [])]) fs.mkdirSync(path.join(UIT, m), { recursive: true });
 let tot = 0;
 const bezig = new Set(),
   pak = promisify(deflate);
@@ -331,6 +333,9 @@ if (LU) {
     M = alle('veel').map(q => ({ ...q.kop, F: haal('veel', q.id) })),
     P = Object.entries(dag.p).filter(q => q[1]).map(([n, id]) => [n, plaatNr(id, id)]);
   for (const m of M) m.stof = stofVan(m.d);
+  // trams en karts komen er als laatste bij: dan houden alle andere stoffen en platen hun nummer
+  if (RIJ)
+    schrijfRij(RIJ, { bewaar, schrijfDing, laag: (u, d, P) => (u.u32(stofVan(d), ...P.map(n => d.A.find(a => a.naam === n)?.plek ?? 99)), vorm(u, { ...d, stuks: 0 })) });
   w.tekst(O.naam || path.basename(UIT));
   w.f32(net.geb.x, net.geb.z, net.geb.w, net.geb.h);
   const T = [...new Set([...vakken.keys()].map(k => k.split('_').map(v => Math.floor(v / 2)).join('_')))].map(k => k.split('_').map(Number));
@@ -397,7 +402,7 @@ for (const [nr, id] of plaatNr.rij().entries()) {
 }
 await rust(0);
 // de kaart, de straten en waar de spellen beginnen
-if (O.stad) console.log(schrijfSpel(UIT, JSON.parse(fs.readFileSync(path.join(IN, 'net.json'), 'utf8')), O.stad));
+if (O.stad) console.log(schrijfSpel(UIT, JSON.parse(fs.readFileSync(path.join(IN, 'net.json'), 'utf8')), O.stad, borden(RIJ)));
 maat.sort((a, b) => b[0].n - a[0].n);
 console.log(`${plekken} plekken, ${D.size} dingen, ${vakken.size} vakken, ${platen.length} platen, ${progNr.rij().length} programma's, ${stofNr.rij().length} stoffen, samen ${(tot / 1e6).toFixed(1)} MB (platen ${(platen.reduce((a, p) => a + p[0].n, 0) / 1e6).toFixed(1)})`);
 console.log(maat.slice(0, 8).map(q => `${q[1]} ${(q[0].n / 1e6).toFixed(2)} MB (${q[2]})`).join(', '));

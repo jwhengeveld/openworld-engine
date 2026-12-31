@@ -85,7 +85,8 @@ const midden = p => {
 /** waar langs lijn P (x, y, z, s) een plek ligt */
 const langs = (P, x, z) => P.reduce((b, p) => (Math.hypot(p[0] - x, p[2] - z) < b[0] ? [Math.hypot(p[0] - x, p[2] - z), p[3]] : b), [1e9, 0]);
 
-function lijnen(id, geb) {
+/** borden: de bestemmingen uit rij.json, per lijn heen en terug; niet elke stad heeft ze in world.json staan */
+function lijnen(id, geb, bord) {
   const lees = n => {
       const f = path.join(STEDEN, id, 'data', n);
       return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null;
@@ -95,7 +96,7 @@ function lijnen(id, geb) {
     uit = [],
     binnen = (x, z) => x > geb.x + 25 && z > geb.z + 25 && x < geb.x + geb.w - 25 && z < geb.z + geb.h - 25;
   // trams rijden over hun eigen spoor, met de hoogte erbij
-  for (const l of W?.lijnen || [])
+  (W?.lijnen || []).forEach((l, nr) =>
     l.r.forEach((r, kant) => {
       const P = [];
       let s = 0;
@@ -110,8 +111,9 @@ function lijnen(id, geb) {
         .filter(h => h[1] < 45 && h[2] >= 0)
         .map(h => [h[0], h[2]])
         .sort((a, b) => a[1] - b[1]);
-      if (H.length > 1) uit.push({ nr: l.n, naar: l.naar[kant] || '', soort: 1, kleur: 0xd8001a, P, H });
-    });
+      if (H.length > 1) uit.push({ nr: l.n, naar: l.naar?.[kant] || bord[nr * 2 + kant] || '', soort: 1, kleur: 0xd8001a, P, H });
+    })
+  );
   // bussen: per lijn en bestemming de rit met de meeste haltes hier
   const beste = new Map();
   for (const [l, naar, h, q] of ov?.patronen || []) {
@@ -145,8 +147,10 @@ function lijnen(id, geb) {
   return uit;
 }
 
+/** wat er op de trams staat, uit rij.json */
+export const borden = R => (R?.tram?.spoor || []).map(s => s.naar);
 /** map = de ingepakte stad (met grond/), net = net.json van de opname, id = de stad */
-export function schrijfSpel(map, net, id) {
+export function schrijfSpel(map, net, id, bord = []) {
   const S = id ? JSON.parse(fs.readFileSync(path.join(STEDEN, id, 'stad.json'), 'utf8')) : {},
     w = new Schrijf(),
     k = plaatje(map, net.geb);
@@ -167,7 +171,7 @@ export function schrijfSpel(map, net, id) {
   for (const p of P) w.tekst(p[1]).f32(p[2], p[3]);
   const Z = S.ziekenhuis;
   w.tekst(Z?.naam || '').f32(Z ? (Z.dx ?? Z.x) : 1e9, Z ? (Z.dz ?? Z.z) : 1e9);
-  const L = id ? lijnen(id, net.geb) : [];
+  const L = id ? lijnen(id, net.geb, bord) : [];
   w.u32(L.length);
   for (const l of L) {
     w.tekst(l.nr).tekst(l.naar).u32(l.soort, l.kleur, l.P.length);
@@ -192,6 +196,7 @@ export function schrijfSpel(map, net, id) {
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const A = process.argv.slice(2),
     optie = n => (A.includes(n) ? A[A.indexOf(n) + 1] : undefined);
-  if (!A[0] || !optie('--net')) throw new Error('spel.mjs <ingepakt> --stad <id> --net <net.json>');
-  console.log(schrijfSpel(A[0], JSON.parse(fs.readFileSync(optie('--net'), 'utf8')), optie('--stad')));
+  if (!A[0] || !optie('--net')) throw new Error('spel.mjs <ingepakt> --stad <id> --net <net.json> [--rij <rij.json>]');
+  const lees = n => optie(n) && JSON.parse(fs.readFileSync(optie(n), 'utf8'));
+  console.log(schrijfSpel(A[0], lees('--net'), optie('--stad'), borden(lees('--rij'))));
 }

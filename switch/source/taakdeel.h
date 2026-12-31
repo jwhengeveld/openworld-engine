@@ -7,7 +7,7 @@ typedef struct {
     void (*begin)(int keuze); void (*stop)(void); void (*stap)(const Invoer* k, float dt); void (*teken)(void); void (*scherm)(void);
     bool (*plek)(int keuze, float* x, float* z);
 } Spel;
-extern const Spel SPEL_RACE, SPEL_BUS, SPEL_AMBULANCE, SPEL_POLITIE;
+extern const Spel SPEL_RACE, SPEL_BUS, SPEL_TRAM, SPEL_AMBULANCE, SPEL_POLITIE, SPEL_KART;
 
 // teksten: een vaste regel linksboven met een kleinere eronder, en een bericht dat vanzelf verdwijnt
 void zeg_kop(const char* f, ...) __attribute__((format(printf, 1, 2)));

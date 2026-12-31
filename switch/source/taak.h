@@ -1,10 +1,10 @@
-// De spellen in de stad: race, bus, ambulance en politie. Hier staat wat ze delen; elk spel heeft zijn eigen bestand (taak_*.c).
+// De spellen in de stad: race, bus, tram, ambulance, politie en karten. Hier staat wat ze delen; elk spel heeft zijn eigen bestand (taak_*.c).
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>
 #include "invoer.h"
 
-typedef enum { T_GEEN, T_RACE, T_BUS, T_AMBULANCE, T_POLITIE, TAKEN } TaakSoort;
+typedef enum { T_GEEN, T_RACE, T_BUS, T_TRAM, T_AMBULANCE, T_POLITIE, T_KART, TAKEN } TaakSoort;
 extern TaakSoort g_taak;
 const char* taak_naam(TaakSoort s);
 int taak_keuzes(TaakSoort s);                                // hoeveel banen of lijnen; 0 = dat kan hier niet

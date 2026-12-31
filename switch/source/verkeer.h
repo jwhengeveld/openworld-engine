@@ -10,7 +10,7 @@ typedef struct { int soort, wie; float x, y, z, h, v, weg, helt; float kleur[3];
 typedef struct { int wie, jas, broek; float x, y, z, h, v, fase, maat; } VMens;
 typedef struct { VAuto a[MAX_AUTO]; VFiets f[MAX_FIETS]; VMens m[MAX_MENS]; int na, nf, nm; } Drukte;
 
-typedef struct { float x, z, y, vx, vz, h, kx, kz; bool rijdt; int soort; float druk; bool sirene; } VSpeler;  // k: kijkrichting; druk: 0..1, hoe druk het mag zijn
+typedef struct { float x, z, y, vx, vz, h, kx, kz; bool rijdt; int soort; float druk; bool sirene; float tram[40][4]; int trams; } VSpeler;  // k: kijkrichting; druk: 0..1, hoe druk het mag zijn; tram: x, z, richting en halve lengte van elke bak
 void verkeer_begin(void);
 void verkeer_einde(void);
 void verkeer_stap(float dt, const VSpeler* s);   // vraagt de volgende stap; wacht niet
