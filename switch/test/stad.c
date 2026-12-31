@@ -5,6 +5,8 @@
 // Na elke stap komt er een beeld bij en een regel met waar de speler is.
 #include "draad.h"
 #include "gl3.h"
+#include "grond.h"
+#include "treinen.h"
 #include "kaart.h"
 #include "schilder.h"
 #include "speler.h"
@@ -74,9 +76,17 @@ static void robot(Invoer* k, float dt) {
         k->vast = g_ik.v < wil - 0.4f ? K_ZR : g_ik.v > wil ? K_ZL : 0;
         return;
     }
+    if (g_taak == T_TREIN) {
+        float wil = sqrtf(2 * 0.8f * fmaxf(0, doel_ver() - 0.5f));
+        for (float d = 0; d < 300; d += 20) { const float q = trein_mag(g_mijn.spoor, g_mijn.s + d); wil = fminf(wil, sqrtf(q * q + 1.4f * d)); }
+        k->vast = g_ik.v < wil - 0.6f ? K_ZR : g_ik.v > wil ? K_ZL : 0;
+        return;
+    }
     // klem tegen iets aan: even achteruit
     if (stil > 5 && doel_ver() > 25) { terug = 1.6f; stil = 0; }
     if ((terug -= dt) > 0) { k->vast = K_ZL; k->x = 0.5f; return; }
+    // de route loopt midden over de weg; een mens houdt rechts
+    if (g_taak != T_RACE) { const float l = hypotf(x2 - x, z2 - z) + 0.01f, rx = -(z2 - z) / l * 1.1f, rz = (x2 - x) / l * 1.1f; x += rx; z += rz; x2 += rx; z2 += rz; }
     const float d = remainderf(atan2f(-(z - g_ik.z), x - g_ik.x) - g_ik.h, 2 * PI_F), d2 = remainderf(atan2f(-(z2 - g_ik.z), x2 - g_ik.x) - g_ik.h, 2 * PI_F);
     k->x = clampf(-d * 2.2f, -1, 1);
     float wil = clampf(TOP - fabsf(d2) * TOP, 3.5f, TOP);
@@ -99,6 +109,32 @@ static int geraakt(void) {
     }
     return n;
 }
+// hoeveel rijdende auto's er met een wiel in het groen zitten; s_rijdt telt alle rijdende auto's
+static int s_rijdt;
+static int berm(void) {
+    int n = 0;
+    const Drukte* d = verkeer();
+    for (int j = 0; j < d->na; j++) {
+        if (fabsf(d->a[j].v) < 1) continue;
+        s_rijdt++;
+        const float c = cosf(d->a[j].h), s = -sinf(d->a[j].h);
+        bool groen = false;
+        for (int k = -1; k <= 1; k += 2) {
+            const int t = grond(d->a[j].x - s * 0.75f * (float)k, d->a[j].z + c * 0.75f * (float)k, d->a[j].y + 1).soort;
+            groen |= (t >= 10 && t <= 13) || t == 16 || t == 17 || t == 23;
+        }
+        n += groen;
+    }
+    return n;
+}
+// spoelt de dienst van de treinen door tot er vlak bij de speler een overweg dichtgaat
+static void wacht_op_trein(void) {
+    for (int n = 0; n < 9000; n++) {
+        treinen_stap(0.1f);
+        for (int i = 0; i < g_overwegen; i++) if (g_over[i].dicht && hypotf(g_over[i].x - g_ik.x, g_over[i].z - g_ik.z) < 60) { printf("na %.0f s gaat overweg %d dicht\n", 0.1 * n, i); return; }
+    }
+    printf("geen trein gezien\n");
+}
 int main(int argc, char** argv) {
     if (argc < 4 || !begin()) { fprintf(stderr, "geen beeld of te weinig gegevens\n"); return 2; }
     if (!tekenen_begin("romfs")) return 1;
@@ -116,8 +152,10 @@ int main(int argc, char** argv) {
     for (int i = 3; i < argc; i++) {
         float tel = 1, x = 0, y = 0, kx = 0, ky = 0; char k[64] = "";
         if (sscanf(argv[i], "%f:%63[^:]:%f:%f:%f:%f", &tel, k, &x, &y, &kx, &ky) < 1) return 2;
+        if (!strcmp(k, "GA")) { stadspel_reis(x, y); x = y = 0; }
+        if (!strcmp(k, "TREIN")) wacht_op_trein();
         const uint32_t v = knoppen(k);
-        double meest = 0, som = 0; int beelden = 0, raak = 0;
+        double meest = 0, som = 0; int beelden = 0, raak = 0, groen = 0; s_rijdt = 0;
         for (float dt; tel > 0; tel -= dt, beelden++) {
             dt = maat();
             in[0].nieuw = v & ~in[0].vast; in[0].vast = v; in[0].x = x; in[0].y = y; in[0].kx = kx; in[0].ky = ky;
@@ -125,15 +163,15 @@ int main(int argc, char** argv) {
             const double a = nu();
             if (stadspel_beeld(in, dt) == SPEL_STOP) uit = 1;
             glFinish();
-            raak += geraakt();
+            raak += geraakt(); groen += berm();
             const double d = nu() - a;
             som += d; if (d > meest) meest = d;
             draad_slaap(v >> 31 ? 1 : 6);
         }
         in[0].vast = 0;
         const Drukte* d = verkeer();
-        printf("%d %-14s plek %.1f %.1f %.1f, %.0f km/u, %s, %d auto's %d fietsen %d mensen, beeld %.1f ms (hoogste %.1f), %d keer, %d driehoeken, %d auto's in een tram, fout %x\n", i - 3, argv[i],
-            g_ik.x, g_ik.y, g_ik.z, g_ik.v * 3.6f, g_ik.stand == S_AUTO ? "auto" : g_ik.stand == S_LOPEN ? "lopen" : "rit", d->na, d->nf, d->nm, som / (beelden ? beelden : 1), meest, g_telling.keer, g_telling.drie, raak, glGetError());
+        printf("%d %-14s plek %.1f %.1f %.1f, %.0f km/u, %s, %d auto's %d fietsen %d mensen, beeld %.1f ms (hoogste %.1f), %d keer, %d driehoeken, %d auto's in een tram, %.1f%% in de berm, fout %x\n", i - 3, argv[i],
+            g_ik.x, g_ik.y, g_ik.z, g_ik.v * 3.6f, g_ik.stand == S_AUTO ? "auto" : g_ik.stand == S_LOPEN ? "lopen" : "rit", d->na, d->nf, d->nm, som / (beelden ? beelden : 1), meest, g_telling.keer, g_telling.drie, raak, 100.0 * groen / (s_rijdt ? s_rijdt : 1), glGetError());
         char pad[600];
         snprintf(pad, sizeof(pad), "%s/%d.ppm", argv[2], i - 3);
         bewaar(pad);

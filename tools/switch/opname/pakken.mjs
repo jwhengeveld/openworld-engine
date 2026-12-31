@@ -7,6 +7,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { deflate, inflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { grondsoort, rijbanen } from './rijbaan.mjs';
 import { Schrijf } from './schrijf.mjs';
 import { schrijfRij } from './rij.mjs';
 import { borden, schrijfSpel } from './spel.mjs';
@@ -333,6 +334,7 @@ if (LU) {
     M = alle('veel').map(q => ({ ...q.kop, F: haal('veel', q.id) })),
     P = Object.entries(dag.p).filter(q => q[1]).map(([n, id]) => [n, plaatNr(id, id)]);
   for (const m of M) m.stof = stofVan(m.d);
+  rijbanen(net, grondsoort(UIT));
   // trams en karts komen er als laatste bij: dan houden alle andere stoffen en platen hun nummer
   if (RIJ)
     schrijfRij(RIJ, { bewaar, schrijfDing, laag: (u, d, P) => (u.u32(stofVan(d), ...P.map(n => d.A.find(a => a.naam === n)?.plek ?? 99)), vorm(u, { ...d, stuks: 0 })) });

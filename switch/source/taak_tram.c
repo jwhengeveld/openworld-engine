@@ -20,7 +20,7 @@ static int eerste(int k) {      // de eerste halte waar de hele tram in de stad 
 static bool plek(int k, float* x, float* z) { float p[3]; spoor_plek(&g_spoor[k], g_spoor[k].st[eerste(k)].s, p); *x = p[0]; *z = p[2]; return true; }
 static void volg(void) {        // de speler zit voorin; de stad, het verkeer en de kaart kijken naar hem
     g_ik.x = s_t->m[0].x; g_ik.y = s_t->m[0].y; g_ik.z = s_t->m[0].z; g_ik.h = s_t->m[0].h; g_ik.op = s_t->m[0].op;
-    g_ik.v = s_t->v; g_ik.vx = cosf(g_ik.h) * s_t->v; g_ik.vz = -sinf(g_ik.h) * s_t->v;
+    g_ik.v = s_t->v; g_ik.vx = cosf(g_ik.h) * s_t->v; g_ik.vz = -sinf(g_ik.h) * s_t->v; g_ik.gas = fabsf(s_t->hendel);
 }
 static void volgende(void) {
     const Spoor* p = &g_spoor[s_k];
@@ -70,7 +70,8 @@ static void stap(const Invoer* k, float dt) {
     char t[48];
     if (laat < 45) snprintf(t, sizeof(t), "op tijd"); else snprintf(t, sizeof(t), "%d min te laat", (int)(laat / 60 + 0.7f));
     zeg_kop("%s", H->naam);
-    zeg_onder("Lijn %s   halte %d van %d   %d m   %s", p->nr, s_h - s_eerste + 1, p->sn - s_eerste, (int)(fmaxf(0, nog) / 10) * 10, t);
+    if (g_ik.ogen) zeg_onder("Naar %s   halte %d van %d   %s", p->naar, s_h - s_eerste + 1, p->sn - s_eerste, t);   // de rest staat op de schermen in de cabine
+    else zeg_onder("Lijn %s   halte %d van %d   %d m   %s", p->nr, s_h - s_eerste + 1, p->sn - s_eerste, (int)(fmaxf(0, nog) / 10) * 10, t);
     if (!s_open) {
         if (nog < -9 && s_h + 1 < p->sn) { s_gemist++; zeg(3, "Halte %s voorbijgereden", H->naam); s_h++; volgende(); return; }
         if (fabsf(nog) > 9 || s_t->v > 0.1f) return;
@@ -104,9 +105,20 @@ static void teken(void) {
         leven_schaduw(m.x, m.y, m.z, m.h, 0, 0.2f, 0.21f, 0.5f);
     }
 }
+static void op_scherm(int welk, const char* groot, const char* klein) { float q[3]; if (rijtuig_scherm(welk, q)) cabinetekst(q, groot, klein); }
+static void schermen(float nog) {
+    char t[16];
+    op_scherm(-1, g_spoor[s_k].nr, "lijn");
+    snprintf(t, sizeof(t), "%d", (int)(s_t->v * 3.6f + 0.5f));
+    op_scherm(0, t, "km/u");
+    snprintf(t, sizeof(t), "%d", nog < 50 ? (int)fmaxf(0, nog) : (int)(nog / 10) * 10);
+    if (s_open) op_scherm(1, "open", "deuren"); else op_scherm(1, t, "m tot halte");
+}
 static void scherm(void) {
-    if (!s_t || s_open) return;
+    if (!s_t) return;
     const Station* H = &g_spoor[s_k].st[s_h];
+    if (g_ik.ogen) schermen(H->s - s_t->s);
+    if (s_open) return;
     float q[4];
     spoor_naast(s_k, H->s, H->kant * (H->w0 + 0.5f), q);
     if (fabsf(H->s - s_t->s) < 220 && fabsf(H->s - s_t->s) > 9) wijzer(q[0], q[1] + 3, q[2], H->naam);

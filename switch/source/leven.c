@@ -1,6 +1,7 @@
 // Zie leven.h.
 #include "leven.h"
 #include "rijtuig.h"
+#include "treinstel.h"
 #include "stukken.h"
 #include <stdatomic.h>
 #include <stdio.h>
@@ -208,7 +209,7 @@ static void ding(Ding* d, uint32_t stuks) {
     g_telling.keer++;
 }
 void leven_teken(int keer, const Kijk* k) {
-    rijtuig_teken(keer);
+    rijtuig_teken(keer); treinstel_teken(keer);
     if (keer == 0) { for (int i = 0; i < g_wagens; i++) lagen(&s_w[i], false); for (int i = 0; i < g_figuren; i++) if (aangekleed(&s_m[i])) lagen(&s_m[i], false); }
     else if (keer == 1) { s_lucht.M[12] = k->oog.x; s_lucht.M[13] = k->oog.y; s_lucht.M[14] = k->oog.z; ding(&s_lucht, 0); }
     else if (keer == 2 && s_vn && s_vlek.v.vao) {

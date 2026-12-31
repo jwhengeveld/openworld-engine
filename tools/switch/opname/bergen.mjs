@@ -54,8 +54,7 @@ const bestanden = [],
     fs.writeFileSync(path.join(uit, naam), b);
     bestanden.push({ pad: naam, grootte: b.length, hash: createHash('sha256').update(b).digest('hex') });
   };
-const w = new Schrijf();
-w.u32(namen.length);
+const opgave = [];
 let deel = 0,
   stapel = [],
   vol = 0,
@@ -69,12 +68,15 @@ for (const n of namen) {
     vol = 0;
   }
   eerder = deelVan(n);
-  w.tekst(n.split(path.sep).join('/'));
-  w.u32(deel, vol);
+  opgave.push([n.split(path.sep).join('/'), deel, vol]);
   stapel.push(b);
   vol += b.length;
 }
 zet(`d${deel}.bin`, stapel);
+// de Switch zoekt hierin door steeds te halveren: de opgave staat dus op naam, ook al liggen de stukken anders
+const w = new Schrijf();
+w.u32(opgave.length);
+for (const [naam, d, plek] of opgave.sort((a, b) => (a[0] < b[0] ? -1 : 1))) w.tekst(naam).u32(d, plek);
 const kaal = w.klaar(),
   kop = Buffer.alloc(8);
 kop.write('OWL1');

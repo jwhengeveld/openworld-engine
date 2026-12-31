@@ -23,6 +23,7 @@ void spoor_plek(const Spoor* p, float s, float uit[3]);
 void rijtuig_leeg(void);
 void rijtuig_bak(int soort, float x, float y, float z, float h, float op, const float vier[4]);
 typedef struct { float x, y, z, h, op, rol, maat, stuur, weg, vlam; } KartStand;
+bool rijtuig_scherm(int welk, float uit[3]);     // waar een scherm van de tafel is: -1 links, 0 midden, 1 rechts; alleen als die getekend wordt
 void rijtuig_cabine(float x, float y, float z, float h, float op, float hendel);   // de tafel voorin; x, y, z van de voorste bak, hendel van -1 (remmen) tot 1
 void rijtuig_kart(int nr, const KartStand* k);
 void rijtuig_munt(bool kist, float x, float y, float z, float h, float maat);

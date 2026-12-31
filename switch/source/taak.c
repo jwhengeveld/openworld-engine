@@ -7,6 +7,7 @@
 #include "schilder.h"
 #include "speler.h"
 #include "tekenen.h"
+#include "treinstel.h"
 #include "wiskunde.h"
 #include <stdarg.h>
 #include <stdio.h>
@@ -17,8 +18,8 @@
 #define DONKER ((Kleur){ 0.03f, 0.06f, 0.12f, 0.80f })
 #define GEEL RGB(0xffc83d)
 TaakSoort g_taak;
-static const Spel* const SPEL[TAKEN] = { NULL, &SPEL_RACE, &SPEL_BUS, &SPEL_TRAM, &SPEL_AMBULANCE, &SPEL_POLITIE, &SPEL_KART };
-static const char* const NAAM[TAKEN] = { "Vrij rondrijden", "Race", "Bus rijden", "Tram rijden", "Ambulance", "Politie", "Karten" };
+static const Spel* const SPEL[TAKEN] = { NULL, &SPEL_RACE, &SPEL_BUS, &SPEL_TRAM, &SPEL_TREIN, &SPEL_AMBULANCE, &SPEL_POLITIE, &SPEL_KART };
+static const char* const NAAM[TAKEN] = { "Vrij rondrijden", "Race", "Bus rijden", "Tram rijden", "Trein rijden", "Ambulance", "Politie", "Karten" };
 static TaakSoort s_straks; static int s_keuze;
 static char s_kop[96], s_onder[128], s_zeg[128], s_titel[64], s_uit[400], s_groot[8]; static float s_zegt, s_balk = -1;
 static bool s_vast, s_klaar, s_sirene;
@@ -30,6 +31,7 @@ int taak_keuzes(TaakSoort s) {
     if (!kaart_er()) return 0;
     if (s == T_RACE) return g_kaart.races;
     if (s == T_TRAM) return g_sporen;
+    if (s == T_TREIN) return g_tritten;
     if (s == T_KART) return g_kaart.karts;
     if (s == T_BUS) { int n = 0; for (int i = 0; i < g_kaart.lijnen; i++) n += g_kaart.lijn[i].soort == 0; return wagen_nr("bus") < 0 ? 0 : n; }
     if (s == T_AMBULANCE) return wagen_nr("ambu") >= 0;
@@ -39,6 +41,7 @@ void taak_keus(TaakSoort s, int i, char* uit, size_t n) {
     if (s == T_RACE) snprintf(uit, n, "%s", g_kaart.race[i].naam);
     else if (s == T_KART) snprintf(uit, n, "%s", g_kaart.kart[i].naam);
     else if (s == T_TRAM) snprintf(uit, n, "%s  %s", g_spoor[i].nr, g_spoor[i].naar);
+    else if (s == T_TREIN) snprintf(uit, n, "%s", g_trit[i].naam);
     else if (s == T_BUS) { const Lijn* l = &g_kaart.lijn[lijn_nr(i)]; snprintf(uit, n, "%s  %s", l->nr, l->naar); }
     else snprintf(uit, n, "%s", NAAM[s]);
 }
@@ -79,6 +82,13 @@ void taak_teken(void) { if (g_taak != T_GEEN && SPEL[g_taak]->teken) SPEL[g_taak
 
 // ---- teksten
 #define VUL(b) do { va_list a; va_start(a, f); vsnprintf(b, sizeof(b), f, a); va_end(a); } while (0)
+bool taak_meter(void) { return (g_taak == T_TREIN || g_taak == T_TRAM) && g_ik.ogen; }
+void cabinetekst(const float q[3], const char* groot, const char* klein) {
+    float a, b;
+    if (!schilder_plek(q[0], q[1], q[2], &a, &b)) return;
+    ui_tekst(a - ui_breedte(5, groot) / 2, b - 20, 5, RGB(0xe8f0f2), groot);
+    ui_tekst(a - ui_breedte(2, klein) / 2, b + 22, 2, RGB(0x8fa3ad), klein);
+}
 void zeg_kop(const char* f, ...) { VUL(s_kop); }
 void zeg_onder(const char* f, ...) { VUL(s_onder); }
 void zeg(float tellen, const char* f, ...) { VUL(s_zeg); s_zegt = tellen; }
@@ -117,7 +127,8 @@ void taak_scherm(void) {
         if (s_balk >= 0) { ui_rect(50, 102, b - 36, 6, (Kleur){ 1, 1, 1, 0.22f }); ui_rect(50, 102, (b - 36) * clampf(s_balk, 0, 1), 6, GEEL); }
     }
     if (s_groot[0]) ui_tekst(640 - ui_breedte(16, s_groot) / 2, 210, 16, WIT, s_groot);
-    if (s_zegt > 0) { const float w = ui_breedte(3, s_zeg) + 48; ui_rect(640 - w / 2, 590, w, 46, DONKER); ui_tekst(640 - w / 2 + 24, 603, 3, WIT, s_zeg); }
+    const float y = g_ik.ogen && (g_taak == T_TRAM || g_taak == T_TREIN) ? 420 : 590;        // in de cabine boven de tafel
+    if (s_zegt > 0) { const float w = ui_breedte(3, s_zeg) + 48; ui_rect(640 - w / 2, y, w, 46, DONKER); ui_tekst(640 - w / 2 + 24, y + 13, 3, WIT, s_zeg); }
     SPEL[g_taak]->scherm();
 }
 

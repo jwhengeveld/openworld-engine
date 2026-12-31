@@ -344,6 +344,7 @@ function overwegen(scene, W) {
         m.position.set(px + C * 0.3, h + 1.02, pz + S * 0.3);
         m.rotation.set(0, r, 0, 'YXZ');
         m.castShadow = true;
+        m.name = 'overwegboom';
         scene.add(m);
         q.bomen.push(m);
       }
@@ -353,6 +354,7 @@ function overwegen(scene, W) {
     scene.add(v);
     for (const g of rood) {
       const m = new T.Mesh(g.build(), pb);
+      m.name = 'overweglamp';
       scene.add(m);
       q.lamp.push(m);
     }
@@ -442,6 +444,8 @@ function plaats(g) {
   }
   return PL;
 }
+/** de sporen en overwegen van deze stad, voor wie ze ergens anders nodig heeft (tools/switch/opname) */
+export const spoornet = () => ({ sporen, over });
 /** voor de kaart: het midden van elke trein die nu op het spoor staat */
 export const treinPlekken = () =>
   treinen.map(q => {

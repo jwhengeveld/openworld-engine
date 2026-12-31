@@ -1,54 +1,21 @@
 // Zie rijtuig.h.
 #include "rijtuig.h"
-#include "stukken.h"
+#include "serie.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#define PER 20           // plaats (16) en vier losse getallen
-#define TEGELIJK 160
 Spoor* g_spoor; int g_sporen;
 KartBaan g_baan;
 
-typedef struct { uint32_t stof, glas, plek[2]; Vorm v; GLuint buf; } Laag;
-typedef struct { Laag l[3]; int lagen, n; bool aan; float rij[TEGELIJK * PER]; } Serie;
 enum { VLAM, VOORWIEL, ACHTERWIEL, STUUR, MUNT, KIST, LOS };
 static Serie *s_bak, *s_los; static int s_bakken, s_losse;
 typedef struct { Ding* d; int n; } Groep;
 static Groep s_romp[8]; static int s_rompen;
 static struct { int nr; float M[16]; } s_kart[8]; static int s_karts;
+#define TAFEL_STAP 0.39f      // hoe ver de schermen op de tafel van elkaar staan
 static Groep s_cab; static float s_cabM[4][16]; static bool s_cabAan;
 static Pak s_pak; static char s_map[512];
-
-static bool laag(Laag* l, Pak* p) {
-    l->stof = pak_u32(p); l->plek[0] = pak_u32(p); l->plek[1] = pak_u32(p);
-    if (p->fout || !vorm_lees(&l->v, p)) return false;
-    vorm_kaart(&l->v);
-    glGenBuffers(1, &l->buf);
-    glBindVertexArray(l->v.vao); glBindBuffer(GL_ARRAY_BUFFER, l->buf);
-    for (GLuint c = 0; c < 5; c++) {
-        const GLuint q = c < 4 ? l->plek[0] + c : l->plek[1];
-        if (q > 15) continue;
-        glEnableVertexAttribArray(q);
-        glVertexAttribPointer(q, 4, GL_FLOAT, GL_FALSE, PER * 4, (const void*)(uintptr_t)(c * 16));
-        glVertexAttribDivisor(q, 1);
-    }
-    glBindVertexArray(0);
-    schilder_platen(l->stof);
-    return true;
-}
-static void series_weg(Serie** s, int* n) {
-    for (int i = 0; i < *n; i++) for (int k = 0; k < (*s)[i].lagen; k++) { vorm_weg(&(*s)[i].l[k].v); glDeleteBuffers(1, &(*s)[i].l[k].buf); }
-    free(*s); *s = NULL; *n = 0;
-}
-static Ding* dingen(Pak* p, int* n) {
-    const uint32_t wil = pak_u32(p);
-    *n = 0;
-    Ding* d = wil < 256 && !p->fout ? calloc(wil + 1, sizeof(Ding)) : NULL;
-    while (d && *n < (int)wil && ding_lees(&d[*n], p)) { vorm_kaart(&d[*n].v); schilder_platen(d[*n].stof); ++*n; }
-    return d;
-}
-static void dingen_weg(Ding** d, int* n) { for (int i = 0; i < *n; i++) ding_weg(&(*d)[i]); free(*d); *d = NULL; *n = 0; }
 
 void rijtuig_begin(const char* map) {
     char pad[600];
@@ -76,18 +43,18 @@ void rijtuig_begin(const char* map) {
             Serie* s = &s_bak[s_bakken];
             const uint32_t l = pak_u32(&t);
             if (l > 3) { t.fout = true; break; }
-            for (; s->lagen < (int)l; s->lagen++) { s->l[s->lagen].glas = pak_u32(&t); if (!laag(&s->l[s->lagen], &t)) break; }
+            for (; s->lagen < (int)l; s->lagen++) { s->l[s->lagen].glas = pak_u32(&t); if (!laag_lees(&s->l[s->lagen], &t)) break; }
         }
         pak_dicht(&t);
     }
     snprintf(pad, sizeof(pad), "%s/rij/cabine.bin", map);
-    if (s_bakken && pak_open(&t, pad)) { s_cab.d = dingen(&t, &s_cab.n); pak_dicht(&t); }
+    if (s_bakken && pak_open(&t, pad)) { s_cab.d = rij_lees(&t, &s_cab.n); pak_dicht(&t); }
     if (p->fout || !s_bakken) rijtuig_einde();
 }
 void rijtuig_einde(void) {
     rijtuig_baan(-1);
-    series_weg(&s_bak, &s_bakken);
-    dingen_weg(&s_cab.d, &s_cab.n);
+    serie_weg(&s_bak, &s_bakken);
+    rij_weg(&s_cab.d, &s_cab.n);
     for (int i = 0; i < g_sporen; i++) { free(g_spoor[i].p); free(g_spoor[i].st); }
     free(g_spoor); g_spoor = NULL; g_sporen = 0;
     if (s_pak.b) pak_dicht(&s_pak);
@@ -102,13 +69,13 @@ static void* punten(Pak* p, int* n, uint32_t maat) {
 }
 bool rijtuig_baan(int nr) {
     KartBaan* b = &g_baan;
-    dingen_weg(&b->d, &b->dn);
+    rij_weg(&b->d, &b->dn);
     free(b->r); free(b->munt); free(b->kist); free(b->plaat); free(b->schans);
     memset(b, 0, sizeof(*b));
     if (nr < 0) {
-        for (int i = 0; i < s_rompen; i++) dingen_weg(&s_romp[i].d, &s_romp[i].n);
+        for (int i = 0; i < s_rompen; i++) rij_weg(&s_romp[i].d, &s_romp[i].n);
         s_rompen = 0;
-        series_weg(&s_los, &s_losse);
+        serie_weg(&s_los, &s_losse);
         return true;
     }
     char pad[600];
@@ -117,9 +84,9 @@ bool rijtuig_baan(int nr) {
         snprintf(pad, sizeof(pad), "%s/rij/kart.bin", s_map);
         if (!pak_open(&p, pad)) return false;
         const uint32_t n = pak_u32(&p);
-        for (; s_rompen < (int)n && s_rompen < 8 && !p.fout; s_rompen++) s_romp[s_rompen].d = dingen(&p, &s_romp[s_rompen].n);
+        for (; s_rompen < (int)n && s_rompen < 8 && !p.fout; s_rompen++) s_romp[s_rompen].d = rij_lees(&p, &s_romp[s_rompen].n);
         if (pak_u32(&p) != LOS || !(s_los = calloc(LOS, sizeof(Serie)))) p.fout = true;
-        for (; !p.fout && s_losse < LOS; s_losse++) { if (!laag(&s_los[s_losse].l[0], &p)) break; s_los[s_losse].lagen = 1; }
+        for (; !p.fout && s_losse < LOS; s_losse++) { if (!laag_lees(&s_los[s_losse].l[0], &p)) break; s_los[s_losse].lagen = 1; }
         const bool goed = !p.fout && s_losse == LOS && s_rompen == 8;
         pak_dicht(&p);
         if (!goed) { rijtuig_baan(-1); return false; }
@@ -133,7 +100,7 @@ bool rijtuig_baan(int nr) {
     b->r = pak_rij(&p, &k, &st);
     if ((int)k != b->n || st != RIJ_KOL * 4 || k < 60) p.fout = true;
     b->munt = punten(&p, &b->munten, 12); b->kist = punten(&p, &b->kisten, 12); b->plaat = punten(&p, &b->platen, 16); b->schans = punten(&p, &b->schansen, 16);
-    if (!p.fout) b->d = dingen(&p, &b->dn);
+    if (!p.fout) b->d = rij_lees(&p, &b->dn);
     const bool goed = !p.fout;
     pak_dicht(&p);
     if (!goed) rijtuig_baan(-1);
@@ -154,16 +121,15 @@ void rijtuig_leeg(void) {
     s_karts = 0; s_cabAan = false;
     for (int i = 0; i < g_baan.dn; i++) schilder_ding(&g_baan.d[i]);
 }
-static float* plek(Serie* s) { return s->n < TEGELIJK ? s->rij + PER * s->n++ : NULL; }
 void rijtuig_bak(int soort, float x, float y, float z, float h, float op, const float vier[4]) {
     if (soort >= s_bakken || !schilder_te_zien(x, y + 1.8f, z, 4)) return;
-    float* r = plek(&s_bak[soort]);
+    float* r = serie_plek(&s_bak[soort]);
     if (!r) return;
     m4_draai(r, x, y, z, h, op, 0, 1);
     memcpy(r + 16, vier, 16);
 }
 static void deel(int nr, const float* K, float x, float y, float z, float h, float op, float rol, float lang, float dik) {
-    float* r = plek(&s_los[nr]), M[16];
+    float* r = serie_plek(&s_los[nr]), M[16];
     if (!r) return;
     m4_draai(M, x, y, z, h, op, rol, 1);
     for (int i = 0; i < 3; i++) { M[i] *= lang; M[4 + i] *= dik; M[8 + i] *= dik; }
@@ -183,6 +149,10 @@ void rijtuig_cabine(float x, float y, float z, float h, float op, float hendel) 
     }
     s_cabAan = s_cab.n > 0;
 }
+bool rijtuig_scherm(int welk, float uit[3]) {
+    for (int i = 0; i < 3; i++) uit[i] = s_cabM[3][12 + i] + s_cabM[3][i] * TAFEL_STAP * (float)welk;
+    return s_cabAan && s_cab.n > 3;
+}
 void rijtuig_kart(int nr, const KartStand* k) {
     if (nr >= s_rompen || s_karts == 8 || !s_los || !schilder_te_zien(k->x, k->y + 0.6f, k->z, 1.6f)) return;
     float* K = s_kart[s_karts].M;
@@ -197,39 +167,19 @@ void rijtuig_kart(int nr, const KartStand* k) {
 }
 void rijtuig_munt(bool kist, float x, float y, float z, float h, float maat) {
     if (!s_los || !schilder_te_zien(x, y, z, 1)) return;
-    float* r = plek(&s_los[kist ? KIST : MUNT]);
+    float* r = serie_plek(&s_los[kist ? KIST : MUNT]);
     if (r) { m4_draai(r, x, y, z, h, 0, 0, maat); memset(r + 16, 0, 16); }
-}
-static void serie(Serie* s, bool glas) {
-    static const float EEN[16] = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
-    for (int k = 0; s->n && k < s->lagen; k++) {
-        Laag* l = &s->l[k];
-        if ((l->glas == 1) != glas || !schilder_stof(l->stof)) continue;
-        schilder_plaats(EEN, false);
-        glBindVertexArray(l->v.vao);
-        glBindBuffer(GL_ARRAY_BUFFER, l->buf);
-        glBufferData(GL_ARRAY_BUFFER, s->n * PER * 4, s->rij, GL_STREAM_DRAW);
-        vorm_teken(&l->v, l->v.n, (uint32_t)s->n);
-        g_telling.keer++; g_telling.drie += (int)l->v.n / 3 * s->n;
-    }
-}
-static void los_ding(const Ding* d, const float* M) {
-    if (!schilder_stof(d->stof)) return;
-    schilder_plaats(M, false);
-    glBindVertexArray(d->v.vao);
-    vorm_teken(&d->v, d->v.n, 0);
-    g_telling.keer++; g_telling.drie += (int)d->v.n / 3;
 }
 void rijtuig_teken(int keer) {
     if (keer != 0 && keer != 3) return;
-    for (int i = 0; i < s_bakken; i++) serie(&s_bak[i], keer == 3);
-    for (int i = 0; i < s_losse; i++) serie(&s_los[i], keer == 3);
+    for (int i = 0; i < s_bakken; i++) serie_teken(&s_bak[i], keer == 3);
+    for (int i = 0; i < s_losse; i++) serie_teken(&s_los[i], keer == 3);
     if (keer) return;
-    for (int i = 0; s_cabAan && i < s_cab.n && i < 4; i++) los_ding(&s_cab.d[i], s_cabM[i]);
+    for (int i = 0; s_cabAan && i < s_cab.n && i < 4; i++) los_teken(&s_cab.d[i], s_cabM[i]);
     for (int i = 0; i < s_karts; i++) for (int q = 0; q < s_romp[s_kart[i].nr].n; q++) {
         const Ding* d = &s_romp[s_kart[i].nr].d[q];
         float M[16];
         m4_keer(M, s_kart[i].M, d->M);
-        los_ding(d, M);
+        los_teken(d, M);
     }
 }

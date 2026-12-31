@@ -1,4 +1,4 @@
-// Pakt de trams, de karts en de kartbanen in die opnemen.mjs met --rij ja heeft opgenomen: rij.bin met de sporen en haltes, en in de map rij/
+// Pakt de trams, de treinen, de karts en de kartbanen in die opnemen.mjs met --rij ja heeft opgenomen: rij.bin met de sporen en haltes, en in de map rij/
 // de modellen en elke baan apart. switch/source/rijtuig.c leest het.
 import { Schrijf } from './schrijf.mjs';
 
@@ -33,6 +33,7 @@ export function schrijfRij(R, { bewaar, laag, schrijfDing }) {
     dingen(u, R.tram.cabine);
     bewaar('rij/cabine.bin', u);
   }
+  if (R.trein) schrijfTreinen(R.trein, { bewaar, laag, dingen });
   if (!B.length) return;
   const u = new Schrijf();
   u.u32(R.kart.romp.length);
@@ -50,4 +51,41 @@ export function schrijfRij(R, { bewaar, laag, schrijfDing }) {
     dingen(o, b.dingen);
     bewaar(`rij/baan${i}.bin`, o);
   });
+}
+/** switch/source/treinstel.c leest dit */
+function schrijfTreinen(T, { bewaar, laag, dingen }) {
+  const w = new Schrijf(),
+    namen = Object.keys(T.maten),
+    P = ['iM0', 'iO'];
+  w.u32(VORM, T.spoor.length);
+  for (const s of T.spoor) {
+    w.u32(s.p.length).rij(Float32Array.from(s.p.flat()), 16).u32(s.st.length);
+    for (const [n, a, b, kant, w0, w1] of s.st) w.tekst(n).f32((a + b) / 2, a, b, kant, w0, w1, 0);
+    w.u32(s.dicht.length).f32(...s.dicht.flat());
+  }
+  w.u32(namen.length);
+  for (const [i, n] of namen.entries()) {
+    const m = T.maten[n];
+    w.f32(m.kop, m.mid, ...m.draai, +m.deelt, m.hoog || 0, m.diep || 0);
+    for (const d of T.types[i]) laag(w, d, P);
+  }
+  for (const d of T.stel) laag(w, d, P);
+  w.u32(T.diensten.length);
+  for (const d of T.diensten) {
+    w.u32(namen.indexOf(d.type), d.n).f32(d.regel, d.ronde, d.fase).u32(d.ritten.length);
+    for (const r of d.ritten) w.u32(r.spoor, r.V.length).f32(...r.V.flat());
+  }
+  w.u32(T.ritten.length);
+  for (const r of T.ritten) w.tekst(r.naam).u32(r.spoor, namen.indexOf(r.type), r.n).f32(r.regel).u32(r.stop.length, ...r.stop);
+  w.u32(T.over.length);
+  for (const q of T.over) {
+    w.f32(...q.wat).u32(q.punten.length);
+    for (const [i, s] of q.punten) w.u32(i).f32(s);
+    w.u32(q.bomen.length);
+    for (const [p] of q.bomen) w.f32(...p);
+    dingen(w, q.bomen.map(b => b[1]));
+    dingen(w, q.lamp);
+  }
+  dingen(w, T.cabine);
+  bewaar('rij/trein.bin', w);
 }

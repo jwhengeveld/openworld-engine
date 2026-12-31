@@ -7,7 +7,7 @@
 
 #define MEEST (256u << 20)
 
-// De inhoudsopgave van een bundel: per stuk in welk bestand het staat en waar. Op naam gesorteerd; na pak_bundel alleen nog gelezen.
+// De inhoudsopgave van een bundel: per stuk in welk bestand het staat en waar. pak_bundel zet hem op naam; daarna wordt hij alleen nog gelezen.
 typedef struct { const char* naam; uint32_t deel, plek; } Stuk;
 static char s_map[512]; static size_t s_lang;
 static Pak s_inhoud; static Stuk* s_stuk; static uint32_t s_stukken;
@@ -29,6 +29,7 @@ static FILE* zoek(const char* pad) {
     }
     return NULL;
 }
+static int op_naam(const void* a, const void* b) { return strcmp(((const Stuk*)a)->naam, ((const Stuk*)b)->naam); }
 void pak_bundel(const char* map) {
     char pad[560];
     free(s_stuk); s_stuk = NULL; s_stukken = 0;
@@ -39,7 +40,9 @@ void pak_bundel(const char* map) {
     const uint32_t n = pak_u32(&s_inhoud);
     if (n > 100000 || !(s_stuk = calloc((size_t)n + 1, sizeof(Stuk)))) return;
     for (uint32_t i = 0; i < n; i++) { s_stuk[i].naam = pak_tekst(&s_inhoud); s_stuk[i].deel = pak_u32(&s_inhoud); s_stuk[i].plek = pak_u32(&s_inhoud); }
-    if (!s_inhoud.fout) s_stukken = n;
+    if (s_inhoud.fout) return;
+    qsort(s_stuk, n, sizeof(Stuk), op_naam);
+    s_stukken = n;
 }
 
 bool pak_open(Pak* p, const char* pad) {

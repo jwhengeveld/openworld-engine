@@ -9,3 +9,4 @@ SpelVraag stadspel_beeld(const Invoer in[MAX_SPELERS], float dt);
 bool stadspel_speelt(void);               // het laden is klaar
 const char* stadspel_fout(void);          // waarom het stopte, of NULL
 void stadspel_einde(void);
+void stadspel_reis(float x, float z);      // naar een andere plek, op de dichtstbijzijnde weg

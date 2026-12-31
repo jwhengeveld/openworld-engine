@@ -26,9 +26,10 @@ int tram_halte(const Tram* t) {
     for (int i = t->laatst + 1; i < p->sn; i++) if (p->st[i].s > t->s - (t->mijn ? 9 : 0.5f)) return i;
     return -1;
 }
-void spoor_naast(int k, float s, float opzij, float uit[4]) {
+void spoor_naast(int k, float s, float opzij, float uit[4]) { spoor_opzij(&g_spoor[k], s, opzij, uit); }
+void spoor_opzij(const Spoor* p, float s, float opzij, float uit[4]) {
     float a[3], b[3];
-    spoor_plek(&g_spoor[k], s - 1, a); spoor_plek(&g_spoor[k], s + 1, b); spoor_plek(&g_spoor[k], s, uit);
+    spoor_plek(p, s - 1, a); spoor_plek(p, s + 1, b); spoor_plek(p, s, uit);
     const float l = fmaxf(0.01f, hypotf(b[0] - a[0], b[2] - a[2])), fx = (b[0] - a[0]) / l, fz = (b[2] - a[2]) / l;
     uit[0] -= fz * opzij; uit[2] += fx * opzij; uit[3] = atan2f(-fz, fx);
 }

@@ -12,6 +12,7 @@
 #include "taak.h"
 #include "tekenen.h"
 #include "trams.h"
+#include "treinen.h"
 #include "vakken.h"
 #include "verkeer.h"
 #include "wegen.h"
@@ -58,7 +59,7 @@ bool stadspel_begin(const char* map) {
     verslag(goed ? "basis goed" : "basis.bin niet te lezen");
     if (!goed || !leven_begin(map) || !grond_begin(map) || !vakken_begin(map)) { verslag("leven, grond of vast niet te lezen"); s_stand = MIS; return false; }
     verslag(kaart_begin(map) ? "begin goed" : "begin goed, zonder kaart");
-    rijtuig_begin(map);
+    rijtuig_begin(map); treinstel_begin(map);
     s_vakken = true;
     grond_plek(s_start[2], s_start[3]); vakken_plek(s_start[2], s_start[3], 0, 0);
     return true;
@@ -70,7 +71,7 @@ void stadspel_einde(void) {
         fprintf(stderr, "%d beelden, gemiddeld %.1f ms, hoogste %.0f ms, stad op %.0f%%, grof %.2f\n", s_beelden, s_beelden ? s_som / (float)s_beelden * 1000 : 0, s_hoogst * 1000, s_schaal * 100, g_grof);
     }
     if (s_vakken) vakken_einde();
-    taak_stop(); g_trams = 0; rijtuig_einde(); kaart_einde(); grond_einde(); leven_einde(); wegen_einde(); schilder_einde();
+    taak_stop(); g_trams = 0; rijtuig_einde(); treinstel_einde(); kaart_einde(); grond_einde(); leven_einde(); wegen_einde(); schilder_einde();
     pak_bundel("");
     s_vakken = false; s_stand = MIS;
     glBindVertexArray(0);
@@ -101,13 +102,13 @@ static void begin_spel(void) {
     speler_auto(a < 0 ? 0 : a, ROOD);
     speler_op_weg();
     verkeer_begin();
-    trams_begin();
+    trams_begin(); treinen_begin();
     geluid_begin();
     s_stand = SPEEL; s_tijd = 13;
     verslag("spelen");
 }
 // De stad rond (x, z) klaarzetten en daar verder spelen. Het verkeer begint opnieuw, want dat hoort bij de oude plek.
-static void reis(float x, float z) {
+void stadspel_reis(float x, float z) {
     float y, h;
     if (!weg_bij(x, z, 400, W_AUTO, NULL, NULL, &x, &y, &z, &h)) { s_stand = SPEEL; return; }
     verkeer_einde();
@@ -146,7 +147,7 @@ static void kwaliteit(float dt) {
 }
 static void klank(void) {
     static int s_pas;
-    const Klank k = { g_ik.v, g_ik.gas, g_ik.slip, g_ik.stand != S_LOPEN && g_taak != T_TRAM, g_ik.soort >= 0 && g_wagen[g_ik.soort].groot, g_ik.water, s_stand != SPEEL, taak_sirene() };
+    const Klank k = { g_ik.v, g_ik.gas, g_ik.slip, g_ik.stand != S_LOPEN && g_taak != T_TRAM && g_taak != T_TREIN, g_ik.soort >= 0 && g_wagen[g_ik.soort].groot, g_ik.water, s_stand != SPEEL, taak_sirene(), g_taak == T_TRAM || g_taak == T_TREIN, g_taak == T_KART ? 0 : treinen_bel() };
     geluid_zet(&k);
     if (g_ik.klap > 0) { geluid_klap(g_ik.klap / 14); g_ik.klap = 0; }
     // twee voetstappen in elke ronde van de beweging
@@ -162,7 +163,7 @@ static void regel(float y, const char* t) {
 }
 static void meters(void) {
     kaart_klein(g_ik.x, g_ik.z, g_ik.h);
-    if (g_ik.stand != S_LOPEN) {
+    if (g_ik.stand != S_LOPEN && !taak_meter()) {
         char t[24];
         snprintf(t, sizeof(t), "%d", (int)(fabsf(g_ik.v) * 3.6f + 0.5f));
         ui_rect(1072, 624, 176, 64, DONKER);
@@ -222,7 +223,7 @@ static void kies(const Invoer* k) {
     if (!taak_kies(s_soort, s_keus, &x, &z)) return;
     taak_stop();
     s_uitleg = 0;
-    reis(x, z);
+    stadspel_reis(x, z);
 }
 static void kies_teken(void) {
     ui_rect(0, 0, 1280, 720, (Kleur){ 0.02f, 0.05f, 0.12f, 0.70f });
@@ -293,7 +294,7 @@ SpelVraag stadspel_beeld(const Invoer in[MAX_SPELERS], float echt) {
     if (s_stand == KAART) {
         float x, z;
         const KaartVraag v = kaart_scherm(k, dt, &x, &z);
-        if (v == KAART_REIS) { taak_stop(); reis(x, z); }
+        if (v == KAART_REIS) { taak_stop(); stadspel_reis(x, z); }
         if (v == KAART_DICHT) s_stand = SPEEL;
         if (s_stand == KAART) { kaart_teken(g_ik.x, g_ik.z, g_ik.h); tekenen_klaar(); klank(); }
         return SPEL_DOOR;
@@ -315,7 +316,7 @@ SpelVraag stadspel_beeld(const Invoer in[MAX_SPELERS], float echt) {
         // in gelijke stapjes van ongeveer een zestigste, dan rijdt hij bij 30 beelden net zo als bij 60. Nooit een heel klein stapje: dat telt als botsen
         const int stapjes = (int)ceilf(dt * 60 - 0.25f) > 1 ? (int)ceilf(dt * 60 - 0.25f) : 1;
         for (int i = 0; i < stapjes; i++) { speler_stap(&s, dt / (float)stapjes); s.stap = s.spring = s.wissel_oog = false; }
-        if (g_taak != T_KART) trams_stap(dt);
+        if (g_taak != T_KART) { trams_stap(dt); treinen_stap(dt); }
         taak_stap(k, dt);
         doel_stap(dt, g_ik.x, g_ik.z);
         if (g_taak == T_GEEN && doel_er() && doel_ver() > 0 && doel_ver() < 18) doel_weg();
@@ -325,7 +326,7 @@ SpelVraag stadspel_beeld(const Invoer in[MAX_SPELERS], float echt) {
     }
     klank();
     speler_vraag(&s_v);
-    if (g_taak != T_KART) s_v.trams = trams_dozen(s_v.tram, 40);
+    if (g_taak != T_KART) { s_v.trams = treinen_dozen(s_v.tram, 40); s_v.trams += trams_dozen(s_v.tram + s_v.trams, 80 - s_v.trams); }
     s_v.druk = taak_druk(); s_v.sirene = taak_sirene();
     if (s_stand == SPEEL) verkeer_stap(dt, &s_v);
     vakken_plek(g_ik.x, g_ik.z, g_ik.vx, g_ik.vz);
@@ -337,10 +338,10 @@ SpelVraag stadspel_beeld(const Invoer in[MAX_SPELERS], float echt) {
     tekenen_maten(&b, &h, &onder);
     schilder_beeld(&kijk, b, h, onder, s_schaal);
     leven_leeg(&kijk);
-    rijtuig_leeg();
+    rijtuig_leeg(); treinstel_leeg();
     vakken_teken();
     verkeer_teken();
-    if (g_taak != T_KART) trams_teken();
+    if (g_taak != T_KART) { trams_teken(); treinen_teken(); }
     speler_teken();
     taak_teken();
     schilder_af();

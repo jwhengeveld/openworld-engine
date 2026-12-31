@@ -1,7 +1,7 @@
 // Draait in het spel zelf (via opnemen.mjs): schrijft op wat de kleine tekenaar op een plek tekent, met de gegevens zoals ze op de videokaart staan.
 // Alles krijgt een nummer naar inhoud, dus wat op twee plekken hetzelfde is komt er één keer in.
 /** bewegende dingen: die zet de Switch zelf neer */
-const LOS = /^(wagen|wagenglas|mens|dier|tramx|tramg|trami|treinbak|treinbinnen|treinglas|kiel|naam|grass|vrij\d|spul)/;
+const LOS = /^(wagen|wagenglas|mens|dier|tramx|tramg|trami|treinbak|treinbinnen|treinglas|overweg|kiel|naam|grass|vrij\d|spul)/;
 const S = () => NG.G.R.snel;
 /** 64 bits over de inhoud, als tekst */
 function som(a) {
@@ -567,4 +567,48 @@ export async function karts(KM, KB, core) {
   }
   KB.ruimBaan();
   return uit;
+}
+/** De treinen: per type vier bakken (kop en midden, van dichtbij en ver weg), de draaistellen, de slagbomen en de cabine. D: uit treindienst.mjs */
+export async function treinen(TR, BK, BV, CA, T3, D) {
+  const sc = NG.G.R.scene,
+    B = new BK.Bakken(new T3.Group(), 1),
+    p = NG.pl;
+  sc.add(B.groep);
+  for (const [naar, nr] of D.regels) BV.regelVan(naar, nr);
+  for (const t of D.types) B.klaarzetten(t);
+  B.begin();
+  for (const v of B.v.values()) (B.leg(v, p.x + 6, p.y + 1, p.z, 0, 0), (v.frustumCulled = false));
+  B.klaar();
+  await beelden(10);
+  const bak = n => { const v = B.v.get(n); return ding(v, v.material, null, false); },
+    types = D.types.map(t => [t + 'K', t + 'M', t + 'KL', t + 'ML'].map(bak)),
+    stel = ['stel', 'stelL'].map(bak);
+  const over = TR.spoornet().over.map(q => {
+    for (const m of [...q.bomen, ...q.lamp]) ((m.visible = true), m.updateMatrixWorld(true));
+    return {
+      wat: [q.x, q.z, q.c, q.s, q.w, q.l], punten: q.punten,
+      bomen: q.bomen.map(m => [[m.position.x, m.position.y, m.position.z, m.rotation.y], ding(m, m.material, null)]), lamp: q.lamp.map(m => ding(m, m.material, null)),
+    };
+  });
+  const C = CA.maakCabine();
+  C.stand(0, 0, 0);
+  C.teken({ kop: 'Volgende halte', klok: '13:00', naam: D.regels[0][0], afstand: '', aankomst: '', haltes: [], v: 0, mag: 80, straks: null, trek: 0, deuren: false, nood: false, eind: false });
+  // de snelheid en het volgende station zet het programma er zelf op; wat hier stilstaat zou dan niet kloppen
+  const m = C.groep.children.at(-1).material.map,
+    c = m.image.getContext('2d');
+  c.fillStyle = '#0d171e';
+  c.fillRect(0, 0, 1200, 240);
+  m.needsUpdate = true;
+  C.groep.position.set(p.x, p.y, p.z);
+  sc.add(C.groep);
+  await beelden(10);
+  C.groep.position.set(0, 0, 0);
+  C.groep.updateMatrixWorld(true);
+  const L = [];
+  C.groep.traverse(o => o.isMesh && L.push(o));
+  const [tafel, hendel, ...rest] = L,
+    cabine = [tafel, hendel, ...rest].map(o => ding(o, o.material, null));
+  await klaar();
+  sc.remove(C.groep, B.groep);
+  return { types, stel, over, cabine };
 }

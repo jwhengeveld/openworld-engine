@@ -161,7 +161,7 @@ static void kijk(Auto* c, const VSpeler* s, const RoutePunt* q) {
     for (float d = 3; d < 7 + c->u.v * 1.9f; d += 2.6f) {
         route_op(&c->r, c->r.s + Lh + d, &a);
         float lv = 0, af = d - 2.6f;
-        if (in_de_weg(c, s, a.x, a.z, a.dx, a.dz, &lv, &af)) { c->gat = af; c->lv = lv; break; }
+        if (in_de_weg(c, s, a.x - a.dz * c->zij, a.z + a.dx * c->zij, a.dx, a.dz, &lv, &af)) { c->gat = af; c->lv = lv; break; }
     }
     if (s_tijd < c->vrij) return;
     // snijden onze lijnen op hetzelfde moment, dan wacht er precies één; en wie van rechts komt op een even grote weg gaat voor
@@ -208,7 +208,12 @@ static bool rijd(Auto* c, float dt, const VSpeler* s) {   // false: mag weg
     const float fx = cosf(c->u.h), fz = -sinf(c->u.h), sx = c->u.x - s->x, sz = c->u.z - s->z;
     const bool kant = s->sirene && ver < 75 && sx * cosf(s->h) - sz * sinf(s->h) > -6 && fabsf(fx * cosf(s->h) - fz * sinf(s->h)) > 0.7f;
     if (kant) vt = fminf(vt, ver < 40 ? 2.2f : 5);
-    c->zij = naar(c->zij, kant ? 1.5f : 0, 1 - expf(-dt * 1.4f));
+    // komt de speler hem tegemoet op een smalle weg, dan houdt hij zoveel rechts als nodig is om er langs te kunnen
+    const float voor = -sx * fx - sz * fz, naast = -sx * -fz - sz * fx + c->zij;
+    float opzij = kant ? 1.5f : 0;
+    if (s->rijdt && voor > -7 && voor < 45 && fabsf(naast) < 3.2f && fx * cosf(s->h) - fz * sinf(s->h) < -0.7f)
+        opzij = fmaxf(opzij, klem(naast + g_wagen[c->u.soort].half + (s->soort >= 0 ? g_wagen[s->soort].half : 1) + 0.45f, 0, 1.6f));
+    c->zij = naar(c->zij, opzij, 1 - expf(-dt * 1.4f));
     float rem = 0;
     if (c->gat < 90) { c->gat = fmaxf(0, c->gat - (c->u.v - c->lv) * dt); rem = rem_voor(c->u.v, c->gat, c->lv, c->ruim, 2); }
     if (c->rood < 90) { c->rood = fmaxf(0, c->rood - c->u.v * dt); rem = fmaxf(rem, rem_voor(c->u.v, c->rood + 1, 0, 0.5f, 1)); }

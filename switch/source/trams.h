@@ -1,6 +1,7 @@
 // De trams die over de sporen van de stad rijden: op tijd remmen, stoppen bij de haltes, deuren open en dicht, en keren aan het eindpunt.
 #pragma once
 #include <stdbool.h>
+#include "rijtuig.h"
 
 #define MAX_TRAM 16
 #define BAKKEN 7
@@ -23,4 +24,5 @@ float tram_mag(int k, float s);            // hoe hard het hier mag
 int tram_halte(const Tram* t);             // de volgende halte, of -1
 void tram_keer(Tram* t);                   // de achterkant wordt de voorkant
 int trams_dozen(float (*uit)[4], int max); // x, z, richting en halve lengte van elke bak in de buurt, en waar hij zo is
+void spoor_opzij(const Spoor* p, float s, float opzij, float uit[4]);   // hetzelfde voor een los spoor, zoals dat van de trein
 void spoor_naast(int k, float s, float opzij, float uit[4]);   // x, y, z en richting; opzij: naar rechts
