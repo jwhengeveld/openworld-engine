@@ -86,7 +86,7 @@ void geluid_begin(void) {
         audoutAppendAudioOutBuffer(&s_b[i]);
     }
     atomic_store(&s_stop, false);
-    s_draad = draad_start(speel, NULL, 2);
+    s_draad = draad_start(speel, NULL, 2, true);
 }
 void geluid_einde(void) {
     if (!s_aan) return;

@@ -276,7 +276,11 @@ void speler_kijk(Kijk* k, float dt) {
     k->speler = (Plek){ p->x, p->y, p->z }; k->auto_ = rijdt;
     if (p->ogen) {
         Plek o = { p->x, p->y + (p->water ? 1.5f : 1.64f), p->z };
-        if (rijdt) { const float* q = g_wagen[p->soort].oog; o = (Plek){ p->x + co * q[0] - si * q[2], p->y + q[1], p->z + si * q[0] + co * q[2] }; }
+        if (rijdt) {   // over de motorkap, net voor de voorruit: de auto's hebben hier geen binnenkant die van dichtbij mooi is
+            const WagenSoort* t = &g_wagen[p->soort];
+            const float v = p->los ? -t->L / 2 - 0.1f : fminf(t->oog[0] + 0.85f, t->L / 2 - 0.15f);
+            o = (Plek){ p->x + co * v, p->y + t->oog[1] + 0.10f + sinf(p->op) * v + p->veer * 0.45f, p->z + si * v };
+        }
         k->oog = (Plek){ o.x + jx, o.y + jy, o.z };
         hoek = rijdt ? 68 + fminf(4, p->tempo * 0.1f) : 68;
     } else {

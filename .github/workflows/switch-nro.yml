@@ -124,7 +124,9 @@ jobs:
           make_latest: false
           name: Openworld voor Switch (homebrew, experimenteel)
           body: |
-            **Experimenteel.** Openworld op een Switch met homebrew: hetzelfde spel als op de computer en de telefoon. Het kan nog haperen; laat het weten als het bij jou wel of niet werkt.
+            **Experimenteel.** Openworld op een Switch met homebrew.
+
+            **Nieuw in 2.8: een eigen programma, zonder Brewser.** IJsselstein speelt er als eerste in: vrij rijden en lopen, met verkeer, fietsers en mensen. Het is veel lichter dan het spel in Brewser. De andere spellen en steden komen er één voor één bij; tot die tijd spelen die via Brewser. Het is nog niet op een echte Switch bevestigd, dus laat het weten als het werkt of vastloopt, het liefst met `switch/opencity/verslag.txt` van je SD-kaart erbij.
 
             - **Alles in één (`openworld-switch-compleet.zip`)**: zet de map `switch` op je SD-kaart. Nieuwegein en Nederland zitten erin.
             - **Klein (`openworld.nro`)**: zet hem in `sdmc:/switch/openworld/openworld.nro`. De rest haalt hij op als je een stad kiest (de eerste keer ongeveer 250 MB).
@@ -133,9 +135,9 @@ jobs:
 
             Je installeert hem één keer. Daarna haalt hij zelf nieuwe versies op, van zichzelf, het spel, je steden en je extra's. Had je hem al, dan gaat dat dus vanzelf. Alleen in het Homebrew Menu blijft dan de oude naam "Nieuwegein 3D" staan; zet deze versie er één keer met de hand op om dat te veranderen, en verwijder de map `switch/nieuwegein`.
 
-            _English: experimental homebrew build of the full game. Copy the `switch` folder from the zip to your SD card and open the Homebrew Menu while holding R on a regular game. It updates itself afterwards._
+            _English: experimental homebrew build. New in 2.8: a native renderer without Brewser, starting with IJsselstein (free driving and walking). Copy the `switch` folder from the zip to your SD card and open the Homebrew Menu while holding R on a regular game. It updates itself afterwards._
 
-            Het spel draait in [Brewser](https://github.com/natureglass/Brewser) van natureglass. Dat zit ongewijzigd in de zip, onder de Mozilla Public License 2.0; de broncode staat [hier](https://github.com/natureglass/Brewser/tree/v0.1.1.31). Dit project hoort niet bij de makers van Brewser en niet bij Nintendo.
+            Steden die nog niet in het eigen programma zitten draaien in [Brewser](https://github.com/natureglass/Brewser) van natureglass. Dat zit ongewijzigd in de zip, onder de Mozilla Public License 2.0; de broncode staat [hier](https://github.com/natureglass/Brewser/tree/v0.1.1.31). Dit project hoort niet bij de makers van Brewser en niet bij Nintendo.
           files: |
             switch/openworld.nro
             switch/openworld-switch-compleet.zip

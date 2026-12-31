@@ -1,5 +1,6 @@
 // Zie stadspel.h.
 #include "stadspel.h"
+#include "draad.h"
 #include "geluid.h"
 #include "gl3.h"
 #include "grond.h"
@@ -29,6 +30,15 @@ static int s_beelden; static float s_som, s_hoogst;    // voor het verslag
 bool stadspel_speelt(void) { return s_stand == SPEEL || s_stand == PAUZE; }
 const char* stadspel_fout(void) { return s_fout; }
 static void verslag(const char* wat) { fprintf(stderr, "%s\n", wat); }
+// Elke tien tellen een regel: hoe snel, en of het rekenen of het tekenen de tijd kost.
+static void meet(float echt, double werk) {
+    static float tijd, som_werk; static int n;
+    tijd += echt; som_werk += (float)werk; n++;
+    if (tijd < 10) return;
+    fprintf(stderr, "%.0f per tel, rekenen %.1f ms, %d keer, %d driehoeken, stad op %.0f%%, grof %.2f, bij %.0f %.0f\n", (float)n / tijd, som_werk / (float)n, g_telling.keer,
+            g_telling.drie, s_schaal * 100, g_grof, g_ik.x, g_ik.z);
+    tijd = som_werk = 0; n = 0;
+}
 bool stadspel_begin(const char* map) {
     Pak p;
     s_fout = NULL; s_beelden = 0; s_som = s_hoogst = 0;
@@ -161,7 +171,6 @@ static void menu(void) {
     char t[96];
     snprintf(t, sizeof(t), "%.0f beelden per tel, stad op %.0f%%", 1 / fmaxf(0.001f, s_gem), s_schaal * 100);   // om door te geven als het hapert
     ui_tekst(96, 620, 2, (Kleur){ 1, 1, 1, 0.6f }, t);
-    if (g_ik.stand == S_AUTO && s_regel == 2) ui_tekst(560, 270 + 72 * 2 + 19, 3, WIT, g_wagen[g_ik.soort].naam);
 }
 static void verkeer_teken(void) {
     const Drukte* d = verkeer();
@@ -198,6 +207,7 @@ static void verkeer_teken(void) {
 }
 SpelVraag stadspel_beeld(const Invoer in[MAX_SPELERS], float echt) {
     const float dt = clampf(echt, 0.001f, 0.1f);
+    const double begin = draad_ms();
     const Invoer* k = &in[0];
     for (int i = 0; i < MAX_SPELERS; i++) if (in[i].vast || in[i].nieuw) { k = &in[i]; break; }   // wie iets doet, speelt
     if (s_stand == MIS) return SPEL_STOP;
@@ -237,5 +247,6 @@ SpelVraag stadspel_beeld(const Invoer in[MAX_SPELERS], float echt) {
     tekenen_erover();
     if (s_stand == PAUZE) menu(); else meters();
     tekenen_klaar();
+    if (s_stand == SPEEL) meet(echt, draad_ms() - begin);
     return SPEL_DOOR;
 }

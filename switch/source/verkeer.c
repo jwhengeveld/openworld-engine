@@ -323,7 +323,7 @@ void verkeer_begin(void) {
     s_lees = 0; s_schrijf = 1; atomic_store(&s_af, 2);
     atomic_store(&s_stop, false); atomic_store(&s_vraag, false);
     s_dt = 0;
-    s_draad = draad_start(werk, NULL, 2);
+    s_draad = draad_start(werk, NULL, 2, false);
 }
 void verkeer_einde(void) { atomic_store(&s_stop, true); draad_wacht(s_draad); s_draad = NULL; }
 static float s_over;

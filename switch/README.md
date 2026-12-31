@@ -1,11 +1,12 @@
 # Openworld voor Switch (homebrew, experimenteel)
 
-Hetzelfde spel als op de computer en de telefoon, met dezelfde steden, landen, spellen en uitbreidingen. Er zijn twee delen:
+Dezelfde steden als op de computer en de telefoon. Er zijn drie delen:
 
-- **Het startscherm** (`source/`, in C met libnx en OpenGL ES 2.0). Je kiest er een stad en extra's; het haalt alles op, houdt het bij en opent het spel.
-- **Het spel** uit `game/`. Dat draait in [Brewser](https://github.com/natureglass/Brewser), een programma dat webapps op de Switch draait.
+- **Het startscherm** (`source/`, in C met libnx en OpenGL ES 3.0). Je kiest er een stad en extra's; het haalt alles op, houdt het bij en opent het spel.
+- **Het eigen programma** (ook in `source/`). Het tekent een stad die vooraf op een computer is opgenomen, met dezelfde huizen, bomen, auto's en mensen. Er zit geen browser of JavaScript tussen, dus het is veel lichter. Je kunt er vrij rijden en lopen; de andere spellen komen er één voor één bij.
+- **Het hele spel** uit `game/`, in [Brewser](https://github.com/natureglass/Brewser), een programma dat webapps op de Switch draait. Daarmee spelen steden die nog niet zijn opgenomen, en wie op het tabblad Toestel bij "Spelen met" voor Brewser kiest.
 
-Het spel is nagekeken in de motor van Brewser op een computer. Op een echte Switch is het nog nauwelijks getest, en het kan haperen.
+Het eigen programma is nagespeeld op een computer. Op een echte Switch is het nog niet bevestigd; laat het weten als het werkt of vastloopt.
 
 ## Op het toestel zetten
 
@@ -30,6 +31,22 @@ Aanraken kan ook. De knoppen in het spel zijn die van een gewone controller; het
 
 De tabbladen: **Stad** (kiezen en ophalen), **Start**, **Extra's** (spellen en uitbreidingen aan of uit; een land komt vanzelf mee met een stad) en **Toestel** (zoeken, bijwerken, de tegel, een eigen bron).
 
+## Rijden en lopen
+
+| Wat | In de auto | Te voet |
+|---|---|---|
+| Sturen / lopen | linker stick | linker stick |
+| Rondkijken | rechter stick | rechter stick |
+| Gas, rem en achteruit | `ZR`, `ZL` | |
+| Handrem / rennen | `B` | `B` |
+| Springen | | `A` |
+| Uit- en instappen, ook in de auto van een ander | `Y` | `Y` |
+| Achteruitkijken | `L` | |
+| Over de motorkap / door eigen ogen | rechter stick indrukken | rechter stick indrukken |
+| Menu: terug op de weg, andere auto, stoppen | `+` | `+` |
+
+Wordt het beeld te zwaar, dan tekent het programma vanzelf iets minder scherp en laat het klein spul ver weg eerder weg. In het menu staat onderin hoe snel het gaat. Loopt het vast, stuur dan `sdmc:/switch/opencity/verslag.txt` mee: daarin staat waar het bleef en hoe snel het was.
+
 ## Bijwerken
 
 Het bestand dat je installeert blijft altijd staan. Het is ook de **starter**: staat er een nieuwere versie op de SD-kaart, dan opent het die meteen.
@@ -42,6 +59,8 @@ Alles gaat over https en er wordt niets verstuurd. Een bestand komt pas op zijn 
 sdmc:/switch/openworld/openworld.nro                  wat je installeert
 sdmc:/switch/opencity/programma/                      nieuwere versies van het startscherm
 sdmc:/switch/opencity/keuze.json, extras/, bron.txt   je keuzes
+sdmc:/switch/opencity/eigen/<id>/                     een stad voor het eigen programma
+sdmc:/switch/opencity/verslag.txt                     wat het eigen programma de laatste keer deed
 sdmc:/switch/brewser.nro                              Brewser, ongewijzigd; staat er al een, dan blijft die staan
 sdmc:/switch/brewser/apps/com.jwh.openworld/          het spel, met web-lijst.json
     steden/<id>/                                      een stad, land, uitbreiding of spel, met pack.json
@@ -57,6 +76,19 @@ sdmc:/switch/sphaira/sphaira.nro                      alleen als je een tegel ma
 3. Push naar `main`. De actie "Switch homebrew" bouwt, maakt `overzicht.json` en zet alles bij de release `switch-latest`.
 
 Een pakket brengt zijn maker uit in zijn eigen repository. `node tools/compileer.mjs uitgeven <map>` zet `switch/lijst.json` er vanzelf bij.
+
+### Een stad opnemen
+
+Zo speelt een stad zonder Brewser. Het werkt met elke stad uit `game/steden/` en vraagt geen extra werk aan de stad zelf; het duurt wel even en heeft een computer met Chrome nodig.
+
+```bash
+node tools/switch/opname/opnemen.mjs <stad> --uit <opname>               # rijdt door de stad en bewaart wat er getekend wordt
+node tools/switch/opname/opnemen.mjs <stad> --uit <los> --los ja         # lucht, voertuigen en mensen
+node tools/switch/opname/pakken.mjs <opname> --uit <ingepakt> --naam <Naam> --stad <stad> --los <los>
+node tools/switch/opname/bergen.mjs <ingepakt> --uit <bundel> --stad <stad> --pakket <pakketmap>
+```
+
+Zet daarna alles uit `<bundel>` als bijlagen bij een release `switch-<versie>` in de repository van de stad, en push `switch/lijst.json` van het pakket. Daarin staat dan `"eigen": { "versie": "1.3.2", "grootte": 281000000 }`. De versie is die van de stad op het moment van opnemen.
 
 ### Een eigen bron
 
@@ -87,13 +119,18 @@ docker run --rm -v "$PWD:/werk" -w /werk devkitpro/devkita64:latest make -C swit
 | `app.c`, `keuze.c` | één beeld van het startscherm, en je laatste keuzes |
 | `menu.c`, `menuteken.c` | wat je kunt kiezen, en hoe dat eruitziet |
 | `tekenen.c`, `letters.c` | vlakken, letters en de foto |
+| `stadspel.c`, `speler.c` | het eigen programma: laden, menu, en jij in de auto of te voet |
+| `verkeer.c`, `wegen.c`, `leven.c` | auto's, fietsers en mensen: waar ze gaan, en hoe ze eruitzien |
+| `schilder.c`, `stukken.c`, `vorm.c`, `platen.c` | de stad tekenen met de opgenomen shaders, modellen en platen |
+| `vakken.c`, `grond.c`, `pak.c`, `draad.c` | de stad rond de speler laden op een eigen kern, en waar de grond en de muren zijn |
+| `geluid.c` | motor, banden, voetstappen en vogels, zelf uitgerekend |
 | `starter.c`, `bijwerken.c`, `overzicht.c` | welke versie er start, en wat er nieuw is |
 | `aanbod.c`, `steden.c`, `extras.c` | wat er te kiezen is |
 | `web.c` | het spel en de pakketten: wat er staat, wat er nog moet komen, en wat er opent |
 | `tegel.c`, `uitpak.c` | Sphaira ophalen en uitpakken |
 | `net.c`, `bestand.c`, `json.c`, `sha256.c` | ophalen, veilig wegschrijven, lezen en het controlegetal |
 
-Alleen de bovenste rij gebruikt libnx. De rest draait ook op een gewone computer, en dat doen de proeven:
+Alleen de bovenste rij, `draad.c` en `geluid.c` gebruiken libnx. De rest draait ook op een gewone computer, en dat doen de proeven:
 
 ```bash
 python3 switch/test/proef.py                  # ophalen, bijwerken, stroomuitval, kapotte bestanden, alle schermen

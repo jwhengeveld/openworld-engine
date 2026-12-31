@@ -134,15 +134,21 @@ function nummersVan(d) {
     R = d.ix.b === 4 ? Uint32Array : Uint16Array;
   return new R(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)).subarray(d.van, d.van + d.n);
 }
+// waar een hoekpunt staat: gewoon, of in hele centimeters in gehele getallen zoals de grond en de huizen (engine/wereld/grond.js)
+const PLEK = {
+    positionFloat32: (v, o) => [v.getFloat32(o, true), v.getFloat32(o + 4, true), v.getFloat32(o + 8, true)],
+    aPUint32: (v, o) => [v.getInt16(o, true) / 100, v.getInt16(o + 4, true) / 100, -v.getInt16(o + 2, true) / 100],
+  },
+  plekVan = d => d.A.find(a => a.rij && !a.stuk && PLEK[a.naam + a.soort]);
 /**
  * Knipt een groot ding in stukken van één vak, naar het midden van elke driehoek. Wat ver weg ligt hoeft dan niet geladen of getekend te worden.
  * De volgorde binnen een stuk blijft, dus de maten (tot) kloppen nog.
  */
 function knip(d) {
-  const a = d.A.find(q => q.naam === 'position'),
+  const a = plekVan(d),
     b = haal('rij', a.rij),
     v = new DataView(b.buffer, b.byteOffset, b.byteLength),
-    lees = { Float32: (o, i) => v.getFloat32(o + i * 4, true), Int16: (o, i) => v.getInt16(o + i * 2, true) / (a.norm ? 32767 : 1), Uint16: (o, i) => v.getUint16(o + i * 2, true) / (a.norm ? 65535 : 1) }[a.soort],
+    lees = PLEK[a.naam + a.soort],
     ix = nummersVan(d) || Uint32Array.from({ length: d.n }, (_, i) => i + d.van),
     M = d.M,
     K = new Map();
@@ -152,9 +158,7 @@ function knip(d) {
     const P = [];
     for (let q = 0; q < 3; q++) {
       const o = ix[i + q] * a.stap + a.van,
-        X = lees(o, 0),
-        Y = lees(o, 1),
-        Z = lees(o, 2);
+        [X, Y, Z] = lees(v, o);
       P.push([X, Y, Z]);
       x += (M[0] * X + M[4] * Y + M[8] * Z + M[12]) / 3;
       z += (M[2] * X + M[6] * Y + M[10] * Z + M[14]) / 3;
@@ -250,7 +254,7 @@ for (const d of D.values()) {
   const straal = b[3] * Math.hypot(M[0], M[1], M[2]),
     zet = (k, q) => (vakken.has(k) || vakken.set(k, []), vakken.get(k).push(q));
   if (VER.test(d.sleutel)) vast.push(d);
-  else if (straal > 75 && !d.stuks && !d.lijn && d.A.some(a => a.naam === 'position')) for (const [k, q] of knip(d)) zet(k, q);
+  else if (straal > 75 && !d.stuks && !d.lijn && plekVan(d)) for (const [k, q] of knip(d)) zet(k, q);
   else if (straal > 150) vast.push(d);
   else zet(`${Math.floor(x / CEL)}_${Math.floor(-z / CEL)}`, d);
 }

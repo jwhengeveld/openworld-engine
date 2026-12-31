@@ -13,16 +13,16 @@ const lees = p => JSON.parse(readFileSync(p, 'utf8'));
 
 /**
  * switch/lijst.json: hierin leest het startscherm van de Switch de versie, zodat het niet van elk pakket de hele pack.json
- * hoeft op te halen (switch/README.md). Het staat naast het pakket en niet in pack.json.
+ * hoeft op te halen (switch/README.md). Het staat naast het pakket en niet in pack.json. `eigen` komt van tools/switch/opname/bergen.mjs:
+ * de stad zoals het eigen programma van de Switch hem tekent, met een eigen versie. Die blijft staan tot er een nieuwe opname is.
  */
 function zetSwitch(uit, p) {
   if (p.soort === 'bundel') return;
   rmSync(join(uit, 'switch/world.bin'), { force: true }); // tot en met 2.6 stond hier een eigen kaart
   mkdirSync(join(uit, 'switch'), { recursive: true });
-  writeFileSync(
-    join(uit, 'switch/lijst.json'),
-    JSON.stringify({ formaat: 1, id: p.id, versie: p.versie }, null, 2) + '\n'
-  );
+  const pad = join(uit, 'switch/lijst.json'),
+    eigen = existsSync(pad) ? lees(pad).eigen : undefined;
+  writeFileSync(pad, JSON.stringify({ formaat: 1, id: p.id, versie: p.versie, eigen }, null, 2) + '\n');
 }
 
 /** werkt een pakketmap bij: controlegetallen, leesmij, bladzijde en knop. Een bundel doet al zijn delen */

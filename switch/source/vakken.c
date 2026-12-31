@@ -65,7 +65,7 @@ bool vakken_begin(const char* map) {
     if (!s_b) return false;
     for (uint32_t i = 0; i < s_n; i++) { s_b[i].x = g_stad.vak[i][0]; s_b[i].y = g_stad.vak[i][1]; }
     atomic_store(&s_stop, false);
-    s_draad = draad_start(werk, NULL, 1);
+    s_draad = draad_start(werk, NULL, 1, false);
     return s_draad != NULL;
 }
 static void leeg(Blok* b) { for (uint32_t i = 0; i < b->n; i++) ding_weg(&b->d[i]); free(b->d); b->d = NULL; b->n = b->op_kaart = 0; }

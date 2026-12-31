@@ -1,5 +1,6 @@
 // Zie schilder.h. Eén programma per soort materiaal; per ding wordt alleen gezet wat anders is dan bij het vorige.
 #include "schilder.h"
+#include "draad.h"
 #include "leven.h"
 #include "platen.h"
 #include "stukken.h"
@@ -175,7 +176,10 @@ static GLuint vertaal(const char* vs, const char* fs, const Prog* g) {
     return p;
 }
 static void maak(Prog* g) {
+    const double t = draad_ms();
+    fprintf(stderr, "shader %s", g->sleutel);   // de naam eerst: loopt het toestel hier vast, dan weten we waar
     g->p = vertaal(g->vs, g->fs, g);
+    fprintf(stderr, " %.0f ms\n", draad_ms() - t);
     free(g->vs); free(g->fs); g->vs = g->fs = NULL;
     if (!g->p) { g->stuk = true; return; }
     glUseProgram(g->p);
