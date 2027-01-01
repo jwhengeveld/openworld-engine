@@ -35,7 +35,8 @@ export const pakketMeta = async id => (await pakketLijst()).find(s => s.id === i
 export async function pakketBytes(id, pad) {
   if (!APP()) return cityPackGet(id, pad);
   const r = await fetch(`steden/${id}/${pad}`, { cache: 'no-store' }).catch(() => null);
-  return r?.ok ? new Uint8Array(await r.arrayBuffer()) : null;
+  if (r?.ok) return new Uint8Array(await r.arrayBuffer());
+  return pad.startsWith('modellen/') ? cityPackGet(id, pad) : null; // een later opgehaald model staat ook in de app in de browseropslag
 }
 
 const adressen = new Map();

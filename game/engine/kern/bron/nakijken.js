@@ -229,10 +229,21 @@ function kijkBundel(lijst, uit, fout) {
 /**
  * Kijkt de lijst (pack.json) na, formaat 1 of 2. Geeft { fouten, let, stad, bestanden, code, codeBestanden, nabouw, totaal }: `bestanden` mogen mee,
  * `code` (formaat 2: `codeBestanden`) gaat mee als de starter dat toestaat en blijft in formaat 1 altijd achter, `nabouw` haalt het spel nooit op.
+ * `later` zijn de losse modellen van een land: die haalt het spel pas op als het er een nodig heeft.
  * `engine` is de versie van de engine, `bezet` zijn de steden die al bij het spel horen.
  */
 export function kijkLijst(lijst, { engine = '', bezet = [] } = {}) {
-  const uit = { fouten: [], let: [], stad: null, bestanden: [], code: [], codeBestanden: [], nabouw: [], totaal: 0 },
+  const uit = {
+      fouten: [],
+      let: [],
+      stad: null,
+      bestanden: [],
+      code: [],
+      codeBestanden: [],
+      nabouw: [],
+      later: [],
+      totaal: 0,
+    },
     fout = t => void uit.fouten.push(t);
   if (!lijst || typeof lijst !== 'object' || Array.isArray(lijst)) return (fout(tekst('kijk.packLijst')), uit);
   const s = (uit.stad = {
@@ -284,7 +295,8 @@ export function kijkLijst(lijst, { engine = '', bezet = [] } = {}) {
     const e = eind(b.pad),
       hash = String(b.sha256 || b.hash || '').toLowerCase(),
       naam = b.pad.toLowerCase(),
-      groep = twee ? groepVan(b.pad) : isCode(b.pad) ? 'code' : 'gegevens';
+      groep = twee ? groepVan(b.pad) : isCode(b.pad) ? 'code' : 'gegevens',
+      later = soort === 'land' && groep === 'gegevens' && b.pad.startsWith('modellen/') && e === '.glb';
     if (gezien.has(naam)) fout(tekst('kijk.dubbel', { wat: b.pad }));
     gezien.add(naam);
     if (b.pad === 'pack.json') continue;
@@ -302,10 +314,10 @@ export function kijkLijst(lijst, { engine = '', bezet = [] } = {}) {
     if (!Number.isSafeInteger(b.grootte) || b.grootte < 0) fout(tekst('kijk.grootte', { wat: b.pad }));
     else if (b.grootte > max) fout(tekst('kijk.teGroot', { wat: b.pad, max: max / MB }));
     else if (groep === 'code') codeTotaal += b.grootte;
-    else if (groep === 'gegevens') uit.totaal += b.grootte;
+    else if (groep === 'gegevens' && !later) uit.totaal += b.grootte;
     if (!(twee ? /^[0-9a-f]{64}$/ : /^[0-9a-f]{16,64}$/).test(hash))
       fout(tekst(twee ? 'kijk.geenVolHash' : 'kijk.geenHashBij', { wat: b.pad }));
-    (groep === 'code' ? uit.codeBestanden : groep === 'nabouw' ? uit.nabouw : uit.bestanden).push({
+    (groep === 'code' ? uit.codeBestanden : groep === 'nabouw' ? uit.nabouw : later ? uit.later : uit.bestanden).push({
       pad: b.pad,
       grootte: b.grootte,
       hash,
@@ -360,6 +372,7 @@ export async function metaVan(k, bases) {
     bestandenAantal: k.bestanden.length,
     bytes: k.totaal,
     hashes: Object.fromEntries(k.bestanden.map(b => [b.pad, b.hash])),
+    ...(k.later.length && { later: k.later }),
     ...(twee && {
       manifest: k.manifest,
       ...{

@@ -29,12 +29,11 @@ let plekken = null,
   arm = 0,
   zoekT = 0;
 
-/** alle ligplaatsen; stand 1 is een sloep die er echt ligt */
 /** de sloepen aan de kant: elke plek wordt pas uitgezocht als hij in de buurt komt, want dan pas is de oever geladen */
 function zetPlekken() {
   plekken = [];
-  // Vaste ligplaatsen uit stad.json (bijv. recreatiemeren zonder vaarroute zoals Henschotermeer)
-  for (const [x, z, h = 0] of STAD.ligplaatsen || []) {
+  // vaste ligplaatsen uit stad.json: op een recreatieplas loopt geen vaarroute
+  for (const [x, z, h = 0] of (STAD.ligplaatsen || []).filter(v => v?.length > 1 && v.every(Number.isFinite))) {
     plekken.push({ mx: x, mz: z, x, z, h, y: 0, vast: true, stand: 0 });
   }
   for (const [i, r] of (G.vaar || []).entries()) {

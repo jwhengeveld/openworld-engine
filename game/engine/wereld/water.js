@@ -34,9 +34,10 @@ const SPIEGEL = /* glsl */ `uniform sampler2D tBeeld,tDiepte;
 export async function water() {
   const p = await pak('water');
   const oever = { value: null };
-  const helderExpr = (STAD.helderWater || []).length
-    ? `clamp(${STAD.helderWater.map(([x0, z0, x1, z1]) => `step(${gf(x0)},vW.x)*step(vW.x,${gf(x1)})*step(${gf(z0)},vW.z)*step(vW.z,${gf(z1)})`).join('+')},0.,1.)`
-    : '0.';
+  const helder = (STAD.helderWater || []).filter(v => Array.isArray(v) && v.length === 4 && v.every(Number.isFinite)), // gaat zo de shader in
+    helderExpr = helder.length
+      ? `clamp(${helder.map(([x0, z0, x1, z1]) => `step(${gf(x0)},vW.x)*step(vW.x,${gf(x1)})*step(${gf(z0)},vW.z)*step(vW.z,${gf(z1)})`).join('+')},0.,1.)`
+      : '0.';
   const echt = !G.q.simpel,
     beeld = echt && viewportSharedTexture();
   if (beeld) beeld.value.minFilter = beeld.value.magFilter = T.LinearFilter;

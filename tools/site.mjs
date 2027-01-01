@@ -245,7 +245,7 @@ async function bouw() {
   const vooraf =
     (licht?.vooraf || '') +
     (STAD === 'nieuwegein' ? '' : `<meta name="stad" content="${STAD}">\n`) +
-    `<meta name="steden" content="${STEDEN.join(',')}">\n` +
+    `<meta name="steden" content="${[...new Set([...STEDEN, ...STADSITES.map(s => s.id)])].join(',')}">\n` +
     (I?.pakketcode ? `<meta name="pakketcode" content="${I.pakketcode}">\n` : '') +
     (I?.pakketlijst === 'uit' ? '<meta name="pakketlijst" content="uit">\n' : '') +
     [...delen].map(p => `<link rel="modulepreload" href="${p}">\n`).join('') +

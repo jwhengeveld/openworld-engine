@@ -8,7 +8,7 @@ import { LANG, landNaam, pakketVan, past, regioTekst, streekEnLand } from '../..
 import { landPakket, landVan } from '../../engine/kern/bron/landkeuze.js';
 import { zoekPakketten } from '../../engine/kern/bron/zoeken.js';
 import { landenKlaar } from '../../engine/kern/bron/landladen.js';
-import { cityPackGet } from '../../engine/kern/cache.js';
+import { stadUitPakket, stadVanAdres } from '../../engine/kern/bron/stadlezen.js';
 import { taal, taalKlaar } from '../../engine/kern/taal/taal.js';
 import { toonTaalkeuze } from '../../engine/scherm/taalkeuze.js';
 import { magZien, slotOpen } from '../../engine/kern/slot.js';
@@ -404,10 +404,7 @@ const INHOUD = {
 /** stad.json van een stad die hier staat: bij het spel, of uit het opgehaalde pakket */
 async function stadJson(id) {
   try {
-    const raw = await cityPackGet(id, 'stad.json');
-    if (raw) return JSON.parse(new TextDecoder().decode(raw));
-    const r = await fetch(`steden/${id}/stad.json`);
-    return r.ok ? await r.json() : null;
+    return (await stadUitPakket(id)) || (await stadVanAdres(`steden/${id}/`));
   } catch {
     return null;
   }

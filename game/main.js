@@ -1,6 +1,6 @@
 // Begin: kies de stad (?stad=<id> of ?stadUrl=<pack.json>), haal haar gegevens op (lokaal pakket of server)
 // en start dan pas het spel. De engine en stadspakketten kunnen los van elkaar worden bijgewerkt.
-import { cityPackGet, cacheOpruimen, eigenAdres } from './engine/kern/cache.js';
+import { cacheOpruimen, eigenAdres } from './engine/kern/cache.js';
 import { laadEngineInfo, zetPakkettenKlaar } from './engine/kern/updates.js';
 import { taalKlaar } from './engine/kern/taal/taal.js';
 import { t } from './engine/taal/index.js';
@@ -9,6 +9,7 @@ import { toonTaalkeuze } from './engine/scherm/taalkeuze.js';
 import { beginFocus } from './engine/kern/invoer/focus.js';
 import { leesBegin, onthoudBegin, vergeetBegin, zonderStad } from './engine/kern/beginstad.js';
 import { laadStadInhoud } from './engine/kern/bron/stadinhoud.js';
+import { stadUitPakket, stadVanAdres } from './engine/kern/bron/stadlezen.js';
 
 await taalKlaar(); // eerst de taal: ook het laadscherm en een foutmelding zijn al vertaald
 toonTaalkeuze();
@@ -36,7 +37,8 @@ if (P.has('pakket')) {
   await (await import('./spellen/scherm/toevoegen.js')).toonToevoegen(P.get('pakket'));
   const u = new URL(location.href);
   u.searchParams.delete('pakket');
-  history.replaceState(null, '', u);
+  location.replace(u); // opnieuw beginnen: het venster haalde al delen van het spel binnen, en die lazen toen een lege stad
+  await new Promise(() => {});
 }
 // ?begin: in vier stappen naar een land, een stad, een spel en extra's, ook als er al een stad is
 if (P.has('begin')) {
@@ -56,12 +58,8 @@ async function haalStadJson(stadId) {
     // Ondersteun zowel directe stad.json als pack.json met bestandenlijst (incl. modulaire inhoud/*.json)
     if (Array.isArray(j.bestanden)) {
       const basis = stadUrl.replace(/[^/]*$/, '');
-      const sr = await fetch(basis + 'stad.json', { cache: 'no-store' });
-      if (!sr.ok) throw new Error('stad.json ontbreekt in ' + stadUrl);
-      const sd = await laadStadInhoud(await sr.json(), async pad => {
-        const dr = await fetch(basis + pad, { cache: 'no-store' });
-        return dr.ok ? dr.json() : null;
-      });
+      const sd = await stadVanAdres(basis, { cache: 'no-store' });
+      if (!sd) throw new Error('stad.json ontbreekt in ' + stadUrl);
       return {
         ...sd,
         _viaUrl: true,
@@ -86,26 +84,10 @@ async function haalStadJson(stadId) {
   }
   if (globalThis.NG_SWITCH) return globalThis.NG_DESKTOP.stad(stadId); // op de Switch: van de SD-kaart (tools/switch/sd.js)
   // een stad die bij het spel hoort komt van de server; staat hij daar niet (of is er geen verbinding), dan uit de los geïnstalleerde pakketten
-  let r = null;
-  try {
-    r = await fetch(`steden/${stadId}/stad.json`, { signal: AbortSignal.timeout?.(30000) });
-  } catch {}
-  if (r?.ok) {
-    const s = await laadStadInhoud(await r.json(), async pad => {
-      const dr = await fetch(`steden/${stadId}/${pad}`, { signal: AbortSignal.timeout?.(30000) });
-      return dr.ok ? dr.json() : null;
-    });
-    return { ...s, id: stadId };
-  }
-  const raw = await cityPackGet(stadId, 'stad.json');
-  if (raw) {
-    const sd = JSON.parse(new TextDecoder().decode(raw));
-    const s = await laadStadInhoud(sd, async pad => {
-      const b = await cityPackGet(stadId, pad);
-      return b ? JSON.parse(new TextDecoder().decode(b)) : null;
-    });
-    return { ...s, id: stadId, _uitPakket: true };
-  }
+  const hier = await stadVanAdres(`steden/${stadId}/`).catch(() => null);
+  if (hier) return { ...hier, id: stadId };
+  const los = await stadUitPakket(stadId);
+  if (los) return { ...los, id: stadId, _uitPakket: true };
   // een stad van deze site die er niet in zit (nieuwegein.jwh.app): ophalen als pakket, met de voortgang op het laadscherm
   if ((meta('steden') || '').split(',').includes(stadId)) {
     const { haalEigenStad } = await import('./spellen/scherm/eigenstad.js');

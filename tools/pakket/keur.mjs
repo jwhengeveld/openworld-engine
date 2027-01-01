@@ -112,10 +112,10 @@ export async function keurPakket(map, { wortel, engine } = {}) {
     return uit(k);
   }
 
-  const paden = new Set([...k.bestanden, ...k.codeBestanden].map(b => b.pad)),
+  const paden = new Set([...k.bestanden, ...k.later, ...k.codeBestanden].map(b => b.pad)),
     diep = new Set(),
     kaart = new Map();
-  for (const b of [...k.bestanden, ...k.codeBestanden, ...k.nabouw]) {
+  for (const b of [...k.bestanden, ...k.later, ...k.codeBestanden, ...k.nabouw]) {
     const p = join(map, b.pad);
     if (!existsSync(p)) {
       fouten.push(`${b.pad} ontbreekt`);
@@ -193,7 +193,8 @@ export async function keurPakket(map, { wortel, engine } = {}) {
           `tip: zet losse codebestanden (${losseJs.slice(0, 4).join(', ')}${losseJs.length > 4 ? '…' : ''}) liever in code/ voor een overzichtelijke repository`
         );
       for (const doc of ['AGENTS.md', 'CONTRIBUTING.md'])
-        if (!existsSync(join(map, doc))) let_.push(`tip: voeg ${doc} toe zodat bijdragers en agents snel kunnen helpen`);
+        if (!existsSync(join(map, doc)))
+          let_.push(`tip: voeg ${doc} toe zodat bijdragers en agents snel kunnen helpen`);
     }
     fouten.push(...schoneStad(stad, k.stad.id).fouten);
     if (![...paden].some(p => /^data\/world\.(json|bin)$/.test(p)))

@@ -12,7 +12,8 @@ import { haak as bijHaak } from '../engine/kern/haken.js';
 // ---- de stad en de wereld
 export { STAD, STAD_ID };
 export { LAND } from '../engine/kern/land.js';
-export { laadLandModel, landBestand } from '../engine/kern/bron/landladen.js';
+export { landBestand } from '../engine/kern/bron/landladen.js';
+export { laadLandModel } from '../engine/bouw/landmodel.js';
 export { haak, roep } from '../engine/kern/haken.js';
 export {
   G,
