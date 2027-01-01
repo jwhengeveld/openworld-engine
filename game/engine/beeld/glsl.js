@@ -6,7 +6,7 @@ import { PLAT, bolPlek } from './bollucht.js';
 
 // ---- lezen
 const TYPES = new Set(
-  'void bool int uint float vec2 vec3 vec4 ivec2 ivec3 ivec4 uvec2 uvec3 uvec4 bvec2 bvec3 bvec4 mat2 mat3 mat4 sampler2D sampler2DArray samplerCube'.split(
+  'void bool int uint float vec2 vec3 vec4 ivec2 ivec3 ivec4 uvec2 uvec3 uvec4 bvec2 bvec3 bvec4 mat2 mat3 mat4 sampler2D sampler2DArray sampler3D samplerCube'.split(
     ' '
   )
 );
@@ -689,7 +689,13 @@ export function uniform(u, t) {
       return b;
     }
     const k =
-      x?.isCubeTexture || t === 'samplerCube' ? (x ? S.cubeTexture(x) : S.cubeTexture()) : S.texture(x || leegTex);
+      x?.isCubeTexture || t === 'samplerCube'
+        ? x
+          ? S.cubeTexture(x)
+          : S.cubeTexture()
+        : x?.isData3DTexture
+          ? S.texture3D(x)
+          : S.texture(x || leegTex);
     koppel(u, k);
     return k;
   }

@@ -8,7 +8,17 @@ import { setWeather, setSeason } from '../../engine/beeld/sky.js';
 import { zetLive } from '../../engine/kern/live.js';
 import { ui } from '../../engine/kern/melding.js';
 import { rustig } from '../../engine/kern/rustig.js';
-import { startStreetRace, stopStreetRace, streetRaces, switchRaceCar, activeRace, raceHud, opAanraak } from './race.js';
+import {
+  startStreetRace,
+  stopStreetRace,
+  streetRaces,
+  switchRaceCar,
+  activeRace,
+  raceHud,
+  opAanraak,
+  zetHulplijn,
+  welkeHulplijn,
+} from './race.js';
 import { autoHerstel } from '../stadextra.js';
 import { klok, LAAG, politieKeus } from '../deel.js';
 import { STAD } from '../../engine/kern/stad.js';
@@ -26,6 +36,16 @@ const AUTOS = [
   ['tesla', 'Tesla', '#dfe2e8'],
   ['mini21', 'Mini', '#1a7a45'],
 ];
+/** de bui is net voorbij: droog, maar de weg blijft nat */ const NA_DE_BUI = {
+  name: 'wolken',
+  clouds: 0.62,
+  dens: 0.55,
+  wind: 0.4,
+  rain: 0,
+  nat: 0.9,
+  fog: 0.16,
+};
+/** de hulplijn op de weg */ const LIJNEN = ['bochten', 'altijd', 'uit'];
 
 export default {
   reizen: () => tekst('reizen'), // op de kaart niet meteen ergens heen
@@ -58,13 +78,19 @@ export default {
     },
     {
       sleutel: 'sfeer',
-      naam: 'Sfeer',
+      get naam() {
+        return tekst('sfeer.kop');
+      },
       std: 'goud',
-      opties: [
-        { w: 'goud', t: 'Gouden uur' },
-        { w: 'nat', t: 'Nat asfalt' },
-        { w: 'neon', t: 'Avondneon' },
-      ],
+      opties: () => ['goud', 'nat', 'neon'].map(w => ({ w, t: tekst('sfeer.' + w) })),
+    },
+    {
+      sleutel: 'lijn',
+      get naam() {
+        return tekst('lijn.kop');
+      },
+      std: 'bochten',
+      opties: () => LIJNEN.map(w => ({ w, t: tekst('lijn.' + w) })),
     },
     politie(() => (G.set.politie === false ? 'uit' : 'aan')),
   ],
@@ -82,7 +108,7 @@ export default {
     if (w.politie) setPolitieEnabled(w.politie === 'aan');
     if (w.sfeer === 'nat') {
       G.hour = 18.8;
-      setWeather('regen', true);
+      setWeather(NA_DE_BUI, true);
     } else if (w.sfeer === 'neon') {
       G.hour = 22.2;
       setWeather('helder', true);
@@ -91,6 +117,7 @@ export default {
       setWeather('helder', true);
     }
     setSeason('zomer', true);
+    zetHulplijn(w.lijn);
     applyHandlingPreset('supercar');
     const q = startWeg(),
       c = makeCar({
@@ -154,6 +181,10 @@ export default {
         ['tesla', 'Tesla'],
         ['mini21', 'Mini'],
       ].map(([id, t]) => ({ t, f: () => switchRaceCar(id) })),
+    },
+    {
+      kop: tekst('lijn.kop'),
+      opties: LIJNEN.map(w => ({ t: tekst('lijn.' + w), aan: welkeHulplijn() === w, f: () => zetHulplijn(w) })),
     },
     {
       kop: tekst('onderweg'),

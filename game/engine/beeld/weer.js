@@ -39,7 +39,7 @@ export const setSeason = (n, now) => {
   }
   if (G.kerst) G.kerst.visible = season.kerst;
 };
-/** n = naam van een weersoort, of een gemeten stand met dezelfde velden */
+/** n = naam van een weersoort, of een gemeten stand met dezelfde velden; nat = zo nat blijft de weg ook als het droog is */
 export const setWeather = (n, now) => {
   /* wie bij Keuzes regen uitzet, krijgt wolken; sneeuw mag blijven */ if (
     DROOG ||
@@ -50,7 +50,7 @@ export const setWeather = (n, now) => {
   W.name = n.name || n;
   if (now) {
     Object.assign(W, tgt);
-    W.wet = tgt.rain;
+    W.wet = tgt.nat ?? tgt.rain;
     omgeving.stand = -9;
   }
 };

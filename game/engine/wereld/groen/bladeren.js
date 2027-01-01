@@ -9,7 +9,7 @@ const ZWAAI = (c, h) =>
   `float vl=.55+.45*sin(uTime*.53-dot(${c},vec2(.045,.030))); float fz=h21(${c})*6.2832; vec2 zwaai=vec2(.8,.6)*(uWind*vl*${h}*.0085*(.55+sin(uTime*(1.1+.4*h21(${c}+3.))+fz)));`;
 /** elke boom zijn eigen groen: van koel en donker tot warm en geelgroen */
 const TINT = c =>
-  `mix(vec3(.80,.90,.98),vec3(1.20,1.08,.76),smoothstep(.2,.8,vn(${c}*.31+4.7)))*(.82+.36*smoothstep(.2,.8,vn(${c}*.23+19.)))`;
+  `mix(vec3(.80,.90,.98),vec3(1.14,1.06,.80),smoothstep(.2,.8,vn(${c}*.31+4.7)))*(.82+.36*smoothstep(.2,.8,vn(${c}*.23+19.)))`;
 /** stam of blad uit treegeo, op eenheidsmaat (straal 1, hoogte 1); aA = licht op die plek in de kroon */
 export function vorm(gb, base, m) {
   const n = m.nv,
@@ -60,6 +60,8 @@ export const bastM = (tS, rand) =>
       'vec3 bt=texture(tS,vec3(vUv,vL)).rgb; float bh=dot(bt,vec3(.3,.6,.1)), bn=dot(texture(tS,vec3(vUv+vec2(.022,.004),vL)).rgb,vec3(.3,.6,.1)); diffuseColor.rgb*=mix(bt,vec3(bh),.2)*vec3(1.04,.95,.82)*clamp(1.+(bh-bn)*2.6,.65,1.4)*(.34+.80*vA)*mix(.55,1.,smoothstep(0.,.9,vY)); diffuseColor.rgb*=mix(1.,.6,uWet); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.75,.95,.6),smoothstep(.5,.8,vn(vW.xz*3.+vW.y)));',
     fEmis: 'totalEmissiveRadiance+=diffuseColor.rgb*(uAmb*vec3(.34,.33,.30)+lampLight(vW,.42));',
   });
+/** zo vaak ligt de takplaat in beide richtingen over een bladkaartje */
+const KLEIN = 2;
 /** maakt het materiaal voor bladeren dat meebuigt en met het seizoen kleurt */
 export const bladM = (tB, rand) =>
   patch(new T.MeshStandardMaterial({ roughness: 0.62, alphaTest: 0.4, side: T.DoubleSide }), {
@@ -67,17 +69,19 @@ export const bladM = (tB, rand) =>
     snow: '.75',
     envK: '.34',
     uniforms: { tB: { value: tB } },
-    vHead: 'attribute float aA; varying float vA,vTr,vWg,vMin; varying vec2 vUa,vUt,vUw; varying vec3 vKl;',
+    vHead: 'attribute float aA; varying float vA,vTr,vWg,vMin; varying vec2 vHok,vUw; varying vec3 vKl;',
     vBegin:
       buig(true, rand) +
       `vKl=${TINT('WPi.xz')}; ` +
-      'float iw=instanceMatrix[0].w, il=mod(iw,16.); vA=aA; vTr=iw>31.?-1.:h21(WPi.xz); vMin=iw>31.?1.:max(iw>15.?.35:0.,uLeaf); vUw=uv; vec2 uk=clamp(uv,.004,.996); vUa=(uk+vec2(mod(il,4.),floor(il/4.)))*vec2(.25,.5); vUt=(uk+vec2(3.,1.))*vec2(.25,.5);',
-    fHead: 'uniform sampler2D tB;',
-    schaduw: '(h21(floor(vUw*9.)+.5)>vMin?texture2D(tB,vUt).a:texture2D(tB,vUa).a)>.42',
+      'float iw=instanceMatrix[0].w, il=mod(iw,16.); vA=aA; vTr=iw>31.?-1.:h21(WPi.xz); vMin=iw>31.?1.:max(iw>15.?.35:0.,uLeaf); vUw=uv; vHok=vec2(mod(il,4.),floor(il/4.));',
+    fHead: `uniform sampler2D tB;
+ // de takplaat ligt ${KLEIN} keer over elk kaartje, om en om gespiegeld: kleinere blaadjes zonder extra driehoeken
+ vec4 blad(vec2 u,vec2 hok,vec2 gx,vec2 gy){ vec2 k=u*${KLEIN}.,i=floor(k),f=k-i; f.x=h21(i+hok*7.)>.5?1.-f.x:f.x; return textureGrad(tB,(clamp(f,.004,.996)+hok)*vec2(.25,.5),gx,gy); }`,
+    schaduw: `blad(vUw,h21(floor(vUw*9.)+.5)>vMin?vec2(3.,1.):vHok,dFdx(vUw)*vec2(.25,.5)*${KLEIN}.,dFdy(vUw)*vec2(.25,.5)*${KLEIN}.).a>.42`,
     fColor:
       WEG +
       'if(uIso+uTop<.5){ float dn=length(vW-cameraPosition); if(dn<3.4&&rooster(gl_FragCoord.xy+17.)>smoothstep(1.2,3.4,dn))discard; } ' +
-      `{ vec4 bl=texture2D(tB,vUa); vec2 mu=vUw*512.; vec2 mx=dFdx(mu),my=dFdy(mu); bl.a*=1.1+.38*max(0.,.5*log2(max(dot(mx,mx),dot(my,my))+1e-6)-1.); diffuseColor=vec4(diffuseColor.rgb*bl.rgb,bl.a); } diffuseColor.rgb=leafCol(diffuseColor.rgb,vTr,vW); if(vMin<.99){ vec4 tw=texture2D(tB,vUt,-.6); float lf=step(h21(floor(vUw*9.)+.5),vMin)*step(.35,diffuseColor.a); diffuseColor=mix(vec4(tw.rgb,tw.a*1.6),diffuseColor,lf); } diffuseColor.rgb*=vec3(1.18,1.12,.90)*vKl*(.34+1.50*vA)*mix(1.,.8,uWet);` +
+      `vec2 bgx=dFdx(vUw)*vec2(.25,.5)*${KLEIN}.,bgy=dFdy(vUw)*vec2(.25,.5)*${KLEIN}.; { vec4 bl=blad(vUw,vHok,bgx,bgy); vec2 mu=vUw*512.*${KLEIN}.; vec2 mx=dFdx(mu),my=dFdy(mu); bl.a*=1.1+.38*max(0.,.5*log2(max(dot(mx,mx),dot(my,my))+1e-6)-1.); diffuseColor=vec4(diffuseColor.rgb*bl.rgb,bl.a); } diffuseColor.rgb=leafCol(diffuseColor.rgb,vTr,vW); if(vMin<.99){ vec4 tw=blad(vUw,vec2(3.,1.),bgx*.66,bgy*.66); float lf=step(h21(floor(vUw*9.)+.5),vMin)*step(.35,diffuseColor.a); diffuseColor=mix(vec4(tw.rgb,tw.a*1.6),diffuseColor,lf); } diffuseColor.rgb*=vec3(.98,1.04,.82)*vKl*(.34+1.50*vA)*mix(1.,.8,uWet);` +
       zacht(),
     fRough: 'roughnessFactor=mix(.60,.42,uWet);',
     fMat: 'material.specularF90=.35;',
@@ -132,7 +136,7 @@ export function plat(uni, shrub) {
     fHead: 'uniform sampler2D tI,tIN,tK;',
     schaduw: `(h21(floor(vUv2*vec2(168.,126.)))<${L}?texture2D(tI,vUv2).a:texture2D(tK,vUv2).a*2.)>.4`,
     fColor:
-      `if(vKp<.99&&rooster(gl_FragCoord.xy)>vKp)discard; vec4 im=texture2D(tI,vUv2,-.6); float dst=length(vW-cameraPosition); float stam=smoothstep(.90,1.08,im.r/(im.g+.004))*(1.-smoothstep(.42,.62,vH)); im.rgb=leafCol(im.rgb,vTr,vW); if(uLeaf<.99&&vTr>=0.){ vec4 kb=texture2D(tK,vUv2,-.8); kb.a*=2.2; float lf=step(vn(vUv2*vec2(8.,8.)*21.)*.8+.1,${L})*step(.35,im.a); im=mix(kb,im,lf); } float lu=fract(vUv2.x*8.); float kern=1.-smoothstep(.05,.46,length(vec2(lu-.5,(vH-.62)*.8))); float diep=mix(.62,1.22,smoothstep(.22,.95,vH))*(1.-.18*kern)*(.72+.56*vn(vec2(lu,vH)*7.+vTr*31.)); diffuseColor=vec4(mix(im.rgb*vec3(1.58,1.50,1.22)*vKl*diep,vec3(dot(im.rgb,vec3(.3,.6,.1)))*vec3(.82,.72,.62),stam)*vV*mix(1.,.8,uWet),im.a*mix(1.1,1.7,smoothstep(60.,500.,dst)));` +
+      `if(vKp<.99&&rooster(gl_FragCoord.xy)>vKp)discard; vec4 im=texture2D(tI,vUv2,-.6); float dst=length(vW-cameraPosition); float stam=smoothstep(.90,1.08,im.r/(im.g+.004))*(1.-smoothstep(.42,.62,vH)); im.rgb=leafCol(im.rgb,vTr,vW); if(uLeaf<.99&&vTr>=0.){ vec4 kb=texture2D(tK,vUv2,-.8); kb.a*=2.2; float lf=step(vn(vUv2*vec2(8.,8.)*21.)*.8+.1,${L})*step(.35,im.a); im=mix(kb,im,lf); } float lu=fract(vUv2.x*8.); float kern=1.-smoothstep(.05,.46,length(vec2(lu-.5,(vH-.62)*.8))); float diep=mix(.62,1.22,smoothstep(.22,.95,vH))*(1.-.18*kern)*(.72+.56*vn(vec2(lu,vH)*7.+vTr*31.)); diffuseColor=vec4(mix(im.rgb*vec3(1.32,1.40,1.12)*vKl*diep,vec3(dot(im.rgb,vec3(.3,.6,.1)))*vec3(.82,.72,.62),stam)*vV*mix(1.,.8,uWet),im.a*mix(1.1,1.7,smoothstep(60.,500.,dst)));` +
       zacht(),
     fNormal:
       'vec3 qn=texture2D(tIN,vUv2).xyz*2.-1.; normal=normalize((viewMatrix*vec4(vCx*qn.x+vec3(0,1,0)*qn.y+vCz*max(qn.z,.12),0.)).xyz);',

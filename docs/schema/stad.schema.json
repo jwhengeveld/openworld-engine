@@ -249,6 +249,10 @@
       "type": "array",
       "description": "Vakken [x0, z0, x1, z1] met helder turkoois recreatiewater zonder kroos"
     },
+    "strand": {
+      "type": "array",
+      "description": "Vakken [x0, z0, x1, z1] met strandzand; zonder deze sleutel ligt het rond helderWater. Ander zand is gewoon zand"
+    },
     "ligplaatsen": {
       "type": "array",
       "description": "Vaste bootligplaatsen [x, z, richting] op meren en recreatieplassen"

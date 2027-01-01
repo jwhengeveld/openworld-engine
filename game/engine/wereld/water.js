@@ -43,7 +43,7 @@ export async function water() {
   if (beeld) beeld.value.minFilter = beeld.value.magFilter = T.LinearFilter;
   const m = patch(
     new T.MeshPhysicalMaterial({
-      color: 0x16242a,
+      color: 0x2a3a38,
       roughness: 0.045,
       metalness: 0,
       ior: 1.33,
@@ -74,7 +74,7 @@ export async function water() {
       fColor: /* glsl */ `{ /* boven een tegel die niet binnenkwam (254 in het masker) steekt geen sloot door het effen vlak */ ivec2 tg=ivec2(int(floor((vW.x-(${gf(GEB.x)}))/250.)),int(floor((${gf(GEB.z + GEB.h)}-vW.z)/250.))); if(tg.x>=0&&tg.y>=0&&tg.x<${TNX}&&tg.y<${TNY}){ float mk=texelFetch(uMask,tg,0).r; if(mk>.99&&mk<.998)discard; }
  vec2 ou=vec2((vW.x-(${gf(GEB.x)}))/${gf(GEB.w)},(vW.z-(${gf(GEB.z)}))/${gf(GEB.h)}); vec4 ov=textureLod(uOever,ou,0.); float diep=clamp((ov.r-.5)*2.,0.,1.); vec3 V=normalize(cameraPosition-vW);
  gHelder=${helderExpr};
- float mud=fbm(vW.xz*.03); vec3 midden=mix(vec3(.007,.022,.022),vec3(.016,.030,.018),mud); vec3 ondiep=mix(vec3(.052,.056,.026),vec3(.036,.050,.030),mud)*(.8+.4*fbm(vW.xz*.9));
+ float mud=fbm(vW.xz*.03); /* kanaalwater is troebel: slib strooit het daglicht terug, grijsgroen in het midden en bruiner langs de kant */ vec3 midden=mix(vec3(.030,.044,.038),vec3(.043,.050,.033),mud); vec3 ondiep=mix(vec3(.078,.076,.042),vec3(.058,.066,.042),mud)*(.8+.4*fbm(vW.xz*.9));
  // helder recreatiemeer (STAD.helderWater, o.a. Henschotermeer): turkoois-smaragden ondiepe zandbodem naar diep spiegelend blauwgroen zonder kroos
  if(gHelder>.5){ float caust=pow(.5+.5*sin(vW.x*1.4+uTime*1.3+sin(vW.z*1.7-uTime*.9)*1.6)*sin(vW.z*1.2-uTime*1.1+cos(vW.x*1.5+uTime*.8)*1.4),2.5); vec3 zandBodem=vec3(.24,.23,.15)*(.88+.28*caust); vec3 meerOndiep=mix(zandBodem,vec3(.048,.165,.148),smoothstep(0.,.38,diep)); vec3 meerDiep=vec3(.010,.048,.066); ondiep=meerOndiep; midden=meerDiep; }
  diffuseColor.rgb=mix(ondiep*(.55+.7*clamp(V.y*1.6,0.,1.)),midden,smoothstep(0.,mix(.62,.78,gHelder),diep))*(.82+.42*vlg(vW.xz))*(.88+.24*fbm(vW.xz*.11));

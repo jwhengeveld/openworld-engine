@@ -27,7 +27,14 @@ import { groundMat, bldMat } from './grond.js';
 export const opTegel = [],
   afTegel = [];
 export const TB = /* glsl */ `uniform sampler2DArray tA; uniform sampler2DArray tN; vec3 gN; float gR;
-void lay(float l,vec2 uv,out vec3 a,out vec3 n,out float r){float lb=uIso*.9+uTop*.9; a=texture(tA,vec3(uv,l),lb).rgb;vec3 q=texture(tN,vec3(uv,l),lb).rgb;n=vec3(q.xy*2.-1.,0.);n.z=sqrt(max(.05,1.-dot(n.xy,n.xy)));r=q.z;} `;
+void lay(float l,vec2 uv,out vec3 a,out vec3 n,out float r){float lb=uIso*.9+uTop*.9; a=texture(tA,vec3(uv,l),lb).rgb;vec3 q=texture(tN,vec3(uv,l),lb).rgb;n=vec3(q.xy*2.-1.,0.);n.z=sqrt(max(.05,1.-dot(n.xy,n.xy)));r=q.z;}
+// dezelfde laag zonder zichtbare herhaling: lappen van zo'n anderhalve meter, elk gedraaid en verschoven, met de lichtste spriet of steen bovenop.
+// Naar ground-variety.ts van RheineWelt (MIT, Lucas Elias Kuepper Siebel).
+vec4 lhash(ivec2 p){ vec2 q=vec2(p); return vec4(h22(q+3.7),h22(q*1.31+19.3)); }
+void layLos(float l,vec2 uv,vec2 gx,vec2 gy,out vec3 a,out vec3 n,out float r){ float lb=exp2(uIso*.9+uTop*.9); vec2 g=vec2(uv.x*1.35-uv.y*.77942,uv.y*1.55885); vec2 c=floor(g),f=g-c; float op=step(1.,f.x+f.y); ivec2 b=ivec2(c);
+ vec3 w=mix(vec3(1.-f.x-f.y,f.x,f.y),vec3(f.x+f.y-1.,1.-f.y,1.-f.x),op); w=max(w-.12,0.); w*=w*w; w/=w.x+w.y+w.z; a=vec3(0.); vec3 m=vec3(0.); float som=0.;
+ for(int i=0;i<3;i++){ float wi=i==0?w.x:i==1?w.y:w.z; if(wi>.01){ ivec2 k=i==0?b+ivec2(int(op)):i==1?b+ivec2(1,0):b+ivec2(0,1); vec4 h=lhash(k); float co=cos(h.z*6.2832),si=sin(h.z*6.2832); mat2 dr=mat2(co,si,-si,co); vec2 u=dr*uv+h.xy; vec3 t=textureGrad(tA,vec3(u,l),dr*gx*lb,dr*gy*lb).rgb; vec3 q=textureGrad(tN,vec3(u,l),dr*gx*lb,dr*gy*lb).rgb; float kr=wi*(.05+lum(t)); a+=t*kr; m+=vec3((q.xy*2.-1.)*dr,q.z)*kr; som+=kr; } }
+ a/=som; m/=som; n=vec3(m.xy,sqrt(max(.05,1.-dot(m.xy,m.xy)))); r=m.z; } `;
 /** geometrie uit een blok van 32-bits woorden: 'position' en 'normal' zijn verpakte getallen, de shader pakt ze uit */
 export const woorden = (v, ix, delen) => {
   const g = new T.BufferGeometry(),

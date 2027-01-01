@@ -631,6 +631,9 @@ const meters = (a, c) => (c.lap + c.li / a.l.n) * a.l.len,
     }
     return (a.lap + q) * a.l.len;
   };
+/** de hulplijn op de weg: 'uit', 'bochten' of 'altijd' */ let hulplijn = 'bochten';
+export const zetHulplijn = w => (hulplijn = w || 'bochten');
+export const welkeHulplijn = () => hulplijn;
 /** hangt de speler vlak achter een tegenstander, dan trekt die hem mee */
 function slipstroom(a, dt) {
   if (pl.mode !== 'car' || pl.v < 16) {
@@ -845,10 +848,12 @@ export function updateRaces(dt) {
     zetBorden();
   }
 
-  // aftellen 3-2-1-GO! (+ perfecte start boost als je net voor GO gas geeft!)
+  // aftellen: wie pas in de laatste tel gas geeft, komt beter weg
   if (a.cd > 0) {
     a.cd -= dt;
-    if (a.cd > 0 && a.cd < 0.9 && input.y > 0.25) a.revReady = 1;
+    /* al eerder op het gas is geen goede start */ if (a.cd > 0.9) a.teVroeg = input.y > 0.25;
+    else if (a.cd > 0 && input.y > 0.25) a.revReady = !a.teVroeg;
+    if (a.cd <= 0.9 && input.y <= 0.25) a.teVroeg = false;
     const n = Math.ceil(a.cd);
     if (n !== a.lastCd && n >= 0) {
       a.lastCd = n;
@@ -863,14 +868,8 @@ export function updateRaces(dt) {
         );
         sfx.countdown?.(true);
         if (a.revReady) {
-          const co = Math.cos(a.start.h),
-            si = -Math.sin(a.start.h);
-          pl.vx = co * 15;
-          pl.vz = si * 15;
-          pl.v = 15;
-          pl.shiftPop = 1;
-          pl.nitro = Math.min(1, (pl.nitro || 0) + 0.15);
-          ui.toast('PERFECTE START! ⚡', 'baan');
+          a.duw = 0.9;
+          ui.toast(t('goedeStart'), 'baan');
         }
       }
     }
@@ -889,7 +888,7 @@ export function updateRaces(dt) {
         pl.car.h = pl.h;
         cars.move(pl.car);
       }
-      stapRaceSfeer(dt, a, pl, gateCur, G.time);
+      stapRaceSfeer(a, pl, hulplijn);
       stapDuel(a, dt, 0);
       ui.job(raceHud());
       return;
@@ -897,14 +896,21 @@ export function updateRaces(dt) {
   }
 
   a.t += dt;
-  stapRaceSfeer(dt, a, pl, gateCur, G.time);
-  // Drift-to-Nitro: hard driften laadt je nitrobalk langzaam op
+  stapRaceSfeer(a, pl, hulplijn);
+  if (a.duw > 0) {
+    a.duw -= dt;
+    if (input.y > 0.25 && pl.mode === 'car') {
+      pl.vx += Math.cos(pl.h) * 5 * dt;
+      pl.vz -= Math.sin(pl.h) * 5 * dt;
+    }
+  }
+  // driften laadt de nitro langzaam op; dat staat er één keer per race bij
   if (pl.mode === 'car' && (pl.skid || 0) > 0.32 && Math.abs(pl.v || 0) > 13) {
     pl.nitro = Math.min(1, (pl.nitro || 0) + dt * 0.14);
     a.driftT = (a.driftT || 0) + dt;
-    if (a.driftT > 1.2) {
-      a.driftT = 0;
-      ui.toast('DRIFT +NITRO ⚡', 'drift');
+    if (a.driftT > 1.2 && !a.driftTip) {
+      a.driftTip = 1;
+      ui.toast(t('driftNitro'), 'drift');
     }
   } else a.driftT = 0;
   // het startwoord na een tel weg, zodat je de eerste bocht ziet

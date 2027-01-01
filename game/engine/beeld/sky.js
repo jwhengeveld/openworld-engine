@@ -5,6 +5,7 @@ import * as Q from 'three/tsl';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { clamp, lerp, U, G, smooth } from '../kern/staat.js';
 import { hemelKleur, WK, WOLK_F, maakWolken } from './hemel.js';
+import { bouwWolkdek, stapWolkdek } from './wolkdek.js';
 import { sea, W, omgeving, tgt } from './weer.js';
 import { PLAT, bolLucht } from './bollucht.js';
 export { W, DROOG, omgeving, WEATHERS, SEASONS, season, setSeason, setWeather } from './weer.js';
@@ -170,6 +171,7 @@ const DEK = new T.Color(),
 /** bouwt de lucht met wolken, omgevingslucht en nachtlicht in de scène */
 export function buildSky(scene, renderer) {
   maakWolken();
+  if (!G.q.simpel) bouwWolkdek({ laag: 768, middel: 1024 }[G.qn] || 1280, G.qn === 'laag' ? 32 : 56, WK.wkT);
   sky = new SkyMesh();
   zacht(sky);
   sky.scale.setScalar(5000);
@@ -349,7 +351,7 @@ function horizon(u, a, c, day, uit) {
 export function updateSky(dt, scene, cam, renderer) {
   const k = 1 - Math.exp(-dt / 9);
   for (const q of ['clouds', 'dens', 'wind', 'rain', 'fog']) W[q] = lerp(W[q], tgt[q], k);
-  W.wet = clamp(W.wet + (W.rain > 0.3 ? dt / 25 : -dt / 90), 0, 1);
+  W.wet = clamp(W.wet + (W.rain > 0.3 ? dt / 25 : -dt / 90), tgt.nat || 0, 1);
   G.wet = W.wet;
   G.rain = W.rain;
   {
@@ -400,7 +402,7 @@ export function updateSky(dt, scene, cam, renderer) {
     U.uZonV.value.set(ZD.x / l, ZD.z / l, ZD.y / l, G.csm?.maxFar || 400);
   }
   U.uSunCol.value.copy(C).multiplyScalar(I);
-  WK.wkK.value = 1.25 * day * (1 - over);
+  WK.wkK.value = 0.85 * day * (1 - over);
   // horizonkleur voor de nevel
   const warm = smooth(0.3, 0.02, e) * (1 - over);
   HZ.setRGB(lerp(0.52, 0.85, warm), lerp(0.62, 0.56, warm), lerp(0.76, 0.42, warm))
@@ -466,6 +468,7 @@ export function updateSky(dt, scene, cam, renderer) {
     MAAN.set(-S.x, Math.max(0.35, -S.y), -S.z).normalize();
     WK.wkM.value.set(MAAN.x, MAAN.y, MAAN.z, G.night * (1 - dicht));
   }
+  stapWolkdek(renderer, dt, WK.wkB.value, Math.min(W.clouds, 0.8), 4 + 14 * W.wind);
   U.uAmb.value.copy(HZ).multiplyScalar(1.0);
   stars.material.uniforms.o.value = G.night * (1 - over) * (1 - 0.93 * blauw);
   stars.visible = G.night > 0.05;

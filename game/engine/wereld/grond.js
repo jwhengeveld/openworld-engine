@@ -35,16 +35,21 @@ export const gf = v => {
       : `if(${L.map(g => `(vW.x>${gf(g[0])}&&vW.x<${gf(g[1])}&&vW.z>${gf(g[2])}&&vW.z<${gf(g[3])}${g[4] === undefined ? '' : `&&vW.y<${gf(g[4])}`})`).join('||')})discard;`;
 // ---- telefoonstand: dezelfde maten en kleuren, met een plaatje per beeldpunt in plaats van een stuk of zes en zonder de kleine slijtage
 const PLAAT = 'uniform sampler2DArray tA; float gR; ';
+/** waar zand strandzand is: de vakken in STAD.strand, of anders rond het heldere recreatiewater. Overal elders is het gewoon zand */
+const STRANDEN = (
+  STAD.strand || (STAD.helderWater || []).map(([x0, z0, x1, z1]) => [x0 - 90, z0 - 90, x1 + 90, z1 + 90])
+).filter(v => Array.isArray(v) && v.length === 4 && v.every(Number.isFinite));
+const STRAND = `float strandIn(vec2 w){ return ${STRANDEN.map(([x0, z0, x1, z1]) => `step(${gf(x0)},w.x)*step(w.x,${gf(x1)})*step(${gf(z0)},w.y)*step(w.y,${gf(z1)})`).join('+') || '0.'}; }`;
 const grondEenvoudig = () => ({
   refl: 'gPud',
   snow: '.6',
   fNormal: '',
   fEnd: '',
-  fHead: `flat in vec4 vC; flat in vec3 vAng; varying vec3 vGN; uniform sampler2D uOrtho; uniform sampler2D uStraat; ${PLAAT} float gPud;`,
+  fHead: `flat in vec4 vC; flat in vec3 vAng; varying vec3 vGN; uniform sampler2D uOrtho; uniform sampler2D uStraat; ${PLAAT} ${STRAND} float gPud;`,
   fColor: /* glsl */ `{ int c=int(vC.a+.5); if(c>=64)c-=64; else ${gatCode(GRONDGAT)} vec2 p=vW.xz; if(abs(vGN.y)<.5){ p=vec2(dot(vW.xz,vec2(-vGN.z,vGN.x)),vW.y); }
  vec3 tint=pow(vC.rgb,vec3(2.2)); vec2 ouv=${inVak('vW.xz')}; float ca=cos(vAng.x),sa=sin(vAng.x); vec2 q=mat2(ca,sa,-sa,ca)*vec2(p.x,-p.y); float vlek=vn(vW.xz*.23), L=lum(tint), veg=0.; vec3 a;
  if(c==13){ vec3 og=textureLod(uOrtho,ouv,1.).rgb; veg=smoothstep(.0,.008,og.g-max(og.r,og.b)*.98+(.5-vlek)*.05); } else if(c==10||c==23||c==8||c==0||c==11||c==12)veg=1.;
- if(c==16){ float du=vn(vW.xz*.55); a=mix(vec3(.42,.35,.23),vec3(.56,.48,.34),du)*(.90+.20*vn(vW.xz*3.7)); veg=0.; gPud=0.; gR=.92; diffuseColor.rgb=a; }
+ if(c==16){ float du=vn(vW.xz*.55); a=mix(mix(vec3(.25,.205,.145),vec3(.37,.315,.235),du),mix(vec3(.42,.35,.23),vec3(.56,.48,.34),du),strandIn(vW.xz))*(.90+.20*vn(vW.xz*3.7)); veg=0.; gPud=0.; gR=.92; diffuseColor.rgb=a; }
  else if(veg>.5){ a=texture(tA,vec3(p/2.6,7.)).rgb; a=a*(.62+a.g*2.)*mix(vec3(.62,.72,.40),vec3(.82,.82,.46),vlek)*(c==11||c==12?.7:1.); }
  else { float lyr=c==13?5.:c==24||c==27||c==29?8.:c==25||c==30?11.:c==26?0.:c==28?9.:c==31?13.:vAng.y, sc=c==13?1.8:c>23?2.2:vAng.z; a=texture(tA,vec3((c==1||c==3||c==6||c==15?p:q)/sc,lyr)).rgb/.23; vec4 sv=texture2D(uStraat,ouv); vec3 t=tint;
   if(c==13)t=vec3(.21,.19,.16); else if(c>23)t=tint*.78;
@@ -91,13 +96,13 @@ export function materialen(uni) {
     vHead: BITS + 'attribute uvec2 aP; attribute uvec2 aN; flat out vec4 vC; flat out vec3 vAng; varying vec3 vGN;',
     vBegin:
       'vec2 q0=s16(aP.x),q1=s16(aP.y); vec4 q2=s8(aN.x); transformed=vec3(q0.x,q1.x,-q0.y)*.01; objectNormal=normalize(vec3(q2.x,q2.z,-q2.y)); vec4 q3=u8(aN.y); vC=vec4(q3.rgb/255.,q3.a); vAng=vec3(float(aN.x>>24u)*3.14159265/127.,float((aP.y>>16u)&255u),float(aP.y>>24u)/20.); vGN=objectNormal;',
-    fHead: `flat in vec4 vC; flat in vec3 vAng; varying vec3 vGN; uniform sampler2D uOrtho; uniform sampler2D uStraat; uniform sampler2D uStraatMat; ${TB} float gPud,gSn;`,
+    fHead: `flat in vec4 vC; flat in vec3 vAng; varying vec3 vGN; uniform sampler2D uOrtho; uniform sampler2D uStraat; uniform sampler2D uStraatMat; ${TB} ${STRAND} float gPud,gSn;`,
     fColor: /* glsl */ `{ int c=int(vC.a+.5); if(c>=64)c-=64; else ${gatCode(GRONDGAT)} float lyr=vAng.y,sc=vAng.z; vec2 p=vW.xz; if(abs(vGN.y)<.5){ p=vec2(dot(vW.xz,vec2(-vGN.z,vGN.x)),vW.y); }
  vec3 tint=pow(vC.rgb,vec3(2.2)); vec2 ouv=${inVak('vW.xz')}; vec3 og=texture2D(uOrtho,ouv+(h22(floor(vW.xz*3.))-.5)*.0002,3.).rgb; float dist=length(vW-uCam)+uIso*22.; gPud=0.;
- float ca=cos(vAng.x),sa=sin(vAng.x); vec2 q=mat2(ca,sa,-sa,ca)*vec2(p.x,-p.y); vec3 a,n; float r; float veg=0.; gSn=1.;
+ float ca=cos(vAng.x),sa=sin(vAng.x); vec2 q=mat2(ca,sa,-sa,ca)*vec2(p.x,-p.y); vec2 gx=dFdx(p),gy=dFdy(p); vec3 a,n; float r; float veg=0.; gSn=1.;
  if(c==13){ // erf: tuinen, groen of tegels volgens de luchtfoto
    float pc=h21(floor(vW.xz/7.)); float gr=og.g-max(og.r,og.b)*.98+(.5-fbm(vW.xz*.55))*.05; veg=smoothstep(.0,.008,gr); vec3 a2,n2; float r2; lay(pc<.5?2.:5.,q/1.8,a,n,r); vec2 stp=abs(fract(q/vec2(1.,.8))-.5); lay(7.,p/2.6,a2,n2,r2); tint=pc<.35?vec3(.24,.23,.21):pc<.6?vec3(.17,.085,.06):pc<.8?vec3(.30,.27,.21):vec3(.11,.11,.115); if(veg>.5&&pc>.7&&stp.x<.3&&stp.y<.34&&abs(fract(q.y/9.)-.5)<.06)veg=0.; a2*=mix(1.,.80+.2*step(.5,fract(vW.x*.9)),.6); a=mix(a/.23*tint,a2*vec3(.62,.72,.42),veg); n=normalize(mix(n,n2,veg)); r=mix(r,r2,veg); }
- else if(c==16){ // strandzand (o.a. Henschotermeer): warm goudgeel fijn kwartszand met windribbels en subtiele natte oeverzone
+ else if(c==16&&strandIn(vW.xz)>.5){ // strand: goudgeel fijn zand met windribbels en een vochtige rand
    float duin=fbm(vW.xz*.07+3.), fijn=vn(vW.xz*34.), kor=h21(floor(vW.xz*42.)), rib=sin((vW.x*.82+vW.z*.57)*2.6+fbm(vW.xz*.35)*4.5)*.5+.5;
    a=mix(vec3(.44,.36,.24),vec3(.60,.51,.36),smoothstep(.25,.75,duin*.65+fijn*.35));
    a*=.90+.16*rib+.12*(kor-.5)*smoothstep(16.,3.,dist);
@@ -105,7 +110,12 @@ export function materialen(uni) {
    float vocht=smoothstep(.45,.08,fbm(vW.xz*.19+11.)); a*=mix(1.,.78,vocht*.42);
    n=normalize(vec3(cos((vW.x*.82+vW.z*.57)*2.6+fbm(vW.xz*.35)*4.5)*.14,(fijn-.5)*.12,1.));
    r=clamp(.88-.10*vocht-.08*step(.96,kor)*smoothstep(14.,3.,dist),.64,.96); veg=0.; gSn=1.; }
- else if(c==10||c==23||c==8||c==0){ lay(c==8?1.:7.,p/2.6,a,n,r); vec3 a2,n2; float r2; lay(7.,p.yx/11.3,a2,n2,r2); float big=fbm(vW.xz*.045); vec3 g=a*(.55+a2.g*2.1); g*=mix(vec3(.62,.70,.40),vec3(.80,.80,.45),smoothstep(.35,.75,big)); vec3 on=tint/max(lum(tint),.02); g*=mix(vec3(1.),clamp(on,vec3(.75),vec3(1.25)),.45); a=c==8?mix(a/.23*tint,g,.5):g; veg=1.; float mud=smoothstep(.70,.80,fbm(vW.xz*.21+9.)); vec3 s,sn; float sr; lay(4.,p/2.,s,sn,sr); a=mix(a,s*.55,mud*.55);
+ else if(c==16){ // gewoon zand: zandbak, paadje, bouwgrond. Grijsbeige, met kluitjes, steentjes en hier en daar wat gras
+   float vlak=fbm(vW.xz*.23+3.), fijn=vn(vW.xz*21.), kor=h21(floor(vW.xz*38.)), dicht=smoothstep(18.,4.,dist);
+   a=mix(vec3(.25,.205,.145),vec3(.37,.315,.235),smoothstep(.3,.72,vlak*.7+fijn*.3)); a*=1.+.22*(kor-.5)*dicht; a=mix(a,vec3(.20,.19,.175),step(.965,kor)*dicht*.7);
+   vec3 a2,n2; float r2; lay(7.,p/2.6,a2,n2,r2); float pol=smoothstep(.60,.74,fbm(vW.xz*.52+23.)); a=mix(a,a2*vec3(.62,.72,.42),pol*.75);
+   n=normalize(vec3((vn(vW.xz*5.3)-.5)*.5,(vn(vW.xz*5.3+17.)-.5)*.5,1.)); r=.95; veg=pol*.5; gSn=1.; }
+ else if(c==10||c==23||c==8||c==0){ if(c==8||dist>90.){ lay(c==8?1.:7.,p/2.6,a,n,r); } else layLos(7.,p/2.6,gx/2.6,gy/2.6,a,n,r); vec3 a2,n2; float r2; lay(7.,p.yx/11.3,a2,n2,r2); float big=fbm(vW.xz*.045); vec3 g=a*(.55+a2.g*2.1); g*=mix(vec3(.60,.68,.40),vec3(.74,.77,.45),smoothstep(.35,.75,big)); vec3 on=tint/max(lum(tint),.02); g*=mix(vec3(1.),clamp(on,vec3(.75),vec3(1.25)),.45); a=c==8?mix(a/.23*tint,g,.5):g; veg=1.; float mud=smoothstep(.70,.80,fbm(vW.xz*.21+9.)); vec3 s,sn; float sr; lay(4.,p/2.,s,sn,sr); a=mix(a,s*.55,mud*.55);
    // pollen, klaver, dorre plekken en madeliefjes: van dichtbij geen egaal tapijt
    float nabij=smoothstep(75.,14.,dist), pol=vn(vW.xz*1.7)*.62+vn(vW.xz*4.9)*.38; a*=mix(1.,.56+.9*pol,nabij*.85);
    float klaver=smoothstep(.62,.72,fbm(vW.xz*.34+17.)); a=mix(a,a*vec3(.62,.90,.72),klaver*.8);
@@ -121,7 +131,7 @@ export function materialen(uni) {
  else if(c==29){ n=vec3(0.,0.,1.); r=.40+.2*fbm(p*3.); a=tint*(.90+.12*vn(p*1.7)); a*=.84+.22*fbm(vec2(p.x*3.1,p.y*.22)); float nd=abs(fract(p.x/1.25)-.5)*1.25; if(abs(vGN.y)<.5)a*=1.-.35*smoothstep(.012,.0,nd); float dw=step(1.3,tint.r/max(tint.b,.002)); if(dw>.5&&abs(vGN.y)<.5){ float dwW=fract(p.x/1.2)*4.,dwH=clamp(dwW,0.,1.)-clamp(dwW-2.,0.,1.),dwS=step(dwW,1.)-step(2.,dwW)*step(dwW,3.); n=normalize(vec3(dwS*.95,0.,1.)); a*=mix(.62,1.05,dwH); a=mix(a,vec3(.16,.075,.035),.55*smoothstep(.45,.72,fbm(vec2(p.x*1.6,p.y*.5)))); a*=mix(vec3(.45,.55,.35),vec3(1.),smoothstep(-.3,.9,vW.y)); r=.72; } }
  else if(c==30){ float pl=p.x/.145,pf=fract(pl); lay(11.,vec2(p.y,p.x)/1.2,a,n,r); a=a/.23*tint*.72; a*=.82+.36*h21(vec2(floor(pl),7.)); a*=1.-.7*smoothstep(.055,.0,min(pf,1.-pf)); }
  else if(c==31){ lay(13.,p/2.2,a,n,r); a=a/max(lum(a),.02)*mix(vec3(lum(tint)),tint,.55)*(.55+lum(a)*1.6)*.62; a*=.82+.3*fbm(vW.xz*.3); }
- else { lay(lyr,(c==1||c==3||c==6||c==15?p:q)/sc,a,n,r); // verharding: per straat aangestuurd door Street View-kleur (uStraat) en -materiaal (uStraatMat)
+ else { if(c==1&&dist<90.)layLos(lyr,p/sc,gx/sc,gy/sc,a,n,r); else lay(lyr,(c==1||c==3||c==6||c==15?p:q)/sc,a,n,r); // verharding: per straat aangestuurd door Street View-kleur (uStraat) en -materiaal (uStraatMat)
    vec4 sv=texture2D(uStraat,ouv); vec4 sm=texture2D(uStraatMat,ouv); float L=lum(tint); vec3 t=tint;
    { float bl=smoothstep(.98,1.25,t.b/max(t.r,.004)); t=mix(t,vec3(L)*vec3(1.10,1.,.88),bl); t*=max(1.,.12/max(L,.004)); L=lum(t); }
    if((c==1||c==2||c==7)&&sm.a>.35){ // respecteer BGT asfalt/klinker; wissel alleen bij overtuigende Street View-meting

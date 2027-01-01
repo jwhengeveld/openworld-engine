@@ -7,6 +7,7 @@ import { glsl } from './mat.js';
 import { bytes, eenmalig } from '../kern/core.js';
 import { opVak, inVakken } from '../wereld/vakken.js';
 import { lapPlaat } from './lap.js';
+import { WV, WV_LEES } from './wolkdek.js';
 /** hoogte van daken en groen per punt van de hemelkaart (× 0,3 - 4 m), alleen in een stad met vakken: daar groeit hij mee */
 export const dakKaart = { d: null, n: 0, k: 0 };
 let hoog,
@@ -259,6 +260,23 @@ export const maakWolken = () => {
 /** dichtheid van het dek op plek u; l = het mipniveau */
 export const WOLK_F = /* glsl */ `uniform sampler2D wkT; uniform vec2 wkD; uniform vec4 wkC;
 float wkF(vec2 u,float l){ vec4 a=textureLod(wkT,u,l); float w=textureLod(wkT,u*.29+vec2(.37,.11),l).a; float b=textureLod(wkT,u*3.1+wkD*.8,l+1.3).b; return a.r*.56+a.g*.44+(b-.5)*.30+(w-.5)*.34; }`;
+/** het vlakke dek: op de telefoonstand de enige wolken, anders alleen bij een dicht wolkendek */
+const VLAK = /* glsl */ `// het lage dek: licht van de zonkant (zelfschaduw), lichte koppen, donkere buiken en een lichte rand tegen de zon in
+  float f=wkF(u,l), D=smoothstep(th-.02,th+.16,f), dik=smoothstep(th+.04,th+.46,f);
+  float fz=wkF(u+normalize(wkB.xz+vec2(1e-4))*.024,l), li=exp(-smoothstep(th,th+.42,fz)*1.8);
+  float fu=wkF(p*.177+wkD,l), top=clamp((f-fu)*3.2,-1.,1.);
+  float k=clamp(li*.72+.34-dik*.50+top*.36,0.,1.);
+  vec3 kl=mix(wkS,wkL,k);
+  kl+=wkR*pow(cz,9.)*(1.-dik)*(.35+li);
+  // vlak boven de horizon lossen losse wolken op in de kleur van de lucht daar; een dicht dek blijft dicht
+  kl=mix(mix(mix(bas,wkL,.3),mix(wkS,wkL,.6),dek),kl,smoothstep(0.,.17,y));
+  float a=mix(D*(.90+.10*dik)*mix(smoothstep(.004,.085,y),1.,dek),1.,dek);
+  bas=mix(bas,kl,a);`;
+/** de ruimtelijke wolken uit wolkdek.js, met het vlakke dek erover als het dichttrekt */
+const RUIM = /* glsl */ `vec4 rw=wvLees(d); float D=1.-rw.a, rz=rw.r/max(D,.02), rh=rw.g/max(D,.02);
+  vec3 rk=wkS*(.34+.98*rh)+wkL*rz*(1.08+.30*pow(cz,3.)); rk+=wkR*pow(cz,14.)*rw.a*(.3+rz)*1.3;
+  rk=mix(rk,mix(bas,wkL,.22),1.-exp(-rw.b*rw.b*3.2)); bas=mix(bas,rk,D*(1.-dek)*smoothstep(.0,.03,y));
+  if(dek>.001){ vec3 voor=bas; @VLAK@ bas=mix(voor,bas,dek); }`;
 const WOLK_LUCHT = /* glsl */ `uniform vec3 wkL,wkS,wkR,wkG,wkP,wkH,wkZ,wkB; uniform vec4 wkM; uniform float wkK;
 vec3 wkHemel(vec3 bas,vec3 d){
   float y=max(d.y,0.), h=y+.075; vec2 p=d.xz/h, u=p*.19+wkD; float l=clamp(log2(.13/(h*h)),0.,3.2);
@@ -266,6 +284,8 @@ vec3 wkHemel(vec3 bas,vec3 d){
   // de zonneschijf apart houden (ver boven de rest van de lucht uit): die wordt afgetopt tot een rustige gloed, de rest van de lucht krijgt meer kleur
   vec3 schijf=max(bas-vec3(9.),vec3(0.)); float ms=max(schijf.r,max(schijf.g,schijf.b)); schijf*=11.*(1.-exp(-ms/60.))/max(ms,.001);
   bas=min(bas,vec3(9.)); bas/=1.+max(0.,lum(bas)-.22)*wkK; bas/=1.+max(0.,max(bas.r,max(bas.g,bas.b))-2.5)/7.;
+  // onderaan is echte lucht bleker dan boven je hoofd
+  bas=mix(bas,mix(vec3(lum(bas)),wkL,.25)*1.06,.38*exp(-y*4.2)*step(.0001,wkK));
   bas+=wkZ*(pow(cz,700.)*.9+pow(cz,24.)*.10);
   float kant=dot(normalize(d.xz+vec2(1e-4)),normalize(uSun.xz+vec2(1e-4)))*.5+.5;
   bas+=wkG*kant*kant*kant*exp(-y*6.5)+wkP*(1.-kant)*exp(-y*8.)*smoothstep(0.,.05,y);
@@ -276,21 +296,22 @@ vec3 wkHemel(vec3 bas,vec3 d){
   // hoge sluiers: uitgerekte vegen ver boven het lage dek
   float s=textureLod(wkT,vec2(u.x*.55+u.y*.18,u.y*.78-u.x*.28)+vec2(.1,.4),l).b*.55+textureLod(wkT,u*.45+vec2(.5,.2),l).r*.55;
   bas=mix(bas,wkH,smoothstep(.55,1.05,s)*wkC.w*smoothstep(.04,.35,y));
-  // het lage dek: licht van de zonkant (zelfschaduw), lichte koppen, donkere buiken en een lichte rand tegen de zon in
-  float f=wkF(u,l), D=smoothstep(th-.02,th+.16,f), dik=smoothstep(th+.04,th+.46,f);
-  float fz=wkF(u+normalize(wkB.xz+vec2(1e-4))*.024,l), li=exp(-smoothstep(th,th+.42,fz)*1.8);
-  float fu=wkF(p*.177+wkD,l), top=clamp((f-fu)*3.2,-1.,1.);
-  float k=clamp(li*.72+.34-dik*.50+top*.36,0.,1.);
-  vec3 kl=mix(wkS,wkL,k);
-  kl+=wkR*pow(cz,9.)*(1.-dik)*(.35+li);
-  // vlak boven de horizon lossen losse wolken op in de kleur van de lucht daar; een dicht dek blijft dicht
-  kl=mix(mix(mix(bas,wkL,.3),mix(wkS,wkL,.6),dek),kl,smoothstep(0.,.17,y));
-  float a=mix(D*(.90+.10*dik)*mix(smoothstep(.004,.085,y),1.,dek),1.,dek);
-  bas=mix(bas,kl,a);
+  @DEK@
   // regenlucht: lage donkere flarden die sneller trekken
   if(wkC.z>.01){ float fl=smoothstep(.52,.95,wkF(u*1.6+wkD*1.4+vec2(.31,.77),l)); bas=mix(bas,wkS*.72,fl*wkC.z*smoothstep(.02,.2,y)*.75); }
   return bas+schijf*(1.-clamp(max(D*2.5,dek*1.2),0.,1.));
 }`;
 /** knoop: de luchtkleur `bas` in richting `d` met alles erop */
-export const hemelKleur = (bas, d) =>
-  glsl(WOLK_F + WOLK_LUCHT, 'wkHemel(bas_,dir_)', { U: WK, namen: { bas_: bas, dir_: d } });
+export const hemelKleur = (bas, d) => {
+  const ruim = !!WV.wvA.value,
+    dek = ruim
+      ? RUIM.replace(
+          '@VLAK@',
+          VLAK.replace('float f=wkF(u,l), D=', 'float f=wkF(u,l); D=').replace('), dik=', '); float dik=')
+        )
+      : VLAK;
+  return glsl((ruim ? WV_LEES : '') + WOLK_F + WOLK_LUCHT.replace('@DEK@', dek), 'wkHemel(bas_,dir_)', {
+    U: { ...WK, ...WV },
+    namen: { bas_: bas, dir_: d },
+  });
+};
