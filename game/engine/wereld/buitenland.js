@@ -119,26 +119,29 @@ function verzonnen(zet, y, dicht) {
     }
 }
 // ---- huizen: alles in één vorm
-const MUUR = [[0.3, 0.13, 0.085], [0.24, 0.12, 0.085], [0.62, 0.6, 0.55], [0.36, 0.2, 0.13]], // prettier-ignore
+const MUUR = [[0.23, 0.118, 0.085], [0.17, 0.1, 0.078], [0.62, 0.6, 0.55], [0.31, 0.215, 0.15]], // prettier-ignore
   DAK = [[0.3, 0.1, 0.055], [0.075, 0.075, 0.085], [0.1, 0.085, 0.08], [0.26, 0.11, 0.07]]; // prettier-ignore
+/** V.M: meters langs de muur en hoogte erop, voor de ramen; een dak heeft -9 */
 function huis(V, x, y, z, a, l, b, g, n, muur, dak) {
   const c = Math.cos(a),
     s = Math.sin(a),
     p = (u, e, w) => [x + u * c + w * s, y + e, z - u * s + w * c],
-    vlak = (A, B, C, D, k) => {
-      for (const q of [A, B, C, A, C, D]) (V.P.push(...q), V.K.push(...k));
-    },
+    zet = (k, m, ...Q) => Q.forEach((q, i) => (V.P.push(...q), V.K.push(...k), V.M.push(...(m ? m[i] : [0, -9])))),
+    vlak = (A, B, C, D, k, m) => zet(k, m && [0, 1, 2, 0, 2, 3].map(i => m[i]), A, B, C, A, C, D),
     A = [p(-l, -1, -b), p(l, -1, -b), p(l, -1, b), p(-l, -1, b)],
     B = [p(-l, g, -b), p(l, g, -b), p(l, g, b), p(-l, g, b)],
     O = [p(-l, n, 0), p(l, n, 0)];
-  for (let i = 0; i < 4; i++) vlak(A[(i + 1) % 4], A[i], B[i], B[(i + 1) % 4], muur);
+  for (let i = 0; i < 4; i++) {
+    const d = i % 2 ? b : l; // vanuit het midden gemeten, zodat de ramen netjes verdeeld zijn
+    vlak(A[(i + 1) % 4], A[i], B[i], B[(i + 1) % 4], muur, [[d, -1], [-d, -1], [-d, g], [d, g]]); // prettier-ignore
+  }
   vlak(B[1], B[0], O[0], O[1], dak);
   vlak(B[3], B[2], O[1], O[0], dak);
-  for (const q of [[B[0], B[3], O[0]], [B[2], B[1], O[1]]]) for (const e of q) V.P.push(...e), V.K.push(...muur); // prettier-ignore
+  zet(muur, 0, B[0], B[3], O[0], B[2], B[1], O[1]);
 }
 function toren(V, x, y, z, b, g, n) {
   const H = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, w]) => [x + u * b, z + w * b]), // prettier-ignore
-    zet = (k, ...Q) => Q.forEach(q => (V.P.push(...q), V.K.push(...k)));
+    zet = (k, ...Q) => Q.forEach(q => (V.P.push(...q), V.K.push(...k), V.M.push(0, -9)));
   H.forEach(([u, w], i) => {
     const [e, f] = H[(i + 1) % 4],
       o = y - 1;
@@ -183,6 +186,7 @@ function huizen(zet, y, V) {
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(V.P, 3));
   g.setAttribute('color', new T.Float32BufferAttribute(V.K, 3));
+  g.setAttribute('uv', new T.Float32BufferAttribute(V.M, 2));
   g.computeVertexNormals();
   const o = new T.Mesh(
     g,
@@ -191,7 +195,13 @@ function huizen(zet, y, V) {
       envK: '.45',
       snow: '.9',
       cut: false,
-      fEmis: 'totalEmissiveRadiance+=vec3(1.,.62,.28)*uNight*.10*step(.5,h21(floor(vW.xz*.25)));',
+      /* per verdieping een rij ramen met een wit kozijn; ver weg vloeien ze samen met de muur */
+      vHead: 'varying vec2 vMu;',
+      vBegin: 'vMu=uv;',
+      fHead: 'varying vec2 vMu; float eR;',
+      fColor:
+        'eR=0.; if(vMu.y>-5.){ float vd=floor(vMu.y/2.9); vec2 q=vec2(abs(fract(vMu.x/2.7+.5)-.5)*2.7,vMu.y-vd*2.9-1.55); float ver=smoothstep(.5,.12,fwidth(vMu.x)), k=step(q.x,.78)*step(abs(q.y),.78)*step(0.,vd), r=step(q.x,.66)*step(abs(q.y),.66)*step(0.,vd); diffuseColor.rgb*=.86+.28*vn(vMu*vec2(1.3,2.9)+vW.xz*.1); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.62),vec3(.045,.055,.065),r),k*ver); eR=r*step(.55,h21(floor(vec2(vMu.x/2.7+.5,vd))+floor(vW.xz*.11)))*ver; } else diffuseColor.rgb*=.8+.4*vn(vW.xz*.9);',
+      fEmis: 'totalEmissiveRadiance+=vec3(1.,.62,.28)*uNight*(.018+eR*.9);',
     })
   );
   o.matrixAutoUpdate = false;
@@ -211,7 +221,7 @@ export function buildBuitenland(bosM) {
       q.A.push(x, hy - 0.1, z, hg);
       q.B.push(hg * BREED[s] * (0.9 + 0.3 * h(x, z)), h(z, x) * 6.28, s, 0.85 + 0.3 * h(x + 1, z));
     };
-  const V = { P: [], K: [] };
+  const V = { P: [], K: [], M: [] };
   vanDeFoto(zet, dicht, V);
   verzonnen(zet, y, dicht);
   huizen(zet, y, V);
