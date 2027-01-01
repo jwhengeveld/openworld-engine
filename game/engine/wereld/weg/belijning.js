@@ -8,6 +8,7 @@ import { rijbaan } from './rijbaan.js';
 import { snelwegKlaar } from './snelweg.js';
 import { punten, verdeeld, perVak, streep, banen, pijl, volgHoogte } from './gemeten.js';
 import { bestaat } from '../world.js';
+import { buitenDek, opDek, dekVorm, dekMat } from './buitendek.js';
 
 const VAK = 125,
   /** wegsoorten met belijning: 0 snelweg, 1 hoofdweg */ GROOT = 1,
@@ -244,10 +245,24 @@ function hoogteLangs({ U, niveau, rand }, s0, s1) {
       const L = H.slice(Math.max(0, i - 2), i + 3).filter(q => Math.abs(q - h) < 0.7);
       return L.reduce((x, y) => x + y, 0) / L.length;
     });
+  /* een kort gat tussen twee hoge stukken is een viaduct waarvan de kaart het dek niet kent: daar loopt de weg gewoon door */ const r =
+      Math.ceil(45 / st),
+    dal = G5.map((h, i) => {
+      if (G5.length < 3) return h;
+      let l = -99,
+        q = -99;
+      for (let d = 0; d <= r; d++) {
+        if (i - d >= 0) l = Math.max(l, G5[i - d]);
+        if (i + d < G5.length) q = Math.max(q, G5[i + d]);
+      }
+      const m = Math.min(l, q);
+      return m - h > 1.6 ? m : h;
+    });
   return s => {
     const f = Math.max(0, Math.min(G5.length - 1.001, s / st - a)),
-      i = Math.floor(f);
-    return G5.length < 2 ? G5[0] : G5[i] + (G5[i + 1] - G5[i]) * (f - i);
+      i = Math.floor(f),
+      op = L => (L.length < 2 ? L[0] : L[i] + (L[i + 1] - L[i]) * (f - i));
+    return [op(dal), op(dal) - op(G5) > 0.8];
   };
 }
 /** alleen de stukken die op een tegel liggen, met hun hoogte h */
@@ -255,8 +270,10 @@ function opKaart({ punten: L, lijn }) {
   const h = hoogteLangs(lijn, L[0].s, L.at(-1).s),
     U = [[]];
   for (const q of L) {
-    if (tegelOp(q.x, q.z)) U.at(-1).push({ ...q, h: h(q.s) });
-    else if (U.at(-1).length) U.push([]);
+    if (tegelOp(q.x, q.z)) {
+      const [y, brug] = h(q.s);
+      U.at(-1).push({ ...q, h: y, brug });
+    } else if (U.at(-1).length) U.push([]);
   }
   return U.filter(l => l.length > 1);
 }
@@ -286,13 +303,30 @@ function* bouw(k, v) {
     rails = [],
     bezet = new Set();
   const M = echt.get(k),
+    dek = [],
     barriers = [];
   if (M) {
-    for (const s of M.strepen) for (const L of opKaart(s)) strepen.push({ ...s, punten: L });
+    for (const s of M.strepen)
+      for (const L of opKaart(s)) {
+        strepen.push({ ...s, punten: L });
+      }
+    // het wegdek volgt de hele lijn, ook tussen de losse streepjes door
+    for (const lijn of new Set(M.strepen.map(s => s.lijn))) {
+      const U = lijn.U,
+        hier = i => U[i] && vakVan(U[i].x, U[i].z) === k;
+      let stuk = [];
+      for (let i = 0; i <= U.length; i++) {
+        if (hier(i) || hier(i - 1)) stuk.push(U[i] || U[i - 1]);
+        if (!hier(i) && stuk.length) {
+          if (stuk.length > 1) for (const L of opKaart({ punten: stuk, lijn })) dek.push(...buitenDek(L));
+          stuk = [];
+        }
+      }
+    }
     yield;
     if (staat.get(k) !== v) return;
-    for (const s of M.rails) for (const L of opKaart(s)) rails.push(...kanten(L));
-    for (const s of M.barriers) barriers.push(...opKaart(s));
+    for (const s of M.rails) for (const L of opKaart(s)) rails.push(...kanten(L.map(opDek)));
+    for (const s of M.barriers) barriers.push(...opKaart(s).map(L => L.map(opDek)));
     yield;
     if (staat.get(k) !== v) return;
   }
@@ -330,6 +364,7 @@ function* bouw(k, v) {
     scene.add(o);
     v.o.push(o);
   };
+  if (dek.length) zet(dekVorm(dek), dekMat(), true);
   if (strepen.length || M?.vlakken.length) zet(streepVorm(strepen, M?.vlakken), wit, false);
   yield;
   if (staat.get(k) !== v) return;

@@ -7,6 +7,22 @@ import { verMat } from './grond.js';
 import { woorden } from './stroom.js';
 import { haal } from './werkers.js';
 import { inVakken } from './vakken.js';
+import { buitenRand } from './buitenrand.js';
+
+/** Van dichtbij is de luchtfoto een vage vlek. Daar komt de echte grond overheen: gras waar de foto groen is, zand of bestrating waar hij grijs of bruin is. Zo loopt het
+ *  land aan de rand van de stad gewoon door, en zie je door een kier langs een damwand geen wazige foto */
+const DICHTBIJ = /* glsl */ ` float nb=bi>1.&&uTop+uIso<.5?smoothstep(210.,70.,length(vW-cameraPosition)):0.;
+ if(nb>.001){ vec3 o4=texture2D(uOrtho,ou,2.5).rgb; float lo=lum(o4), gr=smoothstep(-.012,.012,o4.g-max(o4.r*.97,o4.b*1.08)+(fbm(vW.xz*.55)-.5)*.03);
+  float big=fbm(vW.xz*.045); vec3 ga=texture(tA,vec3(vW.xz/2.6,7.)).rgb, gb=texture(tA,vec3(vW.zx/11.3,7.)).rgb; vec3 g=ga*(.55+gb.g*2.1)*mix(vec3(.60,.68,.40),vec3(.74,.77,.45),smoothstep(.35,.75,big));
+  float pol=vn(vW.xz*1.7)*.62+vn(vW.xz*4.9)*.38; g*=mix(1.,.56+.9*pol,smoothstep(75.,14.,length(vW-cameraPosition))*.85)*clamp(.55+lo*4.5,.55,1.25); g=mix(g,g*vec3(.62,.90,.72),smoothstep(.62,.72,fbm(vW.xz*.34+17.))*.8);
+  /* grijs is asfalt, bruin is aarde of een akker */ float aar=smoothstep(.0,.03,o4.r-o4.b*1.12); vec3 as=texture(tA,vec3(vW.xz/3.,0.)).rgb, ak=texture(tA,vec3(vW.xz/2.,4.)).rgb;
+  vec3 st=mix(as/.23*vec3(.085,.084,.081)*(.85+.3*fbm(vW.xz*.1)),mix(ak*.8,o4*.62*(.6+lum(ak)*3.),.6),aar);
+  /* donker en blauwig is water: dat blijft */ float wa=smoothstep(.055,.03,lo)*step(o4.g,o4.b*1.25);
+  diffuseColor.rgb=mix(diffuseColor.rgb,mix(st,g,gr),nb*(1.-wa)); }`;
+
+/** onder een geladen tegel zie je de verre grond alleen nog door een kier, bijvoorbeeld langs een damwand: daar is het donker en nat */
+const ONDER =
+  ' diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.036,.037,.026)*(.6+.8*fbm(vW.xz*1.3)),smoothstep(.5,.95,vOnder)*smoothstep(110.,45.,length(vW-cameraPosition)));';
 
 // ================= verre grond: hoogtekaart van 10 m met de luchtfoto; onder geladen tegels zakt hij weg. Van bovenaf zie je hem alleen in een doorgesneden gebouw: daar is hij effen donker, zoals op een plattegrond
 /** maakt de verre grond met hoogtekaart en luchtfoto, en water als dat aan de rand ligt */
@@ -23,46 +39,55 @@ export function verreGrond(uni) {
   const zee = new T.DataTexture(Z, 64, 4);
   zee.minFilter = zee.magFilter = T.LinearFilter;
   zee.needsUpdate = true;
-  const m = patch(new T.MeshStandardMaterial({ roughness: 1 }), {
-    key: 'verg',
-    envK: '.3',
-    cut: false,
-    uniforms: { ...uni, uZee: { value: zee } },
-    vHead:
-      'varying float vOnder; uniform sampler2D uMask; float mk(vec2 p){ vec2 t=floor(vec2(p.x+' +
-      -GEB.x +
-      '.,' +
-      (GEB.z + GEB.h) +
-      '.-p.y)/250.); if(t.x<0.||t.y<0.||t.x>' +
-      (TNX - 1) +
-      '.||t.y>' +
-      (TNY - 1) +
-      '.)return 0.; return texelFetch(uMask,ivec2(int(t.x),int(t.y)),0).r; } ',
-    vBegin:
-      'float mm=max(max(mk(transformed.xz+vec2(1.,1.)),mk(transformed.xz-vec2(1.,1.))),max(mk(transformed.xz+vec2(1.,-1.)),mk(transformed.xz+vec2(-1.,1.)))); float mi=min(min(mk(transformed.xz+vec2(21.,0.)),mk(transformed.xz-vec2(21.,0.))),min(mk(transformed.xz+vec2(0.,21.)),mk(transformed.xz-vec2(0.,21.)))); transformed.y-=mm*1.6+min(mm,mi)*14.; vOnder=min(mm,mi);',
-    fHead: 'varying float vOnder; uniform sampler2D uOrtho; uniform sampler2D uZee;',
-    fColor:
-      'vec2 ou=' +
-      inVak('vW.xz') +
-      '; vec3 oc; float bi=min(min(vW.x+' +
-      -GEB.x +
-      '.,' +
-      (GEB.x + GEB.w) +
-      '.-vW.x),min(vW.z+' +
-      -GEB.z +
-      '.,' +
-      (GEB.z + GEB.h) +
-      '.-vW.z)); vec3 wei=vec3(.070,.092,.038)*(.7+.6*fbm(vW.xz*.012))*mix(.8,1.25,step(.5,h21(floor(vW.xz/vec2(210.,95.))))); { vec2 nz=(vW.xz-vec2(' +
-      GEB.x +
-      '.,' +
-      GEB.z +
-      '.))/vec2(' +
-      GEB.w +
-      '.,' +
-      GEB.h +
-      '.); vec4 d=vec4(-nz.x,nz.x-1.,-nz.y,nz.y-1.); float m=max(max(d.x,d.y),max(d.z,d.w)); float k=d.x>=m?0.:d.y>=m?1.:d.z>=m?2.:3.; wei=mix(wei,vec3(.010,.020,.027),texture2D(uZee,vec2(clamp(k<2.?nz.y:nz.x,0.,1.),(k+.5)/4.)).r); } if(bi>1.){ oc=texture2D(uOrtho,ou).rgb; oc=mix(vec3(lum(oc)),oc,1.08); oc*=.62*(.82+.36*fbm(vW.xz*.7)); oc=mix(oc,wei,smoothstep(80.,1.,bi)); } else { oc=wei; } diffuseColor.rgb=mix(oc,oc*vec3(1.35,1.0,.6),uAut*.35); if(uKap>.01&&uKap<5e3)diffuseColor.rgb=mix(vec3(.030,.034,.040),diffuseColor.rgb,smoothstep(90.,160.,length(vW.xz-uPlayer.xz))); /* onder een geladen tegel zie je dit alleen nog door een kier, bijvoorbeeld langs een damwand: donkere natte grond in plaats van een wazige luchtfoto */ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.036,.037,.026)*(.6+.8*fbm(vW.xz*1.3)),smoothstep(.5,.95,vOnder)*smoothstep(110.,45.,length(vW-cameraPosition)));',
-    fEmis: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.42)*uNight*.06;',
-  });
+  const stof = zakt =>
+    patch(new T.MeshStandardMaterial({ roughness: 1 }), {
+      key: zakt ? 'verg' : 'randg',
+      envK: '.3',
+      cut: false,
+      uniforms: { ...uni, uZee: { value: zee } },
+      vHead: !zakt
+        ? ''
+        : 'varying float vOnder; uniform sampler2D uMask; float mk(vec2 p){ vec2 t=floor(vec2(p.x+' +
+          -GEB.x +
+          '.,' +
+          (GEB.z + GEB.h) +
+          '.-p.y)/250.); if(t.x<0.||t.y<0.||t.x>' +
+          (TNX - 1) +
+          '.||t.y>' +
+          (TNY - 1) +
+          '.)return 0.; return texelFetch(uMask,ivec2(int(t.x),int(t.y)),0).r; } ',
+      vBegin: !zakt
+        ? ''
+        : 'float mm=max(max(mk(transformed.xz+vec2(1.,1.)),mk(transformed.xz-vec2(1.,1.))),max(mk(transformed.xz+vec2(1.,-1.)),mk(transformed.xz+vec2(-1.,1.)))); float mi=min(min(mk(transformed.xz+vec2(21.,0.)),mk(transformed.xz-vec2(21.,0.))),min(mk(transformed.xz+vec2(0.,21.)),mk(transformed.xz-vec2(0.,21.)))); transformed.y-=mm*1.6+min(mm,mi)*14.; vOnder=min(mm,mi);',
+      fHead:
+        (zakt ? 'varying float vOnder; ' : '') +
+        'uniform sampler2D uOrtho; uniform sampler2D uZee; uniform sampler2DArray tA;',
+      fColor:
+        'vec2 ou=' +
+        inVak('vW.xz') +
+        '; vec3 oc; float bi=min(min(vW.x+' +
+        -GEB.x +
+        '.,' +
+        (GEB.x + GEB.w) +
+        '.-vW.x),min(vW.z+' +
+        -GEB.z +
+        '.,' +
+        (GEB.z + GEB.h) +
+        '.-vW.z)); vec3 wei=vec3(.070,.092,.038)*(.7+.6*fbm(vW.xz*.012))*mix(.8,1.25,step(.5,h21(floor(vW.xz/vec2(210.,95.))))); { vec2 nz=(vW.xz-vec2(' +
+        GEB.x +
+        '.,' +
+        GEB.z +
+        '.))/vec2(' +
+        GEB.w +
+        '.,' +
+        GEB.h +
+        '.); vec4 d=vec4(-nz.x,nz.x-1.,-nz.y,nz.y-1.); float m=max(max(d.x,d.y),max(d.z,d.w)); float k=d.x>=m?0.:d.y>=m?1.:d.z>=m?2.:3.; wei=mix(wei,vec3(.010,.020,.027),texture2D(uZee,vec2(clamp(k<2.?nz.y:nz.x,0.,1.),(k+.5)/4.)).r); } if(bi>1.){ oc=texture2D(uOrtho,ou).rgb; oc=mix(vec3(lum(oc)),oc,1.08); oc*=.62*(.82+.36*fbm(vW.xz*.7)); oc=mix(oc,wei,smoothstep(80.,1.,bi)); } else { oc=wei; } diffuseColor.rgb=mix(oc,oc*vec3(1.35,1.0,.6),uAut*.35); if(uKap>.01&&uKap<5e3)diffuseColor.rgb=mix(vec3(.030,.034,.040),diffuseColor.rgb,smoothstep(90.,160.,length(vW.xz-uPlayer.xz)));' +
+        DICHTBIJ +
+        (zakt ? ONDER : ''),
+      fEmis: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.42)*uNight*.06;',
+    });
+  const m = stof(true);
+  buitenRand(stof(false));
   const groot = (GEB.w * GEB.h) / 5e7, // een venster van 7 bij 7 km is 1; in een grote stad staan de punten verder uit elkaar, anders wordt dit een gigabyte
     st = Math.max(
       G.q.simpel ? 3 : G.mobile ? 2 : 1,

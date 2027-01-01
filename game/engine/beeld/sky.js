@@ -458,7 +458,9 @@ export function updateSky(dt, scene, cam, renderer) {
       somber = 1 - 0.42 * W.rain;
     DEK.setRGB(HZ.r * 1.55 + 0.02 * n, HZ.g * 1.55 + 0.013 * n, HZ.b * 1.58 + 0.011 * n).multiplyScalar(somber);
     WK.wkL.value.lerp(DEK, dicht);
-    /* onder een dicht dek is de lucht bijna egaal: geen zwarte strepen naast wit */ DEK.multiplyScalar(0.62 + 0.06 * W.rain);
+    /* onder een dicht dek is de lucht bijna egaal: geen zwarte strepen naast wit */ DEK.multiplyScalar(
+      0.62 + 0.06 * W.rain
+    );
     WK.wkS.value.lerp(DEK, dicht);
     for (const k of ['wkR', 'wkG', 'wkP', 'wkZ']) WK[k].value.multiplyScalar(1 - 0.92 * dicht);
   }
