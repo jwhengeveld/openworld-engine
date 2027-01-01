@@ -25,6 +25,7 @@ import {
 import { buildKnal, stapKnal } from './engine/effect/knal.js';
 import { buildBreuk } from './engine/effect/breuk.js';
 import { telefoonLiggend } from './engine/scherm/telefoon.js';
+import { buildOnweer, stapOnweer } from './engine/effect/onweer.js';
 import { warmOp, bouwKlaar } from './engine/beeld/opwarmen.js';
 import { buildRenderer, resize, styleGrade, teken, GR, QUALITY } from './engine/beeld/render.js';
 import { ruimOp, vrij } from './engine/kern/geheugen.js';
@@ -358,6 +359,7 @@ async function boot() {
   stap('lucht');
   buildSky(R.scene, R.r);
   buildRain(R.scene);
+  buildOnweer(R.scene);
   stap('wereld');
   const eerst = Promise.all([buildWorld(R.scene), laadHemel(), laadWaren(), laadDieren()]);
   setTimeout(haalVooruit, 60);
@@ -1042,6 +1044,7 @@ function keys() {
           wolken: tekst2('kern.weer.wolken'),
           bewolkt: tekst2('kern.weer.bewolkt'),
           regen: season.wit ? tekst2('kern.weer.sneeuw') : tekst2('kern.weer.regen'),
+          onweer: tekst2('kern.weer.' + (season.wit ? 'sneeuw' : 'onweer')),
           mist: tekst2('kern.weer.mist'),
         }[n]
       );
@@ -1159,6 +1162,7 @@ export function frame(dt) {
   U.uPlayer.value.set(pl.x, pl.y, pl.z);
   const laad = G.laadPlek || c; /* er wordt vast een andere plek klaargezet: die niet weer opruimen */
   trek(laad.x, laad.z);
+  stapOnweer(dt);
   updateSky(dt, R.scene, R.cam, R.r);
   updateHemel(R.r);
   updateBorden(dt, c.x, c.z);

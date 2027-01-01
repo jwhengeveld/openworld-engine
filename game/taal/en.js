@@ -88,6 +88,7 @@ export default {
   wolkenvelden: 'Some clouds',
   bewolkt: 'Overcast',
   regen: 'Rain',
+  onweer: 'Thunderstorm',
   mist: 'Fog',
   drukte: 'How busy the streets are',
   opStraat: 'Street level',

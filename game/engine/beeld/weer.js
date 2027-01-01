@@ -1,7 +1,7 @@
 // Het weer en het seizoen: welke stand er geldt en hoe hij langzaam verandert.
 import { G, U } from '../kern/staat.js';
 
-export const W = { clouds: 0.38, dens: 0.42, wind: 0.5, rain: 0, wet: 0, fog: 1, name: 'helder' };
+export const W = { clouds: 0.38, dens: 0.42, wind: 0.5, rain: 0, wet: 0, fog: 1, storm: 0, flits: 0, name: 'helder' }; // storm: 0..1 onweer; flits: hoe fel de bliksem de wolken nu verlicht
 /** voor welke lucht de spiegelomgeving het laatst is gemaakt; -9 = opnieuw maken */
 export const omgeving = { stand: -9 };
 const TARGET = {
@@ -9,6 +9,7 @@ const TARGET = {
   wolken: { clouds: 0.56, dens: 0.5, wind: 0.55, rain: 0, fog: 0.16 },
   bewolkt: { clouds: 0.93, dens: 0.75, wind: 0.7, rain: 0, fog: 0.3 },
   regen: { clouds: 1, dens: 0.95, wind: 1, rain: 1, fog: 0.55 },
+  onweer: { clouds: 1, dens: 1, wind: 1.7, rain: 1, fog: 0.5, storm: 1 },
   mist: { clouds: 0.75, dens: 0.5, wind: 0.08, rain: 0, fog: 13 },
 };
 /** ?droog: nooit neerslag en geen sneeuw op de grond, voor apparaten waar regen en sneeuw te veel kosten (de Switch) */
@@ -45,11 +46,11 @@ export const setWeather = (n, now) => {
     DROOG ||
     (G.set?.regen === false && !season.wit)
   )
-    n = n === 'regen' ? 'bewolkt' : n.rain ? { ...n, rain: 0, name: 'bewolkt' } : n;
+    n = n === 'regen' || n === 'onweer' ? 'bewolkt' : n.rain ? { ...n, rain: 0, name: 'bewolkt' } : n;
   tgt = n.name ? n : TARGET[n] || TARGET.helder;
   W.name = n.name || n;
   if (now) {
-    Object.assign(W, tgt);
+    Object.assign(W, { storm: 0 }, tgt);
     W.wet = tgt.nat ?? tgt.rain;
     omgeving.stand = -9;
   }

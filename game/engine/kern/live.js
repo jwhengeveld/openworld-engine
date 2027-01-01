@@ -113,7 +113,7 @@ function weer() {
     return;
   }
   const t = W.w.join(' ').toLowerCase(),
-    nat = /regen|bui|motregen|sneeuw|hagel|neerslag/.test(t) || W.regen > 0.05,
+    nat = /onweer|regen|bui|motregen|sneeuw|hagel|neerslag/.test(t) || W.regen > 0.05,
     r = nat
       ? clamp(
           0.35 +
@@ -141,6 +141,7 @@ function weer() {
       dens: lerp(0.36, 0.85, c),
       wind: clamp((W.wind ?? 3) / 9, 0.06, 1.3),
       rain: r,
+      storm: /onweer/.test(t) ? 1 : 0,
       fog: lerp(0.12, 0.3, c) + 0.25 * r,
     },
     !live.klaar

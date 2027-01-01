@@ -351,6 +351,7 @@ function horizon(u, a, c, day, uit) {
 export function updateSky(dt, scene, cam, renderer) {
   const k = 1 - Math.exp(-dt / 9);
   for (const q of ['clouds', 'dens', 'wind', 'rain', 'fog']) W[q] = lerp(W[q], tgt[q], k);
+  W.storm = lerp(W.storm, tgt.storm || 0, k);
   W.wet = clamp(W.wet + (W.rain > 0.3 ? dt / 25 : -dt / 90), tgt.nat || 0, 1);
   G.wet = W.wet;
   G.rain = W.rain;
@@ -455,7 +456,7 @@ export function updateSky(dt, scene, cam, renderer) {
   );
   if (dicht > 0) {
     const n = G.night,
-      somber = 1 - 0.42 * W.rain;
+      somber = 1 - 0.42 * W.rain - 0.26 * W.storm;
     DEK.setRGB(HZ.r * 1.55 + 0.02 * n, HZ.g * 1.55 + 0.013 * n, HZ.b * 1.58 + 0.011 * n).multiplyScalar(somber);
     WK.wkL.value.lerp(DEK, dicht);
     /* onder een dicht dek is de lucht bijna egaal: geen zwarte strepen naast wit */ DEK.multiplyScalar(
@@ -463,6 +464,11 @@ export function updateSky(dt, scene, cam, renderer) {
     );
     WK.wkS.value.lerp(DEK, dicht);
     for (const k of ['wkR', 'wkG', 'wkP', 'wkZ']) WK[k].value.multiplyScalar(1 - 0.92 * dicht);
+    /* de bliksem verlicht de wolken van binnenuit, koel en kort */ if (W.flits > 0.005) {
+      const f = W.flits;
+      WK.wkL.value.add(C.setRGB(0.5 * f, 0.56 * f, 0.72 * f));
+      WK.wkS.value.add(C.multiplyScalar(0.55));
+    }
   }
   {
     const l = e < -0.03;
@@ -512,10 +518,11 @@ export function updateSky(dt, scene, cam, renderer) {
     (1 +
       (2.1 * WK.wkK.value) /
         1.25); /* de zichtbare lucht is overdag dieper van toon gemaakt (wkK); het licht dat ze op de schaduwkant geeft mag daar niet mee zakken, anders worden schaduwen zwart */
+  scene.environmentIntensity *= 1 + W.flits * lerp(0.7, 3.2, G.night);
   if (G.kerst) G.kerst.material.color.setRGB(1, 0.72, 0.38).multiplyScalar(1.2 + 5 * G.night);
   renderer.toneMappingExposure =
     (1 + 0.3 * (G.halIn || 0) * day) *
     (1 - 0.16 * G.snow * day) *
     lerp(1.52, 0.88, smooth(-0.14, 0.15, e)) *
-    lerp(1, 1.3 + 0.12 * W.rain, over * day);
+    lerp(1, 1.3 + 0.12 * W.rain - 0.45 * W.storm, over * day);
 }

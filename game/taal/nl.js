@@ -89,6 +89,7 @@ export default {
   wolkenvelden: 'Wolkenvelden',
   bewolkt: 'Bewolkt',
   regen: 'Regen',
+  onweer: 'Onweer',
   mist: 'Mist',
   drukte: 'Drukte op straat',
   opStraat: 'Op straat',
