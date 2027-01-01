@@ -212,10 +212,16 @@ export function camera(dt, cam) {
   cam.position.copy(cp);
   cam.rotation.set(pl.pitch, pl.yaw + camLead * 0.16, jr, 'YXZ');
   if (y0 < g) cam.rotation.x = Math.max(pl.pitch - Math.atan2(g - y0, Math.max(0.6, camD * D)) * (1 - mz), -1.35);
-  /* tegen een helling op: over het hoofd heen omlaag kijken, zodat je jezelf blijft zien */ setFov(
+  /* tegen een helling op: over het hoofd heen omlaag kijken, zodat je jezelf blijft zien; bij nitro in racemodus een strakke FOV-boost */ setFov(
     cam,
-    lerp(A.hoek + Math.min(A.hoekmax, v * A.hoekv) + (pl.mode === 'car' ? smooth(12, 42, v) * 4 : 0), 48, mz),
-    mz > 0.02 ? dt * 4 : dt * 0.7
+    lerp(
+      A.hoek +
+        Math.min(A.hoekmax, v * A.hoekv) +
+        (pl.mode === 'car' ? smooth(12, 42, v) * 4 + (regels.snelbeeld && pl.nitroOn ? 7 : 0) : 0),
+      48,
+      mz
+    ),
+    mz > 0.02 ? dt * 4 : pl.nitroOn && regels.snelbeeld ? dt * 2.4 : dt * 0.7
   );
   camInit = true;
 }

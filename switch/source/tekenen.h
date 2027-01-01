@@ -25,6 +25,10 @@ void tekenen_klaar(void);
 
 // ---- plat werk, in beeldpunten vanaf linksboven ----
 void ui_rect(float x, float y, float w, float h, Kleur k);
+void ui_verloop(float x, float y, float w, float h, Kleur boven, Kleur onder);
+void ui_afgerond(float x, float y, float w, float h, float r, Kleur k);
+void ui_kader(float x, float y, float w, float h, float r, float dik, Kleur k);
+void ui_pil(float x, float y, float w, float h, Kleur k);
 void ui_driehoek(float x0, float y0, float x1, float y1, float x2, float y2, Kleur k);
 void ui_lijn(float x0, float y0, float x1, float y1, float dik, Kleur k);
 void ui_rond(float x, float y, float straal, Kleur k);

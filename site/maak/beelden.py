@@ -58,13 +58,14 @@ def verwerk(map_, kies):
         if im.size != tuple(b['maat']): print('let op:', p.name, 'is', im.size, 'in plaats van', b['maat']); im = im.resize(b['maat'], Image.LANCZOS)
         for br in [1920, 960] + ([240] if 'nl' in b else []): bewaar(im, n, br, b.get('q', 82))
         if n == 'opening': deelplaatje(im)
-    # de stad IJsselstein: beelden met een vaste stand, zelf gemaakt en als <naam>.png in de map gezet
-    for b in PLAN['ijsselstein']:
-        n = b['naam']; p = Path(map_) / f'{n}.png'
-        if (kies and n not in kies) or not p.exists(): continue
-        im = Image.open(p).convert('RGB')
-        for br in [1920, 960, 240]: bewaar(im, n, br)
-        if n == 'ij-opening': deelplaatje(im, 'IJsselstein', 'deel-ijsselstein.jpg')
+    # andere steden: beelden met een vaste stand, zelf gemaakt en als <naam>.png in de map gezet
+    for stad, titel, uit_deel in (('ijsselstein', 'IJsselstein', 'deel-ijsselstein.jpg'), ('woudenberg', 'Woudenberg', 'deel-woudenberg.jpg')):
+        for b in PLAN.get(stad, ()):
+            n = b['naam']; p = Path(map_) / f'{n}.png'
+            if (kies and n not in kies) or not p.exists(): continue
+            im = Image.open(p).convert('RGB')
+            for br in [1920, 960, 240]: bewaar(im, n, br)
+            if n.endswith('-opening'): deelplaatje(im, titel, uit_deel)
 
 
 if __name__ == '__main__':

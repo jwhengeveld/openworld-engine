@@ -1,20 +1,21 @@
 {
   "naam": "Nederland",
   "regio": "NL",
-  "versie": "1.0.2",
-  "engineMin": "2.6.0",
+  "versie": "1.1.0",
+  "engineMin": "2.9.0",
   "maker": {
     "naam": "jwhengeveld"
   },
   "repository": "https://github.com/jwhengeveld/openworld-nl",
-  "beschrijving": "Nederlandse borden, gele kentekens, verkeerslichten, politie en ambulance, en de open gegevens om er zelf een stad te bouwen.",
+  "beschrijving": "Nederlandse borden, gele kentekens, verkeerslichten, politie, ambulance, baksteengevels, snelwegen, treinkleurstijlen en 19 herbruikbare NL4D 3D-modellen (SNG, VIRM, ICM, ICNG, GTL8, bus, infra en auto's).",
   "beschrijvingen": {
-    "en": "Dutch road signs, yellow number plates, traffic lights, police and ambulance, and the open data to build a city yourself."
+    "en": "Dutch road signs, yellow number plates, traffic lights, police, ambulance, brick facade palette, motorways, train liveries and 19 reusable NL4D 3D models (SNG, VIRM, ICM, ICNG, GTL8, bus, rail infra and cars)."
   },
   "bronvermelding": [
     "Verkeersborden: RVV 1990 en NDW, open data",
     "Snelwegen: Rijkswaterstaat, Kerngis droog en Nationaal Wegenbestand, CC0",
-    "Automix: RDW Open Data, Gekentekende voertuigen (CC0)"
+    "Automix: RDW Open Data, Gekentekende voertuigen (CC0)",
+    "3D-modellen (modellen/): NL4D, Sebastiaan Willemsen, https://www.nl4d.nl/ (CC BY 4.0)"
   ],
   "switch": {
     "rijdt": "rechts",

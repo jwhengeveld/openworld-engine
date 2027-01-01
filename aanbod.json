@@ -6,9 +6,9 @@
       "soort": "land",
       "id": "land-nl",
       "naam": "Nederland",
-      "beschrijving": "Nederlandse borden, gele kentekens, verkeerslichten, politie en ambulance, en de open gegevens om er zelf een stad te bouwen.",
+      "beschrijving": "Nederlandse borden, gele kentekens, verkeerslichten, politie en ambulance, 19 Nederlandse 3D-modellen (o.a. NL4D-treinen, tram en straatmeubilair) en open geodata om zelf een stad te bouwen.",
       "beschrijvingen": {
-        "en": "Dutch road signs, yellow number plates, traffic lights, police and ambulance, and the open data to build a city yourself."
+        "en": "Dutch road signs, yellow number plates, traffic lights, police and ambulance, 19 Dutch 3D models (incl. NL4D trains, tram and street furniture) and open geodata to build a city yourself."
       },
       "pakket": "jwhengeveld/openworld-nl"
     },
@@ -111,9 +111,9 @@
       "id": "woudenberg",
       "naam": "Woudenberg",
       "regio": "Utrecht, NL",
-      "beschrijving": "Woudenberg op ware grootte (3,5 × 2,5 km), met het Gemeentehuis, de Dorpskerk, Cultuurhuis, Brandweer, alle basisscholen, Kasteel Geerestein, 57 winkels en 6 U-OV buslijnen.",
+      "beschrijving": "Hele gemeente Woudenberg (14,5 × 8,75 km, 36,8 km²): Pyramide van Austerlitz, Henschotermeer, Grebbelinie, De Boom, Geerestein, Raadhuis, Cultuurhuis, Brandweer, Dorpskerk, 5 scholen, 7 kerken, La Piazza, Hotel Schimmel, A12 en 8 buslijnen.",
       "beschrijvingen": {
-        "en": "Woudenberg at full scale (3.5 × 2.5 km), with Town Hall, the Dorpskerk, Cultuurhuis, Fire Station, all primary schools, Geerestein Castle, 57 shops and 6 U-OV bus lines."
+        "en": "Full municipality of Woudenberg (14.5 × 8.75 km, 36.8 km²): Pyramid of Austerlitz, Henschotermeer, Grebbelinie, De Boom, Geerestein, Town Hall, Cultuurhuis, Fire Station, Dorpskerk, 5 schools, 7 churches, La Piazza, Hotel Schimmel, A12 and 8 bus lines."
       },
       "pakket": "jwhengeveld/openworld-nl-woudenberg"
     },
@@ -122,9 +122,9 @@
       "id": "veenendaal",
       "naam": "Veenendaal",
       "regio": "Utrecht, NL",
-      "beschrijving": "Veenendaal op ware grootte (3 × 3 km), met de Oude Kerk, Korenmolen De Vriendschap, De Nieuwe Molen, het Gemeentehuis, De Cultuurfabriek, Theater De Lampegiet, NS-stations Veenendaal Centrum & West, 9 buslijnen (U-OV & RRReis), scholen en 368 winkels.",
+      "beschrijving": "Hele gemeente Veenendaal (19,7 km², 38 buurten): Oude Kerk, De Vriendschap, De Nieuwe Molen, Gemeentehuis, Cultuurfabriek, De Lampegiet, 3 NS-stations, A12, 6.877 verkeersborden en 411 winkels.",
       "beschrijvingen": {
-        "en": "Veenendaal at full scale (3 × 3 km), featuring the Oude Kerk, De Vriendschap and De Nieuwe Molen windmills, Town Hall, De Cultuurfabriek, Theater De Lampegiet, NS stations Veenendaal Centrum & West, 9 bus lines (U-OV & RRReis), schools and 368 shops."
+        "en": "Full municipality of Veenendaal (19.7 km², 38 neighborhoods): Oude Kerk, De Vriendschap, De Nieuwe Molen, Town Hall, Cultuurfabriek, De Lampegiet, 3 NS stations, A12, 6,877 road signs and 411 shops."
       },
       "pakket": "jwhengeveld/openworld-nl-veenendaal"
     },

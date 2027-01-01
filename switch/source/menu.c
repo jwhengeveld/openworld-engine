@@ -324,6 +324,8 @@ static uint32_t toetsen(const Invoer in[MAX_SPELERS], const Raak* raak, float dt
     const uint32_t pijlen = K_OP | K_NEER | K_LINKS | K_RECHTS;
     uint32_t k = 0, r = 0;
     for (int i = 0; i < MAX_SPELERS; i++) {
+        M.pad_aan[i] = in[i].aan;
+        M.pad_los[i] = in[i].los;
         k |= in[i].nieuw & ~pijlen;
         r |= in[i].vast & pijlen;
         if (in[i].y > 0.55f) r |= K_OP;

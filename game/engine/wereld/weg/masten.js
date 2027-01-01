@@ -1,6 +1,7 @@
 // Langs de ingemeten snelweg: de hoge lichtmasten met hun licht op de weg, en de groene hectometerbordjes.
 import * as T from 'three';
 import { G, TEGEL, TG, tk, ground, cls } from '../../kern/core.js';
+import { LAND } from '../../kern/land.js';
 import { GB, Scatter, propMat } from '../../bouw/geo.js';
 import { opTegel } from '../world.js';
 import { snelwegKlaar } from './snelweg.js';
@@ -68,13 +69,13 @@ function bordjes(scene, H, P) {
     if (!q) return;
     const u = (i % N) * B,
       v = ((i / N) | 0) * B;
-    k.fillStyle = '#fff';
+    k.fillStyle = LAND.snelwegen?.hectoLetter || '#fff';
     k.fillRect(u, v, B, B);
-    k.fillStyle = '#006b43';
+    k.fillStyle = LAND.snelwegen?.hectoVlak || '#006b43';
     k.fillRect(u + 2, v + 2, B - 4, B - 4);
-    k.fillStyle = '#fff';
+    k.fillStyle = LAND.snelwegen?.hectoLetter || '#fff';
     k.font = '600 17px Arial, sans-serif';
-    k.fillText(`${weg} ${rechts ? 'Re' : 'Li'}`, u + B / 2, v + 16, B - 8);
+    k.fillText(`${LAND.snelwegen?.hectoPrefix || ''}${weg} ${rechts ? 'Re' : 'Li'}`, u + B / 2, v + 16, B - 8);
     k.font = '700 23px Arial, sans-serif';
     k.fillText(km.replace('.', ',') + (letter ? ' ' + letter : ''), u + B / 2, v + 43, B - 8);
     const y = hoogte(x, z, niveau),

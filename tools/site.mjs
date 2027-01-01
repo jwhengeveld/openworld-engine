@@ -352,7 +352,12 @@ async function bouw() {
   );
   await leg('pagina.js', await readFile(join(SITE, 'pagina.js')));
   const plan = JSON.parse(await readFile(join(WORTEL, 'tools/beelden.json'), 'utf8')),
-    maten = Object.fromEntries([...plan.beelden, ...plan.ijsselstein].map(b => [b.naam, b.maat])),
+    maten = Object.fromEntries(
+      [...plan.beelden, ...STADSITES.flatMap(s => (s.id === 'nieuwegein' ? [] : plan[s.id] || []))].map(b => [
+        b.naam,
+        b.maat,
+      ])
+    ),
     /** het adres van een taal onder een map: de eerste taal op de map zelf, de andere in een eigen map */
     taalPad = (map, taal) => (taal === TALEN[0].taal ? map : `${map}${taal}/`);
   /** wat de sjablonen over een stad moeten weten; het adres van de eerste stad is te wisselen met SITE_ADRES */

@@ -3,7 +3,7 @@ import * as T from 'three';
 import { perDing } from '../../kern/core.js';
 import { warenVel } from '../../bouw/waren.js';
 import { bordVel, waarM } from '../markt.js';
-import { logoVel } from '../../bouw/logo.js';
+import { logoVel, logoVelStad } from '../../bouw/logo.js';
 
 // ---- materiaal: eigen licht, zodat het binnen altijd warm en helder is, wat voor weer het buiten ook is. Alle kamers delen een shader; maten en kleuren staan per voorwerp in userData.
 const KOPB = /* glsl */ `uniform vec4 uWD,uLa; uniform vec3 uWarm,uWand,uDag; uniform float uBel; uniform sampler2D uOut;
@@ -34,6 +34,7 @@ export function maakMaterialen(uni, { uOutRef, etiket, druk, schaduw }) {
       uEt: { value: etiket },
       uDr: { value: druk },
       uLo: { value: logoVel() },
+      uLo2: { value: logoVelStad() },
       uSc: { value: schaduw },
       uWa: { value: warenVel() },
       uBo: { value: (waarM(uni), bordVel()) },
@@ -43,7 +44,7 @@ export function maakMaterialen(uni, { uOutRef, etiket, druk, schaduw }) {
       'attribute vec4 aC,aR; uniform vec3 uMO; uniform vec4 uMT; varying vec3 vN,vC,vP,vL,vO; varying vec4 vR; flat out float vK; void main(){ vL=position; vN=normal; vC=aC.rgb*aC.rgb; vR=aR; vK=aC.a*255.; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vec3 d=cameraPosition-uMO; vO=vec3(dot(d.xz,uMT.xy),d.y,dot(d.xz,uMT.zw)); gl_Position=projectionMatrix*viewMatrix*w; }',
     fragmentShader:
       KOPB +
-      /* glsl */ `uniform sampler2DArray tA; uniform sampler2DArray tN; uniform sampler2D uEt,uSc,uWa,uBo,uDr,uLo; uniform vec4 uPl; varying vec3 vN,vC,vP,vL,vO; varying vec4 vR; flat in float vK;
+      /* glsl */ `uniform sampler2DArray tA; uniform sampler2DArray tN; uniform sampler2D uEt,uSc,uWa,uBo,uDr,uLo,uLo2; uniform vec4 uPl; varying vec3 vN,vC,vP,vL,vO; varying vec4 vR; flat in float vK;
 vec3 pcol(float h){ return h<.16?vec3(.62,.07,.05):h<.30?vec3(.80,.55,.08):h<.44?vec3(.08,.28,.55):h<.58?vec3(.12,.42,.16):h<.72?vec3(.72,.70,.66):h<.84?vec3(.55,.20,.42):vec3(.10,.10,.12); }
 /* stof met een patroon: 1 strepen, 2 verticaal, 3 ruit, 4 stippen, 5 bloemen, 6 denim, 7 luipaard, 8 kabels, 9 krijtstreep */
 vec3 stof(vec3 a,float p,vec2 u,float ds){ vec3 b=ds>.5?vec3(.80,.78,.73):a*.28; float px=fwidth(u.x)+fwidth(u.y),z=clamp(1.3-px*26.,0.,1.); if(p<1.5)return mix(a,b,smoothstep(.45-px*14.,.45+px*14.,abs(fract(u.y*18.)-.5)*1.4)*z+.35*(1.-z)); if(p<2.5)return mix(a,b,smoothstep(.45-px*14.,.45+px*14.,abs(fract(u.x*22.)-.5)*1.4)*z+.35*(1.-z)); if(p<3.5){ vec2 f=abs(fract(u*9.)-.5); vec3 c=mix(a,b,.5*step(.27,f.x)); c=mix(c,b,.5*step(.27,f.y)); return mix(c,vec3(.75,.55,.12),.6*step(.482,max(f.x,f.y))*z); } if(p<4.5){ vec2 g=u*24.; g.x+=.5*mod(floor(g.y),2.); return mix(a,b,smoothstep(.30,.22,length(fract(g)-.5))*z+.16*(1.-z)); }
@@ -66,7 +67,7 @@ void main(){ if(uCut>.01){ vec2 ch=normalize(cameraPosition.xz-uPlayer.xz+vec2(1
  else if(P==11||P==18){ vec3 q=P==18?vec3(uv.xy*vec2(.45,1.)/1.1+vec2(floor(uv.x/.078)*.37,vC.y*9.+floor(uv.x/.078)*.21),11.):vec3(uv.yx*vec2(.45,1.)/1.1+vC.xy*9.,11.); vec3 h=texture(tA,q).rgb; a*=mix(vec3(1.),h/.2,.62); n=texture(tN,q).rgb*2.-1.; n.xy*=.3; } else if(P==13){ me=1.; ro=.03; a=vec3(.90,.92,.93); }
  else if(P==17){ float q=fract((vL.y-.068)/.37)*.37/.034,x=uv.x/.118,c=floor(x),f=fract(x); a*=.62; if(f>.16&&f<.80&&q>.06&&q<.94){ a=h21(vec2(c,floor(vL.y/.37)))>.82?vec3(.90,.72,.05):vec3(.86,.85,.82); float t=step(.45,vn(vec2(uv.x*330.,c*3.+floor(q*2.6))))*step(.26,f)*step(f,f>.5?.72:.44)*step(.24,q)*step(q,.80); a=mix(a,vec3(.04),t*clamp(1.6-fwidth(uv.x)*260.,0.,1.)); } ro=.35; }
  else if(P==16){ a=texture2D(uEt,vR.yz).rgb; em=.42; ro=.1; } else if(P==14)a*=texture2D(uWa,vR.yz).rgb*1.15; else if(P==28){ a*=lum(texture2D(uWa,vR.yz).rgb)*2.5; ro=.93; } else if(P==15){ a=texture2D(uBo,vR.yz).rgb; ro=.6; }
- else if(P==19||P==20){ vec4 l=texture2D(uLo,vR.yz); if(l.a<.45)discard; a=max(l.rgb,vec3(.004)); em=P==20?.34:0.; ro=.35; }
+ else if(P==19||P==20){ vec4 l=vR.z>1.5?texture2D(uLo2,vec2(vR.y,vR.z-2.)):texture2D(uLo,vR.yz); if(l.a<.45)discard; a=max(l.rgb,vec3(.004)); em=P==20?.34:0.; ro=.35; }
  else if(P==21||P==22){ a=texture2D(uDr,vR.yz).rgb; ro=P==22?.12:.42; em=P==22?.40*vC.r:0.; }
  else if(P==23){ vec2 t=vec2(uv.x/.152,uv.y/.076); t.x+=.5*mod(floor(t.y),2.); vec2 f=min(fract(t),1.-fract(t))*vec2(.152,.076); float d=min(f.x,f.y),px=fwidth(uv.x)+fwidth(uv.y),vg=smoothstep(.0022+px*.6,.0010,d)*clamp(.008/(px+.0005),0.,1.); a*=.93+.10*h21(floor(t)); a=mix(a,a*.45+.10,vg); ro=mix(.08,.8,vg); n.xy=(h22(floor(t))-.5)*.03; }
  else if(P==24){ float w=vn(vL.xz*260.),q=vn(vL.xz*41.); a*=mix(.95,.62+.5*w+.22*q,clamp(1.6-fwidth(vL.x)*180.,0.,1.))*(.9+.2*fbm(vL.xz*1.3)); ro=1.; }

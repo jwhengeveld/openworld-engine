@@ -23,6 +23,7 @@ import { LIJNEN } from './lijnen.js';
 import { saveRaceGhost, loadRaceGhost } from '../../engine/samen/records.js';
 import { input } from '../../engine/kern/input.js';
 import { bouwUitdaging, startDuel, stapDuel, stopDuel, eindDuel, naUitslag } from './uitdaging.js';
+import { bouwRaceSfeer, stapRaceSfeer, verbergRaceSfeer } from './sfeer.js';
 import { rang, getal } from '../../engine/kern/taal/taal.js';
 import { t } from './taal/index.js';
 
@@ -377,6 +378,7 @@ export function buildRaces(sc) {
   ghostMesh = maakGhost();
   maakBord(gateCur);
   scene.add(gateCur, gateNext, ghostMesh);
+  bouwRaceSfeer(sc);
   bouwUitdaging(scene, streetRaces, maakGhost(0xff9a3c, 0xffc58a));
 
   streetRaces.length = 0;
@@ -433,6 +435,7 @@ export function stopStreetRace(msg) {
   gateCur.visible = false;
   gateNext.visible = false;
   if (ghostMesh) ghostMesh.visible = false;
+  verbergRaceSfeer();
   stopDuel();
   ui.job(null);
   if (msg) ui.toast(msg);
@@ -842,9 +845,10 @@ export function updateRaces(dt) {
     zetBorden();
   }
 
-  // aftellen 3-2-1-GO!
+  // aftellen 3-2-1-GO! (+ perfecte start boost als je net voor GO gas geeft!)
   if (a.cd > 0) {
     a.cd -= dt;
+    if (a.cd > 0 && a.cd < 0.9 && input.y > 0.25) a.revReady = 1;
     const n = Math.ceil(a.cd);
     if (n !== a.lastCd && n >= 0) {
       a.lastCd = n;
@@ -858,6 +862,16 @@ export function updateRaces(dt) {
           'win'
         );
         sfx.countdown?.(true);
+        if (a.revReady) {
+          const co = Math.cos(a.start.h),
+            si = -Math.sin(a.start.h);
+          pl.vx = co * 15;
+          pl.vz = si * 15;
+          pl.v = 15;
+          pl.shiftPop = 1;
+          pl.nitro = Math.min(1, (pl.nitro || 0) + 0.15);
+          ui.toast('PERFECTE START! ⚡', 'baan');
+        }
       }
     }
     if (a.cd > 0) {
@@ -875,6 +889,7 @@ export function updateRaces(dt) {
         pl.car.h = pl.h;
         cars.move(pl.car);
       }
+      stapRaceSfeer(dt, a, pl, gateCur, G.time);
       stapDuel(a, dt, 0);
       ui.job(raceHud());
       return;
@@ -882,6 +897,16 @@ export function updateRaces(dt) {
   }
 
   a.t += dt;
+  stapRaceSfeer(dt, a, pl, gateCur, G.time);
+  // Drift-to-Nitro: hard driften laadt je nitrobalk langzaam op
+  if (pl.mode === 'car' && (pl.skid || 0) > 0.32 && Math.abs(pl.v || 0) > 13) {
+    pl.nitro = Math.min(1, (pl.nitro || 0) + dt * 0.14);
+    a.driftT = (a.driftT || 0) + dt;
+    if (a.driftT > 1.2) {
+      a.driftT = 0;
+      ui.toast('DRIFT +NITRO ⚡', 'drift');
+    }
+  } else a.driftT = 0;
   // het startwoord na een tel weg, zodat je de eerste bocht ziet
   if (a.t > 0.9 && !a.vrij) {
     a.vrij = 1;

@@ -92,8 +92,9 @@ function* plant(basis, zaad) {
     if (e % 300 === 299) yield;
     const i = st + e,
       q = e * 6;
-    let x = a[e * 3] / 8,
-      z = -a[e * 3 + 1] / 8,
+    const bs = basis.h.boomSchaal || 8;
+    let x = a[e * 3] / bs,
+      z = -a[e * 3 + 1] / bs,
       r = b[q + 1] / 30,
       h = b[q] / 8;
     const [ux, uz, vrij] = ruimte(x, z, Math.max(r, h * 0.2));

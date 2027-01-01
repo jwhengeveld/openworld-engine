@@ -123,4 +123,4 @@ static void scherm(void) {
     spoor_naast(s_k, H->s, H->kant * (H->w0 + 0.5f), q);
     if (fabsf(H->s - s_t->s) < 220 && fabsf(H->s - s_t->s) > 9) wijzer(q[0], q[1] + 3, q[2], H->naam);
 }
-const Spel SPEL_TRAM = { begin, stop, stap, teken, scherm, plek };
+const Spel SPEL_TRAM = { begin, stop, stap, teken, scherm, plek, NULL, NULL, NULL, NULL, NULL };

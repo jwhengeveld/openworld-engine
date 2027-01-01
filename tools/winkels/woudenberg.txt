@@ -11,7 +11,7 @@ lapiazza|||de nieuwe poort 4|7
 -|Bakkerij Wim Aalbertsen|bakker|dorpsstraat 7|6
 -|Mona Lisa|eten|dorpsstraat 8|7
 -|Smith Barbiers|kapper|dorpsstraat 12|5.5
--|Eye Wish|optiek|dorpsstraat 18|6
+eyewish|||dorpsstraat 18|6
 -|De Sous Chef|eten|dorpsstraat 21|7
 -|Salon Emma|kapper|dorpsstraat 24|5.5
 aldi|||dorpsstraat 25|12
@@ -47,7 +47,7 @@ profile|||parallelweg 82|9
 -|De Kaasknabbel|kaas|voorstraat 3|5.5
 -|Outlet Mannenmode|kleding|voorstraat 8|7
 -|Jola mode|kleding|voorstraat 9|7
--|DA|drogist|voorstraat 10|8
+da|||voorstraat 10|8
 -|AMI Kappers|kapper|voorstraat 11|5.5
 -|Herenkapsalon Elite|kapper|voorstraat 23|5.5
 -|Living24|cadeau|voorstraat 24|6.5

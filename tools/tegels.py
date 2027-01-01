@@ -83,7 +83,8 @@ if __name__=='__main__':
     x_,y_=np.meshgrid(np.arange(X0+12.5,X1,25),np.arange(Y1-12.5,Y0,-25)); q=shapely.points(x_,y_); d_=shapely.distance(SPEEL.boundary,q)*np.where(shapely.contains(SPEEL,q),1,-1); p.add('rand',vlak16(np.round(d_).reshape(-1,1)),d_.shape[1])   # meters tot de rand van het speelgebied, binnen is plus
     t=snoei(U_['bomen'],gevel); G_=groep(t,t['p'][:,0]/20.,t['p'][:,1]/20.); L=[]; n=0; o=[]
     for k in sorted(G_): L.append([*k,n,len(G_[k])]); n+=len(G_[k]); o.append(G_[k])
-    t=np.concatenate(o or [t]); assert np.abs(t['p'][:,:2]).max(initial=0)*.4<32767; p.add('boom',vlak16(np.column_stack([np.round(t['p'][:,:2]*.4),t['p'][:,2]]))+vlak8(np.column_stack([t['h'],t['r'],t['k'],t['c']])),len(t)); p.h['bomen']=L   # 8 stappen per meter past net in 16 bits
+    t=np.concatenate(o or [t]); mx=float(np.abs(t['p'][:,:2]).max(initial=0)); bs=8 if mx*.4<32000 else (2 if mx*.1<32000 else 1); assert mx*(bs/20.)<32767; p.add('boom',vlak16(np.column_stack([np.round(t['p'][:,:2]*(bs/20.)),t['p'][:,2]]))+vlak8(np.column_stack([t['h'],t['r'],t['k'],t['c']])),len(t)); p.h['bomen']=L   # schaal 8 (tot 4 km), 2 (tot 16 km) of 1 (tot 32 km)
+    if bs!=8: p.h['boomSchaal']=bs
     print('basis',gzw('basis.bin',p.bytes()))
     p=Pak(b=[]); vs=[]; xs=[]
     for k,m in sorted(GD['water'].items()): v=np.frombuffer(m[0],'<i2').reshape(-1,4)[:,:3]; ix=np.frombuffer(m[1],'<u4'); p.h['b'].append([*k,len(v),len(ix)]); vs.append(vlak16(v)); xs.append(rij(ix))

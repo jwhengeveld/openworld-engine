@@ -136,4 +136,4 @@ static void scherm(void) {
     spoor_opzij(s_p, stopt(s_h), halte()->kant * (halte()->w0 + 0.5f), q);
     if (fabsf(nog) < 350 && fabsf(nog) > 9) wijzer(q[0], q[1] + 4, q[2], halte()->naam);
 }
-const Spel SPEL_TREIN = { begin, stop, stap, teken, scherm, plek };
+const Spel SPEL_TREIN = { begin, stop, stap, teken, scherm, plek, NULL, NULL, NULL, NULL, NULL };

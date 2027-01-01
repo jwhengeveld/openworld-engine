@@ -35,6 +35,7 @@ void schilder_beeld(const Kijk* k, int b, int h, int onder, float schaal);
 // Alles hieronder tussen twee keer schilder_beeld: wat er deze keer bij komt.
 void schilder_ding(const Ding* d);
 void schilder_af(void);                    // tekent alles en zet het op het scherm
+void schilder_af_vak(int vx, int vy, int vb, int vh);   // idem, maar naar een deelvak op het scherm (splitscreen)
 bool schilder_platen(uint32_t stof);                     // alvast vragen wat hierbij hoort; true als alles er is
 bool schilder_te_zien(float x, float y, float z, float r);
 bool schilder_plek(float x, float y, float z, float* sx, float* sy);  // waar op het scherm van 1280 bij 720; false als het achter je ligt

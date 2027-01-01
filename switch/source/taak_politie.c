@@ -98,4 +98,4 @@ static void stap(const Invoer* k, float dt) {
     if (s_weg > 15) { zeg(3, "Ontsnapt. Volgende keer beter"); volgende(); }
 }
 static void scherm(void) { if (s_even <= 0) wijzer(s_a.x, s_a.y + 2.2f, s_a.z, s_fut > 0 ? "Vluchtauto" : "Aanhouden"); }
-const Spel SPEL_POLITIE = { begin, stop, stap, NULL, scherm, plek };
+const Spel SPEL_POLITIE = { begin, stop, stap, NULL, scherm, plek, NULL, NULL, NULL, NULL, NULL };

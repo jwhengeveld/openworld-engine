@@ -31,8 +31,17 @@ Everything is optional. Whatever is missing comes from `game/engine/kern/land.js
 | `naambord` | street names: `vlak` background, `letter`, `rand` border, `randDikte` border width, `kapitaal` all capitals, `groot` scale |
 | `politie` | police: `lak` paint, `woord` word, `letter`, and one or more of `baan` (stripe), `deur` (doors), `onder` (dark lower half), `blok` (two colours, chequered) |
 | `ambulance` | `lak`, `woord`, `letter`, `nummer`, and `band` or `blok` |
+| `gevels` | `stenen` (6 linear RGB colours for brick/stucco) and `dak` (`antraciet`, `bruin`, `rood`) |
+| `snelwegen` | `streep`, `middenstreep`, `vangrail`, `barrier`, `hectoVlak`, `hectoLetter`, `hectoPrefix`, `schildVlak`, `schildLetter`, `bordVlak` |
+| `treinen` | `kleuren` (`geel`, `blauw`, `wit`, `zwart`, `dak`, `grijs`, `licht`, `groen` as linear RGB arrays) |
+| `ov` | `busKleur`, `busAccent` |
+| `modellen` | catalogue of reusable `.glb` files under `modellen/` (`treinen`, `bussen`, `voertuigen`, `infra`) |
 | `automix` | how common each kind of car is |
 | `borden.teken` | draws a road sign, see below |
+
+### Modular layout (since engine 2.9.0)
+
+Each country splits its data into focused files next to `land.js`: `borden.js`, `kenteken.js`, `politie.js`, `ambulance.js`, `gevels.js`, `snelwegen.js`, `treinen.js`, `automix.js`, and `modellen.js`. Reusable GLB 2.0 models (without Draco/Meshopt) live under `modellen/<category>/` and are loaded via `laadLandModel(category, name)` from `'openworld'`.
 
 Need more? `ambulance.teken` may paint the whole vehicle, and `politie.vlak` with `politie.teken` the stripes. See `game/landen/nl/`.
 

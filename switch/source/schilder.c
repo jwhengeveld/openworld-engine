@@ -217,7 +217,8 @@ static void maak(Prog* g) {
     }
 }
 static void maak_doel(int b, int h) {
-    if (s_fb && s_fb_b == b && s_fb_h == h) return;
+    if (s_fb && b <= s_fb_b && h <= s_fb_h) return;
+    if (s_fb) { if (b < s_fb_b) b = s_fb_b; if (h < s_fb_h) h = s_fb_h; }
     if (!s_fb) {
         glGenFramebuffers(1, &s_fb); glGenVertexArrays(1, &s_leeg);
         s_op = vertaal("#version 300 es\nout vec2 u; uniform vec2 deel; void main(){ vec2 q=vec2(float(gl_VertexID==1)*2.,float(gl_VertexID==2)*2.); u=q; gl_Position=vec4(q*2.-1.,0.,1.); }",
@@ -375,11 +376,16 @@ void schilder_plaats(const float* M, bool spiegel) {
 }
 uint32_t schilder_prog(uint32_t stof) { return s_stof[stof].prog; }
 void schilder_af(void) {
-    const int b = (int)((float)s_b * s_schaal) & ~1, h = (int)((float)s_h * s_schaal) & ~1;
+    schilder_af_vak(0, s_onder, s_b, s_h);
+}
+void schilder_af_vak(int vx, int vy, int vb, int vh) {
     static const float EEN[9][4] = { {0,0,0,1}, {1,0,0,0}, {0,1,0,0}, {0,0,1,0}, {0,0,0,1}, {1,1,1,1}, {1,1,1,1}, {0,1,0,0}, {0,0,0,1} };
     masker_kaart();
-    // de plaat is zo groot als het scherm; een kleiner beeld gebruikt alleen een hoek, dan hoeft er niets opnieuw gemaakt te worden
-    maak_doel(s_b, s_h);
+    // de plaat groeit alleen naar de volle schermmaat; splitscreen tekent elk deelvak in de linkeronderhoek
+    maak_doel(vb, vh);
+    int b = (int)((float)vb * s_schaal) & ~1, h = (int)((float)vh * s_schaal) & ~1;
+    if (b < 2) b = 2; if (h < 2) h = 2;
+    if (b > s_fb_b) b = s_fb_b; if (h > s_fb_h) h = s_fb_h;
     glBindFramebuffer(GL_FRAMEBUFFER, s_fb);
     glViewport(0, 0, b, h);
     glDisable(GL_SCISSOR_TEST); glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(GL_TRUE); glFrontFace(GL_CCW);
@@ -409,10 +415,10 @@ void schilder_af(void) {
     leven_teken(3, &s_k);
     glBindVertexArray(s_leeg);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glViewport(0, s_onder, s_b, s_h);
+    glViewport(vx, vy, vb, vh);
     glDisable(GL_DEPTH_TEST); glDisable(GL_BLEND); glDisable(GL_CULL_FACE); glDisable(GL_POLYGON_OFFSET_FILL); glDepthMask(GL_TRUE); glFrontFace(GL_CCW);
     glUseProgram(s_op);
-    glUniform2f(glGetUniformLocation(s_op, "deel"), (float)b / (float)s_b, (float)h / (float)s_h);
+    glUniform2f(glGetUniformLocation(s_op, "deel"), (float)b / (float)s_fb_b, (float)h / (float)s_fb_h);
     glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, s_kl);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glBindVertexArray(0);

@@ -90,4 +90,4 @@ static void stap(const Invoer* k, float dt) {
     if (ik >= einde()) uitslag(nu == 1 ? "Gewonnen!" : "Over de streep", "%s\nPlaats %d van %d\nTijd %s", s_b->naam, nu, TEGEN + 1, t);
 }
 static void scherm(void) {}
-const Spel SPEL_RACE = { begin, stop, stap, NULL, scherm, plek };
+const Spel SPEL_RACE = { begin, stop, stap, NULL, scherm, plek, NULL, NULL, NULL, NULL, NULL };

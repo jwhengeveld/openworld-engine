@@ -7,7 +7,7 @@
 #include "letters.h"
 #include "wiskunde.h"
 
-#define MAX_UI 72000
+#define MAX_UI 120000
 #define RONDES 3            // het beeld van nu schrijft niet in een blok dat de videokaart nog leest
 
 typedef struct { float x, y; uint8_t k[4]; } UIVtx;
@@ -28,6 +28,68 @@ void ui_rect(float x, float y, float w, float h, Kleur k) {
     ui_driehoek(x, y, x + w, y, x + w, y + h, k);
     ui_driehoek(x, y, x + w, y + h, x, y + h, k);
 }
+void ui_verloop(float x, float y, float w, float h, Kleur boven, Kleur onder) {
+    if (s_ui_n + 6 > MAX_UI) return;
+    const uint8_t b[4] = { kb(boven.r), kb(boven.g), kb(boven.b), kb(boven.a) };
+    const uint8_t o[4] = { kb(onder.r), kb(onder.g), kb(onder.b), kb(onder.a) };
+    UIVtx* v = &s_ui[s_ui_n];
+    v[0].x = x;     v[0].y = y;     memcpy(v[0].k, b, 4);
+    v[1].x = x + w; v[1].y = y;     memcpy(v[1].k, b, 4);
+    v[2].x = x + w; v[2].y = y + h; memcpy(v[2].k, o, 4);
+    v[3].x = x;     v[3].y = y;     memcpy(v[3].k, b, 4);
+    v[4].x = x + w; v[4].y = y + h; memcpy(v[4].k, o, 4);
+    v[5].x = x;     v[5].y = y + h; memcpy(v[5].k, o, 4);
+    s_ui_n += 6;
+}
+void ui_afgerond(float x, float y, float w, float h, float r, Kleur k) {
+    if (w <= 0 || h <= 0) return;
+    if (r > w * 0.5f) r = w * 0.5f;
+    if (r > h * 0.5f) r = h * 0.5f;
+    if (r < 1.0f) { ui_rect(x, y, w, h, k); return; }
+    ui_rect(x + r, y, w - 2.0f * r, h, k);
+    ui_rect(x, y + r, r, h - 2.0f * r, k);
+    ui_rect(x + w - r, y + r, r, h - 2.0f * r, k);
+    static const int N = 5;
+    const float cx[4] = { x + w - r, x + r, x + r, x + w - r };
+    const float cy[4] = { y + r, y + r, y + h - r, y + h - r };
+    const float a0[4] = { -PI_F * 0.5f, PI_F, PI_F * 0.5f, 0.0f };
+    for (int c = 0; c < 4; c++) {
+        for (int i = 0; i < N; i++) {
+            const float a = a0[c] + (float)i * (PI_F * 0.5f) / N;
+            const float b = a0[c] + (float)(i + 1) * (PI_F * 0.5f) / N;
+            ui_driehoek(cx[c], cy[c], cx[c] + cosf(a) * r, cy[c] + sinf(a) * r, cx[c] + cosf(b) * r, cy[c] + sinf(b) * r, k);
+        }
+    }
+}
+void ui_kader(float x, float y, float w, float h, float r, float dik, Kleur k) {
+    if (w <= 0 || h <= 0 || dik <= 0) return;
+    if (r > w * 0.5f) r = w * 0.5f;
+    if (r > h * 0.5f) r = h * 0.5f;
+    if (r < 1.0f) {
+        ui_rect(x, y, w, dik, k);
+        ui_rect(x, y + h - dik, w, dik, k);
+        ui_rect(x, y, dik, h, k);
+        ui_rect(x + w - dik, y, dik, h, k);
+        return;
+    }
+    ui_rect(x + r, y, w - 2.0f * r, dik, k);
+    ui_rect(x + r, y + h - dik, w - 2.0f * r, dik, k);
+    ui_rect(x, y + r, dik, h - 2.0f * r, k);
+    ui_rect(x + w - dik, y + r, dik, h - 2.0f * r, k);
+    static const int N = 5;
+    const float cx[4] = { x + w - r, x + r, x + r, x + w - r };
+    const float cy[4] = { y + r, y + r, y + h - r, y + h - r };
+    const float a0[4] = { -PI_F * 0.5f, PI_F, PI_F * 0.5f, 0.0f };
+    for (int c = 0; c < 4; c++) {
+        for (int i = 0; i < N; i++) {
+            const float a = a0[c] + (float)i * (PI_F * 0.5f) / N;
+            const float b = a0[c] + (float)(i + 1) * (PI_F * 0.5f) / N;
+            ui_lijn(cx[c] + cosf(a) * (r - dik * 0.5f), cy[c] + sinf(a) * (r - dik * 0.5f),
+                    cx[c] + cosf(b) * (r - dik * 0.5f), cy[c] + sinf(b) * (r - dik * 0.5f), dik, k);
+        }
+    }
+}
+void ui_pil(float x, float y, float w, float h, Kleur k) { ui_afgerond(x, y, w, h, h * 0.5f, k); }
 void ui_lijn(float x0, float y0, float x1, float y1, float dik, Kleur k) {
     const float dx = x1 - x0, dy = y1 - y0, l = sqrtf(dx * dx + dy * dy);
     if (l < 0.01f) return;

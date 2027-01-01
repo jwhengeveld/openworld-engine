@@ -184,5 +184,34 @@ export const de = {
         nodig,
       ],
     },
+    woudenberg: {
+      titel: 'Woudenberg in Originalgröße, ein Spiel von Jan Willem Hengeveld',
+      omschrijving:
+        'Die ganze niederländische Gemeinde Woudenberg als Browsergame: Besuch die Pyramide von Austerlitz, schwimm und fahr Boot im Henschotermeer und erkunde Rathaus, Cultuurhuis und Dorpskerk. Von Jan Willem Hengeveld.',
+      naam: 'Woudenberg',
+      lead: 'Die ganze Gemeinde in Originalgröße, in deinem Browser. Lauf, fahr Rad, schwimm, fahr Boot und rase durch Woudenberg.',
+      buur: 'Im Spiel kannst du auch nach Nieuwegein wechseln, mit Cityplaza, Fort Jutphaas und den Schleusen von Vreeswijk.',
+      download: 'Die App beginnt in Nieuwegein; Woudenberg wählst du im Menü.',
+      zip: 'Nieuwegein ist enthalten; Woudenberg lädst du als Stadtpaket im Menü.',
+      kun: [
+        [
+          'Unterwegs',
+          'Zu Fuß, mit dem Rad, schwimmend, im Boot und mit dem Auto durch alle Viertel von Woudenberg und die Wälder von Den Treek-Henschoten.',
+        ],
+        [
+          'Pyramide & Henschotermeer',
+          'Die Pyramide von Austerlitz auf echten Höhendaten und der See Henschotermeer mit Sandstränden, Stegen, Booten und Schwimmlinien.',
+        ],
+        [
+          'Wahrzeichen',
+          'Rathaus mit Polizeiposten, Cultuurhuis, Feuerwehr, Dorpskerk, Schloss Geerestein, Landgut De Boom, Schulen und Läden mit echten Logos.',
+        ],
+        ['Rennen & Kart', 'Dynamische Ideallinie, Startampel, Drift-Nitro und Kartrennen mit Power-ups in Woudenberg.'],
+        ['ÖPNV', 'Echte U-OV-Buslinien (80, 82, 298, 380, 680 und 683) an 138 Haltestellen.'],
+        ['Ansicht', 'Auf der Straße, von oben oder als Miniatur. Wechseln geht immer.'],
+        ['Wetter', 'Vier Jahreszeiten, Tag und Nacht, Sonne, Regen, Nebel und Schnee.'],
+        nodig,
+      ],
+    },
   },
 };

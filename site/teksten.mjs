@@ -1,4 +1,4 @@
-// Alle teksten van de stadssites (nieuwegein.jwh.app en ijsselstein.jwh.app), in het Nederlands en het Engels; Duits en Frans staan in taal/. Aanpassen doe je hier.
+// Alle teksten van de stadssites (nieuwegein.jwh.app, ijsselstein.jwh.app en woudenberg.jwh.app), in het Nederlands en het Engels; Duits en Frans staan in taal/. Aanpassen doe je hier.
 // Een taal erbij: maak een set met dezelfde sleutels, zet haar in TALEN en geef de beelden in tools/beelden.json een onderschrift in die taal.
 // Onder `steden` staat wat per stad anders is; de rest geldt voor elke stad. {start} is een grootte die de bouwstap uitrekent.
 // De teksten over de persoon en de projecten komen van jwh.app, xiwebdesign.nl en doodleportal.com.
@@ -188,6 +188,38 @@ const nl = {
         ],
       ],
     },
+    woudenberg: {
+      titel: 'Woudenberg op ware grootte, een spel van Jan Willem Hengeveld',
+      omschrijving:
+        'Heel Woudenberg nagebouwd als spel in de browser: beklim de Pyramide van Austerlitz, zwem en vaar in het Henschotermeer en rijd langs het Raadhuis, Cultuurhuis en de Dorpskerk. Gemaakt door Jan Willem Hengeveld.',
+      naam: 'Woudenberg',
+      lead: 'De hele gemeente op ware grootte, in je browser. Loop, fiets, zwem, vaar en race door Woudenberg.',
+      buur: 'In het spel kun je ook overstappen naar Nieuwegein, met Cityplaza, Fort Jutphaas en de sluizen van Vreeswijk.',
+      download: 'Het programma begint in Nieuwegein; Woudenberg kies je in het menu.',
+      zip: 'Nieuwegein zit erin; Woudenberg haal je als pakket op in het menu.',
+      kun: [
+        [
+          'Onderweg',
+          'Lopen, fietsen, zwemmen, varen en autorijden door alle wijken van Woudenberg en de bossen van Den Treek-Henschoten.',
+        ],
+        [
+          'Pyramide & Henschotermeer',
+          'De aarden Pyramide van Austerlitz op het echte hoogteprofiel en het Henschotermeer met zandstranden, steigers, sloepen en zwemlijnen.',
+        ],
+        [
+          'Herkenbare gebouwen',
+          'Het Raadhuis met Politiepost, het Cultuurhuis, de Brandweer, de Dorpskerk, Kasteel Geerestein, Landgoed De Boom, scholen en winkels met eigen logo’s.',
+        ],
+        ['Racen & karten', 'Rijd met dynamische racelijn, startlichten, drift-nitro en karten met power-ups over de straten van Woudenberg.'],
+        ['Openbaar vervoer', 'Met echte U-OV buslijnen (80, 82, 298, 380, 680 en 683) langs 138 bushaltes.'],
+        ['Beeld', 'Op straat, van bovenaf of als miniatuur. Wisselen kan altijd.'],
+        ['Weer', 'Vier seizoenen, dag en nacht, zon, regen, mist en sneeuw.'],
+        [
+          'Nodig',
+          'Een computer met een recente versie van Chrome, Edge of Safari. Het spel gebruikt WebGPU en anders WebGL 2. Op een telefoon of tablet kan het ook, met eenvoudiger beeld.',
+        ],
+      ],
+    },
   },
 };
 
@@ -365,6 +397,38 @@ const en = {
         ['Picture', 'At street level, from above or as a miniature. Switch whenever you like.'],
         ['Weather', 'Four seasons, day and night, sun, rain, fog and snow.'],
         ['Finding', 'Places to discover, and secrets that are not on any map.'],
+        [
+          'You need',
+          'A computer with a recent version of Chrome, Edge or Safari. The game uses WebGPU, or else WebGL 2. A phone or tablet works too, with simpler graphics.',
+        ],
+      ],
+    },
+    woudenberg: {
+      titel: 'Woudenberg at full scale, a game by Jan Willem Hengeveld',
+      omschrijving:
+        'The whole Dutch municipality of Woudenberg rebuilt as a browser game: visit the Pyramid of Austerlitz, swim and boat on the Henschotermeer and drive past the town hall, Cultuurhuis and Dorpskerk. Made by Jan Willem Hengeveld.',
+      naam: 'Woudenberg',
+      lead: 'The whole municipality at full scale, in your browser. Walk, cycle, swim, boat and race through Woudenberg.',
+      buur: 'In the game you can also switch to Nieuwegein, with Cityplaza, Fort Jutphaas and the locks of Vreeswijk.',
+      download: 'The app starts in Nieuwegein; you pick Woudenberg from the menu.',
+      zip: 'It holds Nieuwegein; Woudenberg downloads as a city pack from the menu.',
+      kun: [
+        [
+          'On the move',
+          'Walk, cycle, swim, boat and drive through every neighbourhood of Woudenberg and the woods of Den Treek-Henschoten.',
+        ],
+        [
+          'Pyramid & Henschotermeer',
+          'The Pyramid of Austerlitz on real elevation data and the Henschotermeer lake with sandy beaches, jetties, boats and swim lines.',
+        ],
+        [
+          'Landmarks',
+          'Town hall and police post, Cultuurhuis, fire station, Dorpskerk, Geerestein Castle, De Boom estate, schools and shops with real local logos.',
+        ],
+        ['Racing & karting', 'Dynamic racing line, start gantry lights, drift-to-nitro and karting with power-ups on Woudenberg streets.'],
+        ['Public transport', 'Real U-OV bus lines (80, 82, 298, 380, 680 and 683) serving 138 bus stops.'],
+        ['Picture', 'At street level, from above or as a miniature. Switch whenever you like.'],
+        ['Weather', 'Four seasons, day and night, sun, rain, fog and snow.'],
         [
           'You need',
           'A computer with a recent version of Chrome, Edge or Safari. The game uses WebGPU, or else WebGL 2. A phone or tablet works too, with simpler graphics.',

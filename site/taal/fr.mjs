@@ -184,5 +184,34 @@ export const fr = {
         nodig,
       ],
     },
+    woudenberg: {
+      titel: 'Woudenberg à taille réelle, un jeu de Jan Willem Hengeveld',
+      omschrijving:
+        'Toute la commune néerlandaise de Woudenberg en jeu dans le navigateur : découvrez la Pyramide d’Austerlitz, nagez et naviguez sur le Henschotermeer et explorez la mairie, le Cultuurhuis et la Dorpskerk. Par Jan Willem Hengeveld.',
+      naam: 'Woudenberg',
+      lead: 'Toute la commune à taille réelle, dans votre navigateur. Marchez, pédalez, nagez, naviguez et faites la course à Woudenberg.',
+      buur: 'Dans le jeu, vous pouvez aussi passer à Nieuwegein, avec Cityplaza, Fort Jutphaas et les écluses de Vreeswijk.',
+      download: 'L’application commence à Nieuwegein ; Woudenberg se choisit dans le menu.',
+      zip: 'Nieuwegein est incluse ; Woudenberg se télécharge comme pack de ville dans le menu.',
+      kun: [
+        [
+          'En route',
+          'À pied, à vélo, à la nage, en bateau et en voiture dans tous les quartiers de Woudenberg et les bois de Den Treek-Henschoten.',
+        ],
+        [
+          'Pyramide & Henschotermeer',
+          'La Pyramide d’Austerlitz sur le vrai relief et le lac Henschotermeer avec plages de sable, pontons, bateaux et lignes de nage.',
+        ],
+        [
+          'Monuments',
+          'Mairie et poste de police, Cultuurhuis, caserne des pompiers, Dorpskerk, château de Geerestein, domaine De Boom, écoles et commerces avec vrais logos.',
+        ],
+        ['Course & kart', 'Trajectoire dynamique, feux de départ, nitro en dérapage et karting avec bonus dans Woudenberg.'],
+        ['Transports', 'Vraies lignes de bus U-OV (80, 82, 298, 380, 680 et 683) sur 138 arrêts.'],
+        ['Vue', 'Dans la rue, d’en haut ou en miniature. Vous changez quand vous voulez.'],
+        ['Météo', 'Quatre saisons, jour et nuit, soleil, pluie, brouillard et neige.'],
+        nodig,
+      ],
+    },
   },
 };

@@ -1,23 +1,35 @@
 {
   "naam": "Frankrijk",
   "regio": "FR",
-  "versie": "1.0.1",
-  "engineMin": "2.6.0",
+  "versie": "1.1.0",
+  "engineMin": "2.9.0",
   "maker": {
     "naam": "jwhengeveld"
   },
   "repository": "https://github.com/jwhengeveld/openworld-fr",
-  "beschrijving": "Franse borden en kentekens, blauwe straatnaamborden met een groene rand, politie en ambulance.",
+  "beschrijving": "Franse borden met sauf, kentekens met dubbele blauwe strook, blauw-groene straatnaamborden, kalksteengevels, Autoroute-stijl en SNCF-kleuren.",
   "beschrijvingen": {
-    "en": "French road signs and number plates, blue street names with a green border, police and ambulance."
+    "en": "French road signs, SIV number plates, blue-and-green street name signs, Police Nationale, limestone facades, Autoroute style and SNCF train liveries."
   },
   "bronvermelding": [
-    "Borden, strepen en kentekens: zelf getekend"
+    "Borden, strepen, gevelpalet en kentekens: zelf getekend / openbaar"
   ],
   "switch": {
     "rijdt": "rechts",
-    "kenteken": [243, 243, 240],
-    "politie": [244, 245, 246],
-    "streep": [29, 63, 148]
+    "kenteken": [
+      243,
+      243,
+      240
+    ],
+    "politie": [
+      244,
+      245,
+      246
+    ],
+    "streep": [
+      11,
+      63,
+      158
+    ]
   }
 }

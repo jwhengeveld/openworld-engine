@@ -9,6 +9,7 @@ import {
   screenSize,
 } from 'three/tsl';
 import { G, GEB, TNX, TNY, TEGEL, pak, patch } from '../kern/core.js';
+import { STAD } from '../kern/stad.js';
 import { vlak16, rij } from './tegel.js';
 import { scene, masker } from './world.js';
 import { gf } from './grond.js';
@@ -33,6 +34,9 @@ const SPIEGEL = /* glsl */ `uniform sampler2D tBeeld,tDiepte;
 export async function water() {
   const p = await pak('water');
   const oever = { value: null };
+  const helderExpr = (STAD.helderWater || []).length
+    ? `clamp(${STAD.helderWater.map(([x0, z0, x1, z1]) => `step(${gf(x0)},vW.x)*step(vW.x,${gf(x1)})*step(${gf(z0)},vW.z)*step(vW.z,${gf(z1)})`).join('+')},0.,1.)`
+    : '0.';
   const echt = !G.q.simpel,
     beeld = echt && viewportSharedTexture();
   if (beeld) beeld.value.minFilter = beeld.value.magFilter = T.LinearFilter;
@@ -61,25 +65,28 @@ export async function water() {
         ...(echt && { tBeeld: beeld, tDiepte: viewportDepthTexture() }),
       },
       // uOever: r = water binnen 8 m (0,5 op de waterlijn, 1 midden op breed water), g = water binnen 24 m (laag = sloot)
-      fHead: /* glsl */ `${echt ? SPIEGEL : ''} uniform sampler2D uOever; uniform sampler2D uMask; float gRuw,gKroos;
+      fHead: /* glsl */ `${echt ? SPIEGEL : ''} uniform sampler2D uOever; uniform sampler2D uMask; float gRuw,gKroos,gHelder;
  vec3 vnd(vec2 p){ vec2 i=floor(p),f=fract(p); vec2 u=f*f*(3.-2.*f),du=6.*f*(1.-f); float a=h21(i),b=h21(i+vec2(1.,0.)),c=h21(i+vec2(0.,1.)),d=h21(i+vec2(1.,1.)); float k=a-b-c+d; return vec3(a+(b-a)*u.x+(c-a)*u.y+k*u.x*u.y, du*(vec2(b-a,c-a)+k*u.yx)); }
  vec2 golf(vec2 p,vec2 r,float L,float snel,float h,float fw){ vec2 s=vec2(-r.y,r.x); vec3 n=vnd(vec2((dot(p,r)-uTime*snel)/L,dot(p,s)/(L*2.1))); return (r*n.y+s*(n.z*.48))*h*smoothstep(L*.8,L*.2,fw); }
  float vlg(vec2 p){ return smoothstep(.32,.72,vn(p*.028-vec2(uTime*.055,uTime*.032))*.65+vn(p*.093-vec2(uTime*.12,uTime*.07))*.35); }
  vec2 kring(vec2 p,float z){ vec2 ic=floor(p),fc=fract(p)-.5; float ph=fract(uTime*1.15+h21(ic+z)); fc-=(h22(ic+z)-.5)*.3; float a=length(fc)-ph*.42; return normalize(fc+vec2(.0001,.0001))*sin(a*55.)*smoothstep(.09,.0,abs(a))*(1.-ph); }`,
       fColor: /* glsl */ `{ /* boven een tegel die niet binnenkwam (254 in het masker) steekt geen sloot door het effen vlak */ ivec2 tg=ivec2(int(floor((vW.x-(${gf(GEB.x)}))/250.)),int(floor((${gf(GEB.z + GEB.h)}-vW.z)/250.))); if(tg.x>=0&&tg.y>=0&&tg.x<${TNX}&&tg.y<${TNY}){ float mk=texelFetch(uMask,tg,0).r; if(mk>.99&&mk<.998)discard; }
  vec2 ou=vec2((vW.x-(${gf(GEB.x)}))/${gf(GEB.w)},(vW.z-(${gf(GEB.z)}))/${gf(GEB.h)}); vec4 ov=textureLod(uOever,ou,0.); float diep=clamp((ov.r-.5)*2.,0.,1.); vec3 V=normalize(cameraPosition-vW);
+ gHelder=${helderExpr};
  float mud=fbm(vW.xz*.03); vec3 midden=mix(vec3(.007,.022,.022),vec3(.016,.030,.018),mud); vec3 ondiep=mix(vec3(.052,.056,.026),vec3(.036,.050,.030),mud)*(.8+.4*fbm(vW.xz*.9));
- diffuseColor.rgb=mix(ondiep*(.55+.7*clamp(V.y*1.6,0.,1.)),midden,smoothstep(0.,.62,diep))*(.82+.42*vlg(vW.xz))*(.88+.24*fbm(vW.xz*.11));
- // kroos: vlekken in sloten, tegen de kant aan
- float sloot=smoothstep(.34,.14,ov.g)*(1.-uSnow)*(1.-uAut*.6); gKroos=0.; float fwk=length(fwidth(vW.xz)); if(sloot>.01){ float veld=smoothstep(.54,.72,fbm(vW.xz*.11+31.)+(fbm(vW.xz*1.3)-.5)*.22)*sloot; float blad=mix(smoothstep(.30,.52,vn(vW.xz*17.+vec2(uTime*.03,0.))),.62,smoothstep(.015,.07,fwk)); gKroos=veld*blad; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.125,.018)*(.72+.56*vn(vW.xz*2.7)),gKroos); } }`,
+ // helder recreatiemeer (STAD.helderWater, o.a. Henschotermeer): turkoois-smaragden ondiepe zandbodem naar diep spiegelend blauwgroen zonder kroos
+ if(gHelder>.5){ float caust=pow(.5+.5*sin(vW.x*1.4+uTime*1.3+sin(vW.z*1.7-uTime*.9)*1.6)*sin(vW.z*1.2-uTime*1.1+cos(vW.x*1.5+uTime*.8)*1.4),2.5); vec3 zandBodem=vec3(.24,.23,.15)*(.88+.28*caust); vec3 meerOndiep=mix(zandBodem,vec3(.048,.165,.148),smoothstep(0.,.38,diep)); vec3 meerDiep=vec3(.010,.048,.066); ondiep=meerOndiep; midden=meerDiep; }
+ diffuseColor.rgb=mix(ondiep*(.55+.7*clamp(V.y*1.6,0.,1.)),midden,smoothstep(0.,mix(.62,.78,gHelder),diep))*(.82+.42*vlg(vW.xz))*(.88+.24*fbm(vW.xz*.11));
+ // kroos: vlekken in sloten, nooit in helder recreatiewater
+ float sloot=smoothstep(.34,.14,ov.g)*(1.-uSnow)*(1.-uAut*.6)*(1.-gHelder); gKroos=0.; float fwk=length(fwidth(vW.xz)); if(sloot>.01){ float veld=smoothstep(.54,.72,fbm(vW.xz*.11+31.)+(fbm(vW.xz*1.3)-.5)*.22)*sloot; float blad=mix(smoothstep(.30,.52,vn(vW.xz*17.+vec2(uTime*.03,0.))),.62,smoothstep(.015,.07,fwk)); gKroos=veld*blad; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.125,.018)*(.72+.56*vn(vW.xz*2.7)),gKroos); } }`,
       fNormal: /* glsl */ `{ vec2 p=vW.xz; float fw=1.5*sqrt(length(dFdx(p))*length(dFdy(p))); vec4 ov=textureLod(uOever,vec2((p.x-(${gf(GEB.x)}))/${gf(GEB.w)},(p.y-(${gf(GEB.z)}))/${gf(GEB.h)}),0.); float open=smoothstep(.12,.55,ov.g), luw=mix(.55,1.,smoothstep(.45,.85,ov.r));
  // windvlagen: velden met meer of minder rimpel die met de wind meeschuiven
  float vlaag=vlg(p);
- float kracht=(.45+1.1*uWind)*(.35+1.15*vlaag)*luw;
+ float kracht=(.45+1.1*uWind)*(.35+1.15*vlaag)*luw*mix(1.,.68,gHelder);
  vec2 q=golf(p,vec2(.85,.527),6.5,1.5,.050*open,fw)+golf(p,vec2(.64,.768),2.3,.95,.048,fw)+golf(p,vec2(.985,.17),.95,.62,.038,fw)+golf(p,vec2(.45,.893),.41,.40,.028,fw)+golf(p,vec2(.93,-.37),.17,.24,.018,fw);
  q*=kracht*(1.-gKroos);
  if(uWet>.6){ vec2 k=kring(p*2.1,0.)+kring(p*3.3+vec2(.37,.61),7.); q+=k*.17*smoothstep(.6,.8,uWet)*smoothstep(.16,.04,fw)*(1.-gKroos); }
- gRuw=mix(clamp(.028+smoothstep(.2,2.6,fw)*(.045+.11*vlaag),.028,.2),.55,gKroos);
+ gRuw=mix(clamp(.028+smoothstep(.2,2.6,fw)*(.045+.11*vlaag),.028,.2)*mix(1.,.55,gHelder),.55,gKroos);
  normal=normalize((viewMatrix*vec4(normalize(vec3(-q.x,1.,-q.y)),0.)).xyz); }`,
       fRough: 'roughnessFactor=gRuw;',
       // glinstering: losse vonken in de baan van de zon, van ver een zachte streep

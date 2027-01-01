@@ -93,4 +93,4 @@ static void scherm(void) {
     bij_lijn(s_l->h[s_h].s, 3, &x, &z, &h);
     if (hypotf(x - g_ik.x, z - g_ik.z) < 160 && !s_open) wijzer(x, grond(x, z, g_ik.y + 2).h + 3, z, s_l->h[s_h].naam);
 }
-const Spel SPEL_BUS = { begin, stop, stap, teken, scherm, plek };
+const Spel SPEL_BUS = { begin, stop, stap, teken, scherm, plek, NULL, NULL, NULL, NULL, NULL };

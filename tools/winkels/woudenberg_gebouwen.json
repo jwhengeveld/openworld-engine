@@ -1,0 +1,121 @@
+{
+  "gebouw:raadhuis": {
+    "naam": "Gemeente Woudenberg",
+    "url": "https://www.woudenberg.nl",
+    "wiki": "Wapen van Woudenberg",
+    "kleur": "#15304d",
+    "fg": "#ffffff",
+    "sub": "GEMEENTE WOUDENBERG"
+  },
+  "gebouw:politie": {
+    "naam": "Politie",
+    "wiki": "Politie Nederland logo",
+    "kleur": "#1e3a8a",
+    "fg": "#facc15",
+    "sub": "POLITIEPOST"
+  },
+  "gebouw:brandweer": {
+    "naam": "Brandweer",
+    "wiki": "Brandweer Nederland logo",
+    "kleur": "#b91c1c",
+    "fg": "#ffffff",
+    "sub": "WOUDENBERG"
+  },
+  "gebouw:cultuurhuis": {
+    "naam": "Cultuurhuis Woudenberg",
+    "url": "https://www.cultuurhuiswoudenberg.nl",
+    "kleur": "#f4f5f0",
+    "fg": "#475d48",
+    "sub": "& BIBLIOTHEEK"
+  },
+  "gebouw:griftschool": {
+    "naam": "Griftschool",
+    "url": "https://www.griftschool.nl",
+    "kleur": "#e2ecf4",
+    "fg": "#0284c7",
+    "sub": "OBS WOUDENBERG"
+  },
+  "gebouw:julianaschool": {
+    "naam": "Koningin Julianaschool",
+    "url": "https://www.koninginjulianaschool.nl",
+    "kleur": "#1d4ed8",
+    "fg": "#ffffff",
+    "sub": "WOUDENBERG"
+  },
+  "gebouw:olijfboom": {
+    "naam": "De Olijfboom",
+    "url": "https://www.olijfboomwoudenberg.nl",
+    "kleur": "#fafaf9",
+    "fg": "#3f6212",
+    "sub": "BASISSCHOOL"
+  },
+  "gebouw:ligthart": {
+    "naam": "Jan Ligthartschool",
+    "url": "https://www.janligthartschool.nl",
+    "kleur": "#9a3412",
+    "fg": "#fff7ed",
+    "sub": "BASISSCHOOL"
+  },
+  "gebouw:wartburg": {
+    "naam": "De Wartburg",
+    "url": "https://www.dewartburgwoudenberg.nl",
+    "kleur": "#1e3a8a",
+    "fg": "#eff6ff",
+    "sub": "BASISSCHOOL"
+  },
+  "gebouw:pyramide": {
+    "naam": "Pyramide van Austerlitz",
+    "url": "https://www.pyramidevanausterlitz.nl",
+    "kleur": "#1e3a2f",
+    "fg": "#fde68a",
+    "sub": "ANNO 1804"
+  },
+  "gebouw:henschotermeer": {
+    "naam": "Henschotermeer",
+    "url": "https://www.henschotermeer.nl",
+    "kleur": "#0f4c5c",
+    "fg": "#f8fafc",
+    "sub": "RECREATIEGEBIED"
+  },
+  "gebouw:dorpskerk": {
+    "naam": "Dorpskerk Woudenberg",
+    "url": "https://www.hervormdwoudenberg.nl",
+    "kleur": "#2b211a",
+    "fg": "#f5e6c8",
+    "sub": "MIDDENSTRAAT 20"
+  },
+  "gebouw:schimmel": {
+    "naam": "Hotel Schimmel",
+    "url": "https://www.schimmelwoudenberg.nl",
+    "kleur": "#1e293b",
+    "fg": "#f8fafc",
+    "sub": "HOTEL & RESTAURANT"
+  },
+  "gebouw:welkoop": {
+    "naam": "Welkoop",
+    "url": "https://www.welkoop.nl",
+    "wiki": "Welkoop logo",
+    "kleur": "#14532d",
+    "fg": "#ffffff",
+    "sub": "WOUDENBERG"
+  },
+  "gebouw:lapiazza": {
+    "naam": "La Piazza",
+    "kleur": "#1e293b",
+    "fg": "#f8fafc",
+    "sub": "DE NIEUWE POORT"
+  },
+  "gebouw:sportpark": {
+    "naam": "Sportpark De Grift",
+    "kleur": "#14532d",
+    "fg": "#f0fdf4",
+    "sub": "WOUDENBERG"
+  },
+  "gebouw:strandhuis": {
+    "naam": "Het Oude Strandhuis",
+    "url": "https://www.hetoudestrandhuis.nl",
+    "kleur": "#2a211b",
+    "fg": "#f8fafc",
+    "sub": "HENSCHOTERMEER"
+  }
+}

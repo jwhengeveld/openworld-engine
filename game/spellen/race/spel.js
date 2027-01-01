@@ -56,6 +56,16 @@ export default {
       std: 'mustang',
       opties: AUTOS.map(([w, t, kleur]) => ({ w, t, kleur })),
     },
+    {
+      sleutel: 'sfeer',
+      naam: 'Sfeer',
+      std: 'goud',
+      opties: [
+        { w: 'goud', t: 'Gouden uur' },
+        { w: 'nat', t: 'Nat asfalt' },
+        { w: 'neon', t: 'Avondneon' },
+      ],
+    },
     politie(() => (G.set.politie === false ? 'uit' : 'aan')),
   ],
   bouw() {
@@ -70,8 +80,16 @@ export default {
   start(w = {}) {
     zetLive(false);
     if (w.politie) setPolitieEnabled(w.politie === 'aan');
-    G.hour = 20.1; // de zon staat laag
-    setWeather('helder', true);
+    if (w.sfeer === 'nat') {
+      G.hour = 18.8;
+      setWeather('regen', true);
+    } else if (w.sfeer === 'neon') {
+      G.hour = 22.2;
+      setWeather('helder', true);
+    } else {
+      G.hour = 20.1; // de zon staat laag
+      setWeather('helder', true);
+    }
     setSeason('zomer', true);
     applyHandlingPreset('supercar');
     const q = startWeg(),

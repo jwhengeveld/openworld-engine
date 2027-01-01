@@ -1,6 +1,7 @@
 // Strepen en vangrails op de grote wegen, per vak van 125 meter rond de speler. Waar Rijkswaterstaat ze heeft ingemeten komen ze uit data/snelweg.json; overal elders worden ze gemeten op het asfalt van de stad zelf, dus elke stad krijgt ze vanzelf.
 import * as T from 'three';
 import { G, TEGEL, tk, patch, cls, clsTop, tegelOp, ground, addSeg, wegSeg, taak } from '../../kern/core.js';
+import { LAND } from '../../kern/land.js';
 import { ZIJ } from '../../kern/stad.js';
 import { net } from '../net.js';
 import { rijbaan } from './rijbaan.js';
@@ -355,7 +356,7 @@ export function buildBelijning(s) {
   });
   wit = patch(
     new T.MeshStandardMaterial({
-      color: 0xd9dad6,
+      color: new T.Color(LAND.snelwegen?.streep || '#d9dad6'),
       roughness: 0.6,
       transparent: true,
       depthWrite: false,
@@ -373,15 +374,30 @@ export function buildBelijning(s) {
       fColor: 'float zs=smoothstep(.22,.60,vn(vW.xz*7.)*.6+vn(vW.xz*23.)*.4); diffuseColor.rgb*=mix(1.,.74+.26*zs,smoothstep(60.,10.,vZ.y)); diffuseColor.a=min(1.,vZ.x*1.25)*(1.-uSnow*.8);', // prettier-ignore
     }
   );
-  staal = patch(new T.MeshStandardMaterial({ color: 0x8b9094, roughness: 0.42, metalness: 0.6, side: T.DoubleSide }), {
-    key: 'vangrail',
-    fEmis: 'totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,1.);',
-  });
-  beton = patch(new T.MeshStandardMaterial({ color: 0x9c9a93, roughness: 0.9, side: T.DoubleSide }), {
-    key: 'barrier',
-    fEmis: 'totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,1.);',
-    fColor: 'diffuseColor.rgb*=.82+.3*vn(vW.xz*.7+vW.y*2.)*(.6+.4*vn(vW.xz*9.));',
-  });
+  staal = patch(
+    new T.MeshStandardMaterial({
+      color: new T.Color(LAND.snelwegen?.vangrail || '#8b9094'),
+      roughness: 0.42,
+      metalness: 0.6,
+      side: T.DoubleSide,
+    }),
+    {
+      key: 'vangrail',
+      fEmis: 'totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,1.);',
+    }
+  );
+  beton = patch(
+    new T.MeshStandardMaterial({
+      color: new T.Color(LAND.snelwegen?.barrier || '#9c9a93'),
+      roughness: 0.9,
+      side: T.DoubleSide,
+    }),
+    {
+      key: 'barrier',
+      fEmis: 'totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,1.);',
+      fColor: 'diffuseColor.rgb*=.82+.3*vn(vW.xz*.7+vW.y*2.)*(.6+.4*vn(vW.xz*9.));',
+    }
+  );
 }
 /** houdt de vakken rond de speler bij */
 export function updateBelijning(dt, x, z) {

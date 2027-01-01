@@ -1,14 +1,17 @@
 // Hoe elk type reizigerstrein eruitziet, in maten: de doorsnede, de neus, de deuren, de ramen en de kleuren. bak.js bouwt er de bakken van.
 // Vorm en verhoudingen zijn die van de treinen op het Nederlandse spoor; zonder merk of bedrijfsnaam, en het regionale type heeft bedachte kleuren.
 // Maten in meters: y boven de railkop, x langs de bak met de neus naar +x. Afstanden bij `neus` gaan vanaf de punt naar achteren.
-export const GEEL = [0.8, 0.47, 0.01],
-  BLAUW = [0.01, 0.04, 0.15],
-  WIT = [0.66, 0.67, 0.66],
-  ZWART = [0.012, 0.013, 0.015],
-  DAK = [0.2, 0.205, 0.21],
-  GRIJS = [0.3, 0.31, 0.32],
-  LICHT = [0.52, 0.54, 0.54],
-  GROEN = [0.03, 0.13, 0.12];
+import { LAND } from '../kern/land.js';
+
+const _TK = LAND.treinen?.kleuren || {};
+export const GEEL = _TK.geel || [0.8, 0.47, 0.01],
+  BLAUW = _TK.blauw || [0.01, 0.04, 0.15],
+  WIT = _TK.wit || [0.66, 0.67, 0.66],
+  ZWART = _TK.zwart || [0.012, 0.013, 0.015],
+  DAK = _TK.dak || [0.2, 0.205, 0.21],
+  GRIJS = _TK.grijs || [0.3, 0.31, 0.32],
+  LICHT = _TK.licht || [0.52, 0.54, 0.54],
+  GROEN = _TK.groen || [0.03, 0.13, 0.12];
 
 /* prof: [hoogte, halve breedte] van de onderrand tot de nok. `vrij`: tot die hoogte is de bak open rond een draaistel.
    vloer: vloerhoogte bij de deuren. deur: { b breedte, y0, y1, enkel, kop en mid: plaatsen, r1: bovenkant van het ruitje }.

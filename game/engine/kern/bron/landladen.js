@@ -1,10 +1,14 @@
 // Haalt het land van een stad op: uit het spel zelf (landen/<code>/), of uit een toegevoegd landpakket.
+// Biedt ook helpers voor herbruikbare landspecifieke bestanden en .glb-modellen (LAND.modellen).
 import { landInStad, landPakket, landVan } from './landkeuze.js';
-import { laadCode, pakketLijst, pakketMeta } from './pakket.js';
+import { laadCode, pakketAdres, pakketLijst, pakketMeta } from './pakket.js';
 import { haalAanbod } from './aanbod.js';
+import { LAND } from '../land.js';
+import { laadGlb } from '../../bouw/glb.js';
 
 const WORTEL = new URL('../../../', import.meta.url).href;
 let lijst = null;
+const modelCache = new Map();
 const json = p => fetch(WORTEL + p).then(r => (r.ok ? r.json() : {}));
 /** de landen die bij het spel zitten. De lichte app (steden.json, "licht") heeft geen land in zich: dat haalt de speler op */
 export const landenHier = () =>
@@ -39,6 +43,39 @@ export async function landAdres(code, bestand = 'land.js') {
     }
   }
   return (await landenHier()).includes(code) ? `${WORTEL}landen/${code}/${bestand}` : null;
+}
+
+/** geeft een ophaalbaar adres voor een willekeurig bestand (bijv. modellen/treinen/train-sng.glb) in een landpakket */
+export async function landBestand(code, pad) {
+  const c = (code || LAND.id || '').toLowerCase();
+  if (!c || !pad) return null;
+  const id = landPakket(c);
+  if (await pakketMeta(id).catch(() => null)) {
+    const u = await pakketAdres(id, pad).catch(() => null);
+    if (u) return u;
+  }
+  return (await landenHier()).includes(c) ? `${WORTEL}landen/${c}/${pad}` : null;
+}
+
+/** laadt en kloont een herbruikbaar .glb-model uit LAND.modellen[categorie][naam] (gecachet per land/categorie/naam) */
+export async function laadLandModel(categorie, naam, code = LAND.id) {
+  const pad = LAND.modellen?.[categorie]?.[naam];
+  if (!pad) return null;
+  const key = `${code || LAND.id}:${categorie}:${naam}`;
+  if (!modelCache.has(key)) {
+    modelCache.set(
+      key,
+      landBestand(code, pad)
+        .then(url => (url ? laadGlb(url) : null))
+        .catch(e => {
+          modelCache.delete(key);
+          console.warn(`[landmodel] ${key}:`, e?.message || e);
+          return null;
+        })
+    );
+  }
+  const orig = await modelCache.get(key);
+  return orig ? orig.clone(true) : null;
 }
 
 /** het land van deze stad, of niets; cijfers die ook de hulpdraden nodig hebben komen in `stad` zelf te staan */

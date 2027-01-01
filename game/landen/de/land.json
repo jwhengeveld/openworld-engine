@@ -1,23 +1,35 @@
 {
   "naam": "Duitsland",
   "regio": "DE",
-  "versie": "1.0.1",
-  "engineMin": "2.6.0",
+  "versie": "1.1.0",
+  "engineMin": "2.9.0",
   "maker": {
     "naam": "jwhengeveld"
   },
   "repository": "https://github.com/jwhengeveld/openworld-de",
-  "beschrijving": "Duitse borden en witte kentekens, straatnaamborden in zwart op wit, Polizei en Rettungsdienst.",
+  "beschrijving": "Duitse StVO-borden, witte kentekens met D-strook, Polizei en Rettungsdienst, stuc-/okergevels, Autobahn-stijl en DB-treinkleuren.",
   "beschrijvingen": {
-    "en": "German road signs and white number plates, black-on-white street names, police and ambulance."
+    "en": "German StVO road signs, white number plates with D strip, Polizei and Rettungsdienst, stucco/ochre facades, Autobahn style and DB train liveries."
   },
   "bronvermelding": [
-    "Borden, strepen en kentekens: zelf getekend"
+    "Borden, strepen, gevelpalet en kentekens: zelf getekend / openbaar"
   ],
   "switch": {
     "rijdt": "rechts",
-    "kenteken": [243, 243, 240],
-    "politie": [211, 215, 218],
-    "streep": [11, 63, 158]
+    "kenteken": [
+      243,
+      243,
+      240
+    ],
+    "politie": [
+      211,
+      215,
+      218
+    ],
+    "streep": [
+      11,
+      63,
+      158
+    ]
   }
 }

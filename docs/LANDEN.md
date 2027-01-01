@@ -31,8 +31,21 @@ Alles mag ontbreken. Wat er niet staat, komt uit `game/engine/kern/land.js`. Kle
 | `naambord` | `vlak`, `letter`, `rand`, `randDikte`, `kapitaal` (alles in hoofdletters), `groot` (schaal) |
 | `politie` | `lak`, `woord`, `letter`, en één of meer van `baan` (band), `deur` (witte deuren), `onder` (donker onderstel), `blok` (twee kleuren als dambord) |
 | `ambulance` | `lak`, `woord`, `letter`, `nummer`, en `band` of `blok` |
+| `gevels` | `stenen` (6 lineaire RGB-kleuren voor baksteen/stuc) en `dak` (`antraciet`, `bruin`, `rood`) |
+| `snelwegen` | `streep`, `middenstreep`, `vangrail`, `barrier`, `hectoVlak`, `hectoLetter`, `hectoPrefix`, `schildVlak`, `schildLetter`, `bordVlak` |
+| `treinen` | `kleuren` (`geel`, `blauw`, `wit`, `zwart`, `dak`, `grijs`, `licht`, `groen` als lineaire RGB-arrays) |
+| `ov` | `busKleur`, `busAccent` |
+| `modellen` | catalogus van herbruikbare `.glb`-bestanden onder `modellen/` (`treinen`, `bussen`, `voertuigen`, `infra`) |
 | `automix` | hoe vaak elk soort auto voorkomt |
 | `borden.teken` | tekent een verkeersbord, zie hieronder |
+
+### Modulaire opbouw (sinds engine 2.9.0)
+
+Elk land deelt zijn gegevens op in kleine bestanden naast `land.js`: `borden.js`, `kenteken.js`, `politie.js`, `ambulance.js`, `gevels.js`, `snelwegen.js`, `treinen.js`, `automix.js` en `modellen.js`. Zo kunnen bijdragers en agents per onderdeel een pull request maken zonder conflicten.
+
+### Herbruikbare `.glb`-modellen in een landpakket
+
+Zet landelijke modellen (treinen, bussen, auto's, bovenleiding, seinen, vangrails, straatverlichting) in `modellen/<categorie>/<naam>.glb` (**GLB 2.0 zonder Draco/Meshopt**), registreer ze in `modellen.js` en laad ze vanuit de stad of een spel met `laadLandModel(categorie, naam)` uit `'openworld'`. Vermeld licentie en maker in `modellen/LICENTIE-*.txt` en `pack.json`.
 
 Wil je meer dan dit, dan mag `ambulance.teken` de hele wagen beschilderen en `politie.vlak` met `politie.teken` de strepen. `game/landen/nl/` doet dat.
 

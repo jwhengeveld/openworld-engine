@@ -74,6 +74,41 @@ void taak_stap(const Invoer* k, float dt) {
     SPEL[g_taak]->stap(k, dt);
     g_ik.licht = s_sirene && !s_klaar ? 8 : 0;
 }
+void taak_stap_allen(const Invoer in[MAX_SPELERS], float dt) {
+    if (g_taak == T_GEEN) return;
+    if (s_klaar) {
+        for (int i = 0; i < MAX_SPELERS; i++) {
+            if (in[i].nieuw & (K_A | K_B)) { taak_stop(); return; }
+        }
+        return;
+    }
+    s_zegt -= dt; s_groot[0] = 0;
+    if (SPEL[g_taak]->stap_allen) SPEL[g_taak]->stap_allen(in, dt);
+    else {
+        const Invoer* k = &in[0];
+        for (int i = 0; i < MAX_SPELERS; i++) if (in[i].vast || in[i].nieuw) { k = &in[i]; break; }
+        if ((g_taak == T_AMBULANCE || g_taak == T_POLITIE) && (k->nieuw & K_X)) s_sirene = !s_sirene;
+        SPEL[g_taak]->stap(k, dt);
+    }
+    g_ik.licht = s_sirene && !s_klaar ? 8 : 0;
+}
+int taak_schermen(void) {
+    if (g_taak == T_GEEN || !SPEL[g_taak]->schermen) return 1;
+    const int n = SPEL[g_taak]->schermen();
+    return n < 1 ? 1 : n > MAX_SPELERS ? MAX_SPELERS : n;
+}
+bool taak_kijk(int speler, void* kijk_uit, float dt) {
+    return g_taak != T_GEEN && SPEL[g_taak]->kijk && SPEL[g_taak]->kijk(speler, kijk_uit, dt);
+}
+void taak_teken_voor(int speler) {
+    if (g_taak == T_GEEN) return;
+    if (SPEL[g_taak]->teken_voor) SPEL[g_taak]->teken_voor(speler);
+    else if (SPEL[g_taak]->teken) SPEL[g_taak]->teken();
+}
+void taak_vakken_focus(int beeld, float* x, float* z, float* vx, float* vz) {
+    if (g_taak != T_GEEN && SPEL[g_taak]->focus) { SPEL[g_taak]->focus(beeld, x, z, vx, vz); return; }
+    *x = g_ik.x; *z = g_ik.z; *vx = g_ik.vx; *vz = g_ik.vz;
+}
 bool taak_houdt(void) { return g_taak != T_GEEN && (s_vast || s_klaar); }
 bool taak_klaar(void) { return g_taak != T_GEEN && s_klaar; }
 bool taak_sirene(void) { return g_taak != T_GEEN && s_sirene && !s_klaar && g_ik.stand == S_AUTO; }
@@ -108,27 +143,32 @@ void wijzer(float x, float y, float z, const char* t) {
 void taak_scherm(void) {
     if (g_taak == T_GEEN) return;
     if (s_klaar) {
-        ui_rect(0, 0, 1280, 720, (Kleur){ 0.02f, 0.05f, 0.12f, 0.70f });
-        ui_tekst(320, 170, 6, WIT, s_titel);
-        float y = 270;
+        ui_rect(0, 0, 1280, 720, (Kleur){ 0.02f, 0.05f, 0.12f, 0.78f });
+        ui_afgerond(256, 118, 768, 494, 22, (Kleur){ 0.05f, 0.14f, 0.32f, 0.96f });
+        ui_kader(256, 118, 768, 494, 22, 2.5f, GEEL);
+        ui_tekst(312, 160, 6, WIT, s_titel);
+        ui_rect(312, 218, 64, 4, GEEL);
+        float y = 256;
         for (const char* p = s_uit; *p;) {
             char r[128]; const size_t n = strcspn(p, "\n");
             snprintf(r, sizeof(r), "%.*s", (int)n, p);
-            ui_tekst(320, y, 3, WIT, r);
-            y += 44; p += n; if (*p) p++;
+            ui_tekst(312, y, 3, WIT, r);
+            y += 42; p += n; if (*p) p++;
         }
-        ui_tekst(320, 560, 3, GEEL, "A verder rijden");
+        ui_pil(312, 536, 280, 48, GEEL);
+        ui_tekst(344, 550, 3, RGB(0x05132E), "A verder rijden");
         return;
     }
-    const float b = fmaxf(ui_breedte(3, s_kop), ui_breedte(2, s_onder)) + 36, h = s_balk >= 0 ? 92 : 76;
+    const float b = fmaxf(ui_breedte(3, s_kop), ui_breedte(2, s_onder)) + 40, h = s_balk >= 0 ? 94 : 76;
     if (s_kop[0]) {
-        ui_rect(32, 28, b, h, DONKER);
-        ui_tekst(50, 42, 3, WIT, s_kop); ui_tekst(50, 74, 2, (Kleur){ 1, 1, 1, 0.8f }, s_onder);
-        if (s_balk >= 0) { ui_rect(50, 102, b - 36, 6, (Kleur){ 1, 1, 1, 0.22f }); ui_rect(50, 102, (b - 36) * clampf(s_balk, 0, 1), 6, GEEL); }
+        ui_afgerond(28, 24, b, h, 14, DONKER);
+        ui_kader(28, 24, b, h, 14, 1.5f, (Kleur){ 1, 1, 1, 0.18f });
+        ui_tekst(48, 39, 3, WIT, s_kop); ui_tekst(48, 71, 2, (Kleur){ 1, 1, 1, 0.82f }, s_onder);
+        if (s_balk >= 0) { ui_pil(48, 100, b - 40, 8, (Kleur){ 1, 1, 1, 0.20f }); ui_pil(48, 100, fmaxf(8, (b - 40) * clampf(s_balk, 0, 1)), 8, GEEL); }
     }
-    if (s_groot[0]) ui_tekst(640 - ui_breedte(16, s_groot) / 2, 210, 16, WIT, s_groot);
+    if (s_groot[0]) ui_tekst(640 - ui_breedte(16, s_groot) / 2, 210, 16, GEEL, s_groot);
     const float y = g_ik.ogen && (g_taak == T_TRAM || g_taak == T_TREIN) ? 420 : 590;        // in de cabine boven de tafel
-    if (s_zegt > 0) { const float w = ui_breedte(3, s_zeg) + 48; ui_rect(640 - w / 2, y, w, 46, DONKER); ui_tekst(640 - w / 2 + 24, y + 13, 3, WIT, s_zeg); }
+    if (s_zegt > 0) { const float w = ui_breedte(3, s_zeg) + 48; ui_pil(640 - w / 2, y, w, 46, DONKER); ui_kader(640 - w / 2, y, w, 46, 23, 1.5f, (Kleur){ 1, 1, 1, 0.18f }); ui_tekst(640 - w / 2 + 24, y + 14, 3, WIT, s_zeg); }
     SPEL[g_taak]->scherm();
 }
 

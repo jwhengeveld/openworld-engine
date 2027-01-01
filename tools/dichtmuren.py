@@ -23,9 +23,17 @@ PA = np.dtype([('p', '<i2', 4), ('n', 'i1', 4), ('u', '<u2', 4), ('s', 'u1', 4)]
 KOEPEL = (-184.6, -103.5, 25. + 4.4) if stad == 'nieuwegein' else None   # middelpunt (x, z) en straal van de koepelhal, zie knip.py
 
 # ---- in- en uitpakken, het spiegelbeeld van tegels.py ----
-def in16(a): a = np.asarray(a); a = a.reshape(len(a), -1).astype('<i2').view('<u2'); d = np.diff(a, axis=0, prepend=np.zeros((1, a.shape[1]), '<u2')).astype('<u2'); z = ((d << 1) ^ np.where(d & 0x8000, 0xffff, 0).astype('<u2')).astype('<u2'); return b''.join((z[:, i] & 255).astype('u1').tobytes() + (z[:, i] >> 8).astype('u1').tobytes() for i in range(a.shape[1]))
-def in8(a): a = np.asarray(a); a = a.reshape(len(a), -1).astype('u1'); d = np.diff(a, axis=0, prepend=np.zeros((1, a.shape[1]), 'u1')).astype('u1'); return b''.join(d[:, i].tobytes() for i in range(a.shape[1]))
-def inrij(ix): ix = ix.astype(np.int64); h = np.maximum.accumulate(np.r_[-1, ix[:-1]]) + 1; c = h - ix; assert c.min() >= 0; return b''.join(((c >> s) & 255).astype('u1').tobytes() for s in (0, 8, 16))
+def in16(a):
+    a = np.asarray(a)
+    if a.size == 0: return b''
+    a = a.reshape(len(a), -1).astype('<i2').view('<u2'); d = np.diff(a, axis=0, prepend=np.zeros((1, a.shape[1]), '<u2')).astype('<u2'); z = ((d << 1) ^ np.where(d & 0x8000, 0xffff, 0).astype('<u2')).astype('<u2'); return b''.join((z[:, i] & 255).astype('u1').tobytes() + (z[:, i] >> 8).astype('u1').tobytes() for i in range(a.shape[1]))
+def in8(a):
+    a = np.asarray(a)
+    if a.size == 0: return b''
+    a = a.reshape(len(a), -1).astype('u1'); d = np.diff(a, axis=0, prepend=np.zeros((1, a.shape[1]), 'u1')).astype('u1'); return b''.join(d[:, i].tobytes() for i in range(a.shape[1]))
+def inrij(ix):
+    if len(ix) == 0: return b''
+    ix = ix.astype(np.int64); h = np.maximum.accumulate(np.r_[-1, ix[:-1]]) + 1; c = h - ix; assert c.min() >= 0; return b''.join(((c >> s) & 255).astype('u1').tobytes() for s in (0, 8, 16))
 def uit16(b, n, k): a = np.frombuffer(b, 'u1', n * 2 * k).reshape(k, 2, n).astype(np.uint32); z = a[:, 0] | (a[:, 1] << 8); d = (z >> 1) ^ np.where(z & 1, 0xffff, 0).astype(np.uint32); return (np.cumsum(d, axis=1, dtype=np.uint32) & 0xffff).astype('<u2').T.copy()
 def uit8(b, n, k): return np.cumsum(np.frombuffer(b, 'u1', n * k).reshape(k, n), axis=1, dtype=np.uint8).T.copy()
 def uitrij(b, n): a = np.frombuffer(b, 'u1', n * 3).reshape(3, n).astype(np.int64); c = a[0] | (a[1] << 8) | (a[2] << 16); z = (c == 0).astype(np.int64); return (np.cumsum(z) - z - c).astype('<u4')
@@ -47,8 +55,14 @@ class Tegel(Vak):
         s.fn = fn; s.h, s.d = leespak(fn); q = s.d.get('pand'); super().__init__(s.h['ix'], s.h['iy'], (q, *s.h['s']['pand'][2:4]) if q else None); q = s.d.get('muur'); s.muur = uit16(q, s.h['s']['muur'][2], 6).view('<i2') if q else None
         q = s.d.get('hoogte'); s.hg = uit16(q, len(q) // 2, 1).view('<i2').reshape(CH // 2 + 2, CH // 2 + 2) / 100. if q else None
     def schrijf(s):
-        s.d['pand'] = pakpand(s.v, s.i); s.h['s']['pand'][2:4] = [len(s.v), len(s.i)]
-        if s.muur is not None: s.d['muur'] = in16(s.muur); s.h['s']['muur'][2] = len(s.muur)
+        if len(s.v) == 0:
+            s.d.pop('pand', None); s.h['s'].pop('pand', None)
+        else:
+            s.d['pand'] = pakpand(s.v, s.i)
+            s.h['s'].setdefault('pand', [0, 0, 0, 0])[2:4] = [len(s.v), len(s.i)]
+        if s.muur is not None:
+            if len(s.muur) == 0: s.d.pop('muur', None); s.h['s'].pop('muur', None)
+            else: s.d['muur'] = in16(s.muur); s.h['s'].setdefault('muur', [0, 0, 0])[2] = len(s.muur)
         schrijfpak(s.fn, s.h, s.d)
 
 # ---- zoeken: welke driehoeken liggen bij een punt ----

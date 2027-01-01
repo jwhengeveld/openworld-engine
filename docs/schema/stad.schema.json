@@ -244,6 +244,14 @@
     "spul": {
       "type": "array",
       "description": "Losse voorwerpen: [soort, x, z, richting]"
+    },
+    "helderWater": {
+      "type": "array",
+      "description": "Vakken [x0, z0, x1, z1] met helder turkoois recreatiewater zonder kroos"
+    },
+    "ligplaatsen": {
+      "type": "array",
+      "description": "Vaste bootligplaatsen [x, z, richting] op meren en recreatieplassen"
     }
   },
   "additionalProperties": true

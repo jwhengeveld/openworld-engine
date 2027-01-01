@@ -1,4 +1,5 @@
 // Het beeld van het startscherm. Kiest zelf niets; alles komt uit g_menu.
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "bijwerken.h"
@@ -11,13 +12,21 @@
 #include "web.h"
 
 #define M g_menu
-#define DONKER RGB(0x071D47)
-#define VLAK RGB(0x0E2C63)
-#define BLAUW RGB(0x0B3F9E)
+#define DONKER RGB(0x05132E)
+#define DIEP RGB(0x0B2556)
+#define SCHADUW ((Kleur){ 0.0f, 0.02f, 0.08f, 0.42f })
+#define VLAK RGB(0x102D63)
+#define VLAK_OP RGB(0x16397A)
+#define BLAUW RGB(0x0D3B8E)
 #define GEEL RGB(0xF4B91D)
+#define GOUD_GLANS ((Kleur){ 0.96f, 0.73f, 0.11f, 0.35f })
+#define GROEN RGB(0x1FA971)
+#define HEMEL RGB(0x38BDF8)
+#define ROOD RGB(0xEF4444)
 #define WIT RGB(0xFFFFFF)
 #define ZACHT RGB(0xB9CBEA)
-#define LIJN RGB(0x2A4B8A)
+#define LIJN RGB(0x2B4D8D)
+#define PAD_KL(i) ((i)==0?ROOD:(i)==1?HEMEL:(i)==2?GEEL:GROEN)
 
 #define LINKS_X 64.0f
 #define LIJST_B 648.0f
@@ -45,37 +54,63 @@ static void rechts(float x, float y, int maat, Kleur k, const char* s) { ui_teks
 
 // Eén knop met wat hij doet; geeft de x van de volgende.
 static float hulp(float x, const char* knop, const char* tekst, uint32_t code) {
-    const float y = VOET_Y + 26.0f, b = strlen(knop) > 1 ? ui_breedte(2, knop) + 20.0f : 30.0f, begin = x;
-    if (strlen(knop) > 1) ui_rect(x, y - 14, b, 28, WIT); else ui_rond(x + 15, y, 15, WIT);
+    const float y = VOET_Y + 26.0f, b = strlen(knop) > 1 ? ui_breedte(2, knop) + 22.0f : 28.0f, begin = x;
+    if (strlen(knop) > 1) ui_pil(x, y - 14, b, 28, WIT); else ui_rond(x + 14, y, 14, WIT);
     midden(x + b * 0.5f + 1, y - 7, 2, DONKER, knop);
     x += b + 10.0f;
-    ui_tekst(x, y - 7, 2, WIT, tekst);
+    ui_tekst(x, y - 7, 2, ZACHT, tekst);
     x += ui_breedte(2, tekst);
     if (code) zone(begin - 8, VOET_Y, x - begin + 16, SCREEN_H - VOET_Y, -1, -1, code);
-    return x + 32.0f;
+    return x + 28.0f;
 }
-static void voet(void) { ui_rect(0, VOET_Y, SCREEN_W, SCREEN_H - VOET_Y, DONKER); ui_rect(LINKS_X, VOET_Y, SCREEN_W - 2 * LINKS_X, 2, LIJN); }
+static void voet(void) {
+    ui_verloop(0, VOET_Y, SCREEN_W, SCREEN_H - VOET_Y, (Kleur){ 0.02f, 0.07f, 0.18f, 0.96f }, DONKER);
+    ui_rect(LINKS_X, VOET_Y, SCREEN_W - 2 * LINKS_X, 2, LIJN);
+}
 
-// Een rij in een lijst: geel als de keuze erop staat, een gele rand als hij gekozen is.
+// Een rij in een lijst: afgeronde kaart met subtiele schaduw, gouden focusrand en gekleurde statuspil.
 static void rij(int i, bool gekozen, const char* naam, const char* onder, const char* eind) {
     const float y = TOP_Y + (i - M.boven) * RIJ_STAP;
     const bool op = i == M.rij;
     const Kleur k = op ? DONKER : WIT;
-    const float ruimte = LIJST_B - 48.0f - (eind[0] ? ui_breedte(2, eind) + 24.0f : 0.0f);
-    ui_rect(LINKS_X, y, LIJST_B, RIJ_H, op ? GEEL : VLAK);
-    if (gekozen && !op) ui_rect(LINKS_X, y, 6, RIJ_H, GEEL);
-    ui_tekst_in(LINKS_X + 24, y + (onder[0] ? 14 : 25), ruimte, 3, k, naam);
-    if (onder[0]) ui_tekst_in(LINKS_X + 24, y + 45, ruimte, 2, op ? DONKER : ZACHT, onder);
-    if (eind[0]) rechts(LINKS_X + LIJST_B - 24, y + 29, 2, k, eind);
+    const bool is_pil = eind[0] && ui_breedte(2, eind) < 220;
+    const float pil_b = is_pil ? ui_breedte(2, eind) + 24.0f : 0.0f;
+    const float ruimte = LIJST_B - 54.0f - (eind[0] ? pil_b + 20.0f : 0.0f);
+    ui_afgerond(LINKS_X + 2, y + 4, LIJST_B, RIJ_H, 14, SCHADUW);
+    if (op) ui_afgerond(LINKS_X - 4, y - 4, LIJST_B + 8, RIJ_H + 8, 17, GOUD_GLANS);
+    ui_afgerond(LINKS_X, y, LIJST_B, RIJ_H, 14, op ? GEEL : VLAK);
+    if (op) ui_kader(LINKS_X, y, LIJST_B, RIJ_H, 14, 2.5f, RGB(0xFFE07D));
+    else ui_kader(LINKS_X, y, LIJST_B, RIJ_H, 14, 1.5f, (Kleur){ 0.25f, 0.42f, 0.72f, 0.35f });
+    if (gekozen && !op) ui_afgerond(LINKS_X + 6, y + 14, 6, RIJ_H - 28, 3, GEEL);
+    ui_tekst_in(LINKS_X + 24, y + (onder[0] ? 15 : 26), ruimte, 3, k, naam);
+    if (onder[0]) ui_tekst_in(LINKS_X + 24, y + 46, ruimte, 2, op ? RGB(0x233863) : ZACHT, onder);
+    if (eind[0]) {
+        if (is_pil) {
+            Kleur pk = op ? (Kleur){ 0.03f, 0.09f, 0.22f, 0.16f } : (Kleur){ 0.22f, 0.42f, 0.72f, 0.38f };
+            Kleur pt = op ? DONKER : WIT;
+            if (!op) {
+                if (!strcmp(eind, "Op toestel") || !strcmp(eind, "Aan")) pk = (Kleur){ 0.12f, 0.66f, 0.44f, 0.90f };
+                else if (!strcmp(eind, "Bijwerken")) { pk = GEEL; pt = DONKER; }
+                else if (!strcmp(eind, "Ophalen") || !strcmp(eind, "Wijzigen")) pk = (Kleur){ 0.22f, 0.74f, 0.97f, 0.26f };
+            }
+            ui_pil(LINKS_X + LIJST_B - 18 - pil_b, y + 22, pil_b, 28, pk);
+            midden(LINKS_X + LIJST_B - 18 - pil_b * 0.5f, y + 29, 2, pt, eind);
+        } else rechts(LINKS_X + LIJST_B - 24, y + 29, 2, k, eind);
+    }
     zone(LINKS_X, y, LIJST_B, RIJ_H, -1, i, K_A);
+}
+static void kaart_paneel(void) {
+    ui_afgerond(PANEEL_X + 2, TOP_Y + 4, PANEEL_B, VLAK_H, 18, SCHADUW);
+    ui_afgerond(PANEEL_X, TOP_Y, PANEEL_B, VLAK_H, 18, BLAUW);
+    ui_kader(PANEEL_X, TOP_Y, PANEEL_B, VLAK_H, 18, 1.5f, (Kleur){ 0.42f, 0.65f, 1.0f, 0.28f });
 }
 // staat er meer in de lijst dan er past, dan zie je ernaast waar je bent
 static void balk(int n) {
     if (n <= RIJEN) return;
-    ui_rect(LINKS_X + LIJST_B + 8, TOP_Y, 6, VLAK_H, VLAK);
-    ui_rect(LINKS_X + LIJST_B + 8, TOP_Y + VLAK_H * M.boven / n, 6, VLAK_H * RIJEN / n, ZACHT);
+    ui_pil(LINKS_X + LIJST_B + 10, TOP_Y, 6, VLAK_H, VLAK);
+    ui_pil(LINKS_X + LIJST_B + 10, TOP_Y + VLAK_H * M.boven / n, 6, VLAK_H * RIJEN / n, GEEL);
 }
-static float kop(const char* t) { ui_tekst_in(TEKST_X, TOP_Y + 28, TEKST_B, 3, WIT, t); return TOP_Y + 72; }
+static float kop(const char* t) { ui_tekst_in(TEKST_X, TOP_Y + 28, TEKST_B, 3, WIT, t); ui_rect(TEKST_X, TOP_Y + 60, 48, 3, GEEL); return TOP_Y + 78; }
 static const char* waar(const char* hier, const char* basis) { return hier[0] ? "Staat op de SD-kaart" : basis[0] ? "Nog niet op dit toestel" : "Nu niet te bereiken"; }
 
 static void tab_stad(void) {
@@ -87,7 +122,7 @@ static void tab_stad(void) {
         rij(i, !strcmp(s->id, g_keuze.stad), s->naam, s->regio, steden_nieuwer(s) ? "Bijwerken" : s->hier[0] ? "Op toestel" : s->basis[0] ? "Ophalen" : "Nu niet te bereiken");
     }
     balk(n);
-    ui_rect(PANEEL_X, TOP_Y, PANEEL_B, VLAK_H, BLAUW);
+    kaart_paneel();
     const Stad* s = menu_stad_op(M.rij);
     if (!s) {
         const float y = ui_blok(TEKST_X, kop("Opnieuw zoeken"), TEKST_B, 2, ZACHT, "Kijkt welke steden je kunt ophalen en of er nieuwere versies zijn. Daarvoor is internet nodig.");
@@ -107,7 +142,7 @@ static void tab_extra(void) {
     static const char* const SOORT[] = {"Uitbreiding", "Los spel", "Land"};
     if (!g_n_extras) {
         rij(0, false, "Zoeken", "Kijk welke pakketten er zijn", net_stand() == NET_BEZIG ? "Bezig" : "");
-        ui_rect(PANEEL_X, TOP_Y, PANEEL_B, VLAK_H, BLAUW);
+        kaart_paneel();
         ui_blok(TEKST_X, kop("Extra's"), TEKST_B, 2, ZACHT, "Extra spellen en dingen voor in elke stad. Ophalen kan alleen met internet.");
         return;
     }
@@ -116,7 +151,7 @@ static void tab_extra(void) {
         rij(i, e->aan, e->naam, SOORT[e->land ? 2 : e->spel], e->land ? e->hier[0] ? "Op toestel" : "Vanzelf" : e->aan ? "Aan" : e->hier[0] ? "Uit" : e->basis[0] ? "Ophalen" : "Nu niet te bereiken");
     }
     balk(g_n_extras);
-    ui_rect(PANEEL_X, TOP_Y, PANEEL_B, VLAK_H, BLAUW);
+    kaart_paneel();
     const Extra* e = menu_extra_op(M.rij);
     if (!e) return;
     char t[64];
@@ -141,7 +176,7 @@ static void tab_toestel(void) {
         case T_BRON: rij(i, false, "Bron", "Waar steden en updates vandaan komen", net_eigen_bron() ? "Eigen" : "Gewoon"); break;
         case T_AANTAL: break;
     }
-    ui_rect(PANEEL_X, TOP_Y, PANEEL_B, VLAK_H, BLAUW);
+    kaart_paneel();
     float y = kop("Op dit toestel");
     snprintf(t, sizeof(t), "Startscherm %s", VERSIE);
     ui_tekst(TEKST_X, y, 2, WIT, t);
@@ -167,13 +202,16 @@ static void tab_start(void) {
         if (!g_extras[i].land && g_extras[i].aan) l += (size_t)snprintf(v + l, sizeof(v) - l, "%s%s", l ? ", " : "", g_extras[i].naam);
     rij(S_STAD, false, s ? s->naam : "Kies een stad", s ? s->regio : "", "Wijzigen");
     rij(S_EXTRA, false, "Extra's", v, t);
-    // de startknop is groter dan een rij
+    // de startknop is een opvallende afgeronde hero-knop
     const float y = TOP_Y + 2 * RIJ_STAP + 24, h = 128, foto = TEKST_B * 9.0f / 16.0f;
     const bool op = M.rij == S_START;
-    ui_rect(LINKS_X, y, LIJST_B, h, op ? GEEL : BLAUW);
-    midden(LINKS_X + LIJST_B * 0.5f, y + h * 0.5f - 17, 5, op ? DONKER : WIT, "Start");
+    ui_afgerond(LINKS_X + 2, y + 6, LIJST_B, h, 18, SCHADUW);
+    if (op) ui_afgerond(LINKS_X - 5, y - 5, LIJST_B + 10, h + 10, 22, GOUD_GLANS);
+    ui_afgerond(LINKS_X, y, LIJST_B, h, 18, op ? GEEL : BLAUW);
+    ui_kader(LINKS_X, y, LIJST_B, h, 18, 2.5f, op ? RGB(0xFFE07D) : (Kleur){ 0.45f, 0.68f, 1.0f, 0.35f });
+    midden(LINKS_X + LIJST_B * 0.5f, y + h * 0.5f - 17, 5, op ? DONKER : WIT, "Spelen");
     zone(LINKS_X, y, LIJST_B, h, -1, S_START, K_A);
-    ui_blok(LINKS_X, y + h + 24, LIJST_B, 2, M.weinig ? GEEL : ZACHT, M.start);
+    ui_blok(LINKS_X + 4, y + h + 24, LIJST_B - 8, 2, M.weinig ? GEEL : ZACHT, M.start);
     // de foto ligt onder alles, dus het vlak eromheen laat hem vrij
     const bool er = ui_foto(TEKST_X, TOP_Y + 24, TEKST_B, foto);
     if (er) {
@@ -181,29 +219,60 @@ static void tab_start(void) {
         ui_rect(PANEEL_X, TOP_Y + 24, 24, foto, BLAUW);
         ui_rect(TEKST_X + TEKST_B, TOP_Y + 24, 24, foto, BLAUW);
         ui_rect(PANEEL_X, TOP_Y + 24 + foto, PANEEL_B, VLAK_H - 24 - foto, BLAUW);
-    } else ui_rect(PANEEL_X, TOP_Y, PANEEL_B, VLAK_H, BLAUW);
-    ui_blok(TEKST_X, TOP_Y + 48 + (er ? foto : 0), TEKST_B, 2, WIT, s && s->eigen ? "Een open wereld in een echte stad. Stap in een auto of loop rond." : "Een open wereld in een echte stad. Loop rond, rijd de tram of de trein, blus een brand of race door de straten.");
-    ui_blok(TEKST_X, TOP_Y + 132 + (er ? foto : 0), TEKST_B, 2, ZACHT, s && s->eigen ? "Helemaal nieuw voor de Switch gemaakt. Loopt er iets vast, laat het weten." : "Welk spel je doet, kies je straks. Dit is nieuw op de Switch en kan haperen.");
+        ui_kader(TEKST_X, TOP_Y + 24, TEKST_B, foto, 4, 2.0f, (Kleur){ 1, 1, 1, 0.28f });
+        ui_kader(PANEEL_X, TOP_Y, PANEEL_B, VLAK_H, 0, 1.5f, (Kleur){ 0.42f, 0.65f, 1.0f, 0.28f });
+    } else kaart_paneel();
+    ui_blok(TEKST_X, TOP_Y + 48 + (er ? foto : 0), TEKST_B, 2, WIT, s && s->eigen ? "Een open wereld in een echte stad. Rij, loop, vaar of race samen in 2–4 spelers splitscreen." : "Een open wereld in een echte stad. Loop rond, rijd de tram of de trein, blus een brand of race door de straten.");
+    ui_blok(TEKST_X, TOP_Y + 132 + (er ? foto : 0), TEKST_B, 2, ZACHT, s && s->eigen ? "Eigen Switch-versie met native controllersteun voor losse Joy-Cons en Pro Controllers." : "Welk spel je doet, kies je straks. Dit is nieuw op de Switch en kan haperen.");
 }
 static void startscherm(void) {
-    ui_tekst(LINKS_X, 36, 4, WIT, "Openworld");
+    // Moderne diepblauwe achtergrond; laat op TAB_START de plek voor de stadfoto open zodat die scherp doorkomt
+    const float fx = TEKST_X, fy = TOP_Y + 24, fw = TEKST_B, fh = TEKST_B * 9.0f / 16.0f;
+    if (M.tab == TAB_START) {
+        ui_verloop(0, 0, SCREEN_W, fy, DONKER, RGB(0x07193B));
+        ui_verloop(0, fy + fh, SCREEN_W, SCREEN_H - (fy + fh), RGB(0x091F49), DIEP);
+        ui_verloop(0, fy, fx, fh, RGB(0x07193B), RGB(0x091F49));
+        ui_verloop(fx + fw, fy, SCREEN_W - (fx + fw), fh, RGB(0x07193B), RGB(0x091F49));
+    } else {
+        ui_verloop(0, 0, SCREEN_W, SCREEN_H, DONKER, DIEP);
+    }
+    ui_rect(0, 0, SCREEN_W, 4, GEEL);
+    // Openworld merkbadge linksboven
+    ui_afgerond(LINKS_X, 30, 38, 38, 10, GEEL);
+    midden(LINKS_X + 19, 39, 3, DONKER, "O");
+    ui_tekst(LINKS_X + 52, 36, 4, WIT, "Openworld");
+    // Verbonden controllers P1..P4 rechtsboven
+    int n_pad = 0;
+    for (int i = 0; i < 4; i++) n_pad += M.pad_aan[i];
+    if (n_pad == 0) n_pad = 1;
+    float cx = SCREEN_W - LINKS_X;
+    for (int i = 3; i >= 0; i--) {
+        const bool aan = M.pad_aan[i] || (i == 0 && n_pad == 1);
+        const char* lab = i == 0 ? "P1" : i == 1 ? "P2" : i == 2 ? "P3" : "P4";
+        cx -= 44;
+        ui_pil(cx, 36, 38, 26, aan ? PAD_KL(i) : (Kleur){ 1, 1, 1, 0.12f });
+        midden(cx + 19, 42, 2, aan ? DONKER : (Kleur){ 1, 1, 1, 0.45f }, lab);
+        cx -= 8;
+    }
+    if (net_stand() == NET_BEZIG && net_taak() == TAAK_LIJST) rechts(cx - 12, 43, 2, ZACHT, "Zoeken...");
+
     float x = LINKS_X;
     const float y = 92;
-    ui_rect(x, y - 7, 38, 28, VLAK); midden(x + 19, y, 2, WIT, M.los ? "SL" : "L");
-    zone(x - 10, y - 20, 58, 54, -1, -1, K_L);
-    x += 66;
+    ui_pil(x, y - 8, 42, 28, VLAK_OP); midden(x + 21, y - 1, 2, WIT, M.los ? "SL" : "L");
+    zone(x - 10, y - 20, 62, 54, -1, -1, K_L);
+    x += 58;
     for (int i = 0; i < TAB_AANTAL; i++) {
-        const float b = ui_breedte(2, TABS[i]);
+        const float b = ui_breedte(2, TABS[i]) + 28.0f;
         const bool op = i == (int)M.tab;
-        ui_tekst(x, y, 2, op ? WIT : ZACHT, TABS[i]);
-        if (op) ui_rect(x, y + 24, b, 4, GEEL);
-        zone(x - 14, y - 20, b + 28, 54, i, -1, 0);
-        x += b + 44;
+        if (op) ui_pil(x, y - 10, b, 34, GEEL);
+        else ui_pil(x, y - 10, b, 34, (Kleur){ 1, 1, 1, 0.08f });
+        midden(x + b * 0.5f, y, 2, op ? DONKER : ZACHT, TABS[i]);
+        zone(x - 4, y - 20, b + 8, 54, i, -1, 0);
+        x += b + 12;
     }
-    ui_rect(x - 14, y - 7, 38, 28, VLAK); midden(x + 5, y, 2, WIT, M.los ? "SR" : "R");
-    zone(x - 24, y - 20, 58, 54, -1, -1, K_R);
-    ui_rect(LINKS_X, 134, SCREEN_W - 2 * LINKS_X, 2, LIJN);
-    if (net_stand() == NET_BEZIG && net_taak() == TAAK_LIJST) rechts(SCREEN_W - LINKS_X, 44, 2, ZACHT, "Zoeken naar updates...");
+    ui_pil(x + 2, y - 8, 42, 28, VLAK_OP); midden(x + 23, y - 1, 2, WIT, M.los ? "SR" : "R");
+    zone(x - 6, y - 20, 58, 54, -1, -1, K_R);
+    ui_rect(LINKS_X, 136, SCREEN_W - 2 * LINKS_X, 2, LIJN);
 
     const char* a = "Kiezen";
     if (M.tab == TAB_STAD) {
@@ -231,13 +300,16 @@ static void startscherm(void) {
 static float venster(const char* t, float h) {
     M.n_zones = 0;
     Kleur dek = DONKER;
-    dek.a = 0.8f;
+    dek.a = 0.82f;
     ui_rect(0, 0, SCREEN_W, SCREEN_H, dek);
     const float y = (VOET_Y - h) * 0.5f;
-    ui_rect(320, y, 640, h, BLAUW);
+    ui_afgerond(324, y + 6, 640, h, 20, SCHADUW);
+    ui_afgerond(320, y, 640, h, 20, BLAUW);
+    ui_kader(320, y, 640, h, 20, 2.0f, (Kleur){ 0.45f, 0.70f, 1.0f, 0.35f });
     ui_tekst_in(360, y + 36, 560, 3, WIT, t);
+    ui_rect(360, y + 68, 48, 3, GEEL);
     voet();
-    return y + 84;
+    return y + 88;
 }
 static void vraag(const char* titel, float h, const char* tekst, const char* a, const char* b) {
     ui_blok(360, venster(titel, h), 560, 2, WIT, tekst);
@@ -249,8 +321,8 @@ static void venster_ophalen(void) {
     net_voortgang(&nu, &totaal);
     snprintf(t, sizeof(t), "%s %s", M.naam, M.doel == D_OPENEN ? "klaarzetten" : "ophalen");
     const float y = venster(M.stopt ? "Stoppen..." : t, 250);
-    ui_rect(360, y + 4, 560, 28, DONKER);
-    ui_rect(360, y + 4, totaal ? 560.0f * ((float)nu / (float)totaal) : 0.0f, 28, GEEL);
+    ui_pil(360, y + 4, 560, 28, DONKER);
+    if (totaal) ui_pil(360, y + 4, fmaxf(28.0f, 560.0f * ((float)nu / (float)totaal)), 28, GEEL);
     maat_tekst(a, sizeof(a), nu);
     maat_tekst(c, sizeof(c), totaal);
     if (totaal) snprintf(t, sizeof(t), "%s van %s", a, c); else snprintf(t, sizeof(t), "Kijken wat er nodig is...");
@@ -293,9 +365,10 @@ static void vensters(void) {
         const Extra* e = M.tab == TAB_EXTRA ? menu_extra_op(M.rij) : NULL;
         const float y = venster(s ? s->naam : e ? e->naam : "", 130 + n * 76);
         for (int i = 0; i < n; i++) {
-            ui_rect(360, y + i * 76, 560, 68, i == M.meer ? GEEL : VLAK);
+            ui_afgerond(360, y + i * 76, 560, 66, 14, i == M.meer ? GEEL : VLAK);
+            if (i == M.meer) ui_kader(360, y + i * 76, 560, 66, 14, 2.0f, RGB(0xFFE07D));
             ui_tekst(384, y + i * 76 + 24, 3, i == M.meer ? DONKER : WIT, m[i]);
-            zone(360, y + i * 76, 560, 68, -1, i, K_A);
+            zone(360, y + i * 76, 560, 66, -1, i, K_A);
         }
         hulp(hulp(LINKS_X, "A", "Kiezen", K_A), "B", "Terug", K_B);
     } else if (M.vraag == VRAAG_WEG) vraag("Verwijderen?", 210, "Het gaat van de SD-kaart af. Je kunt het later weer ophalen.", "Verwijderen", "Laten staan");

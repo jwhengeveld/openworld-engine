@@ -11,6 +11,8 @@ import { haak as bijHaak } from '../engine/kern/haken.js';
 
 // ---- de stad en de wereld
 export { STAD, STAD_ID };
+export { LAND } from '../engine/kern/land.js';
+export { laadLandModel, landBestand } from '../engine/kern/bron/landladen.js';
 export { haak, roep } from '../engine/kern/haken.js';
 export {
   G,
@@ -40,6 +42,7 @@ export { mensen, verkeer } from '../engine/kern/uitbreiding.js';
 export { GB, Scatter, propMat } from '../engine/bouw/geo.js';
 export { laadGlb } from '../engine/bouw/glb.js';
 export { bordTex, signMesh, letters } from '../engine/bouw/bordtekst.js';
+export { heeftLogo, logoPlaat, ratio as logoRatio } from '../engine/bouw/logo.js';
 export { soort, zetNeer, plaatsPerTegel } from '../engine/leven/spul/spul.js';
 export { Veel, verweef } from '../engine/kern/core.js';
 // ---- een eigen voertuig (docs/SPELLEN.md, "Een eigen voertuig")

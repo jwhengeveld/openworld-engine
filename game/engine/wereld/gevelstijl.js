@@ -1,5 +1,22 @@
 // Gevels en daken in de tekenkaart: metselwerk, kozijnen, ramen met kamers erachter, dakpannen.
 import { inVak } from '../kern/core.js';
+import { LAND } from '../kern/land.js';
+
+const v3 = (a, f) => {
+  const c = Array.isArray(a) && a.length === 3 ? a : f;
+  return `vec3(${c.map(x => Number(x).toFixed(3)).join(',')})`;
+};
+const _ST = LAND.gevels?.stenen || [];
+const _DK = LAND.gevels?.dak || {};
+const _PAN_A = v3(_DK.antraciet, [0.046, 0.045, 0.047]),
+  _PAN_B = v3(_DK.bruin, [0.098, 0.062, 0.048]),
+  _PAN_R = v3(_DK.rood, [0.255, 0.088, 0.044]);
+const _S0 = v3(_ST[0], [0.205, 0.105, 0.07]),
+  _S1 = v3(_ST[1], [0.265, 0.125, 0.08]),
+  _S2 = v3(_ST[2], [0.15, 0.09, 0.068]),
+  _S3 = v3(_ST[3], [0.33, 0.245, 0.155]),
+  _S4 = v3(_ST[4], [0.115, 0.085, 0.075]),
+  _S5 = v3(_ST[5], [0.4, 0.34, 0.26]);
 
 // ================= GEVELS: baksteen/beton/plaat met echte maten; ramen met negge, kozijn, spiegelend glas en een kamer erachter
 export const STIJL = /* glsl */ `float Sfh,Ssp,Sww,Swh,Ssill,Swall,Sframe; vec4 Sa; vec3 Sb;
@@ -8,12 +25,12 @@ void sty(int s){ // maten per bouwstijl: verdiepingshoogte, raamafstand, raambre
  Sfh=Sa.x;Ssp=Sa.y;Sww=Sa.z;Swh=Sa.w;Ssill=Sb.x;Swall=Sb.y;Sframe=Sb.z; }
 // losse deur (vlag 128): midden, breedte en breedte van zijn vak; zelfde regel als losseDeur() in gevelbouw.js. Eerst sty(s)
 vec3 deurM(int s,float W,float st,float k){ if(s==8||s==9)return vec3(W<2.4?W*.5:.9+(W-1.8)*k/15.,1.,0.); float m=W<st*1.4?.1:.35,nc=max(1.,floor((W-2.*m)/st+.35)),cw=(W-2.*m)/nc; return vec3(m+(floor(k/15.*(nc-1.)+.5)+.5)*cw,s<=3?min(1.02,cw-.2):min(s<6?cw-.3:cw-.12,1.9),cw); }
-// dakpannen naar de luchtfoto: rood pas als het dak daar echt rood is, anders bruin of antraciet
-vec3 panKleur(float w){ return mix(mix(vec3(.046,.045,.047),vec3(.098,.062,.048),smoothstep(1.08,1.26,w)),vec3(.255,.088,.044),smoothstep(1.42,1.62,w)); }
+// dakpannen naar de luchtfoto en landpalet: rood pas als het dak daar echt rood is, anders bruin of antraciet
+vec3 panKleur(float w){ return mix(mix(${_PAN_A},${_PAN_B},smoothstep(1.08,1.26,w)),${_PAN_R},smoothstep(1.42,1.62,w)); }
 // de gemeten gevelkleur is een gemiddelde per buurt; lichte buurten (stuc, gele en witte steen) worden daardoor te flets
 vec4 gevelK(vec4 g){ float li=smoothstep(.19,.30,dot(g.rgb,vec3(.21,.72,.07)))*step(.05,g.a); g.rgb*=1.+.75*li; g.a=max(g.a,.55*li); return g; }
-vec3 brickCol(float h,float y,int s){ // Nieuwegeinse baksteen: jaren 70/80 bruin en rood, daarna geler
- vec3 a=vec3(.205,.105,.070),b=vec3(.265,.125,.080),c=vec3(.150,.090,.068),d=vec3(.330,.245,.155),e=vec3(.115,.085,.075),f=vec3(.40,.34,.26);
+vec3 brickCol(float h,float y,int s){ // gevelkleuren per land (LAND.gevels) en bouwperiode
+ vec3 a=${_S0},b=${_S1},c=${_S2},d=${_S3},e=${_S4},f=${_S5};
  if(s==0)return h<.6?mix(b,vec3(.24,.095,.06),h):c; if(y>2005.)return h<.35?e:h<.55?f:h<.8?vec3(.22,.13,.095):d; if(y>1988.)return h<.4?d:h<.7?b:a; return h<.30?a:h<.52?b:h<.74?c:h<.9?d:e;}`;
 export const GEVEL = /* glsl */ `float blk(vec2 p,vec2 m,vec2 h){return step(abs(p.x-m.x),h.x)*step(abs(p.y-m.y),h.y);} // vlakje
 vec3 room(vec3 rd,vec2 p,vec2 sz,float id,float det,out float lit,out float lamp){ // kijk een kamer in: vloer, plafond, wanden, en meubels op halve diepte die meeschuiven

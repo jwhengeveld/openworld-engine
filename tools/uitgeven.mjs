@@ -55,12 +55,31 @@ function geefLandUit({ id, naar, wortel }) {
   if (existsSync(uit) && readdirSync(uit).some(n => !n.startsWith('.')) && vorig?.id !== id)
     throw new Error(`${uit} is niet leeg en bevat niet dit land`);
   const L = onder(van).filter(p => p !== 'land.json');
-  // alles van het land komt uit game/landen: wat daar verdwenen is hoort hier ook weg
+  // alles van het land komt uit game/landen: wat daar verdwenen is hoort hier ook weg (maar losse modellen/ blijven behouden)
   for (const b of vorig?.bestanden || [])
-    if (!L.includes(b.pad) && /\.js$|^data\//.test(b.pad)) rmSync(join(uit, b.pad), { force: true });
+    if (!L.includes(b.pad) && /\.js$|^data\//.test(b.pad) && !/^modellen\//.test(b.pad))
+      rmSync(join(uit, b.pad), { force: true });
   for (const p of L) {
     mkdirSync(dirname(join(uit, p)), { recursive: true });
     copyFileSync(join(van, p), join(uit, p));
+  }
+  const landSjab = join(wortel, 'tools/sjabloon/pakket/land'),
+    gedSjab = join(wortel, 'tools/sjabloon/pakket/gedeeld');
+  for (const [doel, bron] of [
+    ['AGENTS.md', join(landSjab, 'AGENTS.md')],
+    ['CONTRIBUTING.md', join(landSjab, 'CONTRIBUTING.md')],
+    ['.github/workflows/nakijken.yml', join(gedSjab, '_github/workflows/nakijken.yml')],
+    ['.github/PULL_REQUEST_TEMPLATE.md', join(gedSjab, '_github/PULL_REQUEST_TEMPLATE.md')],
+  ]) {
+    if (!existsSync(join(uit, doel)) && existsSync(bron)) {
+      mkdirSync(dirname(join(uit, doel)), { recursive: true });
+      const infoLand = lees(join(van, 'land.json'));
+      const ruw = readFileSync(bron, 'utf8')
+        .replaceAll('{{NAAM}}', infoLand.naam || id)
+        .replaceAll('{{ID}}', id)
+        .replaceAll('{{CODE}}', id.slice(5));
+      writeFileSync(join(uit, doel), ruw);
+    }
   }
   const info = lees(join(wortel, 'game/engine/versie.json')),
     { switch: _, ...over } = lees(join(van, 'land.json')); // alleen voor de Switch tot en met 2.6
@@ -68,7 +87,7 @@ function geefLandUit({ id, naar, wortel }) {
     join(uit, 'pack.json'),
     alsJson(
       opVolgorde({
-        licentie: { gegevens: 'zie bronvermelding', code: 'zie LICENSE', beelden: 'zie LICENSE' },
+        licentie: { gegevens: 'zie bronvermelding', code: 'zie LICENSE', beelden: 'zie LICENSE', modellen: 'zie modellen/LICENTIE-*.txt' },
         maker: { naam: 'jouw-naam' },
         repository: `https://github.com/jouw-naam/${id}`,
         extra: {},

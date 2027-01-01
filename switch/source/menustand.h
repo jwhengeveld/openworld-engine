@@ -19,6 +19,7 @@ typedef struct {
     Doel doel;
     Fase fase;
     bool stopt, los, weinig;         // los = de eerste speler houdt een losse Joy-Con
+    bool pad_aan[4], pad_los[4];     // welke controllers P1..P4 verbonden zijn
     int nieuw;                       // hoeveel er bijgewerkt kan worden
     char naam[48];                   // wat er opgehaald wordt
     char kop[48], tekst[420];        // melding

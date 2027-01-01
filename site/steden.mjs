@@ -25,6 +25,17 @@ export const STADSITES = [
     buur: 'nieuwegein',
     beeld: 'ij-opening',
   },
+  {
+    id: 'woudenberg',
+    naam: 'Woudenberg',
+    adres: 'https://woudenberg.jwh.app',
+    map: '/woudenberg/',
+    spel: '/spel/?stad=woudenberg',
+    deel: 'deel-woudenberg.jpg',
+    icoon: '/icoon-woudenberg.svg',
+    buur: 'nieuwegein',
+    beeld: 'wb-opening',
+  },
 ];
 /** de uitlegpagina van de engine */
 export const STARTER = 'https://jwhengeveld.github.io/openworld-engine/';

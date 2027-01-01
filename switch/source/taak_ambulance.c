@@ -90,4 +90,4 @@ static void scherm(void) {
     if (s_stap == HEEN && hypotf(g_ik.x - s_x, g_ik.z - s_z) < 220) wijzer(s_x + sinf(s_h) * 4, g_ik.y + 2.6f, s_z + cosf(s_h) * 4, "Patiënt");
     if (s_stap == TERUG && hypotf(g_ik.x - s_zx, g_ik.z - s_zz) < 220) wijzer(s_zx, g_ik.y + 3, s_zz, "Hier stoppen");
 }
-const Spel SPEL_AMBULANCE = { begin, stop, stap, teken, scherm, plek };
+const Spel SPEL_AMBULANCE = { begin, stop, stap, teken, scherm, plek, NULL, NULL, NULL, NULL, NULL };

@@ -13,10 +13,17 @@ bool taak_kies(TaakSoort s, int i, float* x, float* z);      // geeft de plek wa
 void taak_begin(void);
 void taak_stop(void);
 void taak_stap(const Invoer* k, float dt);
+void taak_stap_allen(const Invoer in[MAX_SPELERS], float dt);
 bool taak_houdt(void);                                       // de auto mag nu niet rijden
 void taak_teken(void);                                       // tussen schilder_beeld en schilder_af
+void taak_teken_voor(int speler);                            // idem, voor één splitscreen-vak
 void taak_scherm(void);
 bool taak_meter(void);                                       // de cabine laat zelf zien hoe hard je gaat
 bool taak_klaar(void);                                       // de uitslag staat in beeld; A of B sluit hem
 float taak_druk(void);                                       // hoeveel verkeer erbij past, 0..1
 bool taak_sirene(void);
+int taak_schermen(void);                                     // 1 normaal, 2..4 bij splitscreen karten
+bool taak_kijk(int speler, void* kijk_uit, float dt);        // camera per speler bij splitscreen
+void taak_vakken_focus(int beeld, float* x, float* z, float* vx, float* vz);
+void taak_kart_spelers(int n);                               // 1..4 menselijke spelers in kartmodus
+int taak_kart_aantal(void);

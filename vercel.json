@@ -44,6 +44,83 @@
       ],
       "destination": "/ijsselstein/en/",
       "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "woudenberg.jwh.app"
+        }
+      ],
+      "destination": "/woudenberg/",
+      "permanent": false
+    },
+    {
+      "source": "/en",
+      "has": [
+        {
+          "type": "host",
+          "value": "woudenberg.jwh.app"
+        }
+      ],
+      "destination": "/woudenberg/en/",
+      "permanent": false
+    },
+    {
+      "source": "/en/",
+      "has": [
+        {
+          "type": "host",
+          "value": "woudenberg.jwh.app"
+        }
+      ],
+      "destination": "/woudenberg/en/",
+      "permanent": false
+    },
+    {
+      "source": "/de",
+      "has": [
+        {
+          "type": "host",
+          "value": "woudenberg.jwh.app"
+        }
+      ],
+      "destination": "/woudenberg/de/",
+      "permanent": false
+    },
+    {
+      "source": "/de/",
+      "has": [
+        {
+          "type": "host",
+          "value": "woudenberg.jwh.app"
+        }
+      ],
+      "destination": "/woudenberg/de/",
+      "permanent": false
+    },
+    {
+      "source": "/fr",
+      "has": [
+        {
+          "type": "host",
+          "value": "woudenberg.jwh.app"
+        }
+      ],
+      "destination": "/woudenberg/fr/",
+      "permanent": false
+    },
+    {
+      "source": "/fr/",
+      "has": [
+        {
+          "type": "host",
+          "value": "woudenberg.jwh.app"
+        }
+      ],
+      "destination": "/woudenberg/fr/",
+      "permanent": false
     }
   ],
   "headers": [

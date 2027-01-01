@@ -6,6 +6,11 @@
 typedef struct {
     void (*begin)(int keuze); void (*stop)(void); void (*stap)(const Invoer* k, float dt); void (*teken)(void); void (*scherm)(void);
     bool (*plek)(int keuze, float* x, float* z);
+    void (*stap_allen)(const Invoer in[MAX_SPELERS], float dt);
+    int (*schermen)(void);
+    bool (*kijk)(int speler, void* kijk_uit, float dt);
+    void (*teken_voor)(int speler);
+    void (*focus)(int beeld, float* x, float* z, float* vx, float* vz);
 } Spel;
 extern const Spel SPEL_RACE, SPEL_BUS, SPEL_TRAM, SPEL_TREIN, SPEL_AMBULANCE, SPEL_POLITIE, SPEL_KART;
 

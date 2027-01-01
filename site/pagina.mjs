@@ -90,7 +90,7 @@ function voet(t, x) {
   const v = t.voet;
   return `<footer class="voet"><div class="maat">
 <ul class="voet-rij"><li>© ${x.jaar} Jan Willem Hengeveld</li><li><a href="${t.jwh}">jwh.app</a></li><li><a href="${t.jwh}/contact">${v.knop}</a></li><li><a href="https://github.com/jwhengeveld" rel="me noreferrer">GitHub</a></li><li><a href="https://www.linkedin.com/in/jwhengeveld/" rel="me noreferrer">LinkedIn</a></li></ul>
-<div class="voet-klein">${v.klein.map(p => `<p>${e(/ijsselstein/.test(x.deel) ? p.replace(', Cityplaza,', ',') : p)}</p>`).join('')}</div>
+<div class="voet-klein">${v.klein.map(p => `<p>${e(x.deel !== 'deel.jpg' ? p.replace(', Cityplaza,', ',') : p)}</p>`).join('')}</div>
 <p class="xi-regel"><a href="https://xiwebdesign.nl"><svg viewBox="0 0 64 64" aria-hidden="true" fill="currentColor"><rect x="6" y="10" width="52" height="11" rx="3"/><rect x="16" y="27" width="32" height="11" rx="3" opacity=".7"/><rect x="6" y="44" width="52" height="11" rx="3"/></svg>${v.xi}</a></p>
 </div></footer>`;
 }

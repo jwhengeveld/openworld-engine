@@ -1,23 +1,35 @@
 {
   "naam": "Japan",
   "regio": "JP",
-  "versie": "1.0.1",
-  "engineMin": "2.6.0",
+  "versie": "1.1.0",
+  "engineMin": "2.9.0",
   "maker": {
     "naam": "jwhengeveld"
   },
   "repository": "https://github.com/jwhengeveld/openworld-jp",
-  "beschrijving": "Links rijden, Japanse borden en verkeerslichten, korte kentekens met groene cijfers, en politie in zwart en wit.",
+  "beschrijving": "Links rijden, Japanse borden, korte kentekens met groene cijfers, zwart-witte politie, lichte tegelgevels, groene expressways en Shinkansen-/JR-treinkleuren.",
   "beschrijvingen": {
-    "en": "Drive on the left, Japanese signs and traffic lights, short plates with green digits, and black-and-white police cars."
+    "en": "Drive on the left, Japanese signs, short green-on-white plates, black-and-white police, light tile facades, green expressways and Shinkansen/JR train liveries."
   },
   "bronvermelding": [
-    "Borden, strepen en kentekens: zelf getekend"
+    "Borden, strepen, gevelpalet en kentekens: zelf getekend / openbaar"
   ],
   "switch": {
     "rijdt": "links",
-    "kenteken": [241, 241, 238],
-    "politie": [244, 245, 246],
-    "streep": [18, 19, 22]
+    "kenteken": [
+      241,
+      241,
+      238
+    ],
+    "politie": [
+      244,
+      245,
+      246
+    ],
+    "streep": [
+      18,
+      19,
+      22
+    ]
   }
 }

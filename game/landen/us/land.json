@@ -1,23 +1,35 @@
 {
   "naam": "Verenigde Staten",
   "regio": "US",
-  "versie": "1.0.1",
-  "engineMin": "2.6.0",
+  "versie": "1.1.0",
+  "engineMin": "2.9.0",
   "maker": {
     "naam": "jwhengeveld"
   },
   "repository": "https://github.com/jwhengeveld/openworld-us",
-  "beschrijving": "Amerikaanse borden, gele verkeerslichten boven de weg, groene straatnaamborden, politie in zwart-wit en korte kentekens.",
+  "beschrijving": "Amerikaanse MUTCD-borden, gele verkeerslichten boven de weg, groene straatnaamborden, zwart-witte politie, gele middenstrepen, Interstate-stijl en Amtrak-kleuren.",
   "beschrijvingen": {
-    "en": "American road signs, yellow traffic lights above the road, green street names, black-and-white police cars and short number plates."
+    "en": "US MUTCD signs, overhead yellow traffic lights, green street signs, black-and-white police, yellow centre lines, Interstate style and Amtrak train liveries."
   },
   "bronvermelding": [
-    "Borden, strepen en kentekens: zelf getekend"
+    "Borden, strepen, gevelpalet en kentekens: zelf getekend / openbaar"
   ],
   "switch": {
     "rijdt": "rechts",
-    "kenteken": [241, 241, 238],
-    "politie": [18, 19, 22],
-    "streep": [244, 245, 246]
+    "kenteken": [
+      241,
+      241,
+      238
+    ],
+    "politie": [
+      18,
+      19,
+      22
+    ],
+    "streep": [
+      244,
+      245,
+      246
+    ]
   }
 }

@@ -2,6 +2,7 @@
 // Langs elk breed genoeg water liggen sloepen aan de kant. Hij is van hetzelfde model als de sloepen die rondvaren (life.js); waar je uitstapt blijft hij liggen.
 import * as T from 'three';
 import { G, U, CLS, ground, tegelOp, clamp, lerp, angDiff, hash2 } from '../kern/core.js';
+import { STAD } from '../kern/stad.js';
 import { input } from '../kern/input.js';
 import { sfx } from '../geluid/audio.js';
 import { ui } from '../kern/melding.js';
@@ -32,6 +33,10 @@ let plekken = null,
 /** de sloepen aan de kant: elke plek wordt pas uitgezocht als hij in de buurt komt, want dan pas is de oever geladen */
 function zetPlekken() {
   plekken = [];
+  // Vaste ligplaatsen uit stad.json (bijv. recreatiemeren zonder vaarroute zoals Henschotermeer)
+  for (const [x, z, h = 0] of STAD.ligplaatsen || []) {
+    plekken.push({ mx: x, mz: z, x, z, h, y: 0, vast: true, stand: 0 });
+  }
   for (const [i, r] of (G.vaar || []).entries()) {
     if (r.b < 8) continue;
     const p = r.p;
@@ -57,6 +62,28 @@ function zetPlekken() {
   }
 }
 function legAan(b) {
+  if (b.vast) {
+    const g = ground(b.x, b.z, 99);
+    if (!g.deck && g.c === CLS.water) {
+      b.y = g.h;
+      b.stand = 1;
+      return;
+    }
+    // Zoek direct naburig water binnen 12 m als het exacte punt net op de rand van het zand ligt
+    for (let r = 1.5; r <= 12; r += 1.5)
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2,
+          qx = b.x + Math.cos(a) * r,
+          qz = b.z + Math.sin(a) * r,
+          gw = ground(qx, qz, 99);
+        if (!gw.deck && gw.c === CLS.water) {
+          Object.assign(b, { x: qx, z: qz, y: gw.h, stand: 1 });
+          return;
+        }
+      }
+    b.stand = -1;
+    return;
+  }
   for (const kant of [b.kant, -b.kant]) {
     const nx = -b.dz * kant,
       nz = b.dx * kant,
@@ -159,7 +186,7 @@ export function initBoot(scene) {
       cx = G.eye.x,
       cz = G.eye.z;
     if (!plekken) {
-      if (!G.vaar) return;
+      if (!G.vaar && !STAD.ligplaatsen?.length) return;
       zetPlekken();
     }
     if (G.time > zoekT) {
