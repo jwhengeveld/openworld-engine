@@ -7,6 +7,7 @@ import { verMat } from './grond.js';
 import { woorden } from './stroom.js';
 import { haal } from './werkers.js';
 import { inVakken } from './vakken.js';
+import { landHoogte } from './buitenland.js';
 import { buitenRand } from './buitenrand.js';
 
 /** Van dichtbij is de luchtfoto een vage vlek. Daar komt de echte grond overheen: gras waar de foto groen is, zand of bestrating waar hij grijs of bruin is. Zo loopt het
@@ -34,7 +35,9 @@ export function verreGrond(uni) {
       const u = (i + 0.5) / 64,
         x = k === 0 ? GEB.x + 30 : k === 1 ? GEB.x + GEB.w - 30 : GEB.x + u * GEB.w,
         z = k === 2 ? GEB.z + 30 : k === 3 ? GEB.z + GEB.h - 30 : GEB.z + u * GEB.h;
-      Z[(k * 64 + i) * 4] = kaartKlas(x, z) === 17 ? 255 : 0;
+      /* alleen breed water loopt door: een sloot wordt anders een rivier */ const br = q =>
+        kaartKlas(x + (k > 1 ? q : 0), z + (k > 1 ? 0 : q)) === 17;
+      Z[(k * 64 + i) * 4] = br(0) && br(-32) && br(32) ? 255 : 0;
     }
   const zee = new T.DataTexture(Z, 64, 4);
   zee.minFilter = zee.magFilter = T.LinearFilter;
@@ -73,7 +76,7 @@ export function verreGrond(uni) {
         -GEB.z +
         '.,' +
         (GEB.z + GEB.h) +
-        '.-vW.z)); vec3 wei=vec3(.070,.092,.038)*(.7+.6*fbm(vW.xz*.012))*mix(.8,1.25,step(.5,h21(floor(vW.xz/vec2(210.,95.))))); { vec2 nz=(vW.xz-vec2(' +
+        '.-vW.z)); vec2 wk=floor(vW.xz/vec2(210.,95.)),wq=vW.xz-wk*vec2(210.,95.); float wh=h21(wk); vec3 wei=mix(vec3(.118,.158,.050),vec3(.165,.178,.066),smoothstep(.3,.9,h21(wk+7.)))*(.72+.5*fbm(vW.xz*.012)+.12*vn(vW.xz*.11))*mix(.86,1.12,step(.5,wh)); wei=mix(wei,vec3(.150,.112,.070),step(.9,wh)*.75); { /* de sloot op de grens van elk weiland */ vec2 wr=min(wq,vec2(210.,95.)-wq); float wl=length(vW-cameraPosition), wb=1.6+wl*.0016; wei*=1.-.62*(1.-smoothstep(wb*.5,wb,min(wr.x,wr.y)))*clamp(900./wl,.25,1.); } { vec2 nz=(vW.xz-vec2(' +
         GEB.x +
         '.,' +
         GEB.z +
@@ -160,7 +163,7 @@ export function verreGrond(uni) {
     )
   );
   const rand = new T.Mesh(new T.ShapeGeometry(kader).rotateX(-Math.PI / 2), m);
-  rand.position.y = -0.9;
+  rand.position.y = landHoogte();
   rand.frustumCulled = false;
   rand.layers.enable(1);
   scene.add(rand);

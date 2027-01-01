@@ -6,6 +6,7 @@ import { vlak16, vlak8 } from './tegel.js';
 import { opTegel, afTegel, opGat } from './world.js';
 import { opVak, inVakken } from './vakken.js';
 import { vorm, bastM, bladM, platGeo, plat, vlekMat, vlek, haagGeo, SRT } from './groen/bladeren.js';
+import { buildBuitenland } from './buitenland.js';
 import { grass, grasOpnieuw, updateGrass } from './groen/gras.js';
 
 const NSP = 8,
@@ -195,6 +196,7 @@ export async function buildNature(scene, basis) {
   const uni = { tI: { value: imp }, tIN: { value: impn }, tK: { value: impk } };
   bosM = plat(uni, false);
   struikM = plat(uni, true);
+  buildBuitenland(bosM);
   const vlekM = vlekMat();
   G.bos = [];
   const bossen = (lijst, st0) => {

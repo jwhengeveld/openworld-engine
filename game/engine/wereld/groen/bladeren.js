@@ -108,11 +108,12 @@ function raster(x, y) {
     }
   return { P: new Float32Array(P), N: new Float32Array(N), V: new Float32Array(V), I };
 }
-let vel = null;
-/** maakt de instanties voor bomen als plat plaatje in de verte */
-export function platGeo(A, B) {
-  const q = new T.InstancedBufferGeometry();
-  vel ||= G.q?.simpel ? raster(2, 3) : raster(6, 5);
+let velN = null,
+  velK = null;
+/** maakt de instanties voor bomen als plat plaatje in de verte; klein = met weinig driehoeken, voor wat nooit dichtbij komt */
+export function platGeo(A, B, klein) {
+  const q = new T.InstancedBufferGeometry(),
+    vel = klein || G.q?.simpel ? (velK ||= raster(2, 3)) : (velN ||= raster(6, 5));
   q.setAttribute('position', new T.BufferAttribute(vel.P, 3));
   q.setAttribute('normal', new T.BufferAttribute(vel.N, 3));
   q.setAttribute('uv', new T.BufferAttribute(vel.V, 2));

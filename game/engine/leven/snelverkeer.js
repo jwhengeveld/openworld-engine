@@ -99,8 +99,8 @@ function maak() {
     R = new Baanrit(uit, b, k, i),
     q = R.at(0, O);
   let vrij = true;
-  cars.near(q.x, q.z, 30, o => {
-    if (Math.hypot(o.x - q.x, o.z - q.z) < (vracht ? 28 : 20) && Math.abs(o.x - q.x) * Math.abs(q.dz) + Math.abs(o.z - q.z) * Math.abs(q.dx) < 12) vrij = false; // prettier-ignore
+  cars.near(q.x, q.z, 44, o => {
+    if (Math.hypot(o.x - q.x, o.z - q.z) < (vracht ? 42 : 32) && Math.abs(o.x - q.x) * Math.abs(q.dz) + Math.abs(o.z - q.z) * Math.abs(q.dx) < 12) vrij = false; // prettier-ignore
   });
   if (!vrij) return;
   const nacht = G.hour < 6 || G.hour >= 19,
@@ -114,7 +114,7 @@ function maak() {
       h: Math.atan2(-q.dz, q.dx),
       look: Math.random() * 0.2,
       wens: vracht ? 23 + Math.random() * 1.5 : (nacht ? 31 : 27) * (0.9 + Math.random() * 0.18),
-      volg: 0.9 + Math.random() * 0.8,
+      volg: vracht ? 1.8 + Math.random() * 0.6 : 1.05 + Math.random() * 0.9,
       wisselT: 1 + Math.random() * 4,
       gap: 99,
       lv: 0,
