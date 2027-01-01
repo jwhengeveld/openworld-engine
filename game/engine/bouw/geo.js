@@ -195,17 +195,20 @@ export class GB {
 }
 let pm;
 /** geeft het gedeelde materiaal voor losse voorwerpen, gemaakt bij eerste gebruik */
-export const propMat = () =>
-  (pm ||= patch(new T.MeshStandardMaterial({ vertexColors: true }), {
-    key: 'prop',
+export const propMat = () => (pm ||= maakPropMat('prop'));
+/** hetzelfde materiaal met iets erbij: eigen waarden en een stuk shader na de kleur */
+export const maakPropMat = (key, extra = null, erbij = '') =>
+  patch(new T.MeshStandardMaterial({ vertexColors: true }), {
+    key,
+    extra,
     vHead: 'attribute vec3 aRM; varying vec3 vRM;',
     vBegin: 'vRM=aRM;',
     fHead: 'varying vec3 vRM;',
-    fColor: 'diffuseColor.rgb*=.86+.28*fbm(vW.xz*2.+vW.y*1.7);',
+    fColor: 'diffuseColor.rgb*=.86+.28*fbm(vW.xz*2.+vW.y*1.7);' + erbij,
     fRough: 'roughnessFactor=mix(vRM.x,vRM.x*.5,uWet);',
     fEmis:
       'metalnessFactor=vRM.y; totalEmissiveRadiance+=vColor.rgb*(vRM.z>.5?max(uNight*step(vRM.z,1.5),step(1.5,vRM.z))*(vRM.z>2.5?1.6:7.):0.); totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,.7);',
-  }));
+  });
 
 /** Veel dezelfde dingen: alleen wat rond de camera staat wordt getekend. Een ding is [x, y, z, richting, maat, kleur]; `uit` op zo'n rijtje verbergt het. */
 export class Scatter {

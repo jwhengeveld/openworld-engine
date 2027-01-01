@@ -1,5 +1,6 @@
 // De materialen van de grond en de gebouwen: welke tegel, steen of gras op welke plek.
 import { GRONDGAT, PANDGAT, STAD } from '../kern/stad.js';
+import { GAT, breukWaarden } from '../effect/breukvlak.js';
 import * as T from 'three';
 import { inVak, G, TX0, TY0, patch } from '../kern/core.js';
 import { STIJL, VER, GEVEL, DAK } from './gevelstijl.js';
@@ -68,6 +69,8 @@ const grondEenvoudig = () => ({
   fRough: 'roughnessFactor=gR;',
   fEmis: 'totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,1.);',
 });
+/** gaten in gevels (effect/breuk.js), alleen op muren */
+const breukGat = () => (G.q?.snel ? '' : ` if(vK<.5){ ${GAT} }`);
 const pandEenvoudig = () => ({
   refl: 'gGl',
   fEnd: '',
@@ -79,7 +82,8 @@ const pandEenvoudig = () => ({
   // voordeuren van rijtjeshuizen, op dezelfde plek als in het volle beeld
   if(s<=3&&side>.5&&side<1.5&&W>3.2&&v<2.5&&v>0.&&mod(floor(fl/8.),2.)<.5&&mod(floor(fl/16.),2.)<.5){ float hs=h11(vS.z*2.31+.7),nH=W>8.2?max(1.,floor(W/5.4+.35)):1.,hw=W/nH,hi=min(nH-1.,floor(u/hw)),lu=u-hi*hw,dx=mod(hi+step(.5,hs),2.)<.5?.48:hw-1.5; float dl=lu-dx; if(dl>-.09&&dl<1.11){ float d=h11(vS.z+hi*7.); diffuseColor.rgb=dl<0.||dl>1.02||v>2.06?vec3(.5,.49,.46):d<.3?vec3(.05,.12,.08):d<.55?vec3(.06,.09,.17):d<.8?vec3(.17,.08,.04):vec3(.42,.41,.38); gGl=v>2.14&&dl>0.&&dl<1.02||v>1.3&&v<1.85&&abs(dl-.51)<.18?.8:0.; diffuseColor.rgb*=1.-.8*gGl; } }
   if(fl>127.5&&v>0.&&v<2.42){ vec3 dm=deurM(s,W,Ssp,floor(vS.x/16.)); float z=abs(u-dm.x),hw=dm.y*.5; if(z<hw+.08){ float d=h11(vS.z+7.); bool glas=s>3&&s!=8&&s!=9&&s!=12; diffuseColor.rgb=z>hw||v>2.3?vec3(.30,.30,.29):glas?vec3(.02,.026,.03):d<.3?vec3(.05,.12,.08):d<.55?vec3(.06,.09,.17):d<.8?vec3(.17,.08,.04):vec3(.42,.41,.38); gGl=z<hw&&(glas&&v>.25&&v<2.3||s<9&&v>1.3&&v<1.85&&z<.18)?.7:0.; if(glas)gEm+=vec3(1.,.82,.58)*uNight*.4*gGl; } } }
- else diffuseColor.rgb*=.75+.25*lum(texture(tA,vec3(vU.xy/vec2(120.,-136.),vK>1.5?12.:13.)).rgb)/.2;`,
+ else diffuseColor.rgb*=.75+.25*lum(texture(tA,vec3(vU.xy/vec2(120.,-136.),vK>1.5?12.:13.)).rgb)/.2;` +
+    breukGat(),
   fRough: 'roughnessFactor=gR;',
   fNormal: 'normal=normalize((viewMatrix*vec4(normalize(vGN)*(dot(vGN,cameraPosition-vW)<0.?-1.:1.),0.)).xyz);',
   fEmis: 'totalEmissiveRadiance+=gEm+diffuseColor.rgb*lampLight(vW+vGN*2.5,.3);',
@@ -234,6 +238,7 @@ ${(STAD.regenboog || [])
       'vec2 q0=s16(aP.x),q1=s16(aP.y); vec4 q2=s8(aP.z); transformed=vec3(q0.x,q1.x,-q0.y)*.01; objectNormal=normalize(vec3(q2.x,q2.z,-q2.y)); vU=vec4(u16(aN.x),u16(aN.y)); vS=u8(aN.z); vK=q2.w; vY=u16(aP.y).y; vGN=objectNormal; ';
   bldMat = patch(new T.MeshStandardMaterial({ roughness: 1, metalness: 0, side: T.DoubleSide }), {
     key: 'bld',
+    extra: breukWaarden(),
     simpel: pandEenvoudig(),
     envK: '(gR<.12?1.:.45)',
     refl: 'max(gGl,smoothstep(.5,.2,gR)*.8)',
@@ -246,7 +251,8 @@ ${(STAD.regenboog || [])
     fColor:
       '' +
       gatCode(PANDGAT) +
-      ' gEm=vec3(0.);gMet=0.;gGl=0.;gSh=1.; if(vK<.5){ facade(diffuseColor.rgb); } else { roof(diffuseColor.rgb); }',
+      ' gEm=vec3(0.);gMet=0.;gGl=0.;gSh=1.; if(vK<.5){ facade(diffuseColor.rgb); } else { roof(diffuseColor.rgb); }' +
+      breukGat(),
     fRough: 'roughnessFactor=gR; metalnessFactor=gMet;',
     fNormal: 'normal=normalize((viewMatrix*vec4(gNw,0.)).xyz);',
     fEmis:

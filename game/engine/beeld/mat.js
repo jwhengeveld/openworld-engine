@@ -492,6 +492,7 @@ export function patch(
     cut = true,
     schaduw = null,
     vSchaduw = '',
+    schaduwPlek = '',
     extra = null,
     eigenPlaats = false,
     hal,
@@ -623,6 +624,8 @@ export function patch(
     mat.positionNode = plek(vBegin);
     if (vSchaduw) mat.castShadowPositionNode = plek(vSchaduw);
   }
+  /* een andere plek dan het vlak zelf om te kijken of de zon erbij kan */
+  if (schaduwPlek) mat.receivedShadowPositionNode = S.Fn(() => reken(schaduwPlek, h.frag()))();
   if (schaduw)
     mat.maskShadowNode = S.Fn(() => {
       const e = nieuw();

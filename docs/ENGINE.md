@@ -560,6 +560,8 @@ De engine vraagt de stad nooit iets bij naam. De stad (of een spel) meldt zich a
 | `code` | een ingetikte code; antwoord `true` als hij klopt | tekst |
 | `toets` | bij elke toets; antwoord `true` als je hem zelf afhandelt | toets |
 | `figuren`, `handen` | bij het tekenen: eigen mensen erbij, en wat iemand vasthoudt | zie `leven/tekenen.js`, `leven/mensen.js` |
+| `ontploffing` | er gaat iets af (`ontplof` in `effect/knal.js`) | x, y, z, straal |
+| `gevelStuk` | er valt een gat in een gevel (`effect/breuk.js`) | het gat: x, y, z, r, nx, nz, laag |
 | `botsing`, `deuk`, `gesloopt`, `boomOm` | een auto raakt iets, krijgt een deuk, rijdt straatmeubilair of een boom om | snelheid, auto of voorwerp |
 | `uitslag`, `uitslagOv`, `voortgangWissen` | een ronde is klaar, een rit is klaar, de speler begint opnieuw | gegevens van de uitslag |
 

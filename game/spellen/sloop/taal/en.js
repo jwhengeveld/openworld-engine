@@ -31,6 +31,8 @@ export default {
     kranen: 'fire hydrants',
     spullenOpStraat: 'Street stuff',
     spullen: 'street stuff',
+    gevel: 'Hole in the wall',
+    gevels: 'walls',
     boom: 'Tree',
     bomen: 'trees',
     olievat: 'Oil drum',

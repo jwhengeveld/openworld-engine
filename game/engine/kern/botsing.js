@@ -66,6 +66,12 @@ export function collide(p, r, y, hgt = 1.6, out, door) {
           haag.z = az + dz * t;
           continue;
         }
+        /* een gat in de gevel (effect/breuk.js): daar kun je te voet door */ if (
+          s.gaten?.length &&
+          !door &&
+          s.gaten.some(g => Math.hypot(p.x - g.x, p.z - g.z) < g.b)
+        )
+          continue;
         let nx, nz;
         if (d > 1e-5) {
           nx = ex / d;

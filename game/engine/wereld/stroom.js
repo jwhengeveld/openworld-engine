@@ -251,7 +251,12 @@ function plaats(t) {
       straks.push(m);
     }
   }
-  if (t.muur) for (let i = 0; i < t.muur.length; i += 6) addSeg(t.muur.subarray(i, i + 6), k);
+  if (t.muur)
+    for (let i = 0; i < t.muur.length; i += 6) {
+      const s = t.muur.subarray(i, i + 6);
+      s.pand = true; // een gevel: daar kan een gat in (effect/breuk.js)
+      addSeg(s, k);
+    }
   masker.image.data[(t.iy - TY0) * TNX + t.ix - TX0] = 255;
   masker.needsUpdate = true;
   for (const f of opTegel) f(t);

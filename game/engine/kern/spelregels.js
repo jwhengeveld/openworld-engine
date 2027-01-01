@@ -27,6 +27,8 @@ const GEWOON = {
   spul: true,
   /** kun je bij huizen aanbellen en naar binnen? */
   deuren: true,
+  /** slaat een harde klap of ontploffing een gat in een gevel? (effect/breuk.js) */
+  breekt: false,
   /** eigen besturing en camera voor een voertuig: { stap(dt), camera(dt, cam, zetFov), dicht: Set van toetsen die niets mogen doen, motor: soort motorgeluid,
       aanraak: { vuur, richt, rem, extra } met de tekst op die aanraakknoppen }. Maak hem met eigenVoertuig() uit engine/speler/voertuig.js */
   besturing: null,

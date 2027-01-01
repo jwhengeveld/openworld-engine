@@ -1,6 +1,6 @@
 // Vorm en materiaal van bomen, struiken en hagen, dichtbij en als plaatje in de verte.
 import * as T from 'three';
-import { patch, U } from '../../kern/core.js';
+import { G, patch, U } from '../../kern/core.js';
 import { zacht } from '../nature.js';
 
 export const WIND = `float ws=uWind*(.6+.4*sin(uTime*.7+WP.x*.05)); vec3 sw=vec3(sin(uTime*1.7+WP.x*.4+WP.y*.6),0.,cos(uTime*1.3+WP.z*.4+WP.y*.5))*ws;`;
@@ -89,16 +89,34 @@ export const bladM = (tB, rand) =>
     fEmis:
       '{ vec3 V=normalize(cameraPosition-vW); float tz=max(0.,dot(-V,uSun)); float t2=tz*tz; float bk=t2*.55+.18+t2*t2*t2*1.9*smoothstep(.15,.85,vA); totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.15,1.28,.38)*uSunCol*(bk*.24*vA)+uAmb*vec3(.62,.66,.38)*(.40+.75*vA)); totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,.42); }',
   });
-const HOEK = new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]),
-  HN = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
-  HU = new Float32Array([0, 1, 1, 1, 1, 0, 0, 0]);
+/** Het plaatje van een verre boom is een raster van x bij y vakjes, zodat het als een kroon naar je toe kan bollen.
+ *  Plat sneden buurbomen elkaar met een rechte naad, en lag de halve boom in de schaduw van zijn eigen schaduwplaatje */
+function raster(x, y) {
+  const P = [],
+    N = [],
+    V = [],
+    I = [];
+  for (let j = 0; j <= y; j++)
+    for (let i = 0; i <= x; i++) {
+      P.push((i / x) * 2 - 1, j / y, 0);
+      N.push(0, 0, 1);
+      V.push(i / x, 1 - j / y);
+      if (i === x || j === y) continue;
+      const a = j * (x + 1) + i,
+        b = a + x + 1;
+      I.push(a, a + 1, b + 1, a, b + 1, b);
+    }
+  return { P: new Float32Array(P), N: new Float32Array(N), V: new Float32Array(V), I };
+}
+let vel = null;
 /** maakt de instanties voor bomen als plat plaatje in de verte */
 export function platGeo(A, B) {
   const q = new T.InstancedBufferGeometry();
-  q.setAttribute('position', new T.BufferAttribute(HOEK, 3));
-  q.setAttribute('normal', new T.BufferAttribute(HN, 3));
-  q.setAttribute('uv', new T.BufferAttribute(HU, 2));
-  q.setIndex([0, 1, 2, 0, 2, 3]);
+  vel ||= G.q?.simpel ? raster(2, 3) : raster(6, 5);
+  q.setAttribute('position', new T.BufferAttribute(vel.P, 3));
+  q.setAttribute('normal', new T.BufferAttribute(vel.N, 3));
+  q.setAttribute('uv', new T.BufferAttribute(vel.V, 2));
+  q.setIndex(vel.I);
   q.setAttribute('iA', new T.InstancedBufferAttribute(A, 4));
   q.setAttribute('iB', new T.InstancedBufferAttribute(B, 4));
   const m = new T.Box3(),
@@ -112,17 +130,24 @@ export function platGeo(A, B) {
   q.instanceCount = A.length / 4;
   return q;
 }
+/** hoe ver de kroon op deze plek naar voren komt, als deel van zijn halve breedte: de stam niet, het midden van de kroon het meest */
+const BOL = 'sqrt(max(0.,1.-position.x*position.x))*sqrt(max(0.,1.-pow((position.y-.6)/.42,2.)))*.85';
 /** maakt het materiaal voor verre bomen of struiken als plat plaatje */
 export function plat(uni, shrub) {
   const rand = shrub ? 'uNear*.6' : 'uNear',
     L = shrub ? 'max(.35,uLeaf)' : 'max(uLeaf,step(vTr,-.5))',
-    pars = 'varying vec2 vUv2; varying vec3 vCx,vCz,vKl; varying float vV,vH,vTr,vKp;',
-    IV =
-      zon => `vec4 A=iA; vec3 cd=${zon ? 'uSun' : 'cameraPosition-A.xyz'}; float dl=length((uCam-A.xyz).xz); cd.y=0.; vec3 cz=normalize(cd+vec3(1e-4,0,0)),cx=vec3(cz.z,0.,-cz.x); float keep=smoothstep(${rand}-9.,${rand}-2.,dl); float sc=keep>.02?1.:0.; vKp=keep;
+    pars = 'varying vec2 vUv2; varying vec3 vCx,vCz,vKl; varying float vV,vH,vTr,vKp,vBr;',
+    IV = zon =>
+      `vec4 A=iA; vec3 cd=${zon ? 'uSun' : 'cameraPosition-A.xyz'}; float dl=length((uCam-A.xyz).xz); cd.y=0.; vec3 cz=normalize(cd+vec3(1e-4,0,0)),cx=vec3(cz.z,0.,-cz.x); float keep=smoothstep(${rand}-9.,${rand}-2.,dl); float sc=keep>.02?1.:0.; vKp=keep;
  float az=atan(cz.x,cz.z)-iB.y; float vi=mod(floor(az/6.2831853*8.+.5),8.); vUv2=vec2((vi+uv.x)/8.,(floor(iB.z+.5)+uv.y)/8.); ${ZWAAI('A.xz', 'A.w')}
- transformed=A.xyz+(vec3(zwaai.x,0.,zwaai.y)*(position.y*position.y)+cx*(position.x*iB.x)+${zon ? 'vec3(0,1,0)*position.y*A.w' : 'normalize(mix(vec3(0,1,0),-cz,uTop*.42))*(position.y-uTop*.15)*A.w+vec3(0.,uTop*A.w*.2,0.)'})*sc; `;
+ transformed=A.xyz+(vec3(zwaai.x,0.,zwaai.y)*(position.y*position.y)+cx*(position.x*iB.x)+${zon ? 'vec3(0,1,0)*position.y*A.w' : 'normalize(mix(vec3(0,1,0),-cz,uTop*.42))*(position.y-uTop*.15)*A.w+vec3(0.,uTop*A.w*.2,0.)+cz*(iB.x*BOL)'})*sc; `.replace(
+        'BOL',
+        BOL
+      );
   return patch(new T.MeshStandardMaterial({ roughness: 0.75, side: T.DoubleSide, alphaTest: 0.38 }), {
     key: 'imp',
+    /* een stukje naar de zon toe kijken of er schaduw is: anders ligt de boom half in zijn eigen schaduwplaatje */ schaduwPlek:
+      'vW+normalize(vec3(uSun.x,0.,uSun.z)+1e-4)*vBr+(vec3(vn(vUv2*190.),vn(vUv2*170.+9.),vn(vUv2*210.+4.))-.5)*vBr*2.2',
     snow: '(vTr<0.?.8:.16+.64*uLeaf)',
     envK: '.30',
     uniforms: uni,
@@ -131,12 +156,12 @@ export function plat(uni, shrub) {
       IV(false) +
       'vCx=cx; vCz=cz; vKl=' +
       TINT('A.xz') +
-      '; vV=iB.w; vH=position.y; vTr=abs(iB.z-4.)<.5||iB.z>6.5?-1.:h21(iA.xz);',
+      '; vBr=iB.x*.45; vV=iB.w; vH=position.y; vTr=abs(iB.z-4.)<.5||iB.z>6.5?-1.:h21(iA.xz);',
     vSchaduw: IV(true) + 'vTr=abs(iB.z-4.)<.5||iB.z>6.5?-1.:h21(iA.xz);',
     fHead: 'uniform sampler2D tI,tIN,tK;',
     schaduw: `(h21(floor(vUv2*vec2(168.,126.)))<${L}?texture2D(tI,vUv2).a:texture2D(tK,vUv2).a*2.)>.4`,
     fColor:
-      `if(vKp<.99&&rooster(gl_FragCoord.xy)>vKp)discard; vec4 im=texture2D(tI,vUv2,-.6); float dst=length(vW-cameraPosition); float stam=smoothstep(.90,1.08,im.r/(im.g+.004))*(1.-smoothstep(.42,.62,vH)); im.rgb=leafCol(im.rgb,vTr,vW); if(uLeaf<.99&&vTr>=0.){ vec4 kb=texture2D(tK,vUv2,-.8); kb.a*=2.2; float lf=step(vn(vUv2*vec2(8.,8.)*21.)*.8+.1,${L})*step(.35,im.a); im=mix(kb,im,lf); } float lu=fract(vUv2.x*8.); float kern=1.-smoothstep(.05,.46,length(vec2(lu-.5,(vH-.62)*.8))); float diep=mix(.62,1.22,smoothstep(.22,.95,vH))*(1.-.18*kern)*(.72+.56*vn(vec2(lu,vH)*7.+vTr*31.)); diffuseColor=vec4(mix(im.rgb*vec3(1.32,1.40,1.12)*vKl*diep,vec3(dot(im.rgb,vec3(.3,.6,.1)))*vec3(.82,.72,.62),stam)*vV*mix(1.,.8,uWet),im.a*mix(1.1,1.7,smoothstep(60.,500.,dst)));` +
+      `if(vKp<.99&&rooster(gl_FragCoord.xy)>vKp)discard; vec4 im=texture2D(tI,vUv2,-.9); float dst=length(vW-cameraPosition); float stam=smoothstep(.90,1.08,im.r/(im.g+.004))*(1.-smoothstep(.42,.62,vH)); im.rgb=leafCol(im.rgb,vTr,vW); if(uLeaf<.99&&vTr>=0.){ vec4 kb=texture2D(tK,vUv2,-.8); kb.a*=2.2; float lf=step(vn(vUv2*vec2(8.,8.)*21.)*.8+.1,${L})*step(.35,im.a); im=mix(kb,im,lf); } float lu=fract(vUv2.x*8.); im.a*=step(vH,1.-.05*vn(vec2(lu*9.+vTr*31.,2.))-.07*vn(vec2(lu*37.,vTr*17.))-.10*(lu-.5)*(lu-.5)*4.); /* hoge kronen liepen tegen de rand van hun vakje aan: nu een rafelige top */ float kern=1.-smoothstep(.05,.46,length(vec2(lu-.5,(vH-.62)*.8))); float diep=mix(.62,1.22,smoothstep(.22,.95,vH))*(1.-.18*kern)*(.72+.56*vn(vec2(lu,vH)*7.+vTr*31.)); diffuseColor=vec4(mix(im.rgb*vec3(1.32,1.40,1.12)*vKl*diep,vec3(dot(im.rgb,vec3(.3,.6,.1)))*vec3(.82,.72,.62),stam)*vV*mix(1.,.8,uWet),im.a*mix(1.1,1.7,smoothstep(60.,500.,dst)));` +
       zacht(),
     fNormal:
       'vec3 qn=texture2D(tIN,vUv2).xyz*2.-1.; normal=normalize((viewMatrix*vec4(vCx*qn.x+vec3(0,1,0)*qn.y+vCz*max(qn.z,.12),0.)).xyz);',

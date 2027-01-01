@@ -34,7 +34,7 @@ export default {
   get reizen() {
     return t('spel.tijdensHetSlopen');
   }, // op de kaart niet meteen ergens heen
-  regels: { autoVast: true, nitroTempo: 1, nitroVol: true, hud: 'race' },
+  regels: { autoVast: true, nitroTempo: 1, nitroVol: true, hud: 'race', breekt: true },
   tekening: 'M3 21h18M5 21V9h8v12M8 12h2M8 16h2M13 4l6 5M19 9a2.5 2.5 0 1 0 .1 0',
   id: 'sloop',
   get naam() {

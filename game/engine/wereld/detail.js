@@ -1,7 +1,8 @@
 // Aangebouwde details (gevel.js) rond de camera, en tuinen, pleinen en stoepen vol spullen.
 import * as T from 'three';
 import { G, ground, cls, collide, hash2, clamp, TG, elk, taak, weesTaak } from '../kern/core.js';
-import { GB, Scatter, propMat } from '../bouw/geo.js';
+import { GB, Scatter, propMat, maakPropMat } from '../bouw/geo.js';
+import { GAT_LOS, breukWaarden } from '../effect/breukvlak.js';
 import { INGERICHT, inGat } from '../kern/stad.js';
 import { treeHash } from './nature.js';
 import { zetVakken } from '../beeld/afstand.js';
@@ -25,6 +26,7 @@ const DOEK = [
   ];
 const live = new Map();
 let scene,
+  deelMat, // raamdorpels en zonneschermen verdwijnen waar een gat in de gevel zit
   bezig = 0,
   sz = '',
   tel = 0;
@@ -83,7 +85,7 @@ export function updateDetail(cx, cz) {
           if (v.ix) g.setIndex(new T.BufferAttribute(v.ix, 1));
           if (v.bol) g.boundingSphere = new T.Sphere(new T.Vector3(...v.bol), v.bol[3]);
           else g.computeBoundingSphere();
-          const m = new T.Mesh(g, propMat());
+          const m = new T.Mesh(g, (deelMat ||= G.q?.snel ? propMat() : maakPropMat('deel', breukWaarden(), GAT_LOS)));
           m.castShadow = m.receiveShadow = true;
           m.matrixAutoUpdate = false;
           if (v.L) zetVakken(m, v.L);

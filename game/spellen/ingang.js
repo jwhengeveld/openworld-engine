@@ -51,6 +51,7 @@ export { eigenVoertuig, legeStad, omver } from '../engine/speler/voertuig.js';
 // ---- rook, vonken, knallen, en hoe hard je iets op een plek hoort
 export { puff, sparks } from '../engine/effect/fx.js';
 export { ontplof, hoor } from '../engine/effect/knal.js';
+export { breek, herstelGevels } from '../engine/effect/breuk.js';
 export { slotOpen } from '../engine/kern/slot.js';
 // ---- de speler, meldingen en geluid
 export { pl, place } from '../engine/speler/player.js';

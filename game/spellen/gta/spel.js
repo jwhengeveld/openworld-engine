@@ -168,7 +168,7 @@ function sportauto() {
 }
 
 export default {
-  regels: { autos: stelen },
+  regels: { autos: stelen, breekt: true },
   tekening: 'M12 3l2.7 5.8 6.300.800-4.600 4.300 1.200 6.200L12 17l-5.6 3.1 1.200-6.200L3 9.6l6.300-.8z',
   id: 'gta',
   geheim: true,

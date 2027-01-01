@@ -123,6 +123,7 @@ De engine kent je spel niet. Moet ze zich anders gedragen, dan zeg je dat met `r
 | `droneVast`, `cabineKnop`, `ritOpnieuw` | voor drone- en tramspellen |
 | `autos` | wie auto's anders laat meenemen dan door in te stappen |
 | `deuren` | `false`: niet aanbellen en niet naar binnen bij huizen |
+| `breekt` | `true`: een harde klap of een ontploffing slaat een gat in de gevel, met een kamer erachter. Een laag gat is een doorgang. Bij het volgende spel is alles weer heel |
 | `toestel`, `besturing` | een eigen vliegtuig of voertuig, met eigen `stap` en `camera` |
 
 ```js

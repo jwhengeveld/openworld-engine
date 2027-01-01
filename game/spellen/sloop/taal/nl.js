@@ -32,6 +32,8 @@ export default {
     kranen: 'brandkranen',
     spullenOpStraat: 'Spullen op straat',
     spullen: 'spullen',
+    gevel: 'Gat in de gevel',
+    gevels: 'gevels',
     boom: 'Boom',
     bomen: 'bomen',
     olievat: 'Olievat',

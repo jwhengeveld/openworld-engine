@@ -23,6 +23,7 @@ import {
   TG,
 } from './engine/kern/core.js';
 import { buildKnal, stapKnal } from './engine/effect/knal.js';
+import { buildBreuk } from './engine/effect/breuk.js';
 import { telefoonLiggend } from './engine/scherm/telefoon.js';
 import { warmOp, bouwKlaar } from './engine/beeld/opwarmen.js';
 import { buildRenderer, resize, styleGrade, teken, GR, QUALITY } from './engine/beeld/render.js';
@@ -420,6 +421,7 @@ async function boot() {
   stap('spelonderdelen');
   buildSloop(R.scene);
   buildKnal(R.scene);
+  buildBreuk(R.scene);
   buildPolitie(R.scene);
   buildRaces(R.scene);
   stap("extra's van de stad");
@@ -779,7 +781,10 @@ function begin() {
   initAudio();
   document.body.classList.remove('start');
   playing = true;
-  /* met de kleine tekenaar (een trage kern) staat het spel stil terwijl een figuur wordt uitgepakt: dan blijft het bij de eerste veertien */ if (!G.q.snel) setTimeout(laadRest, 2500);
+  /* met de kleine tekenaar (een trage kern) staat het spel stil terwijl een figuur wordt uitgepakt: dan blijft het bij de eerste veertien */ if (
+    !G.q.snel
+  )
+    setTimeout(laadRest, 2500);
   input.enabled = true;
   if (!G.mobile) vergrendel(cv);
   if (!hervatNu()) applyMode(selectedModeId());

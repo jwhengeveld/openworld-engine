@@ -2,6 +2,7 @@
 // Opbouw in lagen naar "Leonida" (MIT, (c) 2026 BridgeMind): damage/index.ts, particles/effects.ts en audio/recipes/explosions.ts; hier opnieuw geschreven voor losse vaste rijen.
 import * as T from 'three';
 import { G, ground, clamp, Veel, patch } from '../kern/core.js';
+import { roep } from '../kern/haken.js';
 import { puntLamp } from '../beeld/licht.js';
 import { puff } from './fx.js';
 import { sfx } from '../geluid/audio.js';
@@ -347,6 +348,7 @@ export function ontplof(x, y, z, straal = 10, kracht = 1) {
     veel = G.qn === 'laag' ? 0.55 : 1,
     N = n => Math.ceil(n * veel);
   y = Math.max(y, g + 0.3);
+  roep('ontploffing', x, y, z, straal);
   lamp.position.set(x, y + 1.6, z);
   lamp.distance = straal * 4.2;
   lampD = lampT = 0.55;

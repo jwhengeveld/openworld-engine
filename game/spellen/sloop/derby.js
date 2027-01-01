@@ -86,6 +86,9 @@ const DING = {
   get spul() {
     return [100, taalT('derby.spullenOpStraat'), taalT('derby.spullen'), 'klein'];
   },
+  get gevel() {
+    return [300, taalT('derby.gevel'), taalT('derby.gevels'), 'klein'];
+  },
   get boom() {
     return [200, taalT('derby.boom'), taalT('derby.bomen'), 'boom'];
   },
@@ -330,6 +333,9 @@ function haakIn() {
       pl.vz /= k;
     }
     raak(soort);
+  });
+  haak('gevelStuk', g => {
+    if (G.gameMode === 'sloop' && Math.hypot(g.x - pl.x, g.z - pl.z) < 12) raak('gevel');
   });
   haak('boomOm', t => {
     if (G.gameMode === 'sloop' && Math.hypot(t.x - pl.x, t.z - pl.z) < 12) raak('boom');
