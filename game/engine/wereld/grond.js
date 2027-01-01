@@ -94,7 +94,7 @@ export function materialen(uni) {
     key: 'ground',
     simpel: grondEenvoudig(),
     snow: 'gSn',
-    envK: 'mix(.30,1.,uWet)',
+    envK: 'mix(.30,mix(.34,1.,gPud),uWet)',
     refl: 'smoothstep(.34,.16,gR)*step(.5,vGN.y)',
     uniforms: uni,
     vHead: BITS + 'attribute uvec2 aP; attribute uvec2 aN; flat out vec4 vC; flat out vec3 vAng; varying vec3 vGN;',
@@ -217,7 +217,7 @@ ${(STAD.regenboog || [])
  }
  if(uAut>.01){ vec2 lp=vW.xz*10.,ic=floor(lp),fc=fract(lp)-.5; float h=h21(ic),dn=uAut*smoothstep(.34,.74,fbm(vW.xz*.16+3.))*(veg>.5?.62:c==1||c==3?.16:.36)*step(.9,vGN.y); float an=h*50.; fc-=(h22(ic)-.5)*.4; fc=mat2(cos(an),sin(an),-sin(an),cos(an))*fc; vec3 lc=mix(vec3(.42,.20,.035),vec3(.24,.10,.035),h22(ic+7.).x); float nr=smoothstep(26.,9.,dist); float lf=step(h,dn)*smoothstep(1.,.75,length(fc*vec2(2.6,4.6))); a=mix(a,lc*(.7+.6*h22(ic).y),mix(dn*.55,lf,nr)); if(veg>.5)a*=vec3(1.06,.98,.85); }
  if(c==1||c==26||c==3||c==22||c==15)gSn=.10+.55*smoothstep(.52,.72,fbm(vW.xz*vec2(.45,.45)+20.)); else if(c==2||c==4||c==6||c==7||c==5||c==14||c==20)gSn=.18+.72*smoothstep(.42,.60,fbm(vW.xz*.5+11.)); if(uSnow>.01&&veg<.5)a*=1.-.3*uSnow;
- float w=uWet*(veg>.5?.35:.85); a*=mix(1.,.56,w*(1.-gPud*.0)); a=mix(a,a*.45,gPud); r=mix(r,r*.42,w); r=mix(r,.03,gPud); n.xy*=mix(1.,.45,w)*(1.-gPud); n.xy*=mix(1.,.25,smoothstep(8.,120.,dist));
+ float w=uWet*(veg>.5?.35:.85); a*=mix(1.,veg>.5?.56:.36,w); a=mix(a,max(vec3(0.),mix(vec3(lum(a)),a,1.35)),w); a=mix(a,a*.45,gPud); r=mix(r,r*.42,w); r=mix(r,.03,gPud); n.xy*=mix(1.,.45,w)*(1.-gPud); n.xy*=mix(1.,.25,smoothstep(8.,120.,dist));
  if(gPud>.01&&uWet>.5){ vec2 rp=vW.xz*3.; vec2 ic=floor(rp),fc=fract(rp)-.5; float ph=fract(uTime*1.3+h21(ic)); float d=length(fc-(h22(ic)-.5)*.4); n.xy+=normalize(fc+1e-4)*sin(d*50.-ph*22.)*.10*smoothstep(ph*.5+.05,ph*.5,d)*(1.-ph)*gPud; }
  diffuseColor.rgb=a; gN=normalize(n); gR=clamp(r,.03,1.);
  if(abs(vGN.y)>.5&&(c!=1&&c!=3&&c!=6&&c!=15&&c!=10&&c!=13&&c!=23&&c!=0&&c!=8&&c!=11&&c!=12&&c!=26&&c<27)){ gN.xy=vec2(ca*gN.x-sa*gN.y,sa*gN.x+ca*gN.y); } }`,

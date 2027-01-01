@@ -81,7 +81,7 @@ export const bladM = (tB, rand) =>
     fColor:
       WEG +
       'if(uIso+uTop<.5){ float dn=length(vW-cameraPosition); if(dn<3.4&&rooster(gl_FragCoord.xy+17.)>smoothstep(1.2,3.4,dn))discard; } ' +
-      `vec2 bgx=dFdx(vUw)*vec2(.25,.5)*${KLEIN}.,bgy=dFdy(vUw)*vec2(.25,.5)*${KLEIN}.; { vec4 bl=blad(vUw,vHok,bgx,bgy); vec2 mu=vUw*512.*${KLEIN}.; vec2 mx=dFdx(mu),my=dFdy(mu); bl.a*=1.1+.38*max(0.,.5*log2(max(dot(mx,mx),dot(my,my))+1e-6)-1.); diffuseColor=vec4(diffuseColor.rgb*bl.rgb,bl.a); } diffuseColor.rgb=leafCol(diffuseColor.rgb,vTr,vW); if(vMin<.99){ vec4 tw=blad(vUw,vec2(3.,1.),bgx*.66,bgy*.66); float lf=step(h21(floor(vUw*9.)+.5),vMin)*step(.35,diffuseColor.a); diffuseColor=mix(vec4(tw.rgb,tw.a*1.6),diffuseColor,lf); } diffuseColor.rgb*=vec3(.98,1.04,.82)*vKl*(.34+1.50*vA)*mix(1.,.8,uWet);` +
+      `vec2 bgx=dFdx(vUw)*vec2(.25,.5)*${KLEIN}.,bgy=dFdy(vUw)*vec2(.25,.5)*${KLEIN}.; { vec4 bl=blad(vUw,vHok,bgx,bgy); vec2 mu=vUw*512.*${KLEIN}.; vec2 mx=dFdx(mu),my=dFdy(mu); bl.a*=1.1+.38*max(0.,.5*log2(max(dot(mx,mx),dot(my,my))+1e-6)-1.); diffuseColor=vec4(diffuseColor.rgb*bl.rgb,bl.a); } diffuseColor.rgb=leafCol(diffuseColor.rgb,vTr,vW); if(vMin<.99){ vec4 tw=blad(vUw,vec2(3.,1.),bgx*.66,bgy*.66); float lf=step(h21(floor(vUw*9.)+.5),vMin)*step(.35,diffuseColor.a); diffuseColor=mix(vec4(tw.rgb,tw.a*1.6),diffuseColor,lf); } diffuseColor.rgb*=vec3(.98,1.04,.82)*vKl*(.34+1.50*mix(vA,.30+.62*vA,uDek*.8))*mix(1.,.8,uWet);` +
       zacht(),
     fRough: 'roughnessFactor=mix(.60,.42,uWet);',
     fMat: 'material.specularF90=.35;',
