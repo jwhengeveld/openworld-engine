@@ -143,6 +143,34 @@ De haken staan in [ENGINE.md](ENGINE.md). Voor je eigen pakket krijg je erbij:
 
 Gebruik geen `import.meta.url` en geen `fetch`: code uit een pakket heeft geen eigen adres. Gebruik `bestand`, `bytes` of `lees`. In een css-bestand mag `url(…)` wel naar een bestand in je pakket wijzen, relatief aan dat css-bestand.
 
+### Eigen `.glb`-modellen
+
+Zet losse 3D-modellen onder `modellen/` (bijv. `modellen/stadhuis.glb`; tot 50 MB per bestand, praktisch liever 0,5–5 MB) en laad ze met `bestand()` en `laadGlb()` uit `'openworld'`:
+
+```js
+import { opPlek, ground, addSeg, bestand, laadGlb } from 'openworld';
+
+export function bouwStadhuisModel(scene) {
+  const x = 120, z = -40;
+  bestand('modellen/stadhuis.glb').then(url => url && laadGlb(url)).then(model => {
+    if (!model) return;
+    model.visible = false;
+    scene.add(model);
+    opPlek(x, z, t => {
+      const y = ground(x, z).h;
+      model.position.set(x, y, z);
+      model.visible = true;
+      addSeg([x - 10, z - 8, x + 10, z - 8, y, y + 12], t.k); // botswand
+    });
+  });
+}
+```
+
+- Exporteer als **GLB 2.0 zonder Draco- of Meshopt-compressie** (de lichte ingebouwde lader in `game/engine/bouw/glb.js` heeft geen externe decoder; ingebedde PNG/JPEG/WebP-textures, PBR-materialen en vertexkleuren werken standaard).
+- Vervang je een bestaand pand? Zet het oude pandvlak dan in `inhoud/gaten.json`, anders steekt het standaard 3D BAG-pand erdoorheen.
+- Een `.glb` is alleen visueel: voeg eigen `addSeg(...)`-botswanden toe in `opPlek(...)`.
+- Alles wat in `haak('bouwLaat', …)` via `laadGlb()` in de scene wordt gezet, gaat bij `opnemen.mjs` automatisch mee in de Switch-bundel.
+
 ## Een spel in een pakket
 
 Een spel heeft dezelfde vorm als een map in `game/spellen/`: zie [SPELLEN.md](SPELLEN.md). Een regel in `spellen`:
