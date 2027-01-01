@@ -11,6 +11,7 @@ import { grondsoort, rijbanen } from './rijbaan.mjs';
 import { Schrijf } from './schrijf.mjs';
 import { schrijfRij } from './rij.mjs';
 import { borden, schrijfSpel } from './spel.mjs';
+import { leesStadUitMap } from '../../pakket/stadlezen.mjs';
 
 const STEDEN = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../game/steden'),
   A = process.argv.slice(2),
@@ -392,7 +393,7 @@ if (LU) {
     for (const p of e.p) w.f32(p[0], p[1], p[2], p[3] || 0);
   }
   // waar je begint: te voet en in de auto
-  const S0 = O.stad ? JSON.parse(fs.readFileSync(path.join(STEDEN, O.stad, 'stad.json'), 'utf8')) : {},
+  const S0 = O.stad ? leesStadUitMap(path.join(STEDEN, O.stad)) : {},
     sw = S0.startWeg || S0.start || [0, 0];
   w.f32(...(S0.start || sw).slice(0, 2), ...sw.slice(0, 2));
   maat.push([bewaar('basis.bin', w), 'basis', S.length]);

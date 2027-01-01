@@ -149,9 +149,10 @@ function lijnen(id, geb, bord) {
 
 /** wat er op de trams staat, uit rij.json */
 export const borden = R => (R?.tram?.spoor || []).map(s => s.naar);
+import { leesStadUitMap } from '../../pakket/stadlezen.mjs';
 /** map = de ingepakte stad (met grond/), net = net.json van de opname, id = de stad */
 export function schrijfSpel(map, net, id, bord = []) {
-  const S = id ? JSON.parse(fs.readFileSync(path.join(STEDEN, id, 'stad.json'), 'utf8')) : {},
+  const S = id ? leesStadUitMap(path.join(STEDEN, id)) : {},
     w = new Schrijf(),
     k = plaatje(map, net.geb);
   w.u32(VORM, k.B, k.H).f32(net.geb.x, net.geb.z, k.m).rij(k.uit, 2);

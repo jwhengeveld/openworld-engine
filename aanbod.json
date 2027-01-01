@@ -107,6 +107,28 @@
       "pakket": "jwhengeveld/openworld-nl-ede"
     },
     {
+      "soort": "stad",
+      "id": "woudenberg",
+      "naam": "Woudenberg",
+      "regio": "Utrecht, NL",
+      "beschrijving": "Woudenberg op ware grootte (3,5 × 2,5 km), met het Gemeentehuis, de Dorpskerk, Cultuurhuis, Brandweer, alle basisscholen, Kasteel Geerestein, 57 winkels en 6 U-OV buslijnen.",
+      "beschrijvingen": {
+        "en": "Woudenberg at full scale (3.5 × 2.5 km), with Town Hall, the Dorpskerk, Cultuurhuis, Fire Station, all primary schools, Geerestein Castle, 57 shops and 6 U-OV bus lines."
+      },
+      "pakket": "jwhengeveld/openworld-nl-woudenberg"
+    },
+    {
+      "soort": "stad",
+      "id": "veenendaal",
+      "naam": "Veenendaal",
+      "regio": "Utrecht, NL",
+      "beschrijving": "Veenendaal op ware grootte (3 × 3 km), met de Oude Kerk, Korenmolen De Vriendschap, De Nieuwe Molen, het Gemeentehuis, De Cultuurfabriek, Theater De Lampegiet, NS-stations Veenendaal Centrum & West, 9 buslijnen (U-OV & RRReis), scholen en 368 winkels.",
+      "beschrijvingen": {
+        "en": "Veenendaal at full scale (3 × 3 km), featuring the Oude Kerk, De Vriendschap and De Nieuwe Molen windmills, Town Hall, De Cultuurfabriek, Theater De Lampegiet, NS stations Veenendaal Centrum & West, 9 bus lines (U-OV & RRReis), schools and 368 shops."
+      },
+      "pakket": "jwhengeveld/openworld-nl-veenendaal"
+    },
+    {
       "soort": "spel",
       "id": "tanks",
       "naam": "Tanks",

@@ -17,6 +17,7 @@ node tools/compileer.mjs nieuw-pakket ../mijn-uitbreiding --soort uitbreiding   
 node tools/compileer.mjs nieuw-pakket ../mijn-bundel --soort bundel                     # meer pakketten in één repository
 
 node tools/compileer.mjs proef ../mijn-spel       # speel het op je eigen computer
+node tools/compileer.mjs splits ../mijn-stad      # verdeel een grote stad.json over inhoud/*.json
 node tools/compileer.mjs uitgeven ../mijn-spel    # lijst, controlegetallen, leesmij en bladzijde bijwerken
 node tools/compileer.mjs nakijken ../mijn-spel    # alles wat het spel ook nakijkt, en wat je nog vergeet
 ```
@@ -48,16 +49,21 @@ In het beheerscherm staat elk pakket op zijn tab, met een schakelaar voor de eig
 
 ```
 pack.json          de beschrijving en de lijst: verplicht
-stad.json          alleen bij een stad: naam, plek, venster (docs/ENGINE.md, "Wat er in stad.json kan")
+stad.json          alleen bij een stad: kernvelden (id, naam, rd, plek, venster, tegel) en optioneel `inhoud`
+inhoud/            modulaire JSON-delen (plekken, wijken, spellen, ov, gaten, sfeer) — voorkomt samenvoegconflicten!
 data/              alleen bij een stad: de kaartbestanden uit de pijplijn
-code/              eigen code van een stad: gebouwen, opdrachten, grappen
+code/              eigen code van een stad: `stad.js`, `gebouwen/*.js`, `sfeer/*.js`
 spellen/<id>/      eigen spellen, elk met spel.js en wat erbij hoort
 beelden/ modellen/ geluid/
 teksten/nl.json    teksten per taal
 scripts/ docs/     voor wie het wil nabouwen; het spel haalt deze mappen nooit op
+AGENTS.md          korte gids voor AI-agents (spelers halen haar niet op)
+CONTRIBUTING.md    handleiding voor pull requests (spelers halen haar niet op)
 ```
 
-Alleen `pack.json`, `stad.json`, `data/`, `scripts/` en `docs/` hebben een vaste naam. De rest mag je indelen zoals je wilt, want `pack.json` wijst alles aan.
+Een bestaande monolithische `stad.json` blijft 100% werken. Wil je hem opsplitsen voor makkelijke pull requests, draai dan `node tools/compileer.mjs splits <pakketmap>`: `stad.json` houdt alleen de kernvelden en verwijst via `"inhoud": ["inhoud/plekken.json", …]` naar de losse bestanden (elk gevalideerd tegen `docs/schema/inhoud.schema.json`).
+
+Alleen `pack.json`, `stad.json`, `inhoud/`, `data/`, `scripts/` en `docs/` hebben een vaste naam. De rest mag je indelen zoals je wilt, want `pack.json` wijst alles aan.
 
 ## pack.json
 

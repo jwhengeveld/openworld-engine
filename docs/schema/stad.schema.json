@@ -27,6 +27,14 @@
       "type": "string",
       "description": "Adres van dit schema"
     },
+    "inhoud": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^inhoud/[a-z0-9_-]+\\.json$"
+      },
+      "description": "Optionele lijst met modulaire deelbestanden onder inhoud/ (plekken, wijken, spellen, ov, gaten, sfeer)"
+    },
     "id": {
       "type": "string",
       "description": "Dezelfde id als in pack.json",

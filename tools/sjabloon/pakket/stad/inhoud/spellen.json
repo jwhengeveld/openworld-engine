@@ -1,0 +1,9 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jwhengeveld/openworld-engine/main/docs/schema/inhoud.schema.json",
+  "startWeg": [0, 0],
+  "races": [],
+  "kartbanen": [],
+  "ringen": [],
+  "sterren": [],
+  "missies": []
+}

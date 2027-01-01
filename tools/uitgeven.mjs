@@ -121,7 +121,16 @@ export function geefUit({ id: bronId, naar, wortel, code = true, als = '' }) {
   }
 
   mkdirSync(uit, { recursive: true });
-  const L = onder(van).filter(p => p !== 'pack.json' && p !== 'pijplijn.json' && (code || groepVan(p) !== 'code')),
+  const doelStadPad = join(uit, 'stad.json');
+  const doelModulaireInhoud =
+    existsSync(doelStadPad) && Array.isArray(lees(doelStadPad).inhoud) && !Array.isArray(stad.inhoud);
+  const L = onder(van).filter(
+      p =>
+        p !== 'pack.json' &&
+        p !== 'pijplijn.json' &&
+        !(doelModulaireInhoud && p === 'stad.json') &&
+        (code || groepVan(p) !== 'code')
+    ),
     nu = new Set(L);
   // de kaart komt helemaal uit game/: wat daar verdwenen is hoort hier ook weg
   for (const p of onder(uit)) if (p.startsWith('data/') && !nu.has(p)) rmSync(join(uit, p));
@@ -129,12 +138,19 @@ export function geefUit({ id: bronId, naar, wortel, code = true, als = '' }) {
     mkdirSync(dirname(join(uit, p)), { recursive: true });
     copyFileSync(join(van, p), join(uit, p));
   }
-  if (!code || als) {
+  if (!doelModulaireInhoud && (!code || als)) {
     const { code: c, hal, spellen, data: _d, ...rest } = stad;
     writeFileSync(
-      join(uit, 'stad.json'),
+      doelStadPad,
       JSON.stringify({ ...rest, id, ...(code && { code: c, hal, spellen }) }, null, 2) + '\n'
     );
+  }
+  if (doelModulaireInhoud && stad.versie) {
+    const ds = lees(doelStadPad);
+    if (ds.versie !== stad.versie) {
+      ds.versie = stad.versie;
+      writeFileSync(doelStadPad, JSON.stringify(ds, null, 2) + '\n');
+    }
   }
 
   const regel = lees(join(wortel, 'game/steden/steden.json')).steden.find(s => s.id === bronId) || {},
@@ -178,6 +194,24 @@ export function geefUit({ id: bronId, naar, wortel, code = true, als = '' }) {
     ['licenties.txt', 'game/licenties.txt'], // waar de gegevens vandaan komen, ook per stad
   ])
     if (!existsSync(join(uit, naam))) copyFileSync(join(wortel, bron), join(uit, naam));
+  // Handleidingen voor agents en bijdragers + PR-controle eenmalig toevoegen (spelers downloaden deze niet)
+  const makerNaam = typeof p.maker === 'object' ? p.maker?.naam || 'jouw-naam' : p.maker || 'jouw-naam';
+  const repoPad = /github\.com\/([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(p.repository || '')?.[1] || `${makerNaam}/${id}`;
+  const vul = t =>
+    t.replace(/\{\{([A-Z]+)\}\}/g, (heel, k) => ({ ID: id, NAAM: p.naam, MAKER: makerNaam, REPO: repoPad, ENGINE: info.versie })[k] ?? heel);
+  for (const [doel, sjabloon] of [
+    ['AGENTS.md', 'tools/sjabloon/pakket/stad/AGENTS.md'],
+    ['CONTRIBUTING.md', 'tools/sjabloon/pakket/stad/CONTRIBUTING.md'],
+    ['.github/workflows/nakijken.yml', 'tools/sjabloon/pakket/gedeeld/_github/workflows/nakijken.yml'],
+    ['.github/PULL_REQUEST_TEMPLATE.md', 'tools/sjabloon/pakket/gedeeld/_github/PULL_REQUEST_TEMPLATE.md'],
+  ]) {
+    const absDoel = join(uit, doel),
+      absBron = join(wortel, sjabloon);
+    if (!existsSync(absDoel) && existsSync(absBron)) {
+      mkdirSync(dirname(absDoel), { recursive: true });
+      writeFileSync(absDoel, vul(readFileSync(absBron, 'utf8')));
+    }
+  }
   const r = werkBij(uit),
     extra = onder(uit).filter(q => /\.m?js$/.test(q) && !q.includes('/') && !nu.has(q));
   return {

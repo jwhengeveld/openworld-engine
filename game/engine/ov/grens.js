@@ -92,6 +92,7 @@ function busvormen(O, nr) {
     });
 }
 
+import { laadStadInhoud } from '../kern/bron/stadinhoud.js';
 /** de wereld van een buurstad met hetzelfde gladgestreken spoor als de tram daar zelf rijdt (gladSpoor past de gegevens aan: een keer) */
 const glad = W => {
   if (W && !W._glad) {
@@ -112,7 +113,8 @@ export async function overkant({ soort, lijn, x, z, hx, hz }, lijst) {
   lijst ||=
     (await json('steden/steden.json'))?.steden?.filter(s => s.id !== STAD_ID && /^[a-z0-9-]+$/.test(s.id)) || [];
   for (const q of lijst) {
-    const S = q.stad || (await json(`steden/${q.id}/stad.json`)),
+    const S0 = q.stad || (await json(`steden/${q.id}/stad.json`)),
+      S = S0 && !q.stad ? await laadStadInhoud(S0, pad => json(`steden/${q.id}/${pad}`)) : S0,
       V = S?.venster;
     if (!S?.rd || !V || (!q.basis && S.data && S.data !== `steden/${q.id}/data/`))
       continue; /* een proefstad die de gegevens van een andere stad leent is geen buurstad */

@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/jwhengeveld/openworld-engine/main/docs/schema/inhoud.schema.json",
+  "title": "inhoud/*.json",
+  "description": "Modulair deelbestand van stad.json (zie docs/STADSPAKKET.md). Kernvelden (id, naam, rd, plek, venster, tegel) blijven in stad.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Adres van dit schema"
+    },
+    "plekken": {
+      "type": "array",
+      "description": "Bekende plekken: [id, naam, x, z, straal, tekst]"
+    },
+    "fotoplekken": {
+      "type": "array",
+      "description": "ID's uit plekken voor de fotodrone"
+    },
+    "titelbeelden": {
+      "type": "array",
+      "description": "Beelden achter het menu"
+    },
+    "wijzers": {
+      "type": "array",
+      "description": "Wegwijzers en richtingen"
+    },
+    "wijken": {
+      "type": "array",
+      "description": "Wijk- en buurtvakken met naam: [x0, z0, x1, z1, naam]"
+    },
+    "lampen": {
+      "type": "array",
+      "description": "Soort lantaarnpaal per wijkvak"
+    },
+    "start": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 2,
+      "description": "Startplek te voet"
+    },
+    "startWeg": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 2,
+      "description": "Startplek in de auto"
+    },
+    "races": {
+      "type": "array",
+      "description": "Straatraces"
+    },
+    "kartbanen": {
+      "type": "array",
+      "description": "Kartbanen"
+    },
+    "ringen": {
+      "type": "array",
+      "description": "Ringen voor het vliegtuig"
+    },
+    "vliegstart": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 2,
+      "description": "Startplek voor het vliegtuig"
+    },
+    "sterren": {
+      "type": "array",
+      "description": "Plekken om te vinden"
+    },
+    "missies": {
+      "type": "array",
+      "description": "Opdrachten"
+    },
+    "fietsrondes": {
+      "type": "array",
+      "description": "Fietsrondes door de stad"
+    },
+    "ziekenhuis": {
+      "type": "object",
+      "description": "Plek en naam van het ziekenhuis of de hulppost"
+    },
+    "boeven": {
+      "type": "array",
+      "description": "Plekken voor boevenjacht"
+    },
+    "depots": {
+      "type": "array",
+      "description": "Taxistandplaatsen en depots"
+    },
+    "vleugelpak": {
+      "type": "array",
+      "description": "Startplekken voor het vleugelpak"
+    },
+    "vuurwerk": {
+      "type": "array",
+      "description": "Plekken voor vuurwerk"
+    },
+    "fontein": {
+      "type": "array",
+      "description": "Fonteinen"
+    },
+    "markt": {
+      "type": "array",
+      "description": "Marktkramen"
+    },
+    "brandkranen": {
+      "type": "array",
+      "description": "Brandkranen"
+    },
+    "vaten": {
+      "type": "array",
+      "description": "Losse vaten"
+    },
+    "spul": {
+      "type": "array",
+      "description": "Losse voorwerpen: [soort, x, z, richting]"
+    },
+    "ov": {
+      "type": "boolean",
+      "description": "Er rijden bussen, trams of treinen"
+    },
+    "bussen": {
+      "type": "array",
+      "description": "Buslijnen"
+    },
+    "tram": {
+      "type": "array",
+      "description": "Tramlijnen of namen"
+    },
+    "drukkeHaltes": {
+      "type": "array",
+      "description": "Drukke OV-haltes"
+    },
+    "gaten": {
+      "type": "object",
+      "description": "Uitzonderingen waar de kaart plaatsmaakt voor een nagebouwd stuk",
+      "additionalProperties": true
+    },
+    "gevelstukken": {
+      "type": "array",
+      "description": "Losse gevelstukken die de kaart niet kent"
+    },
+    "gevelsoort": {
+      "type": "array",
+      "description": "Soort gevel per vak"
+    },
+    "inwoner": {
+      "type": "string",
+      "description": "Hoe een speler zonder naam heet"
+    },
+    "firmas": {
+      "type": "object",
+      "description": "Lokale firmanamen op busjes en vrachtwagens",
+      "additionalProperties": true
+    },
+    "schepenNamen": {
+      "type": "array",
+      "description": "Scheepsnamen op het water"
+    },
+    "kroos": {
+      "type": "boolean",
+      "description": "Eendenkroos op stilstaand water"
+    },
+    "dichtheid": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Inwoners per km2"
+    },
+    "automix": {
+      "type": "object",
+      "description": "Verdeling van autosoorten en kleuren"
+    },
+    "rand": {
+      "type": "array",
+      "description": "Vakken aan de rand van de kaart"
+    },
+    "lagen": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Extra kaartbestanden die de stad heeft"
+    }
+  }
+}

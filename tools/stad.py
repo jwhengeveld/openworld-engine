@@ -1,7 +1,21 @@
-"""Welke stad de scripts maken: STAD=<id> python3 tools/...  Leest game/steden/<id>/stad.json, hetzelfde bestand als het spel."""
+"""Welke stad de scripts maken: STAD=<id> python3 tools/...  Leest game/steden/<id>/stad.json (plus eventuele inhoud/*.json), hetzelfde als het spel."""
 import os,json,math
+def lees_stad(map_pad):
+    j=json.load(open(os.path.join(map_pad,'stad.json'),encoding='utf-8'))
+    for rel in (j.get('inhoud') or []):
+        if not isinstance(rel,str) or not rel.startswith('inhoud/') or '..' in rel: continue
+        p=os.path.join(map_pad,rel)
+        if not os.path.exists(p): continue
+        d=json.load(open(p,encoding='utf-8'))
+        for k,v in d.items():
+            if k=='$schema': continue
+            if k=='gaten' and isinstance(v,dict):
+                j['gaten']={**(j.get('gaten') or {}),**v}
+            else:
+                j[k]=v
+    return j
 HIER=os.path.dirname(os.path.abspath(__file__)); STAD=os.environ.get('STAD','nieuwegein'); MAP=os.path.join(HIER,'..','game','steden',STAD)
-J=json.load(open(os.path.join(MAP,'stad.json'))); OUT=os.path.join(MAP,'data')   # de kaartbestanden van deze stad
+J=lees_stad(MAP); OUT=os.path.join(MAP,'data')   # de kaartbestanden van deze stad
 DATA=os.environ.get('NG_DATA') or os.path.join(HIER,'..','work','data' if STAD=='nieuwegein' else 'data-'+STAD)   # brongegevens en tussenbestanden: elke stad een eigen map, buiten de repository
 GEDEELD=os.path.join(HIER,'..','game','data')   # modellen en mensen, voor alle steden
 CX,CY=map(float,J['rd']); V=J['venster']; CH=J['tegel']   # oorsprong in Rijksdriehoek, venster in spelmaten (z = zuid), tegelmaat

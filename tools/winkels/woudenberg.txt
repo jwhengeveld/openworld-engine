@@ -1,0 +1,59 @@
+# winkels en horeca in Woudenberg, uit OpenStreetMap (ODbL), nagelopen op kindvriendelijkheid en lengte
+# merk (of -) | naam | soort | straat nummer | breedte van de pui
+jumbo|||'t schilt 18|12
+-|Praoathuus Barom|eten|de nieuwe poort 2|7
+lapiazza|||de nieuwe poort 4|7
+-|Hoor en Zie|optiek|de nieuwe poort 6|6
+-|LAVIE womanswear|kleding|de nieuwe poort 12|7
+-|De IJswinckel|ijs|de nieuwe poort 18|5.5
+-|HairBeauty4u|kapper|de nieuwe poort 32|5.5
+-|Tony's Barbershop|kapper|dorpsstraat 3|5.5
+-|Bakkerij Wim Aalbertsen|bakker|dorpsstraat 7|6
+-|Mona Lisa|eten|dorpsstraat 8|7
+-|Smith Barbiers|kapper|dorpsstraat 12|5.5
+-|Eye Wish|optiek|dorpsstraat 18|6
+-|De Sous Chef|eten|dorpsstraat 21|7
+-|Salon Emma|kapper|dorpsstraat 24|5.5
+aldi|||dorpsstraat 25|12
+-|Herman Vernooij|slager|dorpsstraat 26|6
+ah|||dorpsstraat 27|12
+hema|||dorpsstraat 27|12
+-|Ritmeester|bakker|dorpsstraat 30|6
+kruidvat|||dorpsstraat 45|8
+-|What2Wear bij Gea|kleding|dorpsstraat 47|7
+-|Dik voor Mekaar|koffie|dorpsstraat 49|6.5
+terstal|||dorpsstraat 51|7
+-|Brouwer|cadeau|dorpsstraat 53|6.5
+-|Clark's Haarmode|kapper|dorpsstraat 55|5.5
+-|Autohuis de Poort|auto|europaweg 2|12
+-|Theeschenkerij Eldorado|koffie|griftdijk 29|6.5
+-|De Barbier|kapper|kerkstraat 1|5.5
+-|Wereldwinkel Woudenberg|cadeau|koningin emmastraat 2|6
+-|Brouwer|bed|koningin emmastraat 4|8
+-|Goodlooking|kapper|maarsbergseweg 6|5.5
+-|Dorcas|kringloop|maarsbergseweg 25|8
+-|Kledingmagazijn|kringloop|maarsbergseweg 69|9
+-|Welkoop|bloemen|parallelweg 3|14
+-|Auto Versteeg Buurman|auto|parallelweg 7|12
+-|De Motorruimte|garage|parallelweg 11|9
+profile|||parallelweg 82|9
+-|Corné Optiek|optiek|schoutstraat 2|6
+-|Bakkershoeve|bakker|stationsweg oost 201|6
+-|Slagerij Slootweg|slager|stationsweg oost 201|6
+-|Hotel Restaurant Schimmel|eten|stationsweg oost 243|7
+-|Natuurlijk bloemen|bloemen|stationsweg west 1|6
+-|Autobedrijf Te Grotenhuis|auto|stationsweg west 93|12
+-|Wombarg's Poortje|snack|voorstraat 2|6
+-|De Kaasknabbel|kaas|voorstraat 3|5.5
+-|Outlet Mannenmode|kleding|voorstraat 8|7
+-|Jola mode|kleding|voorstraat 9|7
+-|DA|drogist|voorstraat 10|8
+-|AMI Kappers|kapper|voorstraat 11|5.5
+-|Herenkapsalon Elite|kapper|voorstraat 23|5.5
+-|Living24|cadeau|voorstraat 24|6.5
+-|Hong Kong|eten|voorstraat 25|7
+-|Meesterknecht fietsen|fietsen|voorstraat 29|8
+-|Ribhouse Texas|eten|voorstraat 33|7
+-|Dalhuijsen Slapen en Wonen|bed|voorstraat 41|8
+-|Bike Totaal Gerdo Hardeman|fietsen|voorstraat 53|8
+-|House of Handsome|kapper|zwanebloem 19|5.5

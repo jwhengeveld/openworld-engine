@@ -37,7 +37,7 @@ def spoorpunten():
         for a, b in zip(P, P[1:]):
             n = max(1, math.ceil(math.hypot(*(b - a)[:2])))
             uit.append(a + (b - a) * (np.arange(n) / n)[:, None])
-    return np.concatenate(uit)
+    return np.concatenate(uit) if uit else np.zeros((0, 3))
 
 
 def groepen(ix, n):
@@ -282,6 +282,9 @@ def rails_omhoog():
 if __name__ == '__main__':
     rails_omhoog()
     S, som = spoorpunten(), 0
+    if not len(S):
+        print('geen rails, klaar')
+        sys.exit(0)
     for f in sorted(os.listdir(os.path.join(DATA, 't'))):
         if f.startswith('.') or not f.endswith('.bin'):
             continue

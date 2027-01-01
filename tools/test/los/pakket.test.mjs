@@ -14,6 +14,8 @@ import {
   metaVan,
   GRENZEN2,
 } from '../../../game/engine/kern/bron/nakijken.js';
+import { geldigInhoudPad, laadStadInhoud, samenvoegenStad } from '../../../game/engine/kern/bron/stadinhoud.js';
+import { splitsStad } from '../../pakket/splits.mjs';
 import { codeFouten, invoer, maakModules, stijlInvoer, stijlMet, wijst } from '../../../game/engine/kern/bron/code.js';
 import { zoekPakketten } from '../../../game/engine/kern/bron/zoeken.js';
 import { nietHier } from '../../../game/spellen/nodig.js';
@@ -396,4 +398,83 @@ test('de eigen code van de meegeleverde steden is als pakket te laden: geen best
     assert.ok(kaart.size && [...kaart.values()].some(L => L.length));
     assert.equal(kring(kaart), null, id);
   }
+});
+
+test('modulaire inhoud/: geldig pad, samenvoegen, dubbele sleutels en splitsStad', async t => {
+  assert.ok(geldigInhoudPad('inhoud/plekken.json'));
+  assert.ok(geldigInhoudPad('inhoud/wijken-noord.json'));
+  assert.ok(!geldigInhoudPad('inhoud/../pack.json'));
+  assert.ok(!geldigInhoudPad('inhoud/sub/plekken.json'));
+  assert.ok(!geldigInhoudPad('plekken.json'));
+
+  const kern = { id: 'proefstad', naam: 'Proefstad', rd: [150000, 450000], venster: { x: -500, z: -500, w: 1000, h: 1000 }, tegel: 250 };
+  const s1 = samenvoegenStad(kern, [
+    { pad: 'inhoud/plekken.json', data: { plekken: [['a', 'A', 0, 0, 10, 'Test']], gaten: { eigen: [[0, 1, 0, 1]] } } },
+    { pad: 'inhoud/gaten.json', data: { gaten: { grond: [[2, 3, 2, 3]] } } },
+  ]);
+  assert.deepEqual(s1.fouten, []);
+  assert.equal(s1.stad.plekken.length, 1);
+  assert.deepEqual(Object.keys(s1.stad.gaten).sort(), ['eigen', 'grond']);
+
+  const dubbel = samenvoegenStad(kern, [
+    { pad: 'inhoud/a.json', data: { inwoner: 'A' } },
+    { pad: 'inhoud/b.json', data: { inwoner: 'B' } },
+  ]);
+  assert.match(dubbel.fouten.join(' '), /staat ook al in inhoud\/a\.json/);
+
+  const verboden = samenvoegenStad(kern, [{ pad: 'inhoud/x.json', data: { code: 'evil.js', id: 'ander' } }]);
+  assert.ok(verboden.fouten.length >= 2);
+
+  // laadStadInhoud laat monolithische stad ongewijzigd en laadt modulaire delen
+  assert.equal(await laadStadInhoud(kern, () => { throw new Error('niet verwacht'); }), kern);
+  const geladen = await laadStadInhoud(
+    { ...kern, inhoud: ['inhoud/sfeer.json'] },
+    async pad => (pad === 'inhoud/sfeer.json' ? { inwoner: 'Proefstedeling' } : null)
+  );
+  assert.equal(geladen.inwoner, 'Proefstedeling');
+
+  // splitsStad + keurPakket eind-tot-eind
+  const m = join(metMap(t), 'proefstad');
+  mkdirSync(join(m, 'data'), { recursive: true });
+  writeFileSync(join(m, 'data/world.json'), '{}');
+  writeFileSync(join(m, 'LICENSE'), 'MIT');
+  writeFileSync(join(m, 'AGENTS.md'), '# Agents');
+  writeFileSync(join(m, 'CONTRIBUTING.md'), '# Bijdragen');
+  writeFileSync(
+    join(m, 'pack.json'),
+    JSON.stringify({
+      formaat: 2,
+      soort: 'stad',
+      id: 'proefstad',
+      naam: 'Proefstad',
+      versie: '1.0.0',
+      maker: { naam: 'tester' },
+      licentie: { gegevens: 'ODbL-1.0', code: 'MIT' },
+      bronvermelding: ['OpenStreetMap'],
+      stad: 'stad.json',
+      bestanden: [],
+    })
+  );
+  writeFileSync(
+    join(m, 'stad.json'),
+    JSON.stringify({
+      ...kern,
+      versie: '1.0.0',
+      plekken: [['p', 'Plein', 0, 0, 10, 'Het plein.']],
+      wijken: [[-500, -500, 500, 500, 'Centrum']],
+      inwoner: 'Proever',
+      gaten: { eigen: [[0, 1, 0, 1]] },
+    })
+  );
+  const sp = splitsStad(m);
+  assert.deepEqual(sp.inhoud, ['inhoud/plekken.json', 'inhoud/wijken.json', 'inhoud/gaten.json', 'inhoud/sfeer.json']);
+  werkBij(m);
+  const k = await keurPakket(m, { wortel: WORTEL });
+  assert.deepEqual(k.fouten, []);
+
+  // foutdetectie: onbekend veld in inhoud/*.json
+  writeFileSync(join(m, 'inhoud/sfeer.json'), JSON.stringify({ inwoner: 'Proever', onbekendVeld: 123 }));
+  werkBij(m);
+  const kFout = await keurPakket(m, { wortel: WORTEL });
+  assert.match(kFout.fouten.join(' | '), /inhoud\/sfeer\.json.*onbekendVeld/);
 });

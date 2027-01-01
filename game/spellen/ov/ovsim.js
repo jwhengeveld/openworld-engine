@@ -287,22 +287,27 @@ export function startOvSim(id = ovState.shift.id) {
 }
 /** beide richtingen van een lijn: per eindbestemming het traject met de meeste ritten en genoeg haltes op de kaart */
 function trajecten(l) {
-  const best = new Map();
-  for (const p of patronen()) {
-    if (p.L[1] !== l) continue;
-    const n = p.h.filter(i => i >= 0).length;
-    if (n < (STAD.live ? 2 : 8)) continue; // een live stad is klein: een lijn heeft er maar een paar haltes
-    const q = opKaart(p);
-    if (q.length < (STAD.live ? 2 : 6)) continue;
-    const a = q[0],
-      z = q.at(-1),
-      H = live.haltes,
-      v = [H[p.h[z]].x - H[p.h[a]].x, H[p.h[z]].z - H[p.h[a]].z],
-      k = v[Math.abs(v[0]) > Math.abs(v[1]) ? 0 : 1] > 0 ? 'a' : 'b',
-      s = q.length * 1000 + rijtijden(p).ritten;
-    if (!best.has(k) || best.get(k).s < s) best.set(k, { p, s, q });
-  }
-  return [best.get('a'), best.get('b')].filter(Boolean);
+  const vind = (minN, minQ, marge) => {
+    const best = new Map();
+    for (const p of patronen()) {
+      if (p.L[1] !== l) continue;
+      const n = p.h.filter(i => i >= 0).length;
+      if (n < minN) continue;
+      const q = opKaart(p, marge);
+      if (q.length < minQ) continue;
+      const a = q[0],
+        z = q.at(-1),
+        H = live.haltes,
+        v = [H[p.h[z]].x - H[p.h[a]].x, H[p.h[z]].z - H[p.h[a]].z],
+        k = v[Math.abs(v[0]) > Math.abs(v[1]) ? 0 : 1] > 0 ? 'a' : 'b',
+        s = q.length * 1000 + rijtijden(p).ritten;
+      if (!best.has(k) || best.get(k).s < s) best.set(k, { p, s, q });
+    }
+    return [best.get('a'), best.get('b')].filter(Boolean);
+  };
+  if (STAD.live) return vind(2, 2, 45);
+  const ruim = vind(8, 6, 120);
+  return ruim.length ? ruim : vind(2, 2, 45);
 }
 /** de eindbestemmingen van een lijn, in de volgorde van ovState.terug (nee, ja); leeg zolang de dienstregeling niet binnen is */
 export function richtingen(sh = ovState.shift) {
@@ -343,9 +348,9 @@ const kortNaam = h => h.n.replace(/^[^,]+, /, ''),
 /** op een tablet heten de knoppen anders dan op een toetsenbord */
 const aanraak = () => document.body.classList.contains('touch');
 /** haltes op de kaart, ruim binnen de rand en langs een weg waar de bus kan komen */
-const opKaart = p =>
+const opKaart = (p, marge = STAD.live ? 45 : 120) =>
   p.h
-    .map((i, k) => (i >= 0 && rand(live.haltes[i].x, live.haltes[i].z) > (STAD.live ? 45 : 120) ? k : -1))
+    .map((i, k) => (i >= 0 && rand(live.haltes[i].x, live.haltes[i].z) > marge ? k : -1))
     .filter(k => k >= 0);
 /** uit de andere stad met de tram: op hetzelfde spoor, een stukje de stad in, met dezelfde vaart */
 async function tramAankomst(a, n) {

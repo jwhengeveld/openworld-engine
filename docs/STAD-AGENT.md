@@ -15,7 +15,7 @@ Werk deze stad uit volgens `docs/STAD-UITWERKEN.md`. Lees dat draaiboek eerst he
 
 1. **Specificatie.** Kreeg je hem als tekst of in losse zinnen, zet hem dan om naar `tools/uitwerking/<id>.specificatie.json` (vorm: `docs/schema/specificatie.schema.json`) en laat mij hem in één keer nalezen. Mijn wensen staan daarna als punten in `stadstatus`.
 2. **Stad.** De dertien fasen van het draaiboek.
-3. **Pakket.** `node tools/compileer.mjs nieuw-pakket <map> --stad <id>`. Eigen gebouwen en spellen maak je daar, met de ingang `openworld` (`docs/STADSPAKKET.md`). Haal weg wat je van het voorbeeld niet gebruikt.
+3. **Pakket.** `node tools/compileer.mjs nieuw-pakket <map> --stad <id>`. Eigen gebouwen zet je onder `code/gebouwen/`, lokale praatjes onder `code/sfeer/`, en JSON-delen onder `inhoud/` (`node tools/compileer.mjs splits <map>`), met de ingang `'openworld'` (`docs/STADSPAKKET.md`). Haal weg wat je van het voorbeeld niet gebruikt.
 4. **Proberen.** `proef`, `uitgeven` en `nakijken` op die map, tot er geen fout meer is.
 5. **Overdragen.** Ik zet de repository, GitHub Pages en het onderwerp `openworld-stad` zelf aan. Geef me de stappen en de link die erbij hoort.
 

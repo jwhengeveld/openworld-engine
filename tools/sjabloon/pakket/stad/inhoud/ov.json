@@ -1,0 +1,5 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jwhengeveld/openworld-engine/main/docs/schema/inhoud.schema.json",
+  "ov": false,
+  "bussen": []
+}

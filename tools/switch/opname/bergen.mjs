@@ -8,6 +8,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { Schrijf } from './schrijf.mjs';
+import { leesStadUitMap } from '../../pakket/stadlezen.mjs';
 
 const A = process.argv.slice(2),
   optie = (n, d) => (A.includes(n) ? A[A.indexOf(n) + 1] : d),
@@ -16,7 +17,7 @@ const A = process.argv.slice(2),
   id = optie('--stad');
 if (!van || !uit || !id) throw new Error('bergen.mjs <ingepakt> --uit <map> --stad <id> [--versie x.y.z]');
 const GAME = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../game'),
-  S = JSON.parse(fs.readFileSync(path.join(GAME, 'steden', id, 'stad.json'), 'utf8')),
+  S = leesStadUitMap(path.join(GAME, 'steden', id)),
   versie = optie('--versie', S.versie),
   GROOT = 24e6;
 if (!/^\d+(\.\d+){1,3}$/.test(versie || '')) throw new Error('geen goede versie: ' + versie);

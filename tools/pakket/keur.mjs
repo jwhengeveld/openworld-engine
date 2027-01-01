@@ -10,6 +10,7 @@ import {
   kijkLijst,
   schoneStad,
 } from '../../game/engine/kern/bron/nakijken.js';
+import { geldigInhoudPad, samenvoegenStad } from '../../game/engine/kern/bron/stadinhoud.js';
 import { inPakket } from './inpakken.mjs';
 import { kijkSchema, leesSchema } from './schema.mjs';
 
@@ -153,7 +154,47 @@ export async function keurPakket(map, { wortel, engine } = {}) {
     } catch {
       return uit(k); // al gemeld door inhoudFout
     }
-    if (k.formaat === 2) fouten.push(...kijkSchema(stad, leesSchema('stad')).map(t => `stad.json: ${t}`));
+    if (Array.isArray(stad.inhoud)) {
+      const delen = [];
+      const gezien = new Set();
+      for (const rel of stad.inhoud) {
+        if (!geldigInhoudPad(rel)) {
+          fouten.push(`stad.json: ongeldig inhoudspad "${rel}" (verwacht inhoud/<naam>.json)`);
+          continue;
+        }
+        if (gezien.has(rel)) {
+          fouten.push(`stad.json: inhoudspad "${rel}" staat er dubbel in`);
+          continue;
+        }
+        gezien.add(rel);
+        if (!paden.has(rel)) {
+          fouten.push(`${rel} staat in stad.inhoud maar niet in pack.json`);
+          continue;
+        }
+        let data;
+        try {
+          data = lees(join(map, rel));
+        } catch (e) {
+          fouten.push(`${rel} is geen geldige JSON (${e.message})`);
+          continue;
+        }
+        if (k.formaat === 2) fouten.push(...kijkSchema(data, leesSchema('inhoud')).map(t => `${rel}: ${t}`));
+        delen.push({ pad: rel, data });
+      }
+      const samengevoegd = samenvoegenStad(stad, delen);
+      fouten.push(...samengevoegd.fouten);
+      stad = samengevoegd.stad;
+    }
+    if (k.formaat === 2) {
+      fouten.push(...kijkSchema(stad, leesSchema('stad')).map(t => `stad.json: ${t}`));
+      const losseJs = [...k.codeBestanden].map(b => b.pad).filter(p => !p.includes('/') && /\.m?js$/.test(p));
+      if (losseJs.length)
+        let_.push(
+          `tip: zet losse codebestanden (${losseJs.slice(0, 4).join(', ')}${losseJs.length > 4 ? '…' : ''}) liever in code/ voor een overzichtelijke repository`
+        );
+      for (const doc of ['AGENTS.md', 'CONTRIBUTING.md'])
+        if (!existsSync(join(map, doc))) let_.push(`tip: voeg ${doc} toe zodat bijdragers en agents snel kunnen helpen`);
+    }
     fouten.push(...schoneStad(stad, k.stad.id).fouten);
     if (![...paden].some(p => /^data\/world\.(json|bin)$/.test(p)))
       fouten.push(

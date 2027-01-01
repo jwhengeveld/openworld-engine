@@ -1,4 +1,5 @@
 {
+  "$schema": "https://raw.githubusercontent.com/jwhengeveld/openworld-engine/main/docs/schema/stad.schema.json",
   "id": "{{ID}}",
   "naam": "{{NAAM}}",
   "versie": "0.1.0",
@@ -8,5 +9,12 @@
   "plek": [52.0286, 5.0869],
   "venster": { "x": -1000, "z": -1000, "w": 2000, "h": 2000 },
   "tegel": 250,
-  "startWeg": [0, 0]
+  "inhoud": [
+    "inhoud/plekken.json",
+    "inhoud/wijken.json",
+    "inhoud/spellen.json",
+    "inhoud/ov.json",
+    "inhoud/gaten.json",
+    "inhoud/sfeer.json"
+  ]
 }

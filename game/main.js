@@ -8,6 +8,7 @@ import './taal/index.js';
 import { toonTaalkeuze } from './engine/scherm/taalkeuze.js';
 import { beginFocus } from './engine/kern/invoer/focus.js';
 import { leesBegin, onthoudBegin, vergeetBegin, zonderStad } from './engine/kern/beginstad.js';
+import { laadStadInhoud } from './engine/kern/bron/stadinhoud.js';
 
 await taalKlaar(); // eerst de taal: ook het laadscherm en een foutmelding zijn al vertaald
 toonTaalkeuze();
@@ -52,12 +53,15 @@ async function haalStadJson(stadId) {
     const r = await fetch(stadUrl, { cache: 'no-store', signal: AbortSignal.timeout?.(30000) });
     if (!r.ok) throw new Error('Kan stadspakket niet ophalen: ' + stadUrl);
     const j = await r.json();
-    // Ondersteun zowel directe stad.json als pack.json met bestandenlijst
+    // Ondersteun zowel directe stad.json als pack.json met bestandenlijst (incl. modulaire inhoud/*.json)
     if (Array.isArray(j.bestanden)) {
       const basis = stadUrl.replace(/[^/]*$/, '');
       const sr = await fetch(basis + 'stad.json', { cache: 'no-store' });
       if (!sr.ok) throw new Error('stad.json ontbreekt in ' + stadUrl);
-      const sd = await sr.json();
+      const sd = await laadStadInhoud(await sr.json(), async pad => {
+        const dr = await fetch(basis + pad, { cache: 'no-store' });
+        return dr.ok ? dr.json() : null;
+      });
       return {
         ...sd,
         _viaUrl: true,
@@ -67,12 +71,17 @@ async function haalStadJson(stadId) {
         updateUrl: stadUrl,
       };
     }
+    const basisDir = stadUrl.replace(/[^/]*$/, '');
+    const vol = await laadStadInhoud(j, async pad => {
+      const dr = await fetch(basisDir + pad, { cache: 'no-store' });
+      return dr.ok ? dr.json() : null;
+    });
     return {
-      ...j,
+      ...vol,
       _viaUrl: true,
-      id: j.id || id,
-      basisUrl: j.basisUrl || stadUrl.replace(/[^/]*$/, '') + 'data/',
-      updateUrl: j.updateUrl || stadUrl,
+      id: vol.id || id,
+      basisUrl: vol.basisUrl || basisDir + 'data/',
+      updateUrl: vol.updateUrl || stadUrl,
     };
   }
   if (globalThis.NG_SWITCH) return globalThis.NG_DESKTOP.stad(stadId); // op de Switch: van de SD-kaart (tools/switch/sd.js)
@@ -81,9 +90,22 @@ async function haalStadJson(stadId) {
   try {
     r = await fetch(`steden/${stadId}/stad.json`, { signal: AbortSignal.timeout?.(30000) });
   } catch {}
-  if (r?.ok) return { ...(await r.json()), id: stadId };
+  if (r?.ok) {
+    const s = await laadStadInhoud(await r.json(), async pad => {
+      const dr = await fetch(`steden/${stadId}/${pad}`, { signal: AbortSignal.timeout?.(30000) });
+      return dr.ok ? dr.json() : null;
+    });
+    return { ...s, id: stadId };
+  }
   const raw = await cityPackGet(stadId, 'stad.json');
-  if (raw) return { ...JSON.parse(new TextDecoder().decode(raw)), id: stadId, _uitPakket: true };
+  if (raw) {
+    const sd = JSON.parse(new TextDecoder().decode(raw));
+    const s = await laadStadInhoud(sd, async pad => {
+      const b = await cityPackGet(stadId, pad);
+      return b ? JSON.parse(new TextDecoder().decode(b)) : null;
+    });
+    return { ...s, id: stadId, _uitPakket: true };
+  }
   // een stad van deze site die er niet in zit (nieuwegein.jwh.app): ophalen als pakket, met de voortgang op het laadscherm
   if ((meta('steden') || '').split(',').includes(stadId)) {
     const { haalEigenStad } = await import('./spellen/scherm/eigenstad.js');

@@ -100,6 +100,26 @@ def in_lijst(stad):
     schrijf_json(STEDEN_INDEX, idx)
 
 
+def lees_stad(sdir):
+    """Leest stad.json en voegt eventuele modulaire deelbestanden onder inhoud/ samen."""
+    j = json.load(open(os.path.join(sdir, 'stad.json'), encoding='utf-8'))
+    for rel in (j.get('inhoud') or []):
+        if not isinstance(rel, str) or not rel.startswith('inhoud/') or '..' in rel:
+            continue
+        p = os.path.join(sdir, rel)
+        if not os.path.exists(p):
+            sys.exit(f'Fout: inhoudsbestand ontbreekt: {p}')
+        d = json.load(open(p, encoding='utf-8'))
+        for k, v in d.items():
+            if k == '$schema':
+                continue
+            if k == 'gaten' and isinstance(v, dict):
+                j['gaten'] = {**(j.get('gaten') or {}), **v}
+            else:
+                j[k] = v
+    return j
+
+
 def schrijf_json(pad, j):
     with open(pad, 'w', encoding='utf-8') as f:
         json.dump(j, f, indent=2, ensure_ascii=False)
@@ -143,7 +163,7 @@ def cmd_build(args):
     sdir = os.path.join(STEDEN_DIR, sid)
     if not os.path.exists(os.path.join(sdir, 'stad.json')):
         sys.exit(f'Fout: {sdir}/stad.json bestaat niet.')
-    stad = json.load(open(os.path.join(sdir, 'stad.json'), encoding='utf-8'))
+    stad = lees_stad(sdir)
     if stad.get('bron') == 'osm':
         sys.exit('Een stad buiten Nederland kan nog niet gebouwd worden: tools/bronnen/osm.py haalt de kaart op, maar er is nog geen stap die daar tegels van maakt.')
     if args.draai:
@@ -209,7 +229,7 @@ def duur(s):
 def bouw(sid, args):
     """Alle stappen na elkaar. Wat al klaar is en waaraan niets veranderde wordt overgeslagen; wijzigt een stap, dan gaan de stappen erna mee."""
     sdir = os.path.join(STEDEN_DIR, sid)
-    stad = json.load(open(os.path.join(sdir, 'stad.json'), encoding='utf-8'))
+    stad = lees_stad(sdir)
     data, v = datamap(sid), stad['venster']
     controleer_omgeving(data, v['w'] * v['h'] / 1e6)
     pad = os.path.join(data, 'stand.json')
@@ -521,7 +541,7 @@ def cmd_check(args):
     stad_path = os.path.join(sdir, 'stad.json')
     if not os.path.exists(stad_path):
         sys.exit(f'FOUT: {stad_path} ontbreekt')
-    stad = json.load(open(stad_path, encoding='utf-8'))
+    stad = lees_stad(sdir)
     verplicht = ['id', 'naam', 'plek', 'tegel', 'venster']
     missend = [k for k in verplicht if k not in stad]
     if missend:

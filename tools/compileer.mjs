@@ -9,6 +9,7 @@
 //   node tools/compileer.mjs uitgeven <stad> <map> [--zonder-code] [--als <id>]   (een stad uit game/steden als pakket, in een nieuwe of bestaande map)
 //   node tools/compileer.mjs uitgeven land-<code> <map>   (een land uit game/landen als pakket)
 //   node tools/compileer.mjs uitgeven <pakketmap>   (lijst en controlegetallen bijwerken na een wijziging)
+//   node tools/compileer.mjs splits <pakketmap>   (stad.json opsplitsen in modulaire inhoud/*.json)
 //   node tools/compileer.mjs nakijken <pakketmap>   (schema, lijst, controlegetallen, code, licentie en bronnen)
 //   node tools/compileer.mjs proef <pakketmap> [--poort 8090]   (het pakket in het spel proberen, zonder iets online te zetten)
 //   node tools/compileer.mjs browser [--stad <id>]
@@ -24,6 +25,7 @@ import { geefUit, werkBij } from './uitgeven.mjs';
 import { keurPakket } from './pakket/keur.mjs';
 import { maakPakket } from './pakket/nieuw.mjs';
 import { proef } from './pakket/proef.mjs';
+import { splitsStad } from './pakket/splits.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -146,6 +148,14 @@ function cmdNieuwPakket(naar, rest) {
       `De kaart ontbreekt nog. Maak haar met python3 tools/maak_stad.py direct ${u.id} --naam "…" --plek <breedte>,<lengte>\nen zet haar erin met node tools/compileer.mjs uitgeven ${u.id} ${u.uit}`
     );
   console.log(`Lees nu ${path.join(u.uit, 'AGENTS.md')}. Proberen: node tools/compileer.mjs proef ${u.uit}`);
+}
+
+function cmdSplits(map) {
+  if (!map) throw new Error('Geef de map van het pakket op: node tools/compileer.mjs splits <map>');
+  const u = splitsStad(map);
+  const w = werkBij(map);
+  console.log(`Gesplitst: ${u.geschreven.length ? u.geschreven.join(', ') : '(geen velden te verplaatsen)'}`);
+  console.log(`Bijgewerkt: ${w.uit}\n${kortPakket(w.pakket)}`);
 }
 
 /** kijkt een pakket op schijf na zoals het spel dat doet, en wat strenger */
@@ -327,6 +337,7 @@ try {
   else if (cmd === 'test') cmdTest(args.slice(1));
   else if (cmd === 'pack') cmdPack(args[1] || stadFlag);
   else if (cmd === 'uitgeven') cmdUitgeven(args[1], args[2], args.slice(3));
+  else if (cmd === 'splits') cmdSplits(args[1]);
   else if (cmd === 'nieuw-pakket') cmdNieuwPakket(args[1], args.slice(2));
   else if (cmd === 'nakijken') await cmdNakijken(args[1]);
   else if (cmd === 'proef')
@@ -343,7 +354,7 @@ try {
   else {
     console.error(`Onbekend commando: ${cmd}`);
     console.error(
-      'Gebruik: status | doctor | test [stad] | pack <stad> | nieuw-pakket <map> | uitgeven <stad> <map> | uitgeven <pakketmap> | nakijken <map> | proef <map> | browser [--stad <id>] | mac | win | android | switch [--stad <id>]'
+      'Gebruik: status | doctor | test [stad] | pack <stad> | nieuw-pakket <map> | uitgeven <stad> <map> | uitgeven <pakketmap> | splits <pakketmap> | nakijken <map> | proef <map> | browser [--stad <id>] | mac | win | android | switch [--stad <id>]'
     );
     process.exit(1);
   }

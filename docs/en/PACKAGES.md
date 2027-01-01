@@ -11,15 +11,18 @@ node tools/compileer.mjs nieuw-pakket ../my-extension --soort uitbreiding       
 node tools/compileer.mjs nieuw-pakket ../my-bundle --soort bundel                   # several packages in one repository
 
 node tools/compileer.mjs proef ../my-game       # play it locally
+node tools/compileer.mjs splits ../my-city      # split a large stad.json into modular inhoud/*.json parts
 node tools/compileer.mjs uitgeven ../my-game    # refresh file list, checksums, readme
 node tools/compileer.mjs nakijken ../my-game    # everything the game checks, plus reminders
 ```
 
 Then push to a public repository, switch on GitHub Pages (`main`, `/ (root)`) and add the topic `openworld-land`, `openworld-stad`, `openworld-spel` or `openworld-uitbreiding`.
 
-## pack.json
+## pack.json & modular `inhoud/`
 
-Schema: [`../schema/pack-2.schema.json`](../schema/pack-2.schema.json). Field names are Dutch.
+Schema: [`../schema/pack-2.schema.json`](../schema/pack-2.schema.json), [`../schema/stad.schema.json`](../schema/stad.schema.json), and [`../schema/inhoud.schema.json`](../schema/inhoud.schema.json). Field names are Dutch.
+
+City packs keep core metadata (`id`, `naam`, `rd`, `plek`, `venster`, `tegel`) in `stad.json` and can split content into small PR-friendly files under `inhoud/` (`plekken.json`, `wijken.json`, `spellen.json`, `ov.json`, `gaten.json`, `sfeer.json`) listed in `stad.inhoud`. Existing single-file `stad.json` packs remain fully compatible. Run `node tools/compileer.mjs splits <dir>` to split an existing city pack. Put custom 3D code under `code/gebouwen/` and `code/sfeer/`. `uitgeven` also ensures `AGENTS.md`, `CONTRIBUTING.md`, and `.github/workflows/nakijken.yml` exist for contributors (players never download them).
 
 | Field | Meaning |
 |---|---|

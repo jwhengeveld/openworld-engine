@@ -29,8 +29,9 @@ const S = globalThis.NG_START,
     Promise.reject(new Error(EN ? 'You add packs in the start screen' : 'Pakketten zet je erbij in het startscherm'));
 
 async function lees(id) {
-  const [{ kijkLijst, metaVan, schoneStad }, { laadEngineInfo }] = await Promise.all([
+  const [{ kijkLijst, metaVan, schoneStad }, { laadStadInhoud }, { laadEngineInfo }] = await Promise.all([
       import('./engine/kern/bron/nakijken.js'),
+      import('./engine/kern/bron/stadinhoud.js'),
       import('./engine/kern/updates.js'),
     ]),
     [lijst, bron, info] = await Promise.all([
@@ -44,7 +45,9 @@ async function lees(id) {
   Object.assign(meta, { codeBinnen: !!meta.stempel, codeUit: false, vertrouwd: null });
   if (meta.soort !== 'stad') return { meta };
   // dezelfde schoonmaak als bij het toevoegen op een computer; _extern: de code komt uit het nagekeken pakket
-  const s = schoneStad(await hier(`steden/${id}/stad.json`).then(r => r.json()), id);
+  const rauw = await hier(`steden/${id}/stad.json`).then(r => r.json()),
+    vol = await laadStadInhoud(rauw, pad => hier(`steden/${id}/${pad}`).then(r => (r.ok ? r.json() : null))),
+    s = schoneStad(vol, id);
   if (s.fouten.length) throw new Error(s.fouten[0]);
   return { meta, stad: { ...s.stad, versie: meta.versie, _extern: true } };
 }
