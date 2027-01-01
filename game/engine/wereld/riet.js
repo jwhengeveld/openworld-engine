@@ -10,12 +10,12 @@ function pol(zaad) {
   const b = new GB().mat(0.9);
   let s = zaad;
   const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 20; i++) {
     const a = r() * 6.283,
       d = Math.sqrt(r()) * 0.5,
       l = 0.75 + r() * 0.7;
     b.col(r() < 0.22 ? [0.36, 0.29, 0.12] : [0.09 + r() * 0.06, 0.19 + r() * 0.08, 0.035]);
-    b.blad([Math.cos(a) * d, 0, Math.sin(a) * d], r() * 6.283, 1.25 + r() * 0.3, l, 0.055, 0.35 + r() * 0.5, 0.3, 3);
+    b.blad([Math.cos(a) * d, 0, Math.sin(a) * d], r() * 6.283, 1.25 + r() * 0.3, l, 0.034, 0.35 + r() * 0.5, 0.3, 3);
   }
   for (let i = 0; i < 3; i++) {
     const x = (r() - 0.5) * 0.5,
@@ -24,7 +24,10 @@ function pol(zaad) {
     b.col([0.2, 0.24, 0.08]);
     b.at(x, h / 2, z).cyl(0.008, 0.012, h, 4, true);
     b.col([0.11, 0.055, 0.025]);
-    b.at(x, h + 0.06, z).cyl(0.036, 0.036, 0.2, 6);
+    b.at(x, h + 0.05, z).cyl(0.015, 0.017, 0.16, 7);
+    b.at(x, h + 0.145, z).cyl(0.006, 0.014, 0.03, 7, true);
+    b.col([0.3, 0.24, 0.11]);
+    b.at(x, h + 0.2, z).cyl(0.002, 0.004, 0.1, 4, true); // de dunne punt boven de sigaar
   }
   return b.build();
 }

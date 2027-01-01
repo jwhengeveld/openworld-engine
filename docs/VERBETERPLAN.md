@@ -62,6 +62,7 @@ De engine heeft geen bouwstap en geen React. Dat houden we zo: daardoor werkt de
 | **ocean-drive** | MIT | Eén hemelmodel voor lucht, spiegeling en licht, en wolken met een lichte en een donkere kant. De bandensporen gebruiken we al |
 | **Tampere 2027** | code MIT, beelden en geluid per stuk | Zelfde opzet als de onze: een echte stad in three.js. Zonnevlekken onder bomen, plassen op de laagste plek van de weg, stoepranden die met de grond meebuigen, land tot aan de horizon, en spelers die zelf een detail toevoegen met één klein bestand. Hun gevelfoto's (CC BY-SA), muziek en stemmen niet |
 | **Mostly Flat** | geen vrije licentie op het spel (MIT geldt daar voor three.js) | Alleen naar kijken: lucht, autolak en duingras. Hun bronnen zijn wel vrij en halen we zo nodig zelf op: Poly Haven, ambientCG, AHN4 |
+| **Base Reality** | code MIT, kaarten ODbL, figuren apart | Gebouwen die echt breken: een gat met een grillige rand door muur, kozijn en vloer, met de kamer erachter. Het spel zelf is voor 18 jaar en ouder; wij nemen alleen het breken over |
 | **CarWala-Delhi** | MIT | Racegevoel: borden bij een verkeerde straat, vertraagde finish, soorten wedstrijden. Verder brokstukken en vonken die op de videokaart leven, en een achteruitkijkspiegel |
 | **racing-game** | MIT, modellen CC0 | Weinig nieuw: stof, sporen en nitro hebben we. Hun tijdwaarneming per punt nemen we als voorbeeld |
 | **NL4D** | modellen CC BY 4.0 | Nederlandse treinen, bus, auto's, bovenleiding, seinen, vangrail en lantaarns. Staan al in het landpakket, maar het spel gebruikt ze nog niet |
@@ -144,6 +145,16 @@ Alles wat we overnemen krijgt een regel in `game/licenties.txt` en een bronregel
 
 - Rapier voor losse spullen en three-mesh-bvh voor daken en bruggen.
 - Alleen houden als het op een telefoon soepel blijft en iets toevoegt dat je merkt.
+
+### Stap 6b: een stad die kapot kan
+
+Naar `fracture.js`, `break-ring.js` en `slab-breaks.js` van Base Reality.
+
+- Een klap slaat een gat met een grillige rand in de gevel. Dezelfde plek geeft altijd hetzelfde gat.
+- Achter het gat een echte kamer, een rand van baksteen of beton, en brokstukken op straat.
+- Gewoon huisraam: alleen het glas breekt. Grote klap: glas, kozijn en muur samen.
+- Alleen in spellen waar het bij hoort: Slopen, tanks en de spellen achter het kinderslot. Er is nooit iemand binnen.
+- Hoogstens 24 gaten tegelijk; het oudste gat wordt weer heel als je niet kijkt.
 
 ### Stap 7: extra stijl
 

@@ -96,10 +96,10 @@ export function materialen(uni) {
     vHead: BITS + 'attribute uvec2 aP; attribute uvec2 aN; flat out vec4 vC; flat out vec3 vAng; varying vec3 vGN;',
     vBegin:
       'vec2 q0=s16(aP.x),q1=s16(aP.y); vec4 q2=s8(aN.x); transformed=vec3(q0.x,q1.x,-q0.y)*.01; objectNormal=normalize(vec3(q2.x,q2.z,-q2.y)); vec4 q3=u8(aN.y); vC=vec4(q3.rgb/255.,q3.a); vAng=vec3(float(aN.x>>24u)*3.14159265/127.,float((aP.y>>16u)&255u),float(aP.y>>24u)/20.); vGN=objectNormal;',
-    fHead: `flat in vec4 vC; flat in vec3 vAng; varying vec3 vGN; uniform sampler2D uOrtho; uniform sampler2D uStraat; uniform sampler2D uStraatMat; ${TB} ${STRAND} float gPud,gSn;`,
+    fHead: `flat in vec4 vC; flat in vec3 vAng; varying vec3 vGN; uniform sampler2D uOrtho; uniform sampler2D uStraat; uniform sampler2D uStraatMat; ${TB} ${STRAND} float gPud,gSn,gBos;`,
     fColor: /* glsl */ `{ int c=int(vC.a+.5); if(c>=64)c-=64; else ${gatCode(GRONDGAT)} float lyr=vAng.y,sc=vAng.z; vec2 p=vW.xz; if(abs(vGN.y)<.5){ p=vec2(dot(vW.xz,vec2(-vGN.z,vGN.x)),vW.y); }
  vec3 tint=pow(vC.rgb,vec3(2.2)); vec2 ouv=${inVak('vW.xz')}; vec3 og=texture2D(uOrtho,ouv+(h22(floor(vW.xz*3.))-.5)*.0002,3.).rgb; float dist=length(vW-uCam)+uIso*22.; gPud=0.;
- float ca=cos(vAng.x),sa=sin(vAng.x); vec2 q=mat2(ca,sa,-sa,ca)*vec2(p.x,-p.y); vec2 gx=dFdx(p),gy=dFdy(p); vec3 a,n; float r; float veg=0.; gSn=1.;
+ float ca=cos(vAng.x),sa=sin(vAng.x); vec2 q=mat2(ca,sa,-sa,ca)*vec2(p.x,-p.y); vec2 gx=dFdx(p),gy=dFdy(p); vec3 a,n; float r; float veg=0.; gSn=1.; gBos=c==11||c==12?1.:0.;
  if(c==13){ // erf: tuinen, groen of tegels volgens de luchtfoto
    float pc=h21(floor(vW.xz/7.)); float gr=og.g-max(og.r,og.b)*.98+(.5-fbm(vW.xz*.55))*.05; veg=smoothstep(.0,.008,gr); vec3 a2,n2; float r2; lay(pc<.5?2.:5.,q/1.8,a,n,r); vec2 stp=abs(fract(q/vec2(1.,.8))-.5); lay(7.,p/2.6,a2,n2,r2); tint=pc<.35?vec3(.24,.23,.21):pc<.6?vec3(.17,.085,.06):pc<.8?vec3(.30,.27,.21):vec3(.11,.11,.115); if(veg>.5&&pc>.7&&stp.x<.3&&stp.y<.34&&abs(fract(q.y/9.)-.5)<.06)veg=0.; a2*=mix(1.,.80+.2*step(.5,fract(vW.x*.9)),.6); a=mix(a/.23*tint,a2*vec3(.62,.72,.42),veg); n=normalize(mix(n,n2,veg)); r=mix(r,r2,veg); }
  else if(c==16&&strandIn(vW.xz)>.5){ // strand: goudgeel fijn zand met windribbels en een vochtige rand
@@ -220,6 +220,10 @@ ${(STAD.regenboog || [])
     fRough: 'roughnessFactor=gR;',
     fNormal: /* glsl */ `{ vec3 N=normalize(vGN),Tg,B; if(abs(N.y)<.5){Tg=normalize(vec3(-N.z,0.,N.x));B=vec3(0,1,0);}else{Tg=normalize(vec3(1,0,0)-N*N.x);B=normalize(cross(N,Tg));B=-B;B=-B;} vec3 nw=normalize(Tg*gN.x+(abs(N.y)<.5?B:vec3(0,0,-1))*gN.y+N*gN.z); normal=normalize((viewMatrix*vec4(nw,0.)).xyz); }`, // nat wegdek: de lampen staan als uitgerekte strepen in het water (drie hoogten langs de spiegelstraal in de lampkaart)
     fEmis: /* glsl */ `{ totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,1.)+uAmb*(gPud*uDek*.22);
+ if(gBos>.5&&uNight<.5&&uDek<.5&&uSnow<.5){ // zonnevlekken op de bosgrond: de gaatjes tussen de blaadjes zijn te klein voor de schaduwkaart. Naar flecks.js van Tampere 2027 (MIT)
+   vec3 L=uSun; vec2 ri=normalize(L.xz+1e-5), pl=vW.xz+vec2(sin(uTime*.9+vW.x*.2),cos(uTime*.7+vW.z*.2))*.05; pl=vec2(dot(pl,ri)*mix(1.,L.y,.75),dot(pl,vec2(-ri.y,ri.x)));
+   float gat=fbm(pl*.16+5.), korr=vn(pl*1.9)*.55+vn(pl*4.7+7.)*.45, gr=mix(.74,.56,smoothstep(.35,.65,gat)), ver=smoothstep(35.,120.,length(vW-cameraPosition));
+   float donker=smoothstep(.5,3.,textureLod(uZonH,${inVak('vW.xz')},0.).r-vW.y); totalEmissiveRadiance+=diffuseColor.rgb*uSunCol*.3183*max(L.y,0.)*.8*donker*mix(smoothstep(gr,gr+.09,korr),.14,ver); }
  if(uNight>.02&&uWet>.2&&vGN.y>.9){ vec3 V=normalize(cameraPosition-vW); vec3 nw=normalize((vec4(normal,0.)*viewMatrix).xyz); vec3 R=reflect(-V,nw); if(R.y>.02){ vec2 h=R.xz/max(R.y,.07); float l=0.; for(int i=0;i<4;i++){ vec2 u=(vW.xz+h*(3.6+float(i)*.9)-uLampR.xy)/uLampR.z+.5; float s=textureLod(uLampMap,clamp(u,.002,.998),0.).r*1.65; l+=s*s*s*s*s*s; }
    float fr=.03+.97*pow(1.-clamp(V.y,0.,1.),4.); totalEmissiveRadiance+=vec3(1.,.72,.40)*min(l,2.5)*fr*uNight*(gPud*3.+uWet*.55*(1.-gPud))*smoothstep(.2,.8,uWet); } } }`,
   });

@@ -1,6 +1,7 @@
 // Doorrijden naar de stad ernaast: rijd je met tram, bus of trein aan de rand van de kaart verder, dan zoeken we of daar een andere
 // stad ligt waar dezelfde lijn doorloopt. Alle steden staan in Rijksdriehoek (stad.json: rd en venster), dus een plek in de ene stad
 // is om te rekenen naar de andere. De overtocht onthouden we in sessionStorage; daarna laadt de pagina de andere stad.
+import { laadStadInhoud } from '../kern/bron/stadinhoud.js';
 import { STAD, STAD_ID } from '../kern/stad.js';
 import { gladSpoor } from './rijlijn.js';
 const SLEUTEL = 'ov-overtocht',
@@ -92,7 +93,6 @@ function busvormen(O, nr) {
     });
 }
 
-import { laadStadInhoud } from '../kern/bron/stadinhoud.js';
 /** de wereld van een buurstad met hetzelfde gladgestreken spoor als de tram daar zelf rijdt (gladSpoor past de gegevens aan: een keer) */
 const glad = W => {
   if (W && !W._glad) {

@@ -5,9 +5,9 @@ en bouw data/stadlogos.webp + data/stadlogos.bin (gebruikt door logo.js en kamer
 Gebruik:
     python3 tools/haal_stadlogos.py woudenberg
 
-- Slaat tijdelijke downloads op in /Volumes/JWH/tijdelijk/nieuwegein/logos-<stad>/ (nooit in git).
+- Slaat tijdelijke downloads op in work/logos-<stad>/ of onder de map in LOGO_MAP (nooit in git).
 - Schrijft game/steden/<stad>/data/stadlogos.webp en stadlogos.bin.
-- Maakt /Volumes/JWH/tijdelijk/nieuwegein/logos-<stad>/overzicht.jpg om alle logo's na te kijken.
+- Maakt daar ook overzicht.jpg om alle logo's na te kijken.
 """
 import gzip
 import hashlib
@@ -379,7 +379,7 @@ def fetch_one(item, tmp_dir):
 def main():
     stad = sys.argv[1] if len(sys.argv) > 1 else "woudenberg"
     stad_dir = ROOT / "game/steden" / stad / "data"
-    tmp_dir = pathlib.Path(f"/Volumes/JWH/tijdelijk/nieuwegein/logos-{stad}")
+    tmp_dir = pathlib.Path(os.environ.get("LOGO_MAP") or ROOT / "work") / f"logos-{stad}"
     tmp_dir.mkdir(parents=True, exist_ok=True)
 
     base = json.loads(gzip.decompress((ROOT / "game/data/logos.bin").read_bytes()))["logos"]
