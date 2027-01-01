@@ -229,7 +229,7 @@ ${(STAD.regenboog || [])
    float gat=fbm(pl*.16+5.), korr=vn(pl*1.9)*.55+vn(pl*4.7+7.)*.45, gr=mix(.74,.56,smoothstep(.35,.65,gat)), ver=smoothstep(35.,120.,length(vW-cameraPosition));
    float donker=smoothstep(.5,3.,textureLod(uZonH,${inVak('vW.xz')},0.).r-vW.y); totalEmissiveRadiance+=diffuseColor.rgb*uSunCol*.3183*max(L.y,0.)*.8*donker*mix(smoothstep(gr,gr+.09,korr),.14,ver); }
  if(uNight>.02&&uWet>.2&&vGN.y>.9){ vec3 V=normalize(cameraPosition-vW); vec3 nw=normalize((vec4(normal,0.)*viewMatrix).xyz); vec3 R=reflect(-V,nw); if(R.y>.02){ vec2 h=R.xz/max(R.y,.07); float l=0.; for(int i=0;i<4;i++){ vec2 u=(vW.xz+h*(3.6+float(i)*.9)-uLampR.xy)/uLampR.z+.5; float s=textureLod(uLampMap,clamp(u,.002,.998),0.).r*1.65; l+=s*s*s*s*s*s; }
-   float fr=.03+.97*pow(1.-clamp(V.y,0.,1.),4.); totalEmissiveRadiance+=vec3(1.,.72,.40)*min(l,2.5)*fr*uNight*(gPud*3.+uWet*.55*(1.-gPud))*smoothstep(.2,.8,uWet); } } }`,
+   float fr=.03+.97*pow(1.-clamp(V.y,0.,1.),4.); totalEmissiveRadiance+=vec3(1.,.72,.40)*min(l,1.3)*fr*uNight*(gPud*1.7+uWet*.45*(1.-gPud))*smoothstep(.2,.8,uWet); } } }`,
   });
   const vh =
       BITS +

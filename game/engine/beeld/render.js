@@ -61,14 +61,33 @@ async function kanTekenen(gl) {
   c?.getExtension('WEBGL_lose_context')?.loseContext();
   return !!c;
 }
-/** Shaders los van het beeld laten bouwen (WebGPU): de videokaart doet er dan een paar tegelijk en het spel hoeft er niet op te wachten. Een ding verschijnt zodra zijn shader klaar is.
+/** WebGL: three.js kan daar ook los bouwen, maar tekent een ding waarvan de shader nog niet af is toch, en dan staat alles stil tot hij er is.
+ *  Hier slaan we zo'n ding over. Een shader die tijdens het bouwen al wordt weggegooid ruimen we pas op als hij af is, anders blijft three.js er eindeloos op wachten */
+function overslaan(b) {
+  const { draw, destroyPipeline, _completeCompile } = b,
+    weg = new Set();
+  b.draw = function (o, info) {
+    if (this.get(o.pipeline).pipeline) draw.call(this, o, info);
+  };
+  b.destroyPipeline = function (p) {
+    const d = this.get(p);
+    if (!p.isComputePipeline && d.programGPU && !d.pipeline) weg.add(p);
+    else destroyPipeline.call(this, p);
+  };
+  b._completeCompile = function (o, p) {
+    if (weg.delete(p)) destroyPipeline.call(this, p);
+    else _completeCompile.call(this, o, p);
+  };
+}
+/** Shaders los van het beeld laten bouwen: de videokaart doet er dan een paar tegelijk en het spel hoeft er niet op te wachten. Een ding verschijnt zodra zijn shader klaar is.
  *  G.bouwLos zet het aan, G.bouwt telt wat er nog loopt; G.shaderLijst (alleen als hij bestaat) onthoudt de lengte per materiaal voor tools/test/apparaat.mjs */
 function losBouwen(r) {
   const P = r._pipelines,
     f = P?.getForRender;
   G.bouwt = 0;
-  G.bouwLos = G.gpu;
+  G.bouwLos = G.gpu || !!r.backend.parallel;
   if (!f) return;
+  if (!G.gpu && G.bouwLos) overslaan(r.backend);
   const rij = {
       push(p) {
         G.bouwt++;

@@ -274,7 +274,7 @@ const VLAK = /* glsl */ `// het lage dek: licht van de zonkant (zelfschaduw), li
   bas=mix(bas,kl,a);`;
 /** de ruimtelijke wolken uit wolkdek.js, met het vlakke dek erover als het dichttrekt */
 const RUIM = /* glsl */ `vec4 rw=wvLees(d); float D=1.-rw.a, rz=rw.r/max(D,.02), rh=rw.g/max(D,.02);
-  vec3 rk=wkS*(.34+.98*rh)+wkL*rz*(1.08+.30*pow(cz,3.)); rk+=wkR*pow(cz,14.)*rw.a*(.3+rz)*1.3;
+  vec3 rk=wkS*(.34+.98*rh)+wkL*rz*(1.08+.30*pow(cz,3.)); rk+=wkR*pow(cz,14.)*rw.a*(.3+rz)*1.3; /* 's nachts zijn wolken donkere vormen met alleen de gloed van de stad eronder */ rk*=1.-.52*uNight; rk=mix(rk,rk*vec3(1.12,.98,.86)+bas*.25,uNight*.7);
   rk=mix(rk,mix(bas,wkL,.22),1.-exp(-rw.b*rw.b*3.2)); bas=mix(bas,rk,D*(1.-dek)*smoothstep(.0,.03,y));
   if(dek>.001){ vec3 voor=bas; @VLAK@ bas=mix(voor,bas,dek); }`;
 const WOLK_LUCHT = /* glsl */ `uniform vec3 wkL,wkS,wkR,wkG,wkP,wkH,wkZ,wkB; uniform vec4 wkM; uniform float wkK;
