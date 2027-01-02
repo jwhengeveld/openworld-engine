@@ -123,7 +123,7 @@ export default {
   omdraaien: 'Omhoog en omlaag kijken omdraaien',
   beeldhoek: 'Beeldhoek uit eigen ogen',
   deining: 'Uit eigen ogen deint het beeld licht mee met je stappen',
-  sneltoetsen: 'Sneltoetsen in beeld (F1)',
+  sneltoetsen: 'Alle sneltoetsen in beeld (F1); anders alleen de belangrijkste',
   tablet: 'Tablet- / aanraakbesturing tonen',
   kinderslot: 'Kinderslot: spellen met wapens blijven dicht',
   politie: 'Politie en achtervolgingen aan (bij straatraces)',

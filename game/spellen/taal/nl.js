@@ -23,6 +23,8 @@ export default {
   },
   // de aanraakknoppen: hooguit zeven letters, meer past niet in de ronde knop
   knop: {
+    stuw: 'Stuw',
+    actie: 'Actie',
     drift: 'Drift',
     zeil: 'Zeil',
     klim: 'Klim',
@@ -420,9 +422,6 @@ export default {
     kanNiet: 'Die kan niet, kies een andere',
   },
   hulp: {
-    'beeld.3d': 'Op straat',
-    'beeld.top': 'Bovenaf',
-    'beeld.iso': 'Miniatuur',
     varen: 'Varen',
     volGas: 'Vol gas',
     zeil: 'Zeil',
@@ -470,10 +469,8 @@ export default {
     nitro: 'Nitro',
     uitstappen: 'Uitstappen',
     draaien: 'Draaien',
-    ogen: 'Uit eigen ogen',
     springen: 'Springen',
     hurken: 'Hurken',
-    camera: 'Camerastand',
   },
   pak: {
     deelKop: 'Deze stad staat nog niet op dit apparaat',
@@ -679,6 +676,19 @@ export default {
     'soort.supercar': 'Supercar',
     'soort.rally': 'Rally / Park',
     'soort.realistisch': 'Realistisch',
+  },
+  pauze: {
+    kop: 'Menu',
+    verder: 'Verder spelen',
+    kaart: 'Kaart',
+    foto: 'Foto maken',
+    ander: 'Ander spel',
+    doen: 'Te doen',
+    keuzes: 'Keuzes bij dit spel',
+    camera: 'Camera',
+    geluid: 'Geluid',
+    muziek: 'Muziek',
+    instellingen: 'Alle instellingen',
   },
   doen: {
     van: '{a} van {b}',

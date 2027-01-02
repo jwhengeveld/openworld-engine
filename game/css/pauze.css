@@ -1,0 +1,13 @@
+/* Het kleine menu tijdens het spelen: een smal paneel rechts (spellen/scherm/pauze.js). Het spel staat stil en blijft ernaast zichtbaar. */
+#pauze{position:fixed;z-index:27;right:0;top:0;bottom:0;box-sizing:border-box;width:min(340px,86vw);padding:22px calc(24px + env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) 24px;display:flex;flex-direction:column;align-items:stretch;gap:var(--a4);overflow:hidden auto;background:var(--diep);color:#fff;box-shadow:var(--sch-los);touch-action:pan-y;animation:pz var(--rustig) cubic-bezier(.2,.9,.3,1)}#pauze[hidden]{display:none}
+@keyframes pz{from{transform:translateX(100%)}}@media(prefers-reduced-motion:reduce){#pauze{animation:none}}
+#pauze h2{margin:0;font-size:26px;line-height:1.1}#pauze h3,#pauze summary{margin:0 0 8px;font-size:var(--l2);font-weight:700}#pauze>*{flex:none}
+#pauze .op-hoofd{text-align:left}
+.pz-rij{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pz-rij button{display:flex;align-items:center;gap:10px;min-height:52px;padding:.3em .7em .1em;font-size:16px;text-align:left}
+.pz-rij [data-i]::before{content:"";flex:none;width:22px;height:22px;margin-top:-.2em;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+#pauze .op-keuzes button{flex:1;padding-inline:.4em;font-size:15px}
+#pauze summary{min-height:44px;margin:0;display:flex;align-items:center;justify-content:space-between;padding:0 .8em;border-radius:var(--rond);background:var(--vlak);font-size:16px;cursor:pointer;list-style:none}#pauze summary::-webkit-details-marker{display:none}#pauze summary::after{content:"";width:9px;height:9px;margin-top:-5px;border:solid currentColor;border-width:0 2.500px 2.500px 0;transform:rotate(45deg)}#pauze details[open] summary::after{margin-top:3px;transform:rotate(225deg)}
+#pauze .kz button{font-size:15px}#pauze .kz h3{margin:14px 0 6px}
+.schuiven label{display:grid;grid-template-columns:76px 1fr;align-items:center;gap:10px;font-size:16px}
+#pauze>.op-rustig{align-self:flex-start;font-size:16px}
+@media(max-height:520px){#pauze{gap:10px;padding-top:12px;padding-bottom:12px;width:min(330px,60vw)}#pauze h2{font-size:21px}#pauze .op-hoofd{min-height:46px;font-size:18px}.pz-rij button{min-height:44px;font-size:15px}}

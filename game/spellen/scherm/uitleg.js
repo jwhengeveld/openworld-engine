@@ -25,13 +25,13 @@ function padRegels(e, p) {
   }
   /* meer regels zouden over het geld en de rondetijd rechtsboven vallen; het menu toont ze allemaal */
   for (const r of R.slice(0, document.body.dataset.hud === 'race' ? 7 : 8)) {
-    const d = el('div', {}, r.t);
+    const d = el('span');
     for (const q of r.q) {
       const k = zetKnop(el('kbd'), q, p);
       k.dataset.vast = '';
       d.append(k);
     }
-    e.append(d);
+    e.append(el('div', {}, d, r.t));
   }
 }
 
@@ -134,38 +134,13 @@ const helpRegels = () => {
     [tekst(opTwee() ? 'hulp.afstappen' : 'hulp.uitstappen'), 'E'],
   ];
 };
-/** onderaan altijd het beeld: 1 2 3 kiest op straat, bovenaf of miniatuur (de gekozen is gemarkeerd), en daaronder wat je binnen dat beeld nog kunt */
-const BEELDEN = ['3d', 'top', 'iso'];
+const regel = (naam, ...toetsen) => el('div', {}, el('span', {}, ...toetsen), naam),
+  toets = k => el('kbd', { textContent: uitlegToets(k) });
+/** hoe je van camera wisselt; van bovenaf ook hoe je het beeld draait */
 function beeldRegels(e, m) {
   if (G.gameMode === 'drone' || pl.mode === 'drone' || G.kijkVast?.()) return;
-  const nu = G.kijkNu || '3d',
-    heeft = k => m.some(r => r[1].split(' ').includes(k));
-  const rij = el('div', { className: 'beeld' }, tekst('hulp.beeld.' + nu));
-  BEELDEN.forEach((n, i) => {
-    const k = el('kbd', { textContent: String(i + 1) });
-    if (n === nu) k.className = 'aan';
-    rij.append(k);
-  });
-  e.append(rij);
-  if (nu !== '3d')
-    e.append(
-      el(
-        'div',
-        {},
-        tekst('hulp.draaien'),
-        el('kbd', { textContent: uitlegToets('Z') }),
-        el('kbd', { textContent: uitlegToets('X') })
-      )
-    );
-  else if (!heeft('V'))
-    e.append(
-      el(
-        'div',
-        {},
-        pl.mode === 'walk' ? tekst('hulp.camera') : pl.fp ? tekst('hulp.buiten') : tekst('hulp.ogen'),
-        el('kbd', { textContent: uitlegToets('V') })
-      )
-    );
+  if ((G.kijkNu || '3d') !== '3d') e.append(regel(tekst('hulp.draaien'), toets('Z'), toets('X')));
+  else if (!m.some(r => r[1].split(' ').includes('V'))) e.append(regel(tekst('pauze.camera'), toets('V')));
 }
 export const help = (t = 14) => {
   const m = helpRegels(),
@@ -177,26 +152,29 @@ export const help = (t = 14) => {
   else
     for (const [a, k] of m)
       e.append(
-        el(
-          'div',
-          {},
+        regel(
           a,
           ...k
             .split(' ')
             .filter(Boolean)
-            .map(q =>
-              q === 'of' ? el('i', { textContent: uitlegToets(q) }) : el('kbd', { textContent: uitlegToets(q) })
-            )
+            .map(q => (q === 'of' ? el('i', { textContent: uitlegToets(q) }) : toets(q)))
         )
       );
-  if (!pad) beeldRegels(e, m);
+  if (!pad) {
+    beeldRegels(e, m);
+    const naar = regel(tekst('pauze.kop'), toets('Esc'));
+    naar.className = 'vast';
+    e.append(naar);
+  }
+  e.classList.remove('kort');
   helpK = helpStand();
   clearTimeout(help.t);
   e.style.opacity = 1;
   e.style.display = '';
-  // eerst vervagen, dan echt weg: ook iets onzichtbaars kost op een zwak apparaat tekentijd
   if (G.set.toetsen === false)
     help.t = setTimeout(() => {
+      if (!globalThis.NG_SWITCH) return e.classList.add('kort');
+      /* op de Switch eerst vervagen, dan echt weg: ook iets onzichtbaars kost daar tekentijd */
       e.style.opacity = 0;
       help.t = setTimeout(() => (e.style.display = 'none'), 600);
     }, t * 1000);
@@ -224,9 +202,9 @@ const helpStand = () =>
 const gezien = new Set();
 export const helpMee = () => {
   if (helpK === helpStand()) return;
-  /* rustig beeld: de toetsen van elk vervoermiddel één keer per spel; daarna op F1 en in het menu */ const k = `${G.gameMode}|${pl.mode}`;
+  /* rustig beeld: alle toetsen van elk vervoermiddel één keer per spel; daarna alleen de belangrijkste */ const k = `${G.gameMode}|${pl.mode}`;
   if (rustig() && G.set.toetsen === false && gezien.has(k)) {
-    helpK = helpStand();
+    help(0);
     return;
   }
   gezien.add(k);

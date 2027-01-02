@@ -13,10 +13,6 @@ export default {
   daag: 'Daag iemand uit',
   besteHier: 'Je beste rit hier: {tijd}',
   geenTijd: 'Hier heb je nog geen tijd staan',
-  begin: {
-    aanraak: 'Nitro en Drift zitten rechtsonder. Een andere baan of auto vind je bij Keuzes',
-    toetsen: 'Nitro: {nitro}. Driften: {drift}. Een andere baan of auto kies je met {keuzes}',
-  },
   kies: 'Kies een baan',
   banenEnAutos: 'Banen en auto’s',
   plekVan4: '{rang} van 4', // staat achter het cijfer van je plek

@@ -1,4 +1,5 @@
 // Ambulance: de patiënt ophalen en snel maar voorzichtig naar het ziekenhuis brengen (ambulance.js).
+import { rustig } from '../../engine/kern/rustig.js';
 import { G } from '../../engine/kern/core.js';
 import { setWeather } from '../../engine/beeld/sky.js';
 import { zetLive } from '../../engine/kern/live.js';
@@ -48,6 +49,7 @@ export default {
   actieE: () => ambulanceActionE(),
   markers: ambulanceMarkers,
   prompt: () => ambulancePrompt(),
+  css: true,
   stand() {
     const a = ambuState,
       au = a.auT > 0 && a.phase === 'ziekenhuis',
@@ -93,10 +95,12 @@ export default {
       t: a.title || t('spel.wachtenOpEen'),
       s: uit ? t('spel.wachtOpDe') : zh ? a.adres : plek(a.street, a.dist),
       ...(balk ? { balk } : {}),
-      rij: [
-        [t('spel.melding'), `${Math.min(DIENST, a.ritten.length + (uit ? 0 : 1))}/${DIENST}`],
-        [t('spel.sterren'), a.ritten.reduce((n, r) => n + r.sterren, 0)],
-      ],
+      rij: rustig()
+        ? []
+        : [
+            [t('spel.melding'), `${Math.min(DIENST, a.ritten.length + (uit ? 0 : 1))}/${DIENST}`],
+            [t('spel.sterren'), a.ritten.reduce((n, r) => n + r.sterren, 0)],
+          ],
     };
   },
   toetsH: sireneToets,
@@ -130,7 +134,7 @@ export default {
     m === 'car'
       ? [
           [t('spel.sirene'), 'H'],
-          [t('spel.nitro'), 'Shift'],
+          [t('spel.uitstappen'), 'E'],
         ]
       : null,
 };

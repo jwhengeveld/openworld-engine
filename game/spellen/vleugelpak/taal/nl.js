@@ -8,14 +8,12 @@ export default {
     west: 'Westkant',
   },
   vlucht: {
-    tikSpring: '{plek}: tik op {toets} om te springen',
-    drukSpring: '{plek}: druk op {toets} om te springen',
     nieuwRecord: 'Nieuw record',
     trappen: ['Mooi laag', 'Vlak erlangs', 'Wat een reeks', 'Ongelooflijk dichtbij'],
     puntenMaal: '{wat} · punten ×{x}',
     stuwOver: 'stuw {n}',
     recordHier: 'record {n}',
-    stand: '{v} · {p} punten{x} · {rest}',
+    stand: '{v}, {p} punten{x}, {rest}',
     plek: {
       stadsplein: 'Stadsplein',
       park: 'Park',

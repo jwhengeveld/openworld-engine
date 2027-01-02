@@ -1,12 +1,10 @@
 // Straatrace: vier circuits door de stad tegen drie tegenstanders (race.js, racelijn.js, rakelings.js). Je beste rit rijdt als schim mee.
-import { knopOf } from '../../engine/kern/invoer/acties.js';
 import { G, ground } from '../../engine/kern/core.js';
 import { pl, applyHandlingPreset, enterCar } from '../../engine/speler/player.js';
 import { cars, makeCar } from '../../engine/leven/actors.js';
 import { startWeg } from '../../engine/wereld/net.js';
 import { setWeather, setSeason } from '../../engine/beeld/sky.js';
 import { zetLive } from '../../engine/kern/live.js';
-import { ui } from '../../engine/kern/melding.js';
 import { rustig } from '../../engine/kern/rustig.js';
 import {
   startStreetRace,
@@ -15,7 +13,6 @@ import {
   switchRaceCar,
   activeRace,
   raceHud,
-  opAanraak,
   zetHulplijn,
   welkeHulplijn,
 } from './race.js';
@@ -135,12 +132,6 @@ export default {
     pl.nitro = 1;
     if (w.auto && w.auto !== 'mustang') switchRaceCar(w.auto);
     startStreetRace(w.baan);
-    ui.toast(
-      opAanraak()
-        ? tekst('begin.aanraak')
-        : tekst('begin.toetsen', { nitro: knopOf('Shift'), drift: knopOf('Spatie'), keuzes: knopOf('I') }),
-      'mode'
-    );
   },
   stop: () => stopStreetRace(),
   stand() {

@@ -431,10 +431,6 @@ function sprong(plek) {
           r.visible = true;
         }
       });
-      ui.toast(
-        tekst(aanraak() ? 'vlucht.tikSpring' : 'vlucht.drukSpring', { plek: plek.naam, toets: knop() }),
-        'vleugel'
-      );
     });
 }
 /** vier poortjes op de weg van de helikopter naar de plek: steeds lager, een beetje zigzag en altijd ruim boven de daken */
@@ -1078,16 +1074,19 @@ function stand() {
           ? tekst('vlucht.recordHier', { n: getal(beste(st.plek)) })
           : st.plek.naam;
   return {
-    icoon: 'vliegen',
     groot: hoogte,
     eenheid: tekst('vlucht.mHoog'),
     t,
-    s: tekst('vlucht.stand', {
-      v: snelheid(kmu),
-      p: getal(st.punten + st.bonus + st.landing),
-      x: erbij,
-      rest,
-    }),
+    /* in de deur van de helikopter valt er nog niets te tellen */
+    s:
+      f === 'deur'
+        ? rest
+        : tekst('vlucht.stand', {
+            v: snelheid(kmu),
+            p: getal(st.punten + st.bonus + st.landing),
+            x: erbij,
+            rest,
+          }),
   };
 }
 

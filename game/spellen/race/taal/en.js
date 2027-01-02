@@ -11,10 +11,6 @@ export default {
   daag: 'Challenge someone',
   besteHier: 'Your best run here: {tijd}',
   geenTijd: 'You have no time here yet',
-  begin: {
-    aanraak: 'Nitro and Drift are at the bottom right. Find another track or car under Options',
-    toetsen: 'Nitro: {nitro}. Drift: {drift}. Pick another track or car with {keuzes}',
-  },
   kies: 'Pick a track',
   banenEnAutos: 'Tracks and cars',
   plekVan4: '{rang} of 4',

@@ -68,8 +68,8 @@ body.vizier #mode-hud{opacity:.25}
 .sp-drift{position:absolute;left:12px;right:12px;bottom:4px;height:5px;border-radius:99px;background:rgba(0,0,0,.45);overflow:hidden}
 .sp-drift s{display:block;height:100%;transform-origin:left}
 /* ---- Nieuwegein Kart ---- */
-body.kartrit #hud>*,body.kartkies #hud>*{display:none!important}body.kartrit #hud>#bubbles,body.kartrit #hud>#top{display:block!important}body.kartrit #hud>#top>*{display:none}body.kartrit:not(.split):not(.kartkies) #hud>#help{display:block!important;bottom:326px;right:24px}body.kartkies #touch,body.kartkies #t-pad{display:none!important}
-body.kartrit #t-act,body.kartrit #t-nit,body.kartrit #t-horn,body.kartrit #t-map,body.kartrit #t-gas{display:none}
+body.kartrit #hud>*,body.kartkies #hud>*{display:none!important}body.kartrit #hud>#bubbles,body.kartrit #hud>#top{display:block!important}body.kartrit #hud>#top>*{display:none}body.kartrit:not(.split):not(.kartkies) #hud>#help{display:grid!important}body.kartkies #touch,body.kartkies #t-pad{display:none!important}
+body.kartrit #t-act,body.kartrit #t-nit,body.kartrit #t-horn,body.kartrit #t-gas{display:none}
 .start #kart-hud,.start #kart-kies,.start #race-uit,.photo #kart-hud{display:none}/* uitslag in beeld: meter, toetsenhulp en rittekst horen daar niet naast */body.uitslag-open #hud :is(#speed,#help,#combo,#links,#prompt,#sign,#place,#big-txt){visibility:hidden}.paused #kart-hud,.paused #kart-kies,.paused #race-uit{visibility:hidden}
 #kart-hud{position:fixed;inset:0;display:grid;pointer-events:none;z-index:14;color:#fff;font:800 16px/1 Overpass,Arial,sans-serif;font-variant-numeric:tabular-nums}
 #kart-hud[hidden]{display:none}#kart-hud.twee{grid-template-rows:1fr 1fr}#kart-hud.vier{grid-template:1fr 1fr/1fr 1fr}

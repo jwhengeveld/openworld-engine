@@ -2,3 +2,6 @@
 body[data-mode="politie"] #combo { display: none !important; }
 /* de actieknop op de tablet is hier "Halt" en alleen te voet achter een verdachte nodig */
 body[data-mode="politie"]:not(.politie-voet) #t-fire { display: none !important; }
+/* uiterlijk: het wit van de wagen met de schuine strepen erlangs */
+body[data-mode=politie]{--hud:rgba(245,247,251,.84);--hud-inkt:#0b1f4d;--knop:rgba(18,58,134,.66);--knop-rond:8px}
+body[data-mode=politie] #mode-hud kbd{background:#0b1f4d;color:#fff}body[data-mode=politie] #mode-hud .bk u{background:#cfd6e4}body[data-mode=politie] #mode-hud .bk s{background:#1f4fb8}

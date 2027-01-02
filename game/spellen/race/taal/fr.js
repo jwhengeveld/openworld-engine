@@ -12,10 +12,6 @@ export default {
   daag: 'Défie quelqu’un',
   besteHier: 'Ton meilleur temps ici : {tijd}',
   geenTijd: 'Tu n’as pas encore de temps ici',
-  begin: {
-    aanraak: 'Nitro et Drift sont en bas à droite. Les autres circuits et voitures sont dans Choix',
-    toetsen: 'Nitro : {nitro}. Drift : {drift}. Autre circuit ou voiture : {keuzes}',
-  },
   kies: 'Choisis un circuit',
   banenEnAutos: 'Circuits et voitures',
   plekVan4: '{rang} sur 4',

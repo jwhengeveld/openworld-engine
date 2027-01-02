@@ -21,6 +21,7 @@ function maak() {
     o = document.createElement('button');
   o.type = 'button';
   o.id = 'omroep-knop';
+  o.dataset.i = 'omroep';
   o.append(tekst('omroep.knop'), Object.assign(document.createElement('kbd'), { textContent: 'O' }));
   o.onclick = () => wisselOmroep();
   document.getElementById('hud').append(H.hendel, H.nood, o);
@@ -42,6 +43,7 @@ export function toonPaneel(inBus) {
   /* in de bus hoort de knop op een aanraakscherm bij de andere knoppen */ const plek = document.getElementById(
     !tram && document.body.classList.contains('touch') ? 'touch' : 'hud'
   );
-  if (K.o.parentNode !== plek) plek.insertBefore(K.o, plek.id === 'touch' ? document.getElementById('t-cam') : null);
+  K.o.classList.toggle('raak-knop', plek.id === 'touch');
+  if (K.o.parentNode !== plek) plek.insertBefore(K.o, plek.id === 'touch' ? document.getElementById('t-rij') : null);
   if (tram) K.toon(cab.hendel);
 }

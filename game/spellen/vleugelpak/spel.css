@@ -13,3 +13,7 @@ body.uitslag-open #vp-doel{display:none}
 /* de melding onder het wijkbord in plaats van eroverheen */
 body[data-mode=vleugelpak] #toast{top:166px}
 @media(max-height:520px){body.touch[data-mode=vleugelpak] #toast{top:122px}}
+/* uiterlijk: alleen cijfers over het beeld, zoals op de bril van een springer */
+body[data-mode=vleugelpak]{--hud:none;--hud-inkt:#fff;--knop:rgba(200,70,26,.72);--knop-rond:50%}
+body[data-mode=vleugelpak] #place{display:none}body[data-mode=vleugelpak] :is(#mode-hud,#toast){text-shadow:0 0 3px #000,0 1px 2px #000}body[data-mode=vleugelpak] #mode-hud .gr b{font-size:60px}
+body[data-mode=vleugelpak].touch #links{left:28px}body[data-mode=vleugelpak].touch #touch{--h:var(--b)}body[data-mode=vleugelpak] #t-rij{border-radius:10px;background:rgba(0,0,0,.35)}

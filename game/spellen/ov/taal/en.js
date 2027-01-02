@@ -1,8 +1,6 @@
 export default {
   rit: {
     lijnNaarPunt: 'Line {lijn} to {naar}.',
-    tramKnoppen: 'Gas makes it go, Brake makes it stop, Action opens the doors',
-    tramToetsen: '{w} makes it go, {s} makes it stop, {e} opens the doors',
     jeStaatBij: 'You’re at {halte}.',
     eersteHalte: 'First stop: {halte}.',
     busKnoppen: 'Action opens the doors, View changes the camera',

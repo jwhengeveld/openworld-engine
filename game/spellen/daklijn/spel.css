@@ -1,11 +1,13 @@
 /* de stand linksboven zegt al genoeg: de meters en de gewone aanraakknoppen van het vliegen blijven weg */
 body[data-mode=daklijn] :is(#vlucht,#speed){display:none}
 body.touch[data-mode=daklijn] #touch :is(#t-gas,#t-brake,#t-hb,#t-horn,#t-fire,#t-act,#t-nit,#t-aim,#t-weg){display:none}
-#dl-knoppen{display:none;position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(78px + env(safe-area-inset-bottom));z-index:30;gap:12px;align-items:flex-end}
+#dl-knoppen{--b:84px;--h:70px;display:none;position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:30;gap:8px;align-items:flex-end}
 body.touch[data-mode=daklijn]:not(.uitslag-open,.start) #dl-knoppen{display:flex}
-#dl-knoppen button{width:76px;height:76px;border-radius:50%;border:2px solid #fff;background:rgba(20,56,42,.82);color:#fff;font:700 16px/1 Overpass,Arial,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
-#dl-knoppen .dl-lijn{width:104px;height:104px;background:rgba(240,124,31,.9);font-size:20px}
-#dl-knoppen .dl-trek{width:60px;height:60px;font-size:14px}
-#dl-knoppen button.on{filter:brightness(1.35)}
+#dl-knoppen .dl-lijn{width:112px;height:92px;background:rgba(200,86,26,.82);font-size:18px}
+@media(max-width:900px),(max-height:520px){#dl-knoppen{--b:67px;--h:54px;gap:6px;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom))}#dl-knoppen .dl-lijn{width:96px;height:76px;font-size:16px}}
 #dl-niets{position:fixed;left:50%;bottom:22%;transform:translateX(-50%);z-index:30;padding:.45em .8em;border-radius:4px;background:rgba(20,30,28,.86);color:#fff;font:700 15px/1.2 Overpass,Arial,sans-serif;pointer-events:none;white-space:nowrap}
 #dl-niets[hidden]{display:none}
+/* uiterlijk: bijna niets in beeld; je kijkt naar de daken. Ronde knoppen, de draad het grootst */
+body[data-mode=daklijn]{--hud:none;--hud-inkt:#fff;--knop:rgba(23,56,44,.62);--knop-rond:50%}
+body[data-mode=daklijn] :is(#mode-hud,#toast){text-shadow:0 0 3px #000,0 1px 2px #000}body[data-mode=daklijn] #mode-hud{padding:0}
+body[data-mode=daklijn] #t-rij{border-radius:10px}#dl-knoppen{--h:var(--b)}#dl-knoppen .dl-lijn{height:112px}@media(max-width:900px),(max-height:520px){#dl-knoppen .dl-lijn{height:96px}}

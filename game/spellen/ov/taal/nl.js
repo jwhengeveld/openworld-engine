@@ -2,8 +2,6 @@
 export default {
   rit: {
     lijnNaarPunt: 'Lijn {lijn} naar {naar}.',
-    tramKnoppen: 'Gas is rijden, Rem is remmen, Actie opent de deuren',
-    tramToetsen: '{w} is rijden, {s} is remmen, {e} opent de deuren',
     jeStaatBij: 'Je staat bij {halte}.',
     eersteHalte: 'Eerste halte: {halte}.',
     busKnoppen: 'Actie opent de deuren, Beeld wisselt van standpunt',

@@ -122,7 +122,7 @@ export default {
   omdraaien: 'Invert looking up and down',
   beeldhoek: 'First person field of view',
   deining: 'In first person the view bobs gently with your steps',
-  sneltoetsen: 'Show shortcuts (F1)',
+  sneltoetsen: 'Show all shortcuts (F1); otherwise only the main ones',
   tablet: 'Show tablet / touch controls',
   kinderslot: 'Parental lock: games with weapons stay locked',
   politie: 'Police and chases on (in street races)',

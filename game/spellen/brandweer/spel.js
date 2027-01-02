@@ -1,4 +1,5 @@
 // Brandweer: met sirene naar de melding, blussen met het waterkanon, en hulpverlening (brandweer.js, hulpverlening.js, water.js).
+import { rustig } from '../../engine/kern/rustig.js';
 import { G } from '../../engine/kern/core.js';
 import { sleutel } from '../../engine/kern/stad.js';
 import { setWeather } from '../../engine/beeld/sky.js';
@@ -57,6 +58,7 @@ export default {
   stop: stopBrandweer,
   /** vuur = de speler houdt de blusknop vast */ stap: (dt, cam, vuur) => updateBrandweer(dt, vuur || G.wantSpray),
   markers: brandweerMarkers,
+  css: true,
   stand() {
     const b = brandState,
       bij = b.dist < 60 && b.firePct > 0 && b.waitT <= 0 && b.title,
@@ -87,12 +89,12 @@ export default {
         kl: b.klus ? '#d99a06' : '#ff6a2b',
       },
       rij: [
-        [t('spel.melding'), `${Math.max(1, b.nr)}/6`],
+        ...(rustig() ? [] : [[t('spel.melding'), `${Math.max(1, b.nr)}/6`]]),
         ...(b.klus
           ? []
           : [
               [t('spel.water'), vol],
-              [t('spel.schade'), Math.round(b.schade) + '%'],
+              ...(rustig() && b.schade < 20 ? [] : [[t('spel.schade'), Math.round(b.schade) + '%']]),
             ]),
         ...(b.wind && !b.klus ? [[t('spel.wind'), b.wind > 1 ? t('spel.hard') : t('spel.matig')]] : []),
       ],
@@ -133,7 +135,7 @@ export default {
       ? [
           [t('spel.sirene'), 'H'],
           [t('spel.blussenEnWerken'), 'F'],
-          [t('spel.nitro'), 'Shift'],
+          [t('spel.uitstappen'), 'E'],
         ]
       : null,
 };

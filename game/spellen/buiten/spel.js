@@ -566,6 +566,7 @@ export default {
     ];
   },
   actieAltijd: true,
+  actieNaam: () => taalT('spel.tikken'),
   actieE() {
     const r = ronde;
     if (r?.laden) return true;

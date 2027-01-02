@@ -420,6 +420,8 @@ G.actieAltijd = () => {
   const s = nu();
   return !!(G._actieveExtModus?.actionE || (s?.actieE && (s.actieAltijd ?? !s.prompt)));
 };
+/** hoe de actieknop heet als er niets in de buurt is om iets mee te doen */
+G.actieNaam = () => nu()?.actieNaam?.();
 /** de drone kan in elk spel opstijgen, dus de fotoknop werkt overal */
 export function modeActionF() {
   if (G._actieveExtModus?.actionF?.()) return true;

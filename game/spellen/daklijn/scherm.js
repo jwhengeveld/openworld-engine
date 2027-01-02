@@ -10,7 +10,8 @@ function maak() {
   knoppen = ['trek', 'spring', 'lijn'].map(naam => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'dl-' + naam;
+    b.className = 'raak-knop dl-' + naam;
+    b.dataset.i = { trek: 'snel', spring: 'spring', lijn: 'draad' }[naam];
     const neer = aan => e => {
       e.preventDefault();
       e.stopPropagation();

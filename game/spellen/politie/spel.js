@@ -1,4 +1,5 @@
 // Politie: een dienst van vijf meldingen: controle, diefstal, vermiste, aanrijding en achtervolging (politiedienst.js, opdrachten.js).
+import { rustig } from '../../engine/kern/rustig.js';
 import { G } from '../../engine/kern/core.js';
 import { sleutel } from '../../engine/kern/stad.js';
 import { pl, applyHandlingPreset } from '../../engine/speler/player.js';
@@ -136,7 +137,7 @@ export default {
       };
     const wacht = d.phase === 'auto' && s?.wacht,
       rij = [
-        [tekst('spel.melding'), tekst('spel.van', { nr: d.nr, tot: MELDINGEN })],
+        ...(rustig() ? [] : [[tekst('spel.melding'), tekst('spel.van', { nr: d.nr, tot: MELDINGEN })]]),
         m?.opTijd === null
           ? [m.rest >= 0 ? tekst('spel.aanrijtijd') : tekst('spel.teLaat'), klok(Math.abs(m.rest))]
           : [tekst('spel.opgelost'), d.arrests],
@@ -259,7 +260,6 @@ export default {
             : [
                 [tekst('spel.sirene'), 'H'],
                 [tekst('spel.uitstappen'), 'E'],
-                [tekst('spel.nitro'), 'Shift'],
               ]
         : null,
 };

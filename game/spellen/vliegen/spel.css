@@ -17,3 +17,7 @@ body[data-mode=vliegen] #wijk{top:84px}body[data-mode=vliegen] #wijk:not(.on){tr
 /* het wijkbord staat onder het kompas, de melding dus daar weer onder */
 body[data-mode=vliegen] #toast{top:166px}
 @media(max-height:520px){body.touch[data-mode=vliegen] #toast{top:122px}}
+/* uiterlijk: het zwarte instrumentenbord, met amberkleurige cijfers */
+body[data-mode=vliegen]{--hud:rgba(14,18,21,.66);--hud-inkt:#fff;--hud-rond:3px;--knop:rgba(14,18,21,.6);--knop-rand:rgba(255,255,255,.5);--knop-gas:rgba(14,18,21,.6);--knop-rond:50%}
+body[data-mode=vliegen] :is(#mode-hud .gr b,#vlucht .hoog b,#speed .k b){color:#ffb648}body[data-mode=vliegen] #mode-hud .gr svg{display:none}
+body[data-mode=vliegen].touch #touch{--h:var(--b)}body[data-mode=vliegen] #t-rij{border-radius:10px}

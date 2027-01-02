@@ -262,15 +262,7 @@ export function startOvSim(id = ovState.shift.id) {
     if (pl.mode !== 'walk') leave(true);
     const t = boardTramDriver(sh.trackIdx + (ovState.terug ? 1 : 0), ovState.halte);
     help();
-    if (t)
-      ui.toast(
-        tekst('rit.lijnNaarPunt', { lijn: sh.lijn, naar: t.dest }) +
-          ' ' +
-          (aanraak()
-            ? tekst('rit.tramKnoppen')
-            : tekst('rit.tramToetsen', { w: knopOf('W'), s: knopOf('S'), e: knopOf('E') })),
-        'ov' + sh.id + t.dest + ovState.halte
-      );
+    if (t) ui.toast(tekst('rit.lijnNaarPunt', { lijn: sh.lijn, naar: t.dest }), 'ov' + sh.id + t.dest + ovState.halte);
     return;
   }
   ovState.laadt = true;

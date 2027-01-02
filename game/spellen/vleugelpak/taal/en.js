@@ -7,14 +7,12 @@ export default {
     west: 'West side',
   },
   vlucht: {
-    tikSpring: '{plek}: tap {toets} to jump',
-    drukSpring: '{plek}: press {toets} to jump',
     nieuwRecord: 'New record',
     trappen: ['Nice and low', 'That was close', 'What a streak', 'Unbelievably close'],
     puntenMaal: '{wat} · points ×{x}',
     stuwOver: 'boost {n}',
     recordHier: 'record {n}',
-    stand: '{v} · {p} points{x} · {rest}',
+    stand: '{v}, {p} points{x}, {rest}',
     plek: {
       stadsplein: 'Stadsplein',
       park: 'Park',

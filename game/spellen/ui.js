@@ -198,12 +198,15 @@ export function updateUI(dt, cam) {
           : G.racePrompt?.() || nearThing()),
     p = $('prompt');
   show(p, !!t?.txt && !(t.soft && Math.abs(pl.v) > 0.6));
+  const weg = t?.t === 'uit';
+  if (document.body.classList.contains('rijd-uit') !== weg) document.body.classList.toggle('rijd-uit', weg);
   if (t) {
     set(p.lastElementChild, t.txt);
     set(p.firstElementChild, uitlegToets('E'));
     p.classList.toggle('wait', t.t === 'wacht');
   }
   G.ovPaneel?.();
+  if (document.body.dataset.op !== pl.mode) document.body.dataset.op = pl.mode;
   // Context-afhankelijke knoppenlabels & zichtbaarheid voor tablet-besturing
   const veh =
     pl.mode === 'car' || pl.mode === 'bike' || pl.mode === 'tram' || pl.mode === 'plane' || pl.mode === 'boat';
@@ -222,8 +225,9 @@ export function updateUI(dt, cam) {
             .replace(/<[^>]*>/g, '')
             .trim()
         : '';
-    set(tact, wat || K.actie);
-    tact.classList.toggle('lang', wat.length > 9);
+    set(tact, wat || G.actieNaam?.() || K.actie);
+    tact.classList.toggle('stil', weg);
+    beeldje(tact, weg ? 'deur' : 'actie');
     /* zonder iets om te doen geen knop; een paar spellen luisteren er altijd naar */ show(
       tact,
       !!wat || !!G.actieAltijd?.()
@@ -233,6 +237,10 @@ export function updateUI(dt, cam) {
   if (tg) show(tg, veh && !hendel);
   if (tb) show(tb, veh && !hendel);
   if (thb) show(thb, !hendel);
+  const auto = pl.mode === 'car',
+    vlieg = pl.mode === 'plane';
+  beeldje(thb, auto ? 'drift' : pl.mode === 'boat' ? 'gas' : vlieg ? 'rook' : pl.mode === 'tram' ? 'stop' : 'spring');
+  beeldje(tnit, auto || vlieg ? 'nitro' : 'snel');
   if (thb)
     set(
       thb,
@@ -249,12 +257,22 @@ export function updateUI(dt, cam) {
                 : K.spring
     );
   if (tnit)
-    set(tnit, pl.mode === 'car' || pl.mode === 'plane' ? K.nitro : pl.swim || pl.mode === 'bike' ? K.sneller : K.ren);
+    set(
+      tnit,
+      G.gameMode === 'vleugelpak'
+        ? K.stuw
+        : pl.mode === 'car' || pl.mode === 'plane'
+          ? K.nitro
+          : pl.swim || pl.mode === 'bike'
+            ? K.sneller
+            : K.ren
+    );
   if (tfr) {
     const gm = G.gameMode;
     const metKnop = gm === 'kart' || gm === 'brandweer' || gm === 'politie',
       showF = metKnop || (!!(gm === 'gta' || gm === 'zombie') && !veh); /* schieten kan niet vanuit een voertuig */
     show(tfr, showF);
+    beeldje(tfr, gm === 'kart' ? 'item' : gm === 'brandweer' ? 'water' : gm === 'politie' ? 'stop' : 'richt');
     if (showF)
       set(
         tfr,
@@ -270,8 +288,7 @@ export function updateUI(dt, cam) {
   }
   /* een eigen voertuig noemt zelf zijn knoppen; wat het niet noemt is er niet */
   const eigen = pl.mode === 'car' && regels.besturing?.aanraak,
-    ta = $('t-aim'),
-    tc = $('t-cam');
+    ta = $('t-aim');
   if (eigen) {
     for (const [knop, naam] of [
       [tfr, eigen.vuur],
@@ -289,7 +306,6 @@ export function updateUI(dt, cam) {
     show(tnit, true);
   }
   eigenWas = !!eigen;
-  show(tc, !G.kijkVast?.());
   /* vastgereden of in het water: met een tik terug op de rijbaan (toets K) */
   const tw = $('t-weg');
   if (tw) {
@@ -300,15 +316,31 @@ export function updateUI(dt, cam) {
     );
     tw.classList.toggle('roept', !!pl.teWater);
   }
-  const th = $('t-horn');
+  const th = $('t-horn'),
+    sirene = auto && (G.spelSirene?.() || pl.car?.bel === 9 || pl.car?.kit === 'balk'),
+    mee = document.body.classList.contains('reist');
+  beeldje(
+    th,
+    sirene
+      ? 'sirene'
+      : auto
+        ? 'claxon'
+        : mee
+          ? 'stop'
+          : pl.mode === 'bike' || pl.mode === 'tram'
+            ? 'bel'
+            : pl.mode === 'walk'
+              ? 'groet'
+              : 'claxon'
+  );
   if (th && !eigen)
     set(
       th,
       pl.mode === 'car'
-        ? G.spelSirene?.() || pl.car?.bel === 9 || pl.car?.kit === 'balk'
+        ? sirene
           ? K.sirene
           : K.claxon
-        : document.body.classList.contains('reist')
+        : mee
           ? K.stop
           : pl.mode === 'bike' || pl.mode === 'tram'
             ? K.bel
@@ -317,6 +349,10 @@ export function updateUI(dt, cam) {
               : K.claxon
     );
 }
+/** het pictogram op een aanraakknop (css/raak.css) */
+const beeldje = (e, naam) => {
+  if (e && e.dataset.i !== naam) e.dataset.i = naam;
+};
 let UT = 0,
   vastT = -99,
   eigenWas = false;

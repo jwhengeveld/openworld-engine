@@ -11,10 +11,6 @@ export default {
   daag: 'Fordere jemanden heraus',
   besteHier: 'Deine beste Fahrt hier: {tijd}',
   geenTijd: 'Hier hast du noch keine Zeit',
-  begin: {
-    aanraak: 'Nitro und Drift sind unten rechts. Andere Strecken und Autos findest du unter Auswahl',
-    toetsen: 'Nitro: {nitro}. Driften: {drift}. Andere Strecke oder anderes Auto: {keuzes}',
-  },
   kies: 'Wähl eine Strecke',
   banenEnAutos: 'Strecken und Autos',
   plekVan4: '{rang} von 4',

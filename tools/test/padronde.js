@@ -72,8 +72,12 @@
     async menu(meld) {
       await zorg();
       await N.druk('plus');
-      if (!(await totdat(() => laag() === 'menu', 5000)))
+      if (!(await totdat(() => laag() === 'pauze', 5000)))
         return meld('menu', { fout: 'ging niet open met de startknop' });
+      await loop('klein menu', meld);
+      await kies(document.querySelector('#pauze > .op-rustig'));
+      if (!(await totdat(() => laag() === 'menu', 5000)))
+        return meld('menu', { fout: 'ging niet open vanuit het kleine menu' });
       const T = [...document.querySelectorAll('#menu nav [data-t]:not([data-t=kaart])')];
       for (let i = 0; i < T.length; i++) {
         const aan = document.querySelector('#menu nav [data-t].on');
@@ -110,6 +114,8 @@
     async samen(meld) {
       await zorg();
       await N.druk('plus');
+      await totdat(() => laag() === 'pauze', 5000);
+      await kies(document.querySelector('#pauze > .op-rustig'));
       await totdat(() => laag() === 'menu', 5000);
       await kies($('nav-mp'));
       if (!(await totdat(() => laag() === 'mp-pop', 5000)))

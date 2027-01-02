@@ -37,6 +37,7 @@ for (const [id, direct] of [
 const eerste = id => () => document.querySelector(`#${id} :is(.start,.op-hoofd)`)?.click();
 for (const id of ['mp-pop', 'code', 'bz-plan', 'rl-menu', 'ov-grens', 'race-uit'])
   laag({ naam: id, el: metKnop(id), terug: doeTerug, start: eerste(id) });
+laag({ naam: 'pauze', el: metKnop('pauze'), terug: () => menu(false) });
 laag({
   naam: 'menu',
   el: zicht('menu'),

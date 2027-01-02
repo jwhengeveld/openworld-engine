@@ -3,7 +3,7 @@ import { vooruit } from './core.js';
 import { stadsbestand } from './stad.js';
 import { WAGENS, FIETSEN } from '../leven/wagens.js';
 import { EERST } from '../leven/mensen.js';
-const KAAL = new Set(['bus', 'isetta', 'oma']),
+const KAAL = new Set(['bus', 'isetta', 'oma', 'motor']), // kleur in het model, geen platen
   d = n => `data/${n}.bin`,
   t = n => `tex/${n}.webp`,
   drie = n => ['c', 'n', 'm'].map(k => t(`${n}_${k}`)),

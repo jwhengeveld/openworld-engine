@@ -12,3 +12,6 @@ body.uitslag-open #zo-richting{display:none}
 #zo-keus kbd { all: unset; font-size: 12px; font-weight: 700; opacity: .6; }
 .touch #zo-keus kbd { display: none; }
 @media (max-width: 900px) { #zo-keus { top: 112px; } #zo-keus button { width: 150px; padding: 8px 10px; } }
+/* uiterlijk: donker en kaal, in het groenwit van een zaklamp */
+body[data-mode=zombie]{--hud:rgba(8,12,9,.64);--hud-inkt:#dcebc9;--hud-rond:0;--knop:rgba(8,12,9,.6);--knop-rand:#8fa67a;--knop-inkt:#dcebc9;--knop-rond:3px}
+body[data-mode=zombie] #mode-hud .gr b{color:#b9e37a}

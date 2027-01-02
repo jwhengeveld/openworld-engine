@@ -26,6 +26,7 @@ import { $, el } from './basis.js';
 import { wijkAt } from '../ui.js';
 import { KL, GR, scherp, onder, overlay } from './kaartje.js';
 import { help } from './uitleg.js';
+import { pauze } from './pauze.js';
 import { initRijgedrag } from './rijgedrag.js';
 import { initSamen } from './samen.js';
 import { initPakketten } from './pakketten.js';
@@ -206,14 +207,18 @@ export function menu(v = !open, tab) {
   if (document.body.classList.contains('start')) return;
   if (v) sluitKaart();
   open = v;
-  $('menu').hidden = !v;
+  const klein = v && !tab; /* zonder onderdeel: het smalle paneel, met het spel ernaast in beeld */
+  $('menu').hidden = !v || klein;
+  pauze(klein, menu);
   document.body.classList.toggle('paused', v);
   input.enabled = !v;
   if (v) {
     input.keep = true;
     document.exitPointerLock?.();
-    lists();
-    if (tab || !document.querySelector('.tab.on')) pick(tab || 'modus');
+    if (!klein) {
+      lists();
+      pick(tab);
+    }
     nuUit();
   }
 }

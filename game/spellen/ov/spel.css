@@ -1,6 +1,3 @@
-/* tram en bus op een aanraakscherm: de snelheidsmeter niet midden over het voertuig, maar naast de stuurknuppel */
-body.touch[data-mode=ov] #speed{right:auto;left:190px;bottom:4px;top:auto;transform:none}
-body.touch[data-mode=ov] #speed .m{width:128px}
 /* de knop onder de melding en boven de tafel, niet er dwars doorheen */
 body.touch.binnen[data-mode=ov] #prompt{top:34%}
 /* de stuurknuppel ligt anders over de haltes in de la */
@@ -17,17 +14,15 @@ body:has(#ov-grens) #prompt{display:none!important}
 /* de tram rijd je met de hendel (hendel.js): die staat waar anders de stuurknuppel zit, de noodrem ernaast */
 body.tramhendel :is(#t-pad,#stick){display:none!important}
 body:not(.touch).tramhendel :is(.hendel,.noodrem){bottom:34px}
-body:not(.touch).tramhendel #speed{right:290px}body:not(.touch).tramhendel #ov-rest{right:24px;top:172px;bottom:auto}body:not(.touch).tramhendel.binnen #ov-rest{top:120px}body:not(.touch).tramhendel #help{bottom:252px}
+body:not(.touch).tramhendel #speed{right:290px}body:not(.touch).tramhendel #ov-rest{right:24px;top:172px;bottom:auto}body:not(.touch).tramhendel.binnen #ov-rest{top:120px}
 body.touch.tramhendel #speed{left:226px!important;bottom:4px}
 /* omroep: een kleine knop naast de hendel, het lijstje open je zelf */
 #omroep-knop{position:absolute;right:24px;top:128px;min-height:0;height:44px;padding:4px 14px 0;border:2px solid #fff;border-radius:var(--rond);background:var(--plaat);color:#fff;font-size:16px;font-weight:700;pointer-events:auto;z-index:22}
-#touch #omroep-knop{position:static;width:auto;min-width:70px;height:38px;padding:.25em .6em 0;align-self:center;border-radius:var(--rond);background:var(--plaat);border-width:2px;font-size:14px}
 body.tramhendel #omroep-knop{right:142px;top:auto;bottom:98px}
 body.touch.tramhendel #omroep-knop{right:auto;left:calc(max(20px,env(safe-area-inset-left)) + 106px);bottom:78px;height:44px;font-size:15px}
 #omroep-knop[hidden]{display:none}#omroep-knop kbd{margin-left:8px}.touch #omroep-knop kbd{display:none}
 /* de deurknop is op een aanraakscherm één brede knop onder de rechterduim, niet ook nog midden op de voorruit */
 body.touch.ovrit #prompt{display:none!important}
-body.touch.ovrit #touch #t-act{grid-column:1/-1;justify-self:end;width:auto;min-width:160px;height:58px;padding:.2em 18px 0;border-radius:var(--rond);font-size:18px}
 /* in de cabine staan snelheid, limiet, klok en tijd al op de tafel: boven in beeld blijft alleen de lijn en de afstand over */
 body.tramhendel.binnen #place,body.ovrit.binnen :is(#ov-tijd,#ov-rest i,#tijd,#niveau,#clock,#lvl){display:none!important}
 body.touch.ovrit #ov{height:84px;padding:12px 20px}body.touch.ovrit #ov .nr{min-width:60px;padding:11px 10px 1px;font-size:38px}
@@ -38,8 +33,7 @@ body.touch.ovrit #toast{top:100px}
 body.touch.ovrit #rechts{top:4px;padding-top:4px;padding-bottom:4px}body.touch.ovrit #rechts :is(#lvl,.niveau,small,u){display:none}body.touch.ovrit #eur{font-size:22px}
 body.touch.ovrit #ov-rest{top:6px;right:auto;left:78px;text-align:left}body.touch.ovrit #ov-rest>div{padding:6px 10px 2px;background:none}body.touch.ovrit #ov-rest b,body.touch.ovrit #ov-rest b.zin{font-size:20px}body.touch.ovrit #ov-rest span{margin-top:0;font-size:13px}
 body.touch.ovrit #toast{top:60px}
-body.touch.tramhendel #touch{grid-template-columns:repeat(5,auto);gap:8px}body.touch.ovrit:not(.tramhendel) #touch #t-act{grid-column:span 2;min-width:0;width:132px;font-size:15px}body.touch.ovrit #touch #t-act{height:50px}body.touch.ovrit.tramhendel #omroep-knop{bottom:66px}}
-body.touch.ovrit:not(.tramhendel) #touch{align-items:center}
+body.touch.ovrit.tramhendel #omroep-knop{bottom:66px}}
 #omroep{position:absolute;z-index:26;left:50%;top:50%;transform:translate(-50%,-50%);width:min(620px,calc(100vw - 32px));max-height:calc(100% - 32px);box-sizing:border-box;display:flex;flex-direction:column;padding:14px 16px 16px;background:var(--papier);color:#14202b;text-shadow:none;border-radius:var(--rond);pointer-events:auto}
 #omroep[hidden]{display:none}
 #omroep header{display:flex;align-items:center;justify-content:space-between;font-size:22px}

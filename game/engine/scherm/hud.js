@@ -73,7 +73,7 @@ function meter(top) {
     o += `<line x1="${(145 + (g ? 111 : 120) * c).toFixed(1)}" y1="${(145 + (g ? 111 : 120) * s).toFixed(1)}" x2="${(145 + 128 * c).toFixed(1)}" y2="${(145 + 128 * s).toFixed(1)}" stroke-width="${g ? 5 : 2.5}"/>`;
     if (i % 4 === 0) o += `<text x="${(145 + 90 * c).toFixed(0)}" y="${(152 + 90 * s).toFixed(0)}">${q}</text>`;
   }
-  return `<svg viewBox="0 0 290 270" aria-hidden="true"><circle cx="145" cy="145" r="134" fill="#0c1319" fill-opacity=".86"/><path d="${boog(138, 140, 400)}" class="rand"/><path d="${boog(138, 140, 400)}" class="nit" pathLength="100"/><g class="deel">${o}</g><g class="wijzer"><line x1="123" y1="145" x2="258" y2="145"/></g><circle cx="145" cy="145" r="13" fill="#e8edf0"/><text class="v" x="145" y="226">0</text><text class="e" x="145" y="246">${KMU()}</text><text class="g" x="145" y="108"></text></svg>`;
+  return `<svg viewBox="0 0 290 286" aria-hidden="true"><circle cx="145" cy="145" r="134" fill="#0c1319" fill-opacity=".86"/><path d="${boog(138, 140, 400)}" class="rand"/><path d="${boog(138, 140, 400)}" class="nit" pathLength="100"/><g class="deel">${o}</g><g class="wijzer"><line x1="123" y1="145" x2="258" y2="145"/></g><circle cx="145" cy="145" r="13" fill="#e8edf0"/><text class="v" x="145" y="226">0</text><text class="e" x="145" y="246">${KMU()}</text><text class="g" x="145" y="108"></text></svg>`;
 }
 /** s: { v km/u, top, gear, rpm, nitro (0..1 of null), nitroAan } of null als er niets te rijden valt */
 export function tempo(s) {
@@ -81,7 +81,7 @@ export function tempo(s) {
   show(e, !!s);
   if (!s) return;
   if (!V) {
-    e.innerHTML = `<div class="m"></div><div class="r"><div class="toer">${'<i></i>'.repeat(18)}</div><p><em></em><b>0</b><span>${KMU()}</span></p><div class="nb"><s></s></div></div>`;
+    e.innerHTML = `<div class="m"></div><div class="r"><div class="toer">${'<i></i>'.repeat(18)}</div><p><em></em><b>0</b><span>${KMU()}</span></p><div class="nb"><s></s></div></div><div class="k"><b>0</b><span>${KMU()}</span><u><s></s></u></div>`;
     V = {
       m: e.firstChild,
       toer: [...e.querySelectorAll('.toer i')],
@@ -89,6 +89,8 @@ export function tempo(s) {
       v: e.querySelector('b'),
       nb: e.querySelector('.nb'),
       n: e.querySelector('.nb s'),
+      kv: e.querySelector('.k b'),
+      kn: e.querySelector('.k s'),
       aan: -1,
     };
   }
@@ -115,6 +117,8 @@ export function tempo(s) {
   } else {
     V.w.style.transform = `rotate(${(140 + 260 * clamp(s.v / s.top, 0, 1.03)).toFixed(1)}deg)`;
     set(V.mv, String(v));
+    set(V.kv, String(v));
+    V.kn.style.transform = `scaleX(${(s.nitro ?? 0).toFixed(2)})`;
     set(V.mg, g);
     V.mn.style.strokeDasharray = `${((s.nitro ?? 0) * 100).toFixed(0)} 100`;
   }

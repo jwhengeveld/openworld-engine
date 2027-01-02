@@ -103,7 +103,7 @@ export default {
     opnieuwBeginnen: 'Start over',
     sirene: 'Siren',
     blussenEnWerken: 'Spray and work, hold',
-    nitro: 'Nitro',
+    uitstappen: 'Get out',
   },
   klus: {
     zetDeWagen: 'Bring the engine to a stop',

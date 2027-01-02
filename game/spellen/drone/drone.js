@@ -101,13 +101,25 @@ function bouwHud() {
   labels();
   for (const b of el.querySelectorAll('.knoppen button')) {
     const k = b.dataset.d,
-      los = () => {
-        b.classList.remove('on');
-        if (k === 'snel') d.snel = 0;
-        if (k === 'op') d.op = 0;
-        if (k === 'neer') d.neer = 0;
-        if (k === 'in' || k === 'uit') d.zin = 0;
+      beeldje = {
+        in: 'meer',
+        uit: 'minder',
+        op: 'gas',
+        neer: 'rem',
+        ver: 'erheen',
+        snel: 'snel',
+        terug: 'opweg',
+        foto: 'beeld',
       };
+    b.classList.add('raak-knop');
+    b.dataset.i = beeldje[k];
+    const los = () => {
+      b.classList.remove('on');
+      if (k === 'snel') d.snel = 0;
+      if (k === 'op') d.op = 0;
+      if (k === 'neer') d.neer = 0;
+      if (k === 'in' || k === 'uit') d.zin = 0;
+    };
     b.addEventListener('pointerdown', e => {
       e.preventDefault();
       e.stopPropagation();

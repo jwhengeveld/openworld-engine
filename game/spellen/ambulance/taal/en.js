@@ -126,6 +126,6 @@ export default {
     andereMelding: 'Different call',
     opnieuwBeginnen: 'Start over',
     sirene: 'Siren',
-    nitro: 'Nitro',
+    uitstappen: 'Get out',
   },
 };

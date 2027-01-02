@@ -1,0 +1,3 @@
+/* uiterlijk: het geel van de wagen met donkerblauwe letters */
+body[data-mode=ambulance]{--hud:rgba(246,214,30,.86);--hud-inkt:#10233f;--knop:rgba(246,214,30,.8);--knop-inkt:#10233f;--knop-rand:#10233f;--knop-rond:8px}
+body[data-mode=ambulance] #mode-hud .bk u{background:rgba(16,35,63,.25)}body[data-mode=ambulance] #mode-hud .bk s{background:#1f4fb8!important}body[data-mode=ambulance] #mode-hud kbd{background:#10233f;color:#fff}body[data-mode=ambulance] .raak-knop.hoofd{color:#fff}

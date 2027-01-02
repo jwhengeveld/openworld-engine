@@ -104,7 +104,7 @@ export default {
     opnieuwBeginnen: 'Opnieuw beginnen',
     sirene: 'Sirene',
     blussenEnWerken: 'Blussen en werken, vasthouden',
-    nitro: 'Nitro',
+    uitstappen: 'Uitstappen',
   },
   klus: {
     zetDeWagen: 'Zet de wagen stil',
