@@ -276,8 +276,8 @@ export const loadSet = () => {
   }
   if (G.set.v < 3) {
     G.set.v = 3;
-    G.set.view = 'top';
-  } // bovenaf is de gewone kijk
+    G.set.view = '3d';
+  }
   if (G.set.v < 4) {
     G.set.v = 4; /* vroeger werd ook een stand bewaard die niemand gekozen had: is het die, dan voortaan vanzelf */
     const snel = navigator.gpu && (navigator.hardwareConcurrency || 4),
@@ -303,6 +303,10 @@ export const loadSet = () => {
   if (G.set.v < 6) {
     G.set.v = 6; /* rustig beeld: de toetsenlijst staat er even en gaat dan weg */
     G.set.toetsen = false;
+  }
+  if (G.set.v < 7) {
+    G.set.v = 7; /* voortaan begin je op straat: daar zie je de stad het mooist */
+    if (G.set.view === 'top') G.set.view = '3d';
   }
   if (!['auto', 'zuinig', 'laag', 'middel', 'hoog', 'ultra'].includes(G.set.q)) G.set.q = 'auto';
 };

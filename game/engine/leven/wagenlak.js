@@ -17,7 +17,7 @@ vec3 wiel(vec3 p,float pl,int k,float iS_,float st,float wl){ float l=st>5.?10.:
  if(uA6.w>.5&&(k==20||vw>.5)){ q=draaias(q-uA6.xyz*pl,vec3(-.32,.9474,0.),s)+uA6.xyz*pl; } return q; }`;
 // blikschade: vier getallen van 0 tot 15 (voor, achter, rechts, links) meegepakt boven op de knipperlichtstand
 const DK = `vec4 schade(float f){ float q=floor((f+.5)/16.); return vec4(mod(q,16.),mod(floor(q/16.),16.),mod(floor(q/256.),16.),floor(q/4096.))/15.; }
-vec4 plekS(vec3 p,vec4 s,vec3 L){ float x=p.x/L.x,z=(p.z-L.y)/.95,m=1.-pow(min(abs(x),1.),4.); return s*vec4(smoothstep(.38,1.,x),smoothstep(.38,1.,-x),smoothstep(.35,.95,z)*m,smoothstep(.35,.95,-z)*m); }
+vec4 plekS(vec3 p,vec4 s,vec3 L){ float x=p.x/L.x,z=(p.z-L.y)/.95,m=1.-pow(min(abs(x),1.),4.),lang=step(3.4,L.x); /* een bus of vrachtwagen raakt alleen beschadigd waar hij geraakt is, niet over zijn hele lengte */ x=mix(x,sign(x)*(1.+(abs(p.x)-L.x)/2.2),lang); m*=mix(1.,smoothstep(.35,.9,sin(p.x*.9+(s.z+s.w)*9.)),lang); return s*vec4(smoothstep(.38,1.,x),smoothstep(.38,1.,-x),smoothstep(.35,.95,z)*m,smoothstep(.35,.95,-z)*m); }
 vec3 deukP(vec3 p,vec4 s,vec3 L){ vec4 w=plekS(p,s,L); float r=.5+.5*sin(p.y*8.3+p.z*6.1+s.x*4.)*sin(p.x*5.7+p.y*4.9+s.z*5.),e=.5+.5*sin(p.z*13.+p.x*11.)*sin(p.y*15.); vec3 q=p; q.x-=(w.x-w.y)*(.10+.24*r+.07*e); q.z-=(w.z-w.w)*(.05+.15*r+.05*e); q.y-=(w.x+w.y)*.07*r*step(.45,p.y); return q; }
 vec3 deukN(vec3 p,vec3 n,vec4 s,vec3 L){ vec4 w=plekS(p,s,L); float k=min(1.,w.x+w.y+w.z+w.w); return normalize(n+k*.55*vec3(sin(p.y*13.+p.z*9.),sin(p.x*12.+p.z*11.),sin(p.x*10.+p.y*14.))); }`;
 const VN =
@@ -44,7 +44,7 @@ const FC = `gE=vec3(0.); gN=vec2(0.); int K=int(vK.x+.5); float fn=vK.y,id=fract
  else if(K==4){ col=vec3(.008,.012,.014); gR=.02; gAl=.55; gW=1.; } else if(K==5){ col=vec3(.009,.011,.012); gR=.025; gAl=.32; gW=1.; }
  if((K==4||K==5)&&vO.y<1.05&&(vO.x>uL.x-.6||vO.x<uNood.x+.45)){ col=vec3(.012); gAl=.26; gW=0.; }
  if(uNood.w>.5&&K==4&&vO.x<1.05&&vO.y>1.2){ col=vec3(.006,.009,.012); gAl=.74; } // ambulance: donker glas in de zorgruimte
- if(K==4||K==5){ float gS=max(max(sch.x,sch.y),max(sch.z,sch.w)); if(gS>.45){ float br=abs(fbm(vec2(vO.z*7.+vO.x*3.,vO.y*8.+vO.x*4.))-.47); br=smoothstep(.030*gS,.0,br); col=mix(col,vec3(.62,.68,.70),br); gAl=mix(gAl,.85,br); gR=mix(gR,.5,br); } }
+ if(K==4||K==5){ float gS=uL.x>3.4?dS*.9:max(max(sch.x,sch.y),max(sch.z,sch.w)); if(gS>.45){ float br=abs(fbm(vec2(vO.z*7.+vO.x*3.,vO.y*8.+vO.x*4.))-.47); br=smoothstep(.030*gS,.0,br); col=mix(col,vec3(.62,.68,.70),br); gAl=mix(gAl,.85,br); gR=mix(gR,.5,br); } }
  if(K==6){ float on=fn<1.5?max(nacht*2.,rem*5.5):fn<2.5?rem*5.5:fn<3.5?kn*5.:fn<4.5?nacht*6.5:aan*(.7+nacht*1.8); vec3 lc=fn<2.5?vec3(1.,.018,.008):fn<3.5?vec3(1.,.28,.01):vec3(1.,.94,.84); float st=.65+.7*dot(col,vec3(.3,.6,.1)); gE=lc*on*(fn>3.5?1.7:1.9)*st; gR=.07; gC=1.; col*=.7; float kp=vO.x>0.?sch.x:sch.y; if(kp>.42){ gE=vec3(0.); col*=.35; gR=.6; } }
  else if(K==7){ col=kent(vT,id,1.-step(.5,fn),gR); gM=0.; if(fn<.5)gE=col*nacht*.30; }
  else if(K==9&&fn>.5){ // ambulance: 1-8 blauwe flitsers (links en rechts om de beurt, elk een dubbele flits), 12 markering, 13 lamp binnen, 14 werklicht, 15 derde remlicht

@@ -176,7 +176,7 @@ export default {
       get naam() {
         return t('spel.kijken');
       },
-      std: () => G.set.view || 'top',
+      std: () => G.set.view || '3d',
       onthoud: false,
       opties: [
         {

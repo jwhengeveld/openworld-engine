@@ -17,6 +17,7 @@ import { geld, vulTekst } from '../kern/taal/taal.js';
 import { t as tekst } from '../taal/index.js';
 import { works } from '../wereld/detail.js';
 import { bouwMarkt, KRAAM, plekken as kraamPlek, kraamBeeld } from '../wereld/markt.js';
+import { buildMarktbezoek, updateMarktbezoek, drawMarktbezoek } from './marktbezoek.js';
 import { drawSchepen } from './schepen.js';
 import { CC, dbl, kits, pools } from './bouwpakket.js';
 import { animals, updBirds, birds, geese } from './dieren.js';
@@ -237,12 +238,14 @@ export function bouwKramen() {
   if (!kramen && STAD.markt && TG.has(tk(0, 0)) && TG.has(tk(0, -1))) {
     kramen = 1;
     market();
+    buildMarktbezoek(stalls);
   }
 }
 /** werkt elk beeld dieren, boten, ballonnen en pratende mensen bij */
 export function updateLife(dt) {
   roep('leven', dt, G.pl, scene);
   bouwKramen();
+  updateMarktbezoek(dt, G.pl);
   updBirds(dt, G.eye.x, G.eye.z);
   updBoats(dt);
   for (const [i, b] of balloons.entries()) {
@@ -345,6 +348,7 @@ export function drawLife(cx, cz) {
     M.compose(P, Q, Sc);
     pools.kiel.putM(M);
   }
+  if (!inside.on) drawMarktbezoek(cx, cz);
   if (!inside.on)
     for (const h of seated) {
       const d = Math.hypot(h.x - cx, h.z - cz);

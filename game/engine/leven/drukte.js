@@ -2,6 +2,7 @@
 // in een dichte wijk drukker dan aan de rand; zonder bestand geldt de dichtheid van de hele stad (stad.json: dichtheid).
 import { STAD, stadsbestand, heeftLaag } from '../kern/stad.js';
 import { bytes, clamp } from '../kern/core.js';
+import { shopHash } from '../wereld/shops.js';
 // schaal naar bevolkingsdichtheid (naar perezjoan/opengeoworld, MIT)
 const VAST = STAD.dichtheid ? clamp(Math.pow(STAD.dichtheid / 2800, 0.45), 0.35, 1.45) : 1,
   V = STAD.venster;
@@ -36,6 +37,19 @@ async function laad() {
   F = f;
 }
 if (V && heeftLaag('drukte')) laad().catch(() => {});
+let wX = 1e9,
+  wZ = 0,
+  wN = 1;
+/** lopend publiek bij winkels en op de markt: 1 = geen winkels in de buurt, 2,4 = midden in de winkelstraat */
+export function winkelDrukte(x, z) {
+  if (Math.hypot(x - wX, z - wZ) < 25) return wN;
+  let n = 0;
+  shopHash.near(x, z, 130, () => void n++);
+  wX = n || wX < 1e8 ? x : wX;
+  wZ = z;
+  const m = STAD.markt ? clamp(1.6 - Math.hypot(x - STAD.markt.x, z - STAD.markt.z) / 130, 0, 1) : 0;
+  return (wN = 1 + 1.4 * Math.max(clamp(n / 26, 0, 1), m || 0));
+}
 /** hoeveel drukker (of rustiger) dan gewoon is het hier? 1 = gewoon */
 export const drukteBij = (x, z) => {
   if (!F) return VAST;

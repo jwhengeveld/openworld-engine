@@ -1,7 +1,7 @@
 // Alles wat beweegt in de stad: de lijsten met auto's, fietsers en mensen, en de stap per beeld die ze laat komen, bewegen en verdwijnen.
 import { Hash, G, pak, hash2, clamp } from '../kern/core.js';
 import { TYPES } from '../bouw/geo.js';
-import { drukteBij } from './drukte.js';
+import { drukteBij, winkelDrukte } from './drukte.js';
 import { season } from '../beeld/sky.js';
 import { laadMensen, zetSpreekt } from './mensen.js';
 import { WAGENS, kies, laadVloot } from './wagens.js';
@@ -111,7 +111,7 @@ export function updateActors(dt, cam, pl) {
     night = G.night > 0.6 ? 0.45 : 1,
     wet = G.rain > 0.4 ? 0.55 : 1;
   rebuildPedGrid();
-  vulAan(dt, N, cr * (live.aan ? clamp(wegDruk(), 0.12, 1.3) : night), wet);
+  vulAan(dt, N, cr * (live.aan ? clamp(wegDruk(), 0.12, 1.3) : night), wet, winkelDrukte(cx, cz));
   for (let i = moving.length - 1; i >= 0; i--) drive(moving[i], dt, i, pl);
   updateSnelweg(dt, pl);
   for (let i = riders.length - 1; i >= 0; i--) ride(riders[i], dt, i, pl);

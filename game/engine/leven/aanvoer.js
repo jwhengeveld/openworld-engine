@@ -58,7 +58,7 @@ export function ruimVerkeer() {
 }
 let spawnT = 0,
   first = true;
-function spawnSome(N, k, wet) {
+function spawnSome(N, k, wet, winkel) {
   const rm = first ? 25 : 95;
   if (moving.length < N[0] * k) {
     const R = spawnRoute(CARS, carOff, 7, rm, 260, e => (e.k <= 3 ? 1 : e.k <= 5 ? 0.55 : 0.1), {
@@ -99,16 +99,16 @@ function spawnSome(N, k, wet) {
       }
     }
   }
-  if (people.length < N[1] * k * wet * (1 - 0.7 * (G.halIn || 0))) {
+  if (people.length < N[1] * k * wet * winkel * (1 - 0.7 * (G.halIn || 0))) {
     const side = 0.4 + Math.random() * 1.2,
       R = spawnRoute(
         FEETB,
         e => (e.k === 4 || e.k === 5 ? 3.9 + side * 0.4 : (side - 1) * 0.8 + 0.5),
         1.5,
-        first ? 12 : 45,
-        150,
+        first ? 12 : winkel > 1.4 ? 24 : 45,
+        winkel > 1.4 ? 110 : 150,
         e => (e.k === 9 ? 1 : e.k === 4 || e.k === 5 ? 0.35 : 0.7),
-        { oneway: false, far: first ? 20 : 90 }
+        { oneway: false, far: first ? 20 : winkel > 1.4 ? 65 : 90 }
       );
     if (R) {
       const q = R.at(R.s),
@@ -185,11 +185,11 @@ function spawnSome(N, k, wet) {
   }
 }
 /** een paar keer per seconde aanvullen; de allereerste keer meteen de hele straat vol */
-export function vulAan(dt, N, k, wet) {
+export function vulAan(dt, N, k, wet, winkel = 1) {
   spawnT -= dt;
   if (spawnT >= 0) return;
   spawnT = 0.12;
-  for (let i = 0; i < (first ? 170 : 3); i++) spawnSome(N, k, wet);
+  for (let i = 0; i < (first ? 170 : 3); i++) spawnSome(N, k, wet, winkel);
   first = false;
 }
 /** geeft aan of iets ver genoeg of achter je is om te verwijderen */

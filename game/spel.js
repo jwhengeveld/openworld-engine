@@ -753,7 +753,7 @@ function style(n) {
 }
 G.kijkVast = () => !!spelVan(G.gameMode)?.kijkVast;
 G.kijkBij = id => {
-  setView(EIGEN_KIJK.has(id) || spelVan(id)?.kijkVast ? '3d' : G.set.view || 'top');
+  setView(EIGEN_KIJK.has(id) || spelVan(id)?.kijkVast ? '3d' : G.set.view || '3d');
   marks();
 };
 /** spellen met een eigen camera beginnen op straat; de rest zoals je het laatst koos */ const EIGEN_KIJK = new Set([
