@@ -2,6 +2,8 @@
 
 An engine for open-world games in the browser, set in a real city at full scale. The engine knows no city and no game: a city is a folder of data, a game is a folder of code. Drop in another city and every game works there too.
 
+![A terrace on the market square of Nieuwegein on a rainy evening, mirrored in the wet paving](site/beeld/regen-1920.webp)
+
 **[Play it and read more on the project page](https://jwhengeveld.github.io/openworld-engine/)**
 
 You can walk, cycle, drive, sail, swim and fly through a city built from open map data, with traffic, buses, trams, trains, pedestrians, animals and boats. Any place that does not exist yet can be built in your own browser in a few minutes.
@@ -22,6 +24,8 @@ More cities, games and extensions are listed inside the game and in [`aanbod.jso
 
 - **A whole city from open data**: roads, pavements, water, greenery, trees, street lamps, signs, street names, and buildings with their real shape, height and year of construction.
 - **More than ten games that work in every city**: street race, karting, split screen, driving the tram, bus and train, police, fire brigade, ambulance, deliveries, flying, drone, demolition and more.
+- **Streets that look lived in**: wet roads that mirror what stands beside them, sunlight through leaves, volumetric clouds, thunderstorms, worn asphalt, and countryside up to the horizon.
+- **Photo mode** and an interface that changes with each game.
 - **Seasons, weather, day and night**, and a mode in which the clock, the weather and public transport follow the real world.
 - **three.js on WebGPU**, falling back to WebGL 2. No build step: plain ES modules.
 - **One set of files for every platform**: browser, Mac, Windows, Android, and an experimental homebrew version for the Switch.

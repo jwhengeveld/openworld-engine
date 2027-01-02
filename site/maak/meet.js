@@ -1,7 +1,7 @@
 // Draait in het spel zelf (via de testbrowser): meet bij de huidige camerastand per beeldpunt de normaal, de afstand en de soort grond.
 // beelden.py tekent daar de lijntekening van het openingsbeeld mee. Alles wat los staat (bomen, mensen, auto's) blijft weg.
 window.meet = async (W, H) => {
-  const { T, R } = NG, r = R.r, cam = R.cam, S = await import('three/tsl'), C = await import(new URL('js/core.js', document.baseURI).href), weg = [], bg = R.scene.background;
+  const { T, R } = NG, r = R.r, cam = R.cam, S = await import('three/tsl'), C = await import(new URL('engine/kern/core.js', document.baseURI).href), weg = [], bg = R.scene.background;
   R.scene.traverse(o => { const g = o.geometry; if (g && o.visible && (g.isInstancedBufferGeometry || !o.isMesh || !(o.layers.mask & 1) || o.material?.depthWrite === false)) { o.visible = false; weg.push(o); } });
   const M = new T.NodeMaterial(); M.side = T.DoubleSide; M.fog = false; M.fragmentNode = S.vec4(S.normalView, S.positionView.z.negate());
   const rt = new T.RenderTarget(W, H, { type: T.FloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter, generateMipmaps: false }), a0 = cam.aspect, n0 = cam.near; cam.aspect = W / H; cam.near = 2; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
@@ -23,9 +23,21 @@ window.meet = async (W, H) => {
 window.toonMeet = k => { document.getElementById('meetvel')?.remove(); const c0 = window.C0 ||= document.getElementById('c'); if (!k) { c0.id = 'c'; delete window.MEET; return 0; } const { W, H } = MEET, c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d', { colorSpace: 'srgb' }).putImageData(new ImageData(MEET[k], W, H), 0, 0); c0.id = 'speldoek'; c.id = 'c'; c.style.display = 'none'; const h = document.createElement('div'); h.id = 'meetvel'; h.append(c); document.body.append(h); return 1; };
 /** zet de sneltram het dichtst bij (x,z) en geeft [x, z, richting] van de voorste bak; daarna blijft hij daar in beeld */
 window.tramBij = async (x, z) => {
-  const m = await import(new URL('js/tram.js', document.baseURI).href), al = new Set(); let b = null;
+  const m = await import(new URL('engine/ov/tram.js', document.baseURI).href), al = new Set(); let b = null;
   for (const t of NG.trams) { if (al.has(t.k)) continue; al.add(t.k); const s0 = t.s; for (let s = 60; s < t.L - 10; s += 6) { t.s = s; m.updateTrams(0, NG.pl); const q = t.m[0], d = Math.hypot(q.x - x, q.z - z); if (!b || d < b.d) b = { d, t, s }; } t.s = s0; }
   b.t.s = b.s; b.t.dwell = 0; m.updateTrams(0, NG.pl); const q = b.t.m[0]; return [q.x, q.z, q.h];
 };
 /** camera voor de tram: a meter vooruit, b meter opzij, h hoog, om u uur */
 window.tramBeeld = async (x, z, a, b, h, u) => { const [tx, tz, r] = await tramBij(x, z), c = Math.cos(r), s = -Math.sin(r); return v(tx + c * a - s * b, tz + s * a + c * b, h, tx - c * 7, tz - s * 7, 2.6, u); };
+/** vrije camera op (x,z), h meter boven de grond, kijkend naar (nx,nz) op nh meter, om u uur; weer en beeldhoek mogen erbij */
+window.v = async (x, z, h, nx, nz, nh, u, weer = 'helder', hoek = 55) => {
+  const g = NG.ground(x, z).h, y = h + g, ny = nh + NG.ground(nx, nz).h;
+  NG.G.wet = weer === 'regen' ? 1 : 0;
+  await NG.shot(x, h, z, Math.atan2(x - nx, z - nz), Math.atan2(ny - y, Math.hypot(nx - x, nz - z)), u, weer, hoek);
+};
+/** de speler op (x,z) in een andere kijkstand: 'top' of 'iso' */
+window.k = async (stand, x, z, u) => {
+  await NG.shot(x, 2, z, 0, 0, u);
+  NG.start(); NG.place(x, z, 0); NG.setView(stand, 1);
+  for (let i = 0; i < 150; i++) { NG.step(1 / 60); NG.frame(1 / 60); await new Promise(r => requestAnimationFrame(r)); }
+};
