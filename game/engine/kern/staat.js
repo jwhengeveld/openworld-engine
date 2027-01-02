@@ -24,6 +24,8 @@ export const U = {
   // waarden die alle materialen delen (worden shaderknopen, zie glsl.js: uniform)
   uTime: { value: 0 },
   uWet: { value: 0 },
+  /** teller per getekend beeld (0–63): laat ruis ook bewegen als de tijd stilstaat, zoals in de fotostand */
+  uBeeld: { value: 0 },
   uDek: { value: 0 },
   uNight: { value: 0 },
   uUit: { value: 0 },

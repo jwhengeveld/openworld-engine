@@ -6,7 +6,7 @@ import { Env, kop, voer, reken, uniform } from './glsl.js';
 import { G, U, inVak } from '../kern/staat.js';
 
 const COMMON = /* glsl */ `
-uniform float uTime,uWet,uDek,uNight,uWind,uNear,uLeaf,uAut,uSnow,uSpr,uIso,uTop,uCut,uCutY,uKap,uShade; uniform vec3 uSun,uSunCol,uAmb,uPlayer,uCam; uniform sampler2D uLampMap; uniform vec4 uLampR,uRefP,uZonV; uniform samplerCube uRef; uniform sampler2D uHemel,uZonH; uniform vec4 uHal; uniform vec2 uPx;
+uniform float uTime,uBeeld,uWet,uDek,uNight,uWind,uNear,uLeaf,uAut,uSnow,uSpr,uIso,uTop,uCut,uCutY,uKap,uShade; uniform vec3 uSun,uSunCol,uAmb,uPlayer,uCam; uniform sampler2D uLampMap; uniform vec4 uLampR,uRefP,uZonV; uniform samplerCube uRef; uniform sampler2D uHemel,uZonH; uniform vec4 uHal; uniform vec2 uPx;
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);} float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);} vec2 h22(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+vec2(1.,1.)),f.x),f.y);} float fbm(vec2 p){return vn(p)*.5+vn(p*2.03+7.1)*.27+vn(p*4.1+3.7)*.15+vn(p*8.3)*.08;}
 float lum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
@@ -39,10 +39,7 @@ function basisEnv() {
   const w = {};
   for (const k in U) w[k] = U[k];
   kop(
-    COMMON.replace(/@@VAK\((.*?)\)@@/g, (_, p) => inVak(p)).replace(
-      '@@TIJD@@',
-      G.q?.taa ? '5.588238*mod(floor(uTime*60.),64.)' : '0.'
-    ),
+    COMMON.replace(/@@VAK\((.*?)\)@@/g, (_, p) => inVak(p)).replace('@@TIJD@@', G.q?.taa ? '5.588238*uBeeld' : '0.'),
     basis,
     { U: w }
   );
@@ -303,6 +300,13 @@ const Ng = B =>
       if (this.envMap || this.envNode || !(G.hemel || G.q.simpel)) return super.setupEnvironment(b);
       return new (G.q.simpel ? Lucht : Omgeving)(this, this._env || new Env(basisEnv()).zet('vW', S.positionWorld));
     }
+    /* hoe glad het natte vlak is gaat mee in de alfa, voor de spiegeling in natspiegel.js */
+    setupOutput(b, uit) {
+      const o = super.setupOutput(b, uit),
+        h = this.ng;
+      if (!h?.glad || G.q.simpel || !G.q.taa || !this._env) return o;
+      return S.vec4(o.rgb, S.float(1).sub(reken(h.glad, this._env).clamp()));
+    }
     setupLightingModel(b) {
       if (G.q.simpel) return new Mat();
       const m = super.setupLightingModel(b),
@@ -473,6 +477,7 @@ export function patch(
   mat,
   {
     refl,
+    glad,
     vHead = '',
     vBegin = '',
     vNormal = '',
@@ -522,6 +527,7 @@ export function patch(
     h = {
       id: key ? key + '#' + nr++ : 'm' + nr++,
       refl,
+      glad,
       hal,
       omgf,
       envK,

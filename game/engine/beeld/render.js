@@ -12,6 +12,7 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { G, U } from '../kern/staat.js';
 import { glsl, stukken, wolk } from './mat.js';
 import { buildOog, updateOog } from './oog.js';
+import { natteSpiegel } from './natspiegel.js';
 import { PLAT } from './bollucht.js';
 import { zeef } from './schraal.js';
 import { Tekenaar } from './kaal/tekenaar.js';
@@ -328,9 +329,16 @@ export const GR = {
 };
 /** sterkte van het eigen contrast boven op AgX; 's nachts minder, anders lopen de schaduwen dicht */ const KROM =
   S.uniform(1);
+/** hoeveel felle kleuren hun eigen tint houden */ const KLEUR = S.uniform(0.35);
 /** AgX is van zichzelf flets: hierna diepere schaduwen en middentonen, een zachte schouder voor de lucht en iets meer kleur. Gerekend in ongeveer schermwaarden. */
 const filmisch = S.Fn(([c]) => {
-  const v = S.pow(S.agxToneMapping(c, S.toneMappingExposure), S.vec3(1 / 2.2)).toVar(),
+  /* AgX per kleurkanaal trekt felle kleuren naar grijs: een deel van het beeld houdt zijn eigen tint bij dezelfde helderheid. Naar post.js van coast-run (MIT) */
+  const l0 = S.luminance(c).max(1e-5).toVar(),
+    eigen = c
+      .div(l0)
+      .mul(S.agxToneMapping(S.vec3(l0), S.toneMappingExposure))
+      .min(S.vec3(1)),
+    v = S.pow(S.mix(S.agxToneMapping(c, S.toneMappingExposure), eigen, KLEUR), S.vec3(1 / 2.2)).toVar(),
     o = S.float(1).sub(v);
   v.subAssign(v.mul(o).mul(o).mul(0.2).mul(KROM));
   v.subAssign(S.smoothstep(0.72, 1, v).mul(0.025).mul(KROM));
@@ -359,6 +367,7 @@ function simpelPost(R) {
 }
 function buildPost(R) {
   GR.krom = KROM;
+  GR.kleur = KLEUR;
   if (G.q.simpel) return simpelPost(R);
   const { r, scene, cam } = R,
     q = G.q,
@@ -406,6 +415,7 @@ function buildPost(R) {
       return S.vec4(b.rgb.mul(S.mix(S.vec3(0.012, 0.014, 0.022), S.vec3(1), a0)), 1);
     })();
   }
+  if (q.taa) c = natteSpiegel(c, kl, dp, cam);
   if (q.taa) c = R.taa = traa(c, dp, sp.getTextureNode('velocity'), cam);
   if (q.bloom) {
     const ct = q.taa ? c : S.convertToTexture(c);
@@ -495,6 +505,7 @@ export function resize(R, scale = 1) {
 }
 /** tekent één beeld en voert daarna een eventueel wachtende actie op dat beeld uit */
 export function teken(R) {
+  U.uBeeld.value = (U.uBeeld.value + 1) % 64;
   if (G.q.simpel) updateAfstand(R.scene, R.cam, R.r);
   if (R.snel) R.snel.teken(R.scene, R.cam);
   else if (!(G.splitRender && G.splitRender(R))) R.p.render();

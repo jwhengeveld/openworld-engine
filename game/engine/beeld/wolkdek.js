@@ -86,14 +86,14 @@ const TOCHT = /* glsl */ `uniform sampler2D wkT; uniform sampler3D wv3; uniform 
 float vak(vec2 p){ vec4 g=textureLod(wkT,p/15000.,0.); float w=textureLod(wkT,p/52000.+vec2(.37,.11),0.).a; return g.r*.62+g.g*.14+w*.24; }
 float dichtheid(vec3 p,float fijn){ float h=(p.y-${ONDER}.)/${DIK}.; if(h<0.||h>1.)return 0.; vec2 q=p.xz+wvW;
  // de vlekkenkaart is plat en gaf kaarsrechte zijkanten: trek hem per hoogte scheef
- vec4 k=textureLod(wv3,vec3(q.x,p.y*1.4,q.y)/3700.+.31,0.); vec2 b2=(vec2(k.a,k.r)-vec2(.5,.45))*vec2(1100.,900.);
+ vec4 k=textureLod(wv3,vec3(q.x,p.y*1.4,q.y)/3700.+.31,0.); vec2 b2=(vec2(k.a,k.r)-vec2(.5,.45))*vec2(620.,540.);
  float c=smoothstep(wvS.x-.02+h*.08,wvS.x+.27+h*.08,vak(q+b2)); if(c<=.001)return 0.;
- vec4 a=textureLod(wv3,vec3(q.x,p.y*1.15,q.y)/2900.,0.); float bol=a.r*.58+a.g*.30+a.b*.12;
+ vec4 a=textureLod(wv3,vec3(q.x,p.y*1.15,q.y)/2900.,0.); float bol=a.r*.46+a.g*.34+a.b*.20;
  // de bolle ruis bepaalt ook hoe hoog de wolk reikt: bloemkool in plaats van een tent; aan de rand gaat hij steil omhoog, anders wordt een klein wolkje een kegel
  float top=(.05+.78*pow(c,.62))*(.30+1.0*smoothstep(.22,.78,bol)); float vorm=smoothstep(0.,.045,h)*(1.-smoothstep(top*.72,top,h));
  float d=vorm*(.30+.70*smoothstep(0.,.45,c))-(1.-bol)*.62; if(d<=0.)return 0.;
- if(fijn>.5){ vec4 b=textureLod(wv3,vec3(q.x+h*190.,p.y,q.y)/610.,0.); d-=(1.-(b.r*.5+b.g*.32+b.b*.18))*.66*(1.-smoothstep(.05,.8,d)); }
- return clamp(d*1.9,0.,1.); }
+ if(fijn>.5){ vec4 b=textureLod(wv3,vec3(q.x+h*190.,p.y,q.y)/640.,0.), b3=textureLod(wv3,vec3(q.y,p.y*1.1,q.x)/223.+b.a*.06,0.); d-=(1.-(b.r*.34+b.g*.28+b.b*.14+b3.r*.16+b3.g*.08))*.80*(1.-smoothstep(.04,.9,d)); }
+ return clamp(d*2.6,0.,1.); }
 vec4 tocht(vec2 uu,vec2 px){ vec2 e=uu*2.-1.; vec2 xz=vec2(e.x+e.y,e.x-e.y)*.5; vec3 d=normalize(vec3(xz.x,max(1.-abs(xz.x)-abs(xz.y),.003),xz.y));
  float R=6371000., Ry=R*d.y; float t0=sqrt(Ry*Ry+2.*R*${ONDER}.)-Ry, t1=sqrt(Ry*Ry+2.*R*${ONDER + DIK}.)-Ry; t1=min(t1,t0+11000.);
  float ver=1.-smoothstep(38000.,70000.,t0); if(ver<=0.)return vec4(0.,0.,1.,1.);

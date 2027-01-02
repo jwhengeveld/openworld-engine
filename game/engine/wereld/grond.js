@@ -100,7 +100,8 @@ export function materialen(uni) {
     vHead: BITS + 'attribute uvec2 aP; attribute uvec2 aN; flat out vec4 vC; flat out vec3 vAng; varying vec3 vGN;',
     vBegin:
       'vec2 q0=s16(aP.x),q1=s16(aP.y); vec4 q2=s8(aN.x); transformed=vec3(q0.x,q1.x,-q0.y)*.01; objectNormal=normalize(vec3(q2.x,q2.z,-q2.y)); vec4 q3=u8(aN.y); vC=vec4(q3.rgb/255.,q3.a); vAng=vec3(float(aN.x>>24u)*3.14159265/127.,float((aP.y>>16u)&255u),float(aP.y>>24u)/20.); vGN=objectNormal;',
-    fHead: `flat in vec4 vC; flat in vec3 vAng; varying vec3 vGN; uniform sampler2D uOrtho; uniform sampler2D uStraat; uniform sampler2D uStraatMat; ${TB} ${STRAND} float gPud,gSn,gBos;`,
+    fHead: `flat in vec4 vC; flat in vec3 vAng; varying vec3 vGN; uniform sampler2D uOrtho; uniform sampler2D uStraat; uniform sampler2D uStraatMat; ${TB} ${STRAND} float gPud,gSn,gBos,gNat;`,
+    glad: 'max(gPud*.97,gNat*.62)',
     fColor: /* glsl */ `{ int c=int(vC.a+.5); if(c>=64)c-=64; else ${gatCode(GRONDGAT)} float lyr=vAng.y,sc=vAng.z; vec2 p=vW.xz; if(abs(vGN.y)<.5){ p=vec2(dot(vW.xz,vec2(-vGN.z,vGN.x)),vW.y); }
  vec3 tint=pow(vC.rgb,vec3(2.2)); vec2 ouv=${inVak('vW.xz')}; vec3 og=texture2D(uOrtho,ouv+(h22(floor(vW.xz*3.))-.5)*.0002,3.).rgb; float dist=length(vW-uCam)+uIso*22.; gPud=0.;
  float ca=cos(vAng.x),sa=sin(vAng.x); vec2 q=mat2(ca,sa,-sa,ca)*vec2(p.x,-p.y); vec2 gx=dFdx(p),gy=dFdy(p); vec3 a,n; float r; float veg=0.; gSn=1.; gBos=c==11||c==12?1.:0.;
@@ -124,7 +125,7 @@ export function materialen(uni) {
    float nabij=smoothstep(75.,14.,dist), pol=vn(vW.xz*1.7)*.62+vn(vW.xz*4.9)*.38; a*=mix(1.,.56+.9*pol,nabij*.85);
    float klaver=smoothstep(.62,.72,fbm(vW.xz*.34+17.)); a=mix(a,a*vec3(.62,.90,.72),klaver*.8);
    float dor=smoothstep(.62,.80,fbm(vW.xz*.13+41.))*(1.-uSpr*.7); a=mix(a,vec3(lum(a))*vec3(1.55,1.30,.62),dor*.55);
-   n.xy+=(vec2(vn(vW.xz*3.3),vn(vW.xz*3.3+19.))-.5)*.9*nabij;
+   n.xy*=mix(1.,.38,smoothstep(40.,8.,dist)); /* vlakbij staan er echte sprieten: de plaat is dan alleen nog de bodem eronder */ n.xy+=(vec2(vn(vW.xz*3.3),vn(vW.xz*3.3+19.))-.5)*.9*nabij;
    float bl=smoothstep(22.,7.,dist)*(1.-uAut)*(1.-uSnow); if(bl>.01){ vec2 bc=floor(vW.xz*6.), bf=fract(vW.xz*6.)-.5-(h22(bc)-.5)*.6; float bh=h21(bc+3.), veld=smoothstep(.55,.72,vn(vW.xz*.23+5.)); float stip=smoothstep(.17,.11,length(bf))*step(1.-.16*veld,bh); a=mix(a,h21(bc+8.)>.78?vec3(.55,.40,.012):vec3(.52,.53,.47),stip*bl*(1.-mud)); } }
  else if(c==11||c==12){ lay(4.,p/2.,a,n,r); vec3 a2,n2; float r2; lay(7.,p/2.6,a2,n2,r2); float m=smoothstep(.42,.62,fbm(vW.xz*.35)); a=mix(a*.62,a2*vec3(.45,.55,.30),m); n=normalize(mix(n,n2,m)); veg=1.; }
  else if(c==26){ lay(0.,p/3.,a,n,r); float wear=smoothstep(.30,.62,vn(vW.xz*7.)*.6+vn(vW.xz*23.)*.4); a=mix(tint*.22,tint*.86,wear*.75+.25); r=.6; n.xy*=.4; }
@@ -222,19 +223,19 @@ ${(STAD.regenboog || [])
  }
  if(uAut>.01){ vec2 lp=vW.xz*10.,ic=floor(lp),fc=fract(lp)-.5; float h=h21(ic),dn=uAut*smoothstep(.34,.74,fbm(vW.xz*.16+3.))*(veg>.5?.62:c==1||c==3?.16:.36)*step(.9,vGN.y); float an=h*50.; fc-=(h22(ic)-.5)*.4; fc=mat2(cos(an),sin(an),-sin(an),cos(an))*fc; vec3 lc=mix(vec3(.42,.20,.035),vec3(.24,.10,.035),h22(ic+7.).x); float nr=smoothstep(26.,9.,dist); float lf=step(h,dn)*smoothstep(1.,.75,length(fc*vec2(2.6,4.6))); a=mix(a,lc*(.7+.6*h22(ic).y),mix(dn*.55,lf,nr)); if(veg>.5)a*=vec3(1.06,.98,.85); }
  if(c==1||c==26||c==3||c==22||c==15)gSn=.10+.55*smoothstep(.52,.72,fbm(vW.xz*vec2(.45,.45)+20.)); else if(c==2||c==4||c==6||c==7||c==5||c==14||c==20)gSn=.18+.72*smoothstep(.42,.60,fbm(vW.xz*.5+11.)); if(uSnow>.01&&veg<.5)a*=1.-.3*uSnow;
- float w=uWet*(veg>.5?.35:.85); a*=mix(1.,veg>.5?.56:.36,w); a=mix(a,max(vec3(0.),mix(vec3(lum(a)),a,1.35)),w); a=mix(a,a*.45,gPud); r=mix(r,r*.42,w); r=mix(r,.03,gPud); n.xy*=mix(1.,.45,w)*(1.-gPud); n.xy*=mix(1.,.25,smoothstep(8.,120.,dist));
+ float w=uWet*(veg>.5?.35:.85); gNat=(1.-veg)*uWet*step(.9,vGN.y)*(c==10||c==23||c==0||c==8||c==11||c==12||c==16?0.:1.); a*=mix(1.,veg>.5?.56:.36,w); a=mix(a,max(vec3(0.),mix(vec3(lum(a)),a,1.35)),w); a=mix(a,a*.45,gPud); r=mix(r,r*.30,w); r=mix(r,.03,gPud); n.xy*=mix(1.,.45,w)*(1.-gPud); n.xy*=mix(1.,.25,smoothstep(8.,120.,dist));
  if(gPud>.01&&uWet>.5){ vec2 rp=vW.xz*3.; vec2 ic=floor(rp),fc=fract(rp)-.5; float ph=fract(uTime*1.3+h21(ic)); float d=length(fc-(h22(ic)-.5)*.4); n.xy+=normalize(fc+1e-4)*sin(d*50.-ph*22.)*.10*smoothstep(ph*.5+.05,ph*.5,d)*(1.-ph)*gPud; }
  diffuseColor.rgb=a; gN=normalize(n); gR=clamp(r,.03,1.);
  if(abs(vGN.y)>.5&&(c!=1&&c!=3&&c!=6&&c!=15&&c!=10&&c!=13&&c!=23&&c!=0&&c!=8&&c!=11&&c!=12&&c!=26&&c<27)){ gN.xy=vec2(ca*gN.x-sa*gN.y,sa*gN.x+ca*gN.y); } }`,
     fRough: 'roughnessFactor=gR;',
     fNormal: /* glsl */ `{ vec3 N=normalize(vGN),Tg,B; if(abs(N.y)<.5){Tg=normalize(vec3(-N.z,0.,N.x));B=vec3(0,1,0);}else{Tg=normalize(vec3(1,0,0)-N*N.x);B=normalize(cross(N,Tg));B=-B;B=-B;} vec3 nw=normalize(Tg*gN.x+(abs(N.y)<.5?B:vec3(0,0,-1))*gN.y+N*gN.z); normal=normalize((viewMatrix*vec4(nw,0.)).xyz); }`, // nat wegdek: de lampen staan als uitgerekte strepen in het water (drie hoogten langs de spiegelstraal in de lampkaart)
-    fEmis: /* glsl */ `{ totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,1.)+uAmb*(gPud*uDek*.22);
+    fEmis: /* glsl */ `{ totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,1.)+uAmb*(gPud*uDek*.03);
  if(gBos>.5&&uNight<.5&&uDek<.5&&uSnow<.5){ // zonnevlekken op de bosgrond: de gaatjes tussen de blaadjes zijn te klein voor de schaduwkaart. Naar flecks.js van Tampere 2027 (MIT)
    vec3 L=uSun; vec2 ri=normalize(L.xz+1e-5), pl=vW.xz+vec2(sin(uTime*.9+vW.x*.2),cos(uTime*.7+vW.z*.2))*.05; pl=vec2(dot(pl,ri)*mix(1.,L.y,.75),dot(pl,vec2(-ri.y,ri.x)));
    float gat=fbm(pl*.16+5.), korr=vn(pl*1.9)*.55+vn(pl*4.7+7.)*.45, gr=mix(.74,.56,smoothstep(.35,.65,gat)), ver=smoothstep(35.,120.,length(vW-cameraPosition));
    float donker=smoothstep(.5,3.,textureLod(uZonH,${inVak('vW.xz')},0.).r-vW.y); totalEmissiveRadiance+=diffuseColor.rgb*uSunCol*.3183*max(L.y,0.)*.8*donker*mix(smoothstep(gr,gr+.09,korr),.14,ver); }
  if(uNight>.02&&uWet>.2&&vGN.y>.9){ vec3 V=normalize(cameraPosition-vW); vec3 nw=normalize((vec4(normal,0.)*viewMatrix).xyz); vec3 R=reflect(-V,nw); if(R.y>.02){ vec2 h=R.xz/max(R.y,.07); float l=0.; for(int i=0;i<4;i++){ vec2 u=(vW.xz+h*(3.6+float(i)*.9)-uLampR.xy)/uLampR.z+.5; float s=textureLod(uLampMap,clamp(u,.002,.998),0.).r*1.65; l+=s*s*s*s*s*s; }
-   float fr=.03+.97*pow(1.-clamp(V.y,0.,1.),4.); totalEmissiveRadiance+=vec3(1.,.72,.40)*min(l,.9)*fr*uNight*(gPud*1.05+uWet*.34*(1.-gPud))*mix(clamp(.25+lum(diffuseColor.rgb)*9.,.2,1.5),1.,gPud*.6)*smoothstep(.2,.8,uWet); } } }`,
+   float fr=.03+.97*pow(1.-clamp(V.y,0.,1.),4.); totalEmissiveRadiance+=vec3(1.,.72,.40)*min(l,.9)*fr*uNight*(gPud*.22+uWet*.34*(1.-gPud))*mix(clamp(.25+lum(diffuseColor.rgb)*9.,.2,1.5),1.,gPud*.6)*smoothstep(.2,.8,uWet); } } }`,
   });
   const vh =
       BITS +

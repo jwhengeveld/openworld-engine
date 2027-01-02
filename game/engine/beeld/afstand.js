@@ -273,7 +273,7 @@ export function updateAfstand(scene, cam, r) {
   if (beurt === 3) {
     const hoger = Math.max(0, e[13] - 15);
     for (const m of G.bos || []) m.visible = van(m, e) < 1700 + hoger * 60;
-    if (G.grass) G.grass.layers.mask = hoger > 12 ? 0 : 1;
+    if (G.grass) G.grass.layers.mask = G.grass.children[0].layers.mask = hoger > 12 ? 0 : 1;
     for (const m of G.vlekken || []) m.visible = van(m, e) < 40;
     /* van hoog boven de stad is het spoor een zwarte streep */ const laag = hoger < 150;
     for (const m of G.spoor || []) m.visible = laag && van(m, e) < (m.isLine ? 160 : 260) + hoger * 4;

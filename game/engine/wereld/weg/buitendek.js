@@ -61,6 +61,7 @@ export const dekMat = () =>
     vBegin: 'vGN=normal;',
     fHead: 'varying vec3 vGN; uniform sampler2DArray tA;',
     envK: 'mix(.3,.4,uWet)',
+    glad: 'uWet*.42*step(.9,vGN.y)',
     fColor: /* glsl */ `{ vec3 a=texture(tA,vec3(vW.xz/3.,0.)).rgb/.23*vec3(.088,.087,.084)*(.88+.24*fbm(vW.xz*.10))*(.9+.2*vn(vW.xz*.42+71.)); vec3 b=vec3(.30,.295,.28)*(.72+.4*fbm(vec2(vW.x+vW.z,vW.y*.4)*.8));
  diffuseColor.rgb=mix(b,a,step(.5,vGN.y))*mix(1.,.45,uWet); }`,
     fRough: 'roughnessFactor=mix(.9,.45,uWet);',

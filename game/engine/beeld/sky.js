@@ -391,7 +391,9 @@ export function updateSky(dt, scene, cam, renderer) {
   sky.position.copy(cam.position);
   // zonlicht: kleur en kracht naar hoogte en bewolking; 's nachts maanlicht van de andere kant
   const moon = e < -0.03,
-    I = moon ? 0.34 * smooth(-0.03, -0.14, e) : 7.2 * smooth(-0.03, 0.22, e) * lerp(1, 0.078, over);
+    I = moon
+      ? 0.34 * smooth(-0.03, -0.14, e) * lerp(1, 0.2, over)
+      : 8.3 * smooth(-0.03, 0.22, e) * lerp(1, 0.078, over);
   C.setRGB(1, lerp(0.5, 0.955, smooth(0, 0.42, e)), lerp(0.22, 0.885, smooth(0, 0.5, e)));
   if (moon) C.setRGB(0.55, 0.68, 1);
   const D = moon ? new T.Vector3(-S.x, Math.max(0.35, -S.y), -S.z).normalize() : S;
@@ -486,7 +488,7 @@ export function updateSky(dt, scene, cam, renderer) {
   glow.material.uniforms.n.value = G.night;
   glow.material.uniforms.o.value = smooth(0.3, 1, W.clouds);
   mist.laag.value = lerp(mist.laag.value, W.name === 'mist' ? 1 : 0, Math.min(1, dt * 0.8));
-  nacht.intensity = 0.62 * G.night * (1 + 0.35 * W.clouds + 0.5 * G.snow) + 0.95 * blauw * lerp(1, 0.7, over);
+  nacht.intensity = 0.32 * G.night * (1 + 0.35 * W.clouds + 0.5 * G.snow) + 0.95 * blauw * lerp(1, 0.7, over);
   const key = e * 40 + W.clouds * 14 + W.dens * 5;
   if (kubus) {
     U.uRefP.value.set(cam.position.x, cam.position.y, cam.position.z, 1);
@@ -514,7 +516,7 @@ export function updateSky(dt, scene, cam, renderer) {
   }
   scene.environmentIntensity =
     lerp(lerp(1, 0.72, day), lerp(0.4, 2.6, day), over) * // een dicht wolkendek strooit het licht: de zon valt weg, het licht van de hemel hoort dat overdag op te vangen, anders is een bewolkte winterdag bijna nacht
-    lerp(3.2, 1.28, day) *
+    lerp(3.2, 1.14, day) *
     (1 +
       (2.1 * WK.wkK.value) /
         1.25); /* de zichtbare lucht is overdag dieper van toon gemaakt (wkK); het licht dat ze op de schaduwkant geeft mag daar niet mee zakken, anders worden schaduwen zwart */

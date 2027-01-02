@@ -81,13 +81,13 @@ export const bladM = (tB, rand) =>
     fColor:
       WEG +
       'if(uIso+uTop<.5){ float dn=length(vW-cameraPosition); if(dn<3.4&&rooster(gl_FragCoord.xy+17.)>smoothstep(1.2,3.4,dn))discard; } ' +
-      `vec2 bgx=dFdx(vUw)*vec2(.25,.5)*${KLEIN}.,bgy=dFdy(vUw)*vec2(.25,.5)*${KLEIN}.; { vec4 bl=blad(vUw,vHok,bgx,bgy); vec2 mu=vUw*512.*${KLEIN}.; vec2 mx=dFdx(mu),my=dFdy(mu); /* een kaartje dat je bijna van opzij ziet wordt een lange streep: dat laten we wegvallen */ vec3 kn=normalize(cross(dFdx(vW),dFdy(vW))); bl.a*=smoothstep(.10,.42,abs(dot(kn,normalize(cameraPosition-vW)))); bl.a*=1.1+.38*max(0.,.5*log2(max(dot(mx,mx),dot(my,my))+1e-6)-1.); diffuseColor=vec4(diffuseColor.rgb*bl.rgb,bl.a); } diffuseColor.rgb=leafCol(diffuseColor.rgb,vTr,vW); if(vMin<.99){ vec4 tw=blad(vUw,vec2(3.,1.),bgx*.66,bgy*.66); float lf=step(h21(floor(vUw*9.)+.5),vMin)*step(.35,diffuseColor.a); diffuseColor=mix(vec4(tw.rgb,tw.a*1.6),diffuseColor,lf); } diffuseColor.rgb*=vec3(.98,1.04,.82)*vKl*(.34+1.50*mix(vA,.30+.62*vA,uDek*.8))*mix(1.,.8,uWet);` +
+      `vec2 bgx=dFdx(vUw)*vec2(.25,.5)*${KLEIN}.,bgy=dFdy(vUw)*vec2(.25,.5)*${KLEIN}.; { vec4 bl=blad(vUw,vHok,bgx,bgy); vec2 mu=vUw*512.*${KLEIN}.; vec2 mx=dFdx(mu),my=dFdy(mu); /* een kaartje dat je bijna van opzij ziet wordt een lange streep: dat laten we wegvallen */ vec3 kn=normalize(cross(dFdx(vW),dFdy(vW))); bl.a*=smoothstep(.10,.42,abs(dot(kn,normalize(cameraPosition-vW)))); bl.a*=1.1+.38*max(0.,.5*log2(max(dot(mx,mx),dot(my,my))+1e-6)-1.); diffuseColor=vec4(diffuseColor.rgb*bl.rgb,bl.a); } diffuseColor.rgb=leafCol(diffuseColor.rgb,vTr,vW); if(vMin<.99){ vec4 tw=blad(vUw,vec2(3.,1.),bgx*.66,bgy*.66); float lf=step(h21(floor(vUw*9.)+.5),vMin)*step(.35,diffuseColor.a); diffuseColor=mix(vec4(tw.rgb,tw.a*1.6),diffuseColor,lf); } diffuseColor.rgb*=vec3(1.03,.95,.88)*vKl*(.34+1.50*mix(vA,.30+.62*vA,uDek*.8))*mix(1.,.8,uWet);` +
       zacht(),
     fRough: 'roughnessFactor=mix(.60,.42,uWet);',
     fMat: 'material.specularF90=.35;',
     fNormal: 'normal=normalize(vNormal);', // geen omgeklapte normaal: zachte bolbelichting
     fEmis:
-      '{ vec3 V=normalize(cameraPosition-vW); float tz=max(0.,dot(-V,uSun)); float t2=tz*tz; float bk=t2*.55+.18+t2*t2*t2*1.9*smoothstep(.15,.85,vA); totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.15,1.28,.38)*uSunCol*(bk*.24*vA)+uAmb*vec3(.62,.66,.38)*(.40+.75*vA)); totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,.42); }',
+      '{ vec3 V=normalize(cameraPosition-vW); float tz=max(0.,dot(-V,uSun)); float t2=tz*tz; float bk=t2*.55+.18+t2*t2*t2*1.9*smoothstep(.15,.85,vA); totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.16,1.14,.40)*uSunCol*(bk*.25*vA*(.34+.66*smoothstep(.05,.55,uSun.y)))+uAmb*vec3(.62,.66,.38)*(.40+.75*vA)); totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,.26); }',
   });
 /** Het plaatje van een verre boom is een raster van x bij y vakjes, zodat het als een kroon naar je toe kan bollen.
  *  Plat sneden buurbomen elkaar met een rechte naad, en lag de halve boom in de schaduw van zijn eigen schaduwplaatje */
@@ -162,13 +162,13 @@ export function plat(uni, shrub) {
     fHead: 'uniform sampler2D tI,tIN,tK;',
     schaduw: `(h21(floor(vUv2*vec2(168.,126.)))<${L}?texture2D(tI,vUv2).a:texture2D(tK,vUv2).a*2.)>.4`,
     fColor:
-      `if(vKp<.99&&rooster(gl_FragCoord.xy)>vKp)discard; vec4 im=texture2D(tI,vUv2,-.9); float dst=length(vW-cameraPosition); float stam=smoothstep(.90,1.08,im.r/(im.g+.004))*(1.-smoothstep(.42,.62,vH)); im.rgb=leafCol(im.rgb,vTr,vW); if(uLeaf<.99&&vTr>=0.){ vec4 kb=texture2D(tK,vUv2,-.8); kb.a*=2.2; float lf=step(vn(vUv2*vec2(8.,8.)*21.)*.8+.1,${L})*step(.35,im.a); im=mix(kb,im,lf); } float lu=fract(vUv2.x*8.); im.a*=step(vH,1.-.05*vn(vec2(lu*9.+vTr*31.,2.))-.07*vn(vec2(lu*37.,vTr*17.))-.10*(lu-.5)*(lu-.5)*4.); /* hoge kronen liepen tegen de rand van hun vakje aan: nu een rafelige top */ float kern=1.-smoothstep(.05,.46,length(vec2(lu-.5,(vH-.62)*.8))); float diep=mix(.62,1.22,smoothstep(.22,.95,vH))*(1.-.18*kern)*(.72+.56*vn(vec2(lu,vH)*7.+vTr*31.)); diffuseColor=vec4(mix(im.rgb*vec3(1.32,1.40,1.12)*vKl*diep,vec3(dot(im.rgb,vec3(.3,.6,.1)))*vec3(.82,.72,.62),stam)*vV*mix(1.,.8,uWet),im.a*mix(1.1,1.7,smoothstep(60.,500.,dst)));` +
+      `if(vKp<.99&&rooster(gl_FragCoord.xy)>vKp)discard; vec4 im=texture2D(tI,vUv2,-.9); float dst=length(vW-cameraPosition); float stam=smoothstep(.90,1.08,im.r/(im.g+.004))*(1.-smoothstep(.42,.62,vH)); im.rgb=leafCol(im.rgb,vTr,vW); if(uLeaf<.99&&vTr>=0.){ vec4 kb=texture2D(tK,vUv2,-.8); kb.a*=2.2; float lf=step(vn(vUv2*vec2(8.,8.)*21.)*.8+.1,${L})*step(.35,im.a); im=mix(kb,im,lf); } float lu=fract(vUv2.x*8.); im.a*=step(vH,1.-.05*vn(vec2(lu*9.+vTr*31.,2.))-.07*vn(vec2(lu*37.,vTr*17.))-.10*(lu-.5)*(lu-.5)*4.); /* hoge kronen liepen tegen de rand van hun vakje aan: nu een rafelige top */ float kern=1.-smoothstep(.05,.46,length(vec2(lu-.5,(vH-.62)*.8))); float diep=mix(.62,1.22,smoothstep(.22,.95,vH))*(1.-.18*kern)*(.72+.56*vn(vec2(lu,vH)*7.+vTr*31.)); diffuseColor=vec4(mix(im.rgb*vec3(1.38,1.29,1.18)*vKl*diep,vec3(dot(im.rgb,vec3(.3,.6,.1)))*vec3(.82,.72,.62),stam)*vV*mix(1.,.8,uWet),im.a*mix(1.1,1.7,smoothstep(60.,500.,dst)));` +
       zacht(),
     fNormal:
       'vec3 qn=texture2D(tIN,vUv2).xyz*2.-1.; normal=normalize((viewMatrix*vec4(vCx*qn.x+vec3(0,1,0)*qn.y+vCz*max(qn.z,.12),0.)).xyz);',
     fMat: 'material.specularColor=vec3(.02); material.specularColorBlended=vec3(.02); material.specularF90=.1;',
     fEmis:
-      '{ vec3 V=normalize(cameraPosition-vW); totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.1,1.25,.45)*uSunCol*(pow(max(0.,dot(-V,uSun)),2.)*.5+.14+pow(max(0.,dot(-V,uSun)),6.)*1.5*smoothstep(.3,.9,vH))*.19+diffuseColor.rgb*uAmb*vec3(.50,.54,.32); totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,.42); }',
+      '{ vec3 V=normalize(cameraPosition-vW); totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.12,1.12,.48)*uSunCol*(pow(max(0.,dot(-V,uSun)),2.)*.5+.14+pow(max(0.,dot(-V,uSun)),6.)*1.5*smoothstep(.3,.9,vH))*.19*(.34+.66*smoothstep(.05,.55,uSun.y))+diffuseColor.rgb*uAmb*vec3(.50,.54,.32); totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,.26); }',
   });
 }
 /** zachte donkere plek op de grond onder elke kroon: daar komt minder hemellicht, ook als de zon er niet op staat */

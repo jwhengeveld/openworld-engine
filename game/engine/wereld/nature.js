@@ -621,4 +621,4 @@ export function updateNature(cx, cz) {
   updateGrass(cx, cz);
 }
 export const GR = G.mobile ? 12 : 26,
-  GSN = G.mobile ? 0.42 : 0.29;
+  GSN = 0.42;
