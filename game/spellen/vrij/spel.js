@@ -105,15 +105,15 @@ const hex = c =>
           .join('')
       : undefined,
   lakken = () => BELONINGEN.lak.filter(b => (!b.prest && !b.bij) || vrijgespeeld(b));
-/** op het startscherm voor de auto gekozen: een gewone auto op de weg naast je */
-function eigenAuto() {
+/** op het startscherm voor de auto of de motor gekozen: die staat op de weg naast je */
+function eigenWagen(type) {
   const q = wegNaast() || nearest(pl.x, pl.z, CARS, 60),
     x = q?.x ?? pl.x,
     z = q?.z ?? pl.z,
     b = gekozen('lak'),
     c = makeCar({
-      type: 'mini21',
-      col: b.kleur ? [...b.kleur] : [0.04, 0.18, 0.55],
+      type,
+      col: b.kleur ? [...b.kleur] : type === 'motor' ? [0.012, 0.12, 0.1] : [0.04, 0.18, 0.55],
       x,
       z,
       y: grond(x, z, pl.y + 2).h,
@@ -169,6 +169,12 @@ export default {
             return t('spel.metEenAuto');
           },
         },
+        {
+          w: 'motor',
+          get t() {
+            return t('spel.metEenMotor');
+          },
+        },
       ],
     },
     {
@@ -216,7 +222,7 @@ export default {
     if (pl.mode === 'tram' || pl.mode === 'plane') leave(true);
     applyHandlingPreset('standaard');
     if (w.lak) trekAan('lak', w.lak);
-    if (w.begin === 'auto' && pl.mode === 'walk') eigenAuto();
+    if (w.begin !== 'voet' && w.begin && pl.mode === 'walk') eigenWagen(w.begin === 'motor' ? 'motor' : 'mini21');
     startVrijStars();
     lijst = false;
     zorgPlekken();

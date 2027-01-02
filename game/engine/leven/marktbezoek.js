@@ -88,6 +88,5 @@ export function updateMarktbezoek(dt, pl) {
 }
 /** tekent de bezoekers die dichtbij genoeg zijn */
 export function drawMarktbezoek(cx, cz) {
-  for (const h of volk)
-    if (Math.hypot(h.x - cx, h.z - cz) < 95) drawHuman(h, h.x, h.y, h.z, h.h, h.ph, h.pose, h.v);
+  for (const h of volk) if (Math.hypot(h.x - cx, h.z - cz) < 95) drawHuman(h, h.x, h.y, h.z, h.h, h.ph, h.pose, h.v);
 }

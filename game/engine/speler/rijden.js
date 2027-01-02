@@ -24,6 +24,7 @@ export function stapRijden(pl, t, hd, inp, dt, cond = {}) {
     bus = false,
     van = false,
     sport = false,
+    motor = false,
     wantsNitro = false,
   } = cond;
   const th = inp.th || 0,
@@ -38,7 +39,11 @@ export function stapRijden(pl, t, hd, inp, dt, cond = {}) {
   const launchK = drv === 'awd' ? 1.12 : drv === 'rwd' ? 1.03 : 0.94;
   const offPen = drv === 'awd' ? 0.85 : drv === 'fwd' ? 1.05 : 1.25;
   const pw =
-    (bus ? 2.4 : van ? 3.4 : sport ? 5.6 : 4.7) * hd.power * launchK * (wantsNitro ? 1.75 : 1) * (lek ? 0.62 : 1);
+    (bus ? 2.4 : van ? 3.4 : motor ? 7.6 : sport ? 5.6 : 4.7) *
+    hd.power *
+    launchK *
+    (wantsNitro ? 1.75 : 1) *
+    (lek ? 0.62 : 1);
   const vm =
     (off ? 14 / offPen + 2 : van ? 36 : sport ? 50 : 44) * hd.topSpeed * (wantsNitro ? 1.32 : 1) * (lek ? 0.68 : 1);
 

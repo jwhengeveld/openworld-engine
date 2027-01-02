@@ -105,8 +105,9 @@ export const raakVast = (p, r, y, h) => solids(p, r, y, h, undefined, undefined,
 /** roept f aan met de middelpunten van de botscirkels langs auto c */
 export const carCircles = (c, f) => {
   const L = TYPES[c.type].L,
+    dun = TYPES[c.type].k === 'motor' ? 0.45 : 0,
     co = Math.cos(c.h),
     si = -Math.sin(c.h);
   for (const k of L > 8 ? [-0.44, -0.33, -0.22, -0.11, 0, 0.11, 0.22, 0.33, 0.44] : [-0.33, 0, 0.33])
-    f(c.x + co * L * k, c.z + si * L * k);
+    f(c.x + co * L * k, c.z + si * L * k, dun);
 };

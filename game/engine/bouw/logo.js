@@ -24,7 +24,9 @@ export async function laadLogos() {
   const heeftStad = heeftLaag('stadlogos');
   if (heeftStad) {
     taken.push(
-      fetch(stadsbestand('stadlogos.bin')).then(r => (r.ok ? r.arrayBuffer() : null)).catch(() => null),
+      fetch(stadsbestand('stadlogos.bin'))
+        .then(r => (r.ok ? r.arrayBuffer() : null))
+        .catch(() => null),
       texture(stadsbestand('stadlogos.webp'), { clamp: true, max: 2048, aniso: 8 }).catch(() => null)
     );
   }

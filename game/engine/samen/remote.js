@@ -283,22 +283,38 @@ export class RemotePlayersManager {
   }
 
   _teken(d, p) {
-    const { zetWagen, zetMens, contact, drawCarKit, human, biker, WAGENS, TYPES } = d;
+    const { zetWagen, zetMens, zetRijder, helling, contact, drawCarKit, human, biker, WAGENS, TYPES } = d;
     const fig = figuren().includes(p.meta.fig) ? p.meta.fig : 'ma06',
       { c1, c2, c3 } = p.meta;
 
     if (p.mode === 'car') {
       const type =
         Object.hasOwn(WAGENS, p.meta.carType) && Object.hasOwn(TYPES, p.meta.carType) ? p.meta.carType : 'leon';
-      const t = TYPES[type];
-      E.set(0, p.h, 0, 'YZX');
+      const t = TYPES[type],
+        motor = t.k === 'motor';
+      p.roll = motor ? helling(p, false, p.speed) : 0;
+      E.set(p.roll, p.h, 0, 'YZX');
       Q.setFromEuler(E);
       P.set(p.x, p.y, p.z);
       M.compose(P, Q, S1);
       const steerVal = clamp(p.steer, -0.7, 0.7) + (p.brake ? 10 : 0);
       const isPol = p.meta.bel === 9 || p.meta.kit === 'balk';
-      const lod = zetWagen(type, M, p.colLin, p.dist, p.nr, steerVal, isPol ? 8 : 0, p.meta.bel, Math.max(4.3, t.L), p);
-      if (lod === 0 && t.oog) {
+      const lod = zetWagen(
+        type,
+        M,
+        p.colLin,
+        p.dist,
+        p.nr,
+        steerVal,
+        motor ? 10 : isPol ? 8 : 0,
+        p.meta.bel,
+        Math.max(4.3, t.L),
+        p
+      );
+      if (motor && lod >= 0 && lod < 2) {
+        p.v = Math.abs(p.speed);
+        zetRijder(Object.assign(pop(p, 'drv', `${fig}|motor`), { fig, c1, c2, c3 }), p, 1);
+      } else if (lod === 0 && t.oog) {
         P.set(t.oog[0], t.oog[1], t.oog[2]).applyQuaternion(Q);
         const drv = Object.assign(pop(p, 'drv', `${fig}|${isPol}`), { fig, c1, c2, c3 });
         if (isPol) {

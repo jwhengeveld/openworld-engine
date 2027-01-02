@@ -39,6 +39,15 @@ export const WAGENS = {
     deel: 0.3,
     oog: [-0.15, 1.02, -0.36],
   },
+  motor: {
+    get n() {
+      return t('wagen.motor');
+    },
+    k: 'motor',
+    sport: 1,
+    deel: 0.022,
+    oog: [-0.16, 1.5, 0],
+  },
   bus: { n: 'stadsbus', k: 'big', big: 1, deel: 0, oog: [4.05, 1.92, -0.62] },
   hgv: { n: 'vrachtwagen', k: 'big', big: 1, deel: 0, oog: [2.75, 2.62, -0.62] },
   brand: { n: 'brandweerwagen', k: 'big', big: 1, deel: 0, oog: [2.75, 2.62, -0.62] },

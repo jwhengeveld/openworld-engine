@@ -125,13 +125,13 @@ export function walkStep(dt) {
     solids(p, 0.32, pl.y, 1.7);
     cars.near(p.x, p.z, 4, c => {
       if (Math.abs(c.y - pl.y) > 1.6) return;
-      carCircles(c, (a, b) => {
+      carCircles(c, (a, b, dun) => {
         const dx = p.x - a,
           dz = p.z - b,
           d = Math.hypot(dx, dz);
-        if (d < 1.2 && d > 0.01) {
-          p.x = a + (dx / d) * 1.2;
-          p.z = b + (dz / d) * 1.2;
+        if (d < 1.2 - dun && d > 0.01) {
+          p.x = a + (dx / d) * (1.2 - dun);
+          p.z = b + (dz / d) * (1.2 - dun);
         }
       });
     });

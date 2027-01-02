@@ -422,6 +422,8 @@ export function updateFx(dt) {
   remT = rem > 7 && rem < 45 && pl.thr < 0 && v > 6 ? 0.18 : remT - dt;
   if (pl.mode === 'car' && !inside.on && !regels.besturing) {
     const t = TYPES[pl.car.type],
+      motor = t.k === 'motor',
+      pijp = motor ? 0.48 : 0.3,
       g = ground(pl.x, pl.z, pl.y + 0.8),
       soft = [10, 11, 12, 13, 16, 23].includes(g.c),
       ax = t.ax[1],
@@ -432,7 +434,7 @@ export function updateFx(dt) {
       nat = G.wet > 0.5 && !soft && !G.schuil,
       vx = pl.vx || 0,
       vz = pl.vz || 0; // vol remmen zet de banden ook op het asfalt
-    [0.72, -0.72].forEach((s, i) => {
+    (motor ? [0] : [0.72, -0.72]).forEach((s, i) => {
       const x = pl.x + co * ax - sn * s,
         z = pl.z + sn * ax + co * s,
         y = ground(x, z, pl.y + 0.8).h + 0.012,
@@ -558,16 +560,17 @@ export function updateFx(dt) {
       backfire(pl.x - co * (t.L * 0.5 + 0.05), pl.y + 0.32, pl.z - sn * (t.L * 0.5 + 0.05), co, sn);
     }
     if (pl.nitroOn)
-      for (const side of [-0.38, 0.38]) {
-        const ex = pl.x - co * (t.L * 0.5 + 0.05) - sn * side,
-          ez = pl.z - sn * (t.L * 0.5 + 0.05) + co * side;
+      for (const side of motor ? [0.23] : [-0.38, 0.38]) {
+        const ver = motor ? 0.88 : t.L * 0.5 + 0.05,
+          ex = pl.x - co * ver - sn * side,
+          ez = pl.z - sn * ver + co * side;
         for (let q = 0; q < 2; q++) {
           const w = 1.5 + Math.random() * 5,
             kern = Math.random() < 0.6;
           /* de vlam reist met de auto mee en is dus kort */ puff(
             2,
             ex,
-            pl.y + 0.3,
+            pl.y + pijp,
             ez,
             pl.vx - co * w,
             (Math.random() - 0.5) * 0.5,

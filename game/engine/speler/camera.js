@@ -137,7 +137,12 @@ export function camera(dt, cam) {
     }
     if (pl.swim) hy = Math.max(pl.y + 1.48, (pl.wSurf ?? pl.y + 1.1) + 0.34);
     cam.position.set(hx + jx, hy + jy, hz);
-    cam.rotation.set(pl.pitch, pl.yaw, (pl.mode === 'bike' ? -pl.lean * 0.5 : 0) + jr, 'YXZ');
+    cam.rotation.set(
+      pl.pitch,
+      pl.yaw,
+      (pl.mode === 'bike' ? -pl.lean * 0.5 : pl.car && TYPES[pl.car.type].k === 'motor' ? -pl.car.roll * 0.5 : 0) + jr,
+      'YXZ'
+    );
     {
       if (G.kijkerAan?.()) {
         setFov(cam, 62 / (G.kijkerZoom?.() || 6), dt * 6);
@@ -164,7 +169,15 @@ export function camera(dt, cam) {
   const v = veh ? tempo : Math.abs(pl.v),
     D =
       pl.mode === 'car'
-        ? A.ver + v * A.verv + (TYPES[pl.car.type].k === 'van' ? 1.3 : TYPES[pl.car.type].big ? 6.5 : 0)
+        ? A.ver +
+          v * A.verv +
+          (TYPES[pl.car.type].k === 'van'
+            ? 1.3
+            : TYPES[pl.car.type].k === 'motor'
+              ? -1.2
+              : TYPES[pl.car.type].big
+                ? 6.5
+                : 0)
         : pl.mode === 'bike'
           ? 4.1
           : lerp(dicht ? 1.9 : lerp(3.3, 2.75, onder), dicht ? 1.5 : 1.85, mz),

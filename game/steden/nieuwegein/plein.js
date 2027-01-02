@@ -23,14 +23,14 @@ const Y_WEST = 2.72;
 const Y_EAST = 3.76;
 const Y_TOP = 2.72; // noord- en westtrap sluiten hier direct op aan
 
-const STEEN_LICHT = [0.27, 0.28, 0.30];
+const STEEN_LICHT = [0.27, 0.28, 0.3];
 const STEEN_TEGEL2 = [0.33, 0.34, 0.36];
 const STEEN_TEGEL3 = [0.21, 0.22, 0.24];
 const STEEN_TREDE = [0.46, 0.46, 0.45];
 const STEEN_STOOT = [0.27, 0.28, 0.29];
-const BETON = [0.40, 0.41, 0.43];
-const BETON_DONKER = [0.19, 0.20, 0.22];
-const HOUT = [0.40, 0.25, 0.13];
+const BETON = [0.4, 0.41, 0.43];
+const BETON_DONKER = [0.19, 0.2, 0.22];
+const HOUT = [0.4, 0.25, 0.13];
 const STAAL = [0.11, 0.12, 0.13];
 const GROEN = [0.09, 0.22, 0.06];
 const GROEN2 = [0.14, 0.29, 0.09];
@@ -38,7 +38,7 @@ const AARDE = [0.11, 0.075, 0.045];
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const yNoord = x => lerp(Y_WEST, Y_EAST - 0.02, clamp((x - X_W) / (X_E - X_W), 0, 1));
-const yZuid = x => lerp(2.80, Y_EAST, clamp((x - X_W) / (X_E - X_W), 0, 1));
+const yZuid = x => lerp(2.8, Y_EAST, clamp((x - X_W) / (X_E - X_W), 0, 1));
 
 // Bestrating op beide tegels (-1,0 voor x<=0 en 0,0 voor x>=0); straatvlak wordt nooit door gaten.grond weggeknipt
 opTegel.push(t => {
@@ -62,7 +62,8 @@ opTegel.push(t => {
 
 /** Genereer de kenmerkende donkergrijze voronoi-/bladpatroon balustrade als transparante CanvasTexture. */
 function voronoiBalustradeTex() {
-  const w = 512, h = 256;
+  const w = 512,
+    h = 256;
   const cv = document.createElement('canvas');
   cv.width = w;
   cv.height = h;
@@ -83,7 +84,8 @@ function voronoiBalustradeTex() {
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
-  const cols = 10, rows = 5;
+  const cols = 10,
+    rows = 5;
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const cx = ((c + 0.5 + (rnd() - 0.5) * 0.42) / cols) * w;
@@ -114,18 +116,36 @@ function voronoiBalustradeTex() {
 
 /** Schuinlopend verbindingsvlak (quad) tussen vier hoekpunten voor naadloze aansluiting op het bovenplein. */
 function schuinVlak(b, p0, p1, p2, p3, col, rough = 0.85) {
-  b.col(col).mat(rough).at().grid([[p0, p1], [p3, p2]], false);
+  b.col(col)
+    .mat(rough)
+    .at()
+    .grid(
+      [
+        [p0, p1],
+        [p3, p2],
+      ],
+      false
+    );
 }
 
 /** Voeg een plantenbak met groenstruik toe op hoogte y. */
 function voegPlanter(b, x, y, z, w = 1.6, d = 1.6, h = 0.72, houtBak = true, struikH = 1.05, zaad = 1) {
-  b.col(houtBak ? HOUT : STEEN_STOOT).mat(0.8).at(x, y + h / 2, z).box(w, h, d);
-  b.col(houtBak ? [0.28, 0.18, 0.10] : STEEN_LICHT).mat(0.75).at(x, y + h + 0.03, z).box(w + 0.08, 0.07, d + 0.08);
-  b.col(AARDE).mat(0.95).at(x, y + h + 0.01, z).box(w - 0.14, 0.04, d - 0.14);
+  b.col(houtBak ? HOUT : STEEN_STOOT)
+    .mat(0.8)
+    .at(x, y + h / 2, z)
+    .box(w, h, d);
+  b.col(houtBak ? [0.28, 0.18, 0.1] : STEEN_LICHT)
+    .mat(0.75)
+    .at(x, y + h + 0.03, z)
+    .box(w + 0.08, 0.07, d + 0.08);
+  b.col(AARDE)
+    .mat(0.95)
+    .at(x, y + h + 0.01, z)
+    .box(w - 0.14, 0.04, d - 0.14);
   const n = 34;
   for (let i = 0; i < n; i++) {
     const a = (i * 2.39996 + zaad) % (Math.PI * 2);
-    const rr = 0.08 + ((i * 37) % 100) / 100 * (Math.min(w, d) * 0.36);
+    const rr = 0.08 + (((i * 37) % 100) / 100) * (Math.min(w, d) * 0.36);
     b.col(i % 2 ? GROEN : GROEN2).mat(0.88);
     b.blad(
       [x + Math.cos(a) * rr, y + h + 0.02, z + Math.sin(a) * rr],
@@ -168,26 +188,61 @@ export async function buildPlein(sc) {
     const x0 = lerp(X_W - 0.3, X_E + 0.3, i / N_SEG);
     const x1 = lerp(X_W - 0.3, X_E + 0.3, (i + 1) / N_SEG);
     // Noord-overgangsstrook (2 rijen stenen)
-    const yn0 = yNoord(x0), yn1 = yNoord(x1);
+    const yn0 = yNoord(x0),
+      yn1 = yNoord(x1);
     const yn0i = lerp(Y_TOP, Y_EAST, clamp((x0 - X_W) / (X_E - X_W), 0, 1));
     const yn1i = lerp(Y_TOP, Y_EAST, clamp((x1 - X_W) / (X_E - X_W), 0, 1));
     const zmN = (Z_N - 0.3 + Z_SN) / 2;
-    schuinVlak(b, [x0, yn0, Z_N - 0.3], [x1, yn1, Z_N - 0.3], [x1, (yn1 + yn1i) / 2, zmN], [x0, (yn0 + yn0i) / 2, zmN], tegelKleur(i, 0), 0.86);
-    schuinVlak(b, [x0, (yn0 + yn0i) / 2, zmN], [x1, (yn1 + yn1i) / 2, zmN], [x1, yn1i, Z_SN], [x0, yn0i, Z_SN], tegelKleur(i, 1), 0.86);
+    schuinVlak(
+      b,
+      [x0, yn0, Z_N - 0.3],
+      [x1, yn1, Z_N - 0.3],
+      [x1, (yn1 + yn1i) / 2, zmN],
+      [x0, (yn0 + yn0i) / 2, zmN],
+      tegelKleur(i, 0),
+      0.86
+    );
+    schuinVlak(
+      b,
+      [x0, (yn0 + yn0i) / 2, zmN],
+      [x1, (yn1 + yn1i) / 2, zmN],
+      [x1, yn1i, Z_SN],
+      [x0, yn0i, Z_SN],
+      tegelKleur(i, 1),
+      0.86
+    );
     // Stevige randonderkant noord zodat er nooit een kier onderdoor schijnt
-    b.col(BETON).mat(0.9).at((x0 + x1) / 2, (yn0 + Y_LOW) / 2 - 0.2, Z_SN).box(x1 - x0 + 0.04, yn0 - Y_LOW + 0.4, 0.28);
+    b.col(BETON)
+      .mat(0.9)
+      .at((x0 + x1) / 2, (yn0 + Y_LOW) / 2 - 0.2, Z_SN)
+      .box(x1 - x0 + 0.04, yn0 - Y_LOW + 0.4, 0.28);
 
     // Zuid-overgangsstrook (boven de winkelpui in de kuil, 3 rijen donkere Raadstede-tegels)
-    const yz0 = yZuid(x0), yz1 = yZuid(x1);
+    const yz0 = yZuid(x0),
+      yz1 = yZuid(x1);
     const zR = [Z_L1, lerp(Z_L1, Z_S + 0.3, 1 / 3), lerp(Z_L1, Z_S + 0.3, 2 / 3), Z_S + 0.3];
     for (let j = 0; j < 3; j++) {
-      schuinVlak(b, [x0, yz0, zR[j]], [x1, yz1, zR[j]], [x1, yz1, zR[j + 1]], [x0, yz0, zR[j + 1]], tegelKleur(i, j), 0.86);
+      schuinVlak(
+        b,
+        [x0, yz0, zR[j]],
+        [x1, yz1, zR[j]],
+        [x1, yz1, zR[j + 1]],
+        [x0, yz0, zR[j + 1]],
+        tegelKleur(i, j),
+        0.86
+      );
     }
     // Dikke betonnen dekplaat-rand op z = Z_L1
-    b.col(BETON_DONKER).mat(0.8).at((x0 + x1) / 2, yz0 - 0.14, Z_L1 + 0.18).box(x1 - x0 + 0.04, 0.30, 0.46);
+    b.col(BETON_DONKER)
+      .mat(0.8)
+      .at((x0 + x1) / 2, yz0 - 0.14, Z_L1 + 0.18)
+      .box(x1 - x0 + 0.04, 0.3, 0.46);
   }
   // Westelijke dikte onder het bovenplein
-  b.col(BETON).mat(0.9).at(X_SW - 0.12, (Y_WEST + Y_LOW) / 2, (Z_SN + Z_L1) / 2).box(0.32, Y_WEST - Y_LOW + 0.3, Z_L1 - Z_SN + 0.6);
+  b.col(BETON)
+    .mat(0.9)
+    .at(X_SW - 0.12, (Y_WEST + Y_LOW) / 2, (Z_SN + Z_L1) / 2)
+    .box(0.32, Y_WEST - Y_LOW + 0.3, Z_L1 - Z_SN + 0.6);
 
   // 2. Oostelijke verticale keerwand (x = X_L1, van z = Z_SN tot Z_L1)
   b.col(BETON).mat(0.84);
@@ -198,7 +253,10 @@ export async function buildPlein(sc) {
     b.at(X_L1 - 0.01, (Y_LOW + Y_EAST) / 2, z).box(0.04, Y_EAST - Y_LOW, 0.06);
   }
   // Afdekband langs de oostelijke bovenrand
-  b.col(BETON_DONKER).mat(0.65).at(X_L1 + 0.22, Y_EAST - 0.08, (Z_SN + Z_L1) / 2).box(0.56, 0.18, Z_L1 - Z_SN + 0.6);
+  b.col(BETON_DONKER)
+    .mat(0.65)
+    .at(X_L1 + 0.22, Y_EAST - 0.08, (Z_SN + Z_L1) / 2)
+    .box(0.56, 0.18, Z_L1 - Z_SN + 0.6);
 
   // 3. Zuidelijke keerwand met lagere winkelpui-galerij (zoals onder Xenos/Pets Place in Street View)
   // Westelijke helft van zuidwand (dicht beton met reliëf-voegen naast de westtrap)
@@ -208,7 +266,10 @@ export async function buildPlein(sc) {
   const F_Y0 = Y_LOW;
   const F_Y1 = 2.65;
   // Donkere pui-achterwand
-  b.col([0.14, 0.15, 0.17]).mat(0.7).at(1.3, (F_Y0 + F_Y1) / 2, Z_L1 + 0.42).box(19.0, F_Y1 - F_Y0, 0.2);
+  b.col([0.14, 0.15, 0.17])
+    .mat(0.7)
+    .at(1.3, (F_Y0 + F_Y1) / 2, Z_L1 + 0.42)
+    .box(19.0, F_Y1 - F_Y0, 0.2);
   // Warme etalage-panelen met donker kozijnritme
   const puiKleuren = [
     [0.72, 0.13, 0.11], // rode accentpui (Pets Place stijl)
@@ -223,21 +284,27 @@ export async function buildPlein(sc) {
     const bxc = bx0 + (BAY - 0.2) / 2;
     const col = puiKleuren[i % puiKleuren.length];
     // Verlichte etalage-achtergrond
-    b.col(col).mat(0.45, 0, 0.22).at(bxc, F_Y0 + 1.45, Z_L1 + 0.26).box(BAY - 0.48, 2.45, 0.08);
+    b.col(col)
+      .mat(0.45, 0, 0.22)
+      .at(bxc, F_Y0 + 1.45, Z_L1 + 0.26)
+      .box(BAY - 0.48, 2.45, 0.08);
     // Donker aluminium glasframe
     b.col(STAAL).mat(0.42, 0.55);
     b.at(bx0, F_Y0 + 1.8, Z_L1 + 0.16).box(0.14, 3.6, 0.22);
     b.at(bxc, F_Y0 + 2.75, Z_L1 + 0.16).box(BAY, 0.16, 0.24);
     b.at(bxc, F_Y0 + 0.12, Z_L1 + 0.16).box(BAY, 0.24, 0.22);
     // Middenstijl
-    b.at(bxc, F_Y0 + 1.45, Z_L1 + 0.18).box(0.06, 2.45, 0.10);
+    b.at(bxc, F_Y0 + 1.45, Z_L1 + 0.18).box(0.06, 2.45, 0.1);
   }
   b.at(X_L0 + 0.25 + 5 * BAY, F_Y0 + 1.8, Z_L1 + 0.16).box(0.14, 3.6, 0.22);
   // Betonwand rechts van de winkelpui achter de glazen lift
   b.col(BETON).mat(0.84);
   blok(10.6, X_L1 + 0.45, Y_LOW - 0.3, Y_EAST, Z_L1, Z_L1 + 0.45);
   // Sluitende luifel/betonbalk boven de etalages tot aan het zuidelijk bovenplein
-  b.col(BETON).mat(0.82).at(1.3, 2.95, Z_L1 + 0.24).box(19.0, 0.72, 0.5);
+  b.col(BETON)
+    .mat(0.82)
+    .at(1.3, 2.95, Z_L1 + 0.24)
+    .box(19.0, 0.72, 0.5);
 
   // 4. Grote amfitheater-trappenpartij ("de zittrap") aan West- en Noordzijde
   const N_ST = 19;
@@ -263,9 +330,17 @@ export async function buildPlein(sc) {
     // Noordelijke trapvleugel (van xFront tot oostelijke keerwand X_L1)
     if (xFront < X_L1) {
       b.col(STEEN_STOOT).mat(0.84);
-      b.at((xFront + X_L1) / 2, Y_LOW + h / 2, (zFront + zBack) / 2).box(X_L1 - xFront + 0.04, h, zFront - zBack + 0.02);
+      b.at((xFront + X_L1) / 2, Y_LOW + h / 2, (zFront + zBack) / 2).box(
+        X_L1 - xFront + 0.04,
+        h,
+        zFront - zBack + 0.02
+      );
       b.col(STEEN_TREDE).mat(0.76);
-      b.at((xFront + X_L1) / 2, yTop - 0.025, (zFront + zBack) / 2).box(X_L1 - xFront + 0.04, 0.06, zFront - zBack + 0.06);
+      b.at((xFront + X_L1) / 2, yTop - 0.025, (zFront + zBack) / 2).box(
+        X_L1 - xFront + 0.04,
+        0.06,
+        zFront - zBack + 0.06
+      );
     }
   }
   // Extra 5 bovenste treden op de oostelijke helft van de noordtrap (waar het bovenplein oploopt naar 3,74 m)
@@ -275,8 +350,14 @@ export async function buildPlein(sc) {
     const yT = lerp(Y_TOP, Y_EAST - 0.04, (j + 1) / N_EX);
     const zBack = Z_SN - 0.05;
     const zFront = Z_SN + (N_EX - j) * 0.42;
-    b.col(STEEN_STOOT).mat(0.84).at((xStart + X_L1) / 2, (Y_TOP + yT) / 2 - 0.05, (zFront + zBack) / 2).box(X_L1 - xStart, yT - Y_TOP + 0.1, zFront - zBack);
-    b.col(STEEN_TREDE).mat(0.76).at((xStart + X_L1) / 2, yT - 0.025, (zFront + zBack) / 2).box(X_L1 - xStart, 0.06, zFront - zBack + 0.05);
+    b.col(STEEN_STOOT)
+      .mat(0.84)
+      .at((xStart + X_L1) / 2, (Y_TOP + yT) / 2 - 0.05, (zFront + zBack) / 2)
+      .box(X_L1 - xStart, yT - Y_TOP + 0.1, zFront - zBack);
+    b.col(STEEN_TREDE)
+      .mat(0.76)
+      .at((xStart + X_L1) / 2, yT - 0.025, (zFront + zBack) / 2)
+      .box(X_L1 - xStart, 0.06, zFront - zBack + 0.05);
   }
 
   // Geïntegreerde houten zitbankjes op de treden (zoals in Street View)
@@ -312,14 +393,22 @@ export async function buildPlein(sc) {
   voegTrapBank(b, 9.2, Y_LOW, -53.2, 3.2, 'z');
 
   // Brugdekje vanaf glazen lift op bovenverdieping (+3,76 m) naar oostelijk bovenplein (x=14,8)
-  b.col(BETON_DONKER).mat(0.6).at(14.3, Y_EAST - 0.14, -43.2).box(1.5, 0.28, 3.0);
+  b.col(BETON_DONKER)
+    .mat(0.6)
+    .at(14.3, Y_EAST - 0.14, -43.2)
+    .box(1.5, 0.28, 3.0);
 
   // Stalen stijlen en boven-/onderregel voor de voronoi-balustrades
-  const railZ0 = Z_SN, railZ1 = Z_L1;
-  const railX0 = X_L0, railX1 = X_L1;
+  const railZ0 = Z_SN,
+    railZ1 = Z_L1;
+  const railX0 = X_L0,
+    railX1 = X_L1;
   b.col(STAAL).mat(0.42, 0.55);
   // Oostelijke rand (met opening bij liftbrug tussen z = -44.5 en -41.9)
-  for (const [za, zb] of [[railZ0, -44.5], [-41.9, railZ1]]) {
+  for (const [za, zb] of [
+    [railZ0, -44.5],
+    [-41.9, railZ1],
+  ]) {
     b.at(X_L1 + 0.06, Y_EAST + 1.12, (za + zb) / 2).box(0.08, 0.07, zb - za);
     b.at(X_L1 + 0.06, Y_EAST + 0.08, (za + zb) / 2).box(0.08, 0.08, zb - za);
     const nP = Math.max(2, Math.round((zb - za) / 2.8));
@@ -359,10 +448,13 @@ export async function buildPlein(sc) {
     return new T.Mesh(new T.PlaneGeometry(len, h), mat);
   };
   // Oostelijke panelen
-  for (const [za, zb] of [[railZ0, -44.5], [-41.9, railZ1]]) {
+  for (const [za, zb] of [
+    [railZ0, -44.5],
+    [-41.9, railZ1],
+  ]) {
     const len = zb - za;
     const m = makeBal(len, 1.04, Math.max(1, Math.round(len / 2.2)));
-    m.position.set(X_L1 + 0.06, Y_EAST + 0.60, (za + zb) / 2);
+    m.position.set(X_L1 + 0.06, Y_EAST + 0.6, (za + zb) / 2);
     m.rotation.y = Math.PI / 2;
     m.castShadow = true;
     sc.add(m);
@@ -371,7 +463,7 @@ export async function buildPlein(sc) {
   const sLen = railX1 - railX0;
   const sAng = Math.atan2(yZuid(railX1) - yZuid(railX0), sLen);
   const sPanel = makeBal(Math.hypot(sLen, yZuid(railX1) - yZuid(railX0)), 1.04, Math.round(sLen / 2.2));
-  sPanel.position.set((railX0 + railX1) / 2, (yZuid(railX0) + yZuid(railX1)) / 2 + 0.60, Z_L1 + 0.06);
+  sPanel.position.set((railX0 + railX1) / 2, (yZuid(railX0) + yZuid(railX1)) / 2 + 0.6, Z_L1 + 0.06);
   sPanel.rotation.z = sAng;
   sPanel.castShadow = true;
   sc.add(sPanel);
@@ -403,22 +495,103 @@ export async function buildPlein(sc) {
   // 8. Loopvlakken (G.plats) zodat speler en voetgangers vloeiend lopen over kuil, trappen en bovenranden
   G.plats.push(
     // Lage kuil
-    { x: (X_L0 + X_L1) / 2, z: (Z_L0 + Z_L1) / 2, c: 1, s: 0, l: (X_L1 - X_L0) / 2 + 0.4, w: (Z_L1 - Z_L0) / 2 + 0.4, h: Y_LOW, max: 2.0, cl: 14 },
+    {
+      x: (X_L0 + X_L1) / 2,
+      z: (Z_L0 + Z_L1) / 2,
+      c: 1,
+      s: 0,
+      l: (X_L1 - X_L0) / 2 + 0.4,
+      w: (Z_L1 - Z_L0) / 2 + 0.4,
+      h: Y_LOW,
+      max: 2.0,
+      cl: 14,
+    },
     // Westelijke traphelling (x = -16.6 -> -8.0: omhoog richting -X => c=-1, s=0)
-    { x: (X_SW + X_L0) / 2, z: (Z_L0 + Z_L1) / 2, c: -1, s: 0, l: (X_L0 - X_SW) / 2, w: (Z_L1 - Z_L0) / 2, h: Y_LOW, sl: Y_TOP - Y_LOW, max: 3.4, cl: 14 },
+    {
+      x: (X_SW + X_L0) / 2,
+      z: (Z_L0 + Z_L1) / 2,
+      c: -1,
+      s: 0,
+      l: (X_L0 - X_SW) / 2,
+      w: (Z_L1 - Z_L0) / 2,
+      h: Y_LOW,
+      sl: Y_TOP - Y_LOW,
+      max: 3.4,
+      cl: 14,
+    },
     // Noordelijke traphelling (z = -68.2 -> -58.5: omhoog richting -Z => c=0, s=-1)
-    { x: (X_L0 + X_L1) / 2, z: (Z_SN + Z_L0) / 2, c: 0, s: -1, l: (Z_L0 - Z_SN) / 2, w: (X_L1 - X_L0) / 2, h: Y_LOW, sl: Y_TOP - Y_LOW, max: 4.1, cl: 14 },
+    {
+      x: (X_L0 + X_L1) / 2,
+      z: (Z_SN + Z_L0) / 2,
+      c: 0,
+      s: -1,
+      l: (Z_L0 - Z_SN) / 2,
+      w: (X_L1 - X_L0) / 2,
+      h: Y_LOW,
+      sl: Y_TOP - Y_LOW,
+      max: 4.1,
+      cl: 14,
+    },
     // NW-hoek-overgang (diagonalen ondervangen door vlakke west/noord traphelling)
-    { x: (X_SW + X_L0) / 2, z: (Z_SN + Z_L0) / 2, c: -0.7071, s: -0.7071, l: 5.5, w: 6.8, h: Y_LOW, sl: Y_TOP - Y_LOW, max: 3.4, cl: 14 },
+    {
+      x: (X_SW + X_L0) / 2,
+      z: (Z_SN + Z_L0) / 2,
+      c: -0.7071,
+      s: -0.7071,
+      l: 5.5,
+      w: 6.8,
+      h: Y_LOW,
+      sl: Y_TOP - Y_LOW,
+      max: 3.4,
+      cl: 14,
+    },
     // Oostelijk bovenplein & liftbrug
-    { x: (X_L1 + X_E) / 2, z: (Z_N + Z_S) / 2, c: 1, s: 0, l: (X_E - X_L1) / 2 + 0.4, w: (Z_S - Z_N) / 2 + 0.4, h: Y_EAST, cl: 14 },
+    {
+      x: (X_L1 + X_E) / 2,
+      z: (Z_N + Z_S) / 2,
+      c: 1,
+      s: 0,
+      l: (X_E - X_L1) / 2 + 0.4,
+      w: (Z_S - Z_N) / 2 + 0.4,
+      h: Y_EAST,
+      cl: 14,
+    },
     { x: 14.3, z: -43.2, c: 1, s: 0, l: 0.9, w: 1.5, h: Y_EAST, cl: 14 },
     // Westelijk bovenplein
-    { x: (X_W + X_SW) / 2, z: (Z_N + Z_S) / 2, c: 1, s: 0, l: (X_SW - X_W) / 2 + 0.4, w: (Z_S - Z_N) / 2 + 0.4, h: Y_WEST, cl: 14 },
+    {
+      x: (X_W + X_SW) / 2,
+      z: (Z_N + Z_S) / 2,
+      c: 1,
+      s: 0,
+      l: (X_SW - X_W) / 2 + 0.4,
+      w: (Z_S - Z_N) / 2 + 0.4,
+      h: Y_WEST,
+      cl: 14,
+    },
     // Noordelijk hellend bovenplein
-    { x: (X_W + X_E) / 2, z: (Z_N + Z_SN) / 2, c: 1, s: 0, l: (X_E - X_W) / 2 + 0.4, w: (Z_SN - Z_N) / 2 + 0.4, h: Y_WEST, sl: Y_EAST - Y_WEST, cl: 14 },
+    {
+      x: (X_W + X_E) / 2,
+      z: (Z_N + Z_SN) / 2,
+      c: 1,
+      s: 0,
+      l: (X_E - X_W) / 2 + 0.4,
+      w: (Z_SN - Z_N) / 2 + 0.4,
+      h: Y_WEST,
+      sl: Y_EAST - Y_WEST,
+      cl: 14,
+    },
     // Zuidelijk hellend bovenplein
-    { x: (X_W + X_E) / 2, z: (Z_L1 + Z_S) / 2, c: 1, s: 0, l: (X_E - X_W) / 2 + 0.4, w: (Z_S - Z_L1) / 2 + 0.4, h: 2.80, sl: Y_EAST - 2.80, cl: 14 }
+    {
+      x: (X_W + X_E) / 2,
+      z: (Z_L1 + Z_S) / 2,
+      c: 1,
+      s: 0,
+      l: (X_E - X_W) / 2 + 0.4,
+      w: (Z_S - Z_L1) / 2 + 0.4,
+      h: 2.8,
+      sl: Y_EAST - 2.8,
+      cl: 14,
+    }
   );
 }
 

@@ -62,6 +62,7 @@ export default {
     hoeBeginJe: 'How do you want to start?',
     teVoet: 'On foot',
     metEenAuto: 'By car',
+    metEenMotor: 'By motorcycle',
     kijken: 'View',
     bovenaf: 'From above',
     opStraat: 'Street level',

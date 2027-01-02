@@ -18,6 +18,7 @@ import { splash, sparks, puff } from '../effect/fx.js';
 import { STAD, wijkvak } from '../kern/stad.js';
 import { saveJumpRecord } from '../samen/records.js';
 import { pl } from './player.js';
+import { schuin } from '../leven/motorrijder.js';
 import { handling } from './rijgedrag.js';
 import { schud, camOpnieuw } from './camera.js';
 import { isWater } from './lopen.js';
@@ -45,7 +46,9 @@ export function carStep(dt) {
   const c = pl.car,
     t = TYPES[c.type],
     van = t.k === 'van' || t.big,
-    sport = ['mustang', 'tt', 'merc', 'tesla', 'mini21', 'etron'].includes(c.type),
+    motor = t.k === 'motor',
+    smal = motor ? 0.42 : 0.9 /* hoe ver je van een muur blijft */,
+    sport = motor || ['mustang', 'tt', 'merc', 'tesla', 'mini21', 'etron'].includes(c.type),
     co = Math.cos(pl.h),
     si = -Math.sin(pl.h);
   let vf = pl.vx * co + pl.vz * si,
@@ -118,6 +121,7 @@ export function carStep(dt) {
     bus,
     van,
     sport,
+    motor,
     wantsNitro,
   });
   vf = dyn.vf;
@@ -168,7 +172,7 @@ export function carStep(dt) {
       const p = { x: pl.x + cc * k, z: pl.z + ss * k },
         ox = p.x,
         oz = p.z;
-      if (solids(p, 0.9, pl.y + 0.1, 1.2, out, { vx: pl.vx, vz: pl.vz })) {
+      if (solids(p, smal, pl.y + 0.1, 1.2, out, { vx: pl.vx, vz: pl.vz })) {
         const dx = p.x - ox,
           dz = p.z - oz;
         pl.x += dx;
@@ -182,7 +186,7 @@ export function carStep(dt) {
           pl.yr += (cc * out.z - ss * out.x) * Math.sign(k) * vn * -0.05 * -1;
           if (vn < -3 && !(c.klapT > G.time)) {
             c.klapT = G.time + 0.3;
-            deuk(c, p.x - out.x * 0.9, p.z - out.z * 0.9, -vn);
+            deuk(c, p.x - out.x * smal, p.z - out.z * smal, -vn);
             if (vn < -7) G.raakAuto?.(c, (-vn - 6) * 7);
           }
           crash(-vn, true);
@@ -190,16 +194,16 @@ export function carStep(dt) {
       }
       cars.near(p.x, p.z, 8, o => {
         if (o === c || o.los > G.time || Math.abs(o.y - pl.y) > 1.8) return;
-        carCircles(o, (a, b) => {
+        carCircles(o, (a, b, dun) => {
           const dx = pl.x + cc * k - a,
             dz = pl.z + ss * k - b,
             d = Math.hypot(dx, dz);
-          if (d < 1.78 && d > 0.01) {
+          if (d < 0.88 + smal - dun && d > 0.01) {
             if (d < 1.6 || t.big || TYPES[o.type].big) pl.tegen = o;
             const nx = dx / d,
               nz = dz / d;
-            pl.x += nx * (1.78 - d) * 0.7;
-            pl.z += nz * (1.78 - d) * 0.7;
+            pl.x += nx * (0.88 + smal - dun - d) * 0.7;
+            pl.z += nz * (0.88 + smal - dun - d) * 0.7;
             const ovx = o.state === 'ai' ? Math.cos(o.h) * o.v : o.vx,
               ovz = o.state === 'ai' ? -Math.sin(o.h) * o.v : o.vz,
               rn = (pl.vx - ovx) * nx + (pl.vz - ovz) * nz;
@@ -306,7 +310,12 @@ export function carStep(dt) {
   if (G.spin > 0) pl.h += dt * 5;
   const kk = 1 - Math.exp(-dt * 9);
   c.pitch = lerp(c.pitch, clamp(Math.atan2(gf.h - gr.h, 2 * A), -0.4, 0.4) + veer.pitch, kk);
-  c.roll = lerp(c.roll, clamp(Math.atan2(gl.h - gt.h, 1.5), -0.35, 0.35) + veer.roll, kk);
+  if (motor) {
+    /* hij hangt in de bocht, en met nitro komt het voorwiel even los */
+    c.roll = lerp(c.roll, pl.fly ? 0 : schuin(pl.yr, vf), 1 - Math.exp(-dt * 7));
+    pl.wheelie = lerp(pl.wheelie || 0, pl.nitroOn && !pl.fly && vf > 3 && vf < 30 ? 0.34 : 0, 1 - Math.exp(-dt * 4));
+    c.pitch += pl.wheelie * kk;
+  } else c.roll = lerp(c.roll, clamp(Math.atan2(gl.h - gt.h, 1.5), -0.35, 0.35) + veer.roll, kk);
   if (nat && !pl.teWater) {
     sfx.splash();
     splash(pl.x, pl.y, pl.z, 60);
@@ -340,7 +349,7 @@ export function carStep(dt) {
   pl.gc = g.c;
   pl.thr = th > 0 ? th : 0;
   c.x = pl.x;
-  c.y = pl.y + veer.heave;
+  c.y = pl.y + veer.heave + (motor ? Math.max(0, Math.sin(pl.wheelie || 0)) * -t.ax[1] : 0);
   c.z = pl.z;
   c.h = pl.h;
   c.steer = pl.steer;
@@ -397,13 +406,13 @@ export function bikeStep(dt) {
     let hit = solids(p, 0.42, pl.y, 1.5, out, undefined, true);
     cars.near(p.x, p.z, 4, c => {
       if (Math.abs(c.y - pl.y) > 1.6) return;
-      carCircles(c, (a, b) => {
+      carCircles(c, (a, b, dun) => {
         const dx = p.x - a,
           dz = p.z - b,
           d = Math.hypot(dx, dz);
-        if (d < 1.3 && d > 0.01) {
-          p.x = a + (dx / d) * 1.3;
-          p.z = b + (dz / d) * 1.3;
+        if (d < 1.3 - dun && d > 0.01) {
+          p.x = a + (dx / d) * (1.3 - dun);
+          p.z = b + (dz / d) * (1.3 - dun);
           hit = true;
         }
       });

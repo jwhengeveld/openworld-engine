@@ -52,7 +52,7 @@ mensen((u, m) => {
 
 ### `verkeer(f)`
 
-`f(kans, wagen)` geeft de nieuwe kans waarmee een wagen rijdt en geparkeerd staat; `0` is nooit. Geef je niets terug, dan blijft de kans. `wagen` is `{ id, klasse, sport, groot }`; `klasse` is `'hatch'`, `'estate'`, `'suv'`, `'van'` of `'big'`.
+`f(kans, wagen)` geeft de nieuwe kans waarmee een wagen rijdt en geparkeerd staat; `0` is nooit. Geef je niets terug, dan blijft de kans. `wagen` is `{ id, klasse, sport, groot }`; `klasse` is `'hatch'`, `'estate'`, `'suv'`, `'van'`, `'motor'` of `'big'`.
 
 ```js
 verkeer((kans, wagen) => (wagen.klasse === 'suv' ? 0 : kans));

@@ -10,6 +10,6 @@ import { haak } from './haken.js';
 export const mensen = f => haak('mens', (u, m) => void f(u, m));
 /**
  * f(kans, wagen) geeft de nieuwe kans waarmee een wagen rijdt en geparkeerd staat; 0 is nooit. `wagen` is { id, klasse, sport, groot }, met
- * klasse 'hatch', 'estate', 'suv', 'van' of 'big'. Wagens die een spel zelf neerzet (politie, rijles) blijven zoals het spel wil.
+ * klasse 'hatch', 'estate', 'suv', 'van', 'motor' of 'big'. Wagens die een spel zelf neerzet (politie, rijles) blijven zoals het spel wil.
  */
 export const verkeer = f => haak('wagen', f);

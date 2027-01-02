@@ -64,7 +64,7 @@ mensen((u, m) => {
 
 ### `verkeer(f)` (traffic)
 
-`f(kans, wagen)` returns the new weight with which a vehicle drives and is parked; `0` means never. Returning nothing keeps the weight. `wagen` is `{ id, klasse, sport, groot }`; `klasse` is `'hatch'`, `'estate'`, `'suv'`, `'van'` or `'big'`.
+`f(kans, wagen)` returns the new weight with which a vehicle drives and is parked; `0` means never. Returning nothing keeps the weight. `wagen` is `{ id, klasse, sport, groot }`; `klasse` is `'hatch'`, `'estate'`, `'suv'`, `'van'`, `'motor'` or `'big'`.
 
 ```js
 verkeer((weight, car) => (car.klasse === 'suv' ? 0 : weight));

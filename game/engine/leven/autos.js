@@ -34,6 +34,14 @@ const KLEUR = {
     [0.02, 0.05, 0.18],
     [0.02, 0.02, 0.022],
   ],
+  motor: [
+    [0.02, 0.022, 0.025],
+    [0.012, 0.12, 0.1],
+    [0.34, 0.02, 0.015],
+    [0.03, 0.09, 0.26],
+    [0.62, 0.6, 0.55],
+    [0.5, 0.16, 0.02],
+  ],
   prius: [
     [0.4, 0.41, 0.43],
     [0.7, 0.7, 0.69],
@@ -114,7 +122,14 @@ export function makeCar(o) {
   if (c.state === 'ai' || c.state === 'cop' || c.state === 'racer') {
     c.drv ||= maakBestuurder(c);
     if (c.state === 'cop' && !c.pax) c.pax = maakAgent();
-    else if (c.state === 'ai' && !c.pax && !TYPES[c.type]?.big && c.type !== 'isetta' && c.id % 0.45 < 0.1)
+    else if (
+      c.state === 'ai' &&
+      !c.pax &&
+      !TYPES[c.type]?.big &&
+      c.type !== 'isetta' &&
+      c.type !== 'motor' &&
+      c.id % 0.45 < 0.1
+    )
       c.pax = outfit();
   }
   return c;

@@ -3,6 +3,7 @@ import { uitlegToets } from '../../engine/kern/toetsen.js';
 import { G } from '../../engine/kern/core.js';
 import { rustig } from '../../engine/kern/rustig.js';
 import { pl } from '../../engine/speler/player.js';
+import { opTwee } from '../../engine/speler/doen.js';
 import { $, el } from './basis.js';
 import { saveSet } from './menu.js';
 import { actief, apparaat, stelNr } from '../../engine/kern/invoer/pad.js';
@@ -130,7 +131,7 @@ const helpRegels = () => {
     [pl.car?.bel === 9 || pl.car?.kit === 'balk' ? tekst('hulp.sirene') : tekst('hulp.claxon'), 'H'],
     [tekst('hulp.driften'), 'Spatie'],
     [tekst('hulp.nitro'), 'Shift'],
-    [tekst('hulp.uitstappen'), 'E'],
+    [tekst(opTwee() ? 'hulp.afstappen' : 'hulp.uitstappen'), 'E'],
   ];
 };
 /** onderaan altijd het beeld: 1 2 3 kiest op straat, bovenaf of miniatuur (de gekozen is gemarkeerd), en daaronder wat je binnen dat beeld nog kunt */

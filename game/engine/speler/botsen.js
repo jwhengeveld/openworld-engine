@@ -7,7 +7,7 @@ import { sparks, puff } from '../effect/fx.js';
 import { scherven, hoor } from '../effect/knal.js';
 import { sfx } from '../geluid/audio.js';
 
-const LICHT = { isetta: 380 },
+const LICHT = { isetta: 380, motor: 290 } /* de motor met zijn rijder */,
   breed = t => Math.max(0.7, t.w);
 /** gewicht in kilo, geschat uit de maten */
 export const massa = type => {

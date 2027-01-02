@@ -582,6 +582,7 @@ export default {
   },
   wagen: {
     mercedesC: 'Mercedes C-klasse coupé',
+    motor: 'Motor',
     mustang: 'Ford Mustang uit 1966',
   },
   samen: {
@@ -601,6 +602,7 @@ export default {
     binnen: '{naam} binnengaan',
     instappen: 'Instappen',
     fiets: 'Fiets pakken',
+    opstappen: 'Opstappen',
     drone: 'Fotodrone. F maakt een foto, P haalt hem terug',
   },
   trein: {

@@ -17,6 +17,8 @@ import { solids, carCircles } from './vast.js';
 import { handDing, pakDing } from '../leven/spul/spul.js';
 import { t } from '../taal/index.js';
 
+/** zit de speler op een fiets of motor (en dus niet erin)? */
+export const opTwee = () => pl.mode !== 'car' || TYPES[pl.car.type].k === 'motor';
 /** zegt wat de speler hier met E kan doen, of null */
 export function nearThing() {
   // wat kan ik hier doen?
@@ -35,9 +37,7 @@ export function nearThing() {
   if (pl.mode === 'boat') return Math.abs(pl.v) < 8 ? { t: 'uit', txt: t('doe.vanBoord'), soft: true } : null;
   if (pl.mode === 'car' && regels.autoVast) return null;
   if (pl.mode !== 'walk')
-    return Math.abs(pl.v) < 6
-      ? { t: 'uit', txt: pl.mode === 'car' ? t('doe.uitstappen') : t('doe.afstappen'), soft: true }
-      : null;
+    return Math.abs(pl.v) < 6 ? { t: 'uit', txt: t(opTwee() ? 'doe.afstappen' : 'doe.uitstappen'), soft: true } : null;
   {
     const q = handDing(pl) || tramThing() || eerste('ding', pl) || glasliftThing(pl) || bootThing(pl);
     if (q) return q;
@@ -67,7 +67,7 @@ export function nearThing() {
       lim = c.state === 'ai' || c.state === 'cop' || TYPES[c.type].big ? 3.8 : 3.3;
     if (d < Math.min(bd, lim) && Math.abs(c.y - pl.y) < 2.2) {
       bd = d;
-      b = { t: 'car', o: c, txt: A ? A.tekst(c) : t('doe.instappen') };
+      b = { t: 'car', o: c, txt: A ? A.tekst(c) : t(TYPES[c.type].k === 'motor' ? 'doe.opstappen' : 'doe.instappen') };
     }
   });
   if (!b)
@@ -159,15 +159,15 @@ export function leave(quiet) {
     solids(p, 0.35, pl.y, 1.7);
     let ok = Math.hypot(p.x - x, p.z - z) < 0.6;
     cars.near(p.x, p.z, 4, c =>
-      carCircles(c, (a, b) => {
-        if (Math.hypot(a - p.x, b - p.z) < 1.05) ok = false;
+      carCircles(c, (a, b, dun) => {
+        if (Math.hypot(a - p.x, b - p.z) < 1.05 - dun) ok = false;
       })
     );
     return ok ? p : null;
   };
   if (pl.mode === 'car') {
     const c = pl.car,
-      w = 1.45,
+      w = opTwee() ? 0.85 : 1.45,
       sx = Math.sin(c.h),
       sz = Math.cos(c.h);
     const p = try_(pl.x - sx * w, pl.z - sz * w) ||

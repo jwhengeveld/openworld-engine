@@ -8,6 +8,7 @@ import { TYPES } from '../bouw/geo.js';
 import { beginContact, contact, eindContact } from '../beeld/contact.js';
 import { season, droogte } from '../beeld/sky.js';
 import { beginMensen, zetMens, eindMensen } from './mensen.js';
+import { helling, zetRijder } from './motorrijder.js';
 import { WAGENS, beginVloot, zetWagen, zetBinnenkant, eindVloot } from './wagens.js';
 import { bouwZwaailicht, beginZwaai, telZwaai, eindZwaai } from './zwaailicht.js';
 import { puff } from '../effect/fx.js';
@@ -43,7 +44,8 @@ const put = (im, x, y, z, h, pitch = 0, roll = 0, s) => {
   return im.n++;
 };
 const near = [],
-  drvCars = [];
+  drvCars = [],
+  motoren = [];
 /** lichtvlekken en lampjes: niet belicht, alleen kleur */
 const licht = (vk, fk, uniforms, o) =>
   new T.ShaderMaterial({
@@ -133,7 +135,7 @@ export function drawActors(pl) {
   beams.n = 0;
   fietslicht.n = 0;
   near.length = 0;
-  drvCars.length = 0;
+  drvCars.length = motoren.length = 0;
   const S_ = G.kijkers ? null : meest(),
     R = S_ ? S_.wagenVer : G.qn === 'laag' ? 130 : G.qn === 'middel' ? 200 : 280;
   cars.near(cx, cz, R, c => {
@@ -159,12 +161,14 @@ export function drawActors(pl) {
   for (const c of near) {
     telZwaai(c, c._d);
     const behind = !G.kijkers && !c.driven && c._d > 22 && (c.x - cx) * fx + (c.z - cz) * fz < -10;
+    const t = TYPES[c.type],
+      los = c.state === 'park' && !c.driven,
+      motor = t.k === 'motor';
+    if (motor && !c.driven && c.state !== 'wreck') c.roll = helling(c, los);
     E.set(c.roll, c.h, c.pitch, 'YZX');
     Q.setFromEuler(E);
     P.set(c.x, c.y, c.z);
     M.compose(P, Q, S1);
-    const t = TYPES[c.type],
-      los = c.state === 'park' && !c.driven;
     const lod =
       c.driven && G.busBinnen && c === pl?.car
         ? -1
@@ -176,7 +180,7 @@ export function drawActors(pl) {
             c.id * 0.998 + 0.001,
             clamp(c.steer, -0.7, 0.7) + (los ? -10 : c.brake ? 10 : 0),
             (c.nood && !los ? 8 : 0) || (c.state === 'wreck' ? 3 : los ? 0 : c.lt),
-            c.deur || c.leeg ? 8 + (c.deur || 0) * 0.9 + (c.leeg ? 2 : 0) : c.bel,
+            motor ? (los ? -1 : 10) : c.deur || c.leeg ? 8 + (c.deur || 0) * 0.9 + (c.leeg ? 2 : 0) : c.bel,
             behind ? 1.2 : Math.max(4.3, t.L),
             c
           );
@@ -184,7 +188,7 @@ export function drawActors(pl) {
       const v = c.v,
         co = Math.cos(c.h),
         si = -Math.sin(c.h),
-        z = Math.random() < 0.5 ? -1 : 1,
+        z = motor ? 0 : Math.random() < 0.5 ? -1 : 1,
         a = t.ax[1],
         sterk = Math.min(1, (Math.abs(v) - 4) / 18);
       puff(
@@ -203,7 +207,9 @@ export function drawActors(pl) {
         1.6
       );
     }
-    if (lod === 0 && !diep) {
+    if (motor) {
+      if (lod >= 0 && lod < 2 && !diep && (c.driven ? pl && !pl.fp : !los && c.state !== 'wreck')) motoren.push(c);
+    } else if (lod === 0 && !diep) {
       if (c.driven) {
         // uit eigen ogen zie je je armen aan het stuur, als het model een stuur heeft
         if (pl && (!pl.fp || t.stuur)) drvCars.push({ c, t, d: pl });
@@ -226,6 +232,7 @@ export function drawActors(pl) {
   meetDreiging(pl);
   beginMensen();
   if (S_ && !S_.dieren) drvCars.length = 0; /* bestuurders achter het glas zie je op die afstand amper */
+  for (const c of motoren) zetRijder(c.driven ? pl : (c.drv ||= maakBestuurder(c)), c, Sh.x);
   for (const { c, t, d, p } of drvCars) {
     E.set(c.roll || 0, c.h, c.pitch || 0, 'YZX');
     Q.setFromEuler(E);
@@ -280,7 +287,11 @@ export function drawActors(pl) {
     G.tekenBoot?.(pl);
   }
   roep('figuren', human, zetMens);
-  G.drawRemotePlayers?.({ zetWagen, zetMens, contact, drawCarKit, human, biker, WAGENS, TYPES }, cx, cz);
+  G.drawRemotePlayers?.(
+    { zetWagen, zetMens, zetRijder, helling, contact, drawCarKit, human, biker, WAGENS, TYPES },
+    cx,
+    cz
+  );
   roep('teken', { biker, bird: drawBird });
   drawTrams(cx, cz);
   drawTreinen();

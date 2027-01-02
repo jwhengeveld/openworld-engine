@@ -349,9 +349,7 @@ const kortNaam = h => h.n.replace(/^[^,]+, /, ''),
 const aanraak = () => document.body.classList.contains('touch');
 /** haltes op de kaart, ruim binnen de rand en langs een weg waar de bus kan komen */
 const opKaart = (p, marge = STAD.live ? 45 : 120) =>
-  p.h
-    .map((i, k) => (i >= 0 && rand(live.haltes[i].x, live.haltes[i].z) > marge ? k : -1))
-    .filter(k => k >= 0);
+  p.h.map((i, k) => (i >= 0 && rand(live.haltes[i].x, live.haltes[i].z) > marge ? k : -1)).filter(k => k >= 0);
 /** uit de andere stad met de tram: op hetzelfde spoor, een stukje de stad in, met dezelfde vaart */
 async function tramAankomst(a, n) {
   await 0;

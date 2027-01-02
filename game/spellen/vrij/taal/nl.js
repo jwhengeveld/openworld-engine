@@ -63,6 +63,7 @@ export default {
     hoeBeginJe: 'Hoe begin je?',
     teVoet: 'Te voet',
     metEenAuto: 'Met een auto',
+    metEenMotor: 'Met een motor',
     kijken: 'Kijken',
     bovenaf: 'Bovenaf',
     opStraat: 'Op straat',

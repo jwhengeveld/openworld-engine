@@ -580,6 +580,7 @@ export default {
   },
   wagen: {
     mercedesC: 'Mercedes C-Class coupé',
+    motor: 'Motorcycle',
     mustang: '1966 Ford Mustang',
   },
   samen: {
@@ -599,6 +600,7 @@ export default {
     binnen: 'Enter {naam}',
     instappen: 'Get in',
     fiets: 'Take the bike',
+    opstappen: 'Get on',
     drone: 'Photo drone. F takes a photo, P brings it back',
   },
   trein: {

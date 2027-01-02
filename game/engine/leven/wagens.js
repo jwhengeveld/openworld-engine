@@ -6,6 +6,7 @@ import { inSpiegel } from '../beeld/spiegel.js';
 import { mats } from './wagenlak.js';
 import { merkStuur } from './stuurwiel.js';
 import { binnenkant } from './binnenkant.js';
+import { zetHelm } from './motorrijder.js';
 import { BEL } from './wagenbeeld.js';
 import { WAGENS, FIETSEN } from './wagenlijst.js';
 export { WAGENS, FIETSEN, kies, rijdtMee } from './wagenlijst.js';
@@ -119,6 +120,7 @@ export async function laadVloot(scene, TYPES, caps) {
         c = caps[n] || 40,
         f = FIETSEN[n],
         ax = i => h.wiel.filter(q => q.f === i).reduce((a, q, _, l) => a + q.c[0] / l.length, 0);
+      if (g.helm) zetHelm(g.helm);
       vloot[n] = [
         new Laag(scene, w, g[0], f ? 14 : fijn, g.g, g[1]),
         new Laag(scene, w, g[1], f ? 40 : mid),
