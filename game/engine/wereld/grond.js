@@ -208,6 +208,11 @@ ${(STAD.regenboog || [])
    if(c==5||c==2||c==7||c==14){ float moss=smoothstep(.65,.84,fbm(vW.xz*.7+5.))*(c==14?.20:.55); a=mix(a,a*vec3(.68,.84,.44),moss*(1.-clamp(lum(a)*2.0,0.,1.))); float gum=smoothstep(.988,.996,vn(vW.xz*5.3)); a*=1.-.25*gum;
     // ingelopen vuil en ingewaaid zand, en steen voor steen een eigen kleur
     a*=1.-.24*smoothstep(.54,.76,fbm(vW.xz*.45+13.)); a=mix(a,vec3(lum(a)*1.2)*vec3(1.16,1.0,.74),.5*smoothstep(.60,.80,fbm(vW.xz*.8+29.))); if(c!=14)a*=.88+.24*h21(floor(q/vec2(.21,.105))+31.)*smoothstep(40.,12.,dist)+.12*(1.-smoothstep(40.,12.,dist)); }
+   if(c==2||c==5||c==7){ // klinkers en tegels leven: opengebroken en net anders teruggelegd, mos in de voegen, ingereden banen
+    float nab=smoothstep(70.,18.,dist); vec2 rs=floor(q/vec2(.21,.105))*vec2(.21,.105), sm_=vec2(15.,8.), si=floor(rs/sm_), sf=(fract(rs/sm_)-.5)*sm_; float sh=h21(si+51.);
+    if(sh>.55){ bool sleuf=sh>.80; vec2 hm=sleuf?vec2(7.6,.30+.25*h21(si+5.)):vec2(.7+1.9*h21(si+5.),.5+1.1*h21(si+7.)); vec2 dd=abs(sf-(h22(si+2.)-.5)*vec2(sleuf?0.:6.,4.))-hm; float in_=step(max(dd.x,dd.y),0.); a*=mix(vec3(1.),mix(vec3(.76,.78,.82),vec3(1.17,1.10,1.02),h21(si+8.)),in_*.85); }
+    float voeg=smoothstep(.80,.42,lum(a)/max(lum(t),.02)), groen=smoothstep(.50,.72,fbm(vW.xz*.27+61.)); a=mix(a,vec3(.050,.078,.020)*(.7+.7*vn(vW.xz*9.)),voeg*groen*.72*nab); r=mix(r,.95,voeg*groen*nab);
+    if(c==2){ float baan=vn(vec2(q.x*.03,q.y*1.05+7.)); a*=.87+.22*baan; } }
    if((c==1||c==2)&&abs(vGN.y)>.9){ // witte drempelmarkering (pianostrepen) op woon- en wijkstraten
     vec2 dc=floor(q/vec2(26.,12.)); float dh=h21(dc+19.3);
     if(dh>.86){ vec2 dp=fract(q/vec2(26.,12.))*vec2(26.,12.)-vec2(13.,6.); float strip=smoothstep(.03,.0,abs(dp.x)-.38)*smoothstep(.02,.0,abs(fract(dp.y/.52)-.5)*.52-.12)*smoothstep(2.4,1.9,abs(dp.y))*smoothstep(75.,18.,dist); float sl=smoothstep(.25,.65,vn(vW.xz*11.)*.6+vn(vW.xz*31.)*.4); a=mix(a,vec3(.56,.55,.52),strip*(.58+.32*sl)); r=mix(r,.55,strip*.6); } }

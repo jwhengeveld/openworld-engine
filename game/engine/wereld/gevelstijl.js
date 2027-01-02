@@ -247,7 +247,7 @@ void facade(inout vec3 col){
  // --- extra's per stijl
  if(s==1&&side>.5&&!top&&!gable&&W>2.6&&fi>.5&&v<nF*Sfh){ // Nieuwegeinse jaren-70/80 borstwerings- en rabatpanelen (uitgelijnd op huisstramien)
    float pan=isBay?step(vf,sl-.02)*step(.04,vf)*step(.28,lu)*step(lu,hw-.28):step(vf,sl-.02)*step(.04,vf)*step(.18,x)*step(x,cw-.18);
-   if(pan>.5&&hb<.92){ vec3 pc=(hb<.62||gm.g>.46)?vec3(.68,.66,.62):hb<.82?vec3(.07,.075,.08):hb<.90?vec3(.055,.088,.064):vec3(.18,.115,.070); float rb=smoothstep(.0,.022,fract(v/.14)); col=pc*(.78+.22*rb); gR=hb>=.90?.68:.50; nt=normalize(vec3(0.,(1.-rb)*.35,1.)); } }
+   if(pan>.5&&hb<.92){ vec3 pc=(hb<.62||gm.g>.46)?vec3(.68,.66,.62):hb<.82?vec3(.07,.075,.08):hb<.90?vec3(.055,.088,.064):vec3(.18,.115,.070); float rb=smoothstep(.0,.022,fract(v/.14)); col=pc*(.78+.22*rb); gR=hb>=.90?.68:.50; nt=normalize(vec3(0.,(1.-rb)*.35,1.)); col*=mix(.80,1.,smoothstep(.0,.10,sl-vf))*mix(.88,1.,smoothstep(.0,.22,vf)); col*=1.-.26*smoothstep(.45,.85,vn(vec2(u*7.+sd,v*.5)))*smoothstep(.1,.9,vf); col=mix(col,col*vec3(.80,.90,.72),.6*smoothstep(.55,.8,fbm(vec2(u*.9+sd*5.,v*1.7)))); } } // panelen: stof onder de dorpel, regenstrepen en een groene waas
  if(s==4&&side<1.5&&side>.5&&v<nF*Sfh&&fi>.5){ // galerij/balkon: witte betonband, kleurpanelen en hekwerk
    if(vf<1.05&&vf>.06){ float bar=step(.45,fract(u/.11)); vec3 pc=hb<.28?vec3(.58,.58,.55):hb<.52?vec3(.12,.22,.32):hb<.76?vec3(.45,.28,.12):vec3(.06,.12,.08); if(hb<.62){col=mix(col,pc,.92);gR=.48;gEm*=.1;} else if(bar>.5||vf>.98){col=vec3(.22);gR=.4;gEm*=.2;} } if(vf>Sfh-.42)col*=.42; }
  if(s==5&&side<1.5&&fi>.5&&v<nF*Sfh&&mod(ci,2.)<.5){ if(vf<1.05&&vf>.05){ float bar=step(.5,fract(u/.1)); if(bar>.5||vf>1.){col=vec3(.03);gR=.35;gEm*=.25;} } if(vf<.05)col=vec3(.4); }
