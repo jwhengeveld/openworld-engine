@@ -15,7 +15,7 @@ import { sfx } from '../engine/geluid/audio.js';
 import { ui } from '../engine/kern/melding.js';
 import { help } from './ui.js';
 import { zetStijl, keuzes } from '../engine/scherm/hud.js';
-import { spelTegel, toonSpel } from '../engine/scherm/start.js';
+import { schikSpellen, spelTegel, toonSpel } from '../engine/scherm/start.js';
 import { toonStart, sluitStart } from './start/start.js';
 import { plekVan } from './start/keuzes.js';
 import { opDeStoep } from './kaart/reizen.js';
@@ -44,6 +44,7 @@ function tekenModiKnoppen() {
       })
     )
   );
+  schikSpellen();
   selectMode(chosen);
 }
 

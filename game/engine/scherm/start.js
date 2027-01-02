@@ -168,6 +168,21 @@ export function spelTegel(m, aan, f) {
   b.onclick = f;
   return b;
 }
+/** hoeveel spellen er naast elkaar passen, zodat ze allemaal tegelijk in beeld staan en de rijen ongeveer even vol zijn */
+export function schikSpellen() {
+  const w = $('modes'),
+    n = w?.children.length;
+  if (!n) return;
+  const b = innerWidth - 48,
+    klein = innerHeight < 560 || innerWidth < 900,
+    /* zo smal mag een tegel worden voor zijn naam nog leesbaar is */ smal = innerWidth < 700 ? 104 : klein ? 84 : 142,
+    rijen = Math.ceil(n / Math.max(1, Math.floor(b / smal)));
+  let naast = Math.ceil(n / rijen);
+  w.style.setProperty('--naast', naast);
+  /* past het in de hoogte niet: smallere tegels, zolang de naam leesbaar blijft */
+  while (w.scrollHeight > w.clientHeight + 1 && b / (naast + 1) > 84) w.style.setProperty('--naast', ++naast);
+}
+addEventListener('resize', schikSpellen);
 let laag = 0;
 /** het grote beeld van het gekozen spel, met een zachte overgang */
 export function toonSpel(m) {
