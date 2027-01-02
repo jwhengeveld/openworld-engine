@@ -8,9 +8,12 @@ const MET_BEELD = new Set(['nieuwegein', 'ijsselstein', 'utrecht', 'ede', 'woude
 const LAND_BEELD = new Set(['nl']);
 
 const bij = naam => new URL(`../../tex/laden/${naam}.webp`, import.meta.url).href;
+const vanLand = land => (LAND_BEELD.has(land) ? 'land-' + land : 'buiten');
+/** het kleine beeld (640 breed) van een stad uit het aanbod, of dat van haar land */
+export const kleinBeeld = (id, land) => bij((MET_BEELD.has(id) ? id : vanLand(land)) + '-klein');
 /** zet het beeld achter het laden: dat van stad id, anders `eigen` (een adres uit haar pakket), anders dat van haar land */
 export function laadbeeld(id, eigen, land) {
-  const adres = MET_BEELD.has(id) ? bij(id) : eigen || bij(LAND_BEELD.has(land) ? 'land-' + land : 'buiten');
+  const adres = MET_BEELD.has(id) ? bij(id) : eigen || bij(vanLand(land));
   document.getElementById('laden')?.style.setProperty('background-image', `url("${adres}")`);
 }
 /** rijdt er een tram in deze stad? */

@@ -26,7 +26,7 @@
 /* een stad zonder eigen foto's: op de plek van het beeld draait de stad zelf */
 body.eigen-beeld #intro:not(.laadt),body.eigen-beeld #intro:not(.laadt) #kies,body.eigen-beeld #intro:not(.laadt) #kies-beeld{background:transparent}
 /* bovenaan: waar je bent, en rechts de taal en het beeld */
-.stad-bar{z-index:1;grid-column:1;grid-row:1;display:flex;flex-wrap:wrap;align-items:center;gap:var(--a3);padding:max(20px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) 0 max(24px,env(safe-area-inset-left))}body:has(#naar-start) .stad-bar{padding-right:210px}
+.stad-bar{z-index:1;grid-column:1;grid-row:1;display:flex;flex-wrap:wrap;align-items:center;gap:var(--a3);padding:max(20px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) 0 max(24px,env(safe-area-inset-left))}body:has(#naar-start) .stad-bar{padding-right:262px}
 .stad-knop{position:relative;display:flex;align-items:center}#kies .plaats{display:flex;align-items:center;max-width:100%;overflow-wrap:break-word;font-size:30px}
 .stad-bar>button{min-height:44px;padding:.35em .9em .2em;background:var(--plaat);font-size:16px;pointer-events:auto}.stad-bar>button:hover{background:var(--vlak)}
 .taalkeuze{position:relative;z-index:1;display:flex;gap:2px;padding:0 6px;border-radius:var(--rond);background:var(--plaat);pointer-events:auto}.stad-bar .taalkeuze{margin-left:auto}.taalkeuze button{min-height:44px;padding:.2em .6em 0;border:0;border-radius:var(--rond);background:none;color:#fff;font-size:16px;font-weight:600;opacity:.85}.taalkeuze button:hover{background:none;opacity:1;text-decoration:underline;text-underline-offset:.3em}.taalkeuze button[aria-pressed=true]{opacity:1;font-weight:800;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:.3em}
@@ -45,18 +45,20 @@ body.eigen-beeld #intro:not(.laadt),body.eigen-beeld #intro:not(.laadt) #kies,bo
 /* tijd, seizoen en beeldkwaliteit: achter een knop, want meestal blijft dat zoals het is */
 .opties{inset:auto;right:max(24px,env(safe-area-inset-right));top:76px;box-sizing:border-box;max-width:calc(100vw - 24px);max-height:calc(100dvh - 90px);margin:0;padding:var(--a4) 20px;overflow:auto;border:0;border-radius:var(--rond);background:var(--diep);color:#fff;box-shadow:var(--sch-los)}.opties:popover-open{display:grid;gap:var(--a4);justify-items:start}.opties fieldset{flex-wrap:wrap}.opties legend{width:100%}#q-uitleg{max-width:46ch;margin-top:calc(var(--a2)*-1);font-size:var(--l1);line-height:1.35;color:var(--zacht)}
 #intro-fs{min-height:32px;padding:.2em 0 0;font-size:var(--l2)}
-#naar-start{left:auto!important;right:max(16px,env(safe-area-inset-right))}/* de link van de site (tools/site.mjs) boven het beeld, niet over de naam van de stad */
+#naar-start{top:max(22px,env(safe-area-inset-top))!important;left:auto!important;right:max(24px,env(safe-area-inset-right))}/* de link van de site (tools/site.mjs) boven het beeld, niet over de naam van de stad */
 
 @media(min-width:1700px) and (min-height:900px){#m-desc{font-size:var(--l4)}#modes .spel b{min-height:38px;padding-inline:10px;font-size:17px}#kies .uitleg{width:min(1180px,100%)}}
 /* ---- kleiner: alles blijft in beeld, alleen de maten gaan omlaag */
 @media(max-width:900px),(max-height:560px){
-.stad-bar{gap:8px;padding:10px max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left))}body:has(#naar-start) .stad-bar{padding-right:170px}#kies .plaats{font-size:20px}.stad-bar>button,.taalkeuze button{min-height:36px;font-size:14px}.opties{top:54px}
+.stad-bar{gap:8px;padding:10px max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left))}body:has(#naar-start) .stad-bar{padding-right:232px}#naar-start{top:max(10px,env(safe-area-inset-top))!important;right:max(14px,env(safe-area-inset-right));min-height:36px!important;padding:0 11px!important;font-size:14px}#kies .plaats{font-size:20px}.stad-bar>button,.taalkeuze button{min-height:36px;font-size:14px}.opties{top:54px}
 #kies .uitleg{width:min(700px,100%);gap:0 var(--a4);padding:8px 16px 6px max(14px,env(safe-area-inset-left))}#m-naam{font-size:24px}#m-desc{font-size:14px;line-height:1.25}#play{min-width:130px;min-height:48px;font-size:20px}
 #modes{--ruim:6px;max-height:64vh;padding:6px max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
 #modes .spel img{aspect-ratio:2}#modes .spel b{min-height:24px;padding:.15em 4px 0;font-size:11.5px;line-height:1}
 }
 /* staand: titel, uitleg en knop onder elkaar */
-@media(max-width:700px){#kies .uitleg{grid-template-columns:minmax(0,1fr);width:100%;border-radius:0}#kies .uitleg>:is(#play,#verder-rij){grid-column:1;grid-row:auto;margin-top:8px}#play{width:100%}#modes .spel img{aspect-ratio:2.3}
+@media(max-width:700px){
+/* de link van de site staat naast de naam van de stad, de knoppen komen eronder */
+body:has(#naar-start) .stad-bar{padding-right:max(14px,env(safe-area-inset-right))}body:has(#naar-start) .stad-knop{flex-basis:100%}#kies .uitleg{grid-template-columns:minmax(0,1fr);width:100%;border-radius:0}#kies .uitleg>:is(#play,#verder-rij){grid-column:1;grid-row:auto;margin-top:8px}#play{width:100%}#modes .spel img{aspect-ratio:2.3}
 #laden h1{font-size:34px}.lijn{padding-top:44px}.lijn::before,.lijn::after{top:52px;height:10px}#l-haltes li{font-size:0}#l-haltes li::before{width:22px;height:22px;top:-1px;border-width:5px}.trammetje{width:96px;margin-left:-96px;top:12px}.stand{grid-template-columns:1fr}#l-pct{order:-1}}
 @media(max-height:560px){.lijn{padding-top:48px}}
 /* liggende telefoon: kleiner en met lucht ertussen, de kolommen zelf blijven gelijk aan de voortgangsbalk */

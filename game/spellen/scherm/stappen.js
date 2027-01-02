@@ -11,6 +11,7 @@ import { landenKlaar } from '../../engine/kern/bron/landladen.js';
 import { stadUitPakket, stadVanAdres } from '../../engine/kern/bron/stadlezen.js';
 import { taal, taalKlaar } from '../../engine/kern/taal/taal.js';
 import { toonTaalkeuze } from '../../engine/scherm/taalkeuze.js';
+import { kleinBeeld } from '../../engine/scherm/laadbeeld.js';
 import { magZien, slotOpen } from '../../engine/kern/slot.js';
 import { slotSchakelaar } from './slot.js';
 import { metNamen, pastBij } from '../overzicht.js';
@@ -48,9 +49,13 @@ function bouw() {
   d.setAttribute('aria-labelledby', 'st-kop');
   const spoor = el('ol', { id: 'st-spoor' });
   STAPPEN.forEach((_, i) => {
-    const b = knop('', () => naar(i), { id: 'st-' + i });
-    b.append(el('b'), el('small'));
-    spoor.append(el('li', {}, b));
+    spoor.append(
+      el(
+        'li',
+        {},
+        knop('', () => naar(i), { id: 'st-' + i })
+      )
+    );
   });
   const talen = el('div', { className: 'taalkeuze' }),
     status = el('p', { id: 'st-meld' });
@@ -62,7 +67,7 @@ function bouw() {
     el(
       'section',
       { id: 'st-vak' },
-      el('h2', { id: 'st-kop' }),
+      el('h2', { id: 'st-kop', tabIndex: -1 }),
       el('p', { id: 'st-uitleg' }),
       status,
       el('u', { className: 'op-balk', id: 'st-balk', hidden: true }, el('s')),
@@ -118,8 +123,10 @@ async function naar(i) {
   meld('');
   await teken();
   $('st-vak').scrollTop = 0;
-  $('st-inhoud').querySelector('[aria-checked=true],button,input')?.focus();
+  begin();
 }
+/** de focus op wat al gekozen is, anders op de kop: daar leest een schermlezer verder */
+const begin = () => ($('st-inhoud').querySelector('[aria-checked=true]') || $('st-kop')).focus();
 function verder() {
   if (stap < 3) return void naar(stap + 1);
   const u = new URL(location.href);
@@ -133,7 +140,7 @@ function verder() {
   location.href = u;
 }
 
-/** één vak om te kiezen: de naam en één korte regel. `zoek` is wat het zoekveld verder nog mag vinden */
+/** één regel om te kiezen: de naam en iets korts erover. `zoek` is wat het zoekveld verder nog mag vinden */
 function regel(naam, onder, aan, kies, zoek = '') {
   const b = knop('', kies, { className: 'st-regel' });
   b.append(el('b', { textContent: naam }), el('small', { textContent: onder || '' }));
@@ -142,8 +149,24 @@ function regel(naam, onder, aan, kies, zoek = '') {
   b.setAttribute('aria-checked', aan ? 'true' : 'false');
   return b;
 }
-const groep = (naam, L) => {
-    const g = el('div', { className: 'st-lijst' }, ...L);
+/** een keuze op foto: met `onder` staat de naam op een bord in de foto en is dit de regel eronder */
+function tegel(naam, beeld, aan, kies, onder) {
+  const b = knop('', kies, { className: 'st-tegel' }),
+    im = el('img', { alt: '', width: 320, height: 180, loading: 'lazy', src: beeld }),
+    bord = el('b', { textContent: naam });
+  im.onerror = () => im.remove();
+  if (onder == null) b.append(el('i', {}, im), bord);
+  else {
+    bord.className = 'op-bord';
+    b.append(el('i', {}, im, bord), el('small', { textContent: onder }));
+  }
+  b.dataset.zoek = [naam, onder].join(' ');
+  b.setAttribute('role', 'radio');
+  b.setAttribute('aria-checked', aan ? 'true' : 'false');
+  return b;
+}
+const groep = (naam, L, soort = 'st-lijst') => {
+    const g = el('div', { className: soort }, ...L);
     g.setAttribute('role', 'radiogroup');
     g.setAttribute('aria-label', naam);
     return g;
@@ -207,7 +230,7 @@ const INHOUD = {
           q: aanbod.landen.find(q => q.id === landPakket(code)),
           er: klaar.includes(code),
         }))
-      ).sort((a, b) => b.er - a.er); // wat er al is staat vooraan
+      );
     if (!L.length && aanbod.fout)
       meld(t(navigator.onLine === false ? 'stadkeuze.geenNet' : 'stadkeuze.geenLijst'), true);
     const kies = async l => {
@@ -219,6 +242,7 @@ const INHOUD = {
       ander = regel(t('stappen.anderLand'), t('stappen.anderLandUitleg'), keus.land === '', () =>
         kies({ code: '', er: true })
       );
+    L.sort((a, b) => steden(b.code) - steden(a.code) || b.er - a.er); // landen met steden vooraan, dan wat er al is
     delete ander.dataset.zoek; // staat er altijd
     return [
       ...zoekveld(t('stappen.zoekLand'), L.length),
@@ -233,7 +257,8 @@ const INHOUD = {
             () => kies(l),
             l.code + ' ' + (l.q ? over(l.q) : '')
           );
-        }).concat(ander)
+        }).concat(ander),
+        'st-lijst st-land'
       ),
       vanAnderen('land', aanbod.landen, await pakketLijst().catch(() => [])),
     ];
@@ -255,7 +280,7 @@ const INHOUD = {
         await naar(2);
       },
       [veld] = zoekveld(t('stappen.zoekPlaats'), 0, true),
-      uit = el('div', {}),
+      uit = el('div', { className: 'st-gevonden' }),
       vorm = el(
         'form',
         { className: 'st-zoek' },
@@ -272,41 +297,35 @@ const INHOUD = {
       const P = await zoek(v, keus.land).catch(() => null);
       if (ik !== beurt) return;
       uit.replaceChildren(
-        P?.length
-          ? groep(
-              t('stappen.zelf'),
-              P.map(p =>
-                regel(p.naam, p.uitleg, false, () => {
-                  keus.stad = { plek: p.la.toFixed(4) + ',' + p.lo.toFixed(4), naam: p.naam };
-                  keus.spel = null;
-                  naar(2);
-                })
-              )
-            )
-          : el('p', { textContent: t(P ? 'stappen.nietGevonden' : 'stadkeuze.geenNet') })
+        ...(P?.length
+          ? [
+              groep(
+                t('stappen.zelf'),
+                P.map(p =>
+                  regel(p.naam, p.uitleg, false, () => {
+                    keus.stad = { plek: p.la.toFixed(4) + ',' + p.lo.toFixed(4), naam: p.naam };
+                    keus.spel = null;
+                    naar(2);
+                  })
+                )
+              ),
+              el('p', { textContent: t('stappen.zelfUitleg') }),
+            ]
+          : [el('p', { textContent: t(P ? 'stappen.nietGevonden' : 'stadkeuze.geenNet') })])
       );
     };
     return [
       vorm,
       uit,
-      el('p', { className: 'st-tip', textContent: t('stappen.zelfUitleg') }),
-      ...(L.length
-        ? [
-            el('h3', { textContent: t('stappen.kant') }),
-            groep(
-              t('stappen.kant'),
-              L.map(s =>
-                regel(
-                  s.naam,
-                  keus.land ? streekEnLand(s.regio).streek : regioTekst(s.regio, taal()),
-                  keus.stad?.id === s.id,
-                  () => kies(s),
-                  over(s)
-                )
-              )
-            ),
-          ]
-        : []),
+      groep(
+        t('stappen.kant'),
+        L.map(s => {
+          const { streek, land } = streekEnLand(s.regio),
+            waar = heeft.has(s.id) ? t('beheer.opApparaat') : keus.land ? streek : regioTekst(s.regio, taal());
+          return tegel(s.naam, kleinBeeld(s.id, land.toLowerCase()), keus.stad?.id === s.id, () => kies(s), waar);
+        }),
+        'st-tegels'
+      ),
       vanAnderen('stad', aanbod.steden, er, hoort),
     ];
   },
@@ -321,30 +340,23 @@ const INHOUD = {
         keus.spel = s;
         naar(3);
       },
-      tegel = (id, naam, beeld, volwassen) => {
-        const b = knop('', () => kies({ id, naam, volwassen }), { className: 'spel' }),
-          im = el('img', { alt: '', width: 320, height: 180, loading: 'lazy', src: beeld });
-        im.onerror = () => im.remove();
-        b.append(im, el('b', { textContent: naam }));
-        b.setAttribute('role', 'radio');
-        b.setAttribute('aria-checked', keus.spel?.id === id ? 'true' : 'false');
-        return b;
-      },
-      tegels = el(
-        'div',
-        { className: 'st-spellen' },
-        ...spellen
-          .filter(s => magZien(s) && pastBij(s, raw))
-          .map(s => tegel(s.id, s.tekst(keus.stad.naam), `tex/spel/${s.id}-klein.webp`, s.volwassen)),
-        ...pakketten.flatMap(m =>
-          (m.spellen || [])
-            .filter(magZien)
-            .map(s => tegel(`${m.id}/${s.id}`, s.naam, m.bases[0] + (s.beeld || ''), s.volwassen))
-        )
+      spel = (id, naam, beeld, volwassen) =>
+        tegel(naam, beeld, keus.spel?.id === id, () => kies({ id, naam, volwassen })),
+      tegels = groep(
+        t('stappen.spel'),
+        [
+          ...spellen
+            .filter(s => magZien(s) && pastBij(s, raw))
+            .map(s => spel(s.id, s.tekst(keus.stad.naam), `tex/spel/${s.id}-klein.webp`, s.volwassen)),
+          ...pakketten.flatMap(m =>
+            (m.spellen || [])
+              .filter(magZien)
+              .map(s => spel(`${m.id}/${s.id}`, s.naam, m.bases[0] + (s.beeld || ''), s.volwassen))
+          ),
+        ],
+        'st-tegels st-spellen'
       ),
       nieuw = opNaam(aanbod.spellen.filter(q => !heeft.has(q.id)));
-    tegels.setAttribute('role', 'radiogroup');
-    tegels.setAttribute('aria-label', t('stappen.spel'));
     return [
       ...zoekveld(t('beheer.zoek'), nieuw.length),
       tegels,
@@ -370,7 +382,7 @@ const INHOUD = {
       ...zoekveld(t('beheer.zoek'), L.length),
       el(
         'div',
-        { className: 'st-lijst st-breed' },
+        { className: 'st-lijst' },
         ...L.map(q => {
           const m = er.includes(q) ? q : null,
             v = el('input', { type: 'checkbox', checked: !!m && codeAan(m, codeBeleid()) });
@@ -421,8 +433,9 @@ async function teken() {
     ];
   STAPPEN.forEach((s, i) => {
     const b = $('st-' + i);
-    b.firstChild.textContent = `${i + 1}. ${t('stappen.' + s)}`;
-    b.lastChild.textContent = gekozen[i];
+    b.textContent = gekozen[i] || t('stappen.' + s);
+    b.setAttribute('aria-label', [`${i + 1}. ${t('stappen.' + s)}`, gekozen[i]].filter(Boolean).join(': '));
+    b.parentNode.className = i < stap ? 'af' : '';
     b.disabled = !open(i);
     if (i === stap) b.setAttribute('aria-current', 'step');
     else b.removeAttribute('aria-current');
@@ -463,5 +476,5 @@ export async function toonStappen({ eersteKeer = false } = {}) {
   if (!d.open) d.showModal();
   meld('');
   await teken();
-  $('st-inhoud').querySelector('button')?.focus();
+  begin();
 }

@@ -782,7 +782,7 @@ Alle schermen delen een opmaaklaag in `engine/scherm/opmaak/`, in de stijl van d
 | `op-balk` | voortgang: `<u class="op-balk"><s style="transform:scaleX(.4)"></s></u>` |
 | `op-raak` | aanraakknop over het spelbeeld |
 
-Daarna komen per scherm: `css/game.css` (de pagina en lagen), `hud.css` (tijdens het spelen), `begin.css`, `menu.css` en `uitslag.css`. Regels: letters over het spelbeeld staan altijd op een effen vlak, geen kleurverloop of vervaging, geen tekst onder 13 px, en niets beweegt zonder reden (`prefers-reduced-motion` zet alles stil).
+Daarna komen per scherm: `css/game.css` (de pagina en lagen), `hud.css` (tijdens het spelen), `begin.css`, `stappen.css` (land, stad, spel en extra’s kiezen; als enige licht), `menu.css` en `uitslag.css`. Regels: letters over het spelbeeld staan altijd op een effen vlak, geen kleurverloop of vervaging, geen tekst onder 13 px, en niets beweegt zonder reden (`prefers-reduced-motion` zet alles stil).
 
 ### Elk spel zijn eigen interface
 
