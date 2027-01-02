@@ -37,6 +37,9 @@ export function plekken(K, naam, ziek, zaad) {
         }
     if (d.length > best.length) best = d;
   }
+  /** een stuk stad dat nog gemaakt moet worden is geen plek om te beginnen: het laden zou erop wachten */
+  const af = (x, y) => !K.af || K.af(x, y),
+    verVan0 = ([x, z]) => Math.hypot(x, z) + (af(x, -z) ? 0 : 1e5);
   const rand = ([x, z]) => Math.min(x - V.x, V.x + V.w - x, z - V.z, V.z + V.h - z),
     voet = K.edges.filter(e => e.k === 8 || e.k === 9 || e.k === 5);
   let begin = null;
@@ -49,7 +52,7 @@ export function plekken(K, naam, ziek, zaad) {
     let m = 1e9;
     for (const e of voet)
       for (let i = 0; i < e.q.length; i += 2) {
-        let d = Math.hypot(e.q[i], e.q[i + 1]);
+        let d = Math.hypot(e.q[i], e.q[i + 1]) + (af(e.q[i], e.q[i + 1]) ? 0 : 1e5);
         if (d < m) d += krap(e.q[i], e.q[i + 1]);
         if (d < m && !K.opTop(e.q[i], e.q[i + 1]) && ![1, 17, 18].includes(K.op(e.q[i], e.q[i + 1]))) {
           m = d;
@@ -61,8 +64,7 @@ export function plekken(K, naam, ziek, zaad) {
   if (begin) uit.start = begin;
   if (best.length < 8) {
     const q =
-      begin ||
-      (plek.size ? [...plek.values()].sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0].map(Math.round) : [0, 0]);
+      begin || (plek.size ? [...plek.values()].sort((a, b) => verVan0(a) - verVan0(b))[0].map(Math.round) : [0, 0]);
     uit.startWeg = q;
     uit.start ??= q;
     return uit;
@@ -206,7 +208,9 @@ export function plekken(K, naam, ziek, zaad) {
     rz = Math.max(V.h / 2 - 600, V.h * 0.3),
     kl = Math.min(1, Math.min(V.w, V.h) / 2000),
     heel = a => a.map(Math.round);
-  const s0 = plek.get(bij(0, 0));
+  const s0 = K.af
+    ? best.map(k => plek.get(k)).reduce((a, b) => (verVan0(b) < verVan0(a) ? b : a))
+    : plek.get(bij(0, 0));
   uit.startWeg = heel(s0);
   uit.start ??= uit.startWeg;
   uit.races = [];

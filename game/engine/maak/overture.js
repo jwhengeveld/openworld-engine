@@ -1,6 +1,10 @@
 // Gebouwen uit Overture Maps: een PMTiles-bestand van de hele wereld, met range-verzoeken rechtstreeks uit de browser gelezen (geen sleutel). Alleen de tegels van dit stuk.
 // Opbouw van het bestand: https://github.com/protomaps/PMTiles (spec v3); de tegels zijn Mapbox Vector Tiles. Geeft gebouwen in de vorm van aanvullen.js.
-const BASIS = 'https://tiles.overturemaps.org/',
+/** waar de uitgaven staan: eerst de opslag van Overture zelf, dan het adres dat ze begin 2027 sloten (fout 410) */
+const BASIS = [
+    'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/',
+    'https://tiles.overturemaps.org/',
+  ],
   CATALOGUS = 'https://stac.overturemaps.org/catalog.json',
   Z = 14;
 /** de nieuwste uitgave, of deze als de catalogus niet antwoordt */ const UITGAVE = '2026-12-16.0';
@@ -191,11 +195,11 @@ const pakUit = async b =>
   new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 let open = null;
 /** het bestand openen: welke uitgave, de kop en de hoofdmap. Eén keer per hulpdraad */
-async function bestand() {
+async function bestand(nr = 0) {
   const c = await fetch(CATALOGUS, { signal: AbortSignal.timeout(4000) })
       .then(r => r.json())
       .catch(() => null),
-    url = `${BASIS}${/^[\d.-]+$/.test(c?.latest) ? c.latest : UITGAVE}/buildings.pmtiles`,
+    url = `${BASIS[nr]}${/^[\d.-]+$/.test(c?.latest) ? c.latest : UITGAVE}/buildings.pmtiles`,
     stuk = async (a, n) => {
       // niet uit de tussenopslag van de browser: die voegt anders eigen koppen toe, en de server weigert de controle vooraf die daarbij hoort
       const r = await fetch(url, {
@@ -206,8 +210,11 @@ async function bestand() {
       if (r.status !== 206) throw Error('Overture ' + r.status);
       return new Uint8Array(await r.arrayBuffer());
     },
-    kop = await stuk(0, 127),
-    dv = new DataView(kop.buffer),
+    kop = await stuk(0, 127).catch(e => {
+      if (nr + 1 >= BASIS.length) throw e;
+    });
+  if (!kop) return bestand(nr + 1);
+  const dv = new DataView(kop.buffer),
     op = o => Number(dv.getBigUint64(o, true)),
     mappen = new Map(),
     mapOp = async (a, n) => {

@@ -345,6 +345,8 @@ export async function bouw(
   const later = opdracht.filter(q => !vast.includes(q)),
     K = geheel(V, L, grof, IN, later.length ? schetsVan(O, V) : null),
     r = toeval(zaad);
+  if (later.length)
+    K.af = (x, y) => vast.some(q => q.a === Math.floor(x / (VAK * T)) && q.b === Math.floor(y / (VAK * T)));
   wegen(K, O);
   h.kijk?.(K, L, O);
   const straten = controle(K, O, lijst?.L, in_);

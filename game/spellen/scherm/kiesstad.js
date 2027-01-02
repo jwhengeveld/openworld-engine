@@ -10,7 +10,7 @@ export async function toonStadkeuze() {
   const info = await laadEngineInfo().catch(() => null),
     kop = document.querySelector('#laden h1');
   if (kop && info?.naam) kop.textContent = document.title = info.naam;
-  laadbeeld('utrecht'); // er is nog geen stad gekozen: een mooi uitzicht
+  laadbeeld('', '', 'nl'); // er is nog geen stad gekozen
   document.querySelector('#laden .bord')?.setAttribute('hidden', '');
   await toonStappen({ eersteKeer: true });
   await new Promise(() => {}); // de laatste stap gaat naar een ander adres

@@ -4,10 +4,14 @@
 const MET_BEELD = new Set(['nieuwegein', 'ijsselstein', 'utrecht', 'ede', 'woudenberg', 'veenendaal']),
   MET_TRAM = new Set(['nieuwegein', 'ijsselstein', 'utrecht']);
 
-/** zet het beeld van stad id achter het laden; kent het spel die stad niet, dan `eigen` (een adres uit haar pakket), anders blijft het effen */
-export function laadbeeld(id, eigen) {
-  const adres = MET_BEELD.has(id) ? new URL(`../../tex/laden/${id}.webp`, import.meta.url).href : eigen;
-  if (adres) document.getElementById('laden')?.style.setProperty('background-image', `url("${adres}")`);
+/** landen met een algemeen beeld (tex/laden/land-<code>.webp), voor een stad die zelf geen beeld heeft; een ander land krijgt buiten.webp, een landschap dat overal kan zijn */
+const LAND_BEELD = new Set(['nl']);
+
+const bij = naam => new URL(`../../tex/laden/${naam}.webp`, import.meta.url).href;
+/** zet het beeld achter het laden: dat van stad id, anders `eigen` (een adres uit haar pakket), anders dat van haar land */
+export function laadbeeld(id, eigen, land) {
+  const adres = MET_BEELD.has(id) ? bij(id) : eigen || bij(LAND_BEELD.has(land) ? 'land-' + land : 'buiten');
+  document.getElementById('laden')?.style.setProperty('background-image', `url("${adres}")`);
 }
 /** rijdt er een tram in deze stad? */
 export const heeftTram = (id, stad) => MET_TRAM.has(id) || !!stad?.tram;
