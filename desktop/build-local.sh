@@ -43,6 +43,8 @@ const cfg = Object.assign({}, pkg.build, {
 });
 for (const id of process.env.LOS.split('\n').filter(Boolean)) cfg.extraResources[0].filter.push('!steden/' + id + '/**');
 fs.writeFileSync(process.env.MNT + '/local-config.json', JSON.stringify(cfg, null, 2));
+cfg.mac.target = cfg.mac.target.slice(0, 1); // alleen de dmg, voor als die over moet
+fs.writeFileSync(process.env.MNT + '/dmg-config.json', JSON.stringify(cfg, null, 2));
 NODE
 
 TMPDIR="$MNT/tmp" ELECTRON_BUILDER_CACHE="$MNT/cache" CSC_IDENTITY_AUTO_DISCOVERY=false \
@@ -57,8 +59,17 @@ if [ -x "$MNT/out/mac-arm64/$NAAM.app/Contents/MacOS/$NAAM" ]; then
   wait "$PID" >/dev/null 2>&1 || true
 fi
 
-# een dmg gaat soms bij het maken stuk en opent dan niet: nakijken voor hij ergens heen gaat
-hdiutil verify "$MNT/out/$KOP-${VER}-mac-arm64.dmg" >/dev/null 2>&1 || { echo "FOUT: de dmg is beschadigd. Bouw opnieuw."; exit 1; }
+# een dmg gaat soms bij het maken stuk en opent dan niet: nakijken voor hij ergens heen gaat, en zo nodig alleen de dmg opnieuw maken
+DMG="$MNT/out/$KOP-${VER}-mac-arm64.dmg"
+POGING=1
+until hdiutil verify "$DMG" >/dev/null 2>&1; do
+  [ "$POGING" -lt 4 ] || { echo "FOUT: de dmg is vier keer beschadigd uit het maken gekomen."; exit 1; }
+  POGING=$((POGING + 1))
+  echo "=== De dmg is beschadigd; poging $POGING ==="
+  rm -f "$DMG" "$DMG.blockmap"
+  TMPDIR="$MNT/tmp" ELECTRON_BUILDER_CACHE="$MNT/cache" CSC_IDENTITY_AUTO_DISCOVERY=false \
+    npx electron-builder --mac dmg --arm64 --publish never --config "$MNT/dmg-config.json" --prepackaged "$MNT/out/mac-arm64/$NAAM.app"
+done
 
 mkdir -p "$SCRIPT_DIR/release"
 rm -f "$SCRIPT_DIR/release/$KOP-${VER}-mac-arm64."* "$SCRIPT_DIR/release/latest-mac.yml"
