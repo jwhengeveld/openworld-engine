@@ -572,7 +572,7 @@ SOFTWARE.
 
 ------------------------------------------
 
-Tampere 2027 (alleen code: zonnevlekken onder bomen, de fotostand met onscherpte, en de vormen van de motor en de helm in tools/modellen/motor)
+Tampere 2027 (alleen code: zonnevlekken onder bomen, zonlicht door bladeren, de fotostand met onscherpte, en de vormen van de motor en de helm in tools/modellen/motor)
 https://github.com/technodromeltd/tampere-2027
 
 MIT License

@@ -4,18 +4,21 @@ import { terrain } from '../../kern/core.js';
 import { G } from '../../kern/staat.js';
 
 const N = 251,
+  F = 1000 /* vakjes van 25 cm */,
   kaarten = new WeakMap(),
   GRAS = new Set([10, 23, 12, 11, 0]);
 
-/** de driehoeken van een tegel in een raster van een meter zetten */
+/** de driehoeken van een tegel in een raster van een meter (hoogte) en van 25 cm (staat hier gras?) zetten */
 function teken(t) {
   const H = new Float32Array(N * N).fill(NaN),
+    M = new Uint8Array(F * F),
+    uit = { H, M },
     m = t.m?.find(q => q.material === G.groundMat),
     g = m?.geometry,
     at = g?.attributes.aP,
     an = g?.attributes.aN,
     I = g?.index?.array;
-  if (!at?.array?.length && !at?.data?.array?.length) return H;
+  if (!at?.array?.length && !at?.data?.array?.length) return null;
   const lees = a => {
       const A = a.isInterleavedBufferAttribute ? a.data.array : a.array,
         st = a.isInterleavedBufferAttribute ? a.data.stride : a.itemSize,
@@ -40,6 +43,24 @@ function teken(t) {
     }
     const d = (Z[1] - Z[2]) * (X[0] - X[2]) + (X[2] - X[1]) * (Z[0] - Z[2]);
     if (Math.abs(d) < 1e-4) continue;
+    // per rij van 25 cm de strook binnen de driehoek
+    const r0 = Math.max(0, Math.ceil(Math.min(Z[0], Z[1], Z[2]) * 4 - 0.5)),
+      r1 = Math.min(F - 1, Math.floor(Math.max(Z[0], Z[1], Z[2]) * 4 - 0.5));
+    for (let r = r0; r <= r1; r++) {
+      const z = (r + 0.5) / 4;
+      let l = 1e9,
+        m1 = -1e9;
+      for (let k = 0; k < 3; k++) {
+        const j = (k + 1) % 3;
+        if (Z[k] === Z[j] || (z - Z[k]) * (z - Z[j]) > 0) continue;
+        const x = X[k] + ((X[j] - X[k]) * (z - Z[k])) / (Z[j] - Z[k]);
+        if (x < l) l = x;
+        if (x > m1) m1 = x;
+      }
+      const c0 = Math.max(0, Math.ceil(l * 4 - 0.5)),
+        c1 = Math.min(F - 1, Math.floor(m1 * 4 - 0.5));
+      if (c1 >= c0) M.fill(1, r * F + c0, r * F + c1 + 1);
+    }
     const a0 = Math.max(0, Math.ceil(Math.min(...X) - 0.5)),
       a1 = Math.min(N - 1, Math.floor(Math.max(...X) + 0.5)),
       b0 = Math.max(0, Math.ceil(Math.min(...Z) - 0.5)),
@@ -56,16 +77,23 @@ function teken(t) {
         if (buiten <= 0 || Number.isNaN(H[k])) H[k] = h;
       }
   }
-  return H;
+  return uit;
 }
-/** hoogte van het getekende gras op x, z; zonder getekend vlak die van de hoogtekaart */
+const vak = v => Math.max(0, Math.min(F - 1, (v * 4) | 0)),
+  gras = (M, a, b) => M[vak(b) * F + vak(a)];
+/** hoogte van het getekende gras op x, z, of null als er iets anders ligt (weg, stoep, water); zonder getekend vlak die van de hoogtekaart */
 export function grasHoogte(x, z) {
   const t = tegelOp(x, z);
   if (!t) return terrain(x, z);
-  let H = kaarten.get(t);
-  if (!H) kaarten.set(t, (H = teken(t)));
+  let K = kaarten.get(t);
+  if (K === undefined) kaarten.set(t, (K = teken(t)));
+  if (!K) return terrain(x, z);
   const a = x - t.ix * 250,
-    b = z + (t.iy + 1) * 250,
+    b = z + (t.iy + 1) * 250;
+  /* een pol is breder dan een punt: ook een handbreedte opzij moet het gras zijn, anders hangt hij over de stoeprand */
+  if (!gras(K.M, a - 0.25, b) || !gras(K.M, a + 0.25, b) || !gras(K.M, a, b - 0.25) || !gras(K.M, a, b + 0.25))
+    return null;
+  const H = K.H,
     i = Math.min(N - 2, a | 0),
     j = Math.min(N - 2, b | 0),
     u = a - i,

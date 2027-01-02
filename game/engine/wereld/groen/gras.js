@@ -125,9 +125,11 @@ function raster(g, cx, cz, straal, ruimte, teken) {
       c = cls(x, z);
     if (c !== 10 && c !== 23 && !(c === 12 && r < 0.3)) continue;
     if (G.geenGras && G.geenGras(x, z)) continue;
+    const y = grasHoogte(x, z);
+    if (y === null) continue;
     const o = q * 4;
     A[o] = x;
-    A[o + 1] = grasHoogte(x, z) - 0.005;
+    A[o + 1] = y - 0.005;
     A[o + 2] = z;
     A[o + 3] = teken * (c === 23 ? 0.32 : 0.085) * (0.6 + 0.9 * hash2(a * 3, b));
     q++;

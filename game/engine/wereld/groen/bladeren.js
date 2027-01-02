@@ -85,9 +85,14 @@ export const bladM = (tB, rand) =>
       zacht(),
     fRough: 'roughnessFactor=mix(.60,.42,uWet);',
     fMat: 'material.specularF90=.35;',
+    blad: '1.25-.55*vA',
     fNormal: 'normal=normalize(vNormal);', // geen omgeklapte normaal: zachte bolbelichting
     fEmis:
-      '{ vec3 V=normalize(cameraPosition-vW); float tz=max(0.,dot(-V,uSun)); float t2=tz*tz; float bk=t2*.55+.18+t2*t2*t2*1.9*smoothstep(.15,.85,vA); totalEmissiveRadiance+=diffuseColor.rgb*(vec3(1.16,1.14,.40)*uSunCol*(bk*.25*vA*(.34+.66*smoothstep(.05,.55,uSun.y)))+uAmb*vec3(.62,.66,.38)*(.40+.75*vA)); totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,.26); }',
+      // in de telefoonstand geen licht door het blad heen (mat.js, doorBlad): daar een gloed zonder schaduw
+      (G.q?.simpel
+        ? '{ vec3 V=normalize(cameraPosition-vW); float tz=max(0.,dot(-V,uSun)); float t2=tz*tz; float bk=t2*.55+.18+t2*t2*t2*1.9*smoothstep(.15,.85,vA); totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.16,1.14,.40)*uSunCol*(bk*.25*vA*(.34+.66*smoothstep(.05,.55,uSun.y)));'
+        : '{ totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.04,1.10,.62)*uSunCol*(.05*vA);') +
+      ' totalEmissiveRadiance+=diffuseColor.rgb*(uAmb*vec3(.62,.66,.38)*(.40+.75*vA)+lampLight(vW,.26)); }',
   });
 /** Het plaatje van een verre boom is een raster van x bij y vakjes, zodat het als een kroon naar je toe kan bollen.
  *  Plat sneden buurbomen elkaar met een rechte naad, en lag de halve boom in de schaduw van zijn eigen schaduwplaatje */
@@ -168,7 +173,11 @@ export function plat(uni, shrub) {
       'vec3 qn=texture2D(tIN,vUv2).xyz*2.-1.; normal=normalize((viewMatrix*vec4(vCx*qn.x+vec3(0,1,0)*qn.y+vCz*max(qn.z,.12),0.)).xyz);',
     fMat: 'material.specularColor=vec3(.02); material.specularColorBlended=vec3(.02); material.specularF90=.1;',
     fEmis:
-      '{ vec3 V=normalize(cameraPosition-vW); totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.12,1.12,.48)*uSunCol*(pow(max(0.,dot(-V,uSun)),2.)*.5+.14+pow(max(0.,dot(-V,uSun)),6.)*1.5*smoothstep(.3,.9,vH))*.19*(.34+.66*smoothstep(.05,.55,uSun.y))+diffuseColor.rgb*uAmb*vec3(.50,.54,.32); totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vW,.26); }',
+      (G.q?.simpel
+        ? '{ vec3 V=normalize(cameraPosition-vW); totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.12,1.12,.48)*uSunCol*(pow(max(0.,dot(-V,uSun)),2.)*.5+.14+pow(max(0.,dot(-V,uSun)),6.)*1.5*smoothstep(.3,.9,vH))*.19*(.34+.66*smoothstep(.05,.55,uSun.y));'
+        : '{ totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.04,1.10,.62)*uSunCol*.04;') +
+      ' totalEmissiveRadiance+=diffuseColor.rgb*(uAmb*vec3(.50,.54,.32)+lampLight(vW,.26)); }',
+    blad: '1.25-.45*smoothstep(.3,.95,vH)',
   });
 }
 /** zachte donkere plek op de grond onder elke kroon: daar komt minder hemellicht, ook als de zon er niet op staat */

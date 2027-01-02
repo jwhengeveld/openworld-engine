@@ -234,6 +234,27 @@ const mag = (stuk, later) => {
   return '';
 };
 
+/** Zonlicht dat door een blad heen valt, met de schaduw erin: groen slikt blauw en rood, een dik of schuin blad laat minder door, en tegen de zon in licht de rand op.
+ *  Naar het bladmodel van Tampere 2027 (MIT, The Meanwhile in Tampere contributors) */
+function doorBlad(m, dik, herfst) {
+  const f = m.direct;
+  m.direct = function (q, ...rest) {
+    f.call(this, q, ...rest);
+    const { lightDirection: L, lightColor, reflectedLight } = q,
+      nl = S.normalView.dot(L).toVar(),
+      tegen = S.positionViewDirection.negate().dot(L).max(0),
+      slik = S.mix(S.vec3(0.58, 0.3, 1.14), S.vec3(0.24, 0.68, 1.64), herfst),
+      door = S.exp(slik.mul(dik).div(nl.abs().mul(0.38).add(0.62)).negate()),
+      lob = nl.negate().max(0).mul(0.74).add(0.14).add(tegen.pow(5).mul(1.55));
+    reflectedLight.directDiffuse.addAssign(
+      lightColor
+        .mul(S.diffuseColor.rgb)
+        .mul(door)
+        .mul(lob)
+        .mul(1 / Math.PI)
+    );
+  };
+}
 const Ng = B =>
   class extends B {
     constructor(p) {
@@ -312,6 +333,7 @@ const Ng = B =>
       const m = super.setupLightingModel(b),
         h = this.ng,
         e = this._env;
+      if (h?.blad) doorBlad(m, reken(h.blad, e), e.pak('uAut'));
       if (h?.fAo) {
         const f = m.indirect;
         m.indirect = function (q) {
@@ -478,6 +500,7 @@ export function patch(
   {
     refl,
     glad,
+    blad,
     vHead = '',
     vBegin = '',
     vNormal = '',
@@ -528,6 +551,7 @@ export function patch(
       id: key ? key + '#' + nr++ : 'm' + nr++,
       refl,
       glad,
+      blad,
       hal,
       omgf,
       envK,
