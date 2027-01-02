@@ -95,6 +95,13 @@ export async function water() {
  gRuw=mix(clamp(.028+smoothstep(.2,2.6,fw)*(.045+.11*vlaag),.028,.2)*mix(1.,.55,gHelder),.55,gKroos);
  normal=normalize((viewMatrix*vec4(normalize(vec3(-q.x,1.,-q.y)),0.)).xyz); }`,
       fRough: 'roughnessFactor=gRuw;',
+      // langs een strand zie je de zandbodem door het water, met een dun schuimrandje dat op en neer loopt
+      fEnd:
+        echt && helder.length
+          ? /* glsl */ `if(gHelder>.5){ vec3 op=(viewMatrix*vec4(vW,1.)).xyz; vec2 su=opScherm(op).xy; float zd=diepOp(su), lg=(cameraPosition.y-vW.y)*(zd/max(.01,-op.z)-1.);
+ if(lg>0.&&lg<2.5){ float door=exp(-lg*3.4)*smoothstep(0.,.02,lg+.02); vec2 kr=su+normal.xy*.012*smoothstep(0.,.5,lg); if(diepOp(kr)<-op.z)kr=su; outgoingLight=mix(outgoingLight,textureLod(tBeeld,kr,0.).rgb*mix(vec3(1.),vec3(.55,.86,.84),smoothstep(0.,.9,lg)),door);
+  float lijn=.035+.028*sin(uTime*.7+vn(vW.xz*.22)*6.3)+.03*(vn(vW.xz*2.3+uTime*.12)-.5); float sch=smoothstep(.026,.0,abs(lg-lijn))*smoothstep(.30,.75,vn(vW.xz*.9+uTime*.05)*.55+vn(vW.xz*7.+uTime*.3)*.55); outgoingLight=mix(outgoingLight,(uAmb+uSunCol*.30*max(uSun.y,0.))*vec3(.85),sch*.55); } }`
+          : '',
       // glinstering: losse vonken in de baan van de zon, van ver een zachte streep
       fEmis: /* glsl */ `{ totalEmissiveRadiance+=lampLight(vW,.05)+uAmb*vec3(.075,.10,.095)*uDek;
  if(uSun.y>0.&&uDek<.6){ vec3 nw=normalize((vec4(normal,0.)*viewMatrix).xyz); vec3 H=normalize(normalize(cameraPosition-vW)+uSun); float fw=length(fwidth(vW.xz)); float sp=pow(max(dot(nw,H),0.),mix(700.,110.,smoothstep(.04,1.6,fw))); if(sp>.002){ float vonk=step(.83,vn(vW.xz*11.+vec2(uTime*2.3,-uTime*1.7)))*7.; totalEmissiveRadiance+=uSunCol*sp*mix(vonk,.55,smoothstep(.02,.12,fw))*(1.-uDek*1.6)*(1.-uNight)*(1.-gKroos)*zonvrij(vW)*.55; } } }`,

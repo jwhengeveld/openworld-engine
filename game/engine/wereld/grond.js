@@ -6,6 +6,7 @@ import { inVak, G, TX0, TY0, patch } from '../kern/core.js';
 import { STIJL, VER, GEVEL, DAK } from './gevelstijl.js';
 import { BITS } from './world.js';
 import { TB } from './stroom.js';
+import { STRANDEN } from './strandoever.js';
 
 export const LAY = [
   'asphalt',
@@ -36,10 +37,6 @@ export const gf = v => {
       : `if(${L.map(g => `(vW.x>${gf(g[0])}&&vW.x<${gf(g[1])}&&vW.z>${gf(g[2])}&&vW.z<${gf(g[3])}${g[4] === undefined ? '' : `&&vW.y<${gf(g[4])}`})`).join('||')})discard;`;
 // ---- telefoonstand: dezelfde maten en kleuren, met een plaatje per beeldpunt in plaats van een stuk of zes en zonder de kleine slijtage
 const PLAAT = 'uniform sampler2DArray tA; float gR; ';
-/** waar zand strandzand is: de vakken in STAD.strand, of anders rond het heldere recreatiewater. Overal elders is het gewoon zand */
-const STRANDEN = (
-  STAD.strand || (STAD.helderWater || []).map(([x0, z0, x1, z1]) => [x0 - 90, z0 - 90, x1 + 90, z1 + 90])
-).filter(v => Array.isArray(v) && v.length === 4 && v.every(Number.isFinite));
 const STRAND = `float strandIn(vec2 w){ return ${STRANDEN.map(([x0, z0, x1, z1]) => `step(${gf(x0)},w.x)*step(w.x,${gf(x1)})*step(${gf(z0)},w.y)*step(w.y,${gf(z1)})`).join('+') || '0.'}; }`;
 const grondEenvoudig = () => ({
   refl: 'gPud',
@@ -50,7 +47,7 @@ const grondEenvoudig = () => ({
   fColor: /* glsl */ `{ int c=int(vC.a+.5); if(c>=64)c-=64; else ${gatCode(GRONDGAT)} vec2 p=vW.xz; if(abs(vGN.y)<.5){ p=vec2(dot(vW.xz,vec2(-vGN.z,vGN.x)),vW.y); }
  vec3 tint=pow(vC.rgb,vec3(2.2)); vec2 ouv=${inVak('vW.xz')}; float ca=cos(vAng.x),sa=sin(vAng.x); vec2 q=mat2(ca,sa,-sa,ca)*vec2(p.x,-p.y); float vlek=vn(vW.xz*.23), L=lum(tint), veg=0.; vec3 a;
  if(c==13){ vec3 og=textureLod(uOrtho,ouv,1.).rgb; veg=smoothstep(.0,.008,og.g-max(og.r,og.b)*.98+(.5-vlek)*.05); } else if(c==10||c==23||c==8||c==0||c==11||c==12)veg=1.;
- if(c==16){ float du=vn(vW.xz*.55); a=mix(mix(vec3(.25,.205,.145),vec3(.37,.315,.235),du),mix(vec3(.42,.35,.23),vec3(.56,.48,.34),du),strandIn(vW.xz))*(.90+.20*vn(vW.xz*3.7)); veg=0.; gPud=0.; gR=.92; diffuseColor.rgb=a; }
+ if(c==16){ float du=vn(vW.xz*.55); a=mix(mix(vec3(.25,.205,.145),vec3(.37,.315,.235),du),mix(vec3(.42,.35,.23),vec3(.56,.48,.34),du),strandIn(vW.xz))*(.90+.20*vn(vW.xz*3.7)); a*=1.-.38*strandIn(vW.xz)*smoothstep(.20,.04,vW.y-uPeil); veg=0.; gPud=0.; gR=.92; diffuseColor.rgb=a; }
  else if(veg>.5){ a=texture(tA,vec3(p/2.6,7.)).rgb; a=a*(.62+a.g*2.)*mix(vec3(.62,.72,.40),vec3(.82,.82,.46),vlek)*(c==11||c==12?.7:1.); }
  else { float lyr=c==13?5.:c==24||c==27||c==29?8.:c==25||c==30?11.:c==26?0.:c==28?9.:c==31?13.:vAng.y, sc=c==13?1.8:c>23?2.2:vAng.z; a=texture(tA,vec3((c==1||c==3||c==6||c==15?p:q)/sc,lyr)).rgb/.23; vec4 sv=texture2D(uStraat,ouv); vec3 t=tint;
   if(c==13)t=vec3(.21,.19,.16); else if(c>23)t=tint*.78;
@@ -115,7 +112,8 @@ export function materialen(uni) {
    // subtiele kwartssprankel dichtbij en donkerder vochtig zand dicht op een vlakke zandoever
    float vocht=smoothstep(.45,.08,fbm(vW.xz*.19+11.)); a*=mix(1.,.78,vocht*.42);
    n=normalize(vec3(cos((vW.x*.82+vW.z*.57)*2.6+fbm(vW.xz*.35)*4.5)*.14,(fijn-.5)*.12,1.));
-   r=clamp(.88-.10*vocht-.08*step(.96,kor)*smoothstep(14.,3.,dist),.64,.96); veg=0.; gSn=1.; }
+   float nz=smoothstep(.16+.10*duin,.03,vW.y-uPeil); a*=1.-.42*nz; // nat zand langs de waterlijn
+   r=clamp(.88-.10*vocht-.08*step(.96,kor)*smoothstep(14.,3.,dist),.64,.96)*(1.-.45*nz); veg=0.; gSn=1.; }
  else if(c==16){ // gewoon zand: zandbak, paadje, bouwgrond. Grijsbeige, met kluitjes, steentjes en hier en daar wat gras
    float vlak=fbm(vW.xz*.23+3.), fijn=vn(vW.xz*21.), kor=h21(floor(vW.xz*38.)), dicht=smoothstep(18.,4.,dist);
    a=mix(vec3(.25,.205,.145),vec3(.37,.315,.235),smoothstep(.3,.72,vlak*.7+fijn*.3)); a*=1.+.22*(kor-.5)*dicht; a=mix(a,vec3(.20,.19,.175),step(.965,kor)*dicht*.7);

@@ -247,6 +247,7 @@ Vergelijk een wijziging altijd op dezelfde plek, hetzelfde uur en hetzelfde weer
 | `vakken.js` | Vakken van een live stad laden als ze klaar zijn, en weer opruimen. |
 | `verte.js` | De stad in de verte: grof landschap en een doos per gebouw. |
 | `water.js` | Het water en de oevers. |
+| `strandoever.js` | Strandoever: het zand loopt flauw door tot onder water in plaats van te stoppen bij een wandje. |
 | `waterpeil.js` | Het waterpeil per plek: voor de natte rand op kades, en om damwanden tot onder water door te trekken. |
 | `werkers.js` | Hulpdraden (tegelwerk.js) die tegels ophalen en uitrekenen, en welke tegel eerst aan de beurt is. |
 | `world.js` | De wereld opbouwen: grond, gebouwen, water en de verre stad, en welke tegel klaarstaat. |
@@ -608,7 +609,7 @@ Alleen de eerste regel is verplicht. Wat ontbreekt krijgt een gewone waarde of b
 | `rijdt`, `dichtheid` | `links` of `rechts` (zonder deze sleutel volgt het uit `plek`); inwoners per km², voor de drukte op straat |
 | `inwoner`, `schepenNamen` | hoe een speler zonder naam heet; acht namen voor de boeg van binnenschepen |
 | `plek`, `startWeg` | breedte en lengte voor zon en weer; waar je begint |
-| `gaten` | `grond`, `pand`, `hek`, `eigen`, `ingericht`, `holte`, `binnengevel`, `hekopening`: waar de kaart plaatsmaakt voor een nagebouwd stuk |
+| `gaten` | `dingen` (straatmeubilair per soort), `grond`, `pand`, `hek`, `eigen`, `ingericht`, `holte`, `binnengevel`, `hekopening`: waar de kaart plaatsmaakt voor een nagebouwd stuk |
 | `wijken`, `rand`, `lampen`, `bakken` | vakken `[x0, z0, x1, z1, waarde]`; het eerste vak dat past telt |
 | `raadgevels` | als hierboven, met daarachter de grenzen van de kijkrichting `nx0, nx1, nz0, nz1` |
 | `start`, `spuiterij`, `dinos` | beginpunt te voet; plek van de spuiterijboog; dino's `[x, z, draaiing]` |

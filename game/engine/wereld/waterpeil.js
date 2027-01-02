@@ -2,6 +2,7 @@
 import { G, U } from '../kern/staat.js';
 import { TG } from '../kern/ondergrond.js';
 import { opTegel } from './stroom.js';
+import { bijStrand, legSchuin } from './strandoever.js';
 
 const VAK = 50,
   PEIL = new Map(),
@@ -38,6 +39,9 @@ function trekDoor(t) {
     A = b?.array;
   if (!A?.length || b.stride !== 4) return;
   t.kade = true;
+  const P = m.position;
+  if (bijStrand(P.x - 130, P.z - 130, P.x + 130, P.z + 130))
+    if (legSchuin(A, (x, z) => peilBij(P.x + x, P.z + z))) b.needsUpdate = true;
   // punten recht boven elkaar horen bij dezelfde wand: laagste en hoogste onthouden
   const op = new Map();
   for (let i = 0; i < A.length; i += 4) {

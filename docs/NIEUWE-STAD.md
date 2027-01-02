@@ -202,6 +202,7 @@ De tijden zijn **schattingen** voor iemand die kan programmeren maar de engine n
 - In `pijplijn.json` en `grens.json`: x = oost, y = **noord**. Dus y = −z.
 - Vakken in `wijken`, `rand`, `lampen`, `bakken`, `raadgevels`: `[x0, z0, x1, z1, …]`.
 - Vakken in `gaten.grond`, `pand`, `hek`, `eigen`, `ingericht`, `holte`: `[x0, x1, z0, z1, …]`.
+- `gaten.dingen`: straatmeubilair uit de kaart dat weg moet waar je zelf iets bouwt, per soort: `{ "bank": [[x0, x1, z0, z1]], "lamp": [] }`.
 - `gaten.perron`: `[x0, z0, x1, z1, vloer, begin, eind]`.
 
 **Opnieuw bouwen.** Na een wijziging in `pijplijn.json` of een script draai je de stappen opnieuw:

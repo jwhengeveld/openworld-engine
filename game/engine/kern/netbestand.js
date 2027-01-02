@@ -2,6 +2,7 @@
 import { vlak16, vlak8, vlak24 } from '../wereld/tegel.js';
 import { pak } from './laden.js';
 import { maakSpoorvrij } from './spoorvrij.js';
+import { STAD } from './stad.js';
 
 // losse voorwerpen en het wegennet
 let NP = null;
@@ -33,10 +34,12 @@ export function plekken(n) {
   plk.set(n, a);
   return a;
 }
+/** staat dit ding uit de kaart waar de stad zelf iets gebouwd heeft? gaten.dingen in stad.json: per soort vakken [x0, x1, z0, z1] */
+const inEigen = (n, x, z) => STAD.gaten?.dingen?.[n]?.some(v => x > v[0] && x < v[1] && z > v[2] && z < v[3]);
 /** roept f aan voor elk stuk straatmeubilair van soort n met plek en richting */
 export const elk = (n, f) => {
   const a = plekken(n);
-  for (let i = 0; i < a.length; i += 5) f(a[i], a[i + 1], a[i + 2], a[i + 3], i / 5);
+  for (let i = 0; i < a.length; i += 5) if (!inEigen(n, a[i], a[i + 2])) f(a[i], a[i + 1], a[i + 2], a[i + 3], i / 5);
 };
 const straks = new Map();
 /** als elk, en ook voor wat er later bij komt met een vak van een live stad. Geeft f een functie terug, dan haalt die het ding weer weg */
@@ -52,6 +55,7 @@ export function* plekkenBij(P, zaad) {
     const q = P.punten('i_' + n);
     for (let i = 0; i < q.length; i += 4) {
       const [x, z] = vrij(q[i], q[i + 2], q[i + 1]);
+      if (inEigen(n, x, z)) continue;
       for (const f of F) {
         const w = f(x, q[i + 2], z, q[i + 3], zaad + i / 4);
         if (typeof w === 'function') weg.push(w);
