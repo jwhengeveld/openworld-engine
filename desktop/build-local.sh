@@ -36,15 +36,12 @@ const cfg = Object.assign({}, pkg.build, {
   directories: Object.assign({}, pkg.build.directories, { output: process.env.MNT + '/out' }),
   mac: Object.assign({}, pkg.build.mac, {
     target: [
-      { target: 'dmg', arch: ['arm64'] },
       { target: 'zip', arch: ['arm64'] },
     ],
   }),
 });
 for (const id of process.env.LOS.split('\n').filter(Boolean)) cfg.extraResources[0].filter.push('!steden/' + id + '/**');
 fs.writeFileSync(process.env.MNT + '/local-config.json', JSON.stringify(cfg, null, 2));
-cfg.mac.target = cfg.mac.target.slice(0, 1); // alleen de dmg, voor als die over moet
-fs.writeFileSync(process.env.MNT + '/dmg-config.json', JSON.stringify(cfg, null, 2));
 NODE
 
 TMPDIR="$MNT/tmp" ELECTRON_BUILDER_CACHE="$MNT/cache" CSC_IDENTITY_AUTO_DISCOVERY=false \
@@ -59,16 +56,26 @@ if [ -x "$MNT/out/mac-arm64/$NAAM.app/Contents/MacOS/$NAAM" ]; then
   wait "$PID" >/dev/null 2>&1 || true
 fi
 
-# een dmg gaat soms bij het maken stuk en opent dan niet: nakijken voor hij ergens heen gaat, en zo nodig alleen de dmg opnieuw maken
+# De dmg maken we zelf: in die van electron-builder stonden op macOS 27 soms stukken vol nullen, terwijl hdiutil verify hem goed vond.
+# Daarom ook elk bestand in de dmg vergelijken met de app.
 DMG="$MNT/out/$KOP-${VER}-mac-arm64.dmg"
+mkdir -p "$MNT/schijf"
+mv "$MNT/out/mac-arm64/$NAAM.app" "$MNT/schijf/"
+ln -s /Applications "$MNT/schijf/Applications"
+zelfde() {
+  hdiutil verify "$DMG" >/dev/null 2>&1 || return 1
+  local kijk uit=0
+  kijk="$(hdiutil attach "$DMG" -nobrowse -readonly 2>/dev/null | grep -o '/Volumes/.*' | head -1)"
+  [ -n "$kijk" ] || { echo "de dmg gaat niet open"; return 1; }
+  node "$SCRIPT_DIR/zelfde.mjs" "$MNT/schijf/$NAAM.app" "$kijk/$NAAM.app" || uit=1
+  hdiutil detach "$kijk" -force >/dev/null 2>&1
+  return $uit
+}
 POGING=1
-until hdiutil verify "$DMG" >/dev/null 2>&1; do
-  [ "$POGING" -lt 4 ] || { echo "FOUT: de dmg is vier keer beschadigd uit het maken gekomen."; exit 1; }
+until hdiutil create -ov -volname "$NAAM $VER" -srcfolder "$MNT/schijf" -format UDZO -imagekey zlib-level=9 "$DMG" >/dev/null 2>&1 && zelfde; do
+  [ "$POGING" -lt 4 ] || { echo "FOUT: de dmg kwam vier keer beschadigd uit het maken."; exit 1; }
   POGING=$((POGING + 1))
   echo "=== De dmg is beschadigd; poging $POGING ==="
-  rm -f "$DMG" "$DMG.blockmap"
-  TMPDIR="$MNT/tmp" ELECTRON_BUILDER_CACHE="$MNT/cache" CSC_IDENTITY_AUTO_DISCOVERY=false \
-    npx electron-builder --mac dmg --arm64 --publish never --config "$MNT/dmg-config.json" --prepackaged "$MNT/out/mac-arm64/$NAAM.app"
 done
 
 mkdir -p "$SCRIPT_DIR/release"
