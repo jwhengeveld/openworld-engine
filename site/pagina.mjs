@@ -135,7 +135,7 @@ ${menu(t, x)}${ookHier(t, x)}
   <ul class="boog">${w.stukken
     .map(
       p => `
-    <li><a href="${p.url}"><span class="boog-beeld">${foto(x, `werk-${p.beeld}`, p.alt, 'loading="lazy" decoding="async"', '(min-width: 60rem) 36vw, 92vw')}</span><span class="boog-tekst"><b>${p.naam}</b><span>${e(p.tekst)}</span><i>${p.adres}</i></span></a></li>`
+    <li><a href="${p.url}"><span class="boog-beeld">${foto(x, `werk-${p.beeld}`, p.alt, 'loading="lazy" decoding="async"', '(min-width: 46rem) 33vw, 78vw')}</span><span class="boog-tekst"><b>${p.naam}</b><span>${e(p.tekst)}</span><i>${p.adres}</i></span></a></li>`
     )
     .join('')}
   </ul>
