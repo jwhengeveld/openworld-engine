@@ -63,7 +63,8 @@ const grondEenvoudig = () => ({
    else if(c==14)t=mix(vec3(clamp(L*.68,.122,.198)),vec3(.172,.174,.178),.60);
    else if(c==22)t=mix(t,vec3(.19,.060,.044),.44);
    t=clamp(t,.03,.40); }
-  a*=t; if(abs(vGN.y)<.78&&(c==1||c==2||c==5||c==14))a=vec3(.30,.29,.27); }
+  a*=t; if(abs(vGN.y)<.78&&(c==1||c==2||c==5||c==14))a=vec3(.30,.29,.27);
+  /* damwand: de golven van het staal, en nat en donker onderaan */ if(c==29&&abs(vGN.y)<.5&&tint.r>tint.b*1.3){ float w=fract(p.x/1.2)*4., h=clamp(w,0.,1.)-clamp(w-2.,0.,1.), s=step(w,1.)-step(2.,w)*step(w,3.); a*=mix(.86,mix(.62,1.,h)*(1.+.30*s),smoothstep(.5,.12,length(fwidth(p)))); a=mix(a,vec3(.030,.036,.018),.75*smoothstep(.8,.1,vW.y-uPeil)); } }
  a*=.88+.24*vlek; if(uAut>.01&&vGN.y>.9)a=mix(a,vec3(.34,.16,.035),uAut*step(.86-.2*veg,h21(floor(vW.xz*7.)))*smoothstep(.3,.7,vlek)*.8);
  gPud=uWet>.25&&veg<.5?smoothstep(.62,.74,vn(vW.xz*.31+4.))*uWet*step(.9,vGN.y):0.; a*=mix(1.,.6,uWet*(1.-veg*.6)); a=mix(a,a*.45,gPud); gR=mix(.9,.05,gPud); diffuseColor.rgb=a; }`,
   fRough: 'roughnessFactor=gR;',
@@ -133,7 +134,7 @@ export function materialen(uni) {
  else if(c==25){ lay(11.,vec2(p.x,p.y)/1.2,a,n,r); a=a/.23*tint*.6; a*=mix(vec3(.45,.6,.35),vec3(1.),smoothstep(-.6,.5,vW.y-.2)); }
  else if(c==27){ lay(8.,p/2.4,a,n,r); a=a/.23*tint*.85; a*=.72+.4*fbm(vec2(p.x*.8,p.y*.25)); }
  else if(c==28){ lay(9.,p/1.5,a,n,r); a=mix(a,a/.17*tint,.62)*.86; a*=.78+.36*fbm(vec2(p.x*.7,p.y*.3)); }
- else if(c==29){ n=vec3(0.,0.,1.); r=.40+.2*fbm(p*3.); a=tint*(.90+.12*vn(p*1.7)); a*=.84+.22*fbm(vec2(p.x*3.1,p.y*.22)); float nd=abs(fract(p.x/1.25)-.5)*1.25; if(abs(vGN.y)<.5)a*=1.-.35*smoothstep(.012,.0,nd); float dw=step(1.3,tint.r/max(tint.b,.002)); if(dw>.5&&abs(vGN.y)<.5){ float dwW=fract(p.x/1.2)*4.,dwH=clamp(dwW,0.,1.)-clamp(dwW-2.,0.,1.),dwS=step(dwW,1.)-step(2.,dwW)*step(dwW,3.); n=normalize(vec3(dwS*.95,0.,1.)); a*=mix(.62,1.05,dwH); a=mix(a,vec3(.16,.075,.035),.55*smoothstep(.45,.72,fbm(vec2(p.x*1.6,p.y*.5)))); a*=mix(vec3(.45,.55,.35),vec3(1.),smoothstep(-.3,.9,vW.y)); r=.72; } }
+ else if(c==29){ n=vec3(0.,0.,1.); r=.40+.2*fbm(p*3.); a=tint*(.90+.12*vn(p*1.7)); a*=.84+.22*fbm(vec2(p.x*3.1,p.y*.22)); float nd=abs(fract(p.x/1.25)-.5)*1.25; if(abs(vGN.y)<.5)a*=1.-.35*smoothstep(.012,.0,nd); float dw=step(1.3,tint.r/max(tint.b,.002)); if(dw>.5&&abs(vGN.y)<.5){ float dwW=fract(p.x/1.2)*4.,dwH=clamp(dwW,0.,1.)-clamp(dwW-2.,0.,1.),dwS=step(dwW,1.)-step(2.,dwW)*step(dwW,3.); n=normalize(vec3(dwS*.62,0.,1.)); a*=mix(.66,1.,dwH); /* verweerd staal: dof bruin, roestplekken en strepen omlaag, en een natte donkere rand met alg aan de voet */ a=mix(a,vec3(lum(a))*vec3(1.16,.98,.82),.45); float dwR=fbm(vec2(p.x*1.6,p.y*.5)),dwD=vn(vec2(p.x*9.,p.y*.35)); a=mix(a,vec3(.120,.060,.032),.6*smoothstep(.42,.70,dwR)); a*=.80+.32*dwD; a*=.90+.22*vn(p*11.); a=mix(a,vec3(.030,.036,.018),.78*(1.-smoothstep(.1,.85,vW.y-uPeil-.35*dwD))); r=.80; } }
  else if(c==30){ float pl=p.x/.145,pf=fract(pl); lay(11.,vec2(p.y,p.x)/1.2,a,n,r); a=a/.23*tint*.72; a*=.82+.36*h21(vec2(floor(pl),7.)); a*=1.-.7*smoothstep(.055,.0,min(pf,1.-pf)); }
  else if(c==31){ lay(13.,p/2.2,a,n,r); a=a/max(lum(a),.02)*mix(vec3(lum(tint)),tint,.55)*(.55+lum(a)*1.6)*.62; a*=.82+.3*fbm(vW.xz*.3); }
  else { if(c==1&&dist<90.)layLos(lyr,p/sc,gx/sc,gy/sc,a,n,r); else lay(lyr,(c==1||c==3||c==6||c==15?p:q)/sc,a,n,r); // verharding: per straat aangestuurd door Street View-kleur (uStraat) en -materiaal (uStraatMat)

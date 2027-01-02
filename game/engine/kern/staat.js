@@ -26,6 +26,7 @@ export const U = {
   uWet: { value: 0 },
   /** teller per getekend beeld (0–63): laat ruis ook bewegen als de tijd stilstaat, zoals in de fotostand */
   uBeeld: { value: 0 },
+  uPeil: { value: 0 }, // hoogte van het water waar je bij staat
   uDek: { value: 0 },
   uNight: { value: 0 },
   uUit: { value: 0 },

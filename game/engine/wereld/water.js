@@ -10,11 +10,13 @@ import {
 } from 'three/tsl';
 import { G, GEB, TNX, TNY, TEGEL, pak, patch } from '../kern/core.js';
 import { STAD } from '../kern/stad.js';
+import { haak } from '../kern/haken.js';
 import { vlak16, rij } from './tegel.js';
 import { scene, masker } from './world.js';
 import { gf } from './grond.js';
 import { opVak, inVakken } from './vakken.js';
 import { lapPlaat } from '../beeld/lap.js';
+import { zoekPeil, onthoudPeil, kades, waterErbij } from './waterpeil.js';
 
 /** Spiegeling uit het beeld zelf: vanaf het water langs de weerkaatste straal lopen tot er iets in de weg staat, en daar de kleur nemen. Wat buiten beeld ligt komt uit de spiegelkubus. */
 // diepte per beeldpunt lezen (texelFetch met de maat erbij): textureLod op een dieptebeeld laat three in een eigen functie de maat van het beeld weg
@@ -29,6 +31,9 @@ const SPIEGEL = /* glsl */ `uniform sampler2D tBeeld,tDiepte;
   float a=t/1.24,b=t; for(int i=0;i<5;i++){ float m=(a+b)*.5; vec3 v=opScherm(P+D*m); if(v.z>diepOp(v.xy)){ b=m; u=v; } else a=m; }
   vec2 r=smoothstep(vec2(0.),vec2(.10,.30),u.xy)*smoothstep(vec2(0.),vec2(.10,.02),1.-u.xy);
   return mix(kubus,min(textureLod(tBeeld,u.xy,0.).rgb,vec3(6.)),r.x*r.y); }`;
+/** Telefoonstand: daar spiegelt alleen de lucht, en dan wordt een sloot felblauw. Kijk je schuin over het water, dan zie je in het echt vooral de oever en de bomen; die tint komt hier uit een som */
+const OEVER =
+  ' float oe=smoothstep(.62,.06,V.y)*mix(1.,.6,smoothstep(.25,.95,ov.g))*(1.-.6*gHelder); gOever=.82-.58*oe; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.066,.078,.044)*(.8+.4*fbm(vW.xz*vec2(.13,.13))),oe*.8*(1.-gKroos));';
 // ================= WATER
 /** laadt de watervlakken, maakt het watermateriaal en de oeverkaart */
 export async function water() {
@@ -59,14 +64,14 @@ export async function water() {
       }),
       snow: '0.',
       envK: '.95',
-      refl: '1.',
+      refl: echt ? '1.' : 'gOever',
       uniforms: {
         uOever: oever,
         uMask: { value: masker },
         ...(echt && { tBeeld: beeld, tDiepte: viewportDepthTexture() }),
       },
       // uOever: r = water binnen 8 m (0,5 op de waterlijn, 1 midden op breed water), g = water binnen 24 m (laag = sloot)
-      fHead: /* glsl */ `${echt ? SPIEGEL : ''} uniform sampler2D uOever; uniform sampler2D uMask; float gRuw,gKroos,gHelder;
+      fHead: /* glsl */ `${echt ? SPIEGEL : ''} uniform sampler2D uOever; uniform sampler2D uMask; float gRuw,gKroos,gHelder,gOever;
  vec3 vnd(vec2 p){ vec2 i=floor(p),f=fract(p); vec2 u=f*f*(3.-2.*f),du=6.*f*(1.-f); float a=h21(i),b=h21(i+vec2(1.,0.)),c=h21(i+vec2(0.,1.)),d=h21(i+vec2(1.,1.)); float k=a-b-c+d; return vec3(a+(b-a)*u.x+(c-a)*u.y+k*u.x*u.y, du*(vec2(b-a,c-a)+k*u.yx)); }
  vec2 golf(vec2 p,vec2 r,float L,float snel,float h,float fw){ vec2 s=vec2(-r.y,r.x); vec3 n=vnd(vec2((dot(p,r)-uTime*snel)/L,dot(p,s)/(L*2.1))); return (r*n.y+s*(n.z*.48))*h*smoothstep(L*.8,L*.2,fw); }
  float vlg(vec2 p){ return smoothstep(.32,.72,vn(p*.028-vec2(uTime*.055,uTime*.032))*.65+vn(p*.093-vec2(uTime*.12,uTime*.07))*.35); }
@@ -79,7 +84,7 @@ export async function water() {
  if(gHelder>.5){ float caust=pow(.5+.5*sin(vW.x*1.4+uTime*1.3+sin(vW.z*1.7-uTime*.9)*1.6)*sin(vW.z*1.2-uTime*1.1+cos(vW.x*1.5+uTime*.8)*1.4),2.5); vec3 zandBodem=vec3(.24,.23,.15)*(.88+.28*caust); vec3 meerOndiep=mix(zandBodem,vec3(.048,.165,.148),smoothstep(0.,.38,diep)); vec3 meerDiep=vec3(.010,.048,.066); ondiep=meerOndiep; midden=meerDiep; }
  diffuseColor.rgb=mix(ondiep*(.55+.7*clamp(V.y*1.6,0.,1.)),midden,smoothstep(0.,mix(.62,.78,gHelder),diep))*(.82+.42*vlg(vW.xz))*(.88+.24*fbm(vW.xz*.11));
  // kroos: vlekken in sloten, nooit in helder recreatiewater
- float sloot=smoothstep(.34,.14,ov.g)*(1.-uSnow)*(1.-uAut*.6)*(1.-gHelder); gKroos=0.; float fwk=length(fwidth(vW.xz)); if(sloot>.01){ float veld=smoothstep(.54,.72,fbm(vW.xz*.11+31.)+(fbm(vW.xz*1.3)-.5)*.22)*sloot; float blad=mix(smoothstep(.30,.52,vn(vW.xz*17.+vec2(uTime*.03,0.))),.62,smoothstep(.015,.07,fwk)); gKroos=veld*blad; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.125,.018)*(.72+.56*vn(vW.xz*2.7)),gKroos); } }`,
+ float sloot=smoothstep(.34,.14,ov.g)*(1.-uSnow)*(1.-uAut*.6)*(1.-gHelder); gKroos=0.; float fwk=length(fwidth(vW.xz)); if(sloot>.01){ float veld=smoothstep(.54,.72,fbm(vW.xz*.11+31.)+(fbm(vW.xz*1.3)-.5)*.22)*sloot; float blad=mix(smoothstep(.30,.52,vn(vW.xz*17.+vec2(uTime*.03,0.))),.62,smoothstep(.015,.07,fwk)); gKroos=veld*blad; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.125,.018)*(.72+.56*vn(vW.xz*2.7)),gKroos); }${echt ? '' : OEVER} }`,
       fNormal: /* glsl */ `{ vec2 p=vW.xz; float fw=1.5*sqrt(length(dFdx(p))*length(dFdy(p))); vec4 ov=textureLod(uOever,vec2((p.x-(${gf(GEB.x)}))/${gf(GEB.w)},(p.y-(${gf(GEB.z)}))/${gf(GEB.h)}),0.); float open=smoothstep(.12,.55,ov.g), luw=mix(.55,1.,smoothstep(.45,.85,ov.r));
  // windvlagen: velden met meer of minder rimpel die met de wind meeschuiven
  float vlaag=vlg(p);
@@ -96,7 +101,9 @@ export async function water() {
     }
   );
   G.waters = [];
+  haak('trek', zoekPeil);
   zetWater(p, m);
+  kades();
   const O = new Oevers();
   O.teken(G.waters);
   oever.value = O.plaat();
@@ -105,6 +112,7 @@ export async function water() {
       if (!P.h.water?.length) return;
       const L = zetWater(P, m),
         [x, z, w, h] = P.h.lap;
+      waterErbij();
       yield;
       O.teken(L);
       yield;
@@ -152,13 +160,14 @@ function zetWater(p, m) {
       P.set(f, q);
       q += f.length;
     }
-    for (let i = 1; i < N.length; i += 3) N[i] = 1;
     const I = new Uint32Array(b.I.reduce((a, x) => a + x.length, 0));
     q = 0;
     for (const f of b.I) {
       I.set(f, q);
       q += f.length;
     }
+    for (let i = 1; i < N.length; i += 3) N[i] = 1;
+    onthoudPeil(P);
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.BufferAttribute(P, 3));
     g.setAttribute('normal', new T.BufferAttribute(N, 3));
