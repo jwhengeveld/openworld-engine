@@ -15,7 +15,7 @@ MNT="/Volumes/NgBuild"
 echo "=== $NAAM macOS arm64 lokale build (v${VER}) ==="
 hdiutil detach "$MNT" -force >/dev/null 2>&1 || true
 rm -f "$SPARSE"
-hdiutil create -size 2500m -fs APFS -volname NgBuild -type SPARSE "$SPARSE" >/dev/null
+hdiutil create -size 5000m -fs APFS -volname NgBuild -type SPARSE "$SPARSE" >/dev/null
 hdiutil attach "$SPARSE" -mountpoint "$MNT" >/dev/null
 mkdir -p "$MNT/out" "$MNT/tmp" "$MNT/cache"
 
@@ -57,9 +57,13 @@ if [ -x "$MNT/out/mac-arm64/$NAAM.app/Contents/MacOS/$NAAM" ]; then
   wait "$PID" >/dev/null 2>&1 || true
 fi
 
+# een dmg gaat soms bij het maken stuk en opent dan niet: nakijken voor hij ergens heen gaat
+hdiutil verify "$MNT/out/$KOP-${VER}-mac-arm64.dmg" >/dev/null 2>&1 || { echo "FOUT: de dmg is beschadigd. Bouw opnieuw."; exit 1; }
+
 mkdir -p "$SCRIPT_DIR/release"
 rm -f "$SCRIPT_DIR/release/$KOP-${VER}-mac-arm64."* "$SCRIPT_DIR/release/latest-mac.yml"
 cp -f "$MNT/out/$KOP-${VER}-mac-arm64."* "$SCRIPT_DIR/release/"
+hdiutil verify "$SCRIPT_DIR/release/$KOP-${VER}-mac-arm64.dmg" >/dev/null 2>&1 || { echo "FOUT: de dmg is bij het kopiëren beschadigd. Bouw opnieuw."; exit 1; }
 
 VER="$VER" KOP="$KOP" REL_DIR="$SCRIPT_DIR/release" node - <<'NODE'
 const fs = require('fs');

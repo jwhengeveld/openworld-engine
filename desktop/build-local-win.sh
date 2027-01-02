@@ -6,7 +6,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"; ROOT_DIR="$(cd "$SCRIPT_DIR/.." && 
 VER="$(node -p "require('$SCRIPT_DIR/package.json').version")"
 SPARSE="$ROOT_DIR/../ng-build-tmp.sparseimage"; MNT="/Volumes/NgBuild"
 hdiutil detach "$MNT" -force >/dev/null 2>&1 || true; rm -f "$SPARSE"
-hdiutil create -size 2500m -fs APFS -volname NgBuild -type SPARSE "$SPARSE" >/dev/null
+hdiutil create -size 5000m -fs APFS -volname NgBuild -type SPARSE "$SPARSE" >/dev/null
 hdiutil attach "$SPARSE" -mountpoint "$MNT" >/dev/null
 mkdir -p "$MNT/out" "$MNT/tmp" "$MNT/cache"
 cleanup() { hdiutil detach "$MNT" -force >/dev/null 2>&1 || true; rm -f "$SPARSE"; }

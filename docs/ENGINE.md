@@ -518,6 +518,7 @@ Vergelijk een wijziging altijd op dezelfde plek, hetzelfde uur en hetzelfde weer
 | `opmaak/bouwstenen.css` | Knoppen, velden, vlakken, vensters en balken. |
 | `opmaak/waarden.css` | Vaste kleuren, letters, afstanden en rondingen van alle schermen. |
 | `poort.js` | Leeftijdspoort voor spellen die niet voor kinderen zijn. |
+| `laadbeeld.js` | Het laadscherm past bij de stad: haar eigen beeld, en een tram of een bus op de balk. |
 | `start.js` | Van openen tot spelen: laden en een spel kiezen. |
 | `taalkeuze.js` | De taalkeuze op het startscherm en bij Instellingen: een knop per taal die compleet is, elk met zijn eigen naam. |
 | `telefoon.js` | Op een telefoon: hele scherm, liggend. |

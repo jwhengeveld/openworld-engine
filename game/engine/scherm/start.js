@@ -1,15 +1,17 @@
 // Van openen tot spelen: eerst het lijnbord met wat er nog geladen wordt, daarna pas de keuze van een spel.
+import { heeftTram } from './laadbeeld.js';
 import { STAD, STAD_ID, heeftLaag } from '../kern/stad.js';
 import { stand } from '../kern/core.js';
 import { t } from '../taal/index.js';
 const $ = i => document.getElementById(i),
   mb = b => Math.round(b / 1e6);
+const TRAM = heeftTram(STAD.id, STAD);
 /** de haltes van het laden, met het deel van de balk dat erbij hoort */
 const HALTES = [
   ['stad', 0.52],
   ['huizen', 0.12],
   ['winkels', 0.12],
-  [STAD.ov ? 'verkeerOv' : 'verkeer', 0.12],
+  [TRAM ? 'verkeerOv' : 'verkeer', 0.12],
   ['beeld', 0.12],
 ];
 /** wat er onder de balk staat als het langer duurt: om de beurt een uitleg en een weetje (kort, en in elke stad waar) */
@@ -87,7 +89,7 @@ function toon() {
             n: sec > 90 ? Math.round(sec / 60) : Math.ceil(sec / 5) * 5,
           });
   } else {
-    wat.textContent = t(`laden.wat.${['stad', 'huizen', 'winkels', STAD.ov ? 'verkeerOv' : 'verkeer', 'beeld'][nu]}`);
+    wat.textContent = t(`laden.wat.${['stad', 'huizen', 'winkels', TRAM ? 'verkeerOv' : 'verkeer', 'beeld'][nu]}`);
     uitleg = nu < 4 ? t('laden.bouwt') : t('laden.beeldUitleg');
   }
   hoe.textContent = hoeRegel(uitleg, s);

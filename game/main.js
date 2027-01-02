@@ -9,6 +9,7 @@ import { toonTaalkeuze } from './engine/scherm/taalkeuze.js';
 import { beginFocus } from './engine/kern/invoer/focus.js';
 import { leesBegin, onthoudBegin, vergeetBegin, zonderStad } from './engine/kern/beginstad.js';
 import { laadStadInhoud } from './engine/kern/bron/stadinhoud.js';
+import { laadbeeld, laadwagen } from './engine/scherm/laadbeeld.js';
 import { stadUitPakket, stadVanAdres } from './engine/kern/bron/stadlezen.js';
 
 await taalKlaar(); // eerst de taal: ook het laadscherm en een foutmelding zijn al vertaald
@@ -48,6 +49,8 @@ if (P.has('begin')) {
   await keuze.toonStadkeuze();
 }
 const id = plek?.id || [vraag, opAdres, vast].find(s => s && kaal.test(s)) || 'nieuwegein';
+laadbeeld(id);
+laadwagen(id);
 
 async function haalStadJson(stadId) {
   if (plek) return maak.maakPlek(plek);
@@ -107,12 +110,12 @@ async function haalLand(stad) {
   }
 }
 
-/** een andere stad dan Nieuwegein: de omschrijving en het trammetje van het laadscherm (de rest doet scherm/start.js) */
+/** een andere stad dan Nieuwegein: de omschrijving en wat er over de balk van het laadscherm rijdt (de rest doet scherm/start.js) */
 function anderePagina(stad) {
   document
     .querySelector('meta[name=description]')
     ?.setAttribute('content', t('begin.omschrijving', { stad: stad.naam }));
-  if (!stad.ov) document.querySelector('.trammetje')?.style.setProperty('display', 'none');
+  laadwagen(stad.id, stad);
 }
 
 try {

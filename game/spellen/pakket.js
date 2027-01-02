@@ -3,6 +3,7 @@
 import { STAD, STAD_ID } from '../engine/kern/stad.js';
 import { bewaak, bewaakt } from '../engine/kern/haken.js';
 import { laadCode, codeGoed, pakketAdres, pakketLijst } from '../engine/kern/bron/pakket.js';
+import { laadbeeld } from '../engine/scherm/laadbeeld.js';
 import { ui } from '../engine/kern/melding.js';
 import { magZien } from '../engine/kern/slot.js';
 import { nietHier } from './nodig.js';
@@ -60,10 +61,7 @@ export async function hal() {
   const alle = await pakketLijst().catch(() => []),
     titel = vreemd && alle.find(m => m.id === STAD_ID)?.beelden?.titel;
   // het eigen titelbeeld van een toegevoegde stad staat ook achter het laden
-  if (titel)
-    pakketAdres(STAD_ID, titel).then(
-      a => a && document.getElementById('laden')?.style.setProperty('background-image', `url("${a}")`)
-    );
+  if (titel) pakketAdres(STAD_ID, titel).then(a => a && laadbeeld(STAD_ID, a));
   const L = alle.filter(
     // een uitbreiding voor 18+ doet niets zolang het kinderslot erop zit
     m => m.stempel && (m.soort === 'spel' || (m.soort === 'uitbreiding' && magZien(m)) || (vreemd && m.id === STAD_ID))

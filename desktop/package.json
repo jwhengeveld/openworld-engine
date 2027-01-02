@@ -1,7 +1,7 @@
 {
   "name": "nieuwegein-desktop",
   "productName": "Nieuwegein",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Heel Nieuwegein op ware grootte als native desktopgame (WebGPU, multi-core, automatische updates).",
   "author": "Jan Willem Hengeveld <https://jwh.app>",
   "homepage": "https://jwhengeveld.github.io/openworld-engine/",

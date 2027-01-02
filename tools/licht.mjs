@@ -13,11 +13,12 @@ const HIER = dirname(fileURLToPath(import.meta.url)),
   WORTEL = join(HIER, '..');
 const hash = b => createHash('sha256').update(b).digest('hex').slice(0, 16);
 
-/** wat van elders komt: gedeelde plaatjes, geluid en modellen, en de kaartgegevens van elke stad. Wat in <img> of in de opmaak staat (tex/spel, url(...)) haalt de browser zelf op en blijft dus bij de pagina */
+/** wat van elders komt: gedeelde plaatjes, geluid en modellen, en de kaartgegevens van elke stad. Wat in <img> of in de opmaak staat (tex/spel, tex/laden, url(...)) haalt de browser zelf op en blijft dus bij de pagina */
 const ENGINE = ['tex/', 'snd/', 'data/'],
   STAD = /^(steden\/[a-z0-9-]+\/)data\//;
 const deelVan = (p, opmaak) =>
-  STAD.exec(p)?.[1] ?? (ENGINE.some(m => p.startsWith(m)) && !p.startsWith('tex/spel/') && !opmaak.has(p) ? '' : null);
+  STAD.exec(p)?.[1] ??
+  (ENGINE.some(m => p.startsWith(m)) && !/^tex\/(spel|laden)\//.test(p) && !opmaak.has(p) ? '' : null);
 
 /** leest site/bronnen/<naam>.json, of een eigen bestand */
 export async function leesInstelling(naam, versie) {
