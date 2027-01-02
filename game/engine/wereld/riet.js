@@ -2,7 +2,10 @@
 // dicht. De plek volgt uit de kaart van de tegel, dus het staat in elke stad en elke keer op dezelfde plek.
 import { CLS, cls, ground, hash2, TG, TEGEL } from '../kern/core.js';
 import { opTegel, afTegel } from './world.js';
-import { GB, Scatter, propMat } from '../bouw/geo.js';
+import { GB, Scatter, maakPropMat } from '../bouw/geo.js';
+/** in de herfst en winter is riet geel en dor */
+const DOR =
+  '{ float dor=clamp(max(1.-uLeaf,uAut*.75),0.,1.)*smoothstep(.0,.05,diffuseColor.g-diffuseColor.r*.85); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.40,.30,.15)*(.55+2.2*lum(diffuseColor.rgb)),dor); }';
 const GROEI = new Set([CLS.grass, CLS.shrub, CLS.bank, CLS.forest, CLS.yard]),
   NAT = CLS.water;
 
@@ -34,9 +37,8 @@ function pol(zaad) {
 
 /** strooit riet langs de waterkanten van elke geladen tegel */
 export function buildRiet(scene) {
-  const sc = [pol(7), pol(1234)].map(
-      g => new Scatter(scene, g, [], { R: 85, cap: 170, mat: propMat(), shadow: false })
-    ),
+  const mat = maakPropMat('riet', null, DOR),
+    sc = [pol(7), pol(1234)].map(g => new Scatter(scene, g, [], { R: 85, cap: 170, mat, shadow: false })),
     gezet = new Set();
   const maak = t => {
     if (gezet.has(t.k) || !t.klas) return;
