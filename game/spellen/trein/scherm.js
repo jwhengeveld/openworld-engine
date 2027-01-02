@@ -141,6 +141,6 @@ export function toonScherm(rit, nu, tip) {
   const a = L.haltes[0].s,
     b = L.haltes.at(-1).s;
   K.punt.style.left = clamp((L.s - L.lang / 2 - a) / (b - a), 0, 1) * 100 + '%';
-  K.hendel.hidden = K.nood.hidden = !nu.zelf;
+  K.hendel.hidden = K.nood.hidden = !nu.zelf || !rit.gereed;
   K.door.hidden = nu.zelf || eind;
 }

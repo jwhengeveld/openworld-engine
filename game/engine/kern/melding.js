@@ -24,6 +24,12 @@ export const ui = {
     clearTimeout(tt);
     tt = setTimeout(() => e.classList.remove('on'), 2600 + t.length * 38);
   },
+  /** melding weg, ook een die nog wacht: bij een ander spel klopt hij niet meer */
+  stil() {
+    clearTimeout(tt);
+    clearTimeout(straks);
+    $('toast')?.classList.remove('on');
+  },
   money(v, d) {
     const e = $('eur');
     cancelAnimationFrame(eurRaf);

@@ -14,3 +14,5 @@ body:has(#keuze:not([hidden])) #kart-hud .kh:nth-child(odd) :is(.vak,.ding,.plek
 .kh .gevaar svg{width:100%;height:100%;display:block}
 .twee .kh .ding span,.vier .kh .ding span{display:none}
 #kart-kies .kop{display:flex;justify-content:flex-end;gap:34px;margin:0 0 2px;font-size:14px;opacity:.75}
+/* rechtsonder ligt het baankaartje: de toetsenhulp staat daarom hoger */
+body.kartrit #hud>#help{top:38%}

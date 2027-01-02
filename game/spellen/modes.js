@@ -329,6 +329,7 @@ export function applyMode(id = chosen, w) {
   if (id !== 'vrij') view.intro = 0;
 
   stopAlles();
+  ui.stil();
   G.busUit?.(); // de cabine en de snelheidsmeter van de bus horen niet mee te gaan naar het volgende spel
   if (was === 'vrij') {
     if (id !== 'vrij') thuis = { uur: G.hour, weer: W.name, sz: season.name, live: live.aan };
