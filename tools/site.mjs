@@ -15,6 +15,7 @@ import zlib from 'node:zlib';
 import { TALEN, tekst } from '../site/teksten.mjs';
 import { icoon, pagina, weg } from '../site/pagina.mjs';
 import { STADSITES, STARTER } from '../site/steden.mjs';
+import { losseSteden } from './losse-steden.mjs';
 import { BELEID } from '../game/engine/kern/bron/nakijken.js';
 import { onlineVersie } from '../android/lijst.mjs';
 import { klein } from './licht/klein.mjs';
@@ -148,6 +149,12 @@ async function bouw() {
 
   // ---- het spel: alles uit game/, behalve de proefpagina's
   let paden = (await lijst(SPEL)).filter(p => !/^proef[^/]*\.html$/i.test(p));
+  // een eigen proefkopie van een stad gaat niet mee
+  const los = losseSteden(
+    [...new Set(paden.filter(p => /^steden\/[^/]+\//.test(p)).map(p => p.split('/')[1]))],
+    JSON.parse(await readFile(join(SPEL, 'steden/steden.json'), 'utf8'))
+  );
+  paden = paden.filter(p => !los.some(s => p.startsWith(`steden/${s}/`)));
   // de losse modellen en texturen gaan alleen mee als een stad of spel ze echt gebruikt
   const js = await samen(
     paden.filter(p => p.endsWith('.js') && !p.startsWith('lib/') && p !== 'engine/bouw/bibliotheek.js'),

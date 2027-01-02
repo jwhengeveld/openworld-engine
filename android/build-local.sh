@@ -13,6 +13,8 @@ cleanup() { hdiutil detach "$MNT" -force >/dev/null 2>&1 || true; rm -f "$SPARSE
 trap cleanup EXIT
 mkdir -p "$MNT/work/dist/android-web" "$MNT/android"
 rsync -a --exclude='._*' --exclude='proef*.html' "$ROOT/game/" "$MNT/work/dist/android-web/"
+# eigen proefkopieën van steden gaan niet mee
+node "$ROOT/tools/losse-steden.mjs" | while read -r s; do rm -rf "$MNT/work/dist/android-web/steden/${s:?}"; done
 rsync -a --exclude='._*' --exclude='/android' --exclude='/release' "$ROOT/android/" "$MNT/android/"
 if [ -n "${LICHT:-}" ]; then node "$MNT/android/licht.mjs" "$MNT/work/dist/android-web"; APK="OpenworldEngine-$VER-android-licht.apk"; else APK="OpenworldEngine-Nieuwegein-$VER-android.apk"; fi
 cd "$MNT/android"

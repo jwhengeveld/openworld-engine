@@ -28,7 +28,8 @@ trap cleanup EXIT
 cd "$SCRIPT_DIR"
 find . "$ROOT_DIR/game" -maxdepth 4 -name '._*' -delete
 
-SCRIPT_DIR="$SCRIPT_DIR" MNT="$MNT" node - <<'NODE'
+# eigen proefkopieën van steden gaan niet mee
+LOS="$(node "$ROOT_DIR/tools/losse-steden.mjs")" SCRIPT_DIR="$SCRIPT_DIR" MNT="$MNT" node - <<'NODE'
 const fs = require('fs');
 const pkg = require(process.env.SCRIPT_DIR + '/package.json');
 const cfg = Object.assign({}, pkg.build, {
@@ -40,6 +41,7 @@ const cfg = Object.assign({}, pkg.build, {
     ],
   }),
 });
+for (const id of process.env.LOS.split('\n').filter(Boolean)) cfg.extraResources[0].filter.push('!steden/' + id + '/**');
 fs.writeFileSync(process.env.MNT + '/local-config.json', JSON.stringify(cfg, null, 2));
 NODE
 
