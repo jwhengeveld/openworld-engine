@@ -1,0 +1,148 @@
+/* de fotostand (fotostand.js): een kader om de uitsnede en één paneel met de instellingen */
+#fotostand {
+  position: fixed;
+  inset: 0;
+  z-index: 22;
+  display: none;
+  overflow: hidden;
+  pointer-events: none;
+  color: #fff;
+}
+body.fotostand #fotostand {
+  display: block;
+}
+#fotostand .kader {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 4000px rgba(0, 0, 0, 0.6);
+}
+#fotostand .kader.lijnen {
+  --l: rgba(255, 255, 255, 0.45);
+  background:
+    linear-gradient(var(--l), var(--l)) 33.33% 0/1px 100%,
+    linear-gradient(var(--l), var(--l)) 66.67% 0/1px 100%,
+    linear-gradient(var(--l), var(--l)) 0 33.33%/100% 1px,
+    linear-gradient(var(--l), var(--l)) 0 66.67%/100% 1px;
+  background-repeat: no-repeat;
+}
+#fotostand .paneel {
+  position: absolute;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: 20px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 312px;
+  max-height: calc(100dvh - 40px);
+  padding: 16px 18px 14px;
+  pointer-events: auto;
+}
+#fotostand .regels {
+  min-height: 0;
+  overflow: hidden auto;
+}
+#fotostand label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  font-size: var(--l2);
+  font-weight: 600;
+}
+#fotostand label output {
+  font-variant-numeric: tabular-nums;
+}
+#fotostand label input[type='range'] {
+  grid-column: 1/3;
+  height: 28px;
+  margin: 0 0 4px;
+}
+#fotostand label.kort {
+  grid-template-columns: 1fr 158px;
+  margin-top: 6px;
+}
+#fotostand label.kort output {
+  display: none;
+}
+#fotostand label.kort select {
+  min-height: 36px;
+  font-size: var(--l2);
+}
+#fotostand label.vink {
+  min-height: 40px;
+}
+#fotostand p {
+  margin: 8px 0 12px;
+  font-size: var(--l1);
+  line-height: 1.45;
+  color: var(--zacht);
+}
+#fotostand .knoppen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#fotostand .op-hoofd {
+  min-height: 48px;
+  font-size: var(--l4);
+  white-space: nowrap;
+}
+/* H verbergt alles; op een aanraakscherm blijven de knoppen staan en klapt alleen de lijst dicht */
+#fotostand .instel,
+#fotostand.leeg .paneel,
+body.touch #fotostand.leeg .regels {
+  display: none;
+}
+body.touch #fotostand .paneel {
+  width: 356px;
+}
+body.touch #fotostand .op-hoofd {
+  padding-right: 1.7em;
+  font-size: var(--l3);
+}
+body.touch #fotostand .instel {
+  display: block;
+}
+body.touch #fotostand.leeg .paneel {
+  display: flex;
+  padding: 10px 12px;
+}
+#fotostand .zeg {
+  position: absolute;
+  left: 50%;
+  top: 24px;
+  transform: translateX(-50%);
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity var(--rustig);
+}
+body.touch #fotostand .zeg {
+  left: 25%;
+}
+#fotostand .zeg.aan {
+  opacity: 1;
+}
+#fotostand .flits {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+}
+#fotostand .flits.aan {
+  animation: fotoflits 0.35s ease-out;
+}
+@keyframes fotoflits {
+  from {
+    opacity: 0.75;
+  }
+  to {
+    opacity: 0;
+  }
+}
+/* lopen met de stick blijft op een aanraakscherm gewoon werken */
+body.fotostand.touch #t-pad {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto !important;
+}

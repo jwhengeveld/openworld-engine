@@ -277,14 +277,20 @@ export async function buildRenderer(canvas, qn, gl, licht = G.mobile) {
   return { r, scene, cam };
 }
 // ---- afwerking: zonnestralen, scherpte, kleur, en de twee andere beeldstijlen
-const kop = /* glsl */ `uniform sampler2D tK,tD; uniform float t,v,hit,wT,wI,day,sp,spd,wr,sch,sc,sa; uniform vec4 mi; uniform vec2 nf,rs; uniform vec3 sun,ray;
+const kop = /* glsl */ `uniform sampler2D tK,tD; uniform float t,v,hit,wT,wI,day,sp,spd,wr,sch,sc,sa; uniform vec4 mi,lens; uniform vec2 nf,rs; uniform vec3 sun,ray;
 float hh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float dz(vec2 p){float z=textureLod(tD,p,0.).x;return nf.x*nf.y/(nf.y-z*(nf.y-nf.x));}
 vec3 T(vec2 p){return textureLod(tK,p,0.).rgb;}
 vec4 kw(vec2 p,vec2 s){ vec3 m=vec3(0.),q=vec3(0.); for(int j=0;j<3;j++){ for(int i=0;i<3;i++){ vec3 c=T(p+vec2(float(i),float(j))*s); m+=c; q+=c*c; } } m/=9.; vec3 a=abs(q/9.-m*m); return vec4(m,a.r+a.g+a.b); }
 vec3 kuw(vec2 p,vec2 e){ vec4 a=kw(p,e),b=kw(p,vec2(-e.x,e.y)),c=kw(p,vec2(e.x,-e.y)),d=kw(p,-e); vec4 o=a; if(b.w<o.w)o=b; if(c.w<o.w)o=c; if(d.w<o.w)o=d; return o.rgb; }
+// onscherpte naar afstand: elk punt verzamelt zijn buren in een schijf, en wat scherp vooraan staat loopt niet uit over wat erachter ligt
+vec3 wazig(vec2 u,vec2 px){ float F=0.; for(int i=0;i<5;i++){ vec2 o=vec2(i==1?1.:i==2?-1.:0.,i==3?1.:i==4?-1.:0.); F+=1./dz(lens.zw+px*lens.y*.5*o); } F=5./F;
+ float k=lens.x/max(F,.3),d0=dz(u),s0=min(k*abs(d0-F)/max(d0,.05),lens.y); vec3 c0=T(u); vec4 s=vec4(c0*c0,1.);
+ for(int i=0;i<110;i++){ float r=lens.y*sqrt((float(i)+.5)/110.),g=float(i)*2.39996; vec2 q=u+vec2(cos(g),sin(g))*px*r; float d=dz(q),m=min(k*abs(d-F)/max(d,.05),lens.y); if(d>d0) m=min(m,s0*2.); float w=smoothstep(r-1.,r+1.,m); vec3 a=T(q); w*=1.+5.*smoothstep(.82,1.,dot(a,vec3(.3333)))*smoothstep(1.5,6.,m); s+=vec4(a*a,1.)*w; }
+ return sqrt(s.rgb/s.a); }
 vec3 afw(vec2 u,vec2 fc){ vec2 px=1./rs; vec3 c=T(u);
- if(wI>.01){ float e=rs.y/900.; c=mix(c,kuw(u,px*max(1.,e)),smoothstep(0.,.6,wI)); float tb=smoothstep(.26,.56,abs(.53-u.y))*wI; if(tb>.02){vec3 a=c;float n=1.;for(int i=0;i<10;i++){float r=sqrt((float(i)+.5)/10.)*tb*rs.y*.0085,an=float(i)*2.4;a+=T(u+vec2(cos(an),sin(an))*r*px);n+=1.;}c=mix(c,a/n,min(1.,tb*2.));} }
+ if(lens.x>0.){ c=wazig(u,px); }
+ else if(wI>.01){ float e=rs.y/900.; c=mix(c,kuw(u,px*max(1.,e)),smoothstep(0.,.6,wI)); float tb=smoothstep(.26,.56,abs(.53-u.y))*wI; if(tb>.02){vec3 a=c;float n=1.;for(int i=0;i<10;i++){float r=sqrt((float(i)+.5)/10.)*tb*rs.y*.0085,an=float(i)*2.4;a+=T(u+vec2(cos(an),sin(an))*r*px);n+=1.;}c=mix(c,a/n,min(1.,tb*2.));} }
  else { vec3 n1=T(u+vec2(px.x,0.)),n2=T(u-vec2(px.x,0.)),n3=T(u+vec2(0.,px.y)),n4=T(u-vec2(0.,px.y)); vec3 lo=min(c,min(min(n1,n2),min(n3,n4))),hi=max(c,max(max(n1,n2),max(n3,n4))); vec3 am=sqrt(clamp(min(lo,1.-hi)/max(hi,vec3(.001)),0.,1.)); float w=-mix(.13,.21,sch)*am.g; c=clamp((c+(n1+n2+n3+n4)*w)/(1.+4.*w),0.,1.); }
  if(spd>.01&&wr<.5){ vec2 dv=(u-vec2(.5,.48)); float k=smoothstep(.34,.76,length(dv))*spd; if(k>.02){ vec3 a=c; for(int i=1;i<8;i++){a+=T(u-dv*k*float(i)*.0065);} c=a/8.; } }
  if(spd>.01&&wr>.5){ vec2 dv=(u-vec2(.5,.47)); vec2 de=dv*vec2(1.,u.y<.47?1.:1.25); float k=smoothstep(.2,.62,length(de))*spd*max(smoothstep(.13,.42,abs(dv.x)),smoothstep(.0,.12,-dv.y)); if(k>.02){ vec3 a=c; float j=hh(fc+fract(t)*37.); for(int i=0;i<13;i++){a+=T(u-dv*k*(float(i)+j)*.0105);} c=a/14.; } }
@@ -317,6 +323,8 @@ export const GR = {
   ray: { value: new T.Color(0, 0, 0) },
   spd: { value: 0 },
   wr: { value: 0 },
+  /** de lens van de fotostand: sterkte (0 = uit), grootste vlek in beeldpunten, en het punt dat scherp is */
+  lens: { value: new T.Vector4(0, 0, 0.5, 0.5) },
 };
 /** sterkte van het eigen contrast boven op AgX; 's nachts minder, anders lopen de schaduwen dicht */ const KROM =
   S.uniform(1);

@@ -65,6 +65,7 @@ export default {
   'knop.opweg': 'Reset',
   beeld: 'View',
   kaart: 'Map',
+  fotostand: 'Photo mode',
   'knop.keuzes': 'Options',
   menu: 'Menu',
   spelKiezen: 'Games',

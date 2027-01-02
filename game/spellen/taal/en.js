@@ -784,7 +784,7 @@ export default {
     'toets.r': 'Different weather',
     'toets.j': 'Next season',
     'toets.p': 'Photo drone: fly freely, C goes down',
-    'toets.o': 'Screen without text',
+    'toets.o': 'Photo mode: the world stands still',
     'toets.f2': 'Logbook: level, achievements and what you can do today',
     'toets.f3': 'Show or hide performance info (FPS, GPU, tile workers)',
     'toets.f4': 'Live vehicle tuner (AWD/RWD/FWD, drift, grip, suspension)',

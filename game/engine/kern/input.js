@@ -21,6 +21,7 @@ export const on = (k, f) => (taps[k] ||= []).push(f);
 /** biedt een toets aan wie zich met de haak 'toets' heeft gemeld (een open kaart, een cabine, een les); true als iemand hem gebruikt */ G.toetsVoor =
   k => !!eerste('toets', k);
 export const fire = k => {
+  /* de fotostand houdt alle toetsen voor zichzelf */ if (input.vang?.(k)) return;
   if (regels.besturing?.dicht?.has(k) || G.toetsVoor(k)) return;
   (taps[k] || []).forEach(f => f());
 };
@@ -48,6 +49,7 @@ export const input = {
   taim: false,
   enabled: false,
   mouseHeld: false,
+  /** wie dit zet krijgt elke toets eerst; true: het spel doet er niets mee */ vang: null,
   tx: 0,
   ty: 0,
   tgas: false,
@@ -212,7 +214,7 @@ export function initInput(cv) {
       zetAim(true);
       if (document.pointerLockElement) return;
     } else held = input.mouseHeld = true;
-    if (!document.pointerLockElement) vergrendel(cv);
+    if (!document.pointerLockElement && !input.vang) vergrendel(cv);
   });
   addEventListener('mouseup', e => {
     if (e.button === 2) zetAim(false);

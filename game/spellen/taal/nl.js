@@ -787,7 +787,7 @@ export default {
     'toets.r': 'Ander weer',
     'toets.j': 'Volgend seizoen',
     'toets.p': 'Fotodrone: vrij vliegen, C is omlaag',
-    'toets.o': 'Schermbeeld zonder tekst',
+    'toets.o': 'Fotostand: de wereld staat stil',
     'toets.f2': 'Logboek: niveau, prestaties en wat je vandaag kunt doen',
     'toets.f3': 'Prestatie-info (FPS, GPU, tegelworkers) tonen/verbergen',
     'toets.f4': 'Live Voertuig-Tuner (AWD/RWD/FWD, drift, grip, vering)',

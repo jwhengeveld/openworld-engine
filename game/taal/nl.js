@@ -66,6 +66,7 @@ export default {
   'knop.opweg': 'Op weg',
   beeld: 'Beeld',
   kaart: 'Kaart',
+  fotostand: 'Fotostand',
   'knop.keuzes': 'Keuzes',
   menu: 'Menu',
   spelKiezen: 'Spel kiezen',

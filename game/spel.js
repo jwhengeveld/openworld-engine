@@ -8,6 +8,7 @@ import { STANDNAAM, geleerd, kies as kiesStand, leesApparaat, onthoud, vergeet }
 import * as T from 'three';
 import { buildContact } from './engine/beeld/contact.js';
 import { titel, naarStart, shotOp } from './engine/scherm/titel.js';
+import { foto, buildFotostand, openFoto, stapFoto, zoomFoto, scherpOp, maakFoto } from './engine/scherm/fotostand.js';
 import {
   G,
   U,
@@ -618,6 +619,9 @@ async function boot() {
     start,
     menu,
     frame,
+    foto,
+    openFoto,
+    maakFoto,
     shot,
     film: (i, q) => shotOp(i, q, R.cam),
     stroomKlaar,
@@ -936,6 +940,19 @@ function keys() {
     document.exitPointerLock();
   };
   cv.addEventListener('mousedown', () => keuzes(false));
+  buildFotostand({
+    cam: R.cam,
+    maat: s => resize(R, s || scale),
+    teken: () => frame(1e-4),
+  });
+  /* tikken zonder te slepen: daarop scherpstellen */
+  let tik = null;
+  cv.addEventListener('pointerdown', e => (tik = foto.aan ? e : null));
+  addEventListener('pointerup', e => {
+    if (tik && foto.aan && Math.hypot(e.clientX - tik.clientX, e.clientY - tik.clientY) < 6)
+      scherpOp(e.clientX, e.clientY);
+    tik = null;
+  });
   ['Digit1', 'Digit2', 'Digit3'].forEach((k, i) =>
     on(k, () => {
       if (activeMissie()?.open) {
@@ -955,7 +972,8 @@ function keys() {
     e => {
       e.preventDefault();
       if (!playing) return;
-      if (pl.mode === 'drone') zoomDrone(Math.exp(-clamp(e.deltaY, -120, 120) * 0.0022));
+      if (foto.aan) zoomFoto(Math.exp(-clamp(e.deltaY, -120, 120) * 0.0016));
+      else if (pl.mode === 'drone') zoomDrone(Math.exp(-clamp(e.deltaY, -120, 120) * 0.0022));
       else if (isKijker()) zoomKijker(Math.exp(-clamp(e.deltaY, -120, 120) * 0.002));
       else if (view.name === '3d' && combat.enabled) cycleWeapon(e.deltaY > 0 ? 1 : -1);
       else zoom(Math.exp(clamp(e.deltaY, -120, 120) * 0.0012));
@@ -966,7 +984,8 @@ function keys() {
   on('wapen+', () => playing && !ui.open && combat.enabled && cycleWeapon(1));
   on('wapen-', () => playing && !ui.open && combat.enabled && cycleWeapon(-1));
   G.padZoom = v => {
-    if (pl.mode === 'drone') zoomDrone(Math.exp(v * 1.4));
+    if (foto.aan) zoomFoto(Math.exp(v * 1.2));
+    else if (pl.mode === 'drone') zoomDrone(Math.exp(v * 1.4));
     else if (isKijker()) zoomKijker(Math.exp(v * 1.3));
   };
   G.kijkerAan = isKijker;
@@ -1070,7 +1089,7 @@ function keys() {
     }
   });
   on('KeyO', () => {
-    if (playing) document.body.classList.toggle('photo');
+    if (playing && !ui.open) openFoto();
   });
 }
 /** in een wedstrijd of dienst blijft het licht waarbij je begon: de klok loopt daar tien keer zo rustig */ const TRAAG =
@@ -1155,7 +1174,7 @@ export function step(dt) {
   updateAudio(dt, pl, wx);
 }
 export function frame(dt) {
-  if (!playing) G.eye.copy(R.cam.position);
+  if (!playing || foto.aan) G.eye.copy(R.cam.position);
   const c = G.eye;
   U.uTime.value = G.time;
   U.uCam.value.copy(c);
@@ -1182,7 +1201,7 @@ export function frame(dt) {
   } else for (const s of G.scatters) s.update(c.x, c.z);
   updateRain(R.cam);
   R.cam.updateMatrixWorld();
-  drawActors(playing ? pl : null);
+  drawActors(playing && (!foto.aan || foto.jij) ? pl : null);
   drawRing();
   if (G.fovDirty) {
     G.csm.updateFrustums();
@@ -1256,6 +1275,12 @@ function loop(t) {
   if (herschaal) {
     herschaal = false;
     resize(R, scale);
+  }
+  if (foto.aan) {
+    if (foto.bezig) return; /* de foto tekent zijn eigen beelden */
+    stapFoto(real);
+    ronde(veilig(() => frame(1e-4)));
+    return;
   }
   const gestapt = veilig(() => step(dt)),
     getekend = veilig(() => frame(dt));

@@ -1,5 +1,6 @@
 // Het menu tijdens het spelen: tabbladen, instellingen en waar ze bewaard worden.
 import { uitlegToets } from '../../engine/kern/toetsen.js';
+import { openFoto } from '../../engine/scherm/fotostand.js';
 import { toetsenMenu } from '../toetsenmenu.js';
 import { STAD } from '../../engine/kern/stad.js';
 import { ui } from '../../engine/kern/melding.js';
@@ -444,9 +445,11 @@ export function initUI(onQ, W0) {
   /* los geladen: gaat daar iets mis, dan speelt de rest gewoon door */ halten = W0?.haltes || [];
   for (const b of document.querySelectorAll('nav [data-t]'))
     b.onclick = () => {
-      if (b.dataset.t !== 'kaart') return pick(b.dataset.t);
-      menu(false);
-      G.kaart.open(); /* de kaart is een eigen scherm */
+      const t = b.dataset.t;
+      if (t !== 'kaart' && t !== 'foto') return pick(t);
+      menu(false); /* de kaart en de fotostand zijn een eigen scherm */
+      if (t === 'kaart') G.kaart.open();
+      else openFoto();
     };
   G.menuDicht = () => {
     if (open) menu(false);
